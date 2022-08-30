@@ -78,13 +78,10 @@
   (let ((port (find-port :server-path path)))
     (when restartp
       (restart-port port))
-    (let (;; FIXME supplying the :PORT for the plain-sheet instance is a
-          ;; kludge in the core and shouldn't be necessary.
-          (sheet (make-instance 'plain-sheet :port port))
+    (let ((sheet (make-instance 'plain-sheet))
           (graft (find-graft :port port)))
       (sheet-adopt-child graft sheet)
-      ;; FIXME CLX thinks that every tpl sheet is adopted by a frame.
-      (port-enable-sheet port sheet)
+      (enable-mirror port sheet)
       sheet)))
 
 (defun close-plain-sheet (sheet)
