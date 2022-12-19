@@ -16,11 +16,11 @@ abstractions over a "raw" SDL2 library. This backend relies on ~cl-sdl2~ for ffi
 bindings (generated with autowrap) provided by it, but I will mostly ignore
 ~cl-sdl2~ abstractions (some are used as a temporary measure).
 
-This document purpose is to emphasize important features that each backend
-must or should implement. Many sdl2-specific details are not explained and the
-reader should read the code to understand them. Keep in mind that most of
-these recommendations are a result of figuring things out while writing this
-backend - this is not a definitive guide.
+This document purpose is to emphasize important features that each backend must
+or should implement. Many sdl2-specific details are not explained and the reader
+is expected to read the code to understand them. Keep in mind that this text is
+a result of figuring things out while writing this backend(!), so this is not a
+definitive guide.
 
 * Syntactic sugar
 
@@ -31,8 +31,8 @@ There are two approaches to ensure that SDL2 runs in a single thread.
 
 McCLIM works fine with either model. That demands from the syntactic sugar to
 enable either style of interaction. For the multithreaded environment some
-synchronization primitives are introduced (most notably a condition variable
-to notify that the display server is already initialized).
+synchronization primitives are introduced (most notably a condition variable to
+notify ports that the display server is already initialized).
 
 #+begin_src lisp
   (defvar *initialized-p* nil)
@@ -131,8 +131,8 @@ keyword argument allows to wait for the result returned by the handler.
   MCCLIM-SDL2> (sdl2-delay 1000 :synchronize 2)  ;; :DONE
 #+end_example
 
-That concludes the syntactic sugar used by this project. The see
-implementation details see the file ~utilities.lisp~.
+That concludes the syntactic sugar used by this project. Details of the
+implementations are in the f ile ~utilities.lisp~.
 
 * Resource managament
 
@@ -269,12 +269,12 @@ The most important resources we are going to manage are windows:
       (autowrap:invalidate window)))
 #+end_src
 
-And the second resource are surfaces. For now we'll use them to represent RGBA
-images created from patterns. They may be used for window icons, cursors and
-in the case of a software renderer as an output framebuffer.
+The second most important resources are surfaces. For now we'll use them to
+represent RGBA images created from patterns. They may be used for window icons,
+cursors, and in the case of a software renderer, as the output framebuffer.
 
 #+begin_src lisp
-  ;;; Conveting designs to SDL2 surfaces is an operation that is required to
+  ;;; Converting designs to SDL2 surfaces is an operation that is required to
   ;;; produce the window icon, customize the pointer cursor, and in the case of
   ;;; a software renderer it may be used to draw on the sheet.
   ;;;
@@ -312,3 +312,138 @@ in the case of a software renderer as an output framebuffer.
       (cffi:foreign-array-free carray)
       (autowrap:invalidate surface)))
 #+end_src
+
+* Implementing the port
+
+The class ~sdl2-port~ represents a connection with the display server. Since
+there may be only one SDL2 context, it is shared by all instances of the port by
+class-allocating relevant slots:
+
+#+begin_src lisp
+  (defvar *sdl2-port*)
+
+  (defclass sdl2-port (resource-manager-mixin basic-port)
+    ((main-thread
+      :allocation :class
+      :initform nil
+      :accessor main-thread)
+     (main-thread-lock
+      :allocation :class
+      :initform (clim-sys:make-lock "McCLIM SDL2 lock")
+      :reader main-thread-lock)
+     (sdl2-clients
+      :allocation :class
+      :initform '()
+      :accessor sdl2-clients)))
+
+  (defmethod print-object ((port sdl2-port) stream)
+    (print-unreadable-object (port stream :type t :identity t)
+      (if (main-thread port)
+          (format stream "(active)")
+          (format stream "(inactive)"))))
+#+end_src
+
+To make it possible for McCLIM to find the port by a keyword we need to
+implement the function ~find-port-type~. The method should return two values:
+- the class name :: the instance of this class will be created
+- the server path parser :: this function returns a canonical path of the server
+
+The canonical server path is used to distinguish between active backends, so it
+is possible to have multiple backends of the same class - either as separate
+connections to the same display server or connections to different display
+servers of the same class. The parser is responsible for turning the value of a
+server path to its canonical version (a list that is compared with ~equal~).
+
+In this case we always return the same class and a single list disregarding of
+the passed parameters. The canonical path may be read with ~port-server-path~.
+
+#+begin_src lisp
+  (defmethod find-port-type ((port (eql :sdl2)))
+    (values 'sdl2-port (constantly '(:sdl2 :alpha-quality))))
+#+end_src
+
+Main functions that must be implemented by the port are:
+- initialize-instance :: start the port
+- destroy-port :: stop the port
+- restart-port :: stop (when running) and resume the port
+- process-next-event :: read and distribute the next event
+
+The function ~process-next-event~ has two keyword parameters: ~wait-function~
+and ~timeout~. When running in a single process these parameters may be used to
+implement semantics of the event queue (and ~stream-read-gesture~).
+
+~wait-function~ requires some additional commentary. It is a predicate that
+returns ~t~ when the caller doesn't wait for the input anymore (even if there is
+no event to be distributed). This function is called by the port at least once,
+but may be called multiple times while reading the event. Some "host" events may
+not be mapped to "clim" events, but they may mutate the state that is monitored
+by the function ~wait-function~.
+
+~process-next-event~ reads host events until the clim event is returned, the
+~wait-function~ returns true, or the timeout is reached. We bind the variable
+~*sdl2-port*~ dynamically to ensure a context for the backend.
+
+#+begin_src lisp
+  (defmethod process-next-event ((port sdl2-port) &key wait-function timeout)
+    (let ((*sdl2-port* port))
+      (loop (multiple-value-bind (result reason)
+                (%next-sdl2 wait-function timeout)
+              (cond ((eventp result)
+                     (distribute-event (port (event-sheet result)) result)
+                     (return-from process-next-event
+                       (values t reason)))
+                    ((member reason '(:wait-function :timeout))
+                     (return-from process-next-event
+                       (values result reason))))))))
+#+end_src
+
+The event loop provides a simple restart to ignore an error. Errors that happen
+inside the SDL2 loop may be optionally ignored depending on the flag.
+
+#+begin_src lisp
+  (defvar *ignore-loop-errors* nil)
+
+  (defun %loop-port (port)
+    (%init-sdl2)
+    (unwind-protect
+         (handler-bind ((sdl2-exit-port
+                          (lambda (c)
+                            (declare (ignore c))
+                            (return-from %loop-port)))
+                        (error
+                          (lambda (c)
+                            (when *ignore-loop-errors*
+                              (log:error "Ignoring the error ~a" c)
+                              (invoke-restart (find-restart 'ignore c))))))
+           (loop
+             (with-simple-restart (ignore "Ignore error and continue.")
+               (process-next-event port))))
+      (setf (main-thread port) nil)
+      (%quit-sdl2)))
+#+end_src
+
+When the port is run on a single-threaded host then the loop above is not
+started by the port, instead it is the user (i.e clim event queue) calls
+~process-next-event~ when it waits for input.
+
+Now we can manage the port:
+
+#+begin_example
+  MCCLIM-SDL2> (find-port :server-path :sdl2)
+  #<SDL2-PORT (active) {100AE448B3}>
+  NIL
+   <INFO> [13:04:13] mcclim-sdl2 utilities.lisp (%init-sdl2) - Hello!
+  MCCLIM-SDL2> (destroy-port *)
+   <INFO> [13:04:19] mcclim-sdl2 utilities.lisp (%quit-sdl2) - Good bye.
+  #<SDL2-PORT (inactive) {100AE448B3}>
+  MCCLIM-SDL2> (restart-port *)
+  #<SDL2-PORT (active) {100AE448B3}>
+   <INFO> [13:04:23] mcclim-sdl2 utilities.lisp (%init-sdl2) - Hello!
+  MCCLIM-SDL2> (sdl2-exit-port :synchronize t)
+  NIL
+   <INFO> [13:04:31] mcclim-sdl2 utilities.lisp (%quit-sdl2) - Good bye.
+  MCCLIM-SDL2> **
+  #<SDL2-PORT (inactive) {100AE448B3}>
+  MCCLIM-SDL2> (sdl2-exit-port :synchronize t)
+  ; Evaluation aborted on #<SDL2::SDL-RC-ERROR {100BC61ED3}>.
+#+end_example
