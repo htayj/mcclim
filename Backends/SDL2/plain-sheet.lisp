@@ -131,3 +131,19 @@
   (log:info "Pointer leaves ~s" sheet)
   (setf (getf *extra* :pointer) "n")
   (update-title sheet))
+
+(defmethod handle-event ((sheet plain-sheet) (event key-press-event))
+  (log:info "Key press ~s" event)
+  (setf (getf *extra* :key) (keyboard-event-key-name event))
+  (update-title sheet))
+
+(defmethod handle-event ((sheet plain-sheet) (event key-release-event))
+  (log:info "Key release ~s" event)
+  (setf (getf *extra* :key) nil)
+  (update-title sheet))
+
+#+ (or)
+(defmethod handle-event ((sheet plain-sheet) (event text-input-event))
+  (log:info "Text input ~s" (text-input-event-string event))
+  (setf (getf *extra* :str) (text-input-event-string event))
+  (update-title sheet))

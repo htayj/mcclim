@@ -927,4 +927,194 @@ position to construct an event.
     (update-title sheet))
 #+end_src
 
-** Keyboard events
+** Keyboard and Text Input events
+
+Generally text input methods (IME) are hard. Like really hard. SDL2 abstracts
+away IME and we have adopted McCLIM to benefit from that. There are two
+categories of events caused by using the keyboard:
+
+- keyboard events :: key press and key release (useful for gesture definitions)
+- text input events :: text input (that may be a result of pressing keys)
+
+CLIM II does not have an abstraction covering text input methods separately
+from the keyboard input events. The underlying assumption is that the the
+standard extended input stream will define appropriate ~stream-read-gesture~
+and ~stream-process-gesture~ methods that will act as the input method.
+
+This approach is fine but:
+
+1. McCLIM only merges dead keys - this is insufficient for text input
+2. The operating system usually knows better what is the optimal input method
+3. The operating system usually provides means to change the keyboard layout
+
+That's why we will follow the SDL2 model of making keyboard and text input
+events separate entities.
+
+CLIM II standard defines the ~keyboard-event~ to contains three values:
+
+- key name :: a symbol denoting the key that is pressed or released
+- modifiers :: a set of active modifiers during the keyboard event
+- character :: a character associated with the event
+
+CLIM II mentions that "standard" key names are represented with keywords, and
+that platform-specific key names should be interned in a port package. McCLIM
+defines the standard set of keys as:
+
+#+begin_quote
+;;; letters     A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
+;;; digits      D0 D1 D2 D3 D4 D5 D6 D7 D8 D9
+;;; misc        ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~
+;;; mod keys    SHIFT-LEFT SHIFT-RIGHT CONTROL-LEFT CONTROL-RIGHT
+;;;             META-LEFT META-RIGHT ALT-LEFT ALT-RIGHT
+;;;             SUPER-LEFT SUPER-RIGHT HYPER-LEFT HYPER-RIGHT
+;;; lock keys   MODE-SWITCH NUM-LOCK CAPS-LOCK SCROLL-LOCK
+;;; navigation  UP DOWN LEFT RIGHT PAGE-UP PAGE-DOWN HOME END MENU
+;;; editing     RETURN BACKSPACE INSERT DELETE ESCAPE TAB SPACE
+#+end_quote
+
+SDL2 does not convert the pressed key to a character - it's keyboard event
+contains only a scancode, a keycode and active modifiers. There is a sublte
+difference between the scancode and the keycode:
+
+- scancode :: a physical key on the keyboard
+- keycode  :: a value of the physical key under the current layout
+
+For example on a QWERTY keyboard with a QWERTZ layout the scancode will
+correspond to a letter Y and the keycode will correspond to a character Z.
+The keycode does not account for the modifier (Shift+/ will give / not ?).
+
+Generally it could have been said that the character is a function of the
+pressed key, active modifiers and the current layout. That could have been said
+before the unicode and input methods were a thing - now producing a single
+character may involve multiple key presses and displaying the feedback in the
+meantime. This is why SDL2 keyboard event contains only codes.
+
+Instead of including the unicode character with the keyboard event SDL2 produces
+two events: the keyboard event and the text input event. The latter contains
+only the unicode character (in principle this event may receive whole string
+when used with the input method, but that must be enabled separately).
+
+First we need to be able to translate SDL2 modifiers to McCLIM modifiers. In
+both systems these are bitmasks so the translation is rather straightforward:
+
+#+begin_src lisp
+  (defun sdl2-mod-to-clim-mod (state)
+    (flet ((maybe-mod (mod &rest mask)
+             (if (plusp (logand state (autowrap:mask-apply 'sdl2-keymod mask)))
+                 mod
+                 0)))
+      (logior (maybe-mod +shift-key+ :shift)
+              (maybe-mod +control-key+ :ctrl)
+              (maybe-mod +meta-key+ :lalt)
+              (maybe-mod +super-key+ :lgui)
+              (maybe-mod +hyper-key+ :rgui))))
+
+  (define-sdl2-request sdl2-get-modifier-state ()
+    (sdl2-mod-to-clim-mod (sdl2-ffi.functions:sdl-get-mod-state)))
+
+  (defmethod port-modifier-state ((port sdl2-port))
+    (sdl2-get-modifier-state :synchronize t))
+#+end_src
+
+*** Text input
+
+~SDL2~ has a separate event hierarchy from keyboard events for text input to
+account for system-specific input methods. Unfortunately, it is not possible to
+properly correlate keyboard events with text input events, so we define our own
+basic mapping from keys to characters. It does not account for keyboard layouts.
+
+#+begin_src lisp
+  (defparameter *keysym-from-code* (make-hash-table))
+  (defparameter *keysym-from-name* (make-hash-table))
+
+
+  (defstruct (keysym (:constructor make-keysym
+                         (keycode keyname character shift-character)))
+    keycode keyname character shift-character)
+
+  (defmacro define-keysym (keyname keycode &optional character shift-character)
+    `(let ((keysym (make-keysym ,keycode ,keyname ,character ,shift-character)))
+       (setf (gethash ,keyname *keysym-from-name*) keysym
+             (gethash ,keycode *keysym-from-code*) keysym)))
+
+  (defun find-keysym (code-or-name)
+    (etypecase code-or-name
+      (integer (gethash code-or-name *keysym-from-code*))
+      (symbol  (gethash code-or-name *keysym-from-name*))))
+
+  ;; For example:
+  #+(or) (define-keysym :A sdl2-ffi:+sdlk-a+ #\a #\A)
+#+end_src
+
+The key-press and the key-release events are identical except for the class of
+the event instance.
+
+#+begin_src lisp
+  (defun sdl2-key-to-clim-key (scancode keycode modifier)
+    (declare (ignore scancode))
+    (alx:if-let ((keysym (find-keysym keycode)))
+      (let ((mod-state (sdl2-mod-to-clim-mod modifier)))
+        (values mod-state
+                (keysym-keyname keysym)
+                (if (zerop (logand mod-state +shift-key+))
+                    (keysym-character keysym)
+                    (keysym-shift-character keysym))))
+      (let ((mod-state (sdl2-mod-to-clim-mod modifier))
+            (key-name (intern (sdl2-ffi.functions:sdl-get-key-name keycode))))
+        (log:warn "Non-portable key ~s" key-name)
+        (values mod-state key-name nil))))
+
+  (defun process-keyboard-event (window-id keysym class)
+    (with-sdl2-window (mirror port) window-id
+      (let ((sheet (sdl2-resource-clim-object mirror))
+            (pointer (port-pointer port))
+            (scancode (plus-c:c-ref keysym sdl2-ffi:sdl-keysym :scancode))
+            (key-code (plus-c:c-ref keysym sdl2-ffi:sdl-keysym :sym))
+            (modifier (plus-c:c-ref keysym sdl2-ffi:sdl-keysym :mod)))
+        (multiple-value-bind (x y)
+            (climi::sheet-pointer-position sheet pointer)
+          (multiple-value-bind (mod-state key-name character)
+              (sdl2-key-to-clim-key scancode key-code modifier)
+            (make-instance class
+                           :sheet sheet :x x :y y
+                           :modifier-state mod-state
+                           ;; :scan-code scancode
+                           ;; :scan-name scanname
+                           :key-code key-code
+                           :key-name key-name
+                           :key-character character))))))
+
+  (define-sdl2-handler (ev :keydown) (window-id keysym repeat)
+    (process-keyboard-event window-id keysym 'key-press-event))
+
+  (define-sdl2-handler (ev :keyup) (window-id keysym)
+    (process-keyboard-event window-id keysym 'key-release-event))
+#+end_src
+
+If we had ever wanted to bend McCLIM to support ~textinput~ events, then here is
+a sketch of relevant handlers:
+
+#+begin_src lisp
+  ;;; The support for IME.
+  ;;; https://wiki.libsdl.org/SDL2/Tutorials-TextInput
+
+  (define-sdl2-handler (ev :textinput) (window-id text)
+    (alx:when-let* ((mirror (find-sdl2-resource *sdl2-port* window-id))
+                    (sheet (sdl2-resource-clim-object mirror)))
+      (let ((string (cffi:foreign-string-to-lisp
+                     (plus-c:c-ref ev sdl2-ffi:sdl-event :text :text plus-c:&))))
+        (make-instance 'text-input-event :sheet sheet :string string))))
+
+  ;;; This should not happen because we don't call StartTextInput().
+  (define-sdl2-handler (ev :textediting) (text)
+    (let ((string (cffi:foreign-string-to-lisp
+                   (plus-c:c-ref ev sdl2-ffi:sdl-event :text :text plus-c:&))))
+      (log:warn "Unexpected :TEXTEDITING event (~s)" string)))
+
+  ;;; Mentioned, but not documented(!)
+  (define-sdl2-handler (ev :keymapchanged) ()
+    (log:debug "Keymap changed (???)"))
+#+end_src
+
+I've started some work, with indefinite timeline, to implement proper keyboard
+layout handling: https://fossil.turtleware.eu/irmhild.
