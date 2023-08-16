@@ -493,9 +493,9 @@ There are two types of cursors:
 - design cursor :: denoted by an image
 
 Cursors are resources that need to be freed after use. System cursors that are
-expected to be recognized by the bakend are: ~:default :prompt :button :busy
-:not-allowed :position :move :arow-we :arrow-ns :grab :help~. The backend
-should use the default cursor when an unknown keyword is encountered.
+expected to be recognized by the backend are: ~:default :prompt :button :busy
+:not-allowed :position :move :arow-we :arrow-ns :grab :help~. The backend should
+use the default cursor when an unknown keyword is encountered.
 
 5. Changing the sheet pointer cursor:
 

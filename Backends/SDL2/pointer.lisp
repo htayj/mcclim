@@ -7,15 +7,23 @@
       (setf (port-pointer port)
             (make-instance 'sdl2-pointer :port port))))
 
-;;; The specification requires us to return only a single button so we pick a
-;;; canonical order after the clx backend: R, M, L, W-UP, W-DN.
-(defun sdl2-button-to-clim-button (button-state)
+;;; FIXME: The specification requires us to return only a single button. For now
+;;; pick a canonical order after the clx backend: R, M, L, W-UP, W-DN.
+(defun sdl2-button-bitmask-to-clim-button (button-state)
   (cond ((logtest (expt 2 2) button-state) +pointer-right-button+)
         ((logtest (expt 2 1) button-state) +pointer-middle-button+)
         ((logtest (expt 2 0) button-state) +pointer-left-button+)
         ((logtest (expt 2 3) button-state) +pointer-wheel-up+)
         ((logtest (expt 2 4) button-state) +pointer-wheel-down+)
         ((zerop button-state)       climi::+pointer-no-button+)))
+
+(defun sdl2-button-to-clim-button (button)
+  (cond ((= button sdl2-ffi:+sdl-button-left+) +pointer-left-button+)
+        ((= button sdl2-ffi:+sdl-button-middle+) +pointer-middle-button+)
+        ((= button sdl2-ffi:+sdl-button-right+) +pointer-right-button+)
+        ((= button sdl2-ffi:+sdl-button-x1+) +pointer-wheel-down+)
+        ((= button sdl2-ffi:+sdl-button-x2+) +pointer-wheel-up+)
+        (t climi::+pointer-no-button+)))
 
 ;;; https://wiki.libsdl.org/SDL2/SDL_GetGlobalMouseState
 ;;;
@@ -28,11 +36,18 @@
     (let ((buttons (sdl2-ffi.functions:sdl-get-global-mouse-state
                     (x plus-c:&)
                     (y plus-c:&))))
-      (list x y (sdl2-button-to-clim-button buttons)))))
+      (list x y (sdl2-button-bitmask-to-clim-button buttons)))))
+
+(define-sdl2-request sdl2-get-mouse-state ()
+  (plus-c:c-with ((x :int) (y :int))
+    (let ((buttons (sdl2-ffi.functions:sdl-get-mouse-state
+                    (x plus-c:&)
+                    (y plus-c:&))))
+      (list x y (sdl2-button-bitmask-to-clim-button buttons)))))
 
 (defun port-pointer-state (port pointer)
   (declare (ignore port pointer))
-  (apply #'values (sdl2-get-global-mouse-state :synchronize t)))
+  (apply #'values (sdl2-get-mouse-state :synchronize t)))
 
 (defmethod pointer-button-state ((pointer sdl2-pointer))
   (multiple-value-bind (x y button-state)
@@ -58,41 +73,41 @@
 
 ;;; Global grab
 (define-sdl2-request sdl2-capture-mouse (enabled)
-  (zerop (sdl2-ffi.functions:sdl-capture-mouse enabled)))
+  (zerop (sdl2-ffi.functions:sdl-capture-mouse (sdl2-bool enabled))))
 
 (define-sdl2-request sdl2-set-window-grab (mirror enabled)
-  (let ((window (sdl2-mirror-window mirror)))
-    (sdl2-ffi.functions:sdl-set-window-grab window enabled)))
+  (alx:when-let ((window (sdl2-mirror-window mirror)))
+    (sdl2-ffi.functions:sdl-set-window-grab window (sdl2-bool enabled))
+    t))
 
 (define-sdl2-request sdl2-get-window-grab (mirror)
-  (let ((window (sdl2-mirror-window mirror)))
+  (alx:when-let ((window (sdl2-mirror-window mirror)))
     (sdl2-ffi.functions:sdl-get-window-grab window)))
 
 (define-sdl2-request sdl2-get-grabbed-window ()
   (alx:when-let ((window (sdl2-ffi.functions:sdl-get-grabbed-window)))
     (find-sdl2-resource *sdl2-port*
-                        (sdl2-ffi.functions:sdl-get-window-id  window))))
+                        (sdl2-ffi.functions:sdl-get-window-id window))))
 
 (defmethod port-grab-pointer
     ((port sdl2-port) (pointer sdl2-pointer) sheet &key multiple-window)
   (if multiple-window
       (sdl2-capture-mouse t :synchronize t)
-      (sdl2-set-window-grab (sheet-direct-mirror sheet) t :synchronize t)))
+      (alx:when-let ((mirror (sheet-mirror sheet)))
+        (sdl2-set-window-grab mirror t :synchronize t))))
 
 (defmethod port-ungrab-pointer ((port sdl2-port) (pointer sdl2-pointer) sheet)
   (declare (ignore port pointer))
-  (let* ((mirror (sheet-direct-mirror sheet))
-         (multiple-window (not (sdl2-get-window-grab mirror :synchronize t))))
-    (if multiple-window
+  (alx:when-let ((mirror (sheet-mirror sheet)))
+    (if (not (sdl2-get-window-grab mirror :synchronize t))
         (sdl2-capture-mouse nil)
         (sdl2-set-window-grab mirror nil))))
-
 
 ;;; The cursor is set for all SDL2 windows.
 (define-sdl2-request sdl2-set-cursor (cursor)
   (sdl2-ffi.functions:sdl-set-cursor (sdl2-cursor-ptr cursor)))
 
-;;; Returns an object of type SDL2-FFI:SDL-CURSOR. It is not "our" rsource.
+;;; Returns an object of type SDL2-FFI:SDL-CURSOR. It is not "our" resource.
 (define-sdl2-request sdl2-get-cursor ()
   (sdl2-ffi.functions:sdl-get-cursor))
 
@@ -126,3 +141,80 @@
 (defmethod distribute-event :before ((port sdl2-port) (event pointer-enter-event))
   (setf (pointer-cursor (pointer-event-pointer event))
         (sheet-pointer-cursor (event-sheet event))))
+
+
+;;; Mouse SDL2 event handlers.
+
+;;; The variable WHICH contains the mouse ID or SDL2-FFI:+SDL-TOUCH-MOUSEID+ for
+;;; touch events. If we decide to support finger events, then we should ignore
+;;; touch events or accept the fact that we receive duplicated input.
+;;;
+;;; https://wiki.libsdl.org/SDL2/SDL_MouseMotionEvent
+;;; https://wiki.libsdl.org/SDL2/SDL_TouchFingerEvent
+
+(defvar *ignore-touch-events* t)
+
+(define-sdl2-handler (ev :mousemotion)
+    (window-id which state x y #|timestamp xrel yrel|#)
+  (when (and *ignore-touch-events*
+             (= which sdl2-ffi:+sdl-touch-mouseid+))
+    (return-from handle-sdl2-event))
+  (with-sdl2-window (mirror port) window-id
+    (let ((sheet (sdl2-resource-clim-object mirror))
+          (pointer (port-pointer port))
+          (modifier-state (port-modifier-state port)))
+      (make-instance 'pointer-motion-event
+                     :sheet sheet :modifier-state modifier-state
+                     :pointer pointer :x x :y y))))
+
+(define-sdl2-handler (ev :mousewheel)
+    (window-id which x y direction precise-x precise-y)
+  (declare (ignore x y))
+  (when (and *ignore-touch-events*
+             (= which sdl2-ffi:+sdl-touch-mouseid+))
+    (return-from handle-sdl2-event))
+  (with-sdl2-window (mirror port) window-id
+    (let ((sheet (sdl2-resource-clim-object mirror))
+          (pointer (port-pointer port))
+          (modifier-state (port-modifier-state port)))
+      (multiple-value-bind (x y button-state) (port-pointer-state port pointer)
+        (make-instance 'pointer-scroll-event
+                       :sheet sheet :modifier-state modifier-state
+                       :pointer pointer :x x :y y
+                       :button button-state
+                       :delta-x precise-x :delta-y (- precise-y))))))
+
+;;; FIXME McCLIM does not provide abstraction for multiple clicks.
+(defun process-pointer-button-event (window-id which button clicks x y class)
+  (declare (ignore clicks))
+  (when (and *ignore-touch-events*
+             (= which sdl2-ffi:+sdl-touch-mouseid+))
+    (return-from process-pointer-button-event))
+  (with-sdl2-window (mirror port) window-id
+    (let ((sheet (sdl2-resource-clim-object mirror))
+          (pointer (port-pointer port))
+          (modifier-state (port-modifier-state port)))
+      (make-instance class
+                     :sheet sheet
+                     :pointer pointer
+                     :x x :y y
+                     :button (sdl2-button-to-clim-button button)
+                     :modifier-state modifier-state))))
+
+;;; FIXME for some reason SDL2 sometimes does not generate a MOUSEBUTTONDOWN
+;;; event that is the reason for the focus gain (but the focus gain event is
+;;; properly served) and requires to press the button again to have an event.
+;;; This behavior is not deterministic and requires further investigation and
+;;; confirmation against the newest libsdl2 version (my system has 2.0.0).
+(define-sdl2-handler (ev :mousebuttondown)
+    (window-id which button state clicks x y)
+  (declare (ignore state))
+  (process-pointer-button-event
+   window-id which button clicks x y 'pointer-button-press-event))
+
+(define-sdl2-handler (ev :mousebuttonup)
+    (window-id which button state clicks x y)
+  (declare (ignore state))
+  (process-pointer-button-event
+   window-id which button clicks x y 'pointer-button-release-event))
+

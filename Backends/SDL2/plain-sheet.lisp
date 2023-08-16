@@ -147,3 +147,35 @@
   (log:info "Text input ~s" (text-input-event-string event))
   (setf (getf *extra* :str) (text-input-event-string event))
   (update-title sheet))
+
+(defmethod handle-event ((sheet plain-sheet) (event pointer-motion-event))
+  (setf (getf *extra* :pointer)
+        (format nil "ptr+~s [~s ~s]"
+                (event-modifier-state event)
+                (pointer-event-x event)
+                (pointer-event-y event)))
+  (update-title sheet))
+
+(defmethod handle-event ((sheet plain-sheet) (event pointer-scroll-event))
+  (setf (getf *extra* :pointer)
+        (format nil "scr+~s [~s ~s]"
+                (event-modifier-state event)
+                (pointer-event-delta-x event)
+                (pointer-event-delta-y event)))
+  (update-title sheet))
+
+(defmethod handle-event ((sheet plain-sheet) (event pointer-button-press-event))
+  (log:info "Button pressed on ~s" sheet)
+  (setf (getf *extra* :pointer)
+        (format nil "bdn+~s ~s"
+                (event-modifier-state event)
+                (pointer-event-button event)))
+  (update-title sheet))
+
+(defmethod handle-event ((sheet plain-sheet) (event pointer-button-release-event))
+  (setf (getf *extra* :pointer)
+        (format nil "bup+~s ~s"
+                (event-modifier-state event)
+                (pointer-event-button event)))
+  (update-title sheet))
+
