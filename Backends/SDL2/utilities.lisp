@@ -104,6 +104,13 @@
   sdl2-ffi:+sdl-windowevent-take-focus+
   sdl2-ffi:+sdl-windowevent-hit-test+)
 
+(autowrap:define-enum-from-constants (display-orientation)
+  sdl2-ffi:+sdl-orientation-unknown+
+  sdl2-ffi:+sdl-orientation-landscape+
+  sdl2-ffi:+sdl-orientation-landscape-flipped+
+  sdl2-ffi:+sdl-orientation-portrait+
+  sdl2-ffi:+sdl-orientation-portrait-flipped+)
+
 
 ;;; SDL2 is expected to run in the main thread.
 

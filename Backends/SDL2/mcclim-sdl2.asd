@@ -12,5 +12,6 @@
                (:file "pointer")        ; touch, mouse, cursors
                (:file "text-input")     ; keysyms, input methods
                (:file "keyboard")       ; keyboard
+               (:file "screen")         ; screen dimensions and root window
                (:file "window")         ; mirrors
                (:file "plain-sheet")))  ; testing

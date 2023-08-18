@@ -1,0 +1,73 @@
+(in-package #:mcclim-sdl2)
+
+(define-sdl2-request sdl2-get-num-video-displays ()
+  (sdl2-ffi.functions:sdl-get-num-video-displays))
+
+(define-sdl2-request sdl2-get-display-name (index)
+  (sdl2-ffi.functions:sdl-get-display-name index))
+
+(define-sdl2-request sdl2-get-display-dpi (index)
+  (cffi:with-foreign-objects ((ddpi :float))
+    ;; The last three are set to diag/hori/vert DPI.
+    (sdl2-ffi.functions:sdl-get-display-dpi index ddpi nil nil)
+    (cffi:mem-ref ddpi :float)))
+
+;;; Not useful (usually [always?] returns :UNKNOWN).
+(define-sdl2-request sdl2-get-display-orientation (index)
+  (autowrap:enum-key 'display-orientation
+   (sdl2-ffi.functions:sdl-get-display-orientation index)))
+
+(define-sdl2-request sdl2-get-display-bounds (index)
+  (plus-c:c-with ((rect sdl2-ffi:sdl-rect))
+    (sdl2-ffi.functions:sdl-get-display-bounds index (rect plus-c:&))
+    (let ((x (plus-c:c-ref rect sdl2-ffi:sdl-rect :x))
+          (y (plus-c:c-ref rect sdl2-ffi:sdl-rect :y))
+          (w (plus-c:c-ref rect sdl2-ffi:sdl-rect :w))
+          (h (plus-c:c-ref rect sdl2-ffi:sdl-rect :h)))
+      (list x y w h))))
+
+(defclass sdl2-graft (graft)
+  ((dpi :accessor display-dpi :initarg :dpi)))
+
+(defmethod print-object ((self sdl2-graft) stream)
+  (print-unreadable-object (self stream :type t :identity nil)
+    (format stream ":dpi ~a" (display-dpi self))))
+
+;;; XXX :native-region?
+(defmethod climb:make-graft ((port sdl2-port) &key orientation units)
+  (let ((region (apply #'make-bounding-rectangle 
+                       (sdl2-get-display-bounds 0 :synchronize t)))
+        (density (sdl2-get-display-dpi 0 :synchronize t)))
+    (make-instance 'sdl2-graft :port port
+                               :region region
+                               :orientation orientation
+                               :units units
+                               :dpi density)))
+
+(defun update-graft-region (graft)
+  (let ((bounds (sdl2-get-display-bounds 0 :synchronize t)))
+    (setf (rectangle-edges* (sheet-region graft)) (values-list bounds))))
+
+(defmethod graft-width ((graft sdl2-graft) &key (units :device))
+  (case units
+    (:screen-sized 1)
+    (:device (bounding-rectangle-width (sheet-region graft)))
+    (:inches
+     (/ (bounding-rectangle-width (sheet-region graft))
+        (display-dpi graft)))
+    (:millimeters
+     (* 25.4
+        (/ (bounding-rectangle-width (sheet-region graft))
+           (display-dpi graft))))))
+
+(defmethod graft-height ((graft sdl2-graft) &key (units :device))
+  (case units
+    (:screen-sized 1)
+    (:device (bounding-rectangle-height (sheet-region graft)))
+    (:inches
+     (/ (bounding-rectangle-height (sheet-region graft))
+        (display-dpi graft)))
+    (:millimeters
+     (* 25.4
+        (/ (bounding-rectangle-height (sheet-region graft))
+           (display-dpi graft))))))

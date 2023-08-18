@@ -448,6 +448,23 @@ Now we can manage the port:
   ; Evaluation aborted on #<SDL2::SDL-RC-ERROR {100BC61ED3}>.
 #+end_example
 
+* Implementing the graft
+
+The graft represents the screen. It is an adapter between the native display
+device and the request display properties. Queries about the resolution and the
+pixel density should be issued against the graft. An act of adopting a sheet to
+the graft is equivalent to creating a window on the screen. It is possible to
+have multiple grafts with different units associated with the same screen.
+
+Returning correct values for different units is essential for the native TTF
+renderer to deterimine the text size on the screen.
+
+
+TODO:
+- units
+- orientation
+- hdpi
+
 * The pointer protocol
 
 The specification defines the pointer in the chapter about the extended stream
@@ -929,6 +946,9 @@ position to construct an event.
 
 ** Keyboard and Text Input events
 
+todo
+- normalize key names for gestures
+
 Generally text input methods (IME) are hard. Like really hard. SDL2 abstracts
 away IME and we have adopted McCLIM to benefit from that. There are two
 categories of events caused by using the keyboard:
@@ -1118,3 +1138,16 @@ a sketch of relevant handlers:
 
 I've started some work, with indefinite timeline, to implement proper keyboard
 layout handling: https://fossil.turtleware.eu/irmhild.
+
+* Rendering output
+
+Todo:
+- document
+- make render local to a medium (not a port/mirror mixin)
+- incorporate the information that port-force-output is essential (and why)
+
+* Scratchpad
+
+;;; https://skryabiin.wordpress.com/2015/04/25/hello-world/
+;;; http://osdl.sourceforge.net/main/documentation/rendering/SDL-openGL.html#twoDim
+;;; http://osdl.sourceforge.net/main/documentation/rendering/SDL-threads.html
