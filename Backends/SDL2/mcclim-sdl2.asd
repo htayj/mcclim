@@ -3,7 +3,7 @@
 (defsystem "mcclim-sdl2"
   :author "Daniel Kochmański"
   :description "SDL2 backend"
-  :depends-on ("mcclim" "sdl2" "log4cl" "lparallel")
+  :depends-on ("mcclim" "mcclim-render" "sdl2" "log4cl" "lparallel")
   :serial t
   :components ((:file "packages")
                (:file "utilities")      ; sdl2 glue
@@ -14,4 +14,7 @@
                (:file "keyboard")       ; keyboard
                (:file "screen")         ; screen dimensions and root window
                (:file "window")         ; mirrors
+               (:file "medium-sw")      ; soft renderer (slow)
+               ;; (:file "medium-hw")   ; sdl2 renderer
+               ;; (:file "medium-gl")   ; opengl renderer
                (:file "plain-sheet")))  ; testing

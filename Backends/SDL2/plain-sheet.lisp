@@ -21,7 +21,7 @@
 ;;;     sheet-parent-mixin
 ;;;     sheet-leaf-mixin xor sheet-single-child-mixin xor sheet-multiple-child-mixin
 ;;;
-;;;   Repainting (xor):
+;;;   Repainting (xor): [clim-repainting-mixin is a default]
 ;;;
 ;;;     standard-repainting-mixin
 ;;;     immediate-repainting-mixin
@@ -81,8 +81,8 @@
   (setf (sheet-pretty-name sheet)
         (format nil "~a ~{~s~^ ~}" *title* *extra*)))
 
-(defun open-plain-sheet (path &optional restartp)
-  (let ((port (find-port :server-path path)))
+(defun open-plain-sheet (path args &optional restartp)
+  (let ((port (apply #'find-port :server-path path args)))
     (when restartp
       (restart-port port))
     (let ((sheet (make-instance 'plain-sheet))
@@ -111,12 +111,16 @@
 
 (defmethod handle-event ((sheet plain-sheet) (event window-configuration-event))
   (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h)
-      (window-event-native-region event)
+                            (window-event-native-region event)
+    (let ((climi::*configuration-event-p* sheet))
+      (let ((new-transformation (make-translation-transformation x1 y1))
+            (new-region (make-bounding-rectangle 0 0 w h)))
+        ;; This indirectly modifies the native region.
+        (climi::%set-sheet-region-and-transformation sheet new-region new-transformation)))
     (log:info "Window configuration [~s ~s ~s ~s] (~s x ~s)" x1 y1 x2 y2 w h)
     (setf (getf *extra* :dims)
           (format nil "[~s ~s ~s ~s] (~s x ~s)" x1 y1 x2 y2 w h))
-    (update-title sheet))
-  (dispatch-repaint sheet (window-event-region event)))
+    (update-title sheet)))
 
 (defmethod handle-event ((sheet plain-sheet) (event window-manager-focus-event))
   (log:info "Changing the keyboard focus to ~s" sheet)
@@ -146,6 +150,8 @@
 (defmethod handle-event ((sheet plain-sheet) (event text-input-event))
   (log:info "Text input ~s" (text-input-event-string event))
   (setf (getf *extra* :str) (text-input-event-string event))
+  (when (string= " " (text-input-event-string event))
+    (repaint-sheet sheet +everywhere+))
   (update-title sheet))
 
 (defmethod handle-event ((sheet plain-sheet) (event pointer-motion-event))
@@ -179,3 +185,30 @@
                 (pointer-event-button event)))
   (update-title sheet))
 
+;;; Repainting protocol
+(defmethod handle-repaint ((sheet plain-sheet) region)
+  (when (region-equal +nowhere+ (sheet-native-region sheet))
+    (log:warn "Repainting a window with no native region"))
+  (let ((medium sheet))
+    (with-bounding-rectangle* (x1 y1 x2 y2) medium
+      (medium-clear-area medium x1 y1 x2 y2)
+      (let ((rect (make-rectangle* (+ x1 25) (+ y1 25) (- x2 25) (- y2 25))))
+        (draw-design medium rect :ink +light-blue+)
+        (draw-design medium rect :filled nil))
+      (draw-circle* medium 0 0 50 :ink (alx:random-elt (make-contrasting-inks 8)))
+      (loop with hs = (text-style-height (medium-text-style medium) medium)
+            with x = 30
+            for y from 30 by hs
+            for object in (list "[30 30]"
+                                "Hello!"
+                                medium
+                                (port medium)
+                                (graft medium))
+            do (draw-text* medium (princ-to-string object) x y :align-y :top))
+      (medium-finish-output medium))))
+
+(defun cl-user::start (&optional (*default-server-path* *default-server-path*)
+                                 (server-args '())
+                       &rest args)
+  (log:config :pattern "%p %m%n")
+  (apply #'open-plain-sheet *default-server-path* server-args args))
