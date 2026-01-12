@@ -2,112 +2,112 @@
 @chapter User manual
 
 @menu
-* Building McCLIM::
-* The first application::
-@c * Photo gallery::
-* Using incremental redisplay::
-* Using presentation types::
-* Using views::
-* Using command tables::
-* Using menu bar::
+* Running McCLIM::
+* Getting started::
+* Advanced concepts::
+@c * How-To Guides::
+@c * Case Studies::
 @end menu
 
-@node Building McCLIM
-@section Building McCLIM
+@node Running McCLIM
+@section Running McCLIM
 
-The @mcclim{} source distribution comes with a number of demos, examples
-and applications.  They are intended to showcase specific @clim{}
-features, demonstrate programming techniques or provide useful tools.
+The @mcclim{} source code comes with a number of examples and
+applications. They are intended to showcase specific @clim{} features,
+demonstrate programming techniques or provide useful tools. You may
+find them in directories @file{Examples} and @file{Apps}.
 
-These demos and applications are available in the @file{Examples} and
-@file{Apps} subdirectories of the source tree's root directory.  The
-following sections give a brief overview of the included examples and
-applications and explain how to compile, load and run them.
-Furthermore, the @file{INSTALL} file in the source tree's root directory
-contains more detailed @mcclim{} installation instructions for your Common
-Lisp implementation.
+@subheading Smoke Test
 
-@subsection Examples and demos
-
-Demos are meant to be run after loading the @t{clim-examples} system
-from the frame created with @code{(clim-demo:demodemo)}.
-
-The easiest way to try this is to use the @emph{Quicklisp} library
-manager. Assuming that Quicklisp has already been set up, trying out the
-demos is straightforward:
+To run a minimal @mcclim{} application frame you need to load the system
+@t{mcclim}, define the frame and call @t{find-application-frame} on it:
 
 @lisp
-(ql:quickload :clim-examples)
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (unless (member :mcclim *features*)
+    (ql:quickload "mcclim")))
+
+(in-package "CLIM-USER")
+
+(define-application-frame smoke-test ()
+  ())
+
+(find-application-frame 'smoke-test)
+@end lisp
+
+The opened application will greet the user with an interactor and the
+prompt ``Command:''. To see global commands type ``Help Commands''.
+
+@ref{fig:figsmoke} shows what ought to be visible on the screen.
+
+@float Figure,fig:figsmoke
+@center @image{figures/usermanual-figsmoke,5in,5in,Screenshot of a smoke test}
+@caption{Screenshot of a minimal application.}
+@end float
+
+@xref{Getting started} for a more complete example.
+
+@subheading Examples
+
+To start the examples, load the system @t{clim-examples} and call the
+function @code{(clim-demo:demodemo)}. The easiest way to try this is
+to use @emph{Quicklisp}:
+
+@lisp
+(ql:quickload "clim-examples")
 (clim-demo:demodemo)
 @end lisp
 
-Alternatively, for the more courageous (which requires separately
-downloading dependencies and setting a local repository), @t{asdf}
-also works well starting from the @mcclim{} source code directory.
+This will open a window presenting a set of available examples.
 
-@lisp
-(asdf:load-system "clim-examples")
-(clim-demo:demodemo)
-@end lisp
-
-The source code of all demos can be found in the @file{Examples}
-directory.
-
-@subsection Applications
+@subheading Applications
 
 Additionally @mcclim{} has a few bundled applications:
 
 @table @file
 @item Apps/Listener
+@clim{}-enabled Lisp listener.
 
-@clim{}-enabled Lisp listener.  System name is @t{clim-listener}.
-@xref{Listener} for more information.
+System name is @t{clim-listener}. @xref{Listener} for more
+information.
 
 @lisp
-(asdf:load-system "clim-listener")
+(ql:quickload "clim-listener")
 (clim-listener:run-listener)
 @end lisp
 
-@item Apps/Clouseau
+This will open a graphical Lisp listener in a separate window.
 
-@clim{}-enabled Lisp inspector.  System name is
-@t{clouseau}.  @xref{Inspector} for more information.
+@item Apps/Clouseau
+@clim{}-enabled Lisp inspector.
+
+System name is @t{clouseau}. @xref{Inspector} for more information.
 
 @lisp
-(asdf:load-system "clouseau")
+(ql:quickload "clouseau")
 (clouseau:inspect clim:+indian-red+)
 @end lisp
 
-@item Apps/Debugger
+This will open a graphical Lisp inspector in a separate window.
 
-Common Lisp debugger implemented in @mcclim{}.  It uses the portable
-debugger interface for @t{sldb} (part of Slime project).  System name is
-@t{clim-debugger}.  @xref{Debugger} for more information.
+@item Apps/Debugger
+@clim{}-enabled Lisp debugger.
+
+System name is @t{clim-debugger}. @xref{Debugger} for more
+information.
 
 @lisp
-(asdf:load-system "clim-debugger")
-(clim-debugger:with-debugger
+(ql:quickload "clim-debugger")
+(clim-debugger:with-debugger ()
  (break "simple-break"))
 @end lisp
 
-@item Apps/Functional-Geometry
-
-Peter Henderson idea, see
-@uref{http://www.ecs.soton.ac.uk/~ph/funcgeo.pdf} and
-@uref{http://www.ecs.soton.ac.uk/~ph/papers/funcgeo2.pdf} implemented in
-Lisp by Frank Buss.  @clim{} Listener interface by Rainer Joswig. System
-name is @t{functional-geometry}.
-
-@lisp
-(asdf:load-system 'functional-geometry)
-(functional-geometry:run-functional-geometry)
-(clim-plot *fishes*) ; from a listener
-@end lisp
+This will open a graphical Lisp debugger in a separate window.
 
 @end table
 
-@node The first application
-@section The first application
+@node Getting started
+@section Getting started
 @cindex building an application
 @cindex writing an application
 
@@ -488,11 +488,19 @@ value of a single number (or @cl{NIL}), but you could think of this as
 displaying all the objects that have been drawn in some figure drawing
 program or displaying all the entries in an address book.
 
-@c @node Photo gallery
-@c @section Photo gallery
+@node Advanced concepts
+@section Advanced concepts
+
+@menu
+* Using incremental redisplay::
+* Using presentation types::
+* Using views::
+* Using command tables::
+* Using menu bar::
+@end menu
 
 @node Using incremental redisplay
-@section Using incremental redisplay
+@subsection Using incremental redisplay
 
 While the example in the previous section is a very simple way of
 structuring an application (let commands arbitrarily modify the data
@@ -561,7 +569,7 @@ output records around and compare them to the new ones that are produced
 during the new iteration.
 
 @node Using presentation types
-@section Using presentation types
+@subsection Using presentation types
 @cindex presentation type
 
 @menu
@@ -570,7 +578,7 @@ during the new iteration.
 @end menu
 
 @node What is a presentation type
-@subsection What is a presentation type
+@subsubsection What is a presentation type
 
 The concept of @emph{presentation types} is central to @clim{}.  Client
 code can choose to output graphical or textual representations of
@@ -601,7 +609,7 @@ clickable in certain contexts, for instance if a date in the month of
 March is requested, only integers between 1 and 31 should be clickable.
 
 @node A simple example
-@subsection A simple example
+@subsubsection A simple example
 
 Consider the following example:
 
@@ -640,8 +648,9 @@ finally displayed (in the interactor pane, which is the standard input
 of the frame), is @samp{the 15 of The third month}.
 
 @node Using views
-@section Using views
+@subsection Using views
 @cindex view
+@cindex views
 
 The @clim{} specification mentions a concept called a @emph{view}, and also
 lists a number of predefined views to be used in various different
@@ -706,7 +715,7 @@ with the person that was passed as an argument, and stores the instance
 as the default view of the main pane.
 
 @node Using command tables
-@section Using command tables
+@subsection Using command tables
 
 @cindex command table
 @cindex command processing
@@ -734,7 +743,7 @@ is @emph{false}, otherwise @t{nil} is returned.
 @end defun
 
 @node Using menu bar
-@section Using menu bar
+@subsection Using menu bar
 
 @cindex menu bar
 
@@ -751,7 +760,7 @@ some quirks of its own, like you need to keep mouse button pressed
 while accessing the sub-menus.
 
 @node Creating Menu bar
-@subsection Creating Menu bar
+@subsubsection Creating Menu bar
 
 @mcclim{} makes creating menu bar quite easy.
 
@@ -785,7 +794,7 @@ menu-item from @t{:command} to @t{:menu} (which requires another
 @t{command-table} as argument) which is described in the next section.
 
 @node Modifying Menu bar
-@subsection Modifying Menu bar
+@subsubsection Modifying Menu bar
 
 Menu bar can be changed anytime by changing @t{command-table}
 associated with the current @t{frame}.
@@ -879,3 +888,9 @@ update the menu bar. For that you need to replace the existing
 @t{setf}. The typical way to do this is to use @t{let} to create a
 copy of @t{frame-command-table}, modify it and at the end call
 @t{setf} to replace the original.
+
+@c @node How-To Guides
+@c @section How-To Guides
+
+@c @node Case Studies
+@c @section Case Studies
