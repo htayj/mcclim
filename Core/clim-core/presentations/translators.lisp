@@ -517,6 +517,10 @@ and used to ensure that presentation-translators-caches are up to date.")
 
 (defgeneric call-presentation-translator
     (translator presentation context-type frame event window x y)
+  (:method :around (translator presentation context-type frame event window x y)
+    (handler-case (call-next-method)
+      (serious-condition ()
+        (values nil nil nil))))
   (:method ((translator presentation-translator) presentation context-type
             frame event window x y)
     ;; Let the translator return an explict ptype of nil to, in effect, abort the
