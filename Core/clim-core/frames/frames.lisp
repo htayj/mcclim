@@ -334,13 +334,18 @@
                      all-panes)
     (setf current-panes (mapcar #'car (sort current-panes #'< :key #'cdr)))
     ;; Populate current-pane list and special pane slots.
-    (let ((interactor            (find-pane-of-type current-panes 'interactor-pane))
-          (application           (find-pane-of-type current-panes 'application-pane))
-          (pointer-documentation (find-pane-of-type all-panes 'pointer-documentation-pane)))
+    (let* ((interactor (find-pane-of-type current-panes 'interactor-pane))
+           (application (find-pane-of-type current-panes 'application-pane))
+           (output-pane (or application interactor))
+           (input-pane (or interactor
+                           application
+                           (find-pane-of-type all-panes 'accept-values-pane)
+                           (find-pane-of-type all-panes 'clim-stream-pane)))
+           (pdoc-pane (find-pane-of-type all-panes 'pointer-documentation-pane)))
       (setf (frame-current-panes frame) current-panes
-            (frame-standard-output frame) (or application interactor)
-            (frame-standard-input frame) (or interactor (frame-standard-output frame))
-            (frame-pointer-documentation-output frame) pointer-documentation))))
+            (frame-standard-output frame) output-pane
+            (frame-standard-input frame) input-pane
+            (frame-pointer-documentation-output frame) pdoc-pane))))
 
 (defmethod layout-frame ((frame application-frame) &optional width height)
   (when (alexandria:xor width height)
