@@ -1944,6 +1944,13 @@ the associated sheet can be determined."
         ((:top-to-bottom :bototm-to-top)
          (values x (+ y dy)))))))
 
+(defun find-ancestor-with-start-cursor-position (record)
+  (if (output-record-start-cursor-position record)
+      record
+      (if-let ((parent (output-record-parent record)))
+        (find-ancestor-with-start-cursor-position parent)
+        nil)))
+
 (defgeneric position-from-text-index (stream record text-index)
   (:method (stream (record compound-output-record) text-index)
     (assert (<= 0 text-index))
@@ -1959,9 +1966,8 @@ the associated sheet can be determined."
          (setf lastr r))
        record)
       (if lastr
-          (position-from-text-index stream lastr
-                                    (output-record-text-length lastr))
-          (if-let ((updating-parent *current-updating-output*))
+          (position-from-text-index stream lastr (output-record-text-length lastr))
+          (if-let ((updating-parent (find-ancestor-with-start-cursor-position record)))
             (output-record-start-cursor-position updating-parent)
             (call-next-method)))))
   (:method (stream (record text-displayed-output-record) text-index)
