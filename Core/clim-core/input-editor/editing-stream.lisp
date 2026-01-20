@@ -329,12 +329,15 @@
            (below (text-style-descent ts stream))
            (inner-stream (encapsulating-stream-stream stream))
            (editing-cursor (editing-cursor stream)))
-      (setf (cursor-position editing-cursor) (values x (+ y above)))
+      ;; We update the cursor position to:
+      ;; - avoid scrolling to the end after new output
+      ;; - draw editing cursor at the correct position
+      (setf (cursor-position (stream-text-cursor stream)) (values x y))
+      (setf (cursor-position editing-cursor) (values 0 0))
       (setf (cursor-offset editing-cursor) (values 0 above))
       (setf (cursor-extent editing-cursor) (values 0 below))
-      (draw-design inner-stream editing-cursor)
-      ;; Update the stream cursor to avoid scrolling to the end.
-      (update-cursor (stream-text-cursor stream) editing-cursor)
+      (with-room-for-graphics (inner-stream :first-quadrant nil :move-cursor nil)
+        (draw-design inner-stream editing-cursor))
       ;; This shows the current index below the cursor.
       #+ (or)
       (progn
