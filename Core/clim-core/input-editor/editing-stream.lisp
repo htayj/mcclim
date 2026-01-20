@@ -37,11 +37,11 @@
                      :open-p t))
 
 (defmethod initialize-instance :after ((stream standard-input-editing-stream)
-                                       &key initial-contents)
+                                       &key initial-contents open-p)
   (setf (editing-cursor stream)
         (make-instance 'standard-text-cursor
                        :sheet (encapsulating-stream-stream stream)
-                       :visibility :off))
+                       :visibility (if open-p :off nil)))
   (let* ((buffer (input-editor-buffer stream))
          (line-0 (cluffer:find-line buffer 0))
          (scan-cursor (make-buffer-cursor :lsticky))
@@ -73,7 +73,6 @@
   (setf (stream-open-p stream) nil)
   (reset-scan-pointer stream 0)
   (erase-typeout stream)
-  (setf (cursor-visibility (editing-cursor stream)) nil)
   ;; Update the stream cursor position.
   (let ((cursor (stream-text-cursor stream)))
     (empty-stream-cursor stream cursor)
@@ -81,6 +80,10 @@
           (output-record-end-cursor-position (%stream-prompt-record stream))))
   (setf (%stream-rescanning-p stream) nil)
   (redraw-input-buffer stream))
+
+(defmethod (setf stream-open-p) :after (new-value (stream standard-input-editing-stream))
+  (setf (cursor-visibility (editing-cursor stream))
+        (if new-value :off nil)))
 
 (defun restart-input-editing (stream)
   (when (open-stream-p stream)
