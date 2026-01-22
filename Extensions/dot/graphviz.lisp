@@ -29,7 +29,7 @@ visualization tools."
       (setf layout-engine (string-downcase (string layout-engine))))
     (push (format nil "-K~A" layout-engine) args)
 
-    (let* ((raw-out (uiop:run-program (list* (or program dot:*dot-path*)
+    (let* ((raw-out (uiop:run-program (list* (or program dot:*dot-path* (cl-dot::find-dot) "dot")
                                              args)
                                       :input (lambda (stream)
                                                (dot:print-graph dot-graph :stream stream :directed directed))
