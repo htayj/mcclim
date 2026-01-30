@@ -2,6 +2,7 @@
 @chapter Reference manual
 
 @menu
+* Glossary::
 * Concepts::
 * Sheet hierarchies::
 * Drawing functions::
@@ -10,6 +11,210 @@
 * Command Processing::
 * Incremental redisplay::
 @end menu
+
+@node Glossary
+@section Glossary
+
+@glossentry{Active gadget}
+
+An active gadget is available for input. For most gadgets, this means
+processing events when active and ignoring events when not active.
+
+@glossentry{Armed gadget}
+
+The exact definition of arming and disarming varies between kinds of
+gadgets, but typically a gadget becomes armed when the pointer is moved
+into its region.
+
+@glossentry{Device transformation}
+
+TODO
+
+@glossentry{Direct mirror}
+
+A @glossref{mirror, Mirror} of a sheet which is not shared with any of the
+ancestors of the sheet.  All grafted @mcclim{} sheets have mirrors, but not
+all have direct mirrors.  A @mcclim{} sheet that does not have a direct
+mirror uses the direct mirror of its first ancestor having a direct
+mirror for graphics output.  Asking for the direct mirror of a sheet
+that does not have a direct mirror returns @t{nil}.
+
+Whether a @mcclim{} sheet has a direct mirror or not, is decided by the
+frame manager.  Some frame managers may only allow for the graft to be a
+mirrored sheet.  Even frame managers that @emph{allow} hierarchical
+mirrors may decide not to allocate a direct mirror for a particular
+sheet.  Although sheets with a direct mirror must be instances of the
+class @class{mirrored-sheet-mixin}, whether a @mcclim{} sheet has a
+direct mirror or not is not determined statically by the class of a
+sheet, but dynamically by the frame manager.
+
+@glossentry{Medium}
+
+An object that contains the state information required for producing
+output on a particular sheet.
+
+@glossentry{Medium transformation}
+
+A transformation that converts the coordinates presented to the drawing
+functions to the medium's coordinate system.  The identity
+transformation by default.
+
+@glossentry{Mirror}
+
+A device window such as an X11 window that parallels a @gloss{sheet} in
+the @clim{} @gloss{sheet hierarchy}.  A @gloss{sheet} having such a
+@emph{direct} mirror is called a @glossref{mirrored sheet,Mirrored
+sheet}.  When @gloss{drawing functions} are called on a
+@gloss{mirrored sheet}, they are forwarded to the host windowing system
+as drawing commands on the @gloss{mirror}.
+
+@clim{} @gloss{sheet}s that are not mirrored must be @gloss{descendents}
+(direct or indirect) of a @glossref{mirrored sheet,Mirrored sheet}, which
+will then be the @gloss{sheet} that receives the drawing commands.
+
+@glossentry{Mirrored sheet}
+
+A @gloss{sheet} in the @clim{} @gloss{sheet hiearchy} that has a direct
+parallel (called the @glossref{direct mirror,Direct mirror}) in the host
+windowing system.  A mirrored sheet is always an instance of the class
+@class{mirrored-sheet-mixin}, but instances of that class are not
+necessarily mirrored sheets.  The sheet is called a mirrored sheet only
+if it currently has a direct mirror.  There may be several reasons for
+an instance of that class not to currently have a direct mirror.  One is
+that the sheet is not @gloss{grafted}.  Only grafted sheets can have
+mirrors.  Another one is that the @gloss{frame manager} responsible for
+the look and feel of the sheet hierarchy may decide that it is
+inappropriate for the sheet to have a direct mirror, for instance if the
+underlying windowing system does not allow nested windows inside an
+application, or that it would simply be a better use of resources not to
+create a direct mirror for the sheet.  An example of the last example
+would be a stream pane inside a the @gloss{viewport} of a
+@gloss{scroller pane}.  The graphics objects (usually text) that appear
+in a stream pane can have very large coordinate values, simply because
+there are many lines of text.  Should the stream pane be mirrored, the
+coordinate values used on the mirror may easily go beyond what the
+underlying windowing system accepts.  X11, for instance, can not handle
+coordinates greater than 64k (16 bit unsigned integer).  By not having a
+direct mirror for the stream pane, the coordinates will be translated to
+those of the (not necessarily direct) mirror of the @gloss{viewport}
+before being submitted to the windowing system, which gives more
+reasonable coordinate values.
+
+It is important to realize the implications of this terminology.  A
+mirrored sheet is therefore not a sheet that has a mirror.  All grafted
+sheets have mirrors.  For the sheet to be a mirrored sheet it has to
+have a @emph{direct} mirror.  Also, a call to @genfun{sheet-mirror}
+returns a mirror for all grafted sheets, whether the sheet is a mirrored
+sheet or not.  A call to @genfun{sheet-direct-mirror}, on the other
+hand, returns @t{nil} if the sheet is not a mirrored sheet.
+
+@glossentry{Mirror transformation}
+
+The transformation that transforms coordinates in the coordinate system
+of a mirror (i.e. the native coordinates of the mirror) to native
+coordinates of its parent in the underlying windowing system.  On most
+systems, including X, this transformation will be a simple translation.
+
+@glossentry{Native coordinates}
+
+Each mirror has a coordinate system called the native coordinate system.
+Usually, the native coordinate system of a mirror has its origin in the
+upper-left corner of the mirror, the x-axis grows to the right and the
+y-axis downwards.  The unit is usually pixels, but the frame manager can
+impose a native coordinate system with other units, such as millimeters.
+
+The native coordinate system of a sheet is the native coordinate system
+of its mirror (direct or not).  Thus, a sheet without a direct mirror
+has the same native coordinate system as its parent.  To obtain native
+coordinates of the parent of a mirror, use the @glossref{mirror
+transformation,Mirror transformation}.
+
+@glossentry{Native region}
+
+The native region of a sheet is the intersection of its region and the
+sheet region of all of its parents, expressed in the @glossref{native
+coordinates,Native coordinates} of the sheet.
+
+@glossentry{Native transformation}
+
+TODO
+
+@glossentry{Potentially visible area}
+
+A bounded area of an otherwise infinte drawing plane that is visible
+unless it is covered by other @glossref{visible areas,Visible area}.
+
+@glossentry{Sheet coordinates}
+
+The coordinate system of coordinates obtained by application of the
+@glossref{user transformation,User transformation}.
+
+@glossentry{Sheet region}
+
+The @gloss{region} of a sheet determines the visible part of the drawing
+plane.  The dimensions of the sheet region are given in @glossref{sheet
+coordinates,Sheet coordinates}.  The location of the visible part of a
+sheet within its @gloss{parent sheet} is determined by a combination of
+the @glossref{sheet transformation,Sheet transformation} and the position
+of the sheet region.
+
+For instance, assuming that the sheet region is a rectangle with its
+upper-left corner at @math{(2, 1)} and that the sheet transformation is
+a simple translation @math{(3, 2)}.  Then the origin of the
+@glossref{sheet coordinate system,Sheet coordinates} is at the point
+@math{(3, 2)} within the @gloss{sheet coordinate system} of its
+@gloss{parent sheet}.  The origin of its coordinate system is not
+visible, however, because the visible region has its upper-left corner
+at @math{(2, 1)} in the @gloss{sheet coordinate system}.  Thus, the
+visible part will be a rectangle whose upper-left corner is at @math{(5,
+3)} in the @gloss{sheet coordinate system} of the @gloss{parent sheet}.
+
+Panes and gadgets alter the region and @gloss{sheet transformation} of
+the underlying sheets (panes and gadgets are special kinds of sheets) to
+obtain effects such as scrolling, zooming, coordinate system
+transformations, etc.
+
+@glossentry{Sheet transformation}
+
+The transformation used to transform @glossref{sheet coordinates,Sheet
+coordinates} of a sheet to @gloss{sheet coordinates} of its
+@gloss{parent sheet}.  The sheet transformation determines the position,
+shape, etc. of a sheet within the coordinate system of its parent.
+
+Panes and gadgets alter the transformation and @glossref{sheet
+region,Sheet region} of the underlying sheets (panes and gadgets are
+special kinds of sheets) to obtain effects such as scrolling, zooming,
+coordinate system transformations, etc.
+
+@glossentry{Clipping region}
+
+TODO
+
+@glossentry{User clipping region}
+
+A @glossref{clipping region,Clipping region} used to limit the effect of
+@gloss{drawing functions}.  The user @gloss{clipping region} is stored
+in the @glossref{medium,Medium}.  It can be altered either by updating the
+@gloss{medium}, or by passing a value for the @code{:clipping-region}
+@gloss{drawing option} to a @gloss{drawing function}.
+
+@glossentry{User coordinates}
+
+The coordinate system of coordinates passed to the @gloss{drawing
+functions}.
+
+@glossentry{User transformation}
+
+A transformation used to transform @glossref{user coordinates,User
+coordinates} into @glossref{sheet coordinates,Sheet coordinates}.  The
+user transformation is stored in the @glossref{medium,Medium}.  It can be
+altered either by updating the @gloss{medium}, or by passing a value for
+the :transformation @gloss{drawing option} to a @gloss{drawing
+function}.
+
+@glossentry{Visible area}
+
+TODO
 
 @node Concepts
 @section Concepts
