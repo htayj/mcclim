@@ -134,6 +134,8 @@ separately and independently.
 @node Development History
 @section Development History
 
+@subsection Early years (1998-2000)
+
 Mike McDonald started developing @mcclim{} in 1998.  His initial objective
 was to be able to run the famous ``address book'' demo, and to
 distribute the first version when this demo ran.  With this in mind, he
@@ -163,6 +165,8 @@ major turning point for the project, as the code base was now
 sufficiently large that a number of small demos were actually running.
 Robert then spent a few months merging his code into that produced by
 Mike.
+
+@subsection Consolidation (2000-2002)
 
 Arthur Lemmens wrote the initial version of the code for the gadgets in
 June of 2000.
@@ -200,7 +204,7 @@ was forced to suggest a different project.  Thus, Iban and Julien,
 together with two other students, were assigned to work on Gsharp, an
 interactive score editor.  Gsharp was the original reason for Robert to
 start working on @clim{} as he needed a toolkit for writing a graphical
-user interface for Ghsarp.  The lack of a freely-available version of a
+user interface for Gsharp.  The lack of a freely-available version of a
 widely-accepted toolkit such as @clim{} made him decide to give it a
 shot.  Robert's idea was to define the student project so that a maximum
 of code could be written as part of @mcclim{}.  The result was a
@@ -241,7 +245,7 @@ May of 2001.
 One student in particular, Arnaud Rouanet started becoming interested in
 the rest of @clim{} as well.  During early 2001, he fixed several bugs and
 also added new code, in particular in the code for regions, graphics,
-and clx-mediums.
+and CLX-mediums.
 
 Arnaud and Lionel were hired by Robert for the summer of 2001 to work on
 several things.  In particular, they worked on getting output recording
@@ -268,3 +272,135 @@ was to make SBCL and CMUCL support Unicode.  He therefore worked to make
 that happen.  So far (summer 2001) he has contributed a number of
 cosmetic fixes to @mcclim{} and also worked on a GTK-like gadget set.  He
 finally started work to get the OpenGL backend operational.
+
+The following years saw constant improvements to various parts of the
+system and portability fixes. In 2004 @mcclim{} hosting has moved to
+common-lisp.net.
+
+@subsection Expansion (2003-2009)
+
+Mike McDonald continued to work on @mcclim{} until 2004. He focused on
+on integrating external contributor patches, core infrastructure and
+implementation compatibility fixes.
+
+Alexey Dejneka worked @mcclim{} until 2003. He continued work on core
+infrastructure including output recording, formatting, presentations,
+gadgets and drawing primitives.
+
+Andy Hefner worked consistently across all seven years, working on
+core infrastructure including presentation system, formatting output,
+gadgets and backends. He implemented native lisp @emph{TrueType}
+renderer and authored @t{clim-listener} that is still part of
+@mcclim{}.
+
+Gilbert Baumann continued working on @mcclim{} until 2005, focusing
+primarily on core functionality such as the space allocation protocol
+and gadget support. He authored most of the @emph{X11} backend,
+including support for antialiased fonts. In 2010, he briefly returned
+and contributed a number of improvements to the windowing subsystem.
+
+Timothy Moore continued work on @mcclim{} until 2006. He continued
+improving presentation system and added presentation histories. He
+worked on core infrastructure across whole system and designed the
+backend architecture.
+
+Christophe Rhodes between 2003-2010 contirbuted many portability and
+functionality improvements. He implemented @emph{subtypep} procedure
+for presentation types and worked on core infrastructure, including
+command processing, layout optimizations and @emph{Drei}.
+
+David Lichteblau waas a major contributor during 2006-2008 focused on
+backend work and rendering system development. His sustained effort on
+backend improvements was critical to system stability and performance.
+
+Andreas Fuchs contributed during 2005-2008 with focus on build system
+improvements and the release process. His infrastructure work resulted
+in numerous releases and easier project compilation and deployment.
+
+Robert Strandh was a steady contributor across 2003-2010 and later. He
+focused on core protocol correctness and documentation. He also worked
+on the inspector application and @emph{Drei}.
+
+Dan Barlow during 2003-2005 improved @mcclim{} and SBCL compatibility
+and documentation.
+
+Troels Henriksen during 2006-2008 integrated and substantially
+extended @emph{Drei}, the input editing substrate ported from Climacs.
+It replaced @emph{Goatee} as a core input editing implementation.
+
+Peter Scott contributed during 2005-2008. His work focused on targeted
+improvements and continued enhancements.
+
+Duncan Rose was active between 2004-2006 with an aim to port @mcclim{}
+to @emph{Cocoa}. This resulted in many improvements that benefited all
+backends.
+
+During this period, many developers worked both on @mcclim{} itself
+and on notable related applications. A full understanding of this
+phase in @emph{Common Lisp} history requires cross-referencing
+contributions across @mcclim{} and these projects, including
+@emph{Closure} (a web browser), @emph{Climacs} (a code editor),
+@emph{Gsharp} (a score editor), and @emph{CLX} (an implementation of
+the @emph{X11} protocol), among others.
+
+This period marked the transition of McCLIM from a research-driven
+system into a usable and extensible graphical toolkit.
+
+@subsection Hiatus and maintenance (2009-2015)
+
+Starting from 2009 project development went on hiatus with occasional
+commits from Tim Moore and Robert Strandh, who maintained @mcclim{}
+until other developers joined in.
+
+@subsection Revival and modernization (2016-present)
+
+In 2016 Daniel Kochmański contributed a few portability patches to make
+@mcclim{} work on Embeddable Common Lisp. Most notably he replaced code
+for multiprocessing with a portability layer @emph{bordeaux-threads}. Later
+this year Robert Strandh hired him to work on @mcclim{} that lasted
+until beginning of 2017. Daniel stayed with the project as a maintainer.
+
+The same year Robert Strandh and Daniel Kochmański started a fundraiser
+to support the development. The program involved bounties for solving
+tasks in order to involve more people in the project. Bounties were a
+moderate success, but the fundraised money allowed for continued work.
+
+Between 2016 and 2017 Alessandro Serra joined the project and provided
+many fixes to gadgets, and then implemented the software renderer based
+on @t{cl-vectors} that may be used to generate images and as a renderer
+in new backends.
+
+Between 2016 and 2018 Elias Mårtenson provided numerous valuable
+suggestions for functionality and worked on the CLX backend. He also
+rewrote the FFI freetype renderer to ensure support for text shaping.
+
+Since 2017 Nisar Ahmad started extensive testing of various parts of
+the system that improved @mcclim{} overall quality by reporting bugs
+and following up with improvement suggestions.
+
+Between 2017 and 2019 Cyrus Harmon directly contributed various fixes
+to printing and geometry module, substantially improved drawing tests
+and contributed a new backend targeting @emph{PDF}.
+
+Between 2017 and 2022 Jan Moringen provided many important changes,
+like improving specification conformance, gadgets and writing test
+suites. Among other contributions, he notably wrote the new inspector
+@t{clouseau} that is part of @mcclim{} source code. During that period
+he co-maintained @mcclim{}.
+
+In 2018 Andrea De Michele started extensive testing of the system and
+contributed patches to numerous issues and new examples.
+
+In 2024 Charlie McMackin started working on the Wayland backend and
+improved various gadgets. Most notably he implemented missing slider
+gadget options to conform to the specification.
+
+From 2016 Daniel Kochmański led an effort to modernize the codebase.
+He focused on fixing issues, reducing dependencies, improving core
+infrastructure and backends and implementing new features. Notably he
+made geometry substrate algebra closed under region operations,
+implemented thread-safe concurrent drawing on streams and rewritten
+input editing facilities.
+
+The modernization phase shifted @mcclim{} toward long-term
+maintainability, specification conformance, and active development.
