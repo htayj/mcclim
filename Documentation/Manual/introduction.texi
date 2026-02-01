@@ -284,53 +284,45 @@ until other developers joined in.
 
 @subsection Revival and modernization (2016-present)
 
-In 2016 Daniel Kochmański contributed a few portability patches to make
-@mcclim{} work on Embeddable Common Lisp. Most notably he replaced code
-for multiprocessing with a portability layer @emph{bordeaux-threads}. Later
-this year Robert Strandh hired him to work on @mcclim{} that lasted
-until beginning of 2017. Daniel stayed with the project as a maintainer.
+From 2016 onward, @mcclim{} entered a period of sustained revival and
+modernization. Daniel Kochmański (2016-present) began by improving
+portability, replacing platform-specific multiprocessing code with a
+portable @emph{bordeaux-threads} layer. Later that year, Robert
+Strandh (2016-present) brought him on as a maintainer, and together
+they organized a fundraiser with bounties to encourage wider community
+involvement, providing crucial support for ongoing development.
 
-The same year Robert Strandh and Daniel Kochmański started a fundraiser
-to support the development. The program involved bounties for solving
-tasks in order to involve more people in the project. Bounties were a
-moderate success, but the fundraised money allowed for continued work.
+Between 2016 and 2018, the focus was on cleanup and building the
+community. Alessandro Serra (2016-2017) fixed numerous gadget issues
+and implemented a software renderer based on @t{cl-vectors}, while
+Elias Mårtenson (2016-2018) improved the CLX backend and rewrote the
+FFI freetype renderer to ensure proper text shaping. Nisar Ahmad
+(2017-2022) conducted extensive testing across the system, reporting
+bugs and suggesting improvements that significantly enhanced overall
+stability.
 
-Between 2016 and 2017 Alessandro Serra joined the project and provided
-many fixes to gadgets, and then implemented the software renderer based
-on @t{cl-vectors} that may be used to generate images and as a renderer
-in new backends.
+From 2019 to 2021, development emphasized refactoring and
+performance. Jan Moringen (2017-2022) and Daniel Kochmański
+(2016-present) co-maintained the project, performing extensive peer
+reviews and introducing comprehensive test suites to strengthen
+reliability and specification compliance. The geometry module was
+overhauled, the CLX backend was rewritten for faster rendering,
+transformations were accelerated, and transparency support was
+added. During this period, Cyrus Harmon (2017-2019) contributed fixes
+to printing and geometry and developed a PDF backend, further
+extending @mcclim{}’s capabilities.
 
-Between 2016 and 2018 Elias Mårtenson provided numerous valuable
-suggestions for functionality and worked on the CLX backend. He also
-rewrote the FFI freetype renderer to ensure support for text shaping.
+From 2022 onward, the focus shifted to new functionality and
+modernization of core subsystems. Daniel Kochmański (2016-present)
+refactored the native @emph{TrueType} renderer, introduced kerning and
+transformed text support, rewrote input editing, and implemented
+abstractions for completion and accept-values, while making drawing to
+@emph{CLIM streams} thread-safe. Andrea De Michele (2018-present)
+contributed extensively through testing, patches, and new
+demonstration examples, while Charlie McMackin (2024-present) began
+work on the Wayland backend, improving gadgets and implementing
+missing slider options to better align with the specification.
 
-Since 2017 Nisar Ahmad started extensive testing of various parts of
-the system that improved @mcclim{} overall quality by reporting bugs
-and following up with improvement suggestions.
-
-Between 2017 and 2019 Cyrus Harmon directly contributed various fixes
-to printing and geometry module, substantially improved drawing tests
-and contributed a new backend targeting @emph{PDF}.
-
-Between 2017 and 2022 Jan Moringen provided many important changes,
-like improving specification conformance, gadgets and writing test
-suites. Among other contributions, he notably wrote the new inspector
-@t{clouseau} that is part of @mcclim{} source code. During that period
-he co-maintained @mcclim{}.
-
-In 2018 Andrea De Michele started extensive testing of the system and
-contributed patches to numerous issues and new examples.
-
-In 2024 Charlie McMackin started working on the Wayland backend and
-improved various gadgets. Most notably he implemented missing slider
-gadget options to conform to the specification.
-
-From 2016 Daniel Kochmański led an effort to modernize the codebase.
-He focused on fixing issues, reducing dependencies, improving core
-infrastructure and backends and implementing new features. Notably he
-made geometry substrate algebra closed under region operations,
-implemented thread-safe concurrent drawing on streams and rewritten
-input editing facilities.
-
-The modernization phase shifted @mcclim{} toward long-term
-maintainability, specification conformance, and active development.
+These combined efforts of cleanup, refactoring, and feature development
+transformed @mcclim{} into a robust, maintainable, and extensible
+graphical toolkit ready for contemporary applications.
