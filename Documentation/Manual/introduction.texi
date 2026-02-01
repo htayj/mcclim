@@ -279,72 +279,53 @@ common-lisp.net.
 
 @subsection Expansion (2003-2009)
 
-Mike McDonald continued to work on @mcclim{} until 2004. He focused on
-on integrating external contributor patches, core infrastructure and
-implementation compatibility fixes.
+From 2003 onward, @mcclim{} entered a period of rapid functional
+growth, evolving from an experimental system into a fully usable and
+extensible graphical toolkit. Core infrastructure saw significant
+improvements, including enhancements to the presentation system,
+gadget support, formatting, and backend integration. Mike McDonald
+(2003-2004) continued to refine compatibility across implementations
+and integrated external patches, ensuring a solid foundation for
+further development. Alexey Dejneka (until 2003) contributed to output
+recording, formatting, presentations, and drawing primitives, helping
+stabilize the core functionality.
 
-Alexey Dejneka worked @mcclim{} until 2003. He continued work on core
-infrastructure including output recording, formatting, presentations,
-gadgets and drawing primitives.
-
-Andy Hefner worked consistently across all seven years, working on
-core infrastructure including presentation system, formatting output,
-gadgets and backends. He implemented native lisp @emph{TrueType}
-renderer and authored @t{clim-listener} that is still part of
-@mcclim{}.
-
-Gilbert Baumann continued working on @mcclim{} until 2005, focusing
-primarily on core functionality such as the space allocation protocol
-and gadget support. He authored most of the @emph{X11} backend,
-including support for antialiased fonts. In 2010, he briefly returned
-and contributed a number of improvements to the windowing subsystem.
-
-Timothy Moore continued work on @mcclim{} until 2006. He continued
+During this period several contributors strengthened @mcclim{}’s core
+infrastructure. Andy Hefner (2003-2010) worked on the presentation
+system, formatting, gadgets, and backends, and implemented a native
+Lisp TrueType renderer and the @t{clim-listener}. Gilbert Baumann
+(2003-2005, 2010) worked on core functionality including the space
+allocation protocol and gadgets, authored most of the @emph{X11}
+backend with antialiased fonts, and briefly returned in 2010 to
+improve the windowing subsystem. Timothy Moore (2003-2006) continued
 improving presentation system and added presentation histories. He
 worked on core infrastructure across whole system and designed the
 backend architecture.
 
-Christophe Rhodes between 2003-2010 contirbuted many portability and
-functionality improvements. He implemented @emph{subtypep} procedure
-for presentation types and worked on core infrastructure, including
-command processing, layout optimizations and @emph{Drei}.
+During this period, input editing and editor functionality saw major
+advancement. Troels Henriksen (2006-2008) integrated and extended
+Drei, a port of Climacs’ input editing substrate, which replaced
+Goatee as the core input system, bringing incremental redisplay,
+syntax highlighting, and buffer management. Christophe Rhodes
+(2003-2010) contributed to command processing, layout optimization,
+and Drei integration, alongside portability and core system
+improvements. David Lichteblau (2006-2008) focused on backend
+rendering, substantially improving performance and stability.
 
-David Lichteblau waas a major contributor during 2006-2008 focused on
-backend work and rendering system development. His sustained effort on
-backend improvements was critical to system stability and performance.
+System-wide infrastructure also advanced through improved Unicode and
+build system support (Andreas Fuchs, 2005-2008), as well as
+portability and core protocol corrections (Robert Strandh,
+2003-2010). Duncan Rose (2004-2006) worked on porting @mcclim{} to Cocoa,
+which yielded enhancements benefiting all backends. Smaller, targeted
+improvements and continued functionality refinements were made by
+contributors such as Peter Scott (2005-2008) and Dan Barlow
+(2003-2005).
 
-Andreas Fuchs contributed during 2005-2008 with focus on build system
-improvements and the release process. His infrastructure work resulted
-in numerous releases and easier project compilation and deployment.
-
-Robert Strandh was a steady contributor across 2003-2010 and later. He
-focused on core protocol correctness and documentation. He also worked
-on the inspector application and @emph{Drei}.
-
-Dan Barlow during 2003-2005 improved @mcclim{} and SBCL compatibility
-and documentation.
-
-Troels Henriksen during 2006-2008 integrated and substantially
-extended @emph{Drei}, the input editing substrate ported from Climacs.
-It replaced @emph{Goatee} as a core input editing implementation.
-
-Peter Scott contributed during 2005-2008. His work focused on targeted
-improvements and continued enhancements.
-
-Duncan Rose was active between 2004-2006 with an aim to port @mcclim{}
-to @emph{Cocoa}. This resulted in many improvements that benefited all
-backends.
-
-During this period, many developers worked both on @mcclim{} itself
-and on notable related applications. A full understanding of this
-phase in @emph{Common Lisp} history requires cross-referencing
-contributions across @mcclim{} and these projects, including
-@emph{Closure} (a web browser), @emph{Climacs} (a code editor),
-@emph{Gsharp} (a score editor), and @emph{CLX} (an implementation of
-the @emph{X11} protocol), among others.
-
-This period marked the transition of McCLIM from a research-driven
-system into a usable and extensible graphical toolkit.
+This period also saw @mcclim{} supporting notable applications like
+Closure, Gsharp, and Climacs, with contributors often working across
+the system and these projects. Together, these efforts transformed
+@mcclim{} into a functional, extensible graphical toolkit suitable for
+real-world applications.
 
 @subsection Hiatus and maintenance (2009-2015)
 
