@@ -166,116 +166,64 @@ sufficiently large that a number of small demos were actually running.
 Robert then spent a few months merging his code into that produced by
 Mike.
 
-@subsection Consolidation (2000-2002)
+@subsection Consolidation (2000–2002)
 
-Arthur Lemmens wrote the initial version of the code for the gadgets in
-June of 2000.
+Following the early development of @mcclim{}, the project entered a
+period of consolidation, unifying the code base and expanding its
+functionality. In 2000, Arthur Lemmens developed the first version of
+the gadget library, while Bordeaux students Iban Hatchondo and Julien
+Boninfante, hired by Robert, implemented pane protocols and additional
+gadgets such as push buttons, demonstrated through a simple calculator
+demo.
 
-Bordeaux students Iban Hatchondo and Julien Boninfante were hired by
-Robert for a 3-month summer project during the summer of 2000.  Their
-objective was to get most of the pane protocols written (in particular
-space composition and space allocation) as well as some of the gadgets
-not already written by Arthur, in particular push buttons.  The
-calculator demo was written to show the capabilities of their code.
-
-In July of 2000, Robert invited Gilbert to the LSM-2000 meeting in
-Bordeaux (libre software meeting).  This meeting is a gathering of
-developers of free software with the purpose of discussing strategy,
-planning future projects, starting new ones, and working on existing
-ones.  The main result of this meeting was that Gilbert managed to merge
-his code for regions and transformations into the main code base written
-by Mike, Robert, Iban, and Julien.  This was also a major step towards a
-final system.  We now had one common code base, with a near-complete
-implementation of regions, transformations, sheet protocols, ports,
-grafts, graphics, mediums, panes, and gadgets.
+A major milestone came at the LSM-2000 meeting in Bordeaux in July of
+2000, where Gilbert Baumann merged his work on regions and
+transformations with the main code base written by by Mike, Robert,
+Iban, and Julien. This created a unified system with near-complete
+support for regions, transformations, sheet protocols, ports, graphics,
+mediums, panes, and gadgets.
 
 Meanwhile, Mike was again able to work on the project, and during 2000
 added much of the missing code for handling text interaction and
 scrolling.  In particular, output recording could now be used to
 redisplay the contents of an interactor pane.  Mike and Robert also
 worked together to make sure the manipulation of sheet transformations
-and sheet regions as part of scrolling and space-allocation respected
+and sheet regions as part of scrolling and space allocation respected
 the specification.
 
-Robert had initially planned for Iban and Julien to work on @mcclim{}
-for their fifth-year student project starting late 2000 and continuing
-until end of march 2001.  For reasons beyond his control, however, he
-was forced to suggest a different project.  Thus, Iban and Julien,
-together with two other students, were assigned to work on Gsharp, an
-interactive score editor.  Gsharp was the original reason for Robert to
-start working on @clim{} as he needed a toolkit for writing a graphical
-user interface for Gsharp.  The lack of a freely-available version of a
-widely-accepted toolkit such as @clim{} made him decide to give it a
-shot.  Robert's idea was to define the student project so that a maximum
-of code could be written as part of @mcclim{}.  The result was a
-complete rewrite of the space-allocation and space-composition
-protocols, and many minor code snippets.
+One of the first complex applications built on @mcclim{} during this
+period was Gsharp, an interactive score editor. Gsharp served as a
+``killer app'', exercising many toolkit features. As part of the Gsharp
+project, Robert wrote the code for menu bars and for a large part of
+chapter 27 (Command Processing). Julien Boninfante also extended the
+system to allow images as button labels.
 
-As part of the Gsharp project, Robert wrote the code for menu bars and
-for a large part of chapter 27 (Command Processing).
+Additional contributions came from Bordeaux students Gregory Bossard,
+Michel Cabot, Cyrille Dindart, Lionel Vergé, Loïc Lacomme, Nicolas
+Louis, Arnaud Rouanet, and Lionel Salabartan. They worked on efficient
+2D image rendering, file-selector gadget, and various minor
+protocols. Arnaud Rouanet and Lionel Vergé were later hired in the
+summer of 2001 and worked on output recording, various sheet protocols,
+and the first version of the PostScript backend. They also developed
+@clim{}-fig, a demonstration of output recording. Arnaud Rouanet became
+increasingly involved with @mcclim{}, contributing fixes and new code
+for regions, graphics, and CLX mediums.
 
-Julien was hired for six months (April to September of 2001) by Robert
-to make major progress on @mcclim{}.  Julien's first task was to create a
-large demo that showed many of the existing features of @mcclim{} (a
-``killer app'').  It was decided to use Gsharp since Julien was already
-familiar with the application and since it was a sufficiently
-complicated application that most of the features would be tested.  An
-additional advantage of a large application was to serve as a ``smoke
-test'' to run whenever substantial modifications to the code base had
-been made.  As part of the Gsharp project, Julien first worked on adding
-the possibility of using images as button labels.
+Timothy Moore contributed essential functionality to the presentation
+system, including presentation type definitions, method dispatch, and
+the core present and accept methods. He also began developing input
+editing streams, which formed the basis for the Goatee editor written in
+2002.
 
-Early 2001, Robert had already written the beginning of a library for
-manipulating 2-dimensional images as part of @mcclim{}.  A group of four
-fourth-year students (Gregory Bossard, Michel Cabot, Cyrille Dindart,
-Lionel Verg@'e) at the university of Bordeaux was assigned the task of
-writing efficient code for displaying such images subject to arbitrary
-affine transformations.  This code would be the base for drawing all
-kinds of images such as icons and button labels, but also for an
-application for manipulating document images.  The project lasted from
-January to May of 2001.
+Alexey Dejneka implemented table formatting, bordered output, and
+extended the PostScript output facility. Meanwhile, Brian Spilsbury
+worked on internationalization support, including enabling Unicode in
+SBCL and CMUCL, and also contributed to a GTK-like gadget set and early
+OpenGL backend work.
 
-Another group of four fourth-year students (Lo@"ic Lacomme, Nicolas Louis,
-Arnaud Rouanet, Lionel Salabartan) at the university of Bordeaux was
-assigned the task of writing a file-selector gadget presented as a tree
-of directories and files, and with the ability to open and close
-directories, to select files, etc.  The project lasted from January to
-May of 2001.
-
-One student in particular, Arnaud Rouanet started becoming interested in
-the rest of @clim{} as well.  During early 2001, he fixed several bugs and
-also added new code, in particular in the code for regions, graphics,
-and CLX-mediums.
-
-Arnaud and Lionel were hired by Robert for the summer of 2001 to work on
-several things.  In particular, they worked on getting output recording
-to work and wrote @clim{}-fig, a demo that shows how output recording is
-used.  They also worked on various sheet protocols, and wrote the first
-version of the PostScript backend.
-
-Alexey Dejneka joined the project in the summer of 2001. He wrote the
-code for table formatting, bordered output and continued to develop the
-PostScript output facility.
-
-In the fall of 2001 Tim Moore became interested in the presentation type
-system.  He implemented presentation type definition and presentation
-method dispatch.  Wanting to see that work do something useful, he went
-on to implement present and accept methods, extended input streams,
-encapsulating streams, and the beginnings of input editing streams.  In
-the spring of 2002 he wrote the core of Goatee, an Emacs-like editor.
-This is used to implement @clim{} input editing.
-
-Brian Spilsbury became involved towards the beginning of 2001.  His
-motivation for getting involved was in order to have
-internationalization support.  He quickly realized that the first step
-was to make SBCL and CMUCL support Unicode.  He therefore worked to make
-that happen.  So far (summer 2001) he has contributed a number of
-cosmetic fixes to @mcclim{} and also worked on a GTK-like gadget set.  He
-finally started work to get the OpenGL backend operational.
-
-The following years saw constant improvements to various parts of the
-system and portability fixes. In 2004 @mcclim{} hosting has moved to
-common-lisp.net.
+By 2002, @mcclim{} had evolved into a robust, unified system capable of
+supporting complex applications like Gsharp and providing a solid
+foundation for the rapid expansion that followed.
 
 @subsection Expansion (2003-2009)
 
@@ -288,7 +236,8 @@ gadget support, formatting, and backend integration. Mike McDonald
 and integrated external patches, ensuring a solid foundation for
 further development. Alexey Dejneka (until 2003) contributed to output
 recording, formatting, presentations, and drawing primitives, helping
-stabilize the core functionality.
+stabilize the core functionality. In 2004 @mcclim{} hosting has moved
+to common-lisp.net.
 
 During this period several contributors strengthened @mcclim{}’s core
 infrastructure. Andy Hefner (2003-2010) worked on the presentation
