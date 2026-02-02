@@ -285,7 +285,7 @@
         ((= key 99) (xpm-parse-single-color-2 data start end))
         (t (error "Unimplemented key type ~A" key))))
 
-(declaim (ftype (function ((unsigned-byte 8)) t) xpm-hex-digit-p))
+(declaim (ftype (function ((unsigned-byte 8)) (values t &optional)) xpm-hex-digit-p))
 (defun xpm-hex-digit-p (byte)
   (declare (type (unsigned-byte 8) byte)
            (optimize (speed 3)))
@@ -369,7 +369,8 @@
             (incf index cpp)))
         (values res designs)))))
 
-(declaim (ftype (function (xpm-data-array array-index) array-index) xpm-scan-comment))
+(declaim (ftype (function (xpm-data-array array-index) (values array-index &optional))
+                xpm-scan-comment))
 (defun xpm-scan-comment (data start)
   (declare (optimize (speed 3)))
   (xpm-over-array (data b0 i0 b1 i1 start)
@@ -388,7 +389,8 @@
        (setf i0 (1- (xpm-scan-comment data (1+ i1)))))
       ((= b0 34) (return i1)))))
 
-(declaim (ftype (function (xpm-data-array array-index) array-index) xpm-exit-string))
+(declaim (ftype (function (xpm-data-array array-index) (values array-index &optional))
+                xpm-exit-string))
 (defun xpm-exit-string (data start)
   (declare (optimize (speed 3)))
   (xpm-over-array (data byte index next-byte next-index start)
