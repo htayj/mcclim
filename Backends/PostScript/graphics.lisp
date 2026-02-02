@@ -179,8 +179,8 @@ setmatrix")
            (circle (untransform-region tr ellipse))
            ;; The handedness between CLIM and PS don't match. We need to reflect
            ;; and swap angles to account for that. -- jd 2022-03-25
-           (eta1 (ellipse-start-angle circle))
-           (eta2 (ellipse-end-angle circle))
+           (eta1 (or (ellipse-start-angle circle) 0))
+           (eta2 (or (ellipse-end-angle circle) (* 2 pi)))
            (start-angle (untransform-angle +underhanded-transformation+ eta2))
            (end-angle   (untransform-angle +underhanded-transformation+ eta1)))
       (write-string (if filled "true " "false ") stream)
