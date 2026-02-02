@@ -1005,7 +1005,7 @@ the associated sheet can be determined."
   (apply #'make-instance 'pixmap-output-record :pixmap pixmap initargs))
 
 (defmethod replay-output-record ((self pixmap-output-record) stream
-                                 &optional region x-offset y-offset)
+                                 &optional region (x-offset 0) (y-offset 0))
   (declare (ignore region))
   (let ((pixmap (pixmap-output-record-pixmap self))
         (from-x (pixmap-output-record-from-x self))
