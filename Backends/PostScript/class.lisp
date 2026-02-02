@@ -38,13 +38,9 @@
   #-unix "")
 
 (defclass postscript-stream (sheet-leaf-mixin
-                             sheet-parent-mixin
-                             sheet-transformation-mixin
                              sheet-mute-input-mixin
                              sheet-mute-repainting-mixin
-                             basic-sheet
-                             standard-extended-output-stream
-                             permanent-medium-sheet-output-mixin)
+                             clim-stream-pane)
   ((port :initform nil :initarg :port :accessor port)
    (title :initarg :title)
    (for :initarg :for)

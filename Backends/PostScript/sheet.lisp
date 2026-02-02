@@ -100,9 +100,8 @@
            (format file-stream "%%DocumentNeededResources: (atend)~@
                                            %%EndComments~%~%")
            (write-postscript-dictionary file-stream)
-           (with-sheet-medium (medium stream)
-             (dolist (text-style (clim-postscript-font:device-fonts medium))
-               (write-font-to-postscript-stream medium text-style)))
+           (dolist (text-style (clim-postscript-font:device-fonts stream))
+             (write-font-to-postscript-stream medium text-style))
            (start-page stream)
            (format file-stream "~@[~A ~]~@[~A translate~%~]" translate-x translate-y)
 
@@ -152,6 +151,11 @@
   (start-page stream)
   (postscript-save-graphics-state stream))
 
+(defmethod clim-postscript-font:device-fonts ((stream postscript-stream))
+  (with-output-recording-options (stream :draw t :record nil)
+    (with-sheet-medium (medium stream)
+      (clim-postscript-font:device-fonts medium))))
+
 
 ;;; Output Protocol
 
@@ -168,6 +172,10 @@
 
 (defmethod scroll-extent ((pane postscript-stream) x y)
   (declare (ignore x y))
+  (values))
+
+(defmethod change-space-requirements ((pane postscript-stream) &rest keys)
+  (declare (ignore keys))
   (values))
 
 ;;; POSTSCRIPT-GRAFT
@@ -187,12 +195,10 @@
               (:screen-sized (/ length)))))
 
 (defmethod graft-width ((graft postscript-graft) &key (units :device))
-  (unless (eql (sheet-native-region graft) +everywhere+)
-    (graft-length (bounding-rectangle-width (sheet-native-region graft)) units)))
+  (graft-length (bounding-rectangle-width (sheet-native-region graft)) units))
 
 (defmethod graft-height ((graft postscript-graft) &key (units :device))
-  (unless (eql (sheet-native-region graft) +everywhere+)
-    (graft-length (bounding-rectangle-height (sheet-native-region graft)) units)))
+  (graft-length (bounding-rectangle-height (sheet-native-region graft)) units))
 
 (defmethod sheet-region ((sheet postscript-graft))
   (let ((units (graft-units sheet)))

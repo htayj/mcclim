@@ -223,8 +223,7 @@
                   stream (bounding-rectangle* record)
                   :filled nil
                   :ink +red+ :line-thickness 0.01)
-                (stream-add-output-record stream record)
-                (replay record stream))))
+                (stream-add-output-record stream record))))
        (loop with dag = 2
              with da = (* pi (/ dag 180))
              for i from -10 to 10

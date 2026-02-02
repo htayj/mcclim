@@ -1,8 +1,15 @@
+
+* Changes template                                                 :noexport:
+** Core infrastructure changes
+** Backend changes
+** Example changes
+** Documentation changes
+
 * Changes in mcclim-1.0.0-dev "Koliada" relative to 0.9.9 "Ostara"
 
 ** UPDATING-OUTPUT and REDISPLAY changes
 
-*** Pane improvements (gadgets, layouts and clim stream panes)
+** Pane improvements (gadgets, layouts and clim stream panes)
 
 - ensure that (SETF CLIME:LIST-PANE-ITEMS) works with all LIST-PANE -- fixed by
   Alexander Konstantinov
@@ -20,7 +27,7 @@ It is possible now to have two different page layouts (i.e margins) and write to
 them concurrently without corrupting the output record history with different
 margins, line directions etc.
 
-*** Windowing substrate changes (ports, pointers, events, repaint etc)
+** Windowing substrate changes (ports, pointers, events, repaint etc)
 
 - batch repaints, scrolling and geometry changes until FINISH-OUTPUT is called
 - when there is no keyboard focus dispatch the event to the target mirror sheet
@@ -32,7 +39,7 @@ When the sheet has an associated pointer cursor, then it is displayed. Otherwise
 it looks among its ancestors for the closest pointer cursor. Finally the port
 pointer cursor is used.
 
-*** New examples and demos, fixes and improvements
+** New examples and demos, fixes and improvements
 
 **** Modifier demo by Andrea De Michele
 
@@ -49,13 +56,16 @@ label styles.
 
 - fix radar-gadget rendering by Charlie McMackin
 
-*** Redisplay and UPDATING-OUTPUT changes
+** Redisplay and UPDATING-OUTPUT changes
 - retain updating output records until they need to be removed
 - ensure cache consistency when both parent and child are redisplayed
 
-*** Internal input editor changes
+** Input editing changes
 - allow for non-character elements in the buffer
 - don't bypass sheet trampolines in gadgets to include all drawing options
+** Backend changes
+- raster backend renders faster when recording is not required (#1493)
+- ps/pdf backends are now clim-stream-pane instances (#1495)
 
 * Changes in mcclim-0.9.9 "Ostara" relative to 0.9.8 "Yule":
 

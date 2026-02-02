@@ -103,7 +103,8 @@
     (let* ((total-w (max upper-width width))
            (total-h (+ upper-height line-height))
            (final-x width)
-           (final-y (if (char= (aref string (1- end)) #\newline)
+           (final-y (if (and (plusp end)
+                             (char= (aref string (1- end)) #\newline))
                         total-h
                         upper-height))
            (baseline (+ upper-height ascent)))

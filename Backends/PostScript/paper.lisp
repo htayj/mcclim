@@ -37,7 +37,8 @@
     (values (car size) (cdr size))))
 
 (defun paper-region (paper-size-name orientation)
-  (if (eq :eps paper-size-name) +everywhere+
+  (if (eq :eps paper-size-name)
+      (make-rectangle* 0 0 65535 65535)
       (multiple-value-bind (width height) (paper-size paper-size-name)
         (when (eq orientation :landscape)
           (rotatef width height))
@@ -49,8 +50,8 @@
       (cond
         (scale-to-fit
          (let ((scale (min (/ (bounding-rectangle-width drawing-region)
-                              (bounding-rectangle-width output))
+                              (max (bounding-rectangle-width output) 1))
                            (/ (bounding-rectangle-height drawing-region)
-                              (bounding-rectangle-height output)))))
+                              (max (bounding-rectangle-height output) 1)))))
            (make-scaling-transformation* scale scale)))
         (t +identity-transformation+)))))

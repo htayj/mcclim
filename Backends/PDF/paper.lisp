@@ -48,9 +48,9 @@
       (cond
         (scale-to-fit
          (let ((scale (min (/ (bounding-rectangle-width drawing-region)
-                              (bounding-rectangle-width output))
+                              (max (bounding-rectangle-width output) 1))
                            (/ (bounding-rectangle-height drawing-region)
-                              (bounding-rectangle-height output)))))
+                              (max (bounding-rectangle-height output) 1)))))
            (compose-transformations
             (make-translation-transformation
              (- *pdf-left-margin* (* scale (bounding-rectangle-min-x output)))

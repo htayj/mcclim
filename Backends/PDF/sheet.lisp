@@ -106,6 +106,10 @@
   (declare (ignore x y))
   (values))
 
+(defmethod change-space-requirements ((pane clim-pdf-stream) &rest keys)
+  (declare (ignore keys))
+  (values))
+
 ;;; PDF-GRAFT
 
 (defclass pdf-graft (graft)
