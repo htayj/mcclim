@@ -37,14 +37,10 @@
   (or #+unix (get-environment-variable "USER")
       "Unknown"))
 
-(defclass clim-pdf-stream (standard-extended-output-stream
-                           sheet-leaf-mixin
-                           sheet-parent-mixin
-                           sheet-transformation-mixin
+(defclass clim-pdf-stream (sheet-leaf-mixin
                            sheet-mute-input-mixin
                            sheet-mute-repainting-mixin
-                           basic-sheet
-                           permanent-medium-sheet-output-mixin)
+                           clim-stream-pane)
   ((port :initform nil :initarg :port :accessor port)
    (title :initarg :title)
    (author :initarg :author)
