@@ -178,9 +178,9 @@ demo.
 
 A major milestone came at the LSM-2000 meeting in Bordeaux in July of
 2000, where Gilbert Baumann merged his work on regions and
-transformations with the main code base written by by Mike, Robert,
-Iban, and Julien. This created a unified system with near-complete
-support for regions, transformations, sheet protocols, ports, graphics,
+transformations with the main code base written by Mike, Robert, Iban,
+and Julien. This created a unified system with near-complete support
+for regions, transformations, sheet protocols, ports, graphics,
 mediums, panes, and gadgets.
 
 Meanwhile, Mike was again able to work on the project, and during 2000
@@ -262,13 +262,13 @@ improvements. David Lichteblau (2006-2008) focused on backend
 rendering, substantially improving performance and stability.
 
 System-wide infrastructure also advanced through improved Unicode and
-build system support (Andreas Fuchs, 2005-2008), as well as
-portability and core protocol corrections (Robert Strandh,
-2003-2010). Duncan Rose (2004-2006) worked on porting @mcclim{} to Cocoa,
-which yielded enhancements benefiting all backends. Smaller, targeted
-improvements and continued functionality refinements were made by
-contributors such as Peter Scott (2005-2008) and Dan Barlow
-(2003-2005).
+buld system support (Andreas Fuchs, 2005-2008), as well as
+portability, core protocol correctness, and documentation improvements
+(Robert Strandh, 2003-2010). Duncan Rose (2004-2006) worked on
+porting @mcclim{} to Cocoa, which yielded enhancements benefiting all
+backends. Dan Barlow (2003-2005) improved SBCL compatibility and
+documentation, while Peter Scott (2005-2008) contributed numerous
+smaller, targeted improvements.
 
 This period also saw @mcclim{} supporting notable applications like
 Closure, Gsharp, and Climacs, with contributors often working across
@@ -280,7 +280,8 @@ real-world applications.
 
 Starting from 2009 project development went on hiatus with occasional
 commits from Tim Moore and Robert Strandh, who maintained @mcclim{}
-until other developers joined in.
+until other developers joined in. During that time development moved
+to GitHub repository under Robert Strandh's profile.
 
 @subsection Revival and modernization (2016-present)
 
@@ -293,10 +294,11 @@ they organized a fundraiser with bounties to encourage wider community
 involvement, providing crucial support for ongoing development.
 
 Between 2016 and 2018, the focus was on cleanup and building the
-community. Alessandro Serra (2016-2017) fixed numerous gadget issues
-and implemented a software renderer based on @t{cl-vectors}, while
-Elias Mårtenson (2016-2018) improved the CLX backend and rewrote the
-FFI freetype renderer to ensure proper text shaping. Nisar Ahmad
+community. @mcclim{} repository moved to a separate organization
+(still on GitHub). Alessandro Serra (2016-2017) fixed numerous gadget
+issues and implemented a software renderer based on @t{cl-vectors},
+while Elias Mårtenson (2016-2018) improved the CLX backend and rewrote
+the FFI freetype renderer to ensure proper text shaping. Nisar Ahmad
 (2017-2022) conducted extensive testing across the system, reporting
 bugs and suggesting improvements that significantly enhanced overall
 stability.
@@ -304,24 +306,26 @@ stability.
 From 2019 to 2021, development emphasized refactoring and
 performance. Jan Moringen (2017-2022) and Daniel Kochmański
 (2016-present) co-maintained the project, performing extensive peer
-reviews and introducing comprehensive test suites to strengthen
-reliability and specification compliance. The geometry module was
-overhauled, the CLX backend was rewritten for faster rendering,
-transformations were accelerated, and transparency support was
-added. During this period, Cyrus Harmon (2017-2019) contributed fixes
-to printing and geometry and developed a PDF backend, further
-extending @mcclim{}’s capabilities.
+reviews, improving documentation and introducing comprehensive test
+suites to strengthen reliability and specification compliance. The
+geometry module was overhauled, the CLX backend was rewritten for
+faster rendering, transformations were accelerated, and transparency
+support was added. During this period, Cyrus Harmon (2017-2019)
+contributed fixes to printing and geometry and developed a PDF
+backend, further extending @mcclim{}’s capabilities.
 
 From 2022 onward, the focus shifted to new functionality and
-modernization of core subsystems. Daniel Kochmański (2016-present)
-refactored the native @emph{TrueType} renderer, introduced kerning and
-transformed text support, rewrote input editing, and implemented
-abstractions for completion and accept-values, while making drawing to
-@emph{CLIM streams} thread-safe. Andrea De Michele (2018-present)
-contributed extensively through testing, patches, and new
-demonstration examples, while Charlie McMackin (2024-present) began
-work on the Wayland backend, improving gadgets and implementing
-missing slider options to better align with the specification.
+modernization of core subsystems.  from Daniel Kochmański
+(2016-present) refactored the native @emph{TrueType} renderer,
+introduced kerning and transformed text support, rewrote input
+editing, and implemented abstractions for completion and
+accept-values, while making drawing to @emph{CLIM streams}
+thread-safe. Andrea De Michele (2018-present) contributed extensively
+through testing, patches, and new demonstration examples, while
+Charlie McMackin (2024-present) began work on the Wayland backend,
+improving gadgets and implementing missing slider options to better
+align with the specification. In 2023 @mcclim{} repository has been
+moved from GitHub to Codeberg.
 
 These combined efforts of cleanup, refactoring, and feature development
 transformed @mcclim{} into a robust, maintainable, and extensible
