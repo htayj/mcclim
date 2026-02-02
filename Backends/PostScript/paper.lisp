@@ -49,8 +49,8 @@
       (cond
         (scale-to-fit
          (let ((scale (min (/ (bounding-rectangle-width drawing-region)
-                              (bounding-rectangle-width output))
+                              (max (bounding-rectangle-width output) 1))
                            (/ (bounding-rectangle-height drawing-region)
-                              (bounding-rectangle-height output)))))
+                              (max (bounding-rectangle-height output) 1)))))
            (make-scaling-transformation* scale scale)))
         (t +identity-transformation+)))))
