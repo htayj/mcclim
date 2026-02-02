@@ -269,7 +269,9 @@ is T."
 (defgeneric pdf-add-path (medium region)
   (:documentation
    "Adds REGION (if it is a path) or its boundary (if it is an area)
-   to the current path of MEDIUM."))
+   to the current path of MEDIUM.")
+  (:method (medium region)
+    (warn "~s: unsupported region ~s." medium region)))
 
 (defmethod pdf-add-path (medium (region (eql +nowhere+)))
   (declare (ignore medium)))

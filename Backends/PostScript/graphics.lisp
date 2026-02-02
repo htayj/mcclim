@@ -219,7 +219,9 @@ setmatrix")
 (defgeneric postscript-add-path (stream medium region)
   (:documentation
    "Adds REGION (if it is a path) or its boundary (if it is an area)
-   to the current path of STREAM."))
+   to the current path of STREAM.")
+  (:method (stream medium region)
+    (warn "~s: unsupported region ~s." medium region)))
 
 (defmethod postscript-add-path (stream medium (region (eql +nowhere+)))
   (declare (ignore stream medium region)))
