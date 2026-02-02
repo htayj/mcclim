@@ -37,13 +37,13 @@
              "Unknown")
   #-unix "")
 
-(defclass postscript-stream (sheet-leaf-mixin
+(defclass postscript-stream (standard-extended-output-stream
+                             sheet-leaf-mixin
                              sheet-parent-mixin
                              sheet-transformation-mixin
                              sheet-mute-input-mixin
                              sheet-mute-repainting-mixin
                              basic-sheet
-                             standard-extended-output-stream
                              permanent-medium-sheet-output-mixin)
   ((port :initform nil :initarg :port :accessor port)
    (title :initarg :title)
