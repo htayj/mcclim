@@ -172,7 +172,8 @@
                                 old-transformation old-region
                                 new-transformation new-region)
   (when (and (not *skip-repaint-p*)
-             (sheet-viewable-p sheet))
+             (sheet-viewable-p sheet)
+             (not (typep sheet 'sheet-mute-repainting-mixin)))
     (if (sheet-direct-mirror sheet)
         (dispatch-repaint sheet new-region)
         (dispatch-repaint (sheet-parent sheet)
