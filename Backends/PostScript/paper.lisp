@@ -37,7 +37,8 @@
     (values (car size) (cdr size))))
 
 (defun paper-region (paper-size-name orientation)
-  (if (eq :eps paper-size-name) +everywhere+
+  (if (eq :eps paper-size-name)
+      (make-rectangle* 0 0 65535 65535)
       (multiple-value-bind (width height) (paper-size paper-size-name)
         (when (eq orientation :landscape)
           (rotatef width height))

@@ -195,12 +195,10 @@
               (:screen-sized (/ length)))))
 
 (defmethod graft-width ((graft postscript-graft) &key (units :device))
-  (unless (eql (sheet-native-region graft) +everywhere+)
-    (graft-length (bounding-rectangle-width (sheet-native-region graft)) units)))
+  (graft-length (bounding-rectangle-width (sheet-native-region graft)) units))
 
 (defmethod graft-height ((graft postscript-graft) &key (units :device))
-  (unless (eql (sheet-native-region graft) +everywhere+)
-    (graft-length (bounding-rectangle-height (sheet-native-region graft)) units)))
+  (graft-length (bounding-rectangle-height (sheet-native-region graft)) units))
 
 (defmethod sheet-region ((sheet postscript-graft))
   (let ((units (graft-units sheet)))
