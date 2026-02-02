@@ -382,3 +382,31 @@ maximum size according to `frame')."
               (blank-area nil)
               (t (values object event)))))
       (abort-gesture () nil))))
+
+;;; Spec function
+;;; FIXME write a decent implementation -- this is just to have it done. -- jd
+(defun menu-choose-command-from-command-table (command-table &rest args)
+  (collect (tab cmd)
+    (map-over-command-table-menu-items
+     #'(lambda (item-name accelerator item)
+         (declare (ignore item-name accelerator))
+         (case (command-menu-item-type item)
+           (:menu    (tab item))
+           (:command (cmd item))))
+     command-table)
+    (flet ((printer (item &optional (stream *standard-output*))
+             (if (stringp item)
+                 (print-menu-item (list item :active nil) stream)
+                 (print-menu-item (command-menu-item-name item) stream))))
+      (let ((item
+              (apply #'menu-choose (append
+                                    (list* "Commands" (cmd))
+                                    (list* "SubMenus" (tab)))
+                     :printer #'printer
+                     args)))
+        (when (typep item '%menu-item)
+          (case (command-menu-item-type item)
+            (:menu (apply #'menu-choose-command-from-command-table
+                          (find-command-table (command-menu-item-value item))
+                          args))
+            (:command (command-menu-item-value item))))))))
