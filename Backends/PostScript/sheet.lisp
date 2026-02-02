@@ -100,9 +100,8 @@
            (format file-stream "%%DocumentNeededResources: (atend)~@
                                            %%EndComments~%~%")
            (write-postscript-dictionary file-stream)
-           (with-sheet-medium (medium stream)
-             (dolist (text-style (clim-postscript-font:device-fonts medium))
-               (write-font-to-postscript-stream medium text-style)))
+           (dolist (text-style (clim-postscript-font:device-fonts stream))
+             (write-font-to-postscript-stream medium text-style))
            (start-page stream)
            (format file-stream "~@[~A ~]~@[~A translate~%~]" translate-x translate-y)
 
@@ -151,6 +150,11 @@
   (format (sheet-mirror stream) "end~%showpage~%")
   (start-page stream)
   (postscript-save-graphics-state stream))
+
+(defmethod clim-postscript-font:device-fonts ((stream postscript-stream))
+  (with-output-recording-options (stream :draw t :record nil)
+    (with-sheet-medium (medium stream)
+      (clim-postscript-font:device-fonts medium))))
 
 
 ;;; Output Protocol
