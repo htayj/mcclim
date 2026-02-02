@@ -170,6 +170,10 @@
   (declare (ignore x y))
   (values))
 
+(defmethod change-space-requirements ((pane postscript-stream) &rest keys)
+  (declare (ignore keys))
+  (values))
+
 ;;; POSTSCRIPT-GRAFT
 
 (defclass postscript-graft (graft)
