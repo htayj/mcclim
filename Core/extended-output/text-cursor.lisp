@@ -123,8 +123,8 @@
 
 (defmethod bounding-rectangle* ((cursor standard-text-cursor))
   (with-slots (x y dx dy ex ey) cursor
-    (values (- x dx) (- y dy)
-            (+ x ex) (+ y ey))))
+    (values x y
+            (+ x dx ex) (+ y dy ey))))
 
 (defun compute-cursor-ink (cursor)
   (case (cursor-visibility cursor)

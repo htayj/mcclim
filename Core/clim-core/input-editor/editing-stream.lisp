@@ -216,9 +216,7 @@
       (setf (%stream-redraw-queued-p stream) nil))
   (with-overflow-actions (stream :allow :allow)
     (redisplay-output-record (%stream-editor-record stream) stream))
-  (with-bounding-rectangle* (x1 y1 x2 y2 :height h) (editing-cursor stream)
-    (scroll-extent* (encapsulating-stream-stream* stream)
-                    (make-bounding-rectangle x1 y1 x2 (+ y2 (* 2 h))))))
+  (scroll-extent* (encapsulating-stream-stream* stream) (editing-cursor stream)))
 
 (defmethod erase-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
@@ -336,11 +334,10 @@
       ;; - avoid scrolling to the end after new output
       ;; - draw editing cursor at the correct position
       (setf (cursor-position (stream-text-cursor stream)) (values x y))
-      (setf (cursor-position editing-cursor) (values 0 0))
+      (setf (cursor-position editing-cursor) (values x y))
       (setf (cursor-offset editing-cursor) (values 0 above))
       (setf (cursor-extent editing-cursor) (values 0 below))
-      (with-room-for-graphics (inner-stream :first-quadrant nil :move-cursor nil)
-        (draw-design inner-stream editing-cursor))
+      (draw-design inner-stream editing-cursor)
       ;; This shows the current index below the cursor.
       #+ (or)
       (progn
