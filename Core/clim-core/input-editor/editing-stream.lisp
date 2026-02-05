@@ -614,6 +614,9 @@
                                               :buffer-start sp))
                       (let ((obj (accept-result-object gesture)))
                         (simple-parse-error "Unparsable accept result ~a." obj))))
+                 ;; Accelerator gestures are signaled to enable same behavior
+                 ;; during rescan. For example "1,2" has a delimiter that is in
+                 ;; in a presentation method (accept sequence). -- jd 2026-02-05
                  ((accelerator-gesture-p gesture)
                   (smooth-backward-item scan-cursor)
                   (signal 'accelerator-gesture :event gesture)
