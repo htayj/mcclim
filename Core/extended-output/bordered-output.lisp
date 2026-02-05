@@ -170,6 +170,9 @@
                                                    (move-cursor t)
                                                    (outline-p nil)
                                               &allow-other-keys)
+  (when (null shape)
+    (return-from invoke-surrounding-output-with-border
+      (funcall cont stream)))
   (with-keywords-removed (drawing-options (:shape :move-cursor))
     (let ((record (apply (if outline-p
                              #'make-outlined-output-record
@@ -356,7 +359,7 @@
              `(define-border-type ,shape (stream record (ink (medium-ink stream)))
                 (labels ((augment (record)
                            (typecase record
-                             ((or text-displayed-output-record draw-text-output-record)
+                             (draw-text-output-record
                               ,@body)
                              (updating-output-record nil)
                              (compound-output-record
