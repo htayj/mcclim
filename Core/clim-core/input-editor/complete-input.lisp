@@ -202,12 +202,16 @@
                             (abort-gesture #'handle-abort))
               (update-possibilities)
               (let ((gesture (read-gesture :stream stream)))
-                (when activated
-                  (stream-unread-gesture stream gesture)
-                  (return-from complete-input
-                    (apply #'values activated)))
-                (when (characterp gesture)
-                  (vector-push-extend gesture so-far))))))))))
+                (cond
+                  ((null gesture)
+                   (return-from complete-input
+                     (apply #'values activated)))
+                  (activated
+                   (stream-unread-gesture stream gesture)
+                   (return-from complete-input
+                     (apply #'values activated)))
+                  ((characterp gesture)
+                   (vector-push-extend gesture so-far)))))))))))
 
 ;;; Here we can decide whether we the character case matters.
 (defparameter *match-test* #'char-equal)
