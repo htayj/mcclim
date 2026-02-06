@@ -38,12 +38,11 @@
       ;; (accept 'command ...) that's calling this function.
       (setq command-name (accept `(command-name :command-table ,command-table)
                                  :stream stream :prompt nil :history nil))
-      (let ((gesture (read-gesture :stream stream :timeout 0 :peek-p t)))
-        (cond ((or (null gesture)
-                   (activation-gesture-p gesture))
-               (return-from command-line-command-parser `(,command-name)))
-              ((delimiter-gesture-p gesture)
-               (read-gesture :stream stream)))))
+      (let ((gesture (read-gesture :stream stream)))
+        (if (activation-gesture-p gesture)
+            (return-from command-line-command-parser `(,command-name))
+            (unless (delimiter-gesture-p gesture)
+              (simple-parse-error "Unexpected gesture ~a." gesture)))))
     (collect (command-args)
       (with-delimiter-gestures (*command-argument-delimiters* :override t)
         (flet ((arg-parser (stream ptype &rest args
