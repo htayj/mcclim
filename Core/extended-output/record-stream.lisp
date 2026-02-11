@@ -579,6 +579,22 @@ add output recording facilities. It is not instantiable."))
           (add-output-record new-record parent)))
       new-record)))
 
+(defmacro with-output-to-parent-record ((stream parent) &body body)
+  (with-gensyms (cont str rec)
+    `(flet ((,cont (,str ,rec)
+              (declare (ignorable ,str ,rec))
+              ,@body))
+       (invoke-with-output-to-parent-record ,stream (function ,cont) ,parent))))
+
+(defmethod invoke-with-output-to-parent-record
+    ((stream output-recording-stream) continuation parent)
+  (with-output-recording-options (stream :record t :draw nil)
+    (with-stream-context stream
+        ((draw-output-record parent)
+         (text-output-record nil))
+      (funcall continuation stream parent)))
+  parent)
+
 (defmethod invoke-with-output-to-pixmap
     ((sheet output-recording-stream) cont &key width height)
   (unless (and width height)
