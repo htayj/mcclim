@@ -2045,7 +2045,9 @@
    #:invoke-with-output-to-drawing-stream
    ;; presentations
    #:invoke-with-output-as-presentation
-   #:present*))
+   #:present*
+   ;; input-editing
+   #:stream-activated-p))
 
 ;;; Symbols that must be defined by a backend.
 ;;;
