@@ -58,7 +58,8 @@
 
 (defmethod handle-event ((sheet clim-stream-pane)
                          (event window-manager-focus-event))
-  (setf (port-keyboard-input-focus (port sheet)) sheet))
+  (when-let ((port (port sheet)))
+    (setf (port-keyboard-input-focus port) sheet)))
 
 ;;; This method is defined to prevent the sheet scrolling defined for the
 ;;; mouse-wheel-scroll-mixin when the event activates a command. In other
