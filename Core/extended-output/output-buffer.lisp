@@ -207,21 +207,28 @@
 ;;; That specification has a few problems. Most notably it assumes that the line
 ;;; and the page directions are :LEFT-TO-RIGHT and :TOP-TO-BOTTOM. HORIZONTAL
 ;;; baseline helps to understand where is the origin in horizontal lines, but
-;;; there's no such indicator for vertical lines. We change this specification
-;;; to address the multidirectional page needs in a mostly compatible manner:
+;;; there's no such indicator for vertical lines. Moreover it does not account
+;;; for graphics that do not move the cursor (c.f WITH-ROOM-FOR-GRAPHICS).
+;;;
+;;; We change this specification to enable the multidirectional pages and
+;;; graphics in a mostly compatible manner.
 ;;;
 ;;; - WIDTH, HEIGHT - total dimensions of the object (bearings included)
-;;; - CURSOR-DX, CURSOR-DY - advance size in horizontal / vertical line
+;;; - RIGHT, BOTTOM - distance from the origin to the right/bottom edge
+;;; - CURSOR-DX, CURSOR-DY - cursor advancement on horizontal/vertical line
 ;;;
-;;; The drawing origin is assumed to be at (0, 0) and CURSOR-{DX,DY} indicate
-;;; the offset from the origin to the right-bottom corner of the line. These
-;;; values may be used to compute the baseline when needed:
+;;; Consider the following examples:
 ;;;
-;;; - HBASELINE = (- HEIGHT CURSOR-DY)
-;;; - VBASELINE = (- WIDTH  CURSOR-DX)
+;;;   ;; metrics: (values 50 90 20 40 20 40)
+;;;   (with-room-for-graphics (s :first-quadrant nil :move-cursor t)
+;;;     (draw-rectangle* s -30 -50 20 40))
 ;;;
-;;; Note that this definition is mostly compatible with TEXT-SIZE, but to avoid
-;;; issues witht unprepared backends we introduce a separate function.
+;;;   ;; metrics: (values 50 90 20 40 0 0)
+;;;   (with-room-for-graphics (s :first-quadrant nil :move-cursor nil)
+;;;     (draw-rectangle* s -30 -50 20 40))
+;;;
+;;; Metrics are used differently depending on the line orientation and
+;;; direction. For example in horizontal lines CURSOR-DY is ignored.
 (defgeneric text-metrics (sheet object &key &allow-other-keys))
 
 (defmethod text-metrics (sheet item &key)
