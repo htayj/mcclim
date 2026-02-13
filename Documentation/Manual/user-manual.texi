@@ -354,23 +354,29 @@ non-technical users.
 @subsection Presentation type
 
 @lisp
-;;; Standard classes are implicit presentation types, that is there is
-;;; no need to separately call DEFINE-PRESENTATION-TYPE for them.
-;;; (defclass book () ((title :initarg :title :reader title) (author
-;;; :initarg :author :reader author)))
+;;; Standard classes are implicit presentation types, that is there is no need
+;;; to separately call DEFINE-PRESENTATION-TYPE for them.
+(defclass book ()
+  ((title :initarg :title :reader title)
+   (author :initarg :author :reader author)))
 
-;;; The presentation method PRESENT defines how we should display the
-object.  (define-presentation-method present ((book book) (type book)
-stream view &key acceptably for-context-type) (declare (ignore
-acceptably for-context-type)) (with-text-face (stream :bold) (princ
-(title book) stream)) (princ " by " stream) (with-text-face (stream
-:italic) (princ (author book) stream)))
+;;; The presentation method PRESENT defines how we should display the object.
+(define-presentation-method present
+    ((book book) (type book) stream view &key acceptably for-context-type)
+  (declare (ignore acceptably for-context-type))
+  (with-text-face (stream :bold)
+    (princ (title book) stream))
+  (princ " by " stream)
+  (with-text-face (stream :italic)
+    (princ (author book) stream)))
 
-(define-presentation-method accept ((type book) stream view &key default
-    default-type) (declare (ignore default default-type))
-    (with-application-frame (frame) (completing-from-suggestions
-    (stream) (dolist (book (shelf frame)) (suggest (format nil "~a by
-    ~a" (title book) (author book)) book)))))
+(define-presentation-method accept
+    ((type book) stream view &key default default-type)
+  (declare (ignore default default-type))
+  (with-application-frame (frame)
+    (completing-from-suggestions (stream)
+      (dolist (book (shelf frame))
+        (suggest (format nil "~a by ~a" (title book) (author book)) book)))))
 @end lisp
 
 Presentation types may be abstract, or they may be associated with the
@@ -398,16 +404,23 @@ this case we add the additional style to the book's title and author in
 @subsection Defining commands
 
 @lisp
-;;; DEFINE-STUDY-COMMAND is a macro defined by
-;;; DEFINE-APPLICATION-FRAME. It adds a new command to the command table
-;;; associated with the frame.  (define-study-command (com-read-book
-;;; :name t) ((book 'book)) (with-application-frame (frame) (when (book
-;;; frame) (com-stop-reading-book)) (setf (shelf frame) (remove book
-;;; (shelf frame))) (setf (book frame) book)))
+;;; DEFINE-STUDY-COMMAND is a macro defined by DEFINE-APPLICATION-FRAME. It adds
+;;; a new command to the command table associated with the frame.
+(define-study-command (com-read-book :name t)
+    ((book 'book))
+  (with-application-frame (frame)
+    (when (book frame)
+      (com-stop-reading-book))
+    (setf (shelf frame) (remove book (shelf frame)))
+    (setf (book frame) book)))
 
-(define-study-command (com-stop-reading-book :name t) ()
-    (with-application-frame (frame) (let ((book (book frame))) (when
-    book (push (book frame) (shelf frame)) (setf (book frame) nil)))))
+(define-study-command (com-stop-reading-book :name t)
+    ()
+  (with-application-frame (frame)
+    (let ((book (book frame)))
+      (when book
+        (push (book frame) (shelf frame))
+        (setf (book frame) nil)))))
 @end lisp
 
 Code that modifies the application state should be put in commands.
@@ -446,18 +459,27 @@ presentation method @code{accept}.
 @subsection Presentation translators
 
 @lisp
-(define-presentation-to-command-translator act-take-book (book
-    com-read-book study :gesture :select :tester ((object frame) (and
-    (null (book frame)) (member object (shelf frame))))) (object)
-    `(,object))
+(define-presentation-to-command-translator act-take-book
+    (book com-read-book study
+     :gesture :select
+     :tester ((object frame)
+              (and (null (book frame))
+                   (member object (shelf frame)))))
+    (object)
+  `(,object))
 
-(define-presentation-to-command-translator act-drop-book (book
-    com-stop-reading-book study :gesture :select :tester ((object frame)
-    (eql object (book frame)))) (object) `())
+(define-presentation-to-command-translator act-drop-book
+    (book com-stop-reading-book study
+     :gesture :select
+     :tester ((object frame)
+              (eql object (book frame))))
+    (object)
+  `())
 
-(define-presentation-action act-copy-book (book nil study :gesture nil)
-    (object window) (publish-selection window :clipboard
-    (present-to-string object 'book) 'string))
+(define-presentation-action act-copy-book
+    (book nil study :gesture nil)
+    (object window)
+  (publish-selection window :clipboard (present-to-string object 'book) 'string))
 @end lisp
 
 Besides using the application by typing commands in the interactor, it
@@ -517,14 +539,21 @@ presentation menu, not via a direct pointer gesturs.
 @subsection Display function
 
 @lisp
-;;; The display function for the "app" pane.  (defun display-study
-(frame stream) (format stream "Books on the shelf:~%") (indenting-output
-(stream 15) (dolist (book (shelf frame)) (present book 'book :stream
-stream :single-box t) (terpri stream)))
-(stream-increment-cursor-position stream 0 20) (let ((book (book
-frame))) (if (null book) (format stream "Not reading anything.")  (progn
-(format stream "Currently reading ") (present (book frame) 'book :stream
-stream :single-box t) (format stream ".")))))
+;;; The display function for the "app" pane.
+(defun display-study (frame stream)
+  (format stream "Books on the shelf:~%")
+  (indenting-output (stream 15)
+    (dolist (book (shelf frame))
+      (present book 'book :stream stream :single-box t)
+      (terpri stream)))
+  (stream-increment-cursor-position stream 0 20)
+  (let ((book (book frame)))
+    (if (null book)
+        (format stream "Not reading anything.")
+        (progn
+          (format stream "Currently reading ")
+          (present (book frame) 'book :stream stream :single-box t)
+          (format stream ".")))))
 @end lisp
 
 @emph{application pane}s are streams that are typically used to display
