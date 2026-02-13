@@ -526,8 +526,7 @@
     (unless (and (mark-attached-p slide)
                  (getf (mark-properties slide) :active))
       (move-buffer-slide slide (edit-cursor self))
-      (setf (getf (mark-properties slide) :active) t))
-    (replay-input-select self slide)))
+      (setf (getf (mark-properties slide) :active) t))))
 
 (defmethod note-input-editor-command-executed :after
     ((self standard-input-editing-stream) last)
