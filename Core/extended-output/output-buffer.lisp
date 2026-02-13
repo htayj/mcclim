@@ -465,9 +465,16 @@
 
 ;;; Displays the text line without any wrapping.
 (defun stream-display-text-items (stream cursor record start end)
-  (flet ((process (chunk beg fin off)
+  (flet ((update-cursor (chunk beg fin off)
            (declare (ignore off))
            (multiple-value-bind (dx dy fx fy bx by ex ey)
+               (stream-cursor-motion stream cursor chunk :start beg :end fin)
+             (declare (ignore dx dy fx fy))
+             (setf (cursor-offset cursor) (values bx by)
+                   (cursor-extent cursor) (values ex ey))))
+         (process (chunk beg fin off)
+           (declare (ignore off))
+           (multiple-value-bind (dx dy fx fy)
                (stream-cursor-motion stream cursor chunk :start beg :end fin)
              (cond
                ;; Reuse the non-text output record (sets offset).
@@ -490,9 +497,8 @@
                        (ink (graphics-state-ink chunk))
                        (rec (make-draw-text-output-record stream sub dx dy gts ink)))
                   (add-output-record rec record))))
-             (setf (cursor-position cursor) (values fx fy)
-                   (cursor-offset cursor) (values bx by)
-                   (cursor-extent cursor) (values ex ey)))))
+             (setf (cursor-position cursor) (values fx fy)))))
+    (map-over-text-chunks #'update-cursor record :start start :end end)
     (map-over-text-chunks #'process record :start start :end end)))
 
 ;;; FIXME when we encounter both EOL-P and EOP-P, then we should first try to
