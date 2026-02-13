@@ -258,7 +258,10 @@ Goatee as the core input system, bringing incremental redisplay,
 syntax highlighting, and buffer management. Christophe Rhodes
 (2003-2010) contributed to command processing, layout optimization,
 and Drei integration, alongside portability and core system
-improvements. David Lichteblau (2006-2008) focused on backend
+improvements. Max-Gerd Retzlaff (2005-2006) worked on panes and
+dialogs, improved @t{clim-listener}, and wrote the extensions
+@t{Conditional Commands} and @t{tab-layout}, as well as the demo
+@t{Town Example}. David Lichteblau (2006-2008) focused on backend
 rendering, substantially improving performance and stability.
 
 System-wide infrastructure also advanced through improved Unicode and
