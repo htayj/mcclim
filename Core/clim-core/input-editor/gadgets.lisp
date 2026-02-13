@@ -104,7 +104,7 @@
       (when (typep cursor 'standard-text-cursor)
         (setf (cursor-sheet cursor) gadget)
         (setf (cursor-offset cursor) (values 0 as))
-        (setf (cursor-extent cursor) (values 2 ds))
+        (setf (cursor-extent cursor) (values 0 ds))
         (setf (cursor-visibility cursor) editable)))))
 
 (defmethod note-sheet-grafted :after ((gadget text-editing-gadget))
@@ -173,7 +173,6 @@
   (declare (ignore region))
   (let* ((edit-cursor (edit-cursor sheet))
          (text-style (medium-text-style sheet))
-         (text-above (text-style-ascent text-style sheet))
          (line-height (text-style-height text-style sheet))
          (current-y 0)
          ;; Selection
@@ -190,7 +189,7 @@
                  (let ((pos (cluffer:cursor-position edit-cursor)))
                    (setf (cursor-position edit-cursor)
                          (values (nth-value 2 (text-size sheet text :end pos))
-                                 (+ current-y text-above)))
+                                 current-y))
                    pos)
                  (draw-design sheet edit-cursor)
                  (setf edit-cursor nil)))
