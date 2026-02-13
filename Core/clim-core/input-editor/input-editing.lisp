@@ -57,24 +57,33 @@
                                         ,class
                                         ,@args)))))))
 
-;;; When the continuation finishes before the whole buffer is scanned, or when
-;;; we encounter the parser error, we want to process the next real gesture to
-;;; avoid a situation where the the rescan enters a busy loop without reaching
-;;; the end of a buffer. That's alsy why STREAM-INPUT-WAIT is not sufficient.
-;;;
-;;;  -- jd 2025-04-18
-(defun stream-read-next-real-gesture (editing-stream)
-  (setf (stream-scan-pointer editing-stream)
-        (stream-fill-pointer editing-stream))
-  (stream-read-gesture editing-stream))
-
-;;; Ensure progress to avoid a busy loop. If the input buffer is modified, then
-;;; the rescan will be signaled. Otherwise we wait until the stream is activated
-;;; and fix the scan pointer to the position immedietely after the continuation
-;;; returned. It is necessary to not confused the caller in recursive edit.
 (defun stream-activated-p (editing-stream)
   (stream-activator editing-stream))
 
+;;; When the continuation finishes before the whole buffer is scanned, or when
+;;; we encounter the parser error, we want to process the next real gesture so
+;;; that the buffer can be modified before we proceed into the next iteration.
+;;; Otherwise we'd enter a busy loop. -- jd 2026-02-13
+
+;;; This function is called by handle-parse-error. To ensure that that we will
+;;; read the real gesture, we need to forward scan pointer to the end and reset
+;;; the streamd activator. It may happen that the user hits the activator again
+;;; - that gesture is not processed, so the buffer doesn't change and we need to
+;;; read the next gesture.
+;;;
+;;; STREAM-INPUT-WAIT is insufficient, because it doesn't process gestures so
+;;; the user wouldn't be able to process the buffer and we'd enter a busy loop.
+(defun stream-read-next-real-gesture (editing-stream)
+  (setf (stream-scan-pointer editing-stream)
+        (stream-fill-pointer editing-stream))
+  (loop do (setf (stream-activator editing-stream) nil)
+           (stream-read-gesture editing-stream)
+        while (stream-activated-p editing-stream)))
+
+;;; This function is called after the continuation successfully finished. We
+;;; need to ensure, that the stream is activated before we exit. An alternative
+;;; is that the user continues editing and then STREAM-READ-GESTURE performs a
+;;; non-local exit to rescan the buffer.
 (defun stream-read-until-activated-p (editing-stream &optional (delimited-too t))
   (when (and delimited-too
              (delimiter-gesture-p (stream-read-gesture editing-stream :peek-p t)))
@@ -143,6 +152,7 @@
                      (setf (stream-activator editing-stream) gesture)
                      (unless (= (stream-scan-pointer editing-stream)
                                 (stream-fill-pointer editing-stream))
+                       (setf (%stream-rescanning-p editing-stream) t)
                        (setf (stream-insertion-pointer editing-stream)
                              (stream-fill-pointer editing-stream))))))))
           ;; We put PARSE-ERROR below other conditions to ensure that we can
