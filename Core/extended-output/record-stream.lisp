@@ -138,7 +138,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
 ;;; The TLS-RECORD-CONTEXT is a thread-safe data structure that allows for
 ;;; concurrent recording of drawing and text.
 
-(defclass tls-record-context ()
+(define-class-with-dynamic-slots tls-record-context ()
   ((stream
     :initarg :stream
     :accessor context-stream)
@@ -175,8 +175,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
    (text-buffer
     :dynamic t                          ; global value is shared
     :initarg :text-buffer
-    :accessor context-text-buffer))
-  (:metaclass class-with-dynamic-slots))
+    :accessor context-text-buffer)))
 
 ;;; We don't use ALLOCATE-MEDIUM, because we are not interested in the medium
 ;;; specialized by the backend. This faux medium is used only for recording.

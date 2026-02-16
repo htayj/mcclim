@@ -29,7 +29,32 @@
   (when (member :sbcl *features*)
     (unless (member :fake-progv-kludge *features*)
       (format t "~&;; Using FAKE-PROGV-KLUDGE for SBCL.~%")
-      (push :fake-progv-kludge *features*))))
+      (push :fake-progv-kludge *features*)))
+  (when (member :lispworks *features*)
+    (unless (member :std-access-kludge *features*)
+      (format t "~&;; Using STD-ACCESS-KLUDGE LispWorks.~%")
+      (push :std-access-kludge *features*))))
+
+#+ (or)                                 ;for standalone tests
+(progn
+ (eval-when (:compile-toplevel :execute :load-toplevel)
+   (ql:quickload "closer-mop")
+   (ql:quickload "trivial-garbage")
+   (ql:quickload "bordeaux-threads"))
+
+ (cl:defpackage "CLIM-SYS"
+   (:use "CL")
+   (:export "MAKE-LOCK" "WITH-LOCK-HELD" "CURRENT-PROCESS"))
+ (cl:in-package "CLIM-SYS")
+
+ (defun make-lock ()
+   (bt:make-lock))
+
+ (defun current-process ()
+   (bt:current-thread))
+
+ (defmacro with-lock-held ((var) &body body)
+   `(bt:with-lock-held (,var) ,@body)))
 
 (defpackage "CLIM-SYS/DYNAMIC-VARS"
   (:use "CLOSER-COMMON-LISP" "CLIM-SYS")
@@ -368,6 +393,7 @@
    (slotd dynamic-effective-slot))
   (dynamic-variable-makunbound (slot-dvar object slotd)))
 
+
 ;;; This is a metaclass that allows defining dynamic slots that are bound with
 ;;; the operator SLOT-DLET, and, depending on the type, may have thread-local
 ;;; top value.
@@ -376,22 +402,74 @@
 ;;; definitions for slots with an initarg :dynamic.
 (defclass class-with-dynamic-slots (standard-class) ())
 
+;;; This is the superclass of all instances of CLASS-WITH-DYNAMIC-SLOTS.
+(defclass object-with-dynamic-slots ()
+  (#+std-access-kludge
+   (locs :reader locations)))
+
+(defmacro define-class-with-dynamic-slots (name supers slots &rest options)
+  (unless supers
+    (setf supers '(object-with-dynamic-slots)))
+  `(defclass ,name ,supers ,slots
+     (:metaclass class-with-dynamic-slots)
+     ,@options))
+
+(defmacro instance-access (object location)
+  #-std-access-kludge
+  `(mop:standard-instance-access ,object ,location)
+  #+std-access-kludge
+  `(aref (locations ,object) ,location))
+
+(defun allocate-dynamic-slot (object location value)
+  #-std-access-kludge
+  (setf (mop:standard-instance-access object location) value)
+  #+std-access-kludge
+  (let ((array (locations object)))
+    (unless (< location (length array))
+      (adjust-array array (1+ location)))
+    (setf (aref array location) value)))
+
+(defun initialize-dynamic-slot (object location value)
+  #-std-access-kludge
+  (setf (mop:standard-instance-access object location) value)
+  #+std-access-kludge
+  (let ((array (locations object)))
+    (unless (< location (length array))
+      (adjust-array array (1+ location)))
+    (setf (aref array location) value)))
+
 ;;; Class with dynamic slots may be subclasses of the standard class.
 (defmethod mop:validate-superclass ((class class-with-dynamic-slots)
                                     (super standard-class))
   t)
 
-;;; When allocating the instance we initialize all slots to a fresh symbol that
-;;; represents the dynamic variable.
+;;; When allocating the instance we initialize all dynamic slots to a fresh
+;;; symbol that represents the dynamic variable.
 (defmethod allocate-instance ((class class-with-dynamic-slots) &rest initargs)
   (let ((object (call-next-method)))
+    #+std-access-kludge
+    (let ((locs (find 'locs (mop:class-slots class)
+                      :key #'mop:slot-definition-name)))
+      (setf (slot-value object locs) (make-array 0 :adjustable t)))
     (loop for slotd in (mop:class-slots class)
           when (typep slotd 'dynamic-effective-slot) do
-            (setf (mop:standard-instance-access
-                   object
-                   (mop:slot-definition-location slotd))
-                  (apply #'make-dynamic-variable-using-key slotd initargs)))
+            (initialize-dynamic-slot
+             object (mop:slot-definition-location slotd)
+             (apply #'make-dynamic-variable-using-key slotd initargs)))
     object))
+
+;;; When the implementation bypasses SLOT-*-USING-CLASS, we need to pick up
+;;; initialized values from the write location.
+#+std-access-kludge
+(defmethod initialize-instance :after ((object object-with-dynamic-slots)
+                                       &rest initargs)
+  (loop with class = (class-of object)
+        for slotd in (mop:class-slots class)
+        when (typep slotd 'dynamic-effective-slot) do
+          (let* ((location (mop:slot-definition-location slotd))
+                 (umm-val (mop:standard-instance-access object location)))
+            (unless (eql umm-val clos::*slot-unbound*)
+              (dset (instance-access object location) umm-val)))))
 
 ;;; To improve potential composability of CLASS-WITH-DYNAMIC-SLOTS with other
 ;;; metaclasses we treat specially only slots that has :DYNAMIC in initargs,
@@ -428,7 +506,7 @@
 ;;; variable itself.
 (defun slot-dvar (object slotd)
   (check-type slotd dynamic-effective-slot)
-  (mop:standard-instance-access
+  (instance-access
    object (mop:slot-definition-location slotd)))
 
 (defun slot-dvar* (object slot-name)
