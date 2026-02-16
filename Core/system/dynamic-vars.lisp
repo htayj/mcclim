@@ -62,7 +62,6 @@
 (defgeneric (setf dynamic-variable-value) (value dvar))
 (defgeneric dynamic-variable-bound-p (dvar))
 (defgeneric dynamic-variable-makunbound (dvar))
-(defgeneric call-with-dynamic-variable (cont dvar &optional value))
 
 (defgeneric make-dynamic-variable-using-key (key &rest initargs)
   (:method (class &rest initargs)
@@ -103,7 +102,7 @@
   (loop for (var val) in bindings
         collect var into vars
         collect val into vals
-        finally (return `(dynamic-variable-progv (list ,@vars) (list ,@vals)
+        finally (return `(dynamic-variable-progv (,@vars) (,@vals)
                            ,@body))))
 
 (defmacro dset (&rest pairs)
@@ -114,19 +113,25 @@
 (defmacro dref (variable)
   `(dynamic-variable-value ,variable))
 
-(defun call-with-dynamic-variable-progv (cont vars vals)
-  (flet ((thunk ()
-           (if vals
-               (call-with-dynamic-variable cont (car vars) (car vals))
-               (call-with-dynamic-variable cont (car vars)))))
-    (if vars
-        (call-with-dynamic-variable-progv #'thunk (cdr vars) (cdr vals))
-        (funcall cont))))
-
 (defmacro dynamic-variable-progv (vars vals &body body)
   (let ((cont (gensym)))
-    `(flet ((,cont () ,@body))
-       (call-with-dynamic-variable-progv (function ,cont) ,vars ,vals))))
+    (multiple-value-bind (let-bindings var-bindings cleanup)
+     (loop for dvar in vars
+           for dsym = (gensym)
+           for dval = (if vals (pop vals) '+fake-unbound+)
+           collect `(,dsym ,dvar)
+             into vsyms
+           collect `(push ,dval (dynamic-variable-bindings ,dsym))
+             into binds
+           collect `(pop (dynamic-variable-bindings ,dsym))
+             into frees
+           finally
+              (return (values vsyms binds frees)))
+      `(flet ((,cont () ,@body))
+         (let ,let-bindings
+           ,@var-bindings
+           (unwind-protect (progn ,@body)
+             ,@cleanup))))))
 
 
 (defclass tls-table ()
@@ -189,16 +194,6 @@
 
 (defmethod dynamic-variable-makunbound ((dvar dynamic-variable))
   (setf (dynamic-variable-value dvar) +fake-unbound+))
-
-;;; Apparently CCL likes to drop^Helide some writes and that corrupts bindings
-;;; table. Let's ensure that the value is volatile.
-#+ccl (defvar *ccl-ensure-volatile* nil)
-(defmethod call-with-dynamic-variable (cont (dvar dynamic-variable)
-                                       &optional (val +fake-unbound+))
-  (push val (dynamic-variable-bindings dvar))
-  (let (#+ccl (*ccl-ensure-volatile* (dynamic-variable-bindings dvar)))
-    (unwind-protect (funcall cont)
-      (pop (dynamic-variable-bindings dvar)))))
 
 
 (defclass thread-local-variable (dynamic-variable)
