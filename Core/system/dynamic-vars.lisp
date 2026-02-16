@@ -2,7 +2,7 @@
 ;;;   License: LGPL-2.1+ (See file 'Copyright' for details).
 ;;; ---------------------------------------------------------------------------
 ;;;
-;;;  (c) copyright 2024 Daniel Kochmański <daniel@turtleware.eu>
+;;;  (c) copyright 2024-2026 Daniel Kochmański <daniel@turtleware.eu>
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
@@ -10,8 +10,20 @@
 ;;; Metaclass with dynamic and thread-local slots
 ;;; Adapted from: https://turtleware.eu/tag/mop.html
 ;;; For development notes see: /Documentation/Notes/dynamic-vars.org
-
-(in-package "CLIM-INTERNALS")
+;;;
+;;; ---------------------------------------------------------------------------
+;;;
+;;; [2026-02-16 Daniel Kochmański]
+;;;
+;;; I've removed variations of dynamic variables and thread-local variables to
+;;; have uniform behavior as well as removed function trampolines for binds to
+;;; avoid consuming up stack (it became unreadable).
+;;;
+;;; Moreover the abstraction is defined in a separate package, because we really
+;;; want to use "CLOSER-COMMON-LISP" here, so that it works on broken MOPs like
+;;; LW (McCLIM is not ready to use "CLOSER-COMMON-LISP" due to some issues with
+;;; gf keyword args). Additional kludge is added for LispWorks to make it work.
+;;;
 
 (eval-when (:compile-toplevel :execute :load-toplevel)
   (when (member :sbcl *features*)
@@ -19,7 +31,11 @@
       (format t "~&;; Using FAKE-PROGV-KLUDGE for SBCL.~%")
       (push :fake-progv-kludge *features*))))
 
-
+(defpackage "CLIM-SYS/DYNAMIC-VARS"
+  (:use "CLOSER-COMMON-LISP" "CLIM-SYS")
+  (:local-nicknames ("MOP" "C2MOP")))
+(in-package "CLIM-SYS/DYNAMIC-VARS")
+
 (defclass dynamic-variable () ())
 
 (defgeneric dynamic-variable-bindings (dvar))

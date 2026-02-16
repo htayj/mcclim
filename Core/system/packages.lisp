@@ -1883,7 +1883,18 @@
    #:defgeneric*
    #:defmethod*
    ;; os integration
-   #:run-program))
+   #:run-program
+   ;; dynamic variables
+   #:make-dynamic-variable
+   #:make-thread-local-variable
+   #:dynamic-variable-bound-p
+   #:dynamic-variable-makunbound
+   #:dset #:dref #:dlet
+   ;; classes with dynamic slots
+   #:define-class-with-dynamic-slots
+   #:class-with-dynamic-slots
+   #:object-with-dynamic-slots
+   #:slot-dlet))
 
 (defpackage :clim-extensions
   (:use)
