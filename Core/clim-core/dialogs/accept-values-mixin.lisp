@@ -40,6 +40,9 @@
 (defun fresh-queries (stream)
   (setf (fill-pointer (queries stream)) 0))
 
+(defmethod accept-values-resynchronize ((av accept-values-mixin))
+  (declare (ignore av)))
+
 (defclass accepting-values-query ()
   ((query-identifier :reader query-identifier :initarg :query-identifier)
    (query-ptype :accessor query-ptype :initarg :query-ptype)
@@ -201,7 +204,7 @@
               changed-p))))
 
 
-(define-presentation-type av-button (prompt documentation)
+(define-presentation-type av-button (prompt documentation resynchronize av-stream)
   :description "Action button shown along with the accept values dialog.")
 
 (define-presentation-method present
@@ -218,14 +221,17 @@
                              (with-presentation-type-parameters
                                  (av-button (presentation-type presentation))
                                (funcall documentation stream))))
-    (object)
-  (funcall object))
+    (object presentation)
+  (funcall object)
+  (with-presentation-type-parameters (av-button (presentation-type presentation))
+    (when resynchronize
+      (accept-values-resynchronize av-stream))))
 
 (defmethod invoke-accept-values-command-button
     ((stream accept-values-mixin) continuation view prompt
      &key (documentation prompt) query-identifier
           cache-value cache-test resynchronize)
-  (declare (ignore resynchronize cache-value cache-test))
+  (declare (ignore cache-value cache-test))
   (let ((pval (if (stringp prompt)
                   (lambda (stream) (write-string prompt stream))
                   prompt))
@@ -233,7 +239,7 @@
                   (lambda (stream) (write-string documentation stream))
                   documentation)))
    (updating-output (stream :unique-id query-identifier :id-test #'equal)
-     (present continuation `(av-button ,pval ,dval)
+     (present continuation `(av-button ,pval ,dval ,resynchronize ,stream)
               :stream stream :view view))))
 
 (defmacro accept-values-command-button
