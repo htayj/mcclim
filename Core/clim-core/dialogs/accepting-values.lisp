@@ -90,11 +90,8 @@
 ;;; FIXME some initargs are for the frame (frame-class, command-table, ...), and
 ;;; some are for the stream (scroll-bars, width, height, ...). -- jd 2025-09-23
 (define-application-frame accept-values
-    (standard-application-frame standard-encapsulating-stream)
-  ((query-from-id :accessor query-from-id :initform (make-hash-table :test #'equal))
-   ;; This is an ordered sequence used by next/prev commands.
-   (queries :accessor queries :initform (make-array 0 :adjustable t :fill-pointer t))
-   (av-record :accessor av-record :initform nil)
+    (standard-application-frame accept-values-mixin standard-encapsulating-stream)
+  ((av-record :accessor av-record :initform nil)
    (selected-query :accessor selected-query :initform nil)
    (continuation :reader continuation :initarg :continuation)
    (last-results :accessor last-results :initform nil)
@@ -147,36 +144,9 @@
                                     :default-view view
                                     :width 480 :height 360))))
   (:default-initargs :exit-boxes '((:exit "Submit this form" :label "OK")
-                                   (:abort "Abort this form" :label "Cancel"))))
-
-(defclass accepting-values-query ()
-  ((query-identifier :reader query-identifier :initarg :query-identifier)
-   (query-ptype :accessor query-ptype :initarg :query-ptype)
-   (query-record :accessor query-record :initarg :query-record)
-   (query-view :accessor query-view :initarg :query-view)
-   (query-stream :accessor query-stream :initarg :query-stream)
-   ;;
-   (query-default-value :accessor query-default-value :initarg :query-default-value)
-   (query-default-ptype :accessor query-default-ptype :initarg :query-default-ptype)
-   (query-current-value :accessor query-current-value :initarg :query-current-value)
-   (query-current-ptype :accessor query-current-ptype :initarg :query-current-ptype)
-   ;;
-   (replacep :accessor query-replace-p :initform t)
-   (invalidp :accessor query-invalid-p :initform nil)
-   (changedp :accessor query-changed-p :initform nil)
-   ;; debug
-   (counter :accessor counter :initform 0))
-  (:default-initargs
-   :query-identifier    (alexandria:required-argument :query-identifier)
-   :query-ptype         (alexandria:required-argument :query-ptype)
-   :query-record        nil
-   :query-default-value (alexandria:required-argument :query-default-value)
-   :query-default-ptype (alexandria:required-argument :query-default-ptype)
-   :query-current-value (alexandria:required-argument :query-current-value)
-   :query-current-ptype (alexandria:required-argument :query-current-ptype)))
-
-(defun find-av-query (query-identifier stream)
-  (find query-identifier (queries stream) :key #'query-identifier :test #'equal))
+                                   (:abort "Abort this form" :label "Cancel")))
+  (:command-table (accept-values :inherit-from (accept-values-pane)
+                                 :inherit-menu t)))
 
 (defun accept-values-top-level (frame)
   (let* ((*command-parser* #'menu-command-parser)
@@ -254,19 +224,6 @@
       (display-av-queries frame stream view)
       (display-exit-boxes frame stream view))))
 
-;;; This function is called instead of ACCEPT-1 in STREAM-ACCEPT.
-(defgeneric query-for-accept (stream query &rest args)
-  (:method ((stream accept-values) query &rest args)
-    (declare (ignore args))
-    (let ((real-stream (encapsulating-stream-stream stream))
-          (query-identifier (query-identifier query))
-          (ptype (query-ptype query))
-          (view (query-view query))
-          (value (query-current-value query)))
-      (accept-present-default ptype real-stream view value
-                              (query-current-ptype query)
-                              query query-identifier))))
-
 ;;; FIXME generation is not used in updating-output cache values
 ;;; FIXME should calling this function queue a command like AV-RESYNCHRONIZE?
 (defmethod accept-values-resynchronize ((av accept-values))
@@ -289,31 +246,6 @@
                                  '(command :command-table accept-values))))
       (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
         (queue-event av event)))))
-
-(defun av-update-query (query value ptype)
-  (setf (query-current-ptype query) ptype
-        (query-current-value query) value
-        (query-replace-p query) nil
-        (query-invalid-p query) (null ptype)
-        (query-changed-p query) t))
-
-(defun av-recast-query (query value ptype)
-  (assert (not (presentation-typep value ptype)))
-  (let* ((current-ptype (query-current-ptype query))
-         (string (when value
-                   (present-to-string value current-ptype))))
-    (handler-case
-        (let ((value (accept-from-string ptype string)))
-          (setf (query-current-value query) value
-                (query-current-ptype query) ptype
-                (query-invalid-p query) (null ptype)
-                (query-changed-p query) t))
-      (error ()
-        (setf (query-current-value query) string
-              (query-current-ptype query) nil
-              (query-changed-p query) t)
-        (when (not (null string))
-          (query-invalid-p query) t)))))
 
 (defun av-stream-query (stream)
   (when-let* ((av *accepting-values-stream*)
@@ -346,14 +278,6 @@
       (selectedp +blue+)
       (invalidp +dark-red+)
       (t +foreground-ink+))))
-
-(defun av-query-ok-p (query)
-  (let ((ptype (query-ptype query))
-        (current-ptype (query-current-ptype query))
-        (current-value (query-current-value query)))
-    (and current-ptype
-         (presentation-subtypep current-ptype ptype)
-         (presentation-typep current-value ptype))))
 
 
 (defmacro with-av-focus-manager ((stream query event) &body body)
@@ -610,122 +534,8 @@
           (format stream " ")
           (draw-exit b2))))))
 
-;;; This method is used to intercept calls to ACCEPT create when necessary the
-;;; intermediate query object. The object maintains the state and the output
-;;; record of the accept form across the accepting values loop iterations.
-;;; 
-;;; Creating a query also adds an updating output record that initially displays
-;;; ACCEPT-PRESENT-DEFAULT. We can't call eagerly ACCEPT to avoid blocking the
-;;; execution of the continuation. Only after we redisplay the selected record
-;;; to call ACCEPT.
-(defmethod stream-accept ((stream accept-values) ptype &rest args
-                          &key default default-type
-                               view prompt (query-identifier prompt)
-                          &allow-other-keys)
-  (assert (presentation-subtypep default-type ptype))
-  (when (and (null default-type) (presentation-typep default ptype))
-    (setf default-type ptype))
-  (let* ((real-stream (encapsulating-stream-stream stream))
-         (query (find-av-query query-identifier stream))
-         (value (query-current-value query))
-         (invalidp (query-invalid-p query))
-         (selected (av-query-selected-p query))
-         (cache-value (list ptype view value invalidp selected)))
-    (updating-output (real-stream :unique-id query-identifier
-                                  :id-test #'equal
-                                  :cache-value cache-value
-                                  :cache-test #'equal
-                                  :parent-cache real-stream)
-      (setf (query-record query) *current-updating-output*)
-      (with-output-as-presentation
-          (real-stream query 'accepting-values-query :single-box t)
-        (apply #'prompt-for-accept stream ptype (query-view query)
-               :display-default nil args)
-        (apply #'query-for-accept stream query args)))
-    (let ((changed-p (query-changed-p query)))
-      (setf (query-changed-p query) nil)
-      (values (query-current-value query)
-              (query-current-ptype query)
-              changed-p))))
-
-;;; It is possible that the query properties change and then the object must
-;;; be updated accordingly.
-(defun ensure-query (stream ptype &rest args
-                     &key prompt (query-identifier prompt)
-                          default default-type (view (stream-default-view stream))
-                     &allow-other-keys)
-  (declare (ignore args))
-  (check-type stream accept-values)
-  ;; This assert is to ensure, that in the body there are no two accept
-  ;; invocations with the same QUERY-IDENTIFIER. -- jd 2025-12-13
-  (assert (not (find-av-query query-identifier stream))
-          ()
-          "ACCEPT-VALUES :QUERY-IDENTIFIER ~s is not unique." query-identifier)
-  (multiple-value-bind (query presentp)
-      (ensure-gethash query-identifier (query-from-id stream)
-                      (make-instance 'accepting-values-query
-                                     :query-ptype ptype
-                                     :query-view view
-                                     :query-stream stream
-                                     :query-identifier query-identifier
-                                     :query-default-ptype default-type
-                                     :query-default-value default
-                                     :query-current-ptype default-type
-                                     :query-current-value default))
-    ;; We maintain a separate sequence for queries to maintains their order
-    ;; for the keyboard navigation (next/previous query). The fill pointer is
-    ;; re-set before each iteration.
-    (vector-push-extend query (queries stream))
-    (when presentp
-      (setf (query-ptype query) ptype
-            (query-view query) view
-            (query-default-ptype query) default-type
-            (query-default-value query) default)
-      (let ((current-value (query-current-value query))
-            (current-ptype (query-current-ptype query)))
-        ;; ptype value
-        ;; -----------
-        ;; [null null] -> missing value (nothing was typed)
-        ;; [null true] -> invalid value (i.e parsing error)
-        ;; [true    T] -> correct value (succesfully typed)
-        ;;
-        ;; We want to update current type and value when a value is not missing
-        ;; and when the current presentation type does not conform to the new
-        ;; specification. Otherwise we may reuse old values. -- jd 2025-10-27
-        (when (and (or current-ptype current-value)
-                   (or (null current-ptype)
-                       (not (presentation-subtypep current-ptype ptype))))
-          (if (presentation-typep current-value ptype)
-              (av-update-query query current-value ptype)
-              (av-recast-query query current-value ptype)))))
-    query))
 
 
-
-(defmethod invoke-accept-values-command-button
-    ((stream accept-values) continuation view prompt
-     &key documentation (query-identifier prompt) cache-value cache-test resynchronize)
-  (declare (ignore documentation resynchronize cache-value cache-test))
-  (updating-output (stream :unique-id query-identifier
-                           :id-test #'equal)
-    (with-output-as-presentation (stream `(com-query-button ,continuation)
-                                         '(command :command-table accept-values))
-      (etypecase prompt
-        (string (write-string prompt stream))
-        (function (funcall prompt))))))
-
-(defmacro accept-values-command-button
-    ((&optional (stream t) &rest args
-      &key documentation query-identifier cache-value cache-test resynchronize)
-     prompt &body body)
-  (declare (ignore documentation query-identifier cache-value cache-test
-                   resynchronize))
-  (with-stream-designator (stream '*standard-input*)
-    (with-gensyms (cont)
-      `(flet ((,cont () ,@body))
-         (invoke-accept-values-command-button ,stream (function ,cont)
-                                              (stream-default-view ,stream)
-                                              ,prompt ,@args)))))
 
 ;;; "Upgrade" TEXTUAL-VIEW to TEXTUAL-DIALOG-VIEW.
 (defun ensure-dialog-view (view)
@@ -776,18 +586,13 @@
 ;;; Support for ALIGN-PROMPTS.
 
 (defmethod stream-accept :around ((stream accept-values) ptype &rest args)
-  (let* ((query (apply #'ensure-query stream ptype args))
-         result)
-    (labels ((accept-value ()
-               (setf result (multiple-value-list (call-next-method))))
-             (accept-state ()
-               (with-drawing-options (stream :ink (av-query-ink query))
-                 (accept-value)))
-             (maybe-table ()
-               (if (align-prompts stream)
-                   (formatting-row (stream)
-                     (accept-state))
-                   (accept-state))))
+  (declare (ignore args))
+  (let (result)
+    (flet ((maybe-table ()
+             (if (align-prompts stream)
+                 (formatting-row (stream)
+                   (setf result (multiple-value-list (call-next-method))))
+                 (setf result (multiple-value-list (call-next-method))))))
       (maybe-table)
       (apply #'values result))))
 
