@@ -21,9 +21,6 @@
 
 (in-package "CLIM-INTERNALS")
 
-;;; This command table contains all av-specific translators and commands.
-(define-command-table accept-values-pane)
-
 (defclass accept-values-mixin ()
   ((query-from-id :accessor query-from-id :initform (make-hash-table :test #'equal))
    ;; This is an ordered sequence used by next/prev commands.
@@ -204,6 +201,26 @@
               changed-p))))
 
 
+;;; This command table contains all av-specific translators and commands.
+(define-command-table accept-values-pane)
+
+;;; Keyboard actions rely on McCLIM extension :ACTION. --jd 2026-01-05
+(defmacro define-av-accelerator ((name &key keystroke) () &body body)
+  (declare (ignore name))
+  (let ((args (gensym)))
+    `(add-keystroke-to-command-table 'accept-values-pane ',keystroke
+                                     :action (lambda (&rest ,args)
+                                               (declare (ignore ,args))
+                                               ,@body)
+                                     :errorp nil)))
+
+(defmacro define-av-query-action ((name &key gesture) args &body body)
+  `(define-presentation-action ,name
+       (accepting-values-query nil accept-values-pane :gesture ,gesture :menu nil)
+       ,args
+     ,@body))
+
+
 (define-presentation-type av-button (prompt documentation resynchronize av-stream)
   :description "Action button shown along with the accept values dialog.")
 
@@ -258,3 +275,24 @@
          (invoke-accept-values-command-button ,stream (function ,cont)
                                               (stream-default-view ,stream)
                                               ,prompt ,@args)))))
+
+
+#+ (or)                                 ;implementme
+(progn
+  (define-gesture-name av-return :keyboard (#\[ :control))
+  (define-gesture-name av-cancel :keyboard (#\] :control))
+
+  (define-gesture-name av-next-query :keyboard (#\n :meta))
+  (define-gesture-name av-prev-query :keyboard (#\p :meta))
+
+  (define-av-accelerator (kbd-return :keystroke av-return) ())
+  (define-av-accelerator (kbd-cancel :keystroke av-cancel) ())
+
+  (define-av-accelerator (kbd-select-next-query :keystroke av-next-query) ())
+  (define-av-accelerator (kbd-select-prev-query :keystroke av-prev-query) ())
+
+  (define-av-accelerator (kbd-focus-selected-query :keystroke :edit) ())
+  (define-av-accelerator (kbd-reset-selected-query :keystroke :delete) ())
+
+  (define-av-query-action (ptr-focus-query :gesture :select) (object))
+  (define-av-query-action (ptr-reset-query :gesture :delete) (object)))
