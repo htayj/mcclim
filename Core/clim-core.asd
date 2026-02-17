@@ -201,8 +201,9 @@
                  (:file "menu")))
    (:module "dialogs"
     :depends-on ("panes" "frames" "input-editor" "commands" "presentations" "gadgets")
-    :components ((:file "accept-values")
-                 (:file "dialog-views" :depends-on ("accept-values"))
+    :components ((:file "accepting-values")
+                 (:file "dialog-views" :depends-on ("accepting-values"))
+                 (:file "accept-values-pane" :depends-on ("accepting-values" "dialog-views"))
                  (:file "notify-user")
                  (:file "menu-choose")))
    (:module "builtin"                   ;
