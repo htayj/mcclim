@@ -203,7 +203,7 @@
     :depends-on ("panes" "frames" "input-editor" "commands" "presentations" "gadgets")
     :serial t
     :components ((:file "accept-values-mixin")
-                 (:file "accepting-values")
+                 (:file "accept-values-macro")
                  (:file "accept-values-pane")
                  (:file "dialog-views")
                  (:file "notify-user")
