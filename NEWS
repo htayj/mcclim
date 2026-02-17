@@ -9,6 +9,9 @@
 
 ** Core infrastructure changes
 
+*** Utilities and clim-sys changes
+- binding dynamic variables (and slots) does not consume the stack
+- make dynamic slots work on LispWorks (it has broken MOP)
 *** Redisplay and UPDATING-OUTPUT changes
 - retain updating output records until they need to be removed
 - ensure cache consistency when both parent and child are redisplayed
