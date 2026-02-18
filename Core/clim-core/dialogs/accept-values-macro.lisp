@@ -194,8 +194,6 @@
       `(flet ((,cont (,stream) ,@body))
          (invoke-accepting-values ,stream (function ,cont) ,@args)))))
 
-(defvar *accepting-values-stream* nil)
-
 ;;; Display sections of the accepting values gadget.
 (defgeneric display-av-label (frame stream view)
   (:method ((frame accept-values) stream view)
@@ -255,18 +253,6 @@
            (return-from av-query-prompt unique-id))))
      query-dialog nil)
     nil))
-
-(defun av-query-selected-p (query)
-  (eql query (selected-query (query-stream query))))
-
-(defun av-query-ink (query)
-  (let ((selectedp (av-query-selected-p query))
-        (invalidp (query-invalid-p query)))
-    (cond
-      ((and selectedp invalidp) +red+)
-      (selectedp +blue+)
-      (invalidp +dark-red+)
-      (t +foreground-ink+))))
 
 
 (defmacro with-av-focus-manager ((stream query event) &body body)
@@ -368,7 +354,7 @@
 
 
 (define-presentation-action act-focus-query
-    (accepting-values-query nil accept-values
+    (accept-values-query nil accept-values
      :gesture :select
      :menu nil)
     (object event frame)
@@ -388,7 +374,7 @@
           (av-update-query query new-value nil)))))
 
 (define-accept-values-command (com-reset-query)
-    ((query 'accepting-values-query :gesture :delete))
+    ((query 'accept-values-query :gesture :delete))
   (av-update-query query
                    (query-default-value query)
                    (query-default-ptype query))
@@ -398,7 +384,7 @@
     (av-reset-stream prompt query)))
 
 (define-accept-values-command (com-edit-query)
-    ((query 'accepting-values-query :gesture :edit)
+    ((query 'accept-values-query :gesture :edit)
      &key
      (event '(or null event) :default nil ))
   (let* ((av (query-stream query))

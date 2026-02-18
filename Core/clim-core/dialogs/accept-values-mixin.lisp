@@ -9,7 +9,7 @@
 ;;; ACCEPTING-VALUES-MIXIN is the core of ACCEPTING-VALUES and ACCEPT-VALUES
 ;;; operators. It specializes accept and display functions to intercept calls to
 ;;; ACCEPT and encapsualtes queries that represent these calls and displays them
-;;; in a form of prompts and dialogs. ACCEPTING-VALUES-QUERY instances represent
+;;; in a form of prompts and dialogs. ACCEPT-VALUES-QUERY instances represent
 ;;; individual queries.
 ;;;
 ;;; Normally ACCEPT is an interactive function call and it can't be called while
@@ -29,6 +29,15 @@
    ;; A top-level record containing all displayed queries. Subject of redisplay.
    (av-record :accessor av-record :initform nil)))
 
+(defvar *accepting-values-stream* nil)
+
+(defun focused-av-stream ()
+  (or *accepting-values-stream*
+      (with-application-frame (frame)
+        (let ((sheet (focused-sheet (frame-top-level-sheet frame))))
+          (when (typep sheet 'accept-values-mixin)
+            sheet)))))
+
 (defun find-av-query (query-identifier stream)
   (find query-identifier (queries stream) :key #'query-identifier :test #'equal))
 
@@ -43,6 +52,15 @@
   (fresh-queries stream)
   (redisplay-output-record (av-record stream) stream))
 
+(defun accept-values-redisplay-queries (stream &rest queries)
+  (let* ((av-record (av-record stream))
+         (av-old-br (copy-bounding-rectangle av-record)))
+    (dolist (query queries)
+      (when query
+        (redisplay-output-record (query-record query) stream)))
+    (dispatch-repaint (encapsulating-stream-stream* stream)
+                      (region-union av-old-br av-record))))
+
 (defun accept-values-pane-displayer
     (frame stream &key displayer
                        resynchronize-every-pass
@@ -55,7 +73,7 @@
           (funcall displayer frame stream)))
   (fresh-line stream))
 
-(defclass accepting-values-query ()
+(defclass accept-values-query ()
   ((query-identifier :reader query-identifier :initarg :query-identifier)
    (query-ptype :accessor query-ptype :initarg :query-ptype)
    (query-record :accessor query-record :initarg :query-record)
@@ -112,6 +130,18 @@
          (presentation-subtypep current-ptype ptype)
          (presentation-typep current-value ptype))))
 
+(defun av-query-selected-p (query)
+  (eql query (selected-query (query-stream query))))
+
+(defun av-query-ink (query)
+  (let ((selectedp (av-query-selected-p query))
+        (invalidp (query-invalid-p query)))
+    (cond
+      ((and selectedp invalidp) +red+)
+      (selectedp +blue+)
+      (invalidp +dark-red+)
+      (t +foreground-ink+))))
+
 
 (defun ensure-query (stream ptype &rest args
                      &key prompt (query-identifier prompt)
@@ -126,7 +156,7 @@
           "ACCEPT-VALUES :QUERY-IDENTIFIER ~s is not unique." query-identifier)
   (multiple-value-bind (query presentp)
       (ensure-gethash query-identifier (query-from-id stream)
-                      (make-instance 'accepting-values-query
+                      (make-instance 'accept-values-query
                                      :query-ptype ptype
                                      :query-view view
                                      :query-stream stream
@@ -205,7 +235,7 @@
       (setf (query-record query) *current-updating-output*)
       (with-drawing-options (real-stream :ink (av-query-ink query))
         (with-output-as-presentation
-            (real-stream query 'accepting-values-query :single-box t)
+            (real-stream query 'accept-values-query :single-box t)
           (apply #'prompt-for-accept stream ptype (query-view query)
                  :display-default nil args)
           (apply #'query-for-accept stream query args))))
@@ -216,24 +246,152 @@
               changed-p))))
 
 
+;;; Operators defined below manipualte the whole stream.
+(defun av-verify (av)
+  (let ((all-good-p t))
+    (domap (query (queries av))
+      (unless (av-query-ok-p query)
+        (setf (query-invalid-p query) t
+              all-good-p nil)))
+    all-good-p))
+
+(defun av-submit (av)
+  (when (av-verify av)
+    (accept-values-resynchronize av)))
+
+(defun av-cancel (av)
+  (domap (query (queries av))
+    (av-delete-query query)))
+
+
+;;; Operators defined below manipulate the query state. They are responsible for
+;;; propagating changes to the UI.
+
+;;; Select the query to make it a subjet of some keyboard accelerator
+;;; operations.
+(defun av-select-query (query)
+  (let* ((stream (query-stream query))
+         (old-query (selected-query stream)))
+    (unless (eql query old-query)
+      (setf (selected-query stream) query)
+      (accept-values-redisplay-queries stream query old-query))))
+
+;;; Invoke the query to activate its dialog - open a stream, show drop-down etc.
+(defun av-invoke-query (query)
+  (let* ((stream (query-stream query))
+         (old-query (executed-query stream)))
+    (unless (eql query old-query)
+      (setf (executed-query stream) query)
+      (funcall-presentation-generic-function
+       accept
+       (query-ptype query) (query-stream query) (query-view query)
+       :query-identifier (query-identifier query)))))
+
+;;; Delete the query to bring its values to defaults.
+(defun av-delete-query (query)
+  (av-update-query query
+                   (query-default-value query)
+                   (query-default-ptype query))
+  (setf (query-replace-p query) t)
+  (setf (query-invalid-p query) nil))
+
+;;; This signifies that the query has been changed. It will be most likely
+;;; called from the dialog gadget's callback.
+#+ (or)
+(defun av-modify-query (query)
+  (error "implemenme av-change-query ~a" query))
+
+;;; Escape the query to deactivate its dialog - close a stream, close drop-down
+;;; and revert the query to the state from before it was invoked.
+#+ (or)
+(defun av-escape-query (query)
+  (error "implementme av-escape-query ~a" query))
+
+;;; Accept the query to deactivate its dialog - close a stream, close drop-down
+;;; and update the query with new values.
+#+ (or)
+(defun av-accept-query (query)
+  (error "implementme av-accept-query ~a" query))
+
+
 ;;; This command table contains all av-specific translators and commands.
 (define-command-table accept-values-pane)
 
-;;; Keyboard actions rely on McCLIM extension :ACTION. --jd 2026-01-05
-(defmacro define-av-accelerator ((name &key keystroke) () &body body)
-  (declare (ignore name))
-  (let ((args (gensym)))
-    `(add-keystroke-to-command-table 'accept-values-pane ',keystroke
-                                     :action (lambda (&rest ,args)
-                                               (declare (ignore ,args))
-                                               ,@body)
-                                     :errorp nil)))
-
-(defmacro define-av-query-action ((name &key gesture) args &body body)
+(defmacro define-av-query-action ((name &rest translator-args) args &body body)
   `(define-presentation-action ,name
-       (accepting-values-query nil accept-values-pane :gesture ,gesture :menu nil)
+       (accept-values-query nil accept-values-pane ,@translator-args)
        ,args
      ,@body))
+
+(define-av-query-action (ptr-select-query :gesture :select
+                                          :documentation "Select Query")
+    (object)
+  (av-select-query object))
+
+(define-av-query-action (ptr-invoke-query :gesture :edit
+                                          :documentation "Edit Query")
+    (object)
+  (av-invoke-query object))
+
+(define-av-query-action (ptr-delete-query :gesture :delete
+                                          :documentation "Reset Query")
+    (object)
+  (av-delete-query object))
+
+;;; Keyboard actions rely on McCLIM extension :ACTION. --jd 2026-01-05
+(defmacro define-av-accelerator ((name &key keystroke) (av) &body body)
+  (declare (ignore name))
+  (let ((args (gensym)))
+    `(add-keystroke-to-command-table
+      'accept-values-pane ',keystroke
+      :action (lambda (&rest ,args)
+                (declare (ignore ,args))
+                (when-let ((,av (focused-av-stream)))
+                  ,@body))
+      :errorp nil)))
+
+(define-gesture-name av-return :keyboard (#\[ :control))
+(define-gesture-name av-cancel :keyboard (#\] :control))
+
+(define-av-accelerator (kbd-return :keystroke av-return) (av))
+(define-av-accelerator (kbd-cancel :keystroke av-cancel) (av))
+
+(define-av-accelerator (kbd-invoke-selected-query :keystroke :edit) (av)
+  (when-let ((query (selected-query av)))
+    (av-invoke-query query)))
+
+(define-av-accelerator (kbd-delete-selected-query :keystroke :delete) (av)
+  (when-let ((query (selected-query av)))
+    (av-delete-query query)))
+
+(define-gesture-name av-next-query :keyboard (#\n :meta))
+(define-gesture-name av-prev-query :keyboard (#\p :meta))
+
+(define-av-accelerator (kbd-select-next-query :keystroke av-next-query) (av)
+  (let* ((all-queries (coerce (queries av) 'list))
+         (selected-query (selected-query av))
+         (member-query (member selected-query all-queries))
+         (new-query (cond ((or (null selected-query)
+                               (null member-query))
+                           (first all-queries))
+                          ((rest member-query)
+                           (second member-query))
+                          (t
+                           (first all-queries)))))
+    (av-select-query new-query)))
+
+(define-av-accelerator (kbd-select-prev-query :keystroke av-prev-query) (av)
+  (let* ((all-queries (reverse (coerce (queries av) 'list)))
+         (selected-query (selected-query av))
+         (member-query (member selected-query all-queries))
+         (new-query (cond ((or (null selected-query)
+                               (null member-query))
+                           (first all-queries))
+                          ((rest member-query)
+                           (second member-query))
+                          (t
+                           (first all-queries)))))
+    (av-select-query new-query)))
 
 
 (define-presentation-type av-button (prompt documentation resynchronize av-stream)
@@ -290,24 +448,3 @@
          (invoke-accept-values-command-button ,stream (function ,cont)
                                               (stream-default-view ,stream)
                                               ,prompt ,@args)))))
-
-
-#+ (or)                                 ;implementme
-(progn
-  (define-gesture-name av-return :keyboard (#\[ :control))
-  (define-gesture-name av-cancel :keyboard (#\] :control))
-
-  (define-gesture-name av-next-query :keyboard (#\n :meta))
-  (define-gesture-name av-prev-query :keyboard (#\p :meta))
-
-  (define-av-accelerator (kbd-return :keystroke av-return) ())
-  (define-av-accelerator (kbd-cancel :keystroke av-cancel) ())
-
-  (define-av-accelerator (kbd-select-next-query :keystroke av-next-query) ())
-  (define-av-accelerator (kbd-select-prev-query :keystroke av-prev-query) ())
-
-  (define-av-accelerator (kbd-focus-selected-query :keystroke :edit) ())
-  (define-av-accelerator (kbd-reset-selected-query :keystroke :delete) ())
-
-  (define-av-query-action (ptr-focus-query :gesture :select) (object))
-  (define-av-query-action (ptr-reset-query :gesture :delete) (object)))
