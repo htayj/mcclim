@@ -23,9 +23,13 @@
 
 (defclass accept-values-mixin ()
   ((query-from-id :accessor query-from-id :initform (make-hash-table :test #'equal))
-   ;; This is an ordered sequence used by next/prev commands.
+   ;; These are ordered sequences used by next/prev commands.
    (queries :accessor queries :initform (make-array 0 :adjustable t :fill-pointer t))
+   (buttons :accessor buttons :initform (make-array 0 :adjustable t :fill-pointer t))
+   ;; Selected query receives is a target of some keyboard accelerators.
+   ;; Executed query has an active dialog.
    (selected-query :accessor selected-query :initform nil)
+   (executed-query :accessor executed-query :initform nil)
    ;; A top-level record containing all displayed queries. Subject of redisplay.
    (av-record :accessor av-record :initform nil)))
 
@@ -38,15 +42,20 @@
           (when (typep sheet 'accept-values-mixin)
             sheet)))))
 
+(defun find-av-button (query-identifier stream)
+  (find query-identifier (buttons stream) :key #'query-identifier :test #'equal))
+
 (defun find-av-query (query-identifier stream)
   (find query-identifier (queries stream) :key #'query-identifier :test #'equal))
 
 (defun reset-queries (stream)
   (clrhash (query-from-id stream))
-  (setf (fill-pointer (queries stream)) 0))
+  (setf (fill-pointer (queries stream)) 0)
+  (setf (fill-pointer (buttons stream)) 0))
 
 (defun fresh-queries (stream)
-  (setf (fill-pointer (queries stream)) 0))
+  (setf (fill-pointer (queries stream)) 0)
+  (setf (fill-pointer (buttons stream)) 0))
 
 (defmethod accept-values-resynchronize ((stream accept-values-mixin))
   (fresh-queries stream)
@@ -68,9 +77,11 @@
                   &allow-other-keys)
   (declare (ignore resynchronize-every-pass align-prompts))
   (fresh-queries stream)
-  (setf (av-record stream)
-        (updating-output (stream)
-          (funcall displayer frame stream)))
+  (let ((av stream))
+    (setf (av-record stream)
+          (updating-output (stream)
+            (funcall displayer frame stream)
+            (display-command-buttons av))))
   (fresh-line stream))
 
 (defclass accept-values-query ()
@@ -394,57 +405,80 @@
     (av-select-query new-query)))
 
 
-(define-presentation-type av-button (prompt documentation resynchronize av-stream)
-  :description "Action button shown along with the accept values dialog.")
+(defclass accept-values-command-button ()
+  ((query-identifier :reader query-identifier :initarg :query-identifier)
+   (action :accessor av-command-button-action :initarg :action)
+   (prompt :accessor av-command-button-prompt :initarg :prompt)
+   (stream :accessor av-command-button-stream :initarg :stream)
+   (documentation :accessor av-command-button-documentation :initarg :documentation)
+   (resynchronize :accessor av-command-button-resynchronize :initarg :resynchronize)))
+
+(defun ensure-command-button (stream &rest args &key query-identifier &allow-other-keys)
+  (check-type stream accept-values-mixin)
+  ;; This assert is to ensure, that in the body there are no two buttons with
+  ;; the same QUERY-IDENTIFIER. -- jd 2026-02-18
+  (assert (not (find-av-button query-identifier stream))
+          ()
+          "ACCEPT-VALUES :QUERY-IDENTIFIER ~s is not unique." query-identifier)
+  (vector-push-extend (apply #'make-instance 'accept-values-command-button args)
+                      (buttons stream)))
+
+(defun display-command-buttons (stream)
+  (let ((real (encapsulating-stream-stream* stream)))
+    (fresh-line real)
+    (formatting-item-list (real :row-wise t :x-spacing 5)
+      (do-sequence (button (buttons stream))
+        (formatting-cell (real)
+          (updating-output (real :unique-id (query-identifier button)
+                                 :id-test #'equal)
+            (present* button stream)))))))
 
 (define-presentation-method present
-    (object (type av-button) stream view &rest args)
+    (object (type accept-values-command-button) stream view &rest args)
   (declare (ignore args))
   (surrounding-output-with-border (stream :shape :rounded
                                           :background +light-grey+
                                           :highlight-background +light-yellow+)
-    (funcall prompt stream)))
+    (funcall (av-command-button-prompt object) stream)))
 
 (define-presentation-action act-av-execute-button
-    (av-button nil accept-values-pane
-     :pointer-documentation ((object presentation stream)
-                             (with-presentation-type-parameters
-                                 (av-button (presentation-type presentation))
-                               (funcall documentation stream))))
-    (object presentation)
-  (funcall object)
-  (with-presentation-type-parameters (av-button (presentation-type presentation))
-    (when resynchronize
-      (accept-values-resynchronize av-stream))))
+    (accept-values-command-button nil accept-values-pane
+     :pointer-documentation ((object stream)
+                             (funcall (av-command-button-documentation object) stream)))
+    (object)
+  (funcall (av-command-button-action object))
+  (when (av-command-button-resynchronize object)
+    (accept-values-resynchronize (av-command-button-stream object))))
 
 (defmethod invoke-accept-values-command-button
     ((stream accept-values-mixin) continuation view prompt
-     &key (documentation prompt) query-identifier
+     &key (documentation prompt) (query-identifier prompt)
           cache-value cache-test resynchronize)
   (declare (ignore cache-value cache-test))
-  (let ((pval (if (stringp prompt)
-                  (lambda (stream) (write-string prompt stream))
-                  prompt))
-        (dval (if (stringp documentation)
-                  (lambda (stream) (write-string documentation stream))
-                  documentation)))
-   (updating-output (stream :unique-id query-identifier :id-test #'equal)
-     (present continuation `(av-button ,pval ,dval ,resynchronize ,stream)
-              :stream stream :view view))))
+  (let ((pval (if (functionp prompt)
+                  prompt
+                  (lambda (stream)
+                    (write-string prompt stream))))
+        (dval (if (functionp documentation)
+                  documentation
+                  (lambda (stream)
+                    (write-string documentation stream)))))
+    (ensure-command-button stream :query-identifier query-identifier
+                                  :stream stream
+                                  :action continuation
+                                  :prompt pval
+                                  :documentation dval
+                                  :resynchronize resynchronize)))
 
 (defmacro accept-values-command-button
     ((&optional (stream t) &rest args
-      &key documentation query-identifier cache-value cache-test resynchronize)
+      &key documentation query-identifier resynchronize)
      prompt &body body)
-  (declare (ignore documentation query-identifier
-                   cache-value cache-test resynchronize))
+  (declare (ignore documentation query-identifier resynchronize))
   (with-stream-designator (stream '*standard-input*)
-    (with-gensyms (cont prompt-stream)
-      (unless (stringp prompt)
-        (setf prompt `(lambda (,prompt-stream)
-                        (declare (ignore ,prompt-stream))
-                        ,prompt)))
+    (with-gensyms (cont)
       `(flet ((,cont () ,@body))
          (invoke-accept-values-command-button ,stream (function ,cont)
                                               (stream-default-view ,stream)
-                                              ,prompt ,@args)))))
+                                              ,prompt
+                                              ,@args)))))

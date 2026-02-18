@@ -91,8 +91,9 @@
 ;;; some are for the stream (scroll-bars, width, height, ...). -- jd 2025-09-23
 (define-application-frame accept-values
     (standard-application-frame accept-values-mixin standard-encapsulating-stream)
-  ((last-results :accessor last-results :initform nil)
-   (av-display-fun :accessor av-display-fun :initarg :displayer)
+  ((av-display-fun :accessor av-display-fun :initarg :displayer)
+   (av-display-vals :accessor av-display-values :initform '())
+   (av-display-exit :accessor av-display-exit-p :initform nil)
    ;; Initargs :FRAME-CLASS, :COMMAND-TABLE, :X-POSITION (->:LEFT), :Y-POSITION
    ;; (->:RIGHT), :WIDTH, :HEIGHT and :RESIZE-FRAME are MAKE-APPLICATION-FRAME.
    ;;
@@ -175,9 +176,9 @@
           (when resize-frame-p
             (layout-frame frame))
           (setq needs-redisplay nil))
-        (when-let ((results (last-results frame)))
+        (when (av-display-exit-p frame)
           (return-from accept-values-top-level
-            (apply #'values (last-results frame))))
+            (apply #'values (av-display-values frame))))
         (execute-command)))))
 
 (defmethod note-frame-enabled :after (fm (frame accept-values))
@@ -204,10 +205,9 @@
 (defgeneric display-av-queries (frame stream view)
   (:method ((frame accept-values) stream view)
     (setf (slot-value frame 'stream) stream)
-    (if (last-results frame)
-        (setf (last-results frame)
-              (multiple-value-list (funcall (av-display-fun frame) frame)))
-        (funcall (av-display-fun frame) frame))))
+    (setf (av-display-values frame)
+          (multiple-value-list
+           (funcall (av-display-fun frame) frame)))))
 
 (defgeneric display-accept-values (frame stream)
   (:method ((frame accept-values) stream)
@@ -476,30 +476,27 @@
   (define-accelerator (#\[ :control) (com-query-exit :exit))
   (define-accelerator (#\] :control) (com-query-exit :abort)))
 
-(define-accept-values-command (com-query-exit) ((button t))
-  (ecase button
-    (:abort
-     (abort))
-    (:exit
-     (when-let ((av *accepting-values-stream*))
-       (let ((all-good-p t))
-         (domap (query (queries av))
-           (unless (av-query-ok-p query)
-             (setf (query-invalid-p query) t
-                   all-good-p nil)))
-         (if all-good-p
-             (setf (last-results av) t)
-             (accept-values-resynchronize av)))))))
+(define-accept-values-command com-query-exit ((button t))
+  (with-application-frame (av)
+   (ecase button
+     (:exit
+      (when (av-verify av)
+        (setf (av-display-exit-p av) t)))
+     (:abort
+      (abort)))))
 
 (defmethod display-exit-boxes ((frame accept-values) stream view)
-  (let ((exits (accept-values-exit-boxes frame)))
+  (let ((exits (accept-values-exit-boxes frame))
+        (av-stream frame))
     (flet ((draw-exit (exit-button)
              (destructuring-bind (button pdoc
                                   &key (label (string-capitalize button)))
                  exit-button
-               (let ((ptype `(av-exit-button ,pdoc ,label)))
-                 (present button ptype :stream stream :view view
-                                       :single-box nil)))))
+               (accept-values-command-button
+                   (av-stream :documentation pdoc
+                              :query-identifier `(av ,button))
+                   label
+                 (execute-frame-command frame `(com-query-exit ,button))))))
       (destructuring-bind (&optional b1 b2) exits
         (when b1
           (fresh-line stream)
@@ -597,18 +594,3 @@
           (setq result (multiple-value-list (call-next-method))))
         (apply #'values result))
       (call-next-method)))
-
-;;; XXX the specification of PROMPT is funky, we treat it as a button label and
-;;; display a dummy prompt instead.
-(defmethod invoke-accept-values-command-button :around
-    ((frame accept-values) cont view prompt &rest args)
-  (declare (ignore cont view prompt args))
-  (if (align-prompts frame)
-      (formatting-row (frame)
-        (formatting-cell (frame :align-x :right)
-          (format frame "Execute command: "))
-        (formatting-cell (frame)
-          (call-next-method)))
-      (progn
-        (format frame "Execute command: ")
-        (call-next-method))))
