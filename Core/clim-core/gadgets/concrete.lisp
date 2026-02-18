@@ -1283,7 +1283,12 @@ if INVOKE-CALLBACK is given."))
             (generic-option-pane-compute-label object)
             "")))
 
-(defmethod (setf gadget-value) :after (new-value (gadget generic-option-pane) &key &allow-other-keys)
+;;; KLUDGE we don't make it the :AFTER method, because that would be invoked
+;;; after the specialization to VALUE-CHANGED-REPAINT-MIXIN and we'd be one step
+;;; short when repainting due to value change with a scroller. -- jd 2026-02-18
+(defmethod (setf gadget-value) (new-value (gadget generic-option-pane) &rest args)
+  (declare (ignore args))
+  (call-next-method)
   (setf (slot-value gadget 'current-label)
         (generic-option-pane-compute-label-from-value gadget new-value)))
 

@@ -29,6 +29,9 @@
   Now sliders respect initargs :NUMBER-OF-TICK-MARKS, :MIN-LABEL, :MAX-LABEL and
   :RANGE-LABEL-TEXT-STYLE. See a demo "Slider Test" in CLIM-EXAMPLES.
 
+- fix a bug where OPTION-PANE was not repainted when we have changed its value
+  with a scroller or programatically (method ordering issue).
+
 *** Stream improvements
 
 - page layout of the stream is a thread-local slot
