@@ -25,7 +25,9 @@
   ((query-from-id :accessor query-from-id :initform (make-hash-table :test #'equal))
    ;; This is an ordered sequence used by next/prev commands.
    (queries :accessor queries :initform (make-array 0 :adjustable t :fill-pointer t))
-   (selected-query :accessor selected-query :initform nil)))
+   (selected-query :accessor selected-query :initform nil)
+   ;; A top-level record containing all displayed queries. Subject of redisplay.
+   (av-record :accessor av-record :initform nil)))
 
 (defun find-av-query (query-identifier stream)
   (find query-identifier (queries stream) :key #'query-identifier :test #'equal))
@@ -37,8 +39,21 @@
 (defun fresh-queries (stream)
   (setf (fill-pointer (queries stream)) 0))
 
-(defmethod accept-values-resynchronize ((av accept-values-mixin))
-  (declare (ignore av)))
+(defmethod accept-values-resynchronize ((stream accept-values-mixin))
+  (fresh-queries stream)
+  (redisplay-output-record (av-record stream) stream))
+
+(defun accept-values-pane-displayer
+    (frame stream &key displayer
+                       resynchronize-every-pass
+                       align-prompts
+                  &allow-other-keys)
+  (declare (ignore resynchronize-every-pass align-prompts))
+  (fresh-queries stream)
+  (setf (av-record stream)
+        (updating-output (stream)
+          (funcall displayer frame stream)))
+  (fresh-line stream))
 
 (defclass accepting-values-query ()
   ((query-identifier :reader query-identifier :initarg :query-identifier)

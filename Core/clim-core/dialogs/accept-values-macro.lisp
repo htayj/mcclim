@@ -91,11 +91,8 @@
 ;;; some are for the stream (scroll-bars, width, height, ...). -- jd 2025-09-23
 (define-application-frame accept-values
     (standard-application-frame accept-values-mixin standard-encapsulating-stream)
-  ((av-record :accessor av-record :initform nil)
-   (selected-query :accessor selected-query :initform nil)
-   (continuation :reader continuation :initarg :continuation)
-   (last-results :accessor last-results :initform nil)
-   (generation :accessor generation :initform 0)
+  ((last-results :accessor last-results :initform nil)
+   (av-display-fun :accessor av-display-fun :initarg :displayer)
    ;; Initargs :FRAME-CLASS, :COMMAND-TABLE, :X-POSITION (->:LEFT), :Y-POSITION
    ;; (->:RIGHT), :WIDTH, :HEIGHT and :RESIZE-FRAME are MAKE-APPLICATION-FRAME.
    ;;
@@ -151,17 +148,15 @@
 (defun accept-values-top-level (frame)
   (let* ((*command-parser* #'menu-command-parser)
          (*partial-command-parser* #'menu-read-remaining-arguments-for-partial-command)
-         (stream (encapsulating-stream-stream frame))
+         (av-stream frame)
+         (stream (encapsulating-stream-stream av-stream))
          (needs-redisplay nil)
          (*standard-input* frame)
          (*standard-output* frame)
          (*query-io* frame)
          (resize-frame-p (and (accept-values-own-window-p frame)
-                              (frame-resize-frame frame)))
-         (av-record (updating-output (stream)
-                      (display-accept-values frame stream)
-                      (fresh-line stream))))
-    (setf (av-record frame) av-record)
+                              (frame-resize-frame frame))))
+    (accept-values-pane-displayer frame av-stream :displayer #'display-accept-values)
     (when-let* ((qid (initially-select-query-identifier frame))
                 (query (find-av-query qid frame)))
       (when (modify-initial-query frame)
@@ -176,7 +171,7 @@
       (loop
         (when needs-redisplay
           (with-overflow-actions (stream :allow :allow)
-            (redisplay-output-record av-record stream nil))
+            (accept-values-resynchronize frame))
           (when resize-frame-p
             (layout-frame frame))
           (setq needs-redisplay nil))
@@ -211,11 +206,10 @@
 (defgeneric display-av-queries (frame stream view)
   (:method ((frame accept-values) stream view)
     (setf (slot-value frame 'stream) stream)
-    (setf (fill-pointer (queries frame)) 0)
     (if (last-results frame)
         (setf (last-results frame)
-              (multiple-value-list (funcall (continuation frame) frame)))
-        (funcall (continuation frame) frame))))
+              (multiple-value-list (funcall (av-display-fun frame) frame)))
+        (funcall (av-display-fun frame) frame))))
 
 (defgeneric display-accept-values (frame stream)
   (:method ((frame accept-values) stream)
@@ -223,11 +217,6 @@
       (display-av-label frame stream view)
       (display-av-queries frame stream view)
       (display-exit-boxes frame stream view))))
-
-;;; FIXME generation is not used in updating-output cache values
-;;; FIXME should calling this function queue a command like AV-RESYNCHRONIZE?
-(defmethod accept-values-resynchronize ((av accept-values))
-  (incf (generation av)))
 
 ;;; FIXME when RESYNCHRONIZE-EVERY-PASS is true use ACCEPT-VALUES-RESYNCHRONIZE,
 ;;; otherwise we should update only the query record. -- jd 2025-10-15
@@ -549,7 +538,7 @@
                                      x-position y-position width height
                                 &allow-other-keys)
   (let* ((frame (apply #'make-application-frame 'accept-values
-                       :continuation continuation :stream stream
+                       :displayer continuation :stream stream
                        :calling-frame (ignore-errors (pane-frame stream))
                        :left x-position :top y-position
                        :width width :height height
