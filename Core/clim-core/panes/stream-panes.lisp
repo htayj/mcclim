@@ -37,7 +37,7 @@
 
 (defmethod redisplay-frame-pane
     ((frame application-frame) (pane clim-stream-pane) &key force-p)
-  (reset-stream-cursor pane (stream-text-cursor pane))
+  ;; The stream cursor should be reset when the pane is cleared (not here).
   (let ((incremental-redisplay (pane-incremental-redisplay pane)))
     (cond ((not incremental-redisplay)
            (invoke-display-function frame pane))

@@ -415,7 +415,8 @@
       (with-output-recording-options (pane :record t :draw nil)
         (changing-space-requirements ()
           (when clearp
-            (stream-clear-output-history pane))
+            (stream-clear-output-history pane)
+            (reset-stream-cursor pane (stream-text-cursor pane)))
           (funcall cont)))
       (seos-finish-output pane)
       (if-let ((scroller (pane-scroller pane)))
