@@ -152,8 +152,11 @@
          (*standard-output* frame)
          (*query-io* frame)
          (resize-frame-p (and (accept-values-own-window-p frame)
-                              (frame-resize-frame frame))))
-    (accept-values-pane-displayer frame av-stream :displayer #'display-accept-values)
+                              (frame-resize-frame frame)))
+         (resyncp (resynchronize-every-pass frame)))
+    (accept-values-pane-displayer frame av-stream
+                                  :displayer #'display-accept-values
+                                  :resynchronize-every-pass resyncp)
     (when-let* ((qid (initially-select-query-identifier frame))
                 (query (find-av-query qid frame)))
       (when (modify-initial-query frame)
