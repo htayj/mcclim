@@ -55,9 +55,20 @@
 
 (define-presentation-method accept ((type null) stream (view textual-view)
                                     &key &allow-other-keys)
+  #+ (or) ;; this macro is not defined yet, so we opencode the expansion.
   (values (completing-from-suggestions (stream)
             (suggest "None" nil)
-            (suggest "" nil))))
+            (suggest "" nil)))
+  (flet ((completer (so-far action)
+           (flet ((generator (user-input suggester)
+                    (declare (ignore user-input))
+                    (flet ((suggest (completion &optional (object completion))
+                             (funcall suggester completion object)))
+                      (suggest "None" nil)
+                      (suggest "" nil))))
+             (complete-from-generator so-far #'generator
+                                      *partial-completion-gestures* :action action))))
+    (values (complete-input stream (function completer)))))
 
 ;;; Standard presentation type `boolean'
 
