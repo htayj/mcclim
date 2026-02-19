@@ -324,6 +324,20 @@
 (defun av-accept-query (query)
   (error "implementme av-accept-query ~a" query))
 
+(defun av-change-query (query-identifier new-value)
+  (when-let* ((av (focused-av-stream))
+              (query (find-av-query query-identifier av)))
+    (flet ((resync ()
+             (let ((ptype (query-ptype query)))
+               (if (presentation-typep new-value ptype)
+                   (av-update-query query new-value ptype)
+                   (av-update-query query new-value nil))
+               (if (resynchronize-every-pass av)
+                   (accept-values-resynchronize av)
+                   (accept-values-redisplay-queries av query)))))
+      (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
+        (queue-event av event)))))
+
 
 ;;; This command table contains all av-specific translators and commands.
 (define-command-table accept-values-pane)

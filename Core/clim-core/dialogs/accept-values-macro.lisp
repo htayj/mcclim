@@ -226,14 +226,6 @@
       (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
         (queue-event av event)))))
 
-(defun av-change-query (query-identifier new-value)
-  (when-let ((av *accepting-values-stream*))
-    (flet ((resync ()
-             (throw-object-ptype `(com-change-query ,query-identifier ,new-value)
-                                 '(command :command-table accept-values))))
-      (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
-        (queue-event av event)))))
-
 (defun av-stream-query (stream)
   (when-let* ((av *accepting-values-stream*)
               (edit-record (%stream-editor-record stream))
@@ -362,16 +354,6 @@
     (if (eql (selected-query av) object)
         (av-focus-dialog av object event)
         (execute-frame-command frame `(com-edit-query ,object :event ,event)))))
-
-(define-accept-values-command (com-change-query)
-    ((query-identifier 't)
-     (new-value 't))
-  (when-let* ((av *accepting-values-stream*)
-              (query (find-av-query query-identifier av)))
-    (let ((ptype (query-ptype query)))
-      (if (presentation-typep new-value ptype)
-          (av-update-query query new-value ptype)
-          (av-update-query query new-value nil)))))
 
 (define-accept-values-command (com-reset-query)
     ((query 'accept-values-query :gesture :delete))
