@@ -31,7 +31,12 @@
    (selected-query :accessor selected-query :initform nil)
    (executed-query :accessor executed-query :initform nil)
    ;; A top-level record containing all displayed queries. Subject of redisplay.
-   (av-record :accessor av-record :initform nil)))
+   (av-record :accessor av-record :initform nil)
+   ;; When true, each successful query change resynchronzie whole dialog.
+   (resynchronize-every-pass
+    :initarg :resynchronize-every-pass
+    :accessor resynchronize-every-pass
+    :initform nil)))
 
 (defvar *accepting-values-stream* nil)
 
@@ -75,8 +80,9 @@
                        resynchronize-every-pass
                        align-prompts
                   &allow-other-keys)
-  (declare (ignore resynchronize-every-pass align-prompts))
+  (declare (ignore align-prompts))
   (fresh-queries stream)
+  (setf (resynchronize-every-pass stream) resynchronize-every-pass)
   (let ((av stream))
     (setf (av-record stream)
           (updating-output (stream)

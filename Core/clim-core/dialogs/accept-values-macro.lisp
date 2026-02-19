@@ -109,10 +109,6 @@
     :initarg :modify-initial-query
     :reader modify-initial-query
     :initform nil)
-   (resynchronize-every-pass
-    :initarg :resynchronize-every-pass
-    :reader resynchronize-every-pass
-    :initform nil)
    (align-prompts
     :initarg :align-prompts
     :reader align-prompts
