@@ -386,71 +386,7 @@
               (query (selected-query av)))
     (com-reset-query query)))
 
-(define-accept-values-command (com-next-query :keystroke (#\n :meta))
-    ()
-  (when-let ((av *accepting-values-stream*))
-    (let* ((selected-query (selected-query av))
-           (all-queries (coerce (queries av) 'list))
-           (member-query (member selected-query all-queries)))
-      (setf (selected-query av)
-            (cond ((or (null selected-query)
-                       (null member-query))
-                   (first all-queries))
-                  ((rest member-query)
-                   (second member-query))
-                  (t
-                   (first all-queries)))))))
-
-(define-accept-values-command (com-prev-query :keystroke (#\p :meta))
-    ()
-  (when-let ((av *accepting-values-stream*))
-    (let* ((selected-query (selected-query av))
-           (all-queries (reverse (coerce (queries av) 'list)))
-           (member-query (member selected-query all-queries)))
-      (setf (selected-query av)
-            (cond ((or (null selected-query)
-                       (null member-query))
-                   (first all-queries))
-                  ((rest member-query)
-                   (second member-query))
-                  (t
-                   (first all-queries)))))))
-
-(define-accept-values-command (com-query-button) ((cont t))
-  (funcall cont))
-
 
-(define-presentation-type av-exit-button (pointer-documentation label))
-
-(define-presentation-to-command-translator act-av-query-exit
-    (av-exit-button com-query-exit accept-values
-     :pointer-documentation ((object presentation stream)
-                             (with-presentation-type-parameters
-                                 (av-exit-button (presentation-type presentation))
-                               (write-string pointer-documentation stream))))
-    (object)
-  `(,object))
-
-(define-presentation-method present (object
-                                     (type av-exit-button)
-                                     stream
-                                     (view textual-view)
-                                     &rest args)
-  (declare (ignore args))
-  (format stream "[~a]" label))
-
-(define-presentation-method present (object
-                                     (type av-exit-button)
-                                     stream
-                                     (view gadget-view)
-                                     &rest args)
-  (declare (ignore args))
-  (surrounding-output-with-border (stream :shape :rounded
-                                          :background +light-grey+
-                                          :highlight-background +light-yellow+
-                                          :padding-y 1)
-    (format stream "~a" label)))
-
 (macrolet ((define-accelerator (keystroke command)
              `(add-keystroke-to-command-table
                'accept-values ',keystroke :command ',command :errorp nil)))
