@@ -345,11 +345,14 @@
                    (eql modifier-state mods)))))
     (some #'match-1 (find-gesture gesture-name))))
 
-;;; Wrapper around event-matches-gesture-name-p to match against characters too.
+;;; Wrapper around event-matches-gesture-name-p to match against characters and
+;;; gesture names (i.e when we want to signal a gesture but don't now its spec).
 (defgeneric gesture-matches-spec-p (gesture spec)
   (:documentation "Match a gesture against a gesture name or character.")
   (:method (gesture (spec symbol))
     (event-matches-gesture-name-p gesture spec))
+  (:method ((gesture symbol) (spec symbol))
+    (eql gesture spec))
   (:method ((gesture character) (spec character))
     (char-equal gesture spec))
   (:method (gesture spec)
