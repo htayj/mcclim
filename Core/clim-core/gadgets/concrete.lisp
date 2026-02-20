@@ -1547,6 +1547,10 @@ if INVOKE-CALLBACK is given."))
   (unwind-protect (popup-list-box pane)
     (disarm-gadget pane)))
 
+(defmethod activate-callback ((pane generic-option-pane) client id)
+  (unwind-protect (popup-list-box pane)
+    (disarm-gadget pane)))
+
 (defmethod handle-event ((pane generic-option-pane) (event pointer-scroll-event))
   (when (list-pane-exclusive-p pane)
     (let ((items (list-pane-items pane)))
