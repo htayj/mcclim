@@ -29,7 +29,6 @@
    ;; Selected query receives is a target of some keyboard accelerators.
    ;; Executed query has an active dialog.
    (selected-query :accessor selected-query :initform nil)
-   (executed-query :accessor executed-query :initform nil)
    ;; A top-level record containing all displayed queries. Subject of redisplay.
    (av-record :accessor av-record :initform nil)
    ;; When true, each successful query change resynchronzie whole dialog.
@@ -97,12 +96,13 @@
    (query-record :accessor query-record :initarg :query-record)
    (query-view :accessor query-view :initarg :query-view)
    (query-stream :accessor query-stream :initarg :query-stream)
-   ;;
+   (query-status :accessor query-status :initarg :query-status)
+   ;; Values
    (query-default-value :accessor query-default-value :initarg :query-default-value)
    (query-default-ptype :accessor query-default-ptype :initarg :query-default-ptype)
    (query-current-value :accessor query-current-value :initarg :query-current-value)
    (query-current-ptype :accessor query-current-ptype :initarg :query-current-ptype)
-   ;;
+   ;; Flags
    (replacep :accessor query-replace-p :initform t)
    (invalidp :accessor query-invalid-p :initform nil)
    (changedp :accessor query-changed-p :initform nil))
@@ -110,6 +110,7 @@
    :query-identifier    (alexandria:required-argument :query-identifier)
    :query-ptype         (alexandria:required-argument :query-ptype)
    :query-record        nil
+   :query-status        nil
    :query-default-value (alexandria:required-argument :query-default-value)
    :query-default-ptype (alexandria:required-argument :query-default-ptype)
    :query-current-value (alexandria:required-argument :query-current-value)
@@ -151,18 +152,34 @@
 (defun av-query-selected-p (query)
   (eql query (selected-query (query-stream query))))
 
+(macrolet ((define-query-status-accessor (name value)
+             (with-gensyms (query newval)
+               `(progn
+                  (defun ,name (,query)
+                    (eql (query-status ,query) ,value))
+                  (defun (setf ,name) (,newval ,query)
+                    (ecase ,newval
+                      ((nil) (setf (query-status ,query) nil))
+                      ((t)   (setf (query-status ,query) ,value))))))))
+  (define-query-status-accessor av-query-executed-p :executed)
+  (define-query-status-accessor av-query-disabled-p :disabled))
+
 (defun av-query-ink (query)
   (let ((selectedp (av-query-selected-p query))
+        (executedp (av-query-executed-p query))
+        (disabledp (av-query-disabled-p query))
         (invalidp (query-invalid-p query)))
     (cond
       ((and selectedp invalidp) +red+)
+      (disabledp +dark-grey+)
+      (executedp +dark-green+)
       (selectedp +blue+)
       (invalidp +dark-red+)
       (t +foreground-ink+))))
 
 
 (defun ensure-query (stream ptype &rest args
-                     &key prompt (query-identifier prompt)
+                     &key prompt (query-identifier prompt) (active-p t)
                           default default-type (view (stream-default-view stream))
                      &allow-other-keys)
   (declare (ignore args))
@@ -178,6 +195,7 @@
                                      :query-ptype ptype
                                      :query-view view
                                      :query-stream stream
+                                     :query-status (if active-p nil :disabled)
                                      :query-identifier query-identifier
                                      :query-default-ptype default-type
                                      :query-default-value default
@@ -283,53 +301,80 @@
 
 
 ;;; Operators defined below manipulate the query state. They are responsible for
-;;; propagating changes to the UI.
+;;; propagating changes to the UI. Each query may be:
+;;;
+;;; - selected -- the query is focused and receives keyboard input
+;;; - inactive -- the query is _not_ selected
+;;;
+;;; - executed -- the query is running the interaction
+;;; - disabled -- the query can't be modified and can't interact
+;;;
+;;; Disabled queries are inactive and the executed query implies being selected.
+;;; Note that there are heavy similarities between queris and gadgets, we may in
+;;; the future reuse some of gadget protocols (gadget-armed-p etc).
+;;;
+;;; When we change the selected query, then previously selected query becomes
+;;; inactive. When the previously selected query is executed, then its value is
+;;; accepted and we close the dialog.
 
-;;; Select the query to make it a subjet of some keyboard accelerator
+;;; Select the query to make it a subject of some keyboard accelerator
 ;;; operations.
 (defun av-select-query (query)
   (let* ((stream (query-stream query))
          (old-query (selected-query stream)))
     (unless (eql query old-query)
       (setf (selected-query stream) query)
+      (when (and old-query (av-query-executed-p old-query))
+        (av-accept-query old-query))
       (accept-values-redisplay-queries stream query old-query))))
 
 ;;; Invoke the query to activate its dialog - open a stream, show drop-down etc.
+;;; Remember, that we may be simply notified, that the query has been invoked.
 (defun av-invoke-query (query)
+  (when (av-query-executed-p query)
+    (warn "~a is already being executed." query)
+    (return-from av-invoke-query))
   (let* ((stream (query-stream query))
-         (old-query (executed-query stream)))
-    (unless (eql query old-query)
-      (setf (executed-query stream) query)
-      (funcall-presentation-generic-function
-       accept
-       (query-ptype query) (query-stream query) (query-view query)
-       :query-identifier (query-identifier query)))))
-
-;;; Delete the query to bring its values to defaults.
-(defun av-delete-query (query)
-  (av-update-query query
-                   (query-default-value query)
-                   (query-default-ptype query))
-  (setf (query-replace-p query) t)
-  (setf (query-invalid-p query) nil))
-
-;;; This signifies that the query has been changed. It will be most likely
-;;; called from the dialog gadget's callback.
-#+ (or)
-(defun av-modify-query (query)
-  (error "implemenme av-change-query ~a" query))
+         (old-query (selected-query stream)))
+    (setf (selected-query stream) query)
+    (setf (av-query-executed-p query) t)
+    (unwind-protect
+         (progn
+           (if (eql query old-query)
+               (accept-values-redisplay-queries stream query)
+               (accept-values-redisplay-queries stream query old-query))
+           (funcall-presentation-generic-function
+            accept
+            (query-ptype query) (query-stream query) (query-view query)
+            :query-identifier (query-identifier query)))
+      (setf (av-query-executed-p query) nil)
+      (accept-values-redisplay-queries stream query))))
 
 ;;; Escape the query to deactivate its dialog - close a stream, close drop-down
 ;;; and revert the query to the state from before it was invoked.
-#+ (or)
 (defun av-escape-query (query)
-  (error "implementme av-escape-query ~a" query))
+  (signal 'abort-gesture :event query))
 
 ;;; Accept the query to deactivate its dialog - close a stream, close drop-down
 ;;; and update the query with new values.
-#+ (or)
 (defun av-accept-query (query)
-  (error "implementme av-accept-query ~a" query))
+  (declare (ignore query))
+  (signal 'accelerator-gesture :event (car *activation-gestures*)))
+
+;;; Delete the query to bring its values to defaults.
+(defun av-delete-query (query)
+  (let ((av (query-stream query)))
+    (flet ((resync ()
+             (av-update-query query
+                              (query-default-value query)
+                              (query-default-ptype query))
+             (setf (query-replace-p query) t)
+             (setf (query-invalid-p query) nil)
+             (if (resynchronize-every-pass av)
+                 (accept-values-resynchronize av)
+                 (accept-values-redisplay-queries av query))))
+      (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
+        (queue-event av event)))))
 
 (defun av-change-query (query new-value)
   (let ((av (query-stream query)))
@@ -350,7 +395,9 @@
 
 (defmacro define-av-query-action ((name &rest translator-args) args &body body)
   `(define-presentation-action ,name
-       (accept-values-query nil accept-values-pane ,@translator-args)
+       (accept-values-query nil accept-values-pane
+        :tester ((object) (not (av-query-disabled-p object)))
+        ,@translator-args)
        ,args
      ,@body))
 
@@ -398,31 +445,25 @@
 (define-gesture-name av-next-query :keyboard (#\n :meta))
 (define-gesture-name av-prev-query :keyboard (#\p :meta))
 
+(defun find-next-active-query (head-queries tail-queries)
+  (or (find-if-not #'av-query-disabled-p tail-queries)
+      (find-if-not #'av-query-disabled-p head-queries)))
+
 (define-av-accelerator (kbd-select-next-query :keystroke av-next-query) (av)
-  (let* ((all-queries (coerce (queries av) 'list))
-         (selected-query (selected-query av))
-         (member-query (member selected-query all-queries))
-         (new-query (cond ((or (null selected-query)
-                               (null member-query))
-                           (first all-queries))
-                          ((rest member-query)
-                           (second member-query))
-                          (t
-                           (first all-queries)))))
-    (av-select-query new-query)))
+  (let* ((selected-query (selected-query av))
+         (head-queries (coerce (queries av) 'list))
+         (tail-queries (rest (member selected-query head-queries)))
+         (new-query (find-next-active-query head-queries tail-queries)))
+    (unless (eql new-query selected-query)
+      (av-select-query new-query))))
 
 (define-av-accelerator (kbd-select-prev-query :keystroke av-prev-query) (av)
-  (let* ((all-queries (reverse (coerce (queries av) 'list)))
-         (selected-query (selected-query av))
-         (member-query (member selected-query all-queries))
-         (new-query (cond ((or (null selected-query)
-                               (null member-query))
-                           (first all-queries))
-                          ((rest member-query)
-                           (second member-query))
-                          (t
-                           (first all-queries)))))
-    (av-select-query new-query)))
+  (let* ((selected-query (selected-query av))
+         (head-queries (reverse (coerce (queries av) 'list)))
+         (tail-queries (rest (member selected-query head-queries)))
+         (new-query (find-next-active-query head-queries tail-queries)))
+    (unless (eql new-query selected-query)
+      (av-select-query new-query))))
 
 
 (defclass accept-values-command-button ()
