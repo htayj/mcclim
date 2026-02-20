@@ -584,7 +584,10 @@
                          (apply #'call-next-method stream :peek-p nil args)))
                      (if (stream-activator stream)
                          (return-from stream-read-gesture (values nil :eof))
-                         (apply #'call-next-method stream :peek-p nil args)))
+                         (multiple-value-prog1
+                             (apply #'call-next-method stream :peek-p nil args)
+                           (when (stream-activator stream)
+                             (return-from stream-read-gesture (values nil :eof))))))
                (cond
                  ((or (null gesture)
                       (abort-gesture-p gesture))
