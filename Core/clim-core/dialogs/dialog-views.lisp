@@ -135,11 +135,16 @@
                       (t 'default)))))))
      (define-presentation-method accept
          ((type ,type) stream (view ,view) &key default query-identifier)
-       (if-let ((av-stream *accepting-values-stream*))
-         (query-record (find-av-query query-identifier av-stream))
-         (accepting-values (stream)
-           (accept type :stream stream :view view :default default
-                        :query-identifier query-identifier :prompt nil))))))
+       (if (typep stream 'accept-values-mixin)
+           (let* ((query (find-av-query query-identifier stream))
+                  (record (query-record query))
+                  (record-1 (find-child-output-record record nil 'gadget-output-record))
+                  (gadget (gadget record-1)))
+             (when (gadget-active-p gadget)
+               (activate-callback gadget (gadget-client gadget) (gadget-id gadget))))
+           (accepting-values (stream)
+             (accept type :stream stream :view view :default default
+                          :query-identifier query-identifier :prompt nil))))))
 
 ;;; Yay, calling AV from the command line. This is a gimmick and may need work.
 ;;; Example: (accept '(integer 0 10) :view clim:+slider-view+).
@@ -235,13 +240,13 @@
 
 (define-default-presentation-method accept
     (type stream (view textual-dialog-view) &key default query-identifier)
-  (if-let ((av-stream *accepting-values-stream*))
-    (let* ((object (find-av-query query-identifier av-stream))
-           (prompt (av-query-prompt object)))
-      (av-focus-stream prompt object nil))
-    (accepting-values (stream)
-      (accept type :stream stream :view view :default default
-                   :query-identifier query-identifier :prompt nil))))
+  (if (typep stream 'accept-values-mixin)
+      (let* ((object (find-av-query query-identifier stream))
+             (prompt (av-query-prompt object)))
+        (av-focus-stream prompt object nil))
+      (accepting-values (stream)
+        (accept type :stream stream :view view :default default
+                     :query-identifier query-identifier :prompt nil))))
 
 ;;; Use TEXTUAL-DIALOG-VIEW as default for views that not implemented, but first
 ;;; try to find a matching view (currently hardcoded). -- jd 2025-12-29
@@ -439,7 +444,6 @@ COMPLETION presentation type as a pop-up menu."))
                         sequence)
                    :associated-window stream)
     (declare (ignore item))
-    (when event
-      (when-let* ((av *accepting-values-stream*)
-                  (query (find-av-query query-identifier av)))
+    (when (and event (typep stream 'accept-values-mixin))
+      (when-let ((query (find-av-query query-identifier stream)))
         (av-change-query query new-value)))))
