@@ -256,7 +256,7 @@
               (restart-case (progn ,@body (loop-finish))
                 (refocus-stream (,nstream ,nquery ,nevent)
                   (unless (eql ,stream ,nstream)
-                    ;; FIXME we should reopen stream using initially-seleced-query.
+                    ;; FIXME we should reopen stream using initially-selected-query.
                     ;; FIXME resynchronizing query will escape from this context.
                     (av-apply-stream ,stream ,query)
                     (close ,stream))
