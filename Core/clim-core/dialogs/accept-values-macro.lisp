@@ -392,7 +392,9 @@
                        args))
          (*accepting-values-stream* frame))
     (if own-window
-        (run-frame-top-level frame)
+        (multiple-value-prog1 (run-frame-top-level frame)
+          (unless (av-display-exit-p frame)
+            (abort)))
         (let* ((pane-frame (pane-frame stream))
                (old-pretty (frame-pretty-name pane-frame))
                (new-pretty (format nil "~a - Accepting Values" old-pretty)))
