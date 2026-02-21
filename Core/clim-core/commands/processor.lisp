@@ -310,7 +310,9 @@
                             (numeric-arg (accelerator-gesture-numeric-argument c))
                             (command (lookup-keystroke-command-item
                                       event command-table :numeric-arg numeric-arg)))
-                       (when (typep command `(or symbol (cons symbol)))
+                       (when (and (typep command `(or symbol (cons symbol)))
+                                  (gethash (ensure-car command)
+                                           *command-parser-table*))
                          (return-from read-command-using-keystrokes
                            (ensure-complete-command command command-table stream)))))))
               (read-command command-table :stream stream))))

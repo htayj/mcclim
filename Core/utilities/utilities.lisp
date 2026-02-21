@@ -171,11 +171,16 @@ When A = B, return 0.5."
       (incf view-min delta)))
   view-min)
 
-(declaim (inline ensure-list))
+(declaim (inline ensure-list ensure-car))
 (defun ensure-list (maybe-list)
   (if (listp maybe-list)
       maybe-list
       (list maybe-list)))
+
+(defun ensure-car (maybe-list)
+  (if (listp maybe-list)
+      (car maybe-list)
+      maybe-list))
 
 (defmacro ensure-gethash (key hash-table &body compute)
   (once-only (key hash-table)
