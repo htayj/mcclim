@@ -215,16 +215,7 @@
       (display-av-queries frame stream view)
       (display-exit-boxes frame stream view))))
 
-;;; FIXME when RESYNCHRONIZE-EVERY-PASS is true use ACCEPT-VALUES-RESYNCHRONIZE,
-;;; otherwise we should update only the query record. -- jd 2025-10-15
-(defun av-resynchronize (query)
-  (let ((av (query-stream query)))
-    (flet ((resync ()
-             (throw-object-ptype `(com-null-command)
-                                 '(command :command-table accept-values))))
-      (let ((event (make-instance 'lambda-event :sheet av :thunk #'resync)))
-        (queue-event av event)))))
-
+
 (defun av-stream-query (stream)
   (when-let* ((av *accepting-values-stream*)
               (edit-record (%stream-editor-record stream))
@@ -262,8 +253,7 @@
                     (close ,stream))
                   (setf ,stream ,nstream ,query ,nquery ,event ,nevent))))
          (av-apply-stream ,stream ,query)
-         (close stream)
-         (av-resynchronize query)))))
+         (close stream)))))
 
 (defun av-focus-stream (stream query event)
   (with-av-focus-manager (stream query event)
@@ -342,49 +332,6 @@
     (funcall-presentation-generic-function
      accept (query-ptype object) stream (query-view object)
      :query-identifier (query-identifier object))))
-
-
-(define-presentation-action act-focus-query
-    (accept-values-query nil accept-values
-     :gesture :select
-     :menu nil)
-    (object event frame)
-  (let ((av (query-stream object)))
-    (if (eql (selected-query av) object)
-        (av-focus-dialog av object event)
-        (execute-frame-command frame `(com-edit-query ,object :event ,event)))))
-
-(define-accept-values-command (com-reset-query)
-    ((query 'accept-values-query :gesture :delete))
-  (av-update-query query
-                   (query-default-value query)
-                   (query-default-ptype query))
-  (setf (query-replace-p query) t)
-  (setf (query-invalid-p query) nil)
-  (when-let ((prompt (av-query-prompt query)))
-    (av-reset-stream prompt query)))
-
-(define-accept-values-command (com-edit-query)
-    ((query 'accept-values-query :gesture :edit)
-     &key
-     (event '(or null event) :default nil ))
-  (let* ((av (query-stream query))
-         (thunk (lambda () (av-focus-dialog av query event)))
-         (lambda-event (make-instance 'lambda-event :sheet av :thunk thunk)))
-    (setf (selected-query av) query)
-    (queue-event av lambda-event)))
-
-(define-accept-values-command (com-edit-selected-query :keystroke :edit)
-    ()
-  (when-let* ((av *accepting-values-stream*)
-              (query (selected-query av)))
-    (com-edit-query query)))
-
-(define-accept-values-command (com-reset-selected-query :keystroke :delete)
-    ()
-  (when-let* ((av *accepting-values-stream*)
-              (query (selected-query av)))
-    (com-reset-query query)))
 
 
 (macrolet ((define-accelerator (keystroke command)
