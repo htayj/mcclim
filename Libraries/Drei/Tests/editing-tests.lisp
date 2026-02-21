@@ -68,10 +68,10 @@ DREI-EDITING related tests." :in drei-tests)
   (check-type forward-contents string)
   (check-type backward-contents string)
   (check-type initial-contents string)
-  (let ((forward-delete (intern (format nil "FORWARD-DELETE-~A" unit)))
-        (backward-delete (intern (format nil "BACKWARD-DELETE-~A" unit)))
-        (forward-kill (intern (format nil "FORWARD-KILL-~A" unit)))
-        (backward-kill (intern (format nil "BACKWARD-KILL-~A" unit)))
+  (let ((forward-delete (climi::symbol-concat "FORWARD-DELETE-" unit))
+        (backward-delete (climi::symbol-concat "BACKWARD-DELETE-" unit))
+        (forward-kill (climi::symbol-concat "FORWARD-KILL-" unit))
+        (backward-kill (climi::symbol-concat "BACKWARD-KILL-" unit))
         (end (length initial-contents)))
     (flet ((make-deletion-test-function-case
                (operation motion-count initial-offset after-contents kill-ring-end-contents)
@@ -263,7 +263,7 @@ This is the last paragraph.")))
 
 Paragraphs are seperated by double newlines.
 
-That really just looks like 
+That really just looks like
 
 This is the last paragraph." ("a single blank line, but it must not
 contain space characters.
@@ -304,7 +304,7 @@ This is the last paragraph.")
   (check-type at-beginning-contents string)
   (check-type at-end-contents string)
   (check-type initial-contents string)
-  (let ((transpose (intern (format nil "TRANSPOSE-~AS" unit)))
+  (let ((transpose (climi::symbol-concat "TRANSPOSE-" unit "S"))
         (end (length initial-contents)))
     (flet ((make-transposition-test-function-case
                (operation initial-offset after-contents kill-ring-end-contents)

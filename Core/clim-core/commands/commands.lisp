@@ -138,7 +138,7 @@
  (make-list count :initial-element '*unsupplied-argument-marker*))
 
 (defun make-command-function-name (command-name &rest suffixes)
-  (intern (format nil "~A~{%~A~}" command-name suffixes)
+  (intern (string-join "%" (cons command-name suffixes))
           (symbol-package command-name)))
 
 ;;; Helper function to create command presentation translators for a

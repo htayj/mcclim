@@ -434,12 +434,12 @@ recognized and handled."
   (testing-lisp-syntax ("(let ((a '(1 2 3))) `(list ,@a))")
     (is (equal (eval (get-object :read t))
                '(list 1 2 3))))
-  (testing-lisp-syntax ("(let ((a '(1 2 3))) 
+  (testing-lisp-syntax ("(let ((a '(1 2 3)))
                            `(let ((b 42))
                               `(list (,,@a) ,b))))")
     (is (equal (eval (eval (get-object :read t)))
                '(list (1 2 3) 42))))
-  (testing-lisp-syntax ("(let ((a '(1 2 3))) 
+  (testing-lisp-syntax ("(let ((a '(1 2 3)))
                            `(list ,a `',(+ 2 2)))")
     (is (equal (second  (eval (get-object :read t)))
                '(1 2 3))))
@@ -455,7 +455,7 @@ recognized and handled."
   (testing-lisp-syntax ("(let ((a '(4 5 6))) `(list 1 2 3 ,.a))")
     (is (equal (eval (eval (get-object :read t)))
                '(1 2 3 4 5 6))))
-  (testing-lisp-syntax ("(let ((a '('(4 5 6) '(7 8 9)))) 
+  (testing-lisp-syntax ("(let ((a '('(4 5 6) '(7 8 9))))
 ```(list 1 2 3 ,.,@',a))")
     (is (equal (eval (eval (eval (eval (get-object :read t)))))
                '(1 2 3 4 5 6 7 8 9))))
@@ -477,12 +477,12 @@ recognized and handled."
   (testing-lisp-syntax ("``(list #(,,(+ 2 2)))")
     (is (equalp (eval (eval (get-object)))
                 '(list #(4)))))
-  (testing-lisp-syntax ("(let ((a '(1 2 3))) 
+  (testing-lisp-syntax ("(let ((a '(1 2 3)))
                            `(let ((b 42))
                               `#(list #(,,@a) ,b))))")
     (is (equalp (eval (eval (get-object :read t)))
                 #(list #(1 2 3) 42))))
-  (testing-lisp-syntax ("(let ((a #(1 2 3))) 
+  (testing-lisp-syntax ("(let ((a #(1 2 3)))
                            `(list #(,a) `#',(+ 2 2)))")
     (is (equalp (second (eval (get-object :read t)))
                 #(#(1 2 3)))))
@@ -498,7 +498,7 @@ recognized and handled."
   (testing-lisp-syntax ("(let ((a '(4 5 6))) `#(1 2 3 ,.a))")
     (is (equalp (eval (eval (get-object :read t)))
                 #(1 2 3 4 5 6))))
-  (testing-lisp-syntax ("(let ((a '('(4 5 6) '(7 8 9)))) 
+  (testing-lisp-syntax ("(let ((a '('(4 5 6) '(7 8 9))))
 ```#(1 2 3 ,.,@',a))")
     (is (equalp (eval (eval (eval (eval (get-object :read t)))))
                 #(1 2 3 4 5 6 7 8 9)))))
@@ -890,7 +890,7 @@ comment |#")
   "Test the `in-character-p' function of Lisp syntax."
   (testing-lisp-syntax ("#\\C #\\(
 #\\#
-#\\ 
+#\\
 hello")
     (is-false (in-character-p (current-syntax) 0))
     (is-false (in-character-p (current-syntax) 1))
@@ -1311,9 +1311,9 @@ destructuring keyword parameters in macro lambda lists."
     (is (equal ''(2 3) (init-form (first (keyword-parameters mll4)))))))
 
 (defmacro make-parameter-maker (parameter-type)
-  (let ((fname (intern (format nil "MAKE-~A-PARAMETERS" parameter-type)
-                       #.*package*))
-        (makename (find-symbol (format nil "MAKE-~A-PARAMETER" parameter-type)
+  (let ((fname (climi::symbol-concat "MAKE-" parameter-type "-PARAMETERS"))
+        (makename (find-symbol
+                   (climi::string-concat "MAKE-" parameter-type "-PARAMETER")
                    :drei-lisp-syntax)))
     `(defun ,fname (parameters)
        (mapcar #'(lambda (p)
@@ -1586,8 +1586,8 @@ of lambda expressions."
 '()"
    "
 '(
-  
-  
+
+
   a)"
    "
 '(list 1
@@ -1615,8 +1615,8 @@ of lambda expressions."
 `()"
    "
 `(
-  
-  
+
+
   ,a)"
    "
 `(list 1
@@ -1666,8 +1666,8 @@ of lambda expressions."
 
 \" "
    "
-\"foobar! 
-Foo 
+\"foobar!
+Foo
 Foo\" "))
 
 (indentation-test indent-form-progn
@@ -1842,7 +1842,7 @@ baz
           (end (end-of-buffer (clone-mark (point)))))
       (comment-region (current-syntax) begin end)
       (buffer-is ";;; foo bar
-;;; 
+;;;
 ;;; baz
 ")))
   (testing-lisp-syntax ("")

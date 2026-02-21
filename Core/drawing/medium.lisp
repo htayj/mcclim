@@ -37,13 +37,13 @@
      (defclass ,class-name (graphics-state)
        ,(loop for slot-name in slot-names
               for initarg = (make-keyword slot-name)
-              for acc-name = (intern (format nil "GRAPHICS-STATE-~A" slot-name))
+              for acc-name = (symbol-concat "GRAPHICS-STATE-" slot-name)
               collect `(,slot-name :initarg ,initarg :accessor ,acc-name)))
      (defmethod initialize-instance :after
          ((object ,class-name) &key (stream nil))
        (when stream
          ,@(loop for slot-name in slot-names
-                 for reader-name = (find-symbol (format nil "MEDIUM-~a" slot-name))
+                 for reader-name = (symbol-concat "MEDIUM-" slot-name)
                  collect `(unless (slot-boundp object ',slot-name)
                             (setf (slot-value object ',slot-name)
                                   (,reader-name stream))))))

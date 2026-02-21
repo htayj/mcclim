@@ -78,13 +78,13 @@ climacs  ")
 
 (defmacro motion-fun-one-test ((unit &optional (syntax 'drei-fundamental-syntax::fundamental-syntax))
                                &body test-specs)
-  (let ((forward (intern (format nil "FORWARD-ONE-~S" unit)))
-        (backward (intern (format nil "BACKWARD-ONE-~S" unit))))
+  (let ((forward  (climi::symbol-concat "FORWARD-ONE-"  unit))
+        (backward (climi::symbol-concat "BACKWARD-ONE-" unit)))
     `(progn
        ,@(loop for test in test-specs
             nconc
             (list
-             `(test ,(intern (format nil "~A-~A" syntax forward) #.*package*)
+             `(test ,(climi::symbol-concat syntax "-" forward)
                 ,@(loop for test in test-specs
                      collecting
                      (destructuring-bind (forward-begin-offset
@@ -129,7 +129,7 @@ climacs  ")
                               (is (= (size buffer) (offset m2l)))
                               (is-false (,forward m2r syntax))
                               (is (= (size buffer) (offset m2r)))))))))
-             `(test ,(intern (format nil "~A-~A" syntax backward) #.*package*)
+             `(test ,(climi::symbol-concat syntax "-" backward)
                 ,@(loop for test in test-specs
                      collecting
                      (destructuring-bind (forward-begin-offset
@@ -210,8 +210,8 @@ Preferably a bit faster."))
   (check-type offset integer)
   (check-type goal-forward-offset integer)
   (check-type goal-backward-offset integer)
-  (let ((forward (intern (format nil "FORWARD-~S" unit) #.*package*))
-        (backward (intern (format nil "BACKWARD-~S" unit) #.*package*)))
+  (let ((forward (climi::symbol-concat "FORWARD-" unit))
+        (backward (climi::symbol-concat "BACKWARD-" unit)))
     `(progn
        (test ,forward
          (with-buffer (buffer :initial-contents ,initial-contents)

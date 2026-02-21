@@ -518,8 +518,26 @@ in KEYWORDS preserved (other keywords are removed)."
   `(let ((,new-var (select-keywords ,var ',keywords)))
      ,@body))
 
+(defun literal-string (thing)
+  (etypecase thing
+    (string thing)
+    (symbol (symbol-name thing))
+    (package (package-name thing))))
+
+(defun string-concat (&rest things)
+  (with-output-to-string (stream)
+    (dolist (thing things)
+      (write-string (literal-string thing) stream))))
+
+(defun string-join (seperator things)
+  (with-output-to-string (stream)
+    (loop for (thing . rest) on things
+          do (write-string (literal-string thing) stream)
+          if (not (endp rest))
+            do (write-string seperator stream))))
+
 (defun symbol-concat (&rest symbols)
-  (intern (apply #'concatenate 'string (mapcar #'string symbols))))
+  (intern (apply #'string-concat symbols)))
 
 (defun protocol-predicate-name (name)
   (symbol-concat name (if (find #\- (string name)) "-" "") '#:p))
