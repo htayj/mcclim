@@ -379,7 +379,7 @@
          (old-query (selected-query av)))
     (flet ((doit ()
              (let ((*av-accept-p* av)
-                   (*av-updated-queries* '()))
+                   (*av-updated-queries* (list query)))
                (setf (selected-query av) query)
                (setf (av-query-executed-p query) t)
                (unwind-protect
@@ -389,7 +389,7 @@
                  (setf (av-query-executed-p query) nil)
                  (if (resynchronize-every-pass av)
                      (accept-values-resynchronize av)
-                     (apply #'accept-values-redisplay-queries
+                     (apply #'accept-values-redisplay-queries av
                             *av-updated-queries*))))))
       (if *av-accept-p*
           (progn
@@ -470,7 +470,7 @@
 (define-av-query-action (ptr-select-query :gesture :select
                                           :documentation "Select Query")
     (object)
-  (av-select-query object))
+  (av-invoke-query object))
 
 (define-av-query-action (ptr-invoke-query :gesture :edit
                                           :documentation "Edit Query")
