@@ -97,7 +97,8 @@
                 ;; PROCESS-NEXT-EVENT itself.
                 do (handle-event (event-sheet event) event)))
       (frame-exit ()
-        (disown-frame (frame-manager frame) frame)))))
+        (when-let ((fm (frame-manager frame)))
+          (disown-frame fm frame))))))
 
 (defmethod invoke-with-output-to-drawing-stream (continuation backend (window null) &rest args)
   (let* ((port (find-port :server-path backend))
