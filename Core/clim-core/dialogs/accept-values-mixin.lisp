@@ -497,8 +497,11 @@
 (define-gesture-name av-return :keyboard (#\[ :control))
 (define-gesture-name av-cancel :keyboard (#\] :control))
 
-(define-av-accelerator (kbd-return :keystroke av-return) (av))
-(define-av-accelerator (kbd-cancel :keystroke av-cancel) (av))
+(define-av-accelerator (kbd-return :keystroke av-return) (av)
+  (xxx "kbd-return: implementme"))
+
+(define-av-accelerator (kbd-cancel :keystroke av-cancel) (av)
+  (xxx "kbd-cancel: implementme"))
 
 (define-av-accelerator (kbd-invoke-selected-query :keystroke :edit) (av)
   (when-let ((query (selected-query av)))

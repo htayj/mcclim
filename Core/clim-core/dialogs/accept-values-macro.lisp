@@ -334,20 +334,25 @@
      :query-identifier (query-identifier object))))
 
 
-(macrolet ((define-accelerator (keystroke command)
-             `(add-keystroke-to-command-table
-               'accept-values ',keystroke :command ',command :errorp nil)))
-  (define-accelerator (#\[ :control) (com-query-exit :exit))
-  (define-accelerator (#\] :control) (com-query-exit :abort)))
+(defun av-macro-exit (button)
+  (let ((av *accepting-values-stream*))
+    (ecase button
+      (:exit
+       (if (av-verify av)
+           (setf (av-display-exit-p av) t)
+           (accept-values-resynchronize av)))
+      (:abort
+       (abort)))))
 
-(define-accept-values-command com-query-exit ((button t))
-  (with-application-frame (av)
-   (ecase button
-     (:exit
-      (when (av-verify av)
-        (setf (av-display-exit-p av) t)))
-     (:abort
-      (abort)))))
+;;; FIXME abort seems to be a wrong call
+(macrolet ((define-accelerator (keystroke &body body)
+             `(add-keystroke-to-command-table 'accept-values ',keystroke
+                                              :action (lambda (&rest args)
+                                                        (declare (ignore args))
+                                                        ,@body)
+                                              :errorp nil)))
+  (define-accelerator (#\[ :control) (av-macro-exit :exit))
+  (define-accelerator (#\] :control) (av-macro-exit :abort)))
 
 (defmethod display-exit-boxes ((frame accept-values) stream view)
   (let ((exits (accept-values-exit-boxes frame))
@@ -360,7 +365,7 @@
                    (av-stream :documentation pdoc
                               :query-identifier `(av ,button))
                    label
-                 (execute-frame-command frame `(com-query-exit ,button))))))
+                 (av-macro-exit button)))))
       (destructuring-bind (&optional b1 b2) exits
         (when b1
           (fresh-line stream)
@@ -369,7 +374,6 @@
           (assert b1)
           (format stream " ")
           (draw-exit b2))))))
-
 
 
 
@@ -400,6 +404,8 @@
                (new-pretty (format nil "~a - Accepting Values" old-pretty)))
           (letf (((frame-command-table pane-frame) (frame-command-table frame))
                  ((frame-pretty-name pane-frame) new-pretty))
+            (setf (slot-value frame 'top-level-sheet)
+                  (frame-top-level-sheet pane-frame))
             (orf view (ensure-dialog-view (stream-default-view stream)))
             (setf (stream-default-view frame) view)
             (unwind-protect (accept-values-top-level frame)
