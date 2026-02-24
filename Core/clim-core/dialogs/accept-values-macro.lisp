@@ -298,11 +298,12 @@
   (let ((av *accepting-values-stream*))
     (ecase button
       (:exit
-       (if (av-verify av)
+       (if (and (av-verify av) (find-restart 'submit))
            (apply #'invoke-restart 'submit (av-display-values av))
            (accept-values-resynchronize av)))
       (:abort
-       (invoke-restart 'cancel)))))
+       (when (find-restart 'cancel)
+         (invoke-restart 'cancel))))))
 
 ;;; FIXME abort seems to be a wrong call
 (macrolet ((define-accelerator (keystroke &body body)

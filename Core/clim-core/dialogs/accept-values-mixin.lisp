@@ -375,7 +375,7 @@
 ;;; Figure out how to estabilished this context, and how to update a selection.
 (defun av-invoke-query (query)
   (when (av-query-executed-p query)
-    (warn "~a is already being executed." query)
+    (warn "~s is already being executed." (query-identifier query))
     (return-from av-invoke-query))
   (let* ((av (query-stream query))
          (old-query (selected-query av))
