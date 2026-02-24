@@ -65,7 +65,7 @@
   (invalidate-translator-caches)
   (setf (slot-value table 'inherit-from) inherit))
 
-(defparameter *command-tables* (make-hash-table :test #'eq))
+(defvar *command-tables* (make-hash-table :test #'eq))
 
 (define-condition command-table-error (simple-error)
   ((command-table-name :reader error-command-table-name
