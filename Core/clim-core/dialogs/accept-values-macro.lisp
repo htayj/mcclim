@@ -204,27 +204,6 @@
       (display-exit-boxes frame stream view))))
 
 
-(defun av-stream-query (stream)
-  (when-let* ((av *accepting-values-stream*)
-              (edit-record (%stream-editor-record stream))
-              (query-record (parent-cache edit-record)))
-    (find-av-query (output-record-unique-id query-record) av)))
-
-(defun av-query-prompt (query)
-  (when-let* ((query-record (query-record query))
-              (query-dialog (find-cached-output-record
-                             query-record nil t
-                             :unique-id :dialog-gadget
-                             :unique-id-test #'eql)))
-    (map-over-updating-output
-     (lambda (record)
-       (let ((unique-id (output-record-unique-id record)))
-         (when (input-editing-stream-p unique-id)
-           (return-from av-query-prompt unique-id))))
-     query-dialog nil)
-    nil))
-
-
 (defmacro with-av-focus-manager ((stream query event) &body body)
   (with-gensyms (nstream nquery nevent)
     `(progn
@@ -262,6 +241,20 @@
       (t
        (av-update-query query object object-type)
        (av-reset-stream stream query)))))
+
+(defun av-query-prompt (query)
+  (when-let* ((query-record (query-record query))
+              (query-dialog (find-cached-output-record
+                             query-record nil t
+                             :unique-id :dialog-gadget
+                             :unique-id-test #'eql)))
+    (map-over-updating-output
+     (lambda (record)
+       (let ((unique-id (output-record-unique-id record)))
+         (when (input-editing-stream-p unique-id)
+           (return-from av-query-prompt unique-id))))
+     query-dialog nil)
+    nil))
 
 ;;; query <- stream
 ;;;
@@ -313,13 +306,6 @@
                                        (query-current-ptype query)
                                        (query-view query))
           (replace-input stream ""))))
-
-(defun av-focus-dialog (stream object event)
-  (if-let ((ie-stream (av-query-prompt object)))
-    (av-focus-stream ie-stream object event)
-    (funcall-presentation-generic-function
-     accept (query-ptype object) stream (query-view object)
-     :query-identifier (query-identifier object))))
 
 
 (defun av-macro-exit (button)
