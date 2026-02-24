@@ -62,6 +62,8 @@
   (setf (fill-pointer (buttons stream)) 0))
 
 (defmethod accept-values-resynchronize ((stream accept-values-mixin))
+  (when-let ((query (selected-query stream)))
+    (av-accept-query query))
   (fresh-queries stream)
   (redisplay-output-record (av-record stream) stream))
 
