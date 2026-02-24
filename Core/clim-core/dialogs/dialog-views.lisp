@@ -243,7 +243,7 @@
   (if (typep stream 'accept-values-mixin)
       (let* ((object (find-av-query query-identifier stream))
              (prompt (av-query-prompt object)))
-        (av-focus-stream prompt object nil))
+        (av-focus-stream prompt object *av-query-event*))
       (accepting-values (stream)
         (accept type :stream stream :view view :default default
                      :query-identifier query-identifier :prompt nil))))

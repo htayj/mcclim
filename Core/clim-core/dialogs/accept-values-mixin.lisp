@@ -460,14 +460,16 @@
 
 ;;; This command table contains all av-specific translators and commands.
 (define-command-table accept-values-pane)
+(defvar *av-query-event* nil)
 
 (defmacro define-av-query-action ((name &rest translator-args) args &body body)
   `(define-presentation-action ,name
        (accept-values-query nil accept-values-pane
         :tester ((object) (not (av-query-disabled-p object)))
         ,@translator-args)
-       ,args
-     ,@body))
+       (,@args event)
+     (let ((*av-query-event* event))
+       ,@body)))
 
 (define-av-query-action (ptr-select-query :gesture :select
                                           :documentation "Select Query")

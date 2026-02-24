@@ -162,7 +162,9 @@
         (setf (query-replace-p query) nil))
       (av-invoke-query query))
     (with-null-input-context ()
-      (restart-case (loop (stream-read-gesture av-stream))
+      (restart-case
+          (loop (when-let ((command (read-frame-command frame)))
+                  (execute-frame-command frame command)))
         (cancel ()
           (values))
         (submit (&rest values)
@@ -204,43 +206,27 @@
       (display-exit-boxes frame stream view))))
 
 
-(defmacro with-av-focus-manager ((stream query event) &body body)
-  (with-gensyms (nstream nquery nevent)
-    `(progn
-       (when (find-restart 'refocus-stream)
-         (invoke-restart 'refocus-stream stream query event))
-       (unwind-protect
-            (loop do
-              (restart-case (progn ,@body (loop-finish))
-                (refocus-stream (,nstream ,nquery ,nevent)
-                  (unless (eql ,stream ,nstream)
-                    ;; FIXME we should reopen stream using initially-selected-query.
-                    ;; FIXME resynchronizing query will escape from this context.
-                    (av-apply-stream ,stream ,query)
-                    (close ,stream))
-                  (setf ,stream ,nstream ,query ,nquery ,event ,nevent))))
-         (av-apply-stream ,stream ,query)
-         (close stream)))))
-
 (defun av-focus-stream (stream query event)
-  (with-av-focus-manager (stream query event)
-    (with-input-context ((query-ptype query))
-        (object object-type)
-        (let ((old-value (copy-seq (stream-input-buffer stream))))
-          (when (query-replace-p query)
-            (av-reset-stream stream ""))
-          (setf (stream-open-p stream) t)
-          (when event
-            (stream-process-gesture stream event t))
-          (handler-case (restart-input-editing stream)
-            (:no-error (&rest values)
-              (declare (ignore values))
-              (av-apply-stream stream query))
-            (abort-gesture ()
-              (av-reset-stream stream old-value))))
-      (t
-       (av-update-query query object object-type)
-       (av-reset-stream stream query)))))
+  (unwind-protect
+       (with-input-context ((query-ptype query))
+           (object object-type)
+           (let ((old-value (copy-seq (stream-input-buffer stream))))
+             (when (query-replace-p query)
+               (av-reset-stream stream ""))
+             (setf (stream-open-p stream) t)
+             (when event
+               (stream-process-gesture stream event t))
+             (handler-case (restart-input-editing stream)
+               (:no-error (&rest values)
+                 (declare (ignore values))
+                 (av-apply-stream stream query))
+               (abort-gesture ()
+                 (av-reset-stream stream old-value))))
+         (t
+          (av-update-query query object object-type)
+          (av-reset-stream stream query)))
+    (av-apply-stream stream query)
+    (close stream)))
 
 (defun av-query-prompt (query)
   (when-let* ((query-record (query-record query))
