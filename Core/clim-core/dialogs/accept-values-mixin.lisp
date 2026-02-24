@@ -464,6 +464,13 @@
 (define-command-table accept-values-pane)
 (defvar *av-query-event* nil)
 
+(define-gesture-name av-submit :keyboard (#\[ :control))
+(define-gesture-name av-cancel :keyboard (#\] :control))
+
+(define-gesture-name av-invoke :indirect :edit)
+(define-gesture-name av-invoke :indirect :select :unique nil)
+(define-gesture-name av-invoke :keyboard #\return :unique nil)
+
 (defmacro define-av-query-action ((name &rest translator-args) args &body body)
   `(define-presentation-action ,name
        (accept-values-query nil accept-values-pane
@@ -472,21 +479,6 @@
        (,@args event)
      (let ((*av-query-event* event))
        ,@body)))
-
-(define-av-query-action (ptr-select-query :gesture :select
-                                          :documentation "Select Query")
-    (object)
-  (av-invoke-query object))
-
-(define-av-query-action (ptr-invoke-query :gesture :edit
-                                          :documentation "Edit Query")
-    (object)
-  (av-invoke-query object))
-
-(define-av-query-action (ptr-delete-query :gesture :delete
-                                          :documentation "Reset Query")
-    (object)
-  (av-delete-query object))
 
 ;;; Keyboard actions rely on McCLIM extension :ACTION. --jd 2026-01-05
 (defmacro define-av-accelerator ((name &key keystroke) (av) &body body)
@@ -500,8 +492,20 @@
                   ,@body))
       :errorp nil)))
 
-(define-gesture-name av-submit :keyboard (#\[ :control))
-(define-gesture-name av-cancel :keyboard (#\] :control))
+(define-av-query-action (ptr-select-query :gesture nil
+                                          :documentation "Select Query")
+    (object)
+  (av-select-query object))
+
+(define-av-query-action (ptr-invoke-query :gesture av-invoke
+                                          :documentation "Edit Query")
+    (object)
+  (av-invoke-query object))
+
+(define-av-query-action (ptr-delete-query :gesture :delete
+                                          :documentation "Reset Query")
+    (object)
+  (av-delete-query object))
 
 (define-av-accelerator (kbd-submit :keystroke av-submit) (av)
   (xxx "kbd-submit: implementme"))
@@ -509,9 +513,10 @@
 (define-av-accelerator (kbd-cancel :keystroke av-cancel) (av)
   (xxx "kbd-cancel: implementme"))
 
-(define-av-accelerator (kbd-invoke-selected-query :keystroke :edit) (av)
+(define-av-accelerator (kbd-invoke-selected-query :keystroke av-invoke) (av)
   (when-let ((query (selected-query av)))
-    (av-invoke-query query)))
+    (unless (av-query-executed-p query)
+      (av-invoke-query query))))
 
 (define-av-accelerator (kbd-delete-selected-query :keystroke :delete) (av)
   (when-let ((query (selected-query av)))
