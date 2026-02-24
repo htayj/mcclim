@@ -160,7 +160,7 @@
                 (query (find-av-query qid frame)))
       (when (modify-initial-query frame)
         (setf (query-replace-p query) nil))
-      (com-edit-query query))
+      (av-invoke-query query))
     (with-null-input-context ()
       (restart-case (loop (stream-read-gesture av-stream))
         (cancel ()
