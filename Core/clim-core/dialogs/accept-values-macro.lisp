@@ -146,13 +146,12 @@
   (let* ((*command-parser* #'menu-command-parser)
          (*partial-command-parser* #'menu-read-remaining-arguments-for-partial-command)
          (av-stream frame)
-         (stream (encapsulating-stream-stream av-stream))
-         (needs-redisplay nil)
          (*standard-input* frame)
          (*standard-output* frame)
          (*query-io* frame)
-         (resize-frame-p (and (accept-values-own-window-p frame)
-                              (frame-resize-frame frame)))
+         #+ (or)
+         (resizep (and (accept-values-own-window-p frame)
+                       (frame-resize-frame frame)))
          (resyncp (resynchronize-every-pass frame)))
     (accept-values-pane-displayer frame av-stream
                                   :displayer #'display-accept-values
@@ -162,23 +161,12 @@
       (when (modify-initial-query frame)
         (setf (query-replace-p query) nil))
       (com-edit-query query))
-    (flet ((execute-command ()
-             (when-let ((command (read-frame-command frame :stream frame)))
-               (setq needs-redisplay t)
-               (execute-frame-command frame command)
-               (when (resynchronize-every-pass frame)
-                 (accept-values-resynchronize frame)))))
-      (loop
-        (when needs-redisplay
-          (with-overflow-actions (stream :allow :allow)
-            (accept-values-resynchronize frame))
-          (when resize-frame-p
-            (layout-frame frame))
-          (setq needs-redisplay nil))
-        (when (av-display-exit-p frame)
-          (return-from accept-values-top-level
-            (apply #'values (av-display-values frame))))
-        (execute-command)))))
+    (with-null-input-context ()
+      (restart-case (loop (stream-read-gesture av-stream))
+        (cancel ()
+          (values))
+        (submit (&rest values)
+          (apply #'values values ))))))
 
 (defmethod note-frame-enabled :after (fm (frame accept-values))
   (setf (slot-value frame 'stream)
@@ -339,10 +327,10 @@
     (ecase button
       (:exit
        (if (av-verify av)
-           (setf (av-display-exit-p av) t)
+           (apply #'invoke-restart 'submit (av-display-values av))
            (accept-values-resynchronize av)))
       (:abort
-       (abort)))))
+       (invoke-restart 'cancel)))))
 
 ;;; FIXME abort seems to be a wrong call
 (macrolet ((define-accelerator (keystroke &body body)
@@ -396,9 +384,7 @@
                        args))
          (*accepting-values-stream* frame))
     (if own-window
-        (multiple-value-prog1 (run-frame-top-level frame)
-          (unless (av-display-exit-p frame)
-            (abort)))
+        (run-frame-top-level frame)
         (let* ((pane-frame (pane-frame stream))
                (old-pretty (frame-pretty-name pane-frame))
                (new-pretty (format nil "~a - Accepting Values" old-pretty)))
