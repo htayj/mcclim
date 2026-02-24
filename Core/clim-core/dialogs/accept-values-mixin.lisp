@@ -366,6 +366,7 @@
 
 (defvar *av-accept-p* nil)
 (defvar *av-updated-queries*)
+(defvar *av-query-event* nil)
 
 ;;; Invoke the query to activate its dialog - open a stream, show drop-down etc.
 ;;; Remember, that we may be simply notified, that the query has been invoked.
@@ -386,6 +387,9 @@
                    (*av-query-event* event))
                (setf (selected-query av) query)
                (setf (av-query-executed-p query) t)
+               (if (eql old-query query)
+                   (accept-values-redisplay-queries av query)
+                   (accept-values-redisplay-queries av query old-query))
                (unwind-protect
                     (funcall-presentation-generic-function
                      accept (query-ptype query) av (query-view query)
@@ -462,7 +466,6 @@
 
 ;;; This command table contains all av-specific translators and commands.
 (define-command-table accept-values-pane)
-(defvar *av-query-event* nil)
 
 (define-gesture-name av-submit :keyboard (#\[ :control))
 (define-gesture-name av-cancel :keyboard (#\] :control))
