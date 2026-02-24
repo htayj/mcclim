@@ -500,11 +500,11 @@
                   ,@body))
       :errorp nil)))
 
-(define-gesture-name av-return :keyboard (#\[ :control))
+(define-gesture-name av-submit :keyboard (#\[ :control))
 (define-gesture-name av-cancel :keyboard (#\] :control))
 
-(define-av-accelerator (kbd-return :keystroke av-return) (av)
-  (xxx "kbd-return: implementme"))
+(define-av-accelerator (kbd-submit :keystroke av-submit) (av)
+  (xxx "kbd-submit: implementme"))
 
 (define-av-accelerator (kbd-cancel :keystroke av-cancel) (av)
   (xxx "kbd-cancel: implementme"))
