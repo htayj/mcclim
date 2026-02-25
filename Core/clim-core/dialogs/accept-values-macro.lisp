@@ -224,11 +224,12 @@
                  (declare (ignore values))
                  (av-apply-stream stream query))
                (abort-gesture ()
+                 (av-reset-stream stream old-value))
+               (serious-condition ()
                  (av-reset-stream stream old-value))))
          (t
           (av-update-query query object object-type)
           (av-reset-stream stream query)))
-    (av-apply-stream stream query)
     (close stream)))
 
 (defun av-query-prompt (query)
