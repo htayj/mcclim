@@ -6,60 +6,6 @@
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
-;;; TODO Resynchronization:
-;;;
-;;; The macro ACCEPTING-VALUES captures a continuation that is used to construct
-;;; input queries by intercepting calls to accept. Each time the continuation is
-;;; invoked, we resynchronize queries based on new ACCEPT calls.
-;;;
-;;; Each query is associated with a QUERY-IDENTIFIER provided in the invocation
-;;; of ACCEPT. If ACCEPT parameters differ, the query needs to be updated too.
-;;; Queries may be a subject of three types of changes:
-;;;
-;;; 1. state change (selected, invalidated, focused etc)
-;;;
-;;;    State changes may be signified by changing the query ink or focusing the
-;;;    dialog associated with. These changes are local to a query and may affect
-;;;    its record, but they do not change the state of the model. These changes
-;;;    do not require resynchronization but the query record may be redisplayed.
-;;;
-;;; 2. value change (user inserted a new value)
-;;;
-;;;    When the query value changes it is necessary to validate it against the
-;;;    requested presentation type. When the flag RESYNCHRONIZE-EVERY-PASS is
-;;;    true, then we resynchronize all queries by calling the continuation.
-;;;    Otherwise it is the same as a stage change.
-;;;
-;;; 3. model change (new presentation type, view, ..., due to resynchronization)
-;;;
-;;;    The query model may change when we resynchronize. This may happen because
-;;;    the query value has changed and RESYNCHRONIZE-EVERY-PASS flag is true, or
-;;;    when the user calls ACCEPT-VALUES-RESYNCHRONIZE -- most notably using the
-;;;    ACCEPT-VALUES-COMMAND-BUTTON, or when the user selects "Exit".
-;;;
-;;; When the form is resynchronized, new queries may appear, old queries may not
-;;; be used, or some queries that has disappeared may be referenced again. They
-;;; may have different presentation types, so a valid query may become invalid.
-;;;
-;;; To sum it up, we resynchronize when:
-;;; - the form is initially created
-;;; - the user calls ACCEPT-VALUES-RESYNCHRONIZE
-;;; - the user selects the exit button :EXIT
-;;; - the query value changes and RESYNCHRONIZE-EVERY-PASS is true
-;;;
-;;; We redisplay the query when:
-;;; - its query state changes (selected, invalid, focused)
-;;; - its query value changes
-;;; - the query is modified due to being resynchronized
-;;;
-;;; I think that programmers should assume that ACCEPT-VALUES may resynchronize
-;;; at any time and that RESYNCHRONIZE-EVERY-PASS NIL is an optimization trick
-;;; and not a way to limit how many times we call the continuation (i.e twice).
-;;; For now resynchronization is left unimplemented. I've already spent too long
-;;; rewriting ACCEPTING-VALUES. -- jd 2025-10-30
-;;;
-;;; ---------------------------------------------------------------------------
-;;;
 ;;; EXIT-BOXES interpretation:
 ;;;
 ;;; The specification of EXIT-BOXES is lousy. Genera specified it is a boolean,
@@ -71,19 +17,20 @@
 ;;; Technically presentation of exit buttons could be customized by subclassing
 ;;; ACCEPT-VALUES and specializing DISPLAY-EXIT-BOXES, but there is no protocol
 ;;; to query boxes specified by the user. Our interpretation of this argument is
-;;; that this initarg may contain only entries for :EXIT or :ABORT and the list
+;;; that this initarg may contain only entries for :EXIT and :ABORT and the list
 ;;; has the following shape and defaults:
 ;;;
 ;;;   (button-type pointer-documentation &key label)
 ;;;
 ;;; Where LABEL defaults to (string-capitalize button-type). This way it is
-;;; possible to declare that some buttons are not present, and specify labels.
+;;; possible to declare that some buttons are not present and to specify labels.
 ;;; We also change a bit default pointer documentation to:
 ;;;
-;;;   '((:exit "Submit this form" :label (string-capitalize :exit))
-;;;     (:abort "Abort this form" :label (string-capitalize :abort))
-;;;
-;;; ---------------------------------------------------------------------------
+;;;   '((:exit "Submit this form" :label "OK")
+;;;     (:abort "Abort this form" :label "Cancel"))
+;;; 
+;;; To add other buttons use ACCEPT-VALUES-COMMAND-BUTTON. They will be
+;;; displayed in the same row as "OK" and "Cancel", that is below the dialog.
 
 (in-package "CLIM-INTERNALS")
 

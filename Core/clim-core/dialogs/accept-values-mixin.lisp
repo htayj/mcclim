@@ -6,18 +6,35 @@
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
-;;; ACCEPTING-VALUES-MIXIN is the core of ACCEPTING-VALUES and ACCEPT-VALUES
-;;; operators. It specializes accept and display functions to intercept calls to
-;;; ACCEPT and encapsualtes queries that represent these calls and displays them
-;;; in a form of prompts and dialogs. ACCEPT-VALUES-QUERY instances represent
-;;; individual queries.
+;;; ACCEPTING-VALUES-MIXIN is COMMON TO ACCEPTING-VALUES and ACCEPT-VALUES-PANE.
+;;; It specializes STREAM-ACCEPT TO intercept calls to ACCEPT and shows prompts
+;;; representing queries. ACCEPT-VALUES-QUERY class represents a query. This way
+;;; we can call ACCEPT within a display function, and that in turn will remember
+;;; the query and show its current value isng ACCEPT-PRESENT-DEFAULT.
+;;; 
+;;; Now that queries are displayed, it is possible to interact with them using
+;;; presentation actions. We don't use commands to avoid progressing command
+;;; loop when a dialog is executed in a frame (i.e using ACCEPT-VALUES-PANE).
+;;; When the query is activated, then the query record is redisplayed and the
+;;; interacgtive dialog is opened using the presentation method ACCEPT.
+;;; 
+;;; By default, for TEXTUAL-VIEW, we use input editing streams to accept new
+;;; value of the query, but each call to ACCEPT may have specialized view, or if
+;;; the STREAM-VIEW is GADGET-VIEW, then we pick up the most appropriate gadget
+;;; for interacting with the user. I.e. for range types it may be a slider.
+;;; 
+;;; Depending on the value of the flag RESYNCHRONIZE-EVERY-PASS successfully
+;;; modifying the query will result in either redisplaying only this query, or
+;;; re-running whole continuation to update queries, Other actions, like chaning
+;;; the query selection, will only redisplay queries that changed appearance.
 ;;;
-;;; Normally ACCEPT is an interactive function call and it can't be called while
-;;; the stream is being displayed. In order to display queris, ACCEPTING-VALUES
-;;; specializes STREAM-ACCEPT to create a query output record that displays the
-;;; current value using the function ACCEPT-PRESENT-DEFAULT. Then after display,
-;;; the query may be activated and redisplayed to call the real ACCEPT.
-;;;
+;;; When the query is resynchronized, it is possible that the quary has changed
+;;; its presentation type, default value and such; this implementations makes an
+;;; attempt to rescast the old value to conform to new requirements.
+;;; 
+;;; Buttons created with ACCEPT-VALUES-COMMAND-BUTTON and buttons created with
+;;; EXIT-BOXES argument to ACCEPTING-VALUES-MACRO are displayed at the bottom,
+;;; disregarding of the place where the invocation happened. 
 
 (in-package "CLIM-INTERNALS")
 
