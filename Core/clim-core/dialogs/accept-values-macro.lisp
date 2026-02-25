@@ -297,26 +297,28 @@
           (replace-input stream ""))))
 
 
-(defun av-macro-exit (button)
+(defun av-macro-submit ()
   (let ((av *accepting-values-stream*))
-    (ecase button
-      (:exit
-       (if (and (av-verify av) (find-restart 'submit))
-           (apply #'invoke-restart 'submit (av-display-values av))
-           (accept-values-resynchronize av)))
-      (:abort
-       (when (find-restart 'cancel)
-         (invoke-restart 'cancel))))))
+    (when (and (av-verify av) (find-restart 'submit))
+      (accept-values-resynchronize av)
+      (apply #'invoke-restart 'submit (av-display-values av)))))
 
-;;; FIXME abort seems to be a wrong call
+(defun av-macro-cancel ()
+  (when (find-restart 'cancel)
+    (invoke-restart 'cancel)))
+
 (macrolet ((define-accelerator (keystroke &body body)
              `(add-keystroke-to-command-table 'accept-values ',keystroke
                                               :action (lambda (&rest args)
                                                         (declare (ignore args))
                                                         ,@body)
                                               :errorp nil)))
-  (define-accelerator (#\[ :control) (av-macro-exit :exit))
-  (define-accelerator (#\] :control) (av-macro-exit :abort)))
+  (define-accelerator (#\[ :control)
+      (when-let ((av (focused-av-stream)))
+        (av-execute-action av #'av-macro-submit t)))
+  (define-accelerator (#\] :control)
+      (when-let ((av (focused-av-stream)))
+        (av-execute-action av #'av-macro-cancel t))))
 
 (defmethod display-exit-boxes ((frame accept-values) stream view)
   (let ((exits (accept-values-exit-boxes frame))
@@ -327,9 +329,12 @@
                  exit-button
                (accept-values-command-button
                    (av-stream :documentation pdoc
-                              :query-identifier `(av ,button))
+                              :query-identifier `(av ,button)
+                              :resynchronize t)
                    label
-                 (av-macro-exit button)))))
+                 (ecase button
+                   (:exit (av-macro-submit))
+                   (:abort (av-macro-cancel)))))))
       (destructuring-bind (&optional b1 b2) exits
         (when b1
           (fresh-line stream)

@@ -351,19 +351,20 @@
 ;;;   returns, or even perform a non-local jump. That means that forms after the
 ;;;   call to one of these functions may not be executed.
 ;;;
-;;; To address these situations we define the macro WITH-QUERY-FOCUS-MANAGER
-;;; that should wrap all dialogs. When a new dialog is to be opened, then the
-;;; query focus manager schedules it to be started after the old one finishes.
+;;; To address these situations we define the macro WITH-AV-FOCUS-MANAGER that
+;;; should wrap all dialogs. When a new dialog is to be opened, then the query
+;;; focus manager schedules it to be started after the old one finishes.
 
 (defvar *av-dialog-query* nil)
 (defvar *av-active-query* nil)
-(defvar *av-queued-query* nil) ;; (cons query continuation)
+(defvar *av-queued-query* nil) ;; (cons object continuation)
 
 (defvar *av-resynchronize-p*)
+(defvar *av-forced-resync-p*)
 (defvar *av-updated-queries*)
 (defvar *av-query-event* nil)
 
-(defmacro with-query-focus-manager ((query exit-fn modifyp) &body body)
+(defmacro with-av-focus-manager ((query exit-fn modifyp resyncp) &body body)
   (check-type query symbol)
   (with-gensyms (active-query queued-query stream event cont)
     `(if-let ((,active-query *av-active-query*))
@@ -371,24 +372,32 @@
          (flet ((,cont ()
                   (let ((*av-query-event* ,event))
                     (orf *av-resynchronize-p* ,modifyp)
+                    (orf *av-forced-resync-p* ,resyncp)
                     ,@body)))
            ;; Last in, only out (LIOO:).
            (setf *av-queued-query* (cons ,query (function ,cont)))
            ,@(when exit-fn
-               `((,exit-fn ,active-query)))))
+               `((when (typep ,active-query 'accept-values-query)
+                   (,exit-fn ,active-query))))))
        (let ((*av-active-query* ,query)
              (*av-updated-queries* '())
              (*av-resynchronize-p* ,modifyp)
-             (,stream (query-stream ,query)))
+             (*av-forced-resync-p* ,resyncp))
          ,@body
          (loop for ,queued-query = *av-queued-query*
                while ,queued-query do
                  (setf *av-queued-query* nil)
                  (setf *av-active-query* (car ,queued-query))
                  (funcall (cdr ,queued-query)))
-         (if (and *av-resynchronize-p* (resynchronize-every-pass ,stream))
-             (accept-values-resynchronize ,stream)
-             (apply #'accept-values-redisplay-queries ,stream *av-updated-queries*))))))
+         (let ((,stream (typecase ,query
+                          (accept-values-query (query-stream ,query))
+                          (accept-values-mixin ,query)
+                          (otherwise *accepting-values-stream*))))
+           (if (or *av-forced-resync-p*
+                   (and *av-resynchronize-p* (resynchronize-every-pass ,stream)))
+               (accept-values-resynchronize ,stream)
+               (apply #'accept-values-redisplay-queries
+                      ,stream *av-updated-queries*)))))))
 
 ;;; Invoke the query to activate its dialog - open a stream, show drop-down etc.
 ;;;
@@ -398,7 +407,7 @@
 (defun av-invoke-query (query)
   (when (eql query *av-dialog-query*)
     (return-from av-invoke-query))
-  (with-query-focus-manager (query av-accept-query t)
+  (with-av-focus-manager (query av-accept-query t nil)
     (let* ((*av-dialog-query* query)
            (av (query-stream query))
            (old-query (selected-query av)))
@@ -414,7 +423,7 @@
 
 ;;; Delete the query to bring its values to defaults.
 (defun av-delete-query (query)
-  (with-query-focus-manager (query av-cancel-query t)
+  (with-av-focus-manager (query av-cancel-query t nil)
     (let* ((av (query-stream query))
            (old-query (selected-query av)))
       (setf (selected-query av) query)
@@ -433,7 +442,7 @@
          (old-query (selected-query av)))
     (when (eql query old-query)
       (return-from av-select-query))
-    (with-query-focus-manager (query av-accept-query nil)
+    (with-av-focus-manager (query av-accept-query nil nil)
       (setf (selected-query av) query)
       (push query *av-updated-queries*)
       (push old-query *av-updated-queries*))))
@@ -441,13 +450,16 @@
 ;;; AV-CHANGE-QUERY is different from AV-SELECT-QUERY and AV-DELETE-QUERY in
 ;;; that it is the result of the acceping the query from inside the dialog.
 (defun av-change-query (query new-value)
-  (with-query-focus-manager (query av-accept-query t)
+  (with-av-focus-manager (query av-accept-query t nil)
     (let ((ptype (query-ptype query)))
       (if (presentation-typep new-value ptype)
           (av-update-query query new-value ptype)
           (av-update-query query new-value nil))
       (push query *av-updated-queries*))))
 
+(defun av-execute-action (stream continuation resynchronizep)
+  (with-av-focus-manager (stream av-accept-query nil resynchronizep)
+    (funcall continuation)))
 
 ;;; This command table contains all av-specific translators and commands.
 (define-command-table accept-values-pane)
@@ -575,9 +587,9 @@
      :pointer-documentation ((object stream)
                              (funcall (av-command-button-documentation object) stream)))
     (object)
-  (funcall (av-command-button-action object))
-  (when (av-command-button-resynchronize object)
-    (accept-values-resynchronize (av-command-button-stream object))))
+  (av-execute-action (av-command-button-stream object)
+                     (av-command-button-action object)
+                     (av-command-button-resynchronize object)))
 
 (defmethod invoke-accept-values-command-button
     ((stream accept-values-mixin) continuation view prompt
