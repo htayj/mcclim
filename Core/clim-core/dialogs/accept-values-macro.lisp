@@ -160,7 +160,10 @@
                 (query (find-av-query qid frame)))
       (when (modify-initial-query frame)
         (setf (query-replace-p query) nil))
-      (av-invoke-query query))
+      (let ((event (make-instance 'lambda-event
+                                  :sheet frame
+                                  :thunk (curry #'av-invoke-query query))))
+        (queue-event frame event)))
     (with-null-input-context ()
       (restart-case
           (loop (when-let ((command (read-frame-command frame)))
