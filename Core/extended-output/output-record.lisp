@@ -691,7 +691,7 @@ the associated sheet can be determined."
         with transf = (make-translation-transformation x-offset y-offset)
         with region = (untransform-region transf region)
         for child across (output-record-children record)
-        when (region-intersects-region-p region child)
+        when (and child (region-intersects-region-p region child))
           do (apply function child function-args)))
 
 
