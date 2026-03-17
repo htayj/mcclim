@@ -51,7 +51,9 @@
     (with-keywords-removed (args (:input-sensitizer :initial-contents :class))
       (let ((cont (gensym "CONT")))
         `(block with-input-editing
-           (flet ((,cont (,stream) ,@body))
+           (flet ((,cont (,stream)
+                    (declare (ignorable ,stream))
+                    ,@body))
              (invoke-with-input-editing ,stream (function ,cont)
                                         ,input-sensitizer ,initial-contents
                                         ,class
