@@ -12,6 +12,7 @@
   :components ((:file "package")
                (:file "text-size-util")
                (:file "seos-baseline")
+               (:file "seos-wrfg")
                (:file "calculator")
                (:file "colorslider")
                (:file "menu-test") ; extra
