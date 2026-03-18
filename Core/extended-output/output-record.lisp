@@ -1941,7 +1941,7 @@ the associated sheet can be determined."
       (ecase (stream-line-direction stream)
         ((:left-to-right :right-to-left)
          (values (+ x dx) y))
-        ((:top-to-bottom :bototm-to-top)
+        ((:top-to-bottom :bottom-to-top)
          (values x (+ y dy)))))))
 
 (defun find-ancestor-with-start-cursor-position (record)
