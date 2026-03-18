@@ -242,6 +242,12 @@
       (apply #'text-bounding-rectangle* sheet record args)
     (values (- xmax xmin) (- ymax ymin) xmax ymax dx dy)))
 
+;;; The main difference between graphics and LTR text recrods is that a graphic
+;;; may extend in any direction - for example a circle C=[0,0], R=10. When the
+;;; cursor does not move, then it should overlap with elements before and after
+;;; the cursor; otherwise it should be added between them without any overlap.
+;;; This behavior, when we implement text directions in paragraphs, should be
+;;; generalized to text records too. -- jd 2026-03-18
 (defmethod text-metrics (sheet (record output-record) &key)
   (declare (ignore sheet))
   ;; Here we may decide on padding in the future.
@@ -250,8 +256,8 @@
       (let ((after (- x2 x0))
             (below (- y2 y0)))
         (if (get-property record :move-cursor t)
-            (values w h after below after below)
-            (values w h after below 0 0))))))
+            (values w h after below w h)
+            (values 0 0 0 0 0 0))))))
 
 (defmethod text-metrics (sheet (record draw-text-output-record) &rest args)
   (let ((string (slot-value record 'string))
@@ -443,10 +449,10 @@
          (eol-p nil) (eop-p nil))
      ;; The line direction determines the cursor advancement.
      (ecase line-direction
-       (:left-to-right (setf x0 cx) (incf cx dx) (setf eol-p (> cx px2)))
-       (:right-to-left (setf x0 cx) (incf cx dx) (setf eol-p (< cx px1)))
+       (:left-to-right (setf x0 (+ cx l)) (incf cx dx) (setf eol-p (> cx px2)))
+       (:right-to-left (setf x0 cx) (decf cx dx) (setf eol-p (< cx px1)))
        (:top-to-bottom (setf y0 cy) (incf cy dy) (setf eol-p (> cy py2)))
-       (:bottom-to-top (setf y0 cy) (incf cy dy) (setf eol-p (< cy py1))))
+       (:bottom-to-top (setf y0 cy) (decf cy dy) (setf eol-p (< cy py1))))
      ;; The page direction determines the baseline alignment.
      (ecase page-direction
        (:top-to-bottom
