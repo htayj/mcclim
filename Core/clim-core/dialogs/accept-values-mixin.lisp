@@ -81,8 +81,9 @@
 (defmethod accept-values-resynchronize ((stream accept-values-mixin))
   (when-let ((query (selected-query stream)))
     (av-accept-query query))
-  (fresh-queries stream)
-  (redisplay-output-record (av-record stream) stream))
+  (when-let ((record (av-record stream)))
+    (fresh-queries stream)
+    (redisplay-output-record (av-record stream) stream)))
 
 (defun accept-values-redisplay-queries (stream &rest queries)
   (let* ((av-record (av-record stream))
