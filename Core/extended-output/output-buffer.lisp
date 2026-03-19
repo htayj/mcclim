@@ -123,12 +123,14 @@
   (let ((cursor (stream-text-cursor sheet)))
     (with-cursor-off (cursor)
       (letf (((stream-text-margins sheet) '(:left   (:absolute 0)
-                                            :top    (:absolute 0)))
-             ((cursor-position cursor) (values 0 0))
-             ((cursor-offset cursor) (values 0 0))
-             ((cursor-extent cursor) (values 0 0)))
-        (multiple-value-prog1 (funcall cont sheet)
-          (stream-close-text-output-record sheet))))))
+                                            :top    (:absolute 0)
+                                            :right  (:relative 0)
+                                            :bottom (:relative 0))))
+        (letf (((cursor-position cursor) (stream-cursor-initial-position sheet))
+               ((cursor-offset cursor) (values 0 0))
+               ((cursor-extent cursor) (values 0 0)))
+          (multiple-value-prog1 (funcall cont sheet)
+            (stream-close-text-output-record sheet)))))))
 
 (defmacro with-pristine-viewport ((stream) &body body)
   (let ((cont (gensym)))
@@ -240,7 +242,10 @@
 (defmethod text-metrics (sheet (record string) &rest args)
   (multiple-value-bind (xmin ymin xmax ymax dx dy)
       (apply #'text-bounding-rectangle* sheet record args)
-    (values (- xmax xmin) (- ymax ymin) xmax ymax dx dy)))
+    (declare (ignore dx dy))
+    (let ((w (- xmax xmin))
+          (h (- ymax ymin)))
+      (values w h xmax ymax w h))))
 
 ;;; The main difference between graphics and LTR text recrods is that a graphic
 ;;; may extend in any direction - for example a circle C=[0,0], R=10. When the
@@ -450,9 +455,9 @@
      ;; The line direction determines the cursor advancement.
      (ecase line-direction
        (:left-to-right (setf x0 (+ cx l)) (incf cx dx) (setf eol-p (> cx px2)))
-       (:right-to-left (setf x0 cx) (decf cx dx) (setf eol-p (< cx px1)))
-       (:top-to-bottom (setf y0 cy) (incf cy dy) (setf eol-p (> cy py2)))
-       (:bottom-to-top (setf y0 cy) (decf cy dy) (setf eol-p (< cy py1))))
+       (:right-to-left (setf x0 (- cx r)) (decf cx dx) (setf eol-p (< cx px1)))
+       (:top-to-bottom (setf y0 (+ cy a)) (incf cy dy) (setf eol-p (> cy py2)))
+       (:bottom-to-top (setf y0 (- cy b)) (decf cy dy) (setf eol-p (< cy py1))))
      ;; The page direction determines the baseline alignment.
      (ecase page-direction
        (:top-to-bottom
@@ -483,17 +488,13 @@
            (multiple-value-bind (dx dy fx fy)
                (stream-cursor-motion stream cursor chunk :start beg :end fin)
              (cond
-               ;; Reuse the non-text output record (sets offset).
-               ((not (typep chunk 'draw-text-output-record))
+               ;; Reuse the output record.
+               ((or (not (typep chunk 'draw-text-output-record))
+                    (and (= beg 0)
+                         (or (null fin)
+                             (= fin (length (slot-value chunk 'string))))))
                 (delete-output-record chunk record nil)
                 (set-output-record-offset* chunk dx dy)
-                (add-output-record chunk record))
-               ;; We insert whole record, so we may reuse it (sets origin).
-               ((and (= beg 0)
-                     (or (null fin)
-                         (= fin (length (slot-value chunk 'string)))))
-                (delete-output-record chunk record nil)
-                (set-output-record-origin* chunk dx dy)
                 (add-output-record chunk record))
                ;; Cons a new draw-text record based on part of the text chunk.
                (t

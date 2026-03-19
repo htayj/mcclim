@@ -1618,13 +1618,21 @@ the associated sheet can be determined."
     (multiple-value-bind (sw sh after below)
         (text-metrics stream string :text-style text-style)
       (case align-x
-        ((:left :baseline) (setf after sw))
-        (:right  (setf after 0))
-        (:center (setf after (/ sw 2))))
+        (:left (setf after sw))
+        (:right (setf after 0))
+        (:center (setf after (/ sw 2)))
+        (:baseline
+         (case (graphics-state-line-direction graphic)
+           (:left-to-right (setf after sw))
+           (:right-to-left (setf after 0)))))
       (case align-y
         (:top    (setf below sh))
         (:bottom (setf below 0))
-        (:center (setf below (/ sh 2))))
+        (:center (setf below (/ sh 2)))
+        (:baseline
+         (case (graphics-state-line-direction graphic)
+           (:top-to-bottom (setf below sh))
+           (:bottom-to-top (setf below 0)))))
       (%enclosing-transform-polygon transformation
                                     (- after sw)
                                     (- below sh)
@@ -1633,17 +1641,23 @@ the associated sheet can be determined."
 
 ;;; Helper function used by the displayed text output records.
 (defun make-draw-text-output-record (stream string x y text-style ink)
-  (make-instance 'draw-text-output-record
-                 :stream stream
-                 :string string
-                 :start 0 :end nil
-                 :origin-x x :origin-y y
-                 :toward-x (1+ x) :toward-y y
-                 :align-x :baseline :align-y :baseline
-                 :transform-glyphs nil
-                 :ink ink :text-style text-style
-                 :line-direction (medium-line-direction stream)
-                 :page-direction (medium-page-direction stream)))
+  (let ((ldir (medium-line-direction stream))
+        (pdir (medium-page-direction stream)))
+    (multiple-value-bind (tx ty)
+        (ecase (medium-line-direction stream)
+          ((:left-to-right :right-to-left) (values (1+ x) y))
+          ((:top-to-bottom :bottom-to-top) (values x (1- y))))
+      (make-instance 'draw-text-output-record
+                     :stream stream
+                     :string string
+                     :start 0 :end nil
+                     :origin-x x :origin-y y
+                     :toward-x tx :toward-y ty
+                     :align-x :baseline :align-y :baseline
+                     :transform-glyphs nil
+                     :ink ink :text-style text-style
+                     :line-direction ldir
+                     :page-direction pdir))))
 
 (defrecord-predicate draw-text-output-record
     (string start end
