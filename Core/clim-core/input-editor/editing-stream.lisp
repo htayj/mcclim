@@ -286,24 +286,17 @@
            (write-item (item stream)
              (typecase item
                (character (stream-write-char stream item))
-               (noise-string (write-noise-object item stream))
-               (accept-result (write-value-object item stream))
+               (noise-string (replay-noise-object item stream))
+               (accept-result (replay-value-object item stream))
                (otherwise (stream-write-string stream
                                                (present-to-string item)))))
            (replay-noise-object (item stream)
-             (with-text-face (stream :italic)
-               (write-noise-object item stream)))
+             (with-text-face (stream :roman)
+               (with-text-face (stream :italic)
+                 (write-noise-object item stream))))
            (replay-value-object (item stream)
-             (let ((ink (cond
-                          ((accept-result-acceptable-p item)
-                           +light-green+)
-                          ((accept-result-atomic item)
-                           +light-pink+)
-                          (t
-                           +lemonchiffon+))))
-               (surrounding-output-with-border
-                   (stream :ink ink :filled t :padding 0)
-                 (write-value-object item stream))))
+             (with-text-face (stream :bold)
+               (write-value-object item stream)))
            (replay-item (item stream)
              (typecase item
                (noise-string (replay-noise-object item stream))
