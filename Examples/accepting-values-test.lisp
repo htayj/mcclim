@@ -162,8 +162,8 @@
     (restart-case
         (progn
           (clim:accepting-values (stream :own-window *own-window-p*
-                                         :align-prompts *align-prompts-p*)
-            (format stream "Enter the time~%")
+                                         :align-prompts *align-prompts-p*
+                                         :label "Enter the time")
             (setq month (clim:accept 'integer :stream stream
                                       :default month :prompt "Month"))
             (terpri stream)
@@ -187,8 +187,8 @@
     (restart-case
         (progn
           (clim:accepting-values (stream :own-window *own-window-p*
-                                         :align-prompts *align-prompts-p*)
-            (format stream "Enter the time~%")
+                                         :align-prompts *align-prompts-p*
+                                         :label "Enter the time")
             (setq month (clim:accept 'integer :stream stream
                                      :default month :prompt "Month"))
             (terpri stream)

@@ -34,7 +34,7 @@
   (formatting-item-list (pane :n-columns 2)
     (formatting-cell (pane)
       (with-output-as-gadget (pane)
-        (make-pane 'push-button :label "Paste (see #773)"
+        (make-pane 'push-button :label "Paste"
                                 :activate-callback (lambda (gadget)
                                                      (declare (ignore gadget))
                                                      (execute-frame-command frame '(com-paste))))))
