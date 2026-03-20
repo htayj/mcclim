@@ -113,8 +113,10 @@
         (queue-event frame event)))
     (with-null-input-context ()
       (restart-case
-          (loop (when-let ((command (read-frame-command frame)))
-                  (execute-frame-command frame command)))
+          (letf (((stream-end-of-line-action av-stream) :allow)
+                 ((stream-end-of-page-action av-stream) :allow))
+            (loop (when-let ((command (read-frame-command frame)))
+                    (execute-frame-command frame command))))
         (cancel ()
           (values))
         (submit (&rest values)
@@ -283,14 +285,9 @@
                  (ecase button
                    (:exit (av-macro-submit))
                    (:abort (av-macro-cancel)))))))
-      (destructuring-bind (&optional b1 b2) exits
-        (when b1
-          (fresh-line stream)
-          (draw-exit b1))
-        (when b2
-          (assert b1)
-          (format stream " ")
-          (draw-exit b2))))))
+      (loop for button in exits
+            when button do
+              (draw-exit button)))))
 
 
 
