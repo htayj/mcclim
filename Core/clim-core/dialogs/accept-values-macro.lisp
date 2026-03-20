@@ -103,6 +103,9 @@
     (accept-values-pane-displayer frame av-stream
                                   :displayer #'display-accept-values
                                   :resynchronize-every-pass resyncp)
+    ;; FIXME this is necessary to properly align gadgets. I don't want to dig
+    ;; into table formatting and redisplay right now. -- jd 2026-03-20
+    (accept-values-resynchronize av-stream)
     (when-let* ((qid (initially-select-query-identifier frame))
                 (query (find-av-query qid frame)))
       (when (modify-initial-query frame)

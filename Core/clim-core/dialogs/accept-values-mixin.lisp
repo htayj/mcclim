@@ -382,6 +382,11 @@
 (defvar *av-updated-queries*)
 (defvar *av-query-event* nil)
 
+(defmacro changing-no-space-requirements (() &body body)
+  `(let ((*changing-space-requirements* t)
+         (*changed-space-requirements* (cons nil nil)))
+     ,@body))
+
 (defmacro with-av-focus-manager ((query exit-fn modifyp resyncp) &body body)
   (check-type query symbol)
   (with-gensyms (active-query queued-query stream event cont)
@@ -397,25 +402,28 @@
            ,@(when exit-fn
                `((when (typep ,active-query 'accept-values-query)
                    (,exit-fn ,active-query))))))
-       (let ((*av-active-query* ,query)
-             (*av-updated-queries* '())
-             (*av-resynchronize-p* ,modifyp)
-             (*av-forced-resync-p* ,resyncp))
-         ,@body
-         (loop for ,queued-query = *av-queued-query*
-               while ,queued-query do
-                 (setf *av-queued-query* nil)
-                 (setf *av-active-query* (car ,queued-query))
-                 (funcall (cdr ,queued-query)))
-         (let ((,stream (typecase ,query
-                          (accept-values-query (query-stream ,query))
-                          (accept-values-mixin ,query)
-                          (otherwise *accepting-values-stream*))))
-           (if (or *av-forced-resync-p*
-                   (and *av-resynchronize-p* (resynchronize-every-pass ,stream)))
-               (accept-values-resynchronize ,stream)
-               (apply #'accept-values-redisplay-queries
-                      ,stream *av-updated-queries*)))))))
+       ;; FIXME when cells are redisplayed, then we try to change space
+       ;; requirements to contain the pristine viewport. -- jd 2026-03-20
+       (changing-no-space-requirements ()
+         (let ((*av-active-query* ,query)
+               (*av-updated-queries* '())
+               (*av-resynchronize-p* ,modifyp)
+               (*av-forced-resync-p* ,resyncp))
+           ,@body
+           (loop for ,queued-query = *av-queued-query*
+                 while ,queued-query do
+                   (setf *av-queued-query* nil)
+                   (setf *av-active-query* (car ,queued-query))
+                   (funcall (cdr ,queued-query)))
+           (let ((,stream (typecase ,query
+                            (accept-values-query (query-stream ,query))
+                            (accept-values-mixin ,query)
+                            (otherwise *accepting-values-stream*))))
+             (if (or *av-forced-resync-p*
+                     (and *av-resynchronize-p* (resynchronize-every-pass ,stream)))
+                 (accept-values-resynchronize ,stream)
+                 (apply #'accept-values-redisplay-queries
+                        ,stream *av-updated-queries*))))))))
 
 ;;; Invoke the query to activate its dialog - open a stream, show drop-down etc.
 ;;;
