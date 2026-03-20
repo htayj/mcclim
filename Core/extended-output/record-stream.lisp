@@ -420,8 +420,7 @@ add output recording facilities. It is not instantiable."))
          (:left-to-right (values (+ cx hsize hspace) y0))
          (:right-to-left (values (- cx hsize hspace) y0)))
      (setf (cursor-position cursor) (values updated-cx updated-cy))))
-  (unless soft-newline-p
-    (empty-stream-cursor stream cursor))
+  (empty-stream-cursor stream cursor)
   (stream-advance-one-line-hook stream cursor soft-newline-p))
 
 (defun stream-advance-one-line-hook (stream cursor soft-newline-p)
