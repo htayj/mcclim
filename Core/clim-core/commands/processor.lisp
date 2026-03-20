@@ -53,7 +53,7 @@
                  (with-keywords-removed (args (:documentation :mentioned-default))
                    (when mentioned-default-p
                      (setf args (list* :default mentioned-default args)))
-                   (let ((result (apply #'accept ptype :stream stream args)))
+                   (let ((result (apply #'accept ptype :view +textual-view+ :stream stream args)))
                      (command-args result)
                      result)))
                (del-parser (stream type)
@@ -172,6 +172,7 @@
                  `(,command-name ,@(all-args))))))
       (invoke-accepting-values stream #'accepting-body
                                :align-prompts t :label label
+                               :resynchronize-every-pass t
                                :initially-select-query-identifier initial-query))))
 
 (defun command-line-read-remaining-arguments-for-partial-command
