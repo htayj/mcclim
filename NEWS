@@ -88,6 +88,11 @@ label styles.
 - raster backend renders faster when recording is not required (#1493)
 - ps/pdf backends are now clim-stream-pane instances (#1495)
 
+** Documentation changes
+- rewrite "development history" section to account for recent years
+- rewrite "getting started" section and use a single example for it
+- cleanup "building mcclim" section
+
 * Changes in mcclim-0.9.9 "Ostara" relative to 0.9.8 "Yule":
 
 ** [2025-03-05 Thu] Geometry substrate fixes for ellipses
