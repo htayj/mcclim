@@ -97,6 +97,9 @@ paragraph. It tests wrapping and text direction (LTR and RTL), and drawings that
 don't modify the cursor position (move-cursor nil).
 **** [fix] Refactor of ACCEPTING-VALUES-TEST demo
 **** [fix] Fixes for layout regressions in Clouseau
+**** [new] "Dingus" classical AV demo from Genera
+This program deomnstartes how to use ACCEPT-VALUES-PANE, a new extension added
+to McCLIM.
 
 ** Backend changes
 - raster backend renders faster when recording is not required (#1493)
