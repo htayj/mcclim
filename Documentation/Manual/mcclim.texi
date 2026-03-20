@@ -58,9 +58,7 @@ Copyright @copyright{} 2004,2005,2006,2007,2008,2017,2019 the McCLIM hackers.
 * Developer manual::
 * Extensions::
 * Applications::
-* Auxiliary material::
-* Concept index::
-* Function and macro and variable and type index::
+* Indexes::
 @end menu
 
 @node Introduction
@@ -89,18 +87,15 @@ Copyright @copyright{} 2004,2005,2006,2007,2008,2017,2019 the McCLIM hackers.
 @include chap-inspector.texi
 @include chap-listener.texi
 
-@c @node Auxiliary material
-@c @unnumbered Auxiliary material
-@include auxiliary-material.texi
+@node Indexes
+@unnumbered Indexes
 
 @node Concept index
-@unnumbered Concept index
-
+@section Concept index
 @printindex cp
 
-@node Function and macro and variable and type index
-@unnumbered Function and macro and variable and type index
-
+@node Symbol index
+@section Symbol index
 @printindex fn
 
 @bye
