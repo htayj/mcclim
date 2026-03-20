@@ -31,13 +31,12 @@
 ;;; builtin-commands.lisp
 
 (define-presentation-type expression ()
-  :options (auto-activate (preserve-whitespace t))
+  :options ((preserve-whitespace t))
   :inherit-from t)
 
 (define-presentation-type form ()
-  :options (auto-activate (preserve-whitespace t))
-  :inherit-from `((expression) :auto-activate ,auto-activate
-                               :preserve-whitespace ,preserve-whitespace))
+  :options ((preserve-whitespace t))
+  :inherit-from `((expression) :preserve-whitespace ,preserve-whitespace))
 
 ;;; Standard presentation type `null'
 
@@ -56,9 +55,20 @@
 
 (define-presentation-method accept ((type null) stream (view textual-view)
                                     &key &allow-other-keys)
+  #+ (or) ;; this macro is not defined yet, so we opencode the expansion.
   (values (completing-from-suggestions (stream)
             (suggest "None" nil)
-            (suggest "" nil))))
+            (suggest "" nil)))
+  (flet ((completer (so-far action)
+           (flet ((generator (user-input suggester)
+                    (declare (ignore user-input))
+                    (flet ((suggest (completion &optional (object completion))
+                             (funcall suggester completion object)))
+                      (suggest "None" nil)
+                      (suggest "" nil))))
+             (complete-from-generator so-far #'generator
+                                      *partial-completion-gestures* :action action))))
+    (values (complete-input stream (function completer)))))
 
 ;;; Standard presentation type `boolean'
 
@@ -418,50 +428,24 @@
    present (pathname object) type stream view args))
 
 (defun filename-completer-get-directory (string)
-  (flet
-      ((deal-with-home (pathname his-directory)
-         ;; SBCL (and maybe others) treat "~/xxx" specially, returning a pathname
-         ;; whose directory is (:ABSOLUTE :HOME xxx)
-         ;; But if you call Directory on that pathname the returned list
-         ;; are all complete pathnames without the :Home part!.
-         ;; So this replaces the :HOME with what it actually means
-         (let* ((home-env-variable (get-environment-variable "HOME"))
-                (home (loop for pos = 1 then (1+ next-pos)
-                            for next-pos = (position #\/ home-env-variable :start pos)
-                            collect (subseq home-env-variable pos next-pos)
-                            until (null next-pos)))
-                (new-directory (cons
-                                (first his-directory)
-                                (append home (rest (rest his-directory))))))
-           (make-pathname :host (pathname-host pathname)
-                          :device (pathname-device pathname)
-                          :name (pathname-name pathname)
-                          :version (pathname-version pathname)
-                          :type (pathname-type pathname)
-                          :directory new-directory))))
-    (let* ((raw-pathname (pathname string))
-           (raw-directory (pathname-directory raw-pathname))
-           (original-pathname (if (and (listp raw-directory)
-                                       (eql (first raw-directory) :absolute)
-                                       (eql (second raw-directory) :Home))
-                                  (deal-with-home raw-pathname raw-directory)
-                                  raw-pathname))
-           ;; Complete logical pathnames as well as regular pathnames
-           ;; strategy is to keep track of both original string provided and translated string
-           ;; but to return pathname built from original components except for the name.
-           (logical-pathname-p (typep original-pathname 'logical-pathname))
-           (actual-pathname (if logical-pathname-p
-                                (translate-logical-pathname original-pathname)
-                                original-pathname))
-           ;; merge in *default-pathname-defaults*
-           (merged-pathname (merge-pathnames actual-pathname))
-           (search-pathname  (make-pathname :host (pathname-host merged-pathname)
-                                            :device (pathname-device merged-pathname)
-                                            :directory (pathname-directory merged-pathname)
-                                            :version :unspecific
-                                            :type :wild
-                             :name :wild)))
-      (values search-pathname original-pathname))))
+  (let* ((raw-pathname (pathname string))
+         (original-pathname raw-pathname)
+         ;; Complete logical pathnames as well as regular pathnames
+         ;; strategy is to keep track of both original string provided and translated string
+         ;; but to return pathname built from original components except for the name.
+         (logical-pathname-p (typep original-pathname 'logical-pathname))
+         (actual-pathname (if logical-pathname-p
+                              (translate-logical-pathname original-pathname)
+                              original-pathname))
+         ;; merge in *default-pathname-defaults*
+         (merged-pathname (merge-pathnames actual-pathname))
+         (search-pathname  (make-pathname :host (pathname-host merged-pathname)
+                                          :device (pathname-device merged-pathname)
+                                          :directory (pathname-directory merged-pathname)
+                                          :version :unspecific
+                                          :type :wild
+                                          :name :wild)))
+    (values search-pathname original-pathname)))
 
 (defun filename-completer-get-candidates (search-pathname original-pathname)
   (let ((orginal-is-logical-pathname (typep original-pathname 'logical-pathname))
@@ -521,55 +505,25 @@
                                    :value-key #'identity))))
 
 (define-presentation-method accept ((type pathname) stream (view textual-view)
-                                    &key (default *default-pathname-defaults* defaultp)
+                                    &key (default *default-pathname-defaults*)
                                          ((:default-type accept-default-type) type))
+  (orf default *default-pathname-defaults*)
   (multiple-value-bind (pathname success string)
       (complete-input stream #'filename-completer :allow-any-input t)
-    (cond ((and pathname success)
-           (values (if merge-default
-                       (progn
-                         (unless (or (pathname-type pathname)
-                                     (null default-type))
-                           (setf pathname (make-pathname :defaults pathname
-                                                         :type default-type)))
-                         (merge-pathnames pathname default default-version))
-                       pathname)
-                   type))
-          ((and (zerop (length string))
-                defaultp)
-           (values default accept-default-type))
-          (t (values string 'string)))))
-
-(defmethod presentation-replace-input :around
-    ((stream input-editing-stream)
-     (object pathname) (type (eql 'pathname))
-     view &rest args &key &allow-other-keys)
-  (declare (ignore view))
-  ;; This is fully valid and compliant, but it still smells slightly
-  ;; like a hack.
-  (let ((name (pathname-name object))
-        (directory (when (pathname-directory object)
-                     (directory-namestring object)))
-        (type (pathname-type object))
-        (string "")
-        (old-insp (stream-insertion-pointer stream)))
-    (setf string (or directory string))
-    (setf string (concatenate 'string string
-                              (cond ((and name type)
-                                     (file-namestring object))
-                                    (name name)
-                                    (type (subseq
-                                           (namestring
-                                            (make-pathname
-                                             :name " "
-                                             :type type))
-                                           1)))))
-    (apply #'replace-input stream string args)
-    (when directory
-      (setf (stream-insertion-pointer stream)
-            (+ old-insp (if directory (length directory) 0)))
-      ;; If we moved the insertion pointer, this might be a good idea.
-      (redraw-input-buffer stream old-insp))))
+    (when (and (not success) (zerop (length string)))
+      (return-from accept
+        (values default accept-default-type)))
+    (unless pathname
+      (setf pathname (parse-namestring string)))
+    (values (if merge-default
+                (progn
+                  (unless (or (pathname-type pathname)
+                              (null default-type))
+                    (setf pathname (make-pathname :defaults pathname
+                                                  :type default-type)))
+                  (merge-pathnames pathname default default-version))
+                pathname)
+            type)))
 
 ;;; Standard presentation type `completion'
 
@@ -631,6 +585,9 @@
 
 (define-presentation-method presentation-subtypep ((type completion)
                                                    maybe-supertype)
+  (when (and (eql (presentation-type-name maybe-supertype) 'completion)
+             (null (decode-parameters maybe-supertype)))
+    (return-from presentation-subtypep (values t t)))
   (with-presentation-type-parameters (completion maybe-supertype)
     (let ((super-sequence sequence)
           (super-test test)
@@ -645,7 +602,7 @@
                                      &key acceptably for-context-type)
   (declare (ignore acceptably for-context-type))
   (if-let ((obj-pos (position object sequence :test test :key value-key)))
-    (write-string (funcall name-key (elt sequence obj-pos)) stream)
+    (princ (funcall name-key (elt sequence obj-pos)) stream)
     ;; Should define a condition type here.
     (error "~S is not of presentation type ~S" object type)))
 
@@ -735,6 +692,9 @@
 
 (define-presentation-method presentation-subtypep ((type subset-completion)
                                                    maybe-supertype)
+  (when (and (eql (presentation-type-name maybe-supertype) 'subset-completion)
+             (null (decode-parameters maybe-supertype)))
+    (return-from presentation-subtypep (values t t)))
   (with-presentation-type-parameters (subset-completion maybe-supertype)
     (let ((super-sequence sequence)
           (super-test test)
@@ -986,17 +946,15 @@
                                     (stream input-editing-stream)
                                     (view textual-view)
                                     &key &allow-other-keys)
-  (with-input-context (type) (object type-var)
-      (loop with string = (read-token stream)
-            for or-type in types
-            do (handler-case
-                   (progn
-                     (return (accept-from-string or-type string :view view)))
-                 (parse-error ()))
-            finally (simple-parse-error "Input type is not one of ~S" types))
-    (t
-     (presentation-replace-input stream object type-var view :rescan nil)
-     (return-from accept (values object type-var)))))
+  (loop with string = (read-token stream)
+        for or-type in types
+        do (handler-case
+               (return (accept-from-string or-type string :view view))
+             (parse-error ()))
+        finally
+           (if (emptyp string)
+               (empty-input-for-type type)
+               (simple-parse-error "Can't parse ~S as one of ~S." string types))))
 
 ;;; Standard presentation type `and'
 ;;;

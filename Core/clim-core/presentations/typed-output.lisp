@@ -20,7 +20,6 @@
         (get-body-declarations body)
       (with-gensyms (continuation)
         `(flet ((,continuation () ,@decls ,@with-body))
-           (declare (dynamic-extent (function ,continuation)))
            (invoke-with-output-as-presentation
             (function ,continuation) ,stream ,object ,type ,@key-args))))))
 
@@ -41,7 +40,8 @@
                    (funcall continuation))))
           (apply #'invoke-with-new-output-record stream #'continuation
                  record-type :object object :type type key-args)))
-      (funcall continuation)))
+      (with-new-output-record (stream)
+        (funcall continuation))))
 
 ;;; XXX The spec calls out that the presentation generic function has keyword
 ;;; arguments acceptably and for-context-type, but the examples I've seen don't
@@ -60,29 +60,23 @@
       (princ object stream)))
 
 (defun present (object &optional (type (presentation-type-of object))
-                &key
-                  (stream *standard-output*)
-                  (view (stream-default-view stream))
-                  modifier
-                  acceptably
-                  (for-context-type type)
-                  single-box
-                  (sensitive t)
-                  (allow-sensitive-inferiors sensitive)
-                  (record-type 'standard-presentation))
-  #+sbcl (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
+                &rest args
+                &key (stream *standard-output*) (for-context-type type)
+                     view modifier acceptably single-box sensitive
+                     allow-sensitive-inferiors record-type)
+  (declare (ignore view modifier acceptably single-box sensitive
+                   allow-sensitive-inferiors record-type))
   (with-stream-designator (stream *standard-output*)
     (let* ((real-type (expand-presentation-type-abbreviation type))
            (context-type (if (eq for-context-type type)
                              real-type
                              (expand-presentation-type-abbreviation
                               for-context-type))))
-      (stream-present stream object real-type
-                      :view view :modifier modifier :acceptably acceptably
-                      :for-context-type context-type :single-box single-box
-                      :allow-sensitive-inferiors allow-sensitive-inferiors
-                      :sensitive sensitive
-                      :record-type record-type))))
+      (with-keywords-selected
+          (args (:view :modifier :acceptably :single-box
+                 :sensitive :allow-sensitive-inferiors :record-type))
+        (apply #'stream-present stream object real-type
+               :for-context-type context-type args)))))
 
 ;;; This function is a syntactic sugar that has a lambda list compatible with
 ;;; PRIN* function family and the display function. -- jd 2025-03-31
@@ -136,9 +130,10 @@
   (let ((*allow-sensitive-inferiors*
           (and *allow-sensitive-inferiors* allow-sensitive-inferiors)))
     (if (not sensitive)
-        (funcall-presentation-generic-function
-         present object type stream view
-         :acceptably acceptably :for-context-type for-context-type)
+        (with-new-output-record (stream)
+          (funcall-presentation-generic-function
+           present object type stream view
+           :acceptably acceptably :for-context-type for-context-type))
         (with-output-as-presentation (stream object type
                                              :view view
                                              :modifier modifier
@@ -185,7 +180,6 @@
              (stream-present s object real-type
                              :view view :acceptably acceptably
                              :for-context-type context-type)))
-      (declare (dynamic-extent #'do-present))
       (let ((result (if stringp
                         (with-output-to-string (stream string)
                           (do-present stream))
@@ -202,38 +196,36 @@
 (define-default-presentation-method highlight-presentation
     (type record stream state)
   (declare (ignore type))
-  (if (or (eq (presentation-single-box record) t)
-          (eq (presentation-single-box record) :highlighting))
-      (highlight-output-record record stream state)
+  (when (eql state :highlight)
+    (draw-design stream (highlight-repaint-region record))))
+
+(defmethod highlight-output-record ((record standard-presentation) stream state)
+  (unless (stream-recording-p stream)
+    (return-from highlight-output-record (call-next-method)))
+  (if (member (presentation-single-box record) '(t :highlighting))
+      (let* ((unique (cons :highlight record))
+             (oldrec (find-cached-output-record stream nil nil
+                                                :unique-id unique
+                                                :unique-id-test #'equal))
+             (region (if oldrec (copy-bounding-rectangle oldrec) +nowhere+))
+             (newrec (updating-output (stream :unique-id unique :id-test #'equal
+                                              :parent-cache stream)
+                       (highlight-presentation record stream state))))
+        (dispatch-repaint stream (region-union region newrec)))
       (highlight-output-record-tree record stream state)))
 
-;;; Internal function to highlight just one presentation
+(defun write-token (token stream &key acceptably)
+  "This function is the opposite of `read-token' given the string
+token, it writes it to the interactive stream stream. If `acceptably'
+is true and there are any characters in the token that are delimiter
+gestures (see the macro `with-delimiter-gestures'), then `write-token'
+will surround the token with quotation marks (#\").
 
-(defun highlight-presentation-1 (presentation stream state)
-  (when (sheet-grafted-p stream)
-    (with-output-recording-options (stream :record nil)
-      (funcall-presentation-generic-function highlight-presentation
-                                             (presentation-type presentation)
-                                             presentation
-                                             stream
-                                             state))))
-
-(defmethod highlight-output-record-tree (record stream state)
-  (declare (ignore record stream state))
-  (values))
-
-(defmethod highlight-output-record-tree ((record compound-output-record) stream state)
-  (map-over-output-records
-   (lambda (record)
-     (highlight-output-record-tree record stream state))
-   record))
-
-(defmethod highlight-output-record-tree ((record displayed-output-record) stream state)
-  (highlight-output-record record stream state))
-
-#+ (or) ;; certainly interesting, but does it belong /here/? -- jd
-(defmethod highlight-output-record ((record standard-presentation) stream state)
-  (map-over-output-records
-   (lambda (child)
-     (highlight-output-record child stream state))
-   record))
+Typically, `present' methods will use `write-token' instead of
+`write-string'."
+  (let ((put-in-quotes (and acceptably (some #'delimiter-gesture-p token))))
+    (when put-in-quotes
+      (write-char #\" stream))
+    (write-string token stream)
+    (when put-in-quotes
+      (write-char #\" stream))))

@@ -65,7 +65,7 @@
   (invalidate-translator-caches)
   (setf (slot-value table 'inherit-from) inherit))
 
-(defparameter *command-tables* (make-hash-table :test #'eq))
+(defvar *command-tables* (make-hash-table :test #'eq))
 
 (define-condition command-table-error (simple-error)
   ((command-table-name :reader error-command-table-name
@@ -408,7 +408,7 @@ menu item to see if it is `:menu'."
              (command-table-designator-as-name command-table)))
     (when old-item-1
       (remove-menu-item-from-command-table command-table string))
-    (when old-item-2
+    (when (and old-item-2 (not (eql old-item-1 old-item-2)))
       (remove-keystroke-from-command-table command-table keystroke))
     (let ((item (apply #'make-menu-item string type value args)))
       (%add-menu-item command-table item after))))
@@ -454,8 +454,19 @@ menu item to see if it is `:menu'."
       (map-over-command-table-menu #'map-menus table :inherited inherit))
     (values)))
 
+;;; KLUDGE work on the specification. This is mostly useful to filter out
+;;; pointer gestures for menu accelerators, but strictly checking if it is a
+;;; "keystroke" filters out also timer events. -- jd 2026-03-20
+(defun gesture-is-keystroke-p (gesture)
+  (typep gesture '(not pointer-event))
+  #+ (or) (typep gesture '(or character key-press-event)))
+
 (defun find-keystroke-item
     (gesture command-table &key (test #'event-matches-gesture-name-p) (errorp t))
+  (unless (gesture-is-keystroke-p gesture)
+    (when errorp
+      (error "Gesture is not a keystroke."))
+    (return-from find-keystroke-item))
   (find-menu-item* gesture command-table
                    :inherited (inherit-keystrokes command-table)
                    :errorp errorp
@@ -465,6 +476,8 @@ menu item to see if it is `:menu'."
 
 (defun lookup-keystroke-item (gesture table
                               &key (test #'event-matches-gesture-name-p))
+  (unless (gesture-is-keystroke-p gesture)
+    (return-from lookup-keystroke-item))
   (map-over-command-table-keystrokes*
    (lambda (item table)
      (when-let ((keystroke (command-menu-item-keystroke item)))
@@ -512,6 +525,10 @@ menu item to see if it is `:menu'."
                          (:function
                           (funcall (command-menu-item-value item)
                                    gesture numeric-arg))
+                         (:action
+                          (funcall (command-menu-item-value item)
+                                   gesture numeric-arg)
+                          nil)
                          ;; XXX What about the :menu case?
                          (otherwise nil))))
     ;; Return a literal command, or create a partial command from a
@@ -519,9 +536,7 @@ menu item to see if it is `:menu'."
     (when (command-enabled (command-name command) *application-frame*)
       (return-from lookup-keystroke-command-item
         (substitute-numeric-argument-marker
-         (if (symbolp command)
-             (partial-command-from-name command)
-             command)
+         (expand-partial-command command)
          numeric-arg))))
   gesture)
 

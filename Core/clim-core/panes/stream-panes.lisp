@@ -37,11 +37,12 @@
 
 (defmethod redisplay-frame-pane
     ((frame application-frame) (pane clim-stream-pane) &key force-p)
-  (reset-stream-cursor pane (stream-text-cursor pane))
+  ;; The stream cursor should be reset when the pane is cleared (not here).
   (let ((incremental-redisplay (pane-incremental-redisplay pane)))
     (cond ((not incremental-redisplay)
            (invoke-display-function frame pane))
           ((or (null (updating-record pane)) force-p)
+           (window-clear pane)
            (setf (updating-record pane)
                  (updating-output (pane :unique-id 'top-level)
                    (invoke-display-function frame pane))))
@@ -57,7 +58,8 @@
 
 (defmethod handle-event ((sheet clim-stream-pane)
                          (event window-manager-focus-event))
-  (setf (port-keyboard-input-focus (port sheet)) sheet))
+  (when-let ((port (port sheet)))
+    (setf (port-keyboard-input-focus port) sheet)))
 
 ;;; This method is defined to prevent the sheet scrolling defined for the
 ;;; mouse-wheel-scroll-mixin when the event activates a command. In other
@@ -188,8 +190,8 @@
 ;;; INTERACTOR PANES
 
 (defclass interactor-pane (clim-stream-pane)
-  ()
-  (:default-initargs :end-of-line-action :scroll
+  ((last-prompt :initform nil :accessor interactor-last-prompt-record))
+  (:default-initargs :end-of-line-action :wrap
                      :incremental-redisplay t))
 
 ;;; KLUDGE: this is a hack to get keyboard focus (click-to-focus)
@@ -255,6 +257,7 @@
    :height     '(2 :line)
    :min-height '(2 :line)
    :max-height '(2 :line)
+   :text-margins '(:top 0 :bottom 0)
    :text-style (make-text-style :sans-serif :roman :normal)
    :foreground *default-pointer-documentation-foreground*
    :background *default-pointer-documentation-background*

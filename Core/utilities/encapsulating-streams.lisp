@@ -12,7 +12,8 @@
 
 (defvar *original-stream* nil)
 
-(defclass standard-encapsulating-stream (encapsulating-stream
+(defclass standard-encapsulating-stream (properties-mixin
+                                         encapsulating-stream
                                          fundamental-character-input-stream
                                          fundamental-character-output-stream)
   ((stream :reader encapsulating-stream-stream :initarg :stream)))
@@ -50,6 +51,12 @@
 if there is one, or STREAM"
   `(let ((,maybe-encapsulating-stream (or *original-stream* ,stream)))
      ,@body))
+
+;;; Convenience function that takes the original non-encapsulating steram.
+(defun encapsulating-stream-stream* (stream)
+  (loop while (encapsulating-stream-p stream)
+        do (setf stream (encapsulating-stream-stream stream)))
+  stream)
 
 ;;; Macro for defining methods that delegate to the encapsulated
 ;;; stream.  Call the delegated method directly if possible, otherwise

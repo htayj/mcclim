@@ -1106,7 +1106,7 @@ if you are interested in fixing this."))
 				    :command-table filesystem-commands
                                     :menu t
 				    :provide-output-destination-keyword t)
-    ((pathname 'pathname :prompt "pathname")
+    ((pathname 'pathname :prompt "pathname" :default *default-pathname-defaults*)
      &key
      (sort-by '(member name size modify none) :default 'name)
      (show-hidden  'boolean :default nil :prompt "show hidden")
@@ -1171,7 +1171,8 @@ if you are interested in fixing this."))
                                                             base-pathname)))))
           (:list (dolist (ent group)
                    (let ((ent (merge-pathnames ent pathname)))
-                     (pretty-pretty-pathname ent *standard-output* full-names)))))))))
+                     (pretty-pretty-pathname ent *standard-output* full-names))))))
+      (fresh-line))))
 
 (define-command (com-change-directory :name "Change Directory"
                                       :menu t
@@ -1431,6 +1432,21 @@ if you are interested in fixing this."))
           (unsupported-bitmap-format ()
             (format t "Image format ~A not recognized" type))))
       (format t "No such file: ~A" image-pathname)))
+
+(define-presentation-to-command-translator display-image
+    (pathname com-display-image filesystem-commands
+     :gesture :select
+     :pointer-documentation ((object stream)
+                             (format stream "Display Image ~A" object))
+     :documentation ((object stream)
+                     (declare (ignore object))
+                     (format stream "Display Image"))
+     :tester ((object)
+              (let* ((type (string-upcase (pathname-type object)))
+                     (format (find-symbol type :keyword)))
+                (climi::bitmap-format-supported-p format))))
+    (object)
+  (list object))
 
 (define-command (com-edit-definition :name "Edit Definition"
 				     :command-table lisp-commands

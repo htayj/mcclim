@@ -171,11 +171,16 @@ When A = B, return 0.5."
       (incf view-min delta)))
   view-min)
 
-(declaim (inline ensure-list))
+(declaim (inline ensure-list ensure-car))
 (defun ensure-list (maybe-list)
   (if (listp maybe-list)
       maybe-list
       (list maybe-list)))
+
+(defun ensure-car (maybe-list)
+  (if (listp maybe-list)
+      (car maybe-list)
+      maybe-list))
 
 (defmacro ensure-gethash (key hash-table &body compute)
   (once-only (key hash-table)
@@ -453,6 +458,13 @@ sequence.  The iteration is then \"stepped\" by the specified number."
                         ,(bind (cdr bindings) body)))
                    `(progn ,@body))))
       (bind binding-list body))))
+
+(defmacro handler-bind* (clauses &body body)
+  (if (null clauses)
+      `(progn ,@body)
+      (destructuring-bind (clause-1 . clause-*) clauses
+        `(handler-bind (,clause-1)
+           (handler-bind* ,clause-* ,@body)))))
 
 (defun evaluate-constant (name new test)
   (if (boundp name)
@@ -823,18 +835,56 @@ be forms containing FORM."
   (declare (ignore lambda-list))
   `(quote ,name))
 
-(defvar *level* 1)
+(defvar *level* 0)
 (defun invoke-with-xxx (cont fmt &rest args)
   (fresh-line *debug-io*)
-  (dotimes (x *level*)
-    (princ ">" *debug-io*))
-  (princ " " *debug-io*)
-  (apply #'format *debug-io* fmt args)
-  (finish-output *debug-io*)
-  (let ((*level* (1+ *level*)))
-    (funcall cont)))
+  (if (null cont)
+      (progn
+        (dotimes (x *level*)
+          (princ "." *debug-io*))
+        (unless (zerop *level*)
+          (princ " " *debug-io*))
+        (apply #'format *debug-io* fmt args)
+        (finish-output *debug-io*))
+      (progn
+        (dotimes (x (1+ *level*))
+          (princ ">" *debug-io*))
+        (princ " " *debug-io*)
+        (apply #'format *debug-io* fmt args)
+        (finish-output *debug-io*)
+        (unwind-protect
+             (let ((*level* (1+ *level*)))
+               (funcall cont))
+          (fresh-line *debug-io*)
+          (dotimes (x *level*)
+            (princ "<" *debug-io*))
+          (terpri *debug-io*)))))
 
 (defmacro xxx (fmt-and-args &body body)
   (destructuring-bind (fmt . args) (ensure-list fmt-and-args)
-    `(flet ((cont () ,@body))
-       (invoke-with-xxx #'cont ,fmt ,@args))))
+    (let ((cont (and body `(lambda () ,@body))))
+      `(invoke-with-xxx ,cont ,fmt ,@args))))
+
+
+;;; Mixins
+
+(defclass properties-mixin ()
+  ((properties :initarg :properties :initform nil)))
+
+(defmacro ref-property (self indicator)
+  `(getf (slot-value ,self 'properties) ,indicator))
+
+(defgeneric get-property (self indicator &optional default)
+  (:method ((self properties-mixin) indicator &optional default)
+    (with-slots (properties) self
+      (getf properties indicator default))))
+
+(defgeneric set-property (self indicator value)
+  (:method ((self properties-mixin) indicator value)
+    (with-slots (properties) self
+      (setf (getf properties indicator) value))))
+
+(defgeneric rem-property (self indicator)
+  (:method ((self properties-mixin) indicator)
+    (with-slots (properties) self
+      (remf properties indicator))))

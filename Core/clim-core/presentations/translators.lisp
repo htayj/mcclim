@@ -41,8 +41,8 @@
     (error "~s is not a presentation type." to-type)))
 
 (defmethod print-object ((obj presentation-translator) stream)
-  (print-unreadable-object (obj stream :identity t)
-    (format stream "Translator ~S from ~S to ~S"
+  (print-unreadable-object (obj stream)
+    (format stream "Translator ~s from ~s to ~s"
             (name obj) (from-type obj) (to-type obj))))
 
 (defclass presentation-action (presentation-translator)
@@ -53,8 +53,10 @@
   (setf (slot-value obj 'tester-definitive) t))
 
 (defmethod print-object ((obj presentation-action) stream)
-  (print-unreadable-object (obj stream :identity t)
-    (format stream "Action from ~S to ~S" (from-type obj) (to-type obj))))
+  (print-unreadable-object (obj stream)
+    (if-let ((to-type (to-type obj)))
+      (format stream "Action ~s on ~s for ~s" (name obj) (from-type obj) to-type)
+      (format stream "Action ~s on ~s" (name obj) (from-type obj)))))
 
 ;; Wraps the tester function with a test that determines if the
 ;; command is enabled.
@@ -513,8 +515,16 @@ and used to ensure that presentation-translators-caches are up to date.")
                (find-presentation-translators ptype ctype table))
          t)))
 
+(defparameter *catch-presentation-translator-errors-p* t)
 (defgeneric call-presentation-translator
     (translator presentation context-type frame event window x y)
+  (:method :around (translator presentation context-type frame event window x y)
+    (if *catch-presentation-translator-errors-p*
+        (handler-case (call-next-method)
+          (serious-condition (c)
+            (format *debug-io* "~&Error while calling translator ~a:~%~a" translator c)
+            (values nil nil nil)))
+        (call-next-method)))
   (:method ((translator presentation-translator) presentation context-type
             frame event window x y)
     ;; Let the translator return an explict ptype of nil to, in effect, abort the
@@ -716,8 +726,6 @@ and used to ensure that presentation-translators-caches are up to date.")
             (funcall (cdr context) object ptype event options)))))))
 
 (defun throw-object-ptype (object type &key (input-context *input-context*) sheet)
-  "Throw an object and presentation type within input-context without
-a presentation"
   (throw-highlighted-presentation
    (make-instance 'standard-presentation
                   :object object :type type
@@ -728,6 +736,21 @@ a presentation"
                   :x 0 :y 0
                   :modifier-state 0
                   :button +pointer-left-button+)))
+
+(defun throw-object-ptype* (object type)
+  (loop with input-context = *input-context*
+        for (context-type . handler) in input-context
+        when (presentation-subtypep type context-type)
+          do (funcall handler object type
+                      (first *delimiter-gestures*)
+                      nil)))
+
+;;; This functino should be called at draw-time. For record-time changes see
+;;; HIGHLIGHT-OUTPUT-RECORD.
+(defun highlight-presentation (record stream state)
+  (funcall-presentation-generic-function highlight-presentation
+                                         (presentation-type record)
+                                         record stream state))
 
 (defun set-highlighted-presentation
     (stream presentation &optional (prefer-pointer-window t))
@@ -740,15 +763,12 @@ a presentation"
          (unhighlight-p (and highlighted-presentation (not same-presentation-p)))
          (rehighlight-p (and presentation (not same-presentation-p))))
     (flet ((highlight (record sheet state)
-             (funcall-presentation-generic-function highlight-presentation
-                                                    (presentation-type record)
-                                                    record sheet state)))
+             (highlight-output-record record sheet state)))
       (when (or unhighlight-p rehighlight-p)
-        (with-output-recording-options (stream :record nil)
-          (when unhighlight-p
-            (highlight highlighted-presentation highlighted-stream :unhighlight))
-          (when rehighlight-p
-            (highlight presentation stream :highlight)))
+        (when unhighlight-p
+          (highlight highlighted-presentation highlighted-stream :unhighlight))
+        (when rehighlight-p
+          (highlight presentation stream :highlight))
         (setf (frame-highlited-presentation frame)
               (and presentation (cons presentation stream))))))
   presentation)
@@ -760,13 +780,7 @@ a presentation"
               (highl (frame-highlited-presentation frame)))
     (setf (frame-highlited-presentation frame) nil)
     (destructuring-bind (presentation . stream) highl
-      (when (sheet-grafted-p stream)
-        (with-output-recording-options (stream :record nil)
-          (funcall-presentation-generic-function highlight-presentation
-                                                 (presentation-type presentation)
-                                                 presentation
-                                                 stream
-                                                 :unhighlight)))))
+      (highlight-output-record presentation stream :unhighlight)))
   nil)
 
 (defun highlight-applicable-presentation (frame stream input-context

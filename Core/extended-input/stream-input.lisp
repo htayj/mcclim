@@ -219,10 +219,12 @@
        (values char 'character)))))
 
 (defmethod stream-read-char ((stream standard-input-stream))
-  (stream-read-gesture stream
-                       :input-wait-test nil
-                       :input-wait-handler nil
-                       :pointer-button-press-handler nil))
+  (multiple-value-bind (gesture reason)
+      (stream-read-gesture stream
+                           :input-wait-test nil
+                           :input-wait-handler nil
+                           :pointer-button-press-handler nil)
+    (or gesture reason)))
 
 (defmethod stream-read-char-no-hang ((stream standard-input-stream))
   (stream-read-gesture stream
@@ -274,30 +276,30 @@ keys read."))
        (pointer-button-press-handler
         *pointer-button-press-handler*))
   (with-slots (state last-deadie-gesture last-state) stream
-    (handler-case
-        (loop with start-time = (get-internal-real-time)
-              with end-time = start-time
-              do (multiple-value-bind (gesture reason)
-                     (call-next-method stream
-                                       :timeout (when timeout
-                                                  (- timeout (/ (- end-time start-time)
-                                                                internal-time-units-per-second)))
-                                       :peek-p peek-p
-                                       :input-wait-test input-wait-test
-                                       :input-wait-handler input-wait-handler
-                                       :pointer-button-press-handler
-                                       pointer-button-press-handler)
-                   (when (null gesture)
-                     (return (values nil reason)))
-                   (setf end-time (get-internal-real-time)
-                         last-deadie-gesture gesture
-                         last-state state)
-                   (merging-dead-keys (gesture state)
-                     (return gesture))))
-      ;; Policy decision: an abort cancels the current composition.
-      (abort-gesture (c)
-        (setf state *dead-key-table*)
-        (signal c)))))
+    (handler-bind
+        ;; Policy decision: an abort cancels the current composition.
+        ((abort-gesture (lambda (c)
+                          (declare (ignore c))
+                          (setf state *dead-key-table*))))
+      (loop with start-time = (get-internal-real-time)
+            with end-time = start-time
+            do (multiple-value-bind (gesture reason)
+                   (call-next-method stream
+                                     :timeout (when timeout
+                                                (- timeout (/ (- end-time start-time)
+                                                              internal-time-units-per-second)))
+                                     :peek-p peek-p
+                                     :input-wait-test input-wait-test
+                                     :input-wait-handler input-wait-handler
+                                     :pointer-button-press-handler
+                                     pointer-button-press-handler)
+                 (when (null gesture)
+                   (return (values nil reason)))
+                 (setf end-time (get-internal-real-time)
+                       last-deadie-gesture gesture
+                       last-state state)
+                 (merging-dead-keys (gesture state)
+                   (return gesture)))))))
 
 (defmethod stream-unread-gesture :around ((stream dead-key-merging-mixin) gesture)
   (if (typep gesture '(or keyboard-event character))
@@ -347,26 +349,24 @@ keys read."))
 
 (defmethod stream-read-gesture ((stream standard-extended-input-stream)
                                 &key &allow-other-keys)
-  (loop
-    (multiple-value-bind (gesture unavailable-reason)
-        (call-next-method)
-      (if (null gesture)
-          (return-from stream-read-gesture
-            (values nil unavailable-reason))
-          (flet ((abort-gesture-p (gesture)
-                   (loop for gesture-name in *abort-gestures*
-                           thereis (event-matches-gesture-name-p gesture gesture-name)))
-                 (accelerator-gesture-p (gesture)
-                   (loop for gesture-name in *accelerator-gestures*
-                           thereis (event-matches-gesture-name-p gesture gesture-name))))
-            (cond
-              ((abort-gesture-p gesture)
-               (signal 'abort-gesture :event gesture))
-              ((accelerator-gesture-p gesture)
-               (signal 'accelerator-gesture :event gesture
-                                            :numeric-argument (numeric-argument stream)))
-              (t
-               (return-from stream-read-gesture gesture))))))))
+  (multiple-value-bind (gesture unavailable-reason)
+      (call-next-method)
+    (if (null gesture)
+        (return-from stream-read-gesture
+          (values nil unavailable-reason))
+        (flet ((abort-gesture-p (gesture)
+                 (loop for gesture-name in *abort-gestures*
+                         thereis (event-matches-gesture-name-p gesture gesture-name)))
+               (accelerator-gesture-p (gesture)
+                 (loop for gesture-name in *accelerator-gestures*
+                         thereis (event-matches-gesture-name-p gesture gesture-name))))
+          (cond
+            ((abort-gesture-p gesture)
+             (signal 'abort-gesture :event gesture))
+            ((accelerator-gesture-p gesture)
+             (signal 'accelerator-gesture :event gesture
+                                          :numeric-argument (numeric-argument stream))))
+          (return-from stream-read-gesture gesture)))))
 
 (defmethod stream-pointer-position ((stream standard-extended-input-stream)
                                     &key (pointer (port-pointer (port stream))))
@@ -381,12 +381,16 @@ keys read."))
 
 (defmethod stream-read-char ((stream standard-extended-input-stream))
   (with-encapsulating-stream (estream stream)
-    (loop for gesture = (stream-read-gesture estream
-                                             :input-wait-test nil
-                                             :input-wait-handler nil
-                                             :pointer-button-press-handler nil)
-          until (characterp gesture)
-          finally (return gesture))))
+    (loop (multiple-value-bind (gesture reason)
+              (stream-read-gesture estream
+                                   :input-wait-test nil
+                                   :input-wait-handler nil
+                                   :pointer-button-press-handler nil)
+            (cond
+              ((characterp gesture)
+               (return-from stream-read-char gesture))
+              ((eql reason :eof)
+               (return-from stream-read-char :eof)))))))
 
 (defmethod stream-read-char-no-hang ((stream standard-extended-input-stream))
   (with-encapsulating-stream (estream stream)
@@ -434,12 +438,11 @@ keys read."))
                   (vector-push-extend char result)))))
 
 
-;;; stream-read-gesture on string strings. Needed for accept-from-string.
+;;; STREAM-READ-GESTURE on string-streams. Needed for ACCEPT-FROM-STRING.
 
-(defmethod stream-read-gesture ((stream string-stream)
-                                &key peek-p &allow-other-keys)
+(defmethod stream-read-gesture ((stream string-stream) &key peek-p &allow-other-keys)
   (if-let ((char (if peek-p
-                     (peek-char nil stream nil nil)
+                     (peek-char t stream nil nil)
                      (read-char stream nil nil))))
     char
     (values nil :eof)))
@@ -447,3 +450,17 @@ keys read."))
 (defmethod stream-unread-gesture ((stream string-stream) gesture)
   (unread-char gesture stream))
 
+;;; STREAM-READ-GESTURE on arbitrary streams. Defined for convenience.
+
+(defmethod stream-read-gesture ((stream stream) &key peek-p &allow-other-keys)
+  (assert (eql (stream-element-type stream) 'character))
+  (if-let ((char (if peek-p
+                     ;; SLIME/SBCL INPUT streams block on PEEK-CHAR.
+                     (and (listen stream)
+                          (peek-char t stream nil nil))
+                     (read-char stream nil nil))))
+    char
+    (values nil :eof)))
+
+(defmethod stream-unread-gesture ((stream stream) gesture)
+  (unread-char gesture stream))

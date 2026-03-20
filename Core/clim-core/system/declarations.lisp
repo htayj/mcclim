@@ -91,6 +91,14 @@ encapsulated by the input editing stream `stream'."))
 (define-accessor stream-insertion-pointer (value stream))
 (define-accessor stream-scan-pointer (value stream))
 
+;; McCLIM extensions
+(define-accessor stream-zero-pointer (value stream)
+  (:documentation "Marks the beginning of the edited text chunk."))
+(define-accessor stream-fill-pointer (value stream)
+  (:documentation "Marks the end of the edited text chunk."))
+(define-accessor stream-activator (gesture stream)
+  (:documentation "Returns a gesture that activated the stream."))
+
 (defgeneric stream-rescanning-p (stream)
   (:documentation "Returns the state of the input editing stream
 `stream's \"rescan in progress\" flag, which is true if stream is
@@ -172,6 +180,8 @@ standardised form."))
 ;;; 26 Dialog Facilities
 (defgeneric display-exit-boxes (frame stream view))
 (defgeneric accept-values-resynchronize (stream))
+(defgeneric invoke-accept-values-command-button
+  (stream continuation view prompt &key &allow-other-keys))
 
 
 ;;; 27.2 Command Tables
@@ -423,7 +433,8 @@ caller ensures that each node has sufficient size to accomodate dimensions."))
   (:argument-precedence-order client gadget-id gadget value))
 (defgeneric gadget-activate-callback (gadget))
 (defgeneric activate-callback (gadget client gadget-id)
-  (:argument-precedence-order client gadget-id gadget))
+  (:argument-precedence-order client gadget-id gadget)
+  (:method (gadget client gadget-id)))
 (defgeneric gadget-orientation (gadget))
 (define-accessor gadget-label (value gadget))
 (define-accessor gadget-label-align-x (value gadget))

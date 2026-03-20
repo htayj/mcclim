@@ -334,13 +334,18 @@
                      all-panes)
     (setf current-panes (mapcar #'car (sort current-panes #'< :key #'cdr)))
     ;; Populate current-pane list and special pane slots.
-    (let ((interactor            (find-pane-of-type current-panes 'interactor-pane))
-          (application           (find-pane-of-type current-panes 'application-pane))
-          (pointer-documentation (find-pane-of-type all-panes 'pointer-documentation-pane)))
+    (let* ((interactor (find-pane-of-type current-panes 'interactor-pane))
+           (application (find-pane-of-type current-panes 'application-pane))
+           (output-pane (or application interactor))
+           (input-pane (or interactor
+                           application
+                           (find-pane-of-type all-panes 'accept-values-pane)
+                           (find-pane-of-type all-panes 'clim-stream-pane)))
+           (pdoc-pane (find-pane-of-type all-panes 'pointer-documentation-pane)))
       (setf (frame-current-panes frame) current-panes
-            (frame-standard-output frame) (or application interactor)
-            (frame-standard-input frame) (or interactor (frame-standard-output frame))
-            (frame-pointer-documentation-output frame) pointer-documentation))))
+            (frame-standard-output frame) output-pane
+            (frame-standard-input frame) input-pane
+            (frame-pointer-documentation-output frame) pdoc-pane))))
 
 (defmethod layout-frame ((frame application-frame) &optional width height)
   (when (alexandria:xor width height)
@@ -410,7 +415,8 @@
       (with-output-recording-options (pane :record t :draw nil)
         (changing-space-requirements ()
           (when clearp
-            (stream-clear-output-history pane))
+            (stream-clear-output-history pane)
+            (reset-stream-cursor pane (stream-text-cursor pane)))
           (funcall cont)))
       (seos-finish-output pane)
       (if-let ((scroller (pane-scroller pane)))
@@ -425,8 +431,9 @@
     (restart-case
         (multiple-value-bind (redisplayp clearp)
             (pane-needs-redisplay pane-object)
-          (when (or force-p clearp)
-            (unhighlight-highlighted-presentation pane))
+          (if (or force-p clearp)
+              (unhighlight-highlighted-presentation pane)
+              (highlight-applicable-presentation frame pane *input-context*))
           (when (or force-p redisplayp)
             (do-redisplay-pane pane-object #'call-next-method clearp)
             (unless (or (eq redisplayp :command-loop) (eq redisplayp :no-clear))
@@ -449,18 +456,22 @@
 (defmethod run-frame-top-level :around ((frame application-frame) &key port)
   (let ((*application-frame* frame)
         (*input-context* nil)
-        (*input-wait-test* nil)
-        (*input-wait-handler* nil)
-        (*pointer-button-press-handler* nil)
+        (*input-wait-test* #'input-context-wait-test)
+        (*input-wait-handler* #'input-context-wait-handler)
+        (*pointer-button-press-handler* #'input-context-button-press-handler)
         (original-state (frame-state frame)))
     (declare (special *input-context* *input-wait-test* *input-wait-handler*
                       *pointer-button-press-handler*))
     (when (eq (frame-state frame) :disowned) ; Adopt frame into frame manager
-      (adopt-frame (or (frame-manager frame) (find-frame-manager :port port))
+      (adopt-frame (or (frame-manager frame)
+                       (find-frame-manager :port port))
                    frame))
     (unless (or (eq (frame-state frame) :enabled)
                 (eq (frame-state frame) :shrunk))
       (enable-frame frame))
+    (unless (or (eq original-state :disowned)
+                (eq original-state :disabled))
+      (return-from run-frame-top-level))
     (unwind-protect
          (loop named run-frame-loop
                for query-io = (frame-query-io frame)
@@ -491,6 +502,61 @@
            (disable-frame frame)))))
 
 (defparameter +default-prompt-style+ (make-text-style nil :bold nil))
+
+(defgeneric default-frame-top-level/process-command (frame stream &key prompt)
+  (:method :around ((frame application-frame) stream  &key prompt)
+    (declare (ignore prompt))
+    (restart-case (call-next-method)
+      (abort ()
+        :report "Return to application command loop."
+        ;; FRAME-QUERY-IO could have changed while executing the command.
+        (let ((stream (frame-query-io frame)))
+          (if (typep stream 'interactor-pane)
+              (format stream "~&Command aborted.~&")
+              (beep stream)))
+        nil)))
+  (:method ((frame application-frame) stream &key prompt)
+    (declare (ignore prompt))
+    (when-let ((command (read-frame-command frame :stream stream)))
+      (execute-frame-command frame command)
+      t))
+  (:method ((frame application-frame) (stream interactor-pane) &key prompt)
+    (let ((cursor (stream-text-cursor stream)))
+      (flet ((update-prompt-p ()
+               (if-let ((record (interactor-last-prompt-record stream)))
+                 (multiple-value-bind (x y)
+                     (output-record-end-cursor-position record)
+                   (multiple-value-bind (cx cy)
+                       (cursor-position cursor)
+                     (not (and (= x cx) (= y cy)))))
+                 t))
+             (prompt-for-command ()
+               (with-text-style (stream +default-prompt-style+)
+                 (if (stringp prompt)
+                     (write-string prompt stream)
+                     (funcall prompt stream frame)))
+               (finish-output stream)))
+        (when (and prompt (update-prompt-p))
+          (fresh-line stream)
+          (setf (interactor-last-prompt-record stream)
+                (updating-output (stream)
+                  (prompt-for-command))))
+        ;; These cursor sheningans are to ensure that the cursor position does
+        ;; not change when command is not printed (:echo nil) and when the
+        ;; command does not output to the stream itself. The cursor position
+        ;; is later checked by update-prompt-p to decide whether we need to
+        ;; print a new line and the prompt again or not. -- jd 2026-01-19
+        (when-let ((command (read-frame-command frame :stream stream)))
+          (multiple-value-bind (prev-cx prev-cy) (cursor-position cursor)
+            (fresh-line stream)
+            (multiple-value-bind (next-cx next-cy) (cursor-position cursor)
+              (execute-frame-command frame command)
+              (fresh-line stream)
+              (finish-output stream)
+              (multiple-value-bind (last-cx last-cy) (cursor-position cursor)
+                (when (and (= next-cx last-cx) (= next-cy last-cy))
+                  (setf (cursor-position cursor) (values prev-cx prev-cy))))))
+          t)))))
 
 (defmethod default-frame-top-level
     ((frame application-frame)
@@ -527,36 +593,11 @@
                    (if interactorp
                        #'command-line-read-remaining-arguments-for-partial-command
                        #'menu-read-remaining-arguments-for-partial-command))))
-        (restart-case
-            (flet ((execute-command ()
-                     (when-let ((command (read-frame-command frame :stream frame-query-io)))
-                       (setq needs-redisplay t)
-                       (execute-frame-command frame command))))
-              (when needs-redisplay
-                (redisplay-frame-panes frame)
-                (setq needs-redisplay nil))
-              (when interactorp
-                (setf (cursor-visibility (stream-text-cursor frame-query-io)) nil)
-                (when prompt
-                  (with-text-style (frame-query-io +default-prompt-style+)
-                    (if (stringp prompt)
-                        (write-string prompt frame-query-io)
-                        (funcall prompt frame-query-io frame))
-                    (force-output frame-query-io))))
-              (unwind-protect (execute-command)
-                ;; The command may have set the frame's query I/O, in which case
-                ;; the values of FRAME-QUERY-IO and INTERACTORP would be
-                ;; outdated; the other stream variables could be outdated as
-                ;; well, but they are not used after executing the command.
-                (setf frame-query-io (frame-query-io frame)
-                      interactorp (typep frame-query-io 'interactor-pane)))
-              (when interactorp
-                (fresh-line frame-query-io)))
-          (abort ()
-            :report "Return to application command loop."
-            (if interactorp
-                (format frame-query-io "~&Command aborted.~&")
-                (beep))))))))
+        (when needs-redisplay
+          (redisplay-frame-panes frame))
+        (setq needs-redisplay
+              (default-frame-top-level/process-command
+               frame frame-query-io :prompt prompt))))))
 
 (defmethod read-frame-command :around
     ((frame application-frame) &key (stream *standard-input*))
@@ -705,7 +746,7 @@
 
 (defun make-application-frame (frame-name
                                &rest options
-                               &key (frame-manager nil frame-manager-p)
+                               &key frame-manager
                                     enable
                                     (state nil state-supplied-p)
                                     save-under (frame-class frame-name)
@@ -713,10 +754,8 @@
   (declare (ignore save-under))
   (with-keywords-removed (options (:frame-manager :enable :state
                                    :save-under :frame-class))
-    (let ((frame (apply #'make-instance frame-class
-                        :name frame-name
-                        options)))
-      (when frame-manager-p
+    (let ((frame (apply #'make-instance frame-class :name frame-name options)))
+      (when frame-manager
         (adopt-frame frame-manager frame)
         (cond ((or enable (eq state :enabled))
                (enable-frame frame))
@@ -915,4 +954,4 @@ frames and will not have focus.
 
 (defmethod frame-drag-and-drop-highlighting
     ((frame standard-application-frame) to-presentation stream state)
-  (highlight-presentation-1 to-presentation stream state))
+  (highlight-output-record to-presentation stream state))

@@ -2,7 +2,7 @@
 ;;;   License: LGPL-2.1+ (See file 'Copyright' for details).
 ;;; ---------------------------------------------------------------------------
 ;;;
-;;;  (c) copyright 2024 Daniel Kochmański <daniel@turtleware.eu>
+;;;  (c) copyright 2024-2026 Daniel Kochmański <daniel@turtleware.eu>
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
@@ -10,40 +10,87 @@
 ;;; Metaclass with dynamic and thread-local slots
 ;;; Adapted from: https://turtleware.eu/tag/mop.html
 ;;; For development notes see: /Documentation/Notes/dynamic-vars.org
-
-(in-package "CLIM-INTERNALS")
+;;;
+;;; ---------------------------------------------------------------------------
+;;;
+;;; [2026-02-16 Daniel Kochmański]
+;;;
+;;; I've removed variations of dynamic variables and thread-local variables to
+;;; have uniform behavior as well as removed function trampolines for binds to
+;;; avoid consuming up stack (it became unreadable).
+;;;
+;;; Moreover the abstraction is defined in a separate package, because we really
+;;; want to use "CLOSER-COMMON-LISP" here, so that it works on broken MOPs like
+;;; LW (McCLIM is not ready to use "CLOSER-COMMON-LISP" due to some issues with
+;;; gf keyword args). Additional kludge is added for LispWorks to make it work.
+;;;
 
 (eval-when (:compile-toplevel :execute :load-toplevel)
-  (when (member :sbcl *features*)
-    (unless (member :fake-progv-kludge *features*)
-      (format t "~&;; Using FAKE-PROGV-KLUDGE for SBCL.~%")
-      (push :fake-progv-kludge *features*))))
+  (when (member :lispworks *features*)
+    (unless (member :std-access-kludge *features*)
+      (format t "~&;; Using STD-ACCESS-KLUDGE LispWorks.~%")
+      (push :std-access-kludge *features*))))
 
-
-(defclass dynamic-variable () ())
+#+ (or)                                 ;for standalone tests
+(progn
+ (eval-when (:compile-toplevel :execute :load-toplevel)
+   (ql:quickload "closer-mop")
+   (ql:quickload "trivial-garbage")
+   (ql:quickload "bordeaux-threads"))
+
+ (cl:defpackage "CLIM-SYS"
+   (:use "CL")
+   (:export "MAKE-LOCK" "WITH-LOCK-HELD" "CURRENT-PROCESS"))
+ (cl:in-package "CLIM-SYS")
+
+ (defun make-lock ()
+   (bt:make-lock))
+
+ (defun current-process ()
+   (bt:current-thread))
+
+ (defmacro with-lock-held ((var) &body body)
+   `(bt:with-lock-held (,var) ,@body)))
+
+(defpackage "CLIM-SYS/DYNAMIC-VARS"
+  (:use "CLOSER-COMMON-LISP" "CLIM-SYS")
+  (:local-nicknames ("MOP" "C2MOP")))
+(in-package "CLIM-SYS/DYNAMIC-VARS")
 
 (defgeneric dynamic-variable-bindings (dvar))
 (defgeneric dynamic-variable-value (dvar))
 (defgeneric (setf dynamic-variable-value) (value dvar))
 (defgeneric dynamic-variable-bound-p (dvar))
 (defgeneric dynamic-variable-makunbound (dvar))
-(defgeneric call-with-dynamic-variable (cont dvar &optional value))
-
-(defparameter *default-dynamic-variable-class*
-  #-fake-progv-kludge 'standard-dynamic-variable
-  #+fake-progv-kludge 'surrogate-dynamic-variable)
 
 (defgeneric make-dynamic-variable-using-key (key &rest initargs)
   (:method (class &rest initargs)
     (apply #'make-instance class initargs))
   (:method ((class (eql t)) &rest initargs)
-    (apply #'make-instance *default-dynamic-variable-class* initargs))
+    (apply #'make-instance 'dynamic-variable initargs))
+  (:method ((class (eql :tls)) &rest initargs)
+    (apply #'make-dynamic-variable-using-key 'thread-local-variable initargs))
   (:method ((class null) &rest initargs)
     (declare (ignore class initargs))
     (error "Making a dynamic variable that is not, huh?")))
 
 (defun make-dynamic-variable (&rest initargs)
   (apply #'make-dynamic-variable-using-key t initargs))
+
+(defun make-thread-local-variable (&rest initargs)
+  (apply #'make-dynamic-variable-using-key
+         'thread-local-variable initargs))
+
+(defmacro create-tls-variable (&optional (form nil fp) &rest initargs)
+  `(make-thread-local-variable 
+    ,@(when fp `(:initfun (lambda () ,form)))
+    ,@initargs))
+
+(defmacro define-tls-variable (name &rest initform-and-initargs)
+  `(defvar ,name (create-tls-variable ,@initform-and-initargs)))
+
+(defmacro define-tls-parameter (name &rest initform-and-initargs)
+  `(defparameter ,name (create-tls-variable ,@initform-and-initargs)))
 
 
 (defmacro dlet (bindings &body body)
@@ -55,7 +102,7 @@
   (loop for (var val) in bindings
         collect var into vars
         collect val into vals
-        finally (return `(dynamic-variable-progv (list ,@vars) (list ,@vals)
+        finally (return `(dynamic-variable-progv (,@vars) (,@vals)
                            ,@body))))
 
 (defmacro dset (&rest pairs)
@@ -66,22 +113,27 @@
 (defmacro dref (variable)
   `(dynamic-variable-value ,variable))
 
-(defun call-with-dynamic-variable-progv (cont vars vals)
-  (flet ((thunk ()
-           (if vals
-               (call-with-dynamic-variable cont (car vars) (car vals))
-               (call-with-dynamic-variable cont (car vars)))))
-    (if vars
-        (call-with-dynamic-variable-progv #'thunk (cdr vars) (cdr vals))
-        (funcall cont))))
-
 (defmacro dynamic-variable-progv (vars vals &body body)
   (let ((cont (gensym)))
-    `(flet ((,cont () ,@body))
-       (call-with-dynamic-variable-progv (function ,cont) ,vars ,vals))))
+    (multiple-value-bind (let-bindings var-bindings cleanup)
+     (loop for dvar in vars
+           for dsym = (gensym)
+           for dval = (if vals (pop vals) '+fake-unbound+)
+           collect `(,dsym ,dvar)
+             into vsyms
+           collect `(push ,dval (dynamic-variable-bindings ,dsym))
+             into binds
+           collect `(pop (dynamic-variable-bindings ,dsym))
+             into frees
+           finally
+              (return (values vsyms binds frees)))
+      `(flet ((,cont () ,@body))
+         (let ,let-bindings
+           ,@var-bindings
+           (unwind-protect (progn ,@body)
+             ,@cleanup))))))
 
 
-
 (defclass tls-table ()
   ((table :initform (trivial-garbage:make-weak-hash-table
                      :test #'eq :weakness :key))
@@ -97,32 +149,11 @@
        (clim-sys:with-lock-held ((slot-value ,obj 'lock)) ,@body))))
 
 
-(defclass standard-dynamic-variable (dynamic-variable)
-  ((symbol :initform (gensym) :accessor dynamic-variable-bindings)))
-
-(defmethod dynamic-variable-value ((dvar standard-dynamic-variable))
-  (symbol-value (dynamic-variable-bindings dvar)))
-
-(defmethod (setf dynamic-variable-value) (value (dvar standard-dynamic-variable))
-  (setf (symbol-value (dynamic-variable-bindings dvar)) value))
-
-(defmethod dynamic-variable-bound-p ((dvar standard-dynamic-variable))
-  (boundp (dynamic-variable-bindings dvar)))
-
-(defmethod dynamic-variable-makunbound ((dvar standard-dynamic-variable))
-  (makunbound (dynamic-variable-bindings dvar)))
-
-(defmethod call-with-dynamic-variable (cont (dvar standard-dynamic-variable)
-                                       &optional (val nil val-p))
-  (progv (list (dynamic-variable-bindings dvar)) (if val-p (list val) ())
-    (funcall cont)))
-
-
 
 (defvar +fake-unbound+ 'unbound)
 (defvar +cell-unbound+ '(no-binding))
 
-(defclass surrogate-dynamic-variable (dynamic-variable)
+(defclass dynamic-variable ()
   ((tls-table
     :initform (make-tls-table)
     :reader dynamic-variable-tls-table)
@@ -130,12 +161,12 @@
     :initform +fake-unbound+
     :accessor dynamic-variable-top-value)))
 
-(defmethod dynamic-variable-bindings ((dvar surrogate-dynamic-variable))
+(defmethod dynamic-variable-bindings ((dvar dynamic-variable))
   (let ((process (clim-sys:current-process)))
     (with-tls-table (tls-table (dynamic-variable-tls-table dvar))
       (gethash process tls-table +cell-unbound+))))
 
-(defmethod (setf dynamic-variable-bindings) (value (dvar surrogate-dynamic-variable))
+(defmethod (setf dynamic-variable-bindings) (value (dvar dynamic-variable))
   (let ((process (clim-sys:current-process)))
     (with-tls-table (tls-table (dynamic-variable-tls-table dvar))
       (setf (gethash process tls-table) value))))
@@ -146,67 +177,27 @@
         (dynamic-variable-top-value dvar)
         (car tls-binds))))
 
-(defmethod dynamic-variable-value ((dvar surrogate-dynamic-variable))
+(defmethod dynamic-variable-value ((dvar dynamic-variable))
   (let ((tls-value (%dynamic-variable-value dvar)))
     (when (eq tls-value +fake-unbound+)
       (error 'unbound-variable :name "(unnamed)"))
     tls-value))
 
-(defmethod (setf dynamic-variable-value) (value (dvar surrogate-dynamic-variable))
+(defmethod (setf dynamic-variable-value) (value (dvar dynamic-variable))
   (let ((tls-binds (dynamic-variable-bindings dvar)))
     (if (eq tls-binds +cell-unbound+)
         (setf (dynamic-variable-top-value dvar) value)
         (setf (car tls-binds) value))))
 
-(defmethod dynamic-variable-bound-p ((dvar surrogate-dynamic-variable))
+(defmethod dynamic-variable-bound-p ((dvar dynamic-variable))
   (not (eq +fake-unbound+ (%dynamic-variable-value dvar))))
 
-(defmethod dynamic-variable-makunbound ((dvar surrogate-dynamic-variable))
+(defmethod dynamic-variable-makunbound ((dvar dynamic-variable))
   (setf (dynamic-variable-value dvar) +fake-unbound+))
 
-
-;;; Apparently CCL likes to drop^Helide some writes and that corrupts bindings
-;;; table. Let's ensure that the value is volatile.
-#+ccl (defvar *ccl-ensure-volatile* nil)
-(defmethod call-with-dynamic-variable (cont (dvar surrogate-dynamic-variable)
-                                       &optional (val +fake-unbound+))
-  (push val (dynamic-variable-bindings dvar))
-  (let (#+ccl (*ccl-ensure-volatile* (dynamic-variable-bindings dvar)))
-    (unwind-protect (funcall cont)
-      (pop (dynamic-variable-bindings dvar)))))
-
 
-(defclass thread-local-variable (dynamic-variable) ())
-
-(defmethod initialize-instance :after
-    ((self thread-local-variable) &key initfun initval)
-  (declare (ignore initfun initval)))
-
-(defparameter *default-thread-local-variable-class*
-  #-fake-progv-kludge 'standard-thread-local-variable
-  #+fake-progv-kludge 'surrogate-thread-local-variable)
-
-(defun make-thread-local-variable (&rest initargs)
-  (apply #'make-dynamic-variable-using-key
-         *default-thread-local-variable-class* initargs))
-
-(defmacro create-tls-variable (&optional (form nil fp) &rest initargs)
-  `(make-thread-local-variable 
-    ,@(when fp `(:initfun (lambda () ,form)))
-    ,@initargs))
-
-(defmacro define-tls-variable (name &rest initform-and-initargs)
-  `(defvar ,name (create-tls-variable ,@initform-and-initargs)))
-
-(defmacro define-tls-parameter (name &rest initform-and-initargs)
-  `(defparameter ,name (create-tls-variable ,@initform-and-initargs)))
-
-
-(defclass thread-local-variable-mixin (dynamic-variable)
-  ((tls-table
-    :initform (make-tls-table)
-    :reader dynamic-variable-tls-table)
-   (tls-initfun
+(defclass thread-local-variable (dynamic-variable)
+  ((tls-initfun
     :initarg :initfun
     :initform nil
     :accessor thread-local-variable-initfun)
@@ -215,34 +206,7 @@
     :initform +fake-unbound+
     :accessor thread-local-variable-initval)))
 
-(defclass standard-thread-local-variable (thread-local-variable-mixin
-                                         thread-local-variable
-                                         standard-dynamic-variable)
-  ())
-
-(defmethod dynamic-variable-bindings ((tvar standard-thread-local-variable))
-  (flet ((make-new-tls-bindings ()
-           (let ((symbol (gensym))
-                 (initval (thread-local-variable-initval tvar))
-                 (initfun (thread-local-variable-initfun tvar)))
-             (cond
-               ((not (eq +fake-unbound+ initval))
-                (setf (symbol-value symbol) initval))
-               ((not (null initfun))
-                (setf (symbol-value symbol) (funcall initfun))))
-             symbol)))
-    (let ((key (clim-sys:current-process)))
-      (with-tls-table (tls-table (dynamic-variable-tls-table tvar))
-        (or (gethash key tls-table)
-            (setf (gethash key tls-table)
-                  (make-new-tls-bindings)))))))
-
-(defclass surrogate-thread-local-variable (thread-local-variable-mixin
-                                          thread-local-variable
-                                          surrogate-dynamic-variable)
-  ())
-
-(defmethod dynamic-variable-bindings ((tvar surrogate-thread-local-variable))
+(defmethod dynamic-variable-bindings ((tvar thread-local-variable))
   (flet ((make-new-tls-bindings ()
            (let ((initval (thread-local-variable-initval tvar))
                  (initfun (thread-local-variable-initfun tvar)))
@@ -260,31 +224,6 @@
                   (make-new-tls-bindings)))))))
 
 
-
-;;; Examples how to add shorthand type names for the dynamic slots:
-
-(defmethod make-dynamic-variable-using-key ((key (eql :tls)) &rest initargs)
-  (apply #'make-dynamic-variable-using-key
-         *default-thread-local-variable-class* initargs))
-
-(defmethod make-dynamic-variable-using-key ((key (eql :normal-tls)) &rest initargs)
-  (apply #'make-dynamic-variable-using-key
-         'standard-thread-local-variable initargs))
-
-(defmethod make-dynamic-variable-using-key ((key (eql :kludge-tls)) &rest initargs)
-  (apply #'make-dynamic-variable-using-key
-         'surrogate-thread-local-variable initargs))
-
-;;; For *DEFAULT-DYNAMIC-VARIABLE* specify :DYNAMIC T.
-
-(defmethod make-dynamic-variable-using-key ((key (eql :normal-dyn)) &rest initargs)
-  (apply #'make-dynamic-variable-using-key
-         'standard-dynamic-variable initargs))
-
-(defmethod make-dynamic-variable-using-key ((key (eql :kludge-dyn)) &rest initargs)
-  (apply #'make-dynamic-variable-using-key
-         'surrogate-dynamic-variable initargs))
-
 ;;; Slot definitions
 ;;; There is a considerable boilerplate involving customizing slots.
 ;;;
@@ -352,6 +291,7 @@
    (slotd dynamic-effective-slot))
   (dynamic-variable-makunbound (slot-dvar object slotd)))
 
+
 ;;; This is a metaclass that allows defining dynamic slots that are bound with
 ;;; the operator SLOT-DLET, and, depending on the type, may have thread-local
 ;;; top value.
@@ -360,22 +300,74 @@
 ;;; definitions for slots with an initarg :dynamic.
 (defclass class-with-dynamic-slots (standard-class) ())
 
+;;; This is the superclass of all instances of CLASS-WITH-DYNAMIC-SLOTS.
+(defclass object-with-dynamic-slots ()
+  (#+std-access-kludge
+   (locs :reader locations)))
+
+(defmacro define-class-with-dynamic-slots (name supers slots &rest options)
+  (unless supers
+    (setf supers '(object-with-dynamic-slots)))
+  `(defclass ,name ,supers ,slots
+     (:metaclass class-with-dynamic-slots)
+     ,@options))
+
+(defmacro instance-access (object location)
+  #-std-access-kludge
+  `(mop:standard-instance-access ,object ,location)
+  #+std-access-kludge
+  `(aref (locations ,object) ,location))
+
+(defun allocate-dynamic-slot (object location value)
+  #-std-access-kludge
+  (setf (mop:standard-instance-access object location) value)
+  #+std-access-kludge
+  (let ((array (locations object)))
+    (unless (< location (length array))
+      (adjust-array array (1+ location)))
+    (setf (aref array location) value)))
+
+(defun initialize-dynamic-slot (object location value)
+  #-std-access-kludge
+  (setf (mop:standard-instance-access object location) value)
+  #+std-access-kludge
+  (let ((array (locations object)))
+    (unless (< location (length array))
+      (adjust-array array (1+ location)))
+    (setf (aref array location) value)))
+
 ;;; Class with dynamic slots may be subclasses of the standard class.
 (defmethod mop:validate-superclass ((class class-with-dynamic-slots)
                                     (super standard-class))
   t)
 
-;;; When allocating the instance we initialize all slots to a fresh symbol that
-;;; represents the dynamic variable.
+;;; When allocating the instance we initialize all dynamic slots to a fresh
+;;; symbol that represents the dynamic variable.
 (defmethod allocate-instance ((class class-with-dynamic-slots) &rest initargs)
   (let ((object (call-next-method)))
+    #+std-access-kludge
+    (let ((locs (find 'locs (mop:class-slots class)
+                      :key #'mop:slot-definition-name)))
+      (setf (slot-value object locs) (make-array 0 :adjustable t)))
     (loop for slotd in (mop:class-slots class)
           when (typep slotd 'dynamic-effective-slot) do
-            (setf (mop:standard-instance-access
-                   object
-                   (mop:slot-definition-location slotd))
-                  (apply #'make-dynamic-variable-using-key slotd initargs)))
+            (initialize-dynamic-slot
+             object (mop:slot-definition-location slotd)
+             (apply #'make-dynamic-variable-using-key slotd initargs)))
     object))
+
+;;; When the implementation bypasses SLOT-*-USING-CLASS, we need to pick up
+;;; initialized values from the write location.
+#+std-access-kludge
+(defmethod initialize-instance :after ((object object-with-dynamic-slots)
+                                       &rest initargs)
+  (loop with class = (class-of object)
+        for slotd in (mop:class-slots class)
+        when (typep slotd 'dynamic-effective-slot) do
+          (let* ((location (mop:slot-definition-location slotd))
+                 (umm-val (mop:standard-instance-access object location)))
+            (unless (eql umm-val clos::*slot-unbound*)
+              (dset (instance-access object location) umm-val)))))
 
 ;;; To improve potential composability of CLASS-WITH-DYNAMIC-SLOTS with other
 ;;; metaclasses we treat specially only slots that has :DYNAMIC in initargs,
@@ -412,7 +404,7 @@
 ;;; variable itself.
 (defun slot-dvar (object slotd)
   (check-type slotd dynamic-effective-slot)
-  (mop:standard-instance-access
+  (instance-access
    object (mop:slot-definition-location slotd)))
 
 (defun slot-dvar* (object slot-name)

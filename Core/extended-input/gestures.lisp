@@ -188,6 +188,8 @@
   (check-gesture-name gesture-name)
   (labels ((gestures-for-pointer-documentation-1 (gesture)
              (typecase gesture
+               (null
+                '())
                (symbol
                 (gestures-for-pointer-documentation-1 (find-gesture gesture)))
                ((cons pointer-button-gesture-type)
@@ -244,15 +246,28 @@
            (make-indirect-gesture designator)
            (make-keyboard-gesture designator))))))
 
-(defgeneric character-gesture-name (name)
+;;; DWIM method that find the first character that could be inserted into the
+;;; input editing buffer.
+(defgeneric character-from-gesture-spec (gesture)
   (:method ((name character))
     name)
   (:method ((name symbol))
-    (when-let ((entry (first (find-gesture name))))
+    (dolist (entry (find-gesture name))
       (destructuring-bind (type device-name modifier-state) entry
         (when (and (typep type 'keyboard-gesture-type)
-                   (eql modifier-state 0))
-          device-name)))))
+                   (eql modifier-state 0)
+                   (characterp device-name))
+          (return-from character-from-gesture-spec device-name)))))
+  (:method ((gestures list))
+    (dolist (entry gestures)
+      (if (typep entry 'physical-gesture)
+          (destructuring-bind (type device-name modifier-state) entry
+            (when (and (typep type 'keyboard-gesture-type)
+                       (eql modifier-state 0)
+                       (characterp device-name))
+              (return-from character-from-gesture-spec device-name))))
+      (when-let ((result (character-from-gesture-spec entry)))
+        (return-from character-from-gesture-spec result)))))
 
 ;;; GESTURE is T or a list of normalized physical gestures.
 (defun event-data-matches-gesture-p
@@ -330,11 +345,14 @@
                    (eql modifier-state mods)))))
     (some #'match-1 (find-gesture gesture-name))))
 
-;;; Wrapper around event-matches-gesture-name-p to match against characters too.
+;;; Wrapper around event-matches-gesture-name-p to match against characters and
+;;; gesture names (i.e when we want to signal a gesture but don't now its spec).
 (defgeneric gesture-matches-spec-p (gesture spec)
   (:documentation "Match a gesture against a gesture name or character.")
   (:method (gesture (spec symbol))
     (event-matches-gesture-name-p gesture spec))
+  (:method ((gesture symbol) (spec symbol))
+    (eql gesture spec))
   (:method ((gesture character) (spec character))
     (char-equal gesture spec))
   (:method (gesture spec)

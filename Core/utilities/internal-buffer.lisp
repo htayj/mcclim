@@ -13,8 +13,8 @@
 (in-package #:clim-internals)
 
 (defclass internal-buffer (cluffer-standard-buffer:buffer)
-  ((timestamp
-    :accessor internal-buffer-timestamp
+  ((string-timestamp
+    :accessor internal-buffer-string-timestamp
     :initform -1)
    (string
     :reader %internal-buffer-string
@@ -40,8 +40,8 @@
 (defun internal-buffer-string (buffer)
   (let ((string (%internal-buffer-string buffer))
         (time (cluffer-standard-buffer::current-time buffer)))
-    (unless (= (internal-buffer-timestamp buffer) time)
-      (setf (internal-buffer-timestamp buffer) time)
+    (unless (= (internal-buffer-string-timestamp buffer) time)
+      (setf (internal-buffer-string-timestamp buffer) time)
       (setf (fill-pointer string) 0)
       (with-output-to-string (stream string)
         (flet ((add-line (line)
@@ -133,6 +133,18 @@
    (rcursor :initarg :rcursor :reader rcursor)
    (%anchor :initarg :%anchor :accessor %anchor)))
 
+(defmethod print-object ((self buffer-slide) stream)
+  (print-unreadable-object (self stream :type nil :identity nil)
+    (if (mark-attached-p self)
+        (let ((lcursor (lcursor self))
+              (rcursor (rcursor self)))
+          (format stream "SLIDE ~a:~a ~a:~a"
+                  (cluffer:line-number (cluffer:line lcursor))
+                  (cluffer:cursor-position lcursor)
+                  (cluffer:line-number (cluffer:line rcursor))
+                  (cluffer:cursor-position rcursor)))
+        (format stream "SLIDE (inactive)"))))
+
 (defun make-buffer-slide (&optional anchor)
   (let ((c1 (make-buffer-cursor :lsticky))
         (c2 (make-buffer-cursor :rsticky)))
@@ -206,18 +218,26 @@
           (cluffer:attach-cursor cursor line (- new-position position))
           (return-from cursor-linear-position
             (cluffer:cursor-position cursor))
-        do (incf position (1+ (cluffer:item-count line)))
-        finally (error "~s points beyond the buffer!" new-position)))
+        do (incf position (1+ (cluffer:item-count line)))))
 
-;;; "Smooth" operations glide over line boundaries as if we had a linear buffer.
+;;; Peeking before and after cursor
+(defun smooth-item-before-cursor (cursor)
+  (cond ((cluffer:beginning-of-buffer-p cursor)
+         (beep))
+        ((cluffer:beginning-of-line-p cursor)
+         #\newline)
+        (t
+         (cluffer:item-before-cursor cursor))))
 
-(defun smooth-peek-item (cursor)
+(defun smooth-item-after-cursor (cursor)
   (cond ((cluffer:end-of-buffer-p cursor)
-         nil)
+         (beep))
         ((cluffer:end-of-line-p cursor)
          #\newline)
         (t
          (cluffer:item-after-cursor cursor))))
+
+;;; "Smooth" operations glide over line boundaries as if we had a linear buffer.
 
 (defun smooth-forward-item (cursor)
   (cond ((cluffer:end-of-buffer-p cursor)
@@ -244,11 +264,6 @@
          (cluffer:backward-item cursor)
          (cluffer:item-after-cursor cursor))))
 
-(defun smooth-insert-item (cursor item)
-  (if (eql item #\newline)
-      (cluffer:split-line cursor)
-      (cluffer:insert-item cursor item)))
-
 (defun smooth-delete-item (cursor)
   (cond ((cluffer:end-of-buffer-p cursor)
          (beep)
@@ -272,6 +287,11 @@
          (let ((item (cluffer:item-before-cursor cursor)))
            (cluffer:erase-item cursor)
            item))))
+
+(defun smooth-insert-item (cursor item)
+  (if (eql item #\newline)
+      (cluffer:split-line cursor)
+      (cluffer:insert-item cursor item)))
 
 (defun smooth-set-position (cursor destination &optional position)
   (etypecase destination
@@ -432,13 +452,11 @@
 ;;; [-2] - s1 starts before s2 and ends inside s2
 ;;; [-1] - s1 starts before s2 and ends after s2 (contains)
 ;;; [ 0] - s1 and s2 denote the same region
-;;; [+1] - s2 contains s1
-;;; [+2] - s2 weakly precedes s1
-;;; [+3] - s2 strict precedes s1
+;;; [+1] - s1 is contained in s2
+;;; [+2] - s1 starts inside s2 and ends after s2
+;;; [+3] - s1 strict after s2
 ;;;
-;;; If the beginning of one slide is at the same position as the ending of
-;;; another then it is no overlap. This functions seems to be correct but I've
-;;; never actually used it. Oh well - here goes my 2h on Saturday. -- jd
+;;; This function is used by text gadgets (as of 2025-08-18).
 (defun slide-compare (s1 s2 &aux free)
   (flet ((get-position (obj)
            (etypecase obj
@@ -450,23 +468,24 @@
                      (lcursor (lcursor slide))
                      (rcursor (rcursor slide)))
                 (push slide free)
-                (setf (cluffer:cursor-position lcursor) count)
+                (setf (cluffer:cursor-position lcursor) 0
+                      (cluffer:cursor-position rcursor) count)
                 (values lcursor rcursor)))))
          (strict= (q x y z)
            (if (and (cursor= q y) (cursor= x z))
                0
                nil))
          (inside= (q x y z)
-           (cond ((and (<= q y) (<= z x)) -1) ; [q {y z] x}
-                 ((and (<= y q) (<= x z)) +1) ; {y [q x] z}
+           (cond ((and (cursor<= q y) (cursor<= z x)) -1) ; [q {y z} x]
+                 ((and (cursor<= y q) (cursor<= x z)) +1) ; {y [q x] z}
                  (t nil)))
          (strict< (q x y z)
-           (cond ((<= x y) -3)          ; {q x} [y z]
-                 ((<= z q) +3)          ; [y z] {q x}
+           (cond ((cursor<= x y) -3)          ; {q x} [y z]
+                 ((cursor<= z q) +3)          ; [y z] {q x}
                  (nil)))
          (inside< (q x y z)
-           (cond ((and (<= q y) (<= x z)) -2) ; {q [y x} z]
-                 ((and (<= y q) (<= z x)) +2) ; [y {q z] x}
+           (cond ((and (cursor<= q y) (cursor<= x z)) -2) ; {q [y x} z]
+                 ((and (cursor<= y q) (cursor<= z x)) +2) ; [y {q z] x}
                  (nil))))
     (multiple-value-bind   (a b) (get-position s1)
       (multiple-value-bind (c d) (get-position s2)
@@ -524,6 +543,29 @@
 
 ;;; Operations on cluffer's buffer and line instances.
 
+(defun map-over-items (function slice)
+  (flet ((map-line (line)
+           (loop for item across (cluffer:items line) do
+             (funcall function item))
+           (unless (cluffer:last-line-p line)
+             (funcall function #\newline)))
+         (map-slide (line &key start (end nil endp))
+           (orf start 0)
+           (orf end (cluffer:item-count line))
+           (loop with items = (cluffer:items line)
+                 for index from start below end
+                 for item = (aref items index) do
+                   (funcall function item))
+           (unless endp
+             (funcall function #\newline))))
+    (etypecase slice
+      (cluffer:buffer
+       (map-over-lines #'map-line slice))
+      (cluffer:line
+       (map-line slice))
+      (buffer-slide
+       (map-over-slide #'map-slide slice)))))
+
 (defun map-over-lines (function buffer)
   (loop with length = (cluffer:line-count buffer)
         for lineno from 0 below length
@@ -547,11 +589,16 @@
 (defun string-from-items (items &key start end)
   (with-output-to-string (str)
     (loop for index from (or start 0) below (or end (length items))
-          for item = (aref items index)
-          if (characterp item)
-            do (princ item str)
-          else
-            do (format str "@~a" item))))
+          for item = (aref items index) do
+            (typecase item
+              (character
+               (princ item str))
+              (accept-result
+               (princ (accept-result-string item) str))
+              (noise-string
+               nil)
+              (otherwise
+               (format str "#<??? ~s>" item))))))
 
 (defun line-string (line &rest args &key start end)
   (declare (ignore start end))
@@ -567,3 +614,12 @@
                  (terpri stream))))
         (declare (dynamic-extent (function add-line)))
         (map-over-slide #'add-line slide)))))
+
+(defun slide-items (slide)
+  (if (and (mark-attached-p slide)
+           (not (cursor= (lcursor slide) (rcursor slide))))
+      (let ((vector (make-array 0 :fill-pointer t :adjustable t)))
+        (flet ((vec-push (item) (vector-push-extend item vector)))
+          (map-over-items #'vec-push slide))
+        vector)
+      #()))

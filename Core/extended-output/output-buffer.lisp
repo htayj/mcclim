@@ -18,10 +18,10 @@
 (deftype *-direction () `(or h-direction v-direction))
 
 (defvar +default-margins+
-  `(:left   (:absolute 0)
-    :top    (:absolute 0)
-    :right  (:relative 0)
-    :bottom (:relative 0)))
+  `(:left   (:absolute 5)
+    :top    (:absolute 5)
+    :right  (:relative 5)
+    :bottom (:relative 5)))
 
 (defclass standard-page-layout ()
   (;; Margins are used to compute the page region.
@@ -49,6 +49,7 @@
 (defmethod (setf layout-text-margins) (margins (self standard-page-layout))
   (let* ((old (layout-text-margins self))
          (new (normalize-margin-spec margins old)))
+    (setf (layout-last-viewport self) +nowhere+)
     (unless (equal old new)
       (setf (slot-value self 'margins) new)
       (recompute-page-region (layout-sheet self)))))
@@ -85,7 +86,7 @@
                   (stream-page-region stream) cached)
             cached))))))
 
-(defun invoke-with-temporary-page (stream continuation &key margins move-cursor)
+(defun invoke-with-temporary-page (stream continuation &key margins (move-cursor t))
   (flet ((do-it ()
            (letf (((stream-text-margins stream) margins))
              (funcall continuation stream))))
@@ -124,12 +125,12 @@
       (letf (((stream-text-margins sheet) '(:left   (:absolute 0)
                                             :top    (:absolute 0)
                                             :right  (:relative 0)
-                                            :bottom (:relative 0)))
-             ((cursor-position cursor) (values 0 0))
-             ((cursor-offset cursor) (values 0 0))
-             ((cursor-extent cursor) (values 0 0)))
-        (multiple-value-prog1 (funcall cont sheet)
-          (stream-close-text-output-record sheet))))))
+                                            :bottom (:relative 0))))
+        (letf (((cursor-position cursor) (stream-cursor-initial-position sheet))
+               ((cursor-offset cursor) (values 0 0))
+               ((cursor-extent cursor) (values 0 0)))
+          (multiple-value-prog1 (funcall cont sheet)
+            (stream-close-text-output-record sheet)))))))
 
 (defmacro with-pristine-viewport ((stream) &body body)
   (let ((cont (gensym)))
@@ -196,49 +197,6 @@
         (:top-to-bottom (- cy y1))
         (:bottom-to-top (- y2 cy))))))
 
-;;; FIXME we probably should plug UAX-14 here.
-(defun stream-text-break (sheet cursor text-style text start end)
-  (orf start 0)
-  (orf end (length text))
-  (when (>= start end)
-    (return-from stream-text-break nil))
-  (let ((margin (stream-line-margin sheet))
-        (offset (stream-text-offset sheet cursor))
-        (direction (stream-line-direction sheet))
-        (end-of-line (stream-end-of-line-action sheet)))
-    (labels ((size (text start end)
-               (multiple-value-bind (sum-w sum-h)
-                   (text-metrics sheet text :start start :end end
-                                            :text-style text-style)
-                 (ecase direction
-                   ((:left-to-right :right-to-left) sum-w)
-                   ((:top-to-bottom :bottom-to-top) sum-h))))
-             (break-opportunity-p (position)
-               (ecase end-of-line
-                 (:wrap  t)
-                 (:wrap* (let ((elt (aref text (1- position))))
-                           (if (not (characterp elt))
-                               t
-                               (char= elt #\space))))))
-             (break-before-position-p (position)
-               (> (+ offset (size text start position)) margin))
-             (compute-next-break ()
-               (loop with emergencyop = (1+ start)
-                     with opportunity = t
-                     for position from (1+ start) upto end do
-                       (cond ((break-before-position-p position)
-                              (return-from compute-next-break
-                                (values opportunity emergencyop)))
-                             ((break-opportunity-p position)
-                              (setf opportunity position))
-                             (t
-                              (setf emergencyop position)))
-                     finally (return nil))))
-      (multiple-value-bind (position emergency) (compute-next-break)
-        (if (eq position t) ;; Emergency break.
-            (if (zerop offset) emergency start)
-            position)))))
-
 ;;; To measure the text line metrics CLIM II defines the function TEXT-SIZE
 ;;; which returns values:
 ;;;
@@ -251,21 +209,28 @@
 ;;; That specification has a few problems. Most notably it assumes that the line
 ;;; and the page directions are :LEFT-TO-RIGHT and :TOP-TO-BOTTOM. HORIZONTAL
 ;;; baseline helps to understand where is the origin in horizontal lines, but
-;;; there's no such indicator for vertical lines. We change this specification
-;;; to address the multidirectional page needs in a mostly compatible manner:
+;;; there's no such indicator for vertical lines. Moreover it does not account
+;;; for graphics that do not move the cursor (c.f WITH-ROOM-FOR-GRAPHICS).
+;;;
+;;; We change this specification to enable the multidirectional pages and
+;;; graphics in a mostly compatible manner.
 ;;;
 ;;; - WIDTH, HEIGHT - total dimensions of the object (bearings included)
-;;; - CURSOR-DX, CURSOR-DY - advance size in horizontal / vertical line
+;;; - RIGHT, BOTTOM - distance from the origin to the right/bottom edge
+;;; - CURSOR-DX, CURSOR-DY - cursor advancement on horizontal/vertical line
 ;;;
-;;; The drawing origin is assumed to be at (0, 0) and CURSOR-{DX,DY} indicate
-;;; the offset from the origin to the right-bottom corner of the line. These
-;;; values may be used to compute the baseline when needed:
+;;; Consider the following examples:
 ;;;
-;;; - HBASELINE = (- HEIGHT CURSOR-DY)
-;;; - VBASELINE = (- WIDTH  CURSOR-DX)
+;;;   ;; metrics: (values 50 90 20 40 20 40)
+;;;   (with-room-for-graphics (s :first-quadrant nil :move-cursor t)
+;;;     (draw-rectangle* s -30 -50 20 40))
 ;;;
-;;; Note that this definition is mostly compatible with TEXT-SIZE, but to avoid
-;;; issues witht unprepared backends we introduce a separate function.
+;;;   ;; metrics: (values 50 90 20 40 0 0)
+;;;   (with-room-for-graphics (s :first-quadrant nil :move-cursor nil)
+;;;     (draw-rectangle* s -30 -50 20 40))
+;;;
+;;; Metrics are used differently depending on the line orientation and
+;;; direction. For example in horizontal lines CURSOR-DY is ignored.
 (defgeneric text-metrics (sheet object &key &allow-other-keys))
 
 (defmethod text-metrics (sheet item &key)
@@ -274,6 +239,20 @@
   (with-bounding-rectangle* (:x2 x2 :y2 y2 :width w :height h) item
     (values w h x2 y2 x2 y2)))
 
+(defmethod text-metrics (sheet (record string) &rest args)
+  (multiple-value-bind (xmin ymin xmax ymax dx dy)
+      (apply #'text-bounding-rectangle* sheet record args)
+    (declare (ignore dx dy))
+    (let ((w (- xmax xmin))
+          (h (- ymax ymin)))
+      (values w h xmax ymax w h))))
+
+;;; The main difference between graphics and LTR text recrods is that a graphic
+;;; may extend in any direction - for example a circle C=[0,0], R=10. When the
+;;; cursor does not move, then it should overlap with elements before and after
+;;; the cursor; otherwise it should be added between them without any overlap.
+;;; This behavior, when we implement text directions in paragraphs, should be
+;;; generalized to text records too. -- jd 2026-03-18
 (defmethod text-metrics (sheet (record output-record) &key)
   (declare (ignore sheet))
   ;; Here we may decide on padding in the future.
@@ -281,12 +260,14 @@
     (multiple-value-bind (x0 y0) (output-record-offset record)
       (let ((after (- x2 x0))
             (below (- y2 y0)))
-       (values w h after below after below)))))
+        (if (get-property record :move-cursor t)
+            (values w h after below w h)
+            (values 0 0 0 0 0 0))))))
 
-(defmethod text-metrics (sheet (record string) &rest args)
-  (multiple-value-bind (xmin ymin xmax ymax dx dy)
-      (apply #'text-bounding-rectangle* sheet record args)
-    (values (- xmax xmin) (- ymax ymin) xmax ymax dx dy)))
+(defmethod text-metrics (sheet (record draw-text-output-record) &rest args)
+  (let ((string (slot-value record 'string))
+        (text-style (graphics-state-text-style record)))
+    (apply #'text-metrics sheet string :text-style text-style args)))
 
 ;;; The compound line size of multiple elements. This is tricky, because the
 ;;; embedded line may have a different direction from the parent. The page
@@ -335,7 +316,114 @@
          (setf ln-below (- sum-h ln-above))))
       (values sum-w sum-h ln-after ln-below ln-after ln-below))))
 
+;;; Going generally over the text displayed output record is even more tricky,
+;;; becaue neighboring chunks may be text records so that the kerning applies.
+(defmethod text-metrics (sheet (record standard-text-displayed-output-record)
+                         &key (start 0) end line-direction)
+  (orf line-direction :left-to-right)
+  (let ((sum-w 0) (sum-h 0)
+        (max-l 0) (max-t 0)
+        (max-r 0) (max-b 0)
+        (cur-x 0) (cur-y 0)
+        r0-before r0-above
+        r1-before r1-above
+        ;; Combining neighbors
+        current-string
+        current-tstyle)
+    (labels ((finish-string ()
+               (when current-tstyle
+                 (process current-string :start 0 :text-style current-tstyle)
+                 (setf current-tstyle nil)
+                 (setf (fill-pointer current-string) 0)))
+             (process (chunk &rest args)
+               (multiple-value-bind (width height after below dx dy)
+                   (apply #'text-metrics sheet chunk args)
+                 (let ((hbase (- height below))
+                       (vbase (- width after)))
+                   (incf cur-x dx)    (incf cur-y dy)
+                   (incf sum-w width) (incf sum-h height)
+                   (maxf max-l hbase) (maxf max-t vbase)
+                   (maxf max-r after) (maxf max-b below)
+                   (when (null r0-before)
+                     (setf r0-before hbase)
+                     (setf r0-above vbase))
+                   (progn
+                     (setf r1-before hbase)
+                     (setf r1-above vbase))
+                   (values hbase vbase))))
+             (combine (chunk beg fin)
+               (if (typep chunk 'draw-text-output-record)
+                   (let ((tstyle (graphics-state-text-style chunk))
+                         (string (slot-value chunk 'string)))
+                     (cond
+                       ((null current-tstyle)
+                        (setf current-tstyle tstyle
+                              current-string (create-string string beg fin)))
+                       ((equals current-tstyle tstyle)
+                        (append-string current-string string beg fin))
+                       (t
+                        (finish-string)
+                        (setf current-tstyle tstyle)
+                        (append-string current-string string beg fin))))
+                   (progn
+                     (finish-string)
+                     (process chunk)))))
+      (map-over-text-chunks
+       (lambda (chunk beg fin off)
+         (declare (ignore off))
+         (combine chunk beg fin))
+       record :start start :end end)
+      (finish-string))
+    (unless r0-before
+      (return-from text-metrics
+        (values 0 0 0 0 0 0)))
+    (let ((ln-before max-l) (ln-above  max-t)
+          (ln-after  max-r) (ln-below  max-b))
+      (ecase line-direction
+        (:left-to-right
+         (setf ln-before r0-before)
+         (setf ln-after (- sum-w ln-before)))
+        (:right-to-left
+         (setf ln-before r1-before)
+         (setf ln-after (- sum-w ln-before)))
+        (:top-to-bottom
+         (setf ln-above r0-above)
+         (setf ln-below (- sum-h ln-above)))
+        (:bottom-to-top
+         (setf ln-above r1-above)
+         (setf ln-below (- sum-h ln-above))))
+      (values sum-w sum-h ln-after ln-below cur-x cur-y))))
+
 
+;;; FIXME plug UAX-14 here.
+;;; FIXME trailing spaces should not count to the size.
+(defun stream-text-break (sheet cursor record start)
+  (let ((margin (stream-line-margin sheet))
+        (offset (stream-text-offset sheet cursor))
+        (length (text-output-record-length record))
+        (direction (stream-line-direction sheet))
+        (end-of-line (stream-end-of-line-action sheet)))
+    (flet ((process (index)
+             (multiple-value-bind (ws hs after below dx dy)
+                 (text-metrics sheet record :start start :end index)
+               (declare (ignore ws hs after below))
+               (ecase direction
+                 ((:left-to-right :right-to-left)
+                  (<= (+ offset dx) margin))
+                 ((:top-to-bottom :bottom-to-top)
+                  (<= (+ offset dy) margin))))))
+      (let ((char-end (bisect start length #'process)))
+        (when (and (zerop offset) (= char-end start))
+          ;; Emergency break.
+          (return-from stream-text-break (1+ char-end)))
+        (when (eql end-of-line :wrap*)
+          (map-over-text-items
+           (lambda (elt index)
+             (when (eql elt #\space)
+               (setf char-end (1+ index))))
+           record :start start :end char-end))
+        char-end))))
+
 ;;; This function computes the cursor change after inserting the element while
 ;;; taking into account margins and the line and the page directions.
 ;;;
@@ -366,10 +454,10 @@
          (eol-p nil) (eop-p nil))
      ;; The line direction determines the cursor advancement.
      (ecase line-direction
-       (:left-to-right (setf x0 cx) (incf cx dx) (setf eol-p (> cx px2)))
-       (:right-to-left (setf x0 cx) (incf cx dx) (setf eol-p (< cx px1)))
-       (:top-to-bottom (setf y0 cy) (incf cy dy) (setf eol-p (> cy py2)))
-       (:bottom-to-top (setf y0 cy) (incf cy dy) (setf eol-p (< cy py1))))
+       (:left-to-right (setf x0 (+ cx l)) (incf cx dx) (setf eol-p (> cx px2)))
+       (:right-to-left (setf x0 (- cx r)) (decf cx dx) (setf eol-p (< cx px1)))
+       (:top-to-bottom (setf y0 (+ cy a)) (incf cy dy) (setf eol-p (> cy py2)))
+       (:bottom-to-top (setf y0 (- cy b)) (decf cy dy) (setf eol-p (< cy py1))))
      ;; The page direction determines the baseline alignment.
      (ecase page-direction
        (:top-to-bottom
@@ -385,3 +473,88 @@
         (minf bx (- r))         (setf x0 (+ cx bx))
         (minf ex (- l))         (setf eop-p (< (+ cx bx ex) px1))))
      (values x0 y0 cx cy bx by ex ey eol-p eop-p))))
+
+;;; Displays the text line without any wrapping.
+(defun stream-display-text-items (stream cursor record start end)
+  (flet ((update-cursor (chunk beg fin off)
+           (declare (ignore off))
+           (multiple-value-bind (dx dy fx fy bx by ex ey)
+               (stream-cursor-motion stream cursor chunk :start beg :end fin)
+             (declare (ignore dx dy fx fy))
+             (setf (cursor-offset cursor) (values bx by)
+                   (cursor-extent cursor) (values ex ey))))
+         (process (chunk beg fin off)
+           (declare (ignore off))
+           (multiple-value-bind (dx dy fx fy)
+               (stream-cursor-motion stream cursor chunk :start beg :end fin)
+             (cond
+               ;; Reuse the output record.
+               ((or (not (typep chunk 'draw-text-output-record))
+                    (and (= beg 0)
+                         (or (null fin)
+                             (= fin (length (slot-value chunk 'string))))))
+                (delete-output-record chunk record nil)
+                (set-output-record-offset* chunk dx dy)
+                (add-output-record chunk record))
+               ;; Cons a new draw-text record based on part of the text chunk.
+               (t
+                (let* ((str (slot-value chunk 'string))
+                       (sub (create-string str beg fin))
+                       (gts (graphics-state-text-style chunk))
+                       (ink (graphics-state-ink chunk))
+                       (rec (make-draw-text-output-record stream sub dx dy gts ink)))
+                  (add-output-record rec record))))
+             (setf (cursor-position cursor) (values fx fy)))))
+    (map-over-text-chunks #'update-cursor record :start start :end end)
+    (map-over-text-chunks #'process record :start start :end end)))
+
+;;; FIXME when we encounter both EOL-P and EOP-P, then we should first try to
+;;; break the line and see if the part before the split fits on the page. In
+;;; that case we break the line and carry on, otherwise we break the page.
+(defun stream-rewrap-text-record (stream cursor record)
+  (let ((break-line-p (member (stream-end-of-line-action stream) '(:wrap :wrap*)))
+        (break-page-p (member (stream-end-of-page-action stream) '(:wrap :wrap*)))
+        (fresh-line-p (zerop (stream-text-offset stream cursor)))
+        (fresh-page-p (zerop (stream-page-offset stream cursor)))
+        (start 0)
+        (split nil))
+    (declare (ignorable fresh-line-p))
+    (unless (or break-line-p break-page-p)
+      (return-from stream-rewrap-text-record
+        (stream-display-text-items stream cursor record 0 nil)))
+    (tagbody
+       (go :start-line)
+     :break-page
+       (stream-advance-one-page stream cursor)
+       (setf fresh-page-p t)
+       (setf fresh-line-p t)
+       (go :start-line)
+     :break-line
+       (stream-advance-one-line stream cursor t)
+       (setf start split split nil)
+       (setf fresh-page-p nil)
+       (setf fresh-line-p t)
+       (go :start-line)
+     :start-line
+       ;; FIXME use TEXT-METRICS here.
+       (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
+           (stream-cursor-motion stream cursor record :start start :end nil)
+         (declare (ignore dx dy fx fy bx by ex ey))
+         (cond
+           ((and eop-p break-page-p (not fresh-page-p))
+            (go :break-page))
+           ((and eol-p break-line-p)
+            (setf split (stream-text-break stream cursor record start))
+            (unless split
+              (warn "Incongruent motion and break (not fatal).")
+              (stream-display-text-items stream cursor record start split)
+              (return-from stream-rewrap-text-record))
+            #+ (or)
+            (when (and (= split start) fresh-line-p)
+              (setf (cursor-position cursor) (values fx fy)
+                    (cursor-offset cursor) (values bx by)
+                    (cursor-extent cursor) (values ex ey)))
+            (stream-display-text-items stream cursor record start split)
+            (go :break-line))
+           (t
+            (stream-display-text-items stream cursor record start nil)))))))

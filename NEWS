@@ -9,6 +9,14 @@
 
 ** Core infrastructure changes
 
+*** Utilities and clim-sys changes
+- binding dynamic variables (and slots) does not consume the stack
+- make dynamic slots work on LispWorks (it has broken MOP)
+
+*** Command Processing
+- recompiling McCLIM does not delete preexisting command tables
+- find-keystroke does not try to match pointer gestures anymore
+
 *** Redisplay and UPDATING-OUTPUT changes
 - retain updating output records until they need to be removed
 - ensure cache consistency when both parent and child are redisplayed
@@ -25,6 +33,9 @@
 
   Now sliders respect initargs :NUMBER-OF-TICK-MARKS, :MIN-LABEL, :MAX-LABEL and
   :RANGE-LABEL-TEXT-STYLE. See a demo "Slider Test" in CLIM-EXAMPLES.
+
+- fix a bug where OPTION-PANE was not repainted when we have changed its value
+  with a scroller or programatically (method ordering issue).
 
 *** Stream improvements
 

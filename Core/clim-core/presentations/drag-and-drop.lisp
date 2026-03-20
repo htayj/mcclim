@@ -112,7 +112,7 @@
                            (declare (ignore presentation context))
                            (when (typep trans 'drag-n-drop-translator)
                              (collect-translator trans)))
-                         from-presentation (list context-type) frame
+                         from-presentation (list (list context-type)) frame
                          window x y
                          :modifier-state (and (null event) 0)
                          :event event)
@@ -202,7 +202,6 @@
             (when finish-on-release
               (setq last-event event)
               (return-from do-tracking nil)))))
-      (erase-old)
       (when-let ((stream *pointer-documentation-output*))
         (window-clear stream))
       (if-let ((final-translator (and destination-presentation
@@ -211,18 +210,25 @@
                                                             (event-sheet last-event)
                                                             (pointer-event-x last-event)
                                                             (pointer-event-y last-event)))))
-        (funcall (destination-translator final-translator)
-                 *dragged-object*
-                 :presentation *dragged-presentation*
-                 :destination-object (presentation-object destination-presentation)
-                 :destination-presentation destination-presentation
-                 :context-type context-type
-                 :frame frame
-                 :event event
-                 :window window
-                 :x x
-                 :y y)
-        (values nil nil)))))
+        (with-output-buffered (window)
+          (erase-old)
+          (funcall (destination-translator final-translator)
+                   *dragged-object*
+                   :presentation *dragged-presentation*
+                   :destination-object (presentation-object destination-presentation)
+                   :destination-presentation destination-presentation
+                   :context-type context-type
+                   :frame frame
+                   :event event
+                   :window window
+                   :x x
+                   :y y
+                   :destination-event last-event
+                   :destination-x (pointer-event-x last-event)
+                   :destination-y (pointer-event-y last-event)))
+        (progn
+          (erase-old)
+          (values nil nil))))))
 
 (defun test-drag-and-drop
     (translator presentation context-type frame event window x y)

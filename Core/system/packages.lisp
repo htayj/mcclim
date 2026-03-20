@@ -1883,7 +1883,18 @@
    #:defgeneric*
    #:defmethod*
    ;; os integration
-   #:run-program))
+   #:run-program
+   ;; dynamic variables
+   #:make-dynamic-variable
+   #:make-thread-local-variable
+   #:dynamic-variable-bound-p
+   #:dynamic-variable-makunbound
+   #:dset #:dref #:dlet
+   ;; classes with dynamic slots
+   #:define-class-with-dynamic-slots
+   #:class-with-dynamic-slots
+   #:object-with-dynamic-slots
+   #:slot-dlet))
 
 (defpackage :clim-extensions
   (:use)
@@ -1932,6 +1943,8 @@
    ;; medium
    #:medium-miter-limit
    ;; panes
+   #:accept-values-pane
+   #:accept-values-pane-displayer
    #:border-pane #:bordering
    #:raised-pane #:raising
    #:lowered-pane #:lowering
@@ -2033,12 +2046,21 @@
    #:pointer-place-rubber-band-line*
    #:pointer-input-rectangle*
    #:pointer-input-rectangle
+   #:window-expose
+   #:window-stack-on-bottom
+   #:window-stack-on-top
+   #:window-visibility
+   #:window-inside-edges
+   #:window-inside-size
+   #:select-file
    ;; drawing
    #:with-output-to-drawing-stream
    #:invoke-with-output-to-drawing-stream
    ;; presentations
    #:invoke-with-output-as-presentation
-   #:present*))
+   #:present*
+   ;; input-editing
+   #:stream-activated-p))
 
 ;;; Symbols that must be defined by a backend.
 ;;;

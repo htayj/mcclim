@@ -24,13 +24,20 @@
 (define-gesture-name :select        :pointer-button-press (:left))
 (define-gesture-name :describe      :pointer-button-press (:middle))
 (define-gesture-name :menu          :pointer-button-press (:right))
-(define-gesture-name :edit          :pointer-button-press (:left :meta))
+
+(define-gesture-name :edit          :pointer-button-press (:left :shift))
 (define-gesture-name :delete        :pointer-button-press (:middle :shift))
+(define-gesture-name :create        :pointer-button-press (:right :shift))
 
 (define-gesture-name :scroll-up     :pointer-scroll       (:wheel-up))
 (define-gesture-name :scroll-down   :pointer-scroll       (:wheel-down))
 (define-gesture-name :scroll-left   :pointer-scroll       (:wheel-left))
 (define-gesture-name :scroll-right  :pointer-scroll       (:wheel-right))
+
+;;;
+(define-gesture-name :help          :keyboard             (:f1) :unique nil)
+(define-gesture-name :edit          :keyboard             (:f2) :unique nil)
+(define-gesture-name :possibilities :keyboard             (:f3) :unique nil)
 
 ;;; Define so we have a gesture for #\newline that we can use in
 ;;; *standard-activation-gestures*
@@ -38,7 +45,9 @@
 (define-gesture-name :newline :keyboard (#\newline))
 (define-gesture-name :newline :keyboard (#\return)  :unique nil)
 
+;;; Other keyboard gestures.
 (define-gesture-name :return  :keyboard (#\return))
+(define-gesture-name :delete  :keyboard (#\delete) :unique nil)
 
 ;;; The standard delimiter
 
@@ -102,7 +111,9 @@
   ;; 24.5
   (define-standard-gesture completion-gesture    (:complete))
   (define-standard-gesture help-gesture          (:help))
-  (define-standard-gesture possibilities-gesture (:possibilities)))
+  (define-standard-gesture possibilities-gesture (:possibilities))
+  ;; 24.5e (McCLIM extension)
+  (define-standard-gesture partial-completion-gesture ()))
 
 (define-condition abort-gesture (condition)
   ((event :reader abort-gesture-event :initarg :event)))
@@ -124,12 +135,20 @@
                             (append (ensure-list ,gestures) ,variable)))))
        ,@body)))
 
+(defmacro with-accelerator-gestures ((gestures &key override) &body body)
+  `(with-dynamic-gestures (*accelerator-gestures* ,gestures :override ,override)
+     ,@body))
+
 (defmacro with-activation-gestures ((gestures &key override) &body body)
   `(with-dynamic-gestures (*activation-gestures* ,gestures :override ,override)
      ,@body))
 
 (defmacro with-delimiter-gestures ((gestures &key override) &body body)
   `(with-dynamic-gestures (*delimiter-gestures* ,gestures :override ,override)
+     ,@body))
+
+(defmacro with-partial-completion-gestures ((gestures &key override) &body body)
+  `(with-dynamic-gestures (*partial-completion-gestures* ,gestures :override ,override)
      ,@body))
 
 ;;; These helper functions take the arguments of ACCEPT so that they can be used
@@ -156,3 +175,8 @@
         (delimiter-gestures-p
          delimiter-gestures)
         (t existing-delimiter-gestures)))
+
+(defun write-delimiter (stream)
+  (if-let ((ch (character-from-gesture-spec *delimiter-gestures*)))
+    (write-char ch stream)
+    (error "There are no character delimiters in this scope.")))

@@ -1283,7 +1283,12 @@ if INVOKE-CALLBACK is given."))
             (generic-option-pane-compute-label object)
             "")))
 
-(defmethod (setf gadget-value) :after (new-value (gadget generic-option-pane) &key &allow-other-keys)
+;;; KLUDGE we don't make it the :AFTER method, because that would be invoked
+;;; after the specialization to VALUE-CHANGED-REPAINT-MIXIN and we'd be one step
+;;; short when repainting due to value change with a scroller. -- jd 2026-02-18
+(defmethod (setf gadget-value) (new-value (gadget generic-option-pane) &rest args)
+  (declare (ignore args))
+  (call-next-method)
   (setf (slot-value gadget 'current-label)
         (generic-option-pane-compute-label-from-value gadget new-value)))
 
@@ -1461,10 +1466,10 @@ if INVOKE-CALLBACK is given."))
                       (enable-frame menu-frame)
                       (unwind-protect (progn ,@body)
                         ;; Cleanup and exit
+                        (disown-frame manager menu-frame)
                         (when retain-value
                           (setf (gadget-value parent :invoke-callback t)
-                                (gadget-value list-pane)))
-                        (disown-frame manager menu-frame))))))
+                                (gadget-value list-pane))))))))
       (with-popup ()
         (labels ((in-window (window child x y)
                    (and window
@@ -1539,8 +1544,12 @@ if INVOKE-CALLBACK is given."))
                                               (handle-event (event-sheet event) event)))))))))))
 
 (defmethod handle-event ((pane generic-option-pane) (event pointer-button-press-event))
-  (popup-list-box pane)
-  (disarm-gadget pane))
+  (unwind-protect (popup-list-box pane)
+    (disarm-gadget pane)))
+
+(defmethod activate-callback ((pane generic-option-pane) client id)
+  (unwind-protect (popup-list-box pane)
+    (disarm-gadget pane)))
 
 (defmethod handle-event ((pane generic-option-pane) (event pointer-scroll-event))
   (when (list-pane-exclusive-p pane)
@@ -1602,9 +1611,10 @@ if INVOKE-CALLBACK is given."))
   (setf (output-record-position record) (values x y)))
 
 (defmethod note-output-record-got-sheet ((record gadget-output-record) sheet)
-  (declare (ignore sheet))
-  ;; The sheet is already adopted by INVOKE-WITH-OUTPUT-AS-GADGET.
-  #+ (or) (sheet-adopt-child sheet (gadget record))
+  ;; The sheet may be already adopted by INVOKE-WITH-OUTPUT-AS-GADGET, but it
+  ;; may also be disowned during redisplay.
+  (unless (sheet-parent (gadget record))
+    (sheet-adopt-child sheet (gadget record)))
   (multiple-value-bind (x0 y0) (output-record-position record)
     (let* ((gadget (gadget record))
            (ws (rectangle-width record))
@@ -1625,7 +1635,8 @@ if INVOKE-CALLBACK is given."))
       (transform-position (sheet-transformation (gadget record)) 0 0)
     (multiple-value-bind (ox oy) (output-record-position record)
       (when (or (/= ox gx) (/= oy gy))
-        (move-sheet (gadget record) ox oy)))))
+        (let ((*skip-repaint-p* t))
+          (move-sheet (gadget record) ox oy))))))
 
 (defun setup-gadget-record (sheet record)
   (let* ((child (gadget record))
@@ -1668,7 +1679,6 @@ if INVOKE-CALLBACK is given."))
       `(flet ((,cont (,stream)
                 (declare (ignorable ,stream))
                 ,@body))
-         (declare (dynamic-extent (function ,cont)))
          (invoke-with-output-as-gadget (function ,cont) ,stream ,@options)))))
 
 (defclass orientation-from-parent-mixin () ())

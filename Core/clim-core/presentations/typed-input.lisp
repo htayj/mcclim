@@ -37,18 +37,23 @@
     (list ptype #'input-context-fake-continuation)))
 
 (defun input-context-wait-test (stream)
-  (when-let ((gesture (stream-gesture-available-p stream)))
-    (when (eventp gesture)
-      (output-recording-stream-p (event-sheet gesture)))))
+  (when-let* ((gesture (stream-gesture-available-p stream))
+              (sheet (and (eventp gesture)
+                          (event-sheet gesture))))
+    (and (output-recording-stream-p sheet)
+         (eql (sheet-event-queue stream)
+              (sheet-event-queue sheet)))))
 
 (defun input-context-wait-handler (stream)
-  (declare (ignore stream))
-  (when-let* ((frame *application-frame*)
+  (when-let* ((frame (pane-frame stream))
               (port (port frame))
               (pptr (port-pointer port)))
     (let* ((event (synthesize-pointer-motion-event port pptr))
            (sheet (event-sheet event)))
-      (frame-input-context-wait-handler frame sheet event))))
+      (when (and (output-recording-stream-p sheet)
+                 (eql (sheet-event-queue stream)
+                      (sheet-event-queue sheet)))
+        (frame-input-context-wait-handler frame sheet event)))))
 
 (defun input-context-button-press-handler (stream button-event)
   (declare (ignore stream))
@@ -74,30 +79,39 @@
      form
      &body pointer-cases)
   (declare (ignore override))
-  (let ((vars `(,(or object-var (gensym "OBJECT"))
-                ,(or type-var (gensym "TYPE"))
-                ,(or event-var (gensym "EVENT"))
-                ,(or options-var (gensym "OPTIONS"))))
-        (case-cont (gensym "POINTER-CASES"))
-        (form-cont (gensym "CONTINUATION"))
-        (context-block (gensym "CONTEXT-BLOCK"))
-        (outer-context (gensym "OUTER-CONTEXT")))
-    `(block ,context-block
-       (let ((,outer-context *input-context*))
-         (flet ((,case-cont ,vars
-                  (declare (ignorable ,@vars))
-                  (let ((*input-context* ,outer-context))
-                    (return-from ,context-block
-                      (cond ,@(mapcar #'(lambda (pointer-case)
-                                          (destructuring-bind (case-type &body case-body)
-                                              pointer-case
-                                            `((presentation-subtypep ,type-var ',case-type)
-                                              ,@case-body)))
-                                      pointer-cases)))))
-                (,form-cont () ,form))
-           (invoke-with-input-context (function ,form-cont)
-                                      (function ,case-cont)
-                                      ,type ,@args))))))
+  (flet ((make-cond-clause (pointer-case)
+           (destructuring-bind (case-type &body case-body)
+               pointer-case
+             `((presentation-subtypep ,type-var ',case-type)
+               ,@case-body))))
+    (let ((vars `(,(or object-var (gensym "OBJECT"))
+                  ,(or type-var (gensym "TYPE"))
+                  ,(or event-var (gensym "EVENT"))
+                  ,(or options-var (gensym "OPTIONS"))))
+          (case-cont (gensym "POINTER-CASES"))
+          (form-cont (gensym "CONTINUATION"))
+          (context-block (gensym "CONTEXT-BLOCK"))
+          (outer-context (gensym "OUTER-CONTEXT"))
+          (cond-clauses (mapcar #'make-cond-clause pointer-cases)))
+      `(block ,context-block
+         (funcall
+          (block ,outer-context
+            (flet ((,case-cont ,vars
+                     (declare (ignorable ,@vars))
+                     ;; Unwind the stack before executing the continuation.
+                     (return-from ,outer-context
+                       (lambda () (cond ,@cond-clauses))))
+                   (,form-cont () ,form))
+              (return-from ,context-block
+                (invoke-with-input-context (function ,form-cont)
+                                           (function ,case-cont)
+                                           ,type ,@args)))))))))
+
+(defmacro with-null-input-context (() &body body)
+  `(with-input-context ('null :override t)
+       ()
+       (progn ,@body)
+     (t (error "Impossible clause."))))
 
 (define-presentation-generic-function %presentation-default-processor
     presentation-default-processor
@@ -146,120 +160,12 @@
 
 (define-presentation-generic-function %accept accept
   (type-key parameters options type stream view
-   &key default default-type &allow-other-keys))
+   &key default default-type &allow-other-keys)
+  (:argument-precedence-order view type-key type stream))
 
 (define-presentation-generic-function %accept-present-default
   accept-present-default
   (type-key parameters options type
-            stream view default default-supplied-p present-p query-identifier))
-
-;;; A convenience trampoline. This function is not specified.
-(defun accept-present-default (ptype stream view
-                               default default-supplied-p
-                               present-p query-identifier)
-  (funcall-presentation-generic-function
-   accept-present-default ptype stream view
-   default default-supplied-p present-p query-identifier))
-
-(defvar *recursive-accept-p* nil)
-(defvar *recursive-accept-1-p* nil)
-(defvar *active-history-type* nil)
-
-;;; The spec says "default-type most be a presentation type specifier", but the
-;;; examples we have imply that default-type is optional, so we'll be liberal
-;;; in what we accept.
-
-(defun accept (type &rest rest-args &key
-               (stream *standard-input*)
-               (view nil viewp)
-               (default nil defaultp)
-               (default-type nil default-type-p)
-               provide-default insert-default replace-input
-               (history nil historyp)   ; true default supplied below
-               active-p                 ; Don't think this will be used
-               prompt prompt-mode display-default
-               query-identifier
-               activation-gestures additional-activation-gestures
-               delimiter-gestures additional-delimiter-gestures)
-  (declare (ignore insert-default replace-input active-p prompt prompt-mode
-                   display-default query-identifier
-                   activation-gestures additional-activation-gestures
-                   delimiter-gestures additional-delimiter-gestures))
-  (handler-bind ((abort-gesture
-                   (lambda (condition)
-                     ;; to give outer handlers a chance to say "I know
-                     ;; how to handle this"
-                     (signal condition)
-                     (abort condition))))
-    (let* ((real-type (expand-presentation-type-abbreviation type))
-           (real-default-type (cond (default-type-p
-                                     (expand-presentation-type-abbreviation
-                                      default-type))
-                                    ((or defaultp provide-default)
-                                     real-type)
-                                    (t nil)))
-           (real-history-type (cond ((null historyp) real-type)
-                                    ((null history) nil)
-                                    (t (expand-presentation-type-abbreviation
-                                        history))))
-           (*recursive-accept-p* *recursive-accept-1-p*)
-           (*recursive-accept-1-p* t))
-      (with-keywords-removed (rest-args (:stream))
-        (when (or default-type-p defaultp)
-          (setf rest-args
-                (list* :default-type real-default-type rest-args)))
-        (when historyp
-          (setf rest-args (list* :history real-history-type rest-args)))
-        (cond ((and viewp (symbolp view))
-               (setf rest-args
-                     (list* :view (funcall #'make-instance view) rest-args)))
-              ((consp view)
-               (setf rest-args
-                     (list* :view (apply #'make-instance view) rest-args))))
-        ;; Presentation type history interaction. According to the
-        ;; spec, if provide-default is true, we take the default from
-        ;; the presentation history. In addition, we'll implement the
-        ;; Genera behavior of temporarily putting the default on the
-        ;; history stack so the user can conveniently suck it in.
-        (labels ((get-history ()
-                   (when real-history-type
-                     (funcall-presentation-generic-function
-                      presentation-type-history-for-stream
-                      real-history-type stream)))
-                 (do-accept (args)
-                   (apply #'stream-accept stream real-type args)))
-          (let* ((default-from-history (and (not defaultp) provide-default))
-                 (history (get-history))
-                 (results
-                  (multiple-value-list
-                   (if history
-                       (unwind-protect
-                            (let ((*active-history-type* real-history-type))
-                              (cond (defaultp
-                                     (with-object-on-history
-                                         (history default real-default-type)
-                                       (do-accept rest-args)))
-                                    (default-from-history
-                                     (multiple-value-bind
-                                           (history-default history-type)
-                                         (presentation-history-top history
-                                                                   real-default-type)
-                                       (do-accept (if history-type
-                                                      (list* :default history-default
-                                                             :default-type history-type
-                                                             rest-args)
-                                                      rest-args))))
-                                    (t (do-accept rest-args))))
-                         (unless *recursive-accept-p*
-                           ;; (get-history) can return NIL if, for
-                           ;; example, the frame layout changes.
-                           (when-let ((history (get-history)))
-                             (presentation-history-reset-pointer history))))
-                       (do-accept rest-args)))))
-            (when-let ((results-history (get-history)))
-              (presentation-history-add results-history
-                                        (car results)
-                                        real-type))
-            (values-list results)))))))
-
-;;; Remaining functions for accept are defined in input-editing.lisp
+            stream view default default-supplied-p present-p query-identifier)
+  (:argument-precedence-order view type-key type stream
+                              default default-supplied-p present-p query-identifier))

@@ -16,6 +16,31 @@
     ()
   nil)
 
+;;; Can be useful for some applications, but probably does not belong to the
+;;; global command table. -- jd 2025-10-27
+#+ (or)
+(define-presentation-action act-reopen-input-editing-stream
+    (standard-input-editing-stream nil global-command-table
+     :tester ((object)
+              (not (open-stream-p object)))
+     :gesture nil)
+    (object)
+  (setf (stream-open-p object) t)
+  (restart-input-editing object)
+  (when-let ((old-stream *input-editing-stream*))
+    (restart-input-editing old-stream)))
+
+(define-presentation-action act-focus-input-editing-stream
+    (standard-input-editing-stream nil global-command-table
+     :tester ((object)
+              (and (open-stream-p object)
+                   (not (eql object *input-editing-stream*)))))
+    (object event)
+  (stream-process-gesture object event t)
+  (restart-input-editing object)
+  (when-let ((old-stream *input-editing-stream*))
+    (restart-input-editing old-stream)))
+
 (define-command (com-help :command-table global-command-table :name "Help")
     ((kind '(completion (("Keyboard" keyboard) ("Commands" commands))
              :value-key cadr)
@@ -23,7 +48,7 @@
              :default 'commands
              :display-default nil))
   (if (eq kind 'keyboard)
-      (format *query-io* "Input editor commands are like Emacs.~%")
+      (format *query-io* "~&Input editor commands are like Emacs.~%")
       (let ((command-table (frame-command-table *application-frame*))
             (command-names nil))
         (map-over-command-table-names #'(lambda (name command)
@@ -38,6 +63,7 @@
                  (present (cdr command)
                           `(command-name :command-table ,command-table)
                           :stream stream)))
+          (fresh-line *query-io*)
           (format-textual-list command-names #'show :stream *query-io*)
           (princ "." *query-io*)
           nil))))
@@ -57,7 +83,9 @@
     ((obj 'expression
           :prompt "object"
           :gesture :describe))
-  (describe obj *query-io*))
+  (fresh-line *query-io*)
+  (describe obj *query-io*)
+  (fresh-line *query-io*))
 
 ;;; Another somewhat gratuitous command...
 (define-gesture-name :describe-presentation :pointer-button-press
@@ -232,7 +260,7 @@
     (object)
   (if (constantp object)
       object
-      `',object))
+      `(quote ,object)))
 
 (define-presentation-translator expression-to-form
     (expression form global-command-table
@@ -240,13 +268,15 @@
      :menu nil
      :priority 11)
   (object)
-  (if (or (consp object) (and (symbolp object) (not (null object))))
-      `',object
+  (if (or (consp object)
+          (and (symbolp object)
+               (not (null object))))
+      `(quote ,object)
       object))
 
-;;; I changed :menu nil to :menu t because :literal-expression is hard for me
-;;; to type on my Mac :) I'm not sure why I excluded this from the menu
-;;; originally.
+;;; I changed :menu nil to :menu t because :literal-expression is hard for me to
+;;; type on my Mac :) I'm not sure why I excluded this from the menu originally.
+;;; -- moore 2004-03-24
 (define-presentation-translator expression-as-form
     (expression form global-command-table
      :gesture :literal-expression
@@ -271,115 +301,14 @@
   (declare (ignore default default-type))
   (let* ((object nil)
          (ptype nil))
-    ;; We don't want activation gestures like :return causing an eof
-    ;; while reading a form. Also, we don't want spaces within forms or
-    ;; strings causing a premature return either!
-    ;;
-    ;; XXX This loses when rescanning (possibly in other contexts too)
-    ;; an activated input buffer (e.g., reading an expression from the
-    ;; accept method for OR where the previous readers have already
-    ;; given up). We should call *sys-read-preserving-whitespace* and
-    ;; handle the munching of whitespace ourselves according to the
-    ;; PRESERVE-WHITESPACE parameter. Fix after .9.2.2.
-    (with-delimiter-gestures (nil :override t)
-      (with-activation-gestures (nil :override t)
-        (flet ((read-object ()
-                 (funcall
-                  (if preserve-whitespace
-                      *sys-read-preserving-whitespace*
-                      *sys-read*)
-                  stream
-                  *eof-error-p* *eof-value* *recursivep*)))
-          (setq object (read-object)))))
+    (flet ((read-object ()
+             (funcall (if preserve-whitespace
+                          *sys-read-preserving-whitespace*
+                          *sys-read*)
+                      stream
+                      *eof-error-p* *eof-value* *recursivep*)))
+      (setq object (read-object)))
     (setq ptype (presentation-type-of object))
     (unless (presentation-subtypep ptype type)
       (setq ptype type))
-    (if auto-activate
-        (values object ptype)
-        (loop
-          for gesture = (read-gesture :stream stream)
-          until (or (activation-gesture-p gesture) (delimiter-gesture-p gesture))
-          finally
-             (when (delimiter-gesture-p gesture)
-               (unread-gesture gesture :stream stream))
-             (return (values object ptype))))))
-
-(define-presentation-method accept ((type expression)
-                                    (stream input-editing-stream)
-                                    (view textual-view)
-                                    &key default default-type)
-  (declare (ignore default default-type))
-  ;; This method is specialized to input-editing-streams and has thus
-  ;; been made slightly more tolerant of input errors. It is slightly
-  ;; hacky, but seems to work fine.
-  (let* ((object nil)
-         (ptype nil))
-    ;; We don't want activation gestures like :return causing an eof
-    ;; while reading a form. Also, we don't want spaces within forms or
-    ;; strings causing a premature return either!
-    (with-delimiter-gestures (nil :override t)
-      (with-activation-gestures (nil :override t)
-        (flet ((read-object ()
-                 ;; We loop in our accept of user input, if a reader
-                 ;; error is signalled, we merely ignore it and ask for
-                 ;; more input. This is so a single malplaced #\( or #\,
-                 ;; won't throw up a debugger with a READER-ERROR and
-                 ;; remove whatever the user wrote to the stream.
-                 (loop for potential-object
-                         = (handler-case (funcall
-                                          (if preserve-whitespace
-                                              *sys-read-preserving-whitespace*
-                                              *sys-read*)
-                                          stream
-                                          *eof-error-p* *eof-value* *recursivep*)
-                             (reader-error (e)
-                               (declare (ignore e))
-                               nil))
-                       unless (null potential-object)
-                         return potential-object)))
-          (setq object (read-object)))))
-    (setq ptype (presentation-type-of object))
-    (unless (presentation-subtypep ptype type)
-      (setq ptype type))
-    (if auto-activate
-        (values object ptype)
-        (loop
-          for gesture = (read-gesture :stream stream)
-          until (or (activation-gesture-p gesture) (delimiter-gesture-p gesture))
-          finally
-             (when (delimiter-gesture-p gesture)
-               (unread-gesture gesture :stream stream))
-             (return (values object ptype))))))
-
-(defun substitute-read-with-accept-p (stream)
-  (or (typep stream 'input-editing-stream)
-      (typep stream 'extended-input-stream)))
-
-;;; FIXME shouldn't we patch these symbols instead of redefining functions?
-;;; -- jd 2021-03-26
-(with-system-redefinition-allowed
-
-  (defun read (&optional (stream *standard-input*)
-                 (eof-error-p t)
-                 (eof-value nil)
-                 (recursivep nil))
-    (if (substitute-read-with-accept-p stream)
-        (let ((*eof-error-p* eof-error-p)
-              (*eof-value* eof-value)
-              (*recursivep* recursivep))
-          (accept '((expression) :auto-activate t :preserve-whitespace nil)
-                  :stream stream :prompt nil))
-        (funcall *sys-read* stream eof-error-p eof-value recursivep)))
-
-  (defun read-preserving-whitespace (&optional (stream *standard-input*)
-                                       (eof-error-p t)
-                                       (eof-value nil)
-                                       (recursivep nil))
-    (if (substitute-read-with-accept-p stream)
-        (let ((*eof-error-p* eof-error-p)
-              (*eof-value* eof-value)
-              (*recursivep* recursivep))
-          (accept '((expression) :auto-activate t :preserve-whitespace t)
-                  :stream stream :prompt nil))
-        (funcall *sys-read-preserving-whitespace*
-                 stream eof-error-p eof-value recursivep))))
+    (values object ptype)))

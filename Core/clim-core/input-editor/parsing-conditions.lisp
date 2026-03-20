@@ -29,6 +29,13 @@ for format."
   (error 'simple-parse-error
          :format-control format-string :format-arguments format-args))
 
+(defun input-parsing-error (token ptype condition)
+  (declare (ignore condition))
+  (simple-parse-error "Error parsing ~S for presentation type ~s." token ptype))
+
+(defun input-contains-junk (token pos)
+  (simple-parse-error "Junk in token ~s (~s)." token pos))
+
 (define-condition input-not-of-required-type (parse-error)
   ((string :reader not-required-type-string :initarg :string)
    (type :reader not-required-type-type :initarg :type))
@@ -51,6 +58,12 @@ parsed object or an unparsed token (a string). `Type' is a
 presentation type specifier. Does not return."
   (error 'input-not-of-required-type :string object :type type))
 
+(define-condition empty-input-for-type (input-not-of-required-type)
+  ())
+
+(defun empty-input-for-type (type)
+  (error 'empty-input-for-type :string "" :type type))
+
 (define-condition simple-completion-error (simple-parse-error)
   ((input-so-far :reader completion-error-input-so-far
                  :initarg :input-so-far))
@@ -58,10 +71,7 @@ presentation type specifier. Does not return."
 `complete-input' when no completion is found. This is a subclass
 of `simple-parse-error'."))
 
-(define-condition empty-input-condition (simple-condition)
-  ((stream :reader empty-input-condition-stream :initarg :stream))
-  (:default-initargs :format-control "The input is empty."
-                     :format-arguments '()))
-
 (define-condition rescan-condition (condition)
-  ())
+  ((editing-stream :reader editing-stream
+                   :initarg :editing-stream
+                   :initform nil)))

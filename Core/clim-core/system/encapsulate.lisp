@@ -69,6 +69,13 @@
     (region
      (stream standard-encapsulating-stream)))
 
+(def-stream-method sheet-mirror ((stream standard-encapsulating-stream)))
+(def-stream-method sheet-direct-mirror ((stream standard-encapsulating-stream)))
+(def-stream-method sheet-native-transformation ((stream standard-encapsulating-stream)))
+(def-stream-method sheet-native-region ((stream standard-encapsulating-stream)))
+(def-stream-method sheet-native-region* ((stream standard-encapsulating-stream)))
+(def-stream-method sheet-mirrored-ancestor ((stream standard-encapsulating-stream)))
+
 (def-stream-method move-sheet ((stream standard-encapsulating-stream)
                                x y))
 
@@ -79,6 +86,9 @@
     ((stream standard-encapsulating-stream) x y width height))
 
 (def-stream-method pane-viewport-region
+    ((stream standard-encapsulating-stream)))
+
+(def-stream-method pane-frame
     ((stream standard-encapsulating-stream)))
 
 (def-stream-method map-sheet-position-to-parent
@@ -199,6 +209,9 @@
 
 (def-stream-method text-size ((stream standard-encapsulating-stream) string
                               &key text-style start end))
+
+(def-stream-method text-bounding-rectangle*
+    ((stream standard-encapsulating-stream) string &key text-style start end))
 
 (def-stream-method text-style-ascent (text-style (stream standard-encapsulating-stream)))
 
@@ -371,6 +384,9 @@
 (def-stream-method (setf stream-end-of-page-action)
     (action (stream standard-encapsulating-stream)))
 
+(def-stream-method stream-line-direction ((stream standard-encapsulating-stream)))
+(def-stream-method stream-page-direction ((stream standard-encapsulating-stream)))
+
 (def-stream-method medium-buffering-output-p
     ((stream standard-encapsulating-stream)))
 
@@ -428,6 +444,10 @@
                            prompt prompt-mode display-default query-identifier
                            activation-gestures additional-activation-gestures
                            delimiter-gestures additional-delimiter-gestures))
+
+(def-stream-method stream-present ((stream standard-encapsulating-stream) object type
+                           &key view modifier acceptably for-context-type single-box
+                           sensitive allow-sensitive-inferiors record-type))
 ;;; Output recording
 
 (def-stream-method output-recording-stream-p
@@ -452,6 +472,12 @@
     ((stream standard-encapsulating-stream)))
 
 (def-stream-method (setf stream-current-output-record)
+    (record (stream standard-encapsulating-stream)))
+
+(def-stream-method stream-current-text-output-record
+    ((stream standard-encapsulating-stream)))
+
+(def-stream-method (setf stream-current-text-output-record)
     (record (stream standard-encapsulating-stream)))
 
 (def-stream-method stream-clear-output-history
@@ -518,6 +544,9 @@
          record-type
          initargs))
 
+(def-stream-method invoke-with-output-as-presentation
+    (continuation (stream standard-encapsulating-stream) object type &rest args))
+
 ;;; Presentation type generics
 
 (def-stream-method stream-default-view
@@ -540,6 +569,15 @@
 
 (def-stream-method redisplay-output-record
     (record (stream standard-encapsulating-stream) &optional check-overlapping))
+
+(def-stream-method find-child-output-record
+    ((stream standard-encapsulating-stream) use-old-records record-type &rest args))
+
+(def-stream-method find-cached-output-record
+    ((stream standard-encapsulating-stream) use-old-records record-type &rest args))
+
+(def-stream-method id-map
+    ((stream standard-encapsulating-stream)))
 
 ;;; Selections
 (def-stream-method publish-selection ((stream standard-encapsulating-stream)

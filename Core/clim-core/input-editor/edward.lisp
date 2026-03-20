@@ -37,11 +37,6 @@
     :accessor numeric-argument
     :initform 1)))
 
-(defmethod print-object ((object edward-mixin) stream)
-  (print-unreadable-object (object stream :type t :identity t)
-    (let ((buffer (input-editor-buffer object)))
-      (format stream "~s ~d" :lines (cluffer:line-count buffer)))))
-
 (defmethod initialize-instance :after ((editor edward-mixin) &key)
   (let* ((buffer (input-editor-buffer editor))
          (line-0 (cluffer:find-line buffer 0))
@@ -76,10 +71,10 @@
       (attach-mark cursor anchor))
     cursor))
 
-(defun find-slide (editor name &optional anchor)
+(defun find-slide (editor name &rest anchors)
   (let ((slide (gethash name (slides editor))))
-    (when anchor
-      (move-buffer-slide slide anchor))
+    (when anchors
+      (apply #'move-buffer-slide slide anchors))
     slide))
 
 #+ (or)
@@ -89,7 +84,6 @@
 (defmacro do-cursors ((cursor editor) &body body)
   (with-gensyms (cont)
     `(flet ((,cont (,cursor) ,@body))
-       (declare (dynamic-extent (function ,cont)))
        (dohash ((key val) (cursors ,editor))
          (declare (ignore key))
          (,cont val))
@@ -159,13 +153,12 @@
     (flet ((account-for-line (line)
              (incf maximal-y line-height)
              (maxf maximal-x (text-size editor (line-string line)))))
-      (declare (dynamic-extent (function account-for-line)))
       (map-over-lines #'account-for-line (input-editor-buffer editor))
       (values maximal-x maximal-y))))
 
 ;;; FIXME implement the soft line wrapping
 (defun edward-cursor-position-from-coordinates (editor rel-x rel-y)
-  "Computes the cursor position based on the relative pointercoordinates."
+  "Computes the cursor position based on the relative pointer coordinates."
   (let* ((buffer (input-editor-buffer editor))
          (lin-h (text-style-height (medium-text-style editor) editor))
          (linum (truncate rel-y lin-h))
@@ -422,6 +415,10 @@
           (smooth-replace-input slide string)
           (smooth-insert-input (edit-cursor sheet) string)))))
 
+;;; By virtue of being a command it aborts the current selection.
+(defmethod ie-abort ((sheet edward-mixin) (buffer cluffer:buffer) event numarg)
+  (declare (ignore sheet buffer event numarg)))
+
 ;;; Editing
 
 (defmethod ie-clear-input-buffer
@@ -483,6 +480,10 @@
   (declare (ignore buffer event numeric-argument))
   (setf (numeric-argument sheet) 4))
 
+(defmethod ie-complete-object
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore sheet buffer event numeric-argument)))
+
 (defmethod ie-insert-object
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (when-let ((ch (typecase event
@@ -493,17 +494,26 @@
             do (smooth-insert-item cursor ch)))))
 
 (defmethod ie-select-object
-    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+    ((sheet edward-mixin) (buffer cluffer:buffer) (event pointer-event) numeric-argument)
   (declare (ignore numeric-argument))
-  (if (typep event 'pointer-event)
-      (multiple-value-bind (line position)
-          (edward-cursor-position-from-coordinates sheet
-                                                   (pointer-event-x event)
-                                                   (pointer-event-y event))
-        (smooth-set-position (edit-cursor sheet) line position))
-      (smooth-set-position (edit-cursor sheet) (edit-cursor sheet)))
+  (multiple-value-bind (line position)
+      (edward-cursor-position-from-coordinates sheet
+                                               (pointer-event-x event)
+                                               (pointer-event-y event))
+    (smooth-set-position (edit-cursor sheet) line position))
   (let ((slide (find-slide sheet :select (edit-cursor sheet))))
-    (setf (getf (mark-properties slide) :active) t)))
+    (remf (mark-properties slide) :active)
+    (detach-mark slide)))
+
+(defmethod ie-select-object
+    ((sheet edward-mixin) (buffer cluffer:buffer) (event keyboard-event) numeric-argument)
+  (declare (ignore numeric-argument))
+  (smooth-set-position (edit-cursor sheet) (edit-cursor sheet))
+  (let ((slide (find-slide sheet :select (edit-cursor sheet))))
+    (unless (and (mark-attached-p slide)
+                 (getf (mark-properties slide) :active))
+      (move-buffer-slide slide (edit-cursor sheet))
+      (setf (getf (mark-properties slide) :active) t))))
 
 (defmethod ie-release-object
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
@@ -525,10 +535,13 @@
       (move-buffer-slide slide (edit-cursor sheet))
       (setf (getf (mark-properties slide) :active) t))))
 
+(defvar *ie-context-menu-p* nil)
 (defmethod ie-context-menu
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-arg)
-  (case (menu-choose '(:cut :copy :paste)
-                     :label "Selection menu" :scroll-bars nil)
-    (:cut (ie-cut sheet buffer event numeric-arg))
-    (:copy (ie-copy sheet buffer event numeric-arg))
-    (:paste (ie-paste sheet buffer event numeric-arg))))
+  (unless *ie-context-menu-p*
+    (let ((*ie-context-menu-p* t))
+      (case (menu-choose '(:cut :copy :paste)
+                         :label "Selection menu" :scroll-bars nil)
+        (:cut (ie-cut sheet buffer event numeric-arg))
+        (:copy (ie-copy sheet buffer event numeric-arg))
+        (:paste (ie-paste sheet buffer event numeric-arg))))))

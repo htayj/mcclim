@@ -107,24 +107,6 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
   (replay-output-record record (encapsulating-stream-stream stream)
                         region x-offset y-offset))
 
-(defmethod highlight-output-record ((record output-record) stream state)
-  (with-identity-transformation (stream)
-    (flet ((compute-region ()
-             ;; We can't "just" draw-rectangle :filled nil because the path lines
-             ;; rounding may get outside the bounding rectangle. -- jd 2019-02-01
-             (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* record)
-               (if (or (> (1+ x1) (1- x2))
-                       (> (1+ y1) (1- y2)))
-                   (bounding-rectangle record)
-                   (region-difference
-                    (bounding-rectangle record)
-                    (make-rectangle* (1+ x1) (1+ y1) (1- x2) (1- y2)))))))
-     (ecase state
-       (:highlight
-        (draw-design stream (compute-region) :ink +foreground-ink+))
-       (:unhighlight
-        (dispatch-repaint stream (compute-region)))))))
-
 
 (defclass updating-output-stream-mixin (updating-output-map-mixin)
   ((redisplaying-p
@@ -156,7 +138,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
 ;;; The TLS-RECORD-CONTEXT is a thread-safe data structure that allows for
 ;;; concurrent recording of drawing and text.
 
-(defclass tls-record-context ()
+(define-class-with-dynamic-slots tls-record-context ()
   ((stream
     :initarg :stream
     :accessor context-stream)
@@ -193,8 +175,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
    (text-buffer
     :dynamic t                          ; global value is shared
     :initarg :text-buffer
-    :accessor context-text-buffer))
-  (:metaclass class-with-dynamic-slots))
+    :accessor context-text-buffer)))
 
 ;;; We don't use ALLOCATE-MEDIUM, because we are not interested in the medium
 ;;; specialized by the backend. This faux medium is used only for recording.
@@ -276,10 +257,10 @@ add output recording facilities. It is not instantiable."))
   `(with-stream-context ,stream ((text-output-record ,record))
      ,@body))
 
-(defmacro with-stream-page-layout ((stream &key cursor layout) &body body)
+(defmacro with-stream-page-layout ((stream cursor layout) &body body)
   `(with-stream-context ,stream
-       ((text-cursor (or ,cursor (make-instance 'standard-text-cursor :sheet ,stream)))
-        (page-layout (or ,layout (stream-page-layout ,stream))))
+       ((text-cursor ,cursor)
+        (page-layout ,layout))
      ,@body))
 
 (defmacro with-end-of-line-action ((stream action) &body body)
@@ -295,6 +276,13 @@ add output recording facilities. It is not instantiable."))
   (check-type stream symbol)
   `(letf (((stream-end-of-page-action ,stream) ,action))
      ,@body))
+
+(defmacro with-overflow-actions ((stream end-of-line-action end-of-page-action)
+                                 &body body)
+  (with-stream-designator (stream '*standard-input*)
+    `(letf (((stream-end-of-line-action ,stream) ,end-of-line-action)
+            ((stream-end-of-page-action ,stream) ,end-of-page-action))
+       ,@body)))
 
 ;;; FIXME make this macro a base for CHANGING-SPACE-REQUIREMENTS (w/o frames)
 ;;; and make it also collect SCROLL-EXTENT requests.
@@ -412,10 +400,10 @@ add output recording facilities. It is not instantiable."))
 ;;; 16.4.3. Text Output Recording
 (defmethod stream-text-output-record
     ((stream standard-output-recording-stream) text-style)
-  (declare (ignore text-style))
+  (orf text-style (medium-text-style stream))
   (or (stream-current-text-output-record stream)
       (setf (stream-current-text-output-record stream)
-            (stream-open-text-output-record stream))))
+            (stream-open-text-output-record stream text-style))))
 
 (defun stream-advance-one-line (stream cursor soft-newline-p)
   (nest
@@ -432,8 +420,7 @@ add output recording facilities. It is not instantiable."))
          (:left-to-right (values (+ cx hsize hspace) y0))
          (:right-to-left (values (- cx hsize hspace) y0)))
      (setf (cursor-position cursor) (values updated-cx updated-cy))))
-  (unless soft-newline-p
-    (empty-stream-cursor stream cursor))
+  (empty-stream-cursor stream cursor)
   (stream-advance-one-line-hook stream cursor soft-newline-p))
 
 (defun stream-advance-one-line-hook (stream cursor soft-newline-p)
@@ -448,99 +435,27 @@ add output recording facilities. It is not instantiable."))
 (defun stream-advance-one-page (stream cursor)
   (setf (cursor-position cursor) (stream-cursor-initial-position stream)))
 
-;;; FIXME merge both methods(?)
-(defgeneric %rewrap-text-output-record-chunk (stream cursor record chunk)
-  (:method (stream cursor record (chunk output-record))
-    (let* ((break-line-p (member (stream-end-of-line-action stream) '(:wrap :wrap*)))
-           (break-page-p (member (stream-end-of-page-action stream) '(:wrap :wrap*)))
-           (fresh-line-p (zerop (stream-text-offset stream cursor)))
-           (fresh-page-p (zerop (stream-page-offset stream cursor))))
-      (tagbody
-         (go :start-line)
-       :break-page
-         (stream-advance-one-page stream cursor)
-         (setf fresh-page-p t)
-         (setf fresh-line-p t)
-         (go :start-line)
-       :break-line
-         (stream-advance-one-line stream cursor t)
-         (setf fresh-line-p t)
-         (go :start-line)
-       :start-line
-         (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
-             (stream-cursor-motion stream cursor chunk)
-           (when (and eop-p break-page-p (not fresh-page-p))
-             (go :break-page))
-           (when (and eol-p break-line-p (not fresh-line-p))
-             (go :break-line))
-           (set-output-record-origin* chunk dx dy)
-           (add-output-record chunk record)
-           (setf (cursor-position cursor) (values fx fy)
-                 (cursor-offset cursor) (values bx by)
-                 (cursor-extent cursor) (values ex ey))))))
-  (:method (stream cursor record (chunk draw-text-output-record))
-    (let* ((break-line-p (member (stream-end-of-line-action stream) '(:wrap :wrap*)))
-           (break-page-p (member (stream-end-of-page-action stream) '(:wrap :wrap*)))
-           (fresh-page-p (zerop (stream-page-offset stream cursor)))
-           (string (slot-value chunk 'string))
-           (text-style (graphics-state-text-style chunk))
-           (ink (graphics-state-ink chunk))
-           (start 0)
-           (end (length string))
-           (split end))
-      (tagbody
-         (go :start-line)
-       :break-page
-         (stream-advance-one-page stream cursor)
-         (setf fresh-page-p t)
-         (go :start-line)
-       :break-line
-         (stream-advance-one-line stream cursor t)
-         (setf start split split end)
-         (go :start-line)
-       :start-line
-         (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
-             (stream-cursor-motion stream cursor string :start start :end end
-                                                        :text-style text-style)
-           (when (and eop-p break-page-p (not fresh-page-p))
-             (go :break-page))
-           (when (and eol-p break-line-p)
-             (setf split (stream-text-break stream cursor text-style
-                                            string start end)))
-           (let* ((sub-string (create-string string start split))
-                  (sub-record (make-draw-text-output-record stream sub-string dx dy
-                                                            text-style ink)))
-             (add-output-record sub-record record))
-           (setf (cursor-position cursor) (values fx fy)
-                 (cursor-offset cursor) (values bx by)
-                 (cursor-extent cursor) (values ex ey))
-           (when (and split (/= split end))
-             (setf fresh-page-p nil)
-             (go :break-line)))))))
-
 ;;; This function takes TEXT-OUTPUT-RECORD-CHUNKS and depending on the record's
 ;;; start position, stream margins and overflow actions splits them into parts
 ;;; that are replayed onto the stream. These parts are added to the text output
 ;;; record as children. The end cursor position is updated. -- jd 2024-11-15
 (defun rewrap-text-output-record (stream record)
-  (let* ((cursor (record-text-cursor record))
-         (chunks (text-output-record-chunks record)))
-    (domap (chunk chunks)
-      (multiple-value-bind (dx dy fx fy bx by ex ey)
-          (if (typep chunk 'gs-text-style-mixin)
-              (stream-cursor-motion stream cursor " " :text-style
-                                    (graphics-state-text-style chunk))
-              (stream-cursor-motion stream cursor chunk))
-        (declare (ignore dx dy fx fy))
-        (setf (cursor-offset cursor) (values bx by)
-              (cursor-extent cursor) (values ex ey))))
-    (domap (chunk chunks)
-      (%rewrap-text-output-record-chunk stream cursor record chunk))))
+  (let ((cursor (record-text-cursor record)))
+    (setf (cursor-position cursor)
+          (output-record-start-cursor-position record))
+    (stream-rewrap-text-record stream cursor record)))
 
 ;;; This function either creates a new one, or reopens the last output record.
 ;;; Currently we simply create a new one.
-(defgeneric stream-open-text-output-record (stream)
-  (:method ((stream standard-output-recording-stream))
+(defgeneric stream-open-text-output-record (stream text-style)
+  (:method ((stream standard-output-recording-stream) text-style)
+    (let ((cursor (stream-text-cursor stream)))
+      (empty-stream-cursor stream cursor)
+      (multiple-value-bind (dx dy fx fy bx by ex ey)
+          (stream-cursor-motion stream cursor " ")
+        (declare (ignore dx dy fx fy))
+        (setf (cursor-offset cursor) (values bx by)
+              (cursor-extent cursor) (values ex ey))))
     (make-instance 'standard-text-displayed-output-record :stream stream)))
 
 (defmethod stream-close-text-output-record ((stream standard-output-recording-stream))
@@ -552,12 +467,12 @@ add output recording facilities. It is not instantiable."))
             (record-cursor (record-text-cursor record)))
         (update-cursor record-cursor stream-cursor)
         (tracking-cursor (stream record-cursor record)
-          (rewrap-text-output-record stream record))
+          (rewrap-text-output-record stream record)
+          (when (text-output-record-closed record)
+            (stream-advance-one-line stream record-cursor nil)))
         (update-cursor stream-cursor record-cursor)
         (tree-recompute-extent record)
-        (stream-add-output-record stream record)
-        (when (text-output-record-closed record)
-          (stream-advance-one-line stream stream-cursor nil)))
+        (stream-add-output-record stream record))
       (setf (needs-scroll-p stream) t)
       t)))
 
@@ -621,7 +536,8 @@ add output recording facilities. It is not instantiable."))
                (stream-add-string-output string seg-start i)
                (stream-add-string-output "        " 0 8)
                (setq seg-start (1+ i)))))
-          (stream-add-string-output string seg-start end))))
+          (unless (= seg-start end)
+            (stream-add-string-output string seg-start end)))))
     (when force-p
       (force-output stream))))
 
@@ -647,7 +563,7 @@ add output recording facilities. It is not instantiable."))
 
 (defmethod invoke-with-output-to-output-record
     ((stream output-recording-stream) continuation record-type
-     &rest initargs &key parent)
+     &rest initargs &key parent &allow-other-keys)
   (orf record-type 'standard-sequence-output-record)
   (with-keywords-removed (initargs (:parent))
     (let ((new-record (apply #'make-instance record-type initargs)))
@@ -660,6 +576,22 @@ add output recording facilities. It is not instantiable."))
         (when parent
           (add-output-record new-record parent)))
       new-record)))
+
+(defmacro with-output-to-parent-record ((stream parent) &body body)
+  (with-gensyms (cont str rec)
+    `(flet ((,cont (,str ,rec)
+              (declare (ignorable ,str ,rec))
+              ,@body))
+       (invoke-with-output-to-parent-record ,stream (function ,cont) ,parent))))
+
+(defmethod invoke-with-output-to-parent-record
+    ((stream output-recording-stream) continuation parent)
+  (with-output-recording-options (stream :record t :draw nil)
+    (with-stream-context stream
+        ((draw-output-record parent)
+         (text-output-record nil))
+      (funcall continuation stream parent)))
+  parent)
 
 (defmethod invoke-with-output-to-pixmap
     ((sheet output-recording-stream) cont &key width height)
@@ -867,16 +799,18 @@ add output recording facilities. It is not instantiable."))
 
 (defmethod repaint-sheet :around ((stream output-recording-stream) region)
   (declare (ignore region))
+  (unless (eq (output-history-lock-owner (stream-output-history stream))
+              (clim-sys:current-process)))
   (with-stream-history-locked (stream :repaint-sheet)
     (with-output-recording-options (stream :record nil :draw t)
       (call-next-method))))
 
 ;;; Check an invariant to avoid deadlocks with the mirror.
-(defmethod dispatch-repaint :before ((stream output-recording-stream) region)
+(defmethod dispatch-repaint :around ((stream output-recording-stream) region)
   (declare (ignore region))
-  (assert (not (eq (output-history-lock-owner
-                    (stream-output-history stream))
-                   (clim-sys:current-process)))))
+  (unless (eq (output-history-lock-owner (stream-output-history stream))
+              (clim-sys:current-process))
+    (call-next-method)))
 
 (defmethod scroll-extent :around ((stream output-recording-stream) x y)
   (declare (ignore x y))
