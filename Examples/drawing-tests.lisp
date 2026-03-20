@@ -111,6 +111,7 @@
   (let ((pattern (clime:with-output-to-drawing-stream
                      (stream :raster :pattern
                              :width *width* :height *height*
+                             :recording-p t
                              :end-of-line-action :allow
                              :end-of-page-action :allow)
                    (%draw-1-test frame stream item))))
