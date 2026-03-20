@@ -12,6 +12,7 @@
 *** Utilities and clim-sys changes
 - binding dynamic variables (and slots) does not consume the stack
 - make dynamic slots work on LispWorks (it has broken MOP)
+- DREI and ESA are no longer dependencies of McCLIM
 
 *** Command Processing
 - recompiling McCLIM does not delete preexisting command tables
@@ -37,6 +38,8 @@
 - fix a bug where OPTION-PANE was not repainted when we have changed its value
   with a scroller or programatically (method ordering issue).
 
+- add a new pane type ACCEPT-VALUES-PANE
+
 *** Stream improvements
 
 - page layout of the stream is a thread-local slot
@@ -44,6 +47,8 @@
   It is possible now to have two different page layouts (i.e margins) and write
   to them concurrently without corrupting the output record history with
   different margins, line directions etc.
+
+- rewrite from scratch the macro ACCEPTING-VALUES
 
 *** Windowing substrate changes (ports, pointers, events, repaint etc)
 
@@ -60,6 +65,7 @@
 *** Input editing changes
 - allow for non-character elements in the buffer
 - don't bypass sheet trampolines in gadgets to include all drawing options
+- WITH-INPUT-EDITING and WITH-INPUT-EDITOR-TYPEOUT has been rewritten
 
 *** CLIM II conformance
 
@@ -67,13 +73,13 @@
 
 ** Example and Application changes
 
-**** Modifier demo by Andrea De Michele
+**** [new] "Modifier" demo by Andrea De Michele
 
 A demo demonstrates the use of a modifier of a presentation.
 
 (clim-demo:demodemo) > "Modifier" button
 
-**** Slider Test by Charlie McMackin
+**** [new] "Slider Test" demo by Charlie McMackin
 
 This demo shows new capabilities of slider gadgets including tick marks and
 label styles.
@@ -82,7 +88,15 @@ label styles.
 
 - fix radar-gadget rendering by Charlie McMackin
 
-**** Fix various layout regressions in Clouseau
+**** [new] "Borders and outlines" demo
+This interactive demo tests SURROUNDING-OUTPUT-WITH-BORDER whith and without
+shadows, as an outline or as a border.
+**** [new] "SEOS with-room-for-graphics" demo
+This demo illustrates embedding graphics and text on the same baseline in a
+paragraph. It tests wrapping and text direction (LTR and RTL), and drawings that
+don't modify the cursor position (move-cursor nil).
+**** [fix] Refactor of ACCEPTING-VALUES-TEST demo
+**** [fix] Fixes for layout regressions in Clouseau
 
 ** Backend changes
 - raster backend renders faster when recording is not required (#1493)
