@@ -86,7 +86,7 @@
                   (stream-page-region stream) cached)
             cached))))))
 
-(defun invoke-with-temporary-page (stream continuation &key margins move-cursor)
+(defun invoke-with-temporary-page (stream continuation &key margins (move-cursor t))
   (flet ((do-it ()
            (letf (((stream-text-margins stream) margins))
              (funcall continuation stream))))
