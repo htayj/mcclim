@@ -296,7 +296,11 @@
                  (write-noise-object item stream))))
            (replay-value-object (item stream)
              (with-text-face (stream :bold)
-               (write-value-object item stream)))
+               (with-output-as-presentation
+                   (stream (accept-result-object item)
+                           (accept-result-type item)
+                           :single-box t)
+                 (write-value-object item stream))))
            (replay-item (item stream)
              (typecase item
                (noise-string (replay-noise-object item stream))
