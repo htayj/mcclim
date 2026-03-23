@@ -108,11 +108,19 @@
         (errorp (error 'command-table-not-found :command-table-name name))
         (t nil)))
 
-(setf (gethash 'global-command-table *command-tables*)
-      (make-instance 'standard-command-table
-                     :name 'global-command-table
-                     :inherit-from nil
-                     :menu nil))
+(unless (gethash 'global-command-table *command-tables*)
+  (setf (gethash 'global-command-table *command-tables*)
+        (make-instance 'standard-command-table
+                       :name 'global-command-table
+                       :inherit-from nil
+                       :menu nil)))
+
+(unless (gethash 'user-command-table *command-tables*)
+  (setf (gethash 'user-command-table *command-tables*)
+        (make-instance 'standard-command-table
+                       :name 'user-command-table
+                       :inherit-from nil
+                       :menu nil)))
 
 ;;; adjusted to allow anonymous command-tables for menu-bars
 (defun make-command-table (name &key inherit-from menu inherit-menu (errorp t))
@@ -126,8 +134,6 @@
         (when name
           (setf (gethash name *command-tables*) result))
         result)))
-
-(make-command-table 'user-command-table)
 
 (defmacro define-command-table (name &key (inherit-from '(global-command-table))
                                           (menu nil menu-supplied-p)
