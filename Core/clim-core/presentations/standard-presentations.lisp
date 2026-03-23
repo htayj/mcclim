@@ -68,7 +68,12 @@
                       (suggest "" nil))))
              (complete-from-generator so-far #'generator
                                       *partial-completion-gestures* :action action))))
-    (values (complete-input stream (function completer)))))
+    (multiple-value-bind (object successp string)
+        (complete-input stream (function completer))
+      (declare (ignore object))
+      (unless successp
+        (simple-parse-error "~S is not of type ~S" string type))
+      (values nil type))))
 
 ;;; Standard presentation type `boolean'
 
