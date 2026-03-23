@@ -303,33 +303,6 @@
                             input
                             type))))
 
-(defmethod stream-accept ((stream string-stream) type
-                          &key (view (stream-default-view stream))
-                               (default nil defaultp)
-                               (default-type nil default-type-p)
-                               (activation-gestures nil activationsp)
-                               (additional-activation-gestures
-                                nil additional-activations-p)
-                               (delimiter-gestures nil delimitersp)
-                               (additional-delimiter-gestures
-                                nil additional-delimiters-p)
-                          &allow-other-keys)
-  (with-activation-gestures ((if additional-activations-p
-                                 additional-activation-gestures
-                                 activation-gestures)
-                             :override activationsp)
-    (with-delimiter-gestures ((if additional-delimiters-p
-                                  additional-delimiter-gestures
-                                  delimiter-gestures)
-                              :override delimitersp)
-      (multiple-value-bind (object object-type)
-          (apply-presentation-generic-function
-           accept
-           type stream view
-           `(,@(and defaultp `(:default ,default))
-             ,@(and default-type-p `(:default-type ,default-type))))
-        (values object (or object-type type))))))
-
 (defmethod stream-accept ((stream standard-extended-input-stream) type
                           &rest args
                           &key (view (stream-default-view stream))
@@ -383,12 +356,6 @@
              nil)
             (t
              (display-using-mode stream prompt-string default-string))))))
-
-(defmethod prompt-for-accept ((stream string-stream) type view
-                              &rest other-args
-                              &key &allow-other-keys)
-  (declare (ignore type view other-args))
-  nil)
 
 ;;; When no accept method has been defined for a type, allow some kind of
 ;;; input.  The accept can be satisfied with pointer input, of course, and this
