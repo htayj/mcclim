@@ -244,35 +244,26 @@
           (values accepted-object accepted-type)))))
     (values accepted-object accepted-type)))
 
-;;; XXX This needs work! It needs to do everything that accept does for
-;;; expanding ptypes and setting up recursive call processing
 (defun accept-from-string (type string
                            &rest args
                            &key view
-                                (default nil defaultp)
-                                (default-type nil default-type-p)
+                                default
+                                default-type
                                 activation-gestures
                                 additional-activation-gestures
                                 delimiter-gestures
                                 additional-delimiter-gestures
                                 (start 0)
                                 (end (length string)))
-  (declare (ignore view
+  (declare (ignore view default default-type
                    activation-gestures additional-activation-gestures
                    delimiter-gestures additional-delimiter-gestures))
-  (when (and defaultp (not default-type-p))
-    (error ":DEFAULT specified without :DEFAULT-TYPE."))
-  (when (zerop (- end start))
-    (if defaultp
-        (return-from accept-from-string
-          (values default default-type 0))
-        (empty-input-for-type type)))
-  (let ((stream (make-instance 'string-input-stream
-                               :string string :start start :end end)))
-    (multiple-value-bind (val ptype)
+  (let ((stream (make-instance 'string-input-stream :string string
+                                                    :start start :end end)))
+    (multiple-value-bind (object type)
         (with-keywords-removed (args (:start :end))
-          (apply #'stream-accept stream type :history nil :view +textual-view+ args))
-      (values val ptype (+ (stream-scan-pointer stream) start)))))
+          (apply #'accept type :stream stream args))
+      (values object type (stream-scan-pointer stream)))))
 
 (defun accept-using-read
     (stream ptype &key ((:read-eval *read-eval*) nil) &allow-other-keys)
