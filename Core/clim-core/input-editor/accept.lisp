@@ -313,9 +313,17 @@
 (defmethod stream-accept ((stream string-input-stream) type &rest args)
   (apply #'accept-1 stream type args))
 
-;;; KLUDGE: ACCEPT-1 is called WITH-EDITING-INPUT while the input
-;;; editing depends on presentations. Function is defined in the file
-;;; input-editing.lisp.
+;;; FIXME we should also specialize to all ANSI composite streams and ensure
+;;; trampolines (i.e TWO-WAY-STREAM-INPUT-STREAM). -- jd 2026-03-23
+(defmethod stream-accept ((stream string-stream) type &rest args)
+  (unless (input-stream-p stream)
+    (error "~s is not an input stream." stream))
+  (let ((string (make-array 0 :adjustable t :fill-pointer t)))
+    (loop for ch = (read-char stream nil nil)
+          while ch
+          do (vector-push-extend ch string))
+    (let ((istr (make-instance 'string-input-stream :string string)))
+      (apply #'accept-1 istr type args))))
 
 (defmethod prompt-for-accept ((stream t)
                               type view
