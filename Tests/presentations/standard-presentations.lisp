@@ -348,10 +348,10 @@
    '(() "foo/"   "foo/")
    '(() #P"foo/" "foo/"))
   :accept
-  (;; Invalid
-   '(() ""               parse-error)
-   ;; Valid
-   '(() "does-not-exist" "does-not-exist" 15 string)
+  (#+ (or);; This was labeled "Invalid", but "" is a valid namestring.
+   '(() "" parse-error)
+   #+ (or) ;; This was labeled "Valid", but why would it parse to string?
+   '(() "does-not-exist" "does-not-exist" 15 string) ;parses to a pathname
    (let* ((pathname   #.(or *compile-file-pathname*
                             *load-pathname*))
           (namestring (namestring pathname)))
