@@ -101,7 +101,7 @@
                                            %%EndComments~%~%")
            (write-postscript-dictionary file-stream)
            (dolist (text-style (clim-postscript-font:device-fonts stream))
-             (write-font-to-postscript-stream medium text-style))
+             (write-font-to-postscript-stream stream text-style))
            (start-page stream)
            (format file-stream "~@[~A ~]~@[~A translate~%~]" translate-x translate-y)
 
