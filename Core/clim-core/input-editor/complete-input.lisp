@@ -71,11 +71,24 @@
   (with-input-editing (stream)
     (apply #'complete-input stream function args)))
 
+;;; STRING-INPUT-STREAM is not interactive, but we still need to go by character
+;;; to allow completing input for substrings, for example "ye, 42". Furthermore
+;;; we need to call STREAM-READ-GESTURE to ensure that scan pointer is updated.
 (defmethod complete-input ((stream string-input-stream) function &rest args)
   (declare (ignore args))
-  (multiple-value-bind (string successp object)
-      (funcall function (stream-input-buffer stream) :complete)
-    (values object successp string)))
+  (let ((so-far (create-string "" 0 0)))
+    (loop for ch = (read-gesture :stream stream)
+          do (cond ((null ch)
+                    (loop-finish))
+                   ((or (delimiter-gesture-p ch)
+                        (activation-gesture-p ch))
+                    (unread-gesture ch :stream stream)
+                    (loop-finish))
+                   (t
+                    (vector-push-extend ch so-far))))
+    (multiple-value-bind (string successp object)
+        (funcall function so-far :complete)
+      (values object successp string))))
 
 (defmethod complete-input :around ((stream input-editing-stream) function
                                    &key partial-completers
