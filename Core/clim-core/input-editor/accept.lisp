@@ -204,7 +204,7 @@
                   (unless defaultp
                     (simple-parse-error "Empty input for type ~S with no supplied default." type))
                   (setf accepted-object default accepted-type default-type)
-                  (presentation-replace-input*
+                  (presentation-replace-input
                    stream default default-type view :rescan nil)
                   (return-from accept-1
                     (values accepted-object accepted-type)))))
@@ -222,7 +222,7 @@
            ;; a single ACCEPT-RESULT, so during rescan we have less parsing.
            ;; -- jd 2025-10-12
            (when (and replace-input (input-editing-stream-p stream))
-             (presentation-replace-input
+             (presentation-sensitize-input
               stream accepted-object accepted-type view :rescan nil))
            (values accepted-object accepted-type))
        ;; A presentation was clicked on, or something.
@@ -236,7 +236,7 @@
                        (not (stream-rescanning-p stream)))
               ;; Remove all items in the current chunk before inserting the new
               ;; result to avoid misleading text in the buffer.
-              (presentation-replace-input*
+              (presentation-replace-input
                stream object object-type view :rescan nil))
             (setf accepted-type
                   (make-presentation-type-specifier accepted-type :echo nil)))

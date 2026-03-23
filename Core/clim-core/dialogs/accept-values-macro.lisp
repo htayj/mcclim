@@ -243,10 +243,10 @@
   (if (stringp query)
       (replace-input stream query)
       (if (query-current-ptype query)
-          (presentation-replace-input* stream
-                                       (query-current-value query)
-                                       (query-current-ptype query)
-                                       (query-view query))
+          (presentation-replace-input stream
+                                      (query-current-value query)
+                                      (query-current-ptype query)
+                                      (query-view query))
           (replace-input stream ""))))
 
 

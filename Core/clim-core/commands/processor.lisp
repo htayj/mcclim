@@ -262,9 +262,9 @@
                (let ((complete-command (ensure-complete-command command command-table stream)))
                  (with-presentation-type-options (command ptype)
                    (when echo
-                     (presentation-replace-input* stream complete-command
-                                                  `(command :command-table ,command-table)
-                                                  +textual-view+)))
+                     (presentation-replace-input stream complete-command
+                                                 `(command :command-table ,command-table)
+                                                 +textual-view+)))
                  complete-command))))
           ((typep stream 'input-editing-stream)
            (handler-case
