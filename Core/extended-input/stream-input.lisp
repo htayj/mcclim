@@ -441,7 +441,7 @@ keys read."))
 ;;; STREAM-READ-GESTURE on arbitrary streams. Defined for convenience.
 
 (defmethod stream-read-gesture ((stream stream) &key peek-p &allow-other-keys)
-  (assert (eql (stream-element-type stream) 'character))
+  (assert (subtypep (stream-element-type stream) 'character))
   (if-let ((char (if peek-p
                      ;; SLIME/SBCL INPUT streams block on PEEK-CHAR.
                      (and (listen stream)
