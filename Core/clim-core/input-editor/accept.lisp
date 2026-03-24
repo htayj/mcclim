@@ -54,13 +54,12 @@
    accept-present-default ptype stream view
    default default-supplied-p present-p query-identifier))
 
+;;; The spec says "default-type most be a presentation type specifier", but the
+;;; examples we have imply that default-type is optional, so we'll be liberal in
+;;; what we accept.
+
 (defvar *recursive-accept-p* nil)
 (defvar *recursive-accept-1-p* nil)
-(defvar *active-history-type* nil)
-
-;;; The spec says "default-type most be a presentation type specifier", but the
-;;; examples we have imply that default-type is optional, so we'll be liberal
-;;; in what we accept.
 
 (defun accept (type &rest rest-args &key
                (stream *standard-input*)
@@ -76,8 +75,8 @@
                (additional-activation-gestures nil additional-activators-p)
                (delimiter-gestures nil delimitersp)
                (additional-delimiter-gestures nil additional-delimiters-p))
-  (declare (ignore insert-default replace-input active-p prompt prompt-mode
-                   display-default query-identifier))
+  (declare (ignore default insert-default replace-input active-p
+                   prompt prompt-mode display-default query-identifier))
   (handler-bind ((abort-gesture
                    (lambda (condition)
                      ;; to give outer handlers a chance to say "I know
@@ -103,62 +102,17 @@
                 (list* :default-type real-default-type rest-args)))
         (when historyp
           (setf rest-args (list* :history real-history-type rest-args)))
-        (cond ((and viewp (symbolp view))
-               (setf rest-args
-                     (list* :view (funcall #'make-instance view) rest-args)))
-              ((consp view)
-               (setf rest-args
-                     (list* :view (apply #'make-instance view) rest-args))))
-        ;; Presentation type history interaction. According to the
-        ;; spec, if provide-default is true, we take the default from
-        ;; the presentation history. In addition, we'll implement the
-        ;; Genera behavior of temporarily putting the default on the
-        ;; history stack so the user can conveniently suck it in.
-        (labels ((get-history ()
-                   (when real-history-type
-                     (funcall-presentation-generic-function
-                      presentation-type-history-for-stream
-                      real-history-type stream)))
-                 (do-accept (args)
-                   (with-accept-activators
-                       (stream (or activation-gestures additional-activation-gestures)
-                               activatorsp additional-activators-p
-                               (or delimiter-gestures additional-delimiter-gestures)
-                               delimitersp additional-delimiters-p)
-                     (apply #'stream-accept stream real-type args))))
-          (let* ((default-from-history (and (not defaultp) provide-default))
-                 (history (get-history))
-                 (results
-                  (multiple-value-list
-                   (if history
-                       (unwind-protect
-                            (let ((*active-history-type* real-history-type))
-                              (cond (defaultp
-                                     (with-object-on-history
-                                         (history default real-default-type)
-                                       (do-accept rest-args)))
-                                    (default-from-history
-                                     (multiple-value-bind
-                                           (history-default history-type)
-                                         (presentation-history-top history
-                                                                   real-default-type)
-                                       (do-accept (if history-type
-                                                      (list* :default history-default
-                                                             :default-type history-type
-                                                             rest-args)
-                                                      rest-args))))
-                                    (t (do-accept rest-args))))
-                         (unless *recursive-accept-p*
-                           ;; (get-history) can return NIL if, for
-                           ;; example, the frame layout changes.
-                           (when-let ((history (get-history)))
-                             (presentation-history-reset-pointer history))))
-                       (do-accept rest-args)))))
-            (when-let ((results-history (get-history)))
-              (presentation-history-add results-history
-                                        (car results)
-                                        real-type))
-            (values-list results)))))))
+        (when viewp
+          ;; This seems to be an extension of dubious utility. -- jd 2026-03-24
+          (typecase view
+            (symbol (setf rest-args (list* :view (funcall #'make-instance view) rest-args)))
+            (cons   (setf rest-args (list* :view (apply #'make-instance view) rest-args)))))
+        (with-accept-activators
+            (stream (or activation-gestures additional-activation-gestures)
+                    activatorsp additional-activators-p
+                    (or delimiter-gestures additional-delimiter-gestures)
+                    delimitersp additional-delimiters-p)
+          (apply #'stream-accept stream real-type rest-args))))))
 
 (defun accept-1 (stream type &rest args
                  &key (view (stream-default-view stream))

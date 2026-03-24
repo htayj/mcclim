@@ -49,53 +49,26 @@ navigation has yet been performed."))
 a specific type."))
 
 (define-default-presentation-method presentation-type-history (type)
-  (if (frame-maintain-presentation-histories *application-frame*)
-      (with-presentation-type-decoded (name)
-        type
-        (let* ((ptype (get-ptype-metaclass name))
-               (history (history ptype)))
-          (case history
-            ((t)
-             (let* ((history-table (frame-presentation-history
-                                    *application-frame*))
-                    (history-object (gethash name history-table)))
-               (unless history-object
-                 (setf history-object
-                       (make-instance 'presentation-history)
-                       (gethash name history-table)
-                       history-object))
-               history-object))
-            ((nil)
-             nil)
-            (otherwise
-             (funcall-presentation-generic-function presentation-type-history
-                                                    type)))))))
-
-;;; Not in the spec, but I think this is necessary (or at any rate, the easiest
-;;; way) to control whether or not to use histories in a given context.
-(define-presentation-generic-function %presentation-type-history-for-stream
-    presentation-type-history-for-stream
-  (type-key parameters type stream)
-  (:documentation "Returns a type history or nil for a presentation TYPE and
-STREAM. This is used by McCLIM to decide whether or not to use histories in a
-given situation. A primary method specialized on just the type should
-call-next-method to get the \"real\" answer based on the stream type."))
-
-(define-default-presentation-method presentation-type-history-for-stream
-    (type stream)
-  (declare (ignore type stream))
-  nil)
-
-;;; method for clim-stream-pane in panes.lisp
-
-(define-presentation-method presentation-type-history-for-stream
-    ((type t) (stream input-editing-stream))
-  ;; What is the purpose of this? Makes stuff harder to do, so
-  ;; commented out...
-  ;;(if (not (stream-rescanning-p stream))
-  ;;       (funcall-presentation-generic-function presentation-type-history type)
-  ;;       nil)
-  (funcall-presentation-generic-function presentation-type-history type))
+  (and (frame-maintain-presentation-histories *application-frame*)
+       (with-presentation-type-decoded (name) type
+         (let* ((ptype (get-ptype-metaclass name))
+                (history (history ptype)))
+           (case history
+             ((t)
+              (let* ((history-table (frame-presentation-history
+                                     *application-frame*))
+                     (history-object (gethash name history-table)))
+                (unless history-object
+                  (setf history-object
+                        (make-instance 'presentation-history)
+                        (gethash name history-table)
+                        history-object))
+                history-object))
+             ((nil)
+              nil)
+             (otherwise
+              (funcall-presentation-generic-function presentation-type-history
+                                                     type)))))))
 
 (defun presentation-history-insert (history object ptype)
   "Unconditionally insert `object' as an input of presentation
