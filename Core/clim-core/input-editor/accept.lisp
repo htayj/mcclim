@@ -218,10 +218,7 @@
          (handler-bind ((input-not-of-required-type #'empty-input-handler)
                         (end-of-file #'end-of-file-handler))
            (invoke-accept stream)
-           ;; Below is not strictly necessary but it it groups parsed input into
-           ;; a single ACCEPT-RESULT, so during rescan we have less parsing.
-           ;; -- jd 2025-10-12
-           (when (and replace-input (input-editing-stream-p stream))
+           (when (input-editing-stream-p stream)
              (presentation-sensitize-input
               stream accepted-object accepted-type view :rescan nil))
            (values accepted-object accepted-type))
@@ -231,13 +228,8 @@
               accepted-type (or object-type type))
         (unless *recursive-accept-p*
           (setf (stream-activator stream) event))
-        (if (getf options :echo t)
-            (when (and replace-input
-                       (not (stream-rescanning-p stream)))
-              ;; Remove all items in the current chunk before inserting the new
-              ;; result to avoid misleading text in the buffer.
-              (presentation-replace-input
-               stream object object-type view :rescan nil))
+        (if (and replace-input (getf options :echo t))
+            (presentation-replace-input stream object object-type view :rescan nil)
             (setf accepted-type
                   (make-presentation-type-specifier accepted-type :echo nil)))
         (return-from accept-1
