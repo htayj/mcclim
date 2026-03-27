@@ -911,6 +911,7 @@ suitable for SUPER-NAME"))
             (return (values type expand-any-p)))))))
 
 (defun make-presentation-type-specifier (name-and-params &rest options)
+  (setf name-and-params (ensure-list name-and-params))
   (with-presentation-type-decoded (name)
       name-and-params
     (if-let ((ptype (find-presentation-type name nil)))
