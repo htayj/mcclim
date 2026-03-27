@@ -68,7 +68,12 @@
                       (suggest "" nil))))
              (complete-from-generator so-far #'generator
                                       *partial-completion-gestures* :action action))))
-    (values (complete-input stream (function completer)))))
+    (multiple-value-bind (object successp string)
+        (complete-input stream (function completer))
+      (declare (ignore object))
+      (unless successp
+        (simple-parse-error "~S is not of type ~S" string type))
+      (values nil type))))
 
 ;;; Standard presentation type `boolean'
 
@@ -943,7 +948,7 @@
              (loop-finish))))
 
 (define-presentation-method accept ((type or)
-                                    (stream input-editing-stream)
+                                    stream
                                     (view textual-view)
                                     &key &allow-other-keys)
   (loop with string = (read-token stream)
@@ -987,7 +992,7 @@
            :acceptably acceptably :for-context-type for-context-type))
 
 (define-presentation-method accept
-    ((type and) (stream input-editing-stream) (view textual-view) &rest args)
+    ((type and) stream (view textual-view) &rest args)
   (let ((subtype (first types)))
     (multiple-value-bind (obj ptype)
         (apply-presentation-generic-function accept subtype stream view args)

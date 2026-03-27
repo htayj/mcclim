@@ -223,8 +223,7 @@
       (call-next-method))))
 
 (defmethod input-editor-format ((stream t) format-string &rest format-args)
-  (unless (and (typep stream 'string-stream)
-               (input-stream-p stream))
+  (unless (typep stream 'string-input-stream)
     (apply #'format stream format-string format-args)))
 
 
@@ -247,21 +246,18 @@
 ;;; not interactive.
 (defclass string-input-stream (input-stream fundamental-character-input-stream)
   ((input-buffer :accessor stream-input-buffer)
-   (scan-pointer :accessor stream-scan-pointer :initform 0))
-  (:documentation "An implementation of string-stream for ACCEPT-FROM-STING."))
+   (zero-pointer :accessor stream-zero-pointer)
+   (scan-pointer :accessor stream-scan-pointer))
+  (:documentation "Implements input editing for ACCEPT-FROM-STRING."))
 
 (defmethod initialize-instance :after ((stream string-input-stream)
                                        &key (string (error "A string must be provided"))
                                             (start 0)
                                             (end (length string))
                                        &allow-other-keys)
-  (setf (stream-input-buffer stream)
-        (replace (make-array (- end start) :element-type 'character
-                                           :fill-pointer (- end start))
-                 string :start2 start :end2 end)))
-
-(defmethod stream-zero-pointer ((stream string-input-stream))
-  0)
+  (setf (stream-input-buffer stream) string)
+  (setf (stream-zero-pointer stream) start
+        (stream-scan-pointer stream) start))
 
 (defmethod stream-element-type ((stream string-input-stream))
   'character)

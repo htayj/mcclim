@@ -783,8 +783,10 @@
     (redraw-input-buffer stream)
     (stream-scan-pointer stream)))
 
-(defmethod presentation-replace-input
-    ((stream standard-input-editing-stream) object type view
+;;; This function makes the part of the buffer [buffer-start, scan-cursor] an
+;;; accept-result. Old elements are reused when the result is unparsed.
+(defmethod presentation-sensitize-input
+    (stream object type view
      &key (buffer-start (stream-zero-pointer stream))
           (atomic nil)
           (rescan nil)
@@ -804,19 +806,10 @@
         (redraw-input-buffer stream))
     (stream-scan-pointer stream)))
 
-;;; This function is used to insert accept that is not a result of parsing -
-;;; most notably after clicking presentation or filling it for "empty input".
-;;; It first replaces input with its string representation, and then replaces
-;;; that text with an accept-result. This is to ensure that when unparsed we
-;;; will get the string representation of the item instead of unrelated text.
-;;;
-;;; UX improvement opportunity: we can unparse unreadable elements into keys to
-;;; a hash table that is local to the input editing context, so that they can be
-;;; reparsed even when unreadable.
-;;;
-;;; -- jd 2025-12-05
-(defun presentation-replace-input*
-    (stream object type view
+;;; This function kills the part of the buffer [buffer-start, scan-cursor] and
+;;; inserts in an accept-result with its printed representation as items.
+(defmethod presentation-replace-input
+    ((stream standard-input-editing-stream) object type view
      &rest args
      &key (buffer-start (stream-zero-pointer stream))
           (rescan nil)
@@ -826,5 +819,5 @@
   (multiple-value-bind (string acceptably-p)
       (try-present-acceptably-to-string object type view)
     (replace-input stream string :rescan nil :buffer-start buffer-start)
-    (apply #'presentation-replace-input stream object type view
+    (apply #'presentation-sensitize-input stream object type view
            :atomic (not acceptably-p) args)))

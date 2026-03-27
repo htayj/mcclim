@@ -57,7 +57,7 @@
   (map nil (lambda (case)
              (destructuring-bind
                  (parameters input expected-value
-                  &optional (expected-position (1+ (length input))) ; activation gestures
+                  &optional (expected-position (length input))
                             (expected-type     (make-presentation-type
                                                 presentation-type-name parameters)))
                  case
@@ -78,7 +78,10 @@
                             "For presentation type ~S and input ~S, ~
                              expected type ~S but got ~S"
                             presentation-type input expected-type type)
-                        (is (eql expected-position position)
+                        ;; The input may and at the expected-position or we
+                        ;; might have also consumed the activation gesture.
+                        (is (or (eql expected-position position)
+                                (eql (1+ expected-position) position))
                             "For presentation type ~S and input ~S, ~
                              expected final position ~D but got ~D"
                             presentation-type input expected-position position))))))))
@@ -345,10 +348,10 @@
    '(() "foo/"   "foo/")
    '(() #P"foo/" "foo/"))
   :accept
-  (;; Invalid
-   '(() ""               parse-error)
-   ;; Valid
-   '(() "does-not-exist" "does-not-exist" 15 string)
+  (#+ (or);; This was labeled "Invalid", but "" is a valid namestring.
+   '(() "" parse-error)
+   #+ (or) ;; This was labeled "Valid", but why would it parse to string?
+   '(() "does-not-exist" "does-not-exist" 15 string) ;parses to a pathname
    (let* ((pathname   #.(or *compile-file-pathname*
                             *load-pathname*))
           (namestring (namestring pathname)))

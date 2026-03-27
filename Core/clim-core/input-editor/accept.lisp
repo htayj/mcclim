@@ -204,7 +204,7 @@
                   (unless defaultp
                     (simple-parse-error "Empty input for type ~S with no supplied default." type))
                   (setf accepted-object default accepted-type default-type)
-                  (presentation-replace-input*
+                  (presentation-replace-input
                    stream default default-type view :rescan nil)
                   (return-from accept-1
                     (values accepted-object accepted-type)))))
@@ -222,7 +222,7 @@
            ;; a single ACCEPT-RESULT, so during rescan we have less parsing.
            ;; -- jd 2025-10-12
            (when (and replace-input (input-editing-stream-p stream))
-             (presentation-replace-input
+             (presentation-sensitize-input
               stream accepted-object accepted-type view :rescan nil))
            (values accepted-object accepted-type))
        ;; A presentation was clicked on, or something.
@@ -236,7 +236,7 @@
                        (not (stream-rescanning-p stream)))
               ;; Remove all items in the current chunk before inserting the new
               ;; result to avoid misleading text in the buffer.
-              (presentation-replace-input*
+              (presentation-replace-input
                stream object object-type view :rescan nil))
             (setf accepted-type
                   (make-presentation-type-specifier accepted-type :echo nil)))
@@ -244,35 +244,26 @@
           (values accepted-object accepted-type)))))
     (values accepted-object accepted-type)))
 
-;;; XXX This needs work! It needs to do everything that accept does for
-;;; expanding ptypes and setting up recursive call processing
 (defun accept-from-string (type string
                            &rest args
                            &key view
-                                (default nil defaultp)
-                                (default-type nil default-type-p)
+                                default
+                                default-type
                                 activation-gestures
                                 additional-activation-gestures
                                 delimiter-gestures
                                 additional-delimiter-gestures
                                 (start 0)
                                 (end (length string)))
-  (declare (ignore view
+  (declare (ignore view default default-type
                    activation-gestures additional-activation-gestures
                    delimiter-gestures additional-delimiter-gestures))
-  (when (and defaultp (not default-type-p))
-    (error ":DEFAULT specified without :DEFAULT-TYPE."))
-  (when (zerop (- end start))
-    (if defaultp
-        (return-from accept-from-string
-          (values default default-type 0))
-        (empty-input-for-type type)))
-  (let ((stream (make-instance 'string-input-stream
-                               :string string :start start :end end)))
-    (multiple-value-bind (val ptype)
+  (let ((stream (make-instance 'string-input-stream :string string
+                                                    :start start :end end)))
+    (multiple-value-bind (object type)
         (with-keywords-removed (args (:start :end))
-          (apply #'stream-accept stream type :history nil :view +textual-view+ args))
-      (values val ptype (+ (stream-scan-pointer stream) start)))))
+          (apply #'accept type :stream stream args))
+      (values object type (stream-scan-pointer stream)))))
 
 (defun accept-using-read
     (stream ptype &key ((:read-eval *read-eval*) nil) &allow-other-keys)
@@ -303,33 +294,6 @@
                             input
                             type))))
 
-(defmethod stream-accept ((stream string-stream) type
-                          &key (view (stream-default-view stream))
-                               (default nil defaultp)
-                               (default-type nil default-type-p)
-                               (activation-gestures nil activationsp)
-                               (additional-activation-gestures
-                                nil additional-activations-p)
-                               (delimiter-gestures nil delimitersp)
-                               (additional-delimiter-gestures
-                                nil additional-delimiters-p)
-                          &allow-other-keys)
-  (with-activation-gestures ((if additional-activations-p
-                                 additional-activation-gestures
-                                 activation-gestures)
-                             :override activationsp)
-    (with-delimiter-gestures ((if additional-delimiters-p
-                                  additional-delimiter-gestures
-                                  delimiter-gestures)
-                              :override delimitersp)
-      (multiple-value-bind (object object-type)
-          (apply-presentation-generic-function
-           accept
-           type stream view
-           `(,@(and defaultp `(:default ,default))
-             ,@(and default-type-p `(:default-type ,default-type))))
-        (values object (or object-type type))))))
-
 (defmethod stream-accept ((stream standard-extended-input-stream) type
                           &rest args
                           &key (view (stream-default-view stream))
@@ -340,9 +304,17 @@
 (defmethod stream-accept ((stream string-input-stream) type &rest args)
   (apply #'accept-1 stream type args))
 
-;;; KLUDGE: ACCEPT-1 is called WITH-EDITING-INPUT while the input
-;;; editing depends on presentations. Function is defined in the file
-;;; input-editing.lisp.
+;;; FIXME we should also specialize to all ANSI composite streams and ensure
+;;; trampolines (i.e TWO-WAY-STREAM-INPUT-STREAM). -- jd 2026-03-23
+(defmethod stream-accept ((stream string-stream) type &rest args)
+  (unless (input-stream-p stream)
+    (error "~s is not an input stream." stream))
+  (let ((string (make-array 0 :adjustable t :fill-pointer t)))
+    (loop for ch = (read-char stream nil nil)
+          while ch
+          do (vector-push-extend ch string))
+    (let ((istr (make-instance 'string-input-stream :string string)))
+      (apply #'accept-1 istr type args))))
 
 (defmethod prompt-for-accept ((stream t)
                               type view
@@ -383,12 +355,6 @@
              nil)
             (t
              (display-using-mode stream prompt-string default-string))))))
-
-(defmethod prompt-for-accept ((stream string-stream) type view
-                              &rest other-args
-                              &key &allow-other-keys)
-  (declare (ignore type view other-args))
-  nil)
 
 ;;; When no accept method has been defined for a type, allow some kind of
 ;;; input.  The accept can be satisfied with pointer input, of course, and this
