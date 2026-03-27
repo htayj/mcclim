@@ -170,7 +170,24 @@
 
 (define-presentation-type command-or-form
     (&key (command-table (frame-command-table *application-frame*)))
+  :options ((object-type 'form))
   :inherit-from t)
+
+(define-presentation-method presentation-subtypep
+    ((type command-or-form) maybe-supertype)
+  (with-presentation-type-parameters (command-or-form maybe-supertype)
+    (let ((super-table command-table))
+      (with-presentation-type-parameters (command-or-form type)
+        (command-table-inherits-from-p super-table command-table)))))
+
+(define-presentation-method present
+    (object (type command-or-form) stream (view textual-view)
+     &rest args &key acceptably for-context-type)
+  (declare (ignore acceptably for-context-type))
+  (when (presentation-subtypep object-type 'command)
+    (princ (first *command-dispatchers*) stream))
+  (apply-presentation-generic-function
+   present object object-type stream view args))
 
 ;;; What's the deal with this use of with-input-context inside of accept? When
 ;;; this accept method is called, we want to accept both commands and forms via
@@ -182,24 +199,25 @@
 ;;; By calling the input context continuation directly -- which was established
 ;;; by the call to (accept 'command-or-form ...) -- we let it do all the cleanup
 ;;; like replacing input, etc.
-
 (define-presentation-method accept
     ((type command-or-form) stream (view textual-view) &rest args)
-  (let ((command-ptype `(command :command-table ,command-table)))
+  (let* ((command-ptype `(command :command-table ,command-table))
+         (accept-ptype command-ptype))
     (with-input-context (`(or ,command-ptype form))
-        (object type event options)
-        (let ((initial-char (read-gesture :stream stream :peek-p t)))
-          (if (member initial-char *command-dispatchers*)
-              (progn
-                (read-gesture :stream stream)
-                (apply #'accept command-ptype :stream stream :view view
-                                              :prompt nil :history 'command
-                                              args))
-              (apply #'accept 'form :stream stream :view view
-                                    :prompt nil :history 'command-or-form
-                                    args)))
+        (result result-type event options)
+        (let ((next-gesture (read-gesture :stream stream :peek-p t)))
+          (if (member next-gesture *command-dispatchers*)
+              (read-gesture :stream stream)
+              (setf accept-ptype 'form))
+          (multiple-value-bind (result result-type)
+              (apply-presentation-generic-function accept accept-ptype
+                                                   stream view args)
+            (let ((ptype (make-presentation-type-specifier type :object-type result-type)))
+              (values result ptype))))
       (t
-       (funcall (cdar *input-context*) object type event options)))))
+       (let ((ptype (make-presentation-type-specifier type :object-type result-type)))
+         (funcall (cdar *input-context*) result ptype event options)
+         (values result ptype))))))
 
 ;;; MENU-ITEM is used as a default presentation type for displaying
 ;;; objects in the menu. Display object is described in the spec of

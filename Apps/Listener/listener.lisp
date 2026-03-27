@@ -159,6 +159,11 @@
       ((presentation-subtypep type 'empty-input)
        ;; Do nothing.
        `(com-eval (values)))
+      ((with-presentation-type-decoded (name params options) type
+         (declare (ignore params))
+         (when (eql name 'command-or-form)
+           (setf type (getf options :object-type 'form)))
+         nil))
       ((presentation-subtypep type 'command)
        (climi::ensure-complete-command object (frame-command-table frame) stream))
       (t `(com-eval ,object)))))
