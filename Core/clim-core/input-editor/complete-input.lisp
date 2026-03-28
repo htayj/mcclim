@@ -106,7 +106,7 @@
                                                  *partial-completion-gestures*
                                                  *delimiter-gestures*
                                                  *standard-activation-gestures*)
-                                         :override t)
+                                         :override nil)
                (call-next-method)))
          (t
           (destructuring-bind (string . object) possibility
