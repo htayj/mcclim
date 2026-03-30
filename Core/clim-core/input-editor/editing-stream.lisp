@@ -657,7 +657,8 @@
                            (1- (stream-scan-pointer stream)))
                         (or (delimiter-gesture-p next-gesture)
                             (activation-gesture-p next-gesture)
-                            (null next-gesture)))
+                            ;; NULL means that we are still editing.
+                            #+ (or) (null next-gesture)))
                (return-from stream-accept
                  (values (accept-result-object gesture)
                          (accept-result-type gesture)))))))
