@@ -592,7 +592,10 @@
                  ;; Activation gestures are not processed - we don't want for them
                  ;; to show in the input editing buffer.
                  ((activation-gesture-p gesture)
-                  (return-from stream-read-gesture gesture))
+                  (when (= (stream-scan-pointer stream)
+                           (stream-insertion-pointer stream)
+                           (stream-fill-pointer stream))
+                    (return-from stream-read-gesture gesture)))
                  ((stream-process-gesture stream gesture (type-of gesture))
                   ;; Processing succeeded, so something might have changed.
                   (redraw-input-buffer stream)
