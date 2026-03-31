@@ -100,6 +100,12 @@
         (when (or default-type-p defaultp)
           (setf rest-args
                 (list* :default-type real-default-type rest-args)))
+        ;; According to the spec, if PROVIDE-DEFAULT is true, when DEFAULT not
+        ;; supplied, we take it from the presentation type history.
+        (when (and provide-default (null defaultp))
+          (when-let* ((history (presentation-type-history real-history-type))
+                      (result (presentation-history-top history real-default-type)))
+            (setf rest-args (list* :default (accept-result-object result) rest-args))))
         (when historyp
           (setf rest-args (list* :history real-history-type rest-args)))
         (when viewp
