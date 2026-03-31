@@ -48,26 +48,21 @@ navigation has yet been performed."))
 a specific type."))
 
 (define-default-presentation-method presentation-type-history (type)
-  (and (frame-maintain-presentation-histories *application-frame*)
-       (with-presentation-type-decoded (name) type
-         (let* ((ptype (get-ptype-metaclass name))
-                (history (history ptype)))
-           (case history
-             ((t)
-              (let* ((history-table (frame-presentation-history
-                                     *application-frame*))
-                     (history-object (gethash name history-table)))
-                (unless history-object
-                  (setf history-object
-                        (make-instance 'presentation-history)
-                        (gethash name history-table)
-                        history-object))
-                history-object))
-             ((nil)
-              nil)
-             (otherwise
-              (funcall-presentation-generic-function presentation-type-history
-                                                     type)))))))
+  (let ((frame *application-frame*))
+    (and (frame-maintain-presentation-histories frame)
+         (with-presentation-type-decoded (name) type
+           (let* ((ptype (get-ptype-metaclass name))
+                  (history (history ptype)))
+             (case history
+               ((t)
+                (let ((history-table (frame-presentation-history frame)))
+                  (ensure-gethash name history-table
+                    (make-instance 'presentation-history))))
+               ((nil)
+                nil)
+               (otherwise
+                (funcall-presentation-generic-function presentation-type-history
+                                                       type))))))))
 
 (defun presentation-history-insert (history accept-result)
   "Unconditionally insert ACCEPT-RESULT at the top of the presentation history

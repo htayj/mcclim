@@ -173,8 +173,7 @@
                         (end-of-file #'end-of-file-handler))
            (invoke-accept stream)
            (when (input-editing-stream-p stream)
-             (presentation-sensitize-input
-              stream accepted-object accepted-type view :rescan nil))
+             (sensitize-input stream accepted-object accepted-type view :rescan nil))
            (values accepted-object accepted-type))
        ;; A presentation was clicked on, or something.
        (t
@@ -320,34 +319,28 @@
 ;;;
 ;;; Presentation histories are pretty underspecified, so we have to rely on
 ;;; internal features and implement input-editor support in CLIM-INTERNALS.
+(defun history-replace-input (stream result)
+  (replace-input stream (accept-result-items result)
+                 :buffer-start *active-type-buffer-start* :redraw nil)
+  (sensitize-input stream
+                   (accept-result-object result)
+                   (accept-result-type result)
+                   (accept-result-view result)
+                   :redraw nil)
+  (reset-scan-pointer stream *active-type-buffer-start*)
+  (immediate-rescan stream))
 
 (defun history-yank-next (stream input-buffer gesture numeric-argument)
   (declare (ignore input-buffer gesture numeric-argument))
   (when-let* ((history *active-type-history*)
               (result (presentation-history-next history *active-history-type*)))
-    (replace-input stream (accept-result-items result)
-                   :buffer-start *active-type-buffer-start* :rescan nil)
-    (presentation-sensitize-input stream
-                                  (accept-result-object result)
-                                  (accept-result-type result)
-                                  (accept-result-view result))
-    (reset-scan-pointer stream *active-type-buffer-start*)
-    (immediate-rescan stream)))
-
-
+    (history-replace-input stream result)))
 
 (defun history-yank-previous (stream input-buffer gesture numeric-argument)
   (declare (ignore input-buffer gesture numeric-argument))
   (when-let* ((history *active-type-history*)
               (result (presentation-history-previous history *active-history-type*)))
-    (replace-input stream (accept-result-items result)
-                   :buffer-start *active-type-buffer-start* :rescan nil)
-    (presentation-sensitize-input stream
-                                  (accept-result-object result)
-                                  (accept-result-type result)
-                                  (accept-result-view result))
-    (reset-scan-pointer stream *active-type-buffer-start*)
-    (immediate-rescan stream)))
+    (history-replace-input stream result)))
 
 (add-input-editor-command '((#\n :meta)) 'history-yank-next)
 (add-input-editor-command '((#\p :meta)) 'history-yank-previous)

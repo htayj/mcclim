@@ -821,23 +821,26 @@
                           &key (start 0)
                                (end (length new-input))
                                (buffer-start (stream-zero-pointer stream))
-                               rescan)
+                               rescan
+                               (redraw t))
   (let* ((scan-cursor (find-cursor stream :scan))
          (replace-slide (find-slide stream :replace buffer-start scan-cursor)))
     (smooth-replace-input replace-slide new-input :start start :end end)
     (if rescan
         (queue-rescan stream)
         (smooth-set-position scan-cursor (rcursor replace-slide)))
-    (redraw-input-buffer stream)
+    (when redraw
+      (redraw-input-buffer stream))
     (stream-scan-pointer stream)))
 
 ;;; This function makes the part of the buffer [buffer-start, scan-cursor] an
 ;;; accept-result. Old elements are reused when the result is unparsed.
-(defmethod presentation-sensitize-input
+(defun sensitize-input
     (stream object type view
      &key (buffer-start (stream-zero-pointer stream))
           (atomic nil)
           (rescan nil)
+          (redraw t)
           query-identifier
           (for-context-type type))
   (let* ((scan-cursor (find-cursor stream :scan))
@@ -848,10 +851,11 @@
                                                     query-identifier
                                                     for-context-type)))
     (smooth-replace-input replace-slide accept-result)
-    (smooth-set-position scan-cursor (rcursor replace-slide))
     (if rescan
         (queue-rescan stream)
-        (redraw-input-buffer stream))
+        (smooth-set-position scan-cursor (rcursor replace-slide)))
+    (when redraw
+      (redraw-input-buffer stream))
     (stream-scan-pointer stream)))
 
 ;;; This function kills the part of the buffer [buffer-start, scan-cursor] and
@@ -866,6 +870,6 @@
   (declare (ignore rescan query-identifier for-context-type))
   (multiple-value-bind (string acceptably-p)
       (try-present-acceptably-to-string object type view)
-    (replace-input stream string :rescan nil :buffer-start buffer-start)
-    (apply #'presentation-sensitize-input stream object type view
-           :atomic (not acceptably-p) args)))
+    (replace-input stream string :redraw nil :buffer-start buffer-start)
+    (apply #'sensitize-input stream object type view
+           :atomic (not acceptably-p) :redraw nil args)))
