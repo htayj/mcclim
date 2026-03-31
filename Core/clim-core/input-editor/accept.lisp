@@ -312,3 +312,42 @@
     (type stream view &rest args)
   (declare (ignore view))
   (apply #'accept-using-read stream type :read-eval t args))
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;
+;;; Presentation type history support
+;;;
+;;; Presentation histories are pretty underspecified, so we have to rely on
+;;; internal features and implement input-editor support in CLIM-INTERNALS.
+
+(defun history-yank-next (stream input-buffer gesture numeric-argument)
+  (declare (ignore input-buffer gesture numeric-argument))
+  (when-let* ((history *active-type-history*)
+              (result (presentation-history-next history *active-history-type*)))
+    (replace-input stream (accept-result-items result)
+                   :buffer-start *active-type-buffer-start* :rescan nil)
+    (presentation-sensitize-input stream
+                                  (accept-result-object result)
+                                  (accept-result-type result)
+                                  (accept-result-view result))
+    (reset-scan-pointer stream *active-type-buffer-start*)
+    (immediate-rescan stream)))
+
+
+
+(defun history-yank-previous (stream input-buffer gesture numeric-argument)
+  (declare (ignore input-buffer gesture numeric-argument))
+  (when-let* ((history *active-type-history*)
+              (result (presentation-history-previous history *active-history-type*)))
+    (replace-input stream (accept-result-items result)
+                   :buffer-start *active-type-buffer-start* :rescan nil)
+    (presentation-sensitize-input stream
+                                  (accept-result-object result)
+                                  (accept-result-type result)
+                                  (accept-result-view result))
+    (reset-scan-pointer stream *active-type-buffer-start*)
+    (immediate-rescan stream)))
+
+(add-input-editor-command '((#\n :meta)) 'history-yank-next)
+(add-input-editor-command '((#\p :meta)) 'history-yank-previous)

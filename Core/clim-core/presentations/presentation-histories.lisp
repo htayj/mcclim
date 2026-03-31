@@ -38,8 +38,7 @@ type histories"))
           :initform (make-array 1 :fill-pointer 0
                                   :adjustable t)
           :documentation "The history, with the newest objects at
-the end of the array. Should contain conses with the car being
-the object and the cdr being the type.")
+the end of the array. Should contain accept results.")
    (pointer :accessor presentation-history-pointer
             :initform nil
             :documentation "The index of the \"current\" object,
@@ -70,80 +69,68 @@ a specific type."))
               (funcall-presentation-generic-function presentation-type-history
                                                      type)))))))
 
-(defun presentation-history-insert (history object ptype)
-  "Unconditionally insert `object' as an input of presentation
-type `type' at the top of the presentation history `history', as
-the most recently added object."
-  (vector-push-extend (cons object ptype)
-                      (presentation-history-array history)))
+(defun presentation-history-insert (history accept-result)
+  "Unconditionally insert ACCEPT-RESULT at the top of the presentation history
+HISTORY, as the most recently added object."
+  (vector-push-extend accept-result (presentation-history-array history)))
 
 (defun presentation-history-top (history ptype)
-  "Find the topmost (most recently added object) of `history'
-that is of the presentation type `ptype' or a subtype. Two values
-will be returned, the object and the presentation type of the
-object. If no applicable object can be found, these values will
-both be NIL."
-  (loop
-     with array = (presentation-history-array history)
-     for index from (1- (fill-pointer array)) downto 0
-     for (object . object-ptype) = (aref array index)
-     do
-     (when (presentation-subtypep object-ptype ptype)
-       (return (aref array index)))
-     finally (return (values nil nil))))
+  "Find the topmost (most recently added) ACCEPT-VALUE of HISTORY that is of the
+presentation type PTYPE or a subtype. If no object can be found, returns NIL."
+  (find-if (lambda (elt)
+             (presentation-subtypep (accept-result-type elt) ptype))
+           (presentation-history-array history)
+           :from-end t))
 
 (defun presentation-history-reset-pointer (history)
-  "Set the pointer to point at the object most recently added
-object."
+  "Set the pointer to point at the object most recently added object."
   (setf (presentation-history-pointer history) nil))
 
 (defun presentation-history-next (history ptype)
-  "Go to the next input (forward in time) in `history' that is a
-presentation-subtype of `ptype', respective to the pointer in
-`history'. Returns two values: the found object and its
-presentation type, both of which will be NIL if no applicable
-object can be found."
+  "Go to the next input (forward in time) in HISTORY that is a PRESENTATION-SUBTYPE
+of PTYPE, respective to the pointer in HISTORY. Returns ACCEPT-RESULT or NIL."
   (with-accessors ((pointer presentation-history-pointer)
                    (array presentation-history-array)) history
-    ;; If no navigation has been performed, we have no object to go
-    ;; forwards to.
+    ;; If no navigation has been performed, we have no object to go forwards to.
     (if (or (null pointer) (>= (1+ pointer) (length array)))
-        (values nil nil)
+        nil
         (progn
           (incf pointer)
-          (destructuring-bind (object . object-ptype)
-              (aref array pointer)
-            (if object-ptype
-                (if (presentation-subtypep object-ptype ptype)
-                    (values object object-ptype)
-                    (presentation-history-next history ptype))
-                (values nil nil)))))))
+          (let* ((object (aref array pointer))
+                 (object-ptype (accept-result-type object)))
+            (if (presentation-subtypep object-ptype ptype)
+                object
+                (presentation-history-next history ptype)))))))
 
 (defun presentation-history-previous (history ptype)
-  "Go to the previous input (backward in time) in `history' that
-is a presentation-subtype of `ptype', respective to the pointer
-in `history'. Returns two values: the found object and its
-presentation type, both of which will be NIL if no applicable
-object can be found."
+  "Go to the previous input (backward in time) in HISTORY that is a
+PRESENTATION-SUBTYPE of PTYPE, respective to the pointer in HISTORY. Returns
+ACCEPT-RESULT or NIL."
   (with-accessors ((pointer presentation-history-pointer)
                    (array presentation-history-array)) history
     (if (and (numberp pointer) (zerop pointer))
-        (values nil nil)
+        nil
         (progn
           (cond ((and (numberp pointer) (plusp pointer))
                  (decf pointer))
                 ((plusp (length array))
                  (setf pointer (1- (fill-pointer array)))))
           (if (and (numberp pointer) (array-in-bounds-p array pointer))
-              (destructuring-bind (object . object-ptype)
-                  (aref array pointer)
-                (if object-ptype
-                    (if (presentation-subtypep object-ptype ptype)
-                        (values object object-ptype)
-                        (progn (presentation-history-previous history ptype)))
-                    (values nil nil)))
-              (values nil nil))))))
+              (let* ((object (aref array pointer))
+                     (object-ptype (accept-result-type object)))
+                (if (presentation-subtypep object-ptype ptype)
+                    object
+                    (presentation-history-previous history ptype)))
+              nil)))))
 
+(defun presentation-history-add (history accept-result)
+  "Add ACCEPT-RESULT to the HISTORY unless it is already at the front."
+  (let* ((ptype (accept-result-type accept-result))
+         (top-result (presentation-history-top history ptype)))
+    (unless (equals accept-result top-result)
+      (presentation-history-insert history accept-result))))
+
+#+ (or)
 (defmacro with-object-on-history ((history object ptype) &body body)
   "Evaluate `body' with `object' as `ptype' as the head (most
 recently added object) on `history', and remove it again after
@@ -154,11 +141,3 @@ history will be unchanged."
        (unwind-protect (progn ,@body)
          (when ,added
            (decf (fill-pointer (presentation-history-array ,history))))))))
-
-(defun presentation-history-add (history object ptype)
-  "Add OBJECT and PTYPE to the HISTORY unless they are already at the head of
- HISTORY"
-  (multiple-value-bind (top-object top-ptype)
-      (presentation-history-top history ptype)
-    (unless (and top-ptype (eql object top-object) (equal ptype top-ptype))
-      (presentation-history-insert history object ptype))))

@@ -295,7 +295,10 @@
                (with-text-face (stream :italic)
                  (write-noise-object item stream))))
            (replay-value-object (item stream)
-             (with-text-face (stream :bold)
+             (surrounding-output-with-border
+                 (stream :padding-y -1 :padding-right -1 :filled t
+                         :ink (compose-in +black+ (make-opacity .1))
+                         :outline-ink +dark-grey+)
                (with-output-as-presentation
                    (stream (accept-result-object item)
                            (accept-result-type item)
@@ -668,6 +671,40 @@
     (handler-bind ((accelerator-gesture #'yoooooo))
       (apply #'accept-1 stream type args))))
 
+
+(defvar *active-history-type* nil)
+(defvar *active-type-history* nil)
+(defvar *active-type-buffer-start* nil)
+
+(defmethod stream-accept :around
+    ((stream standard-input-editing-stream) type &rest args)
+  (declare (ignore args))
+  ;; We insert only topmost ACCEPT results to the history.
+  (if-let ((history (and (null *recursive-accept-p*)
+                         (presentation-type-history type))))
+    (let ((*active-history-type* type)
+          (*active-type-history* history)
+          (*active-type-buffer-start* (stream-scan-pointer stream))
+          result-object
+          result-type)
+      (unwind-protect (multiple-value-setq (result-object result-type)
+                        ;; We estabilish a new editing context to contain
+                        ;; IMMEDIATE-RESCAN from history yank. -- jd 2026-03-31
+                        (with-input-editing (stream)
+                          (call-next-method)))
+        (setf (presentation-history-pointer history) nil))
+      (let* ((buffer-start (stream-zero-pointer stream))
+             (scan-cursor (find-cursor stream :scan))
+             (result-slide (find-slide stream :replace buffer-start scan-cursor))
+             (result-items (slide-items result-slide)))
+        ;; The accept result may be surrounded with noise strings etc.
+        (when-let ((final-result (find-if #'accept-result-p result-items)))
+          ;; KLUDGE (PRESENTATION-SUBTYPEP FORM COMMAND-OR-FORM) yields NIL.
+          ;;(setf (slot-value final-result 'type) type)
+          (presentation-history-add history final-result)))
+      (values result-object result-type))
+    (call-next-method)))
+
 
 ;;; The input editor may hold objects that are not characters. Most notably it
 ;;; is possible to insert there noise strings (ignored by stream-read-gesture)
@@ -689,6 +726,11 @@
    (acceptable-p :initarg :acceptable-p :reader accept-result-acceptable-p)
    (for-context-type :initarg :for-context-type :reader accept-result-for-context-type)
    (query-identifier :initarg :query-identifier :reader accept-result-query-identifier)))
+
+(defmethod equals ((a accept-result) (b accept-result))
+  (and (equals (accept-result-object a) (accept-result-object b))
+       (equals (accept-result-type a) (accept-result-type b))
+       (equals (accept-result-view a) (accept-result-view b))))
 
 (defun accept-result-p (gesture)
   (typep gesture 'accept-result))
@@ -760,6 +802,8 @@
 (defclass noise-string ()
   ((format-string :initarg :format-string :reader noise-string-format-string)
    (format-args :initarg :format-args :reader noise-string-format-args)))
+
+(defmethod equals ((a noise-string) (b noise-string)) t)
 
 (defun noise-record-p (gesture)
   (typep gesture 'noise-string))
