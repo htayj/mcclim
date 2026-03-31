@@ -104,7 +104,7 @@
         ;; supplied, we take it from the presentation type history.
         (when (and provide-default (null defaultp))
           (when-let* ((history (presentation-type-history real-history-type))
-                      (result (presentation-history-top history real-default-type)))
+                      (result (presentation-history-top history)))
             (setf rest-args (list* :default (accept-result-object result) rest-args))))
         (when historyp
           (setf rest-args (list* :history real-history-type rest-args)))
@@ -326,27 +326,22 @@
 ;;; Presentation histories are pretty underspecified, so we have to rely on
 ;;; internal features and implement input-editor support in CLIM-INTERNALS.
 (defun history-replace-input (stream result)
-  (replace-input stream (accept-result-items result)
+  (replace-input stream result
                  :buffer-start *active-type-buffer-start* :redraw nil)
-  (sensitize-input stream
-                   (accept-result-object result)
-                   (accept-result-type result)
-                   (accept-result-view result)
-                   :redraw nil)
   (reset-scan-pointer stream *active-type-buffer-start*)
   (immediate-rescan stream))
 
 (defun history-yank-next (stream input-buffer gesture numeric-argument)
   (declare (ignore input-buffer gesture numeric-argument))
   (when-let* ((history *active-type-history*)
-              (result (presentation-history-next history *active-history-type*)))
+              (result (presentation-history-next history)))
     (history-replace-input stream result)))
 
-(defun history-yank-previous (stream input-buffer gesture numeric-argument)
+(defun history-yank-prev (stream input-buffer gesture numeric-argument)
   (declare (ignore input-buffer gesture numeric-argument))
   (when-let* ((history *active-type-history*)
-              (result (presentation-history-previous history *active-history-type*)))
+              (result (presentation-history-prev history)))
     (history-replace-input stream result)))
 
 (add-input-editor-command '((#\n :meta)) 'history-yank-next)
-(add-input-editor-command '((#\p :meta)) 'history-yank-previous)
+(add-input-editor-command '((#\p :meta)) 'history-yank-prev)

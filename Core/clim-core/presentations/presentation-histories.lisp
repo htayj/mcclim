@@ -4,16 +4,18 @@
 ;;;
 ;;;  (c) copyright 1998-2000 by Michael McDonald <mikemac@mikemac.com>
 ;;;  (c) copyright 2001-2002 by Tim Moore <moore@bricoworks.com>
-;;;  (c) copyright 2020 by Daniel Kochmański <daniel@turtleware.eu>
+;;;  (c) copyright 2020-2026 by Daniel Kochmański <daniel@turtleware.eu>
 ;;;
 ;;; ---------------------------------------------------------------------------
 ;;;
-;;; Implementatino of the presentation history. The concept is not
-;;; well-specified in CLIM II specification, but it seems that they
-;;; are mostly useful in ACCEPT.
+;;; Implementatino of the presentation history. They are not well-specified in
+;;; CLIM II, but it seems that they are mostly useful in ACCEPT. Entries in the
+;;; history object are vectors that contain the input that replaces the part of
+;;; the line that is currently edited. Items does not necessarily parse to the
+;;; presentation type -- this is to enable users i.e to insert incomplete input.
 ;;;
 
-(in-package #:clim-internals)
+(in-package "CLIM-INTERNALS")
 
 ;;; This allocates a hash table even if the frame doesn't support
 ;;; histories!  I'm over it already. -- moore
@@ -38,13 +40,13 @@ type histories"))
           :initform (make-array 1 :fill-pointer 0
                                   :adjustable t)
           :documentation "The history, with the newest objects at
-the end of the array. Should contain accept results.")
+the end of the array. Should be a vector.")
    (pointer :accessor presentation-history-pointer
             :initform nil
             :documentation "The index of the \"current\" object,
 used when navigating the history. If NIL, means that no
 navigation has yet been performed."))
-  (:documentation "Class for objects that contain the history for
+  (:documentation "Class for objects that contain the input history for
 a specific type."))
 
 (define-default-presentation-method presentation-type-history (type)
@@ -64,26 +66,26 @@ a specific type."))
                 (funcall-presentation-generic-function presentation-type-history
                                                        type))))))))
 
-(defun presentation-history-insert (history accept-result)
-  "Unconditionally insert ACCEPT-RESULT at the top of the presentation history
+(defun presentation-history-insert (history result)
+  "Unconditionally insert vector RESULT at the top of the presentation history
 HISTORY, as the most recently added object."
-  (vector-push-extend accept-result (presentation-history-array history)))
+  (vector-push-extend result (presentation-history-array history)))
 
-(defun presentation-history-top (history ptype)
-  "Find the topmost (most recently added) ACCEPT-VALUE of HISTORY that is of the
-presentation type PTYPE or a subtype. If no object can be found, returns NIL."
-  (find-if (lambda (elt)
-             (presentation-subtypep (accept-result-type elt) ptype))
-           (presentation-history-array history)
-           :from-end t))
+(defun presentation-history-top (history)
+  "Find the topmost (most recently added) object of HISTORY. If no object can be
+found, returns NIL."
+  (let ((array (presentation-history-array history)))
+    (if (emptyp array)
+        nil
+        (last-elt array))))
 
 (defun presentation-history-reset-pointer (history)
   "Set the pointer to point at the object most recently added object."
   (setf (presentation-history-pointer history) nil))
 
-(defun presentation-history-next (history ptype)
-  "Go to the next input (forward in time) in HISTORY that is a PRESENTATION-SUBTYPE
-of PTYPE, respective to the pointer in HISTORY. Returns ACCEPT-RESULT or NIL."
+(defun presentation-history-next (history)
+  "Go to the next input (forward in time) in HISTORY respective to the pointer in
+HISTORY. Returns input vector or NIL."
   (with-accessors ((pointer presentation-history-pointer)
                    (array presentation-history-array)) history
     ;; If no navigation has been performed, we have no object to go forwards to.
@@ -91,16 +93,11 @@ of PTYPE, respective to the pointer in HISTORY. Returns ACCEPT-RESULT or NIL."
         nil
         (progn
           (incf pointer)
-          (let* ((object (aref array pointer))
-                 (object-ptype (accept-result-type object)))
-            (if (presentation-subtypep object-ptype ptype)
-                object
-                (presentation-history-next history ptype)))))))
+          (aref array pointer)))))
 
-(defun presentation-history-previous (history ptype)
-  "Go to the previous input (backward in time) in HISTORY that is a
-PRESENTATION-SUBTYPE of PTYPE, respective to the pointer in HISTORY. Returns
-ACCEPT-RESULT or NIL."
+(defun presentation-history-prev (history)
+  "Go to the previous input (back in time) in HISTORY respective to the pointer in
+HISTORY. Returns input vector or NIL."
   (with-accessors ((pointer presentation-history-pointer)
                    (array presentation-history-array)) history
     (if (and (numberp pointer) (zerop pointer))
@@ -111,19 +108,14 @@ ACCEPT-RESULT or NIL."
                 ((plusp (length array))
                  (setf pointer (1- (fill-pointer array)))))
           (if (and (numberp pointer) (array-in-bounds-p array pointer))
-              (let* ((object (aref array pointer))
-                     (object-ptype (accept-result-type object)))
-                (if (presentation-subtypep object-ptype ptype)
-                    object
-                    (presentation-history-previous history ptype)))
+              (aref array pointer)
               nil)))))
 
-(defun presentation-history-add (history accept-result)
-  "Add ACCEPT-RESULT to the HISTORY unless it is already at the front."
-  (let* ((ptype (accept-result-type accept-result))
-         (top-result (presentation-history-top history ptype)))
-    (unless (equals accept-result top-result)
-      (presentation-history-insert history accept-result))))
+(defun presentation-history-add (history result)
+  "Add RESULT to the HISTORY unless it is already at the front."
+  (let ((top-result (presentation-history-top history)))
+    (unless (equals result top-result)
+      (presentation-history-insert history result))))
 
 #+ (or)
 (defmacro with-object-on-history ((history object ptype) &body body)

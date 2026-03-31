@@ -72,7 +72,10 @@
 ;;; Extra operators
 (defgeneric equals (a b)
   (:method (a b)
-    (equalp a b)))
+    (equalp a b))
+  (:method ((a sequence) (b sequence))
+    (and (= (length a) (length b))
+         (every #'equals a b))))
 
 
 ;;; Input buffer extensions

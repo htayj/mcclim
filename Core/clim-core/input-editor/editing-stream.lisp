@@ -671,8 +671,6 @@
     (handler-bind ((accelerator-gesture #'yoooooo))
       (apply #'accept-1 stream type args))))
 
-
-(defvar *active-history-type* nil)
 (defvar *active-type-history* nil)
 (defvar *active-type-buffer-start* nil)
 
@@ -682,8 +680,7 @@
   ;; We insert only topmost ACCEPT results to the history.
   (if-let ((history (and (null *recursive-accept-p*)
                          (presentation-type-history type))))
-    (let ((*active-history-type* type)
-          (*active-type-history* history)
+    (let ((*active-type-history* history)
           (*active-type-buffer-start* (stream-scan-pointer stream))
           result-object
           result-type)
@@ -697,11 +694,7 @@
              (scan-cursor (find-cursor stream :scan))
              (result-slide (find-slide stream :replace buffer-start scan-cursor))
              (result-items (slide-items result-slide)))
-        ;; The accept result may be surrounded with noise strings etc.
-        (when-let ((final-result (find-if #'accept-result-p result-items)))
-          ;; KLUDGE (PRESENTATION-SUBTYPEP FORM COMMAND-OR-FORM) yields NIL.
-          ;;(setf (slot-value final-result 'type) type)
-          (presentation-history-add history final-result)))
+        (presentation-history-add history result-items))
       (values result-object result-type))
     (call-next-method)))
 
