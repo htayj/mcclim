@@ -126,6 +126,12 @@
   (replay-typeout self)
   (replay-input-cursor self))
 
+(defmethod invoke-with-input-editor-typeout (self continuation &key erase)
+  (declare (ignore erase))
+  (fresh-line self)
+  (funcall continuation self)
+  (fresh-line self))
+
 (defmethod invoke-with-input-editor-typeout ((self standard-input-editing-stream)
                                              continuation &key erase)
   (if erase
