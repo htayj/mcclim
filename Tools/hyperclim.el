@@ -1282,7 +1282,8 @@ package.")
 
 (add-hook 'lisp-mode-hook
           (lambda ()
-            (when (string-match-p "/mcclim/" (buffer-file-name))
+            (when (and (stringp (buffer-file-name))
+                       (string-match-p "/mcclim/" (buffer-file-name)))
               (hyperclim-add-specification-keywords))))
 
 (provide 'hyperclim)
