@@ -253,6 +253,10 @@
   (declare (ignore region))
   (funcall continuation medium))
 
+(defmethod invoke-with-clipping-region (medium continuation (region everywhere-region))
+  (declare (ignore region))
+  (funcall continuation medium))
+
 (defmethod invoke-with-clipping-region ((medium medium) continuation region)
   (let ((old-region (medium-clipping-region medium)))
     (if (or (eq region +everywhere+)
