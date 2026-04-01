@@ -86,13 +86,13 @@
     (redisplay-output-record (av-record stream) stream)))
 
 (defun accept-values-redisplay-queries (stream &rest queries)
-  (let* ((av-record (av-record stream))
-         (av-old-br (copy-bounding-rectangle av-record)))
-    (dolist (query (remove-duplicates queries))
-      (when query
-        (redisplay-output-record (query-record query) stream)))
-    (dispatch-repaint (encapsulating-stream-stream* stream)
-                      (region-union av-old-br av-record))))
+  (when-let ((av-record (av-record stream)))
+    (let ((av-old-br  (copy-bounding-rectangle av-record)))
+      (dolist (query (remove-duplicates queries))
+        (when query
+          (redisplay-output-record (query-record query) stream)))
+      (dispatch-repaint (encapsulating-stream-stream* stream)
+                        (region-union av-old-br av-record)))))
 
 (defun accept-values-pane-displayer
     (frame stream &key displayer
