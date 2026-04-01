@@ -39,23 +39,23 @@
   ())
 
 (define-condition transformation-underspecified (transformation-error)
-  ((coords :initarg :coords
-           :reader transformation-error-coords))
+  ((points :initarg :points
+           :reader transformation-error-points))
   (:report
    (lambda (transformation sink)
      (apply #'format sink
-            "The three points (~D,~D), (~D,~D), and (~D,~D) are propably collinear."
-            (subseq (transformation-error-coords transformation) 0 6)))))
+            "The three points ~A, ~A, and ~A are propably collinear."
+            (subseq (transformation-error-points transformation) 0 3)))))
 
 (define-condition reflection-underspecified (transformation-error)
-  ((coords :initarg :coords
-           :reader transformation-error-coords)
+  ((points :initarg :points
+           :reader transformation-error-points)
    (why :initarg :why :initform nil
         :reader transformation-error-why))
   (:report (lambda (transformation sink)
              (apply #'format sink
-                    "The two points (~D,~D) and (~D,~D) are coincident."
-                    (transformation-error-coords transformation))
+                    "The two points ~A and ~A are coincident."
+                    (transformation-error-points transformation))
              (when (transformation-error-why transformation)
                (format sink " (That was determined by the following error:~%~A)"
                        (transformation-error-why transformation))))))
@@ -249,7 +249,8 @@ real numbers, and default to 0."
     (handler-case (make-3-point-transformation* x1 y1  x2 y2  (- x1 dy) (+ y1 dx)
                                                 x1 y1  x2 y2  (+ x1 dy) (- y1 dx))
       (transformation-underspecified (c)
-        (error 'reflection-underspecified :why c :coords (list x1 y1 x2 y2))))))
+        (error 'reflection-underspecified :why c :points (list (make-point x1 y1)
+                                                               (make-point x2 y2)))))))
 
 (defun make-3-point-transformation (point-1 point-2 point-3
                                     point-1-image point-2-image point-3-image)
@@ -294,10 +295,12 @@ real numbers, and default to 0."
           (make-transformation mxx mxy myx myy tx ty))
       ;; Determinant was zero, so signal error.
       (error 'transformation-underspecified
-             :coords (list x1 y1 x2 y2 x3 y3
-                           x1-image y1-image
-                           x2-image y2-image
-                           x3-image y3-image)))))
+             :points (list (make-point x1 y1)
+                           (make-point x2 y2)
+                           (make-point x3 y3)
+                           (make-point x1-image y1-image)
+                           (make-point x2-image y2-image)
+                           (make-point x3-image y3-image))))))
 
 (defmethod region-equals ((a transformation) (b transformation))
   (transformation-equal a b))
