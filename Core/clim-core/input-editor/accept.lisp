@@ -218,7 +218,9 @@
 
 (defun accept-using-read
     (stream ptype &key ((:read-eval *read-eval*) nil) &allow-other-keys)
-  (let ((result (read stream)))
+  (let ((result (handler-case (read stream)
+                  (error (c)
+                    (simple-parse-error "~a" (princ-to-string c))))))
     (if (presentation-typep result ptype)
         (values result ptype)
         (input-not-of-required-type result ptype))))
@@ -235,12 +237,14 @@
                             input
                             type))))
 
-(defmethod stream-accept ((stream standard-extended-input-stream)
-                          type &rest args)
-  (with-input-editing (stream)
-    (apply #'stream-accept stream type args)))
+(defmethod stream-accept :around ((stream standard-extended-input-stream)
+                                  type &rest args)
+  (if (interactive-stream-p stream)
+      (with-input-editing (stream)
+        (apply #'stream-accept stream type args))
+      (call-next-method)))
 
-(defmethod stream-accept ((stream string-input-stream) type &rest args)
+(defmethod stream-accept (stream type &rest args)
   (apply #'accept-1 stream type args))
 
 ;;; FIXME we should also specialize to all ANSI composite streams and ensure

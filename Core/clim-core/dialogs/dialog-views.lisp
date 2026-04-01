@@ -146,12 +146,6 @@
              (accept type :stream stream :view view :default default
                           :query-identifier query-identifier :prompt nil))))))
 
-;;; Yay, calling AV from the command line. This is a gimmick and may need work.
-;;; Example: (accept '(integer 0 10) :view clim:+slider-view+).
-(defmethod stream-accept (stream ptype &rest args)
-  (accepting-values (stream :own-window t)
-    (apply #'accept ptype :stream stream args)))
-
 ;;; Here we add trampolines so that user passing their own view to ACCEPT,
 ;;; inside ACCEPTING-VALUES, doesn't end up in a debugger. -- jd 2026-02-12
 (define-default-presentation-method accept-present-default
