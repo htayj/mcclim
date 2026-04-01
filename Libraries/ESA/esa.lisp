@@ -147,16 +147,14 @@ current message was set."))
 
 (defmethod compose-space ((pane minibuffer-pane) &key width height)
   (declare (ignore width height))
-  (with-sheet-medium (medium pane)
-    (let* ((sr (call-next-method))
-           (height (max (text-style-height (medium-merged-text-style medium)
-                                           medium)
-                        (bounding-rectangle-height (stream-output-history pane)))))
-      (make-space-requirement
-       :height height :min-height height :max-height height
-       :width (space-requirement-width sr)
-       :min-width (space-requirement-min-width sr)
-       :max-width (space-requirement-max-width sr)))))
+  (let* ((sr (call-next-method))
+         (height (max (text-style-height (medium-merged-text-style pane) pane)
+                      (bounding-rectangle-height (stream-output-history pane)))))
+    (make-space-requirement
+     :height height :min-height height :max-height height
+     :width (space-requirement-width sr)
+     :min-width (space-requirement-min-width sr)
+     :max-width (space-requirement-max-width sr))))
 
 ;;; simpler version of McCLIM's internal operators of the same names:
 ;;; HANDLE-EMPTY-INPUT to make default processing work, EMPTY-INPUT-P

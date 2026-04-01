@@ -939,8 +939,7 @@ the end of the buffer."))
                                    (dimensions-height stroke-dimensions)))))))))
     (with-accessors ((buffer buffer) (top top) (bot bot)) view
       (let ((default-object-width
-              (with-sheet-medium (medium pane)
-                (text-style-width (medium-merged-text-style medium) medium))))
+              (text-style-width (medium-merged-text-style pane) pane)))
         (cond
           ((< offset (offset top)) nil)
           ((< (offset bot) offset) t)
