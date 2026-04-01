@@ -75,6 +75,8 @@
 *** CLIM II conformance
 
 - implement MENU-CHOOSE-COMMAND-FROM-COMMAND-TABLE (fix #1475)
+- conditions TRANSFORMATIN-UNDERSPECIFIED and REFLECTION-UNDERSPECIFIED accept
+  now, as specified, the initarg :POINTS (instead unspecified initarg :COORDS)
 
 ** Example and Application changes
 
