@@ -52,6 +52,9 @@
 
 - ACCEPT-FROM-STRING returns now a correct index of the parsing end
 
+- PRESENTATION-TYPE-HISTORY in input editing streams has been rewritten to
+  maintain the exact set of items the user typed (not only the final object)
+
 *** Windowing substrate changes (ports, pointers, events, repaint etc)
 
 - batch repaints, scrolling and geometry changes until FINISH-OUTPUT is called
