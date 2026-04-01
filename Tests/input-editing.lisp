@@ -5,6 +5,9 @@
 
 (defclass test-stream (clim:standard-extended-input-stream) ())
 
+(defmethod clim:stream-element-type ((self test-stream))
+  'character)
+
 ;;; Discard any output written by the input editor.
 (defmethod climi::input-editor-format
     ((stream test-stream) format-string &rest format-args)
