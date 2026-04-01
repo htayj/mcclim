@@ -218,20 +218,10 @@
 
 (defun accept-using-read
     (stream ptype &key ((:read-eval *read-eval*) nil) &allow-other-keys)
-  (let ((token (read-token stream)))
-    (if (string= "" token)
-        (input-not-of-required-type token ptype)
-        (multiple-value-bind (result position)
-            (handler-case (read-from-string token)
-              (error (c)
-                (input-parsing-error token ptype c)))
-          (cond
-            ((not (presentation-typep result ptype))
-             (input-not-of-required-type result ptype))
-            ((< position (length token))
-             (input-contains-junk token position))
-            (t
-             (values result ptype)))))))
+  (let ((result (read stream)))
+    (if (presentation-typep result ptype)
+        (values result ptype)
+        (input-not-of-required-type result ptype))))
 
 (defun accept-using-completion (type stream func
                                 &rest complete-with-input-key-args)
