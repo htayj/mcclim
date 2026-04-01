@@ -54,13 +54,12 @@
    accept-present-default ptype stream view
    default default-supplied-p present-p query-identifier))
 
+;;; The spec says "default-type most be a presentation type specifier", but the
+;;; examples we have imply that default-type is optional, so we'll be liberal in
+;;; what we accept.
+
 (defvar *recursive-accept-p* nil)
 (defvar *recursive-accept-1-p* nil)
-(defvar *active-history-type* nil)
-
-;;; The spec says "default-type most be a presentation type specifier", but the
-;;; examples we have imply that default-type is optional, so we'll be liberal
-;;; in what we accept.
 
 (defun accept (type &rest rest-args &key
                (stream *standard-input*)
@@ -76,8 +75,8 @@
                (additional-activation-gestures nil additional-activators-p)
                (delimiter-gestures nil delimitersp)
                (additional-delimiter-gestures nil additional-delimiters-p))
-  (declare (ignore insert-default replace-input active-p prompt prompt-mode
-                   display-default query-identifier))
+  (declare (ignore default insert-default replace-input active-p
+                   prompt prompt-mode display-default query-identifier))
   (handler-bind ((abort-gesture
                    (lambda (condition)
                      ;; to give outer handlers a chance to say "I know
@@ -101,64 +100,25 @@
         (when (or default-type-p defaultp)
           (setf rest-args
                 (list* :default-type real-default-type rest-args)))
+        ;; According to the spec, if PROVIDE-DEFAULT is true, when DEFAULT not
+        ;; supplied, we take it from the presentation type history.
+        (when (and provide-default (null defaultp))
+          (when-let* ((history (presentation-type-history real-history-type))
+                      (result (presentation-history-top history)))
+            (setf rest-args (list* :default (accept-result-object result) rest-args))))
         (when historyp
           (setf rest-args (list* :history real-history-type rest-args)))
-        (cond ((and viewp (symbolp view))
-               (setf rest-args
-                     (list* :view (funcall #'make-instance view) rest-args)))
-              ((consp view)
-               (setf rest-args
-                     (list* :view (apply #'make-instance view) rest-args))))
-        ;; Presentation type history interaction. According to the
-        ;; spec, if provide-default is true, we take the default from
-        ;; the presentation history. In addition, we'll implement the
-        ;; Genera behavior of temporarily putting the default on the
-        ;; history stack so the user can conveniently suck it in.
-        (labels ((get-history ()
-                   (when real-history-type
-                     (funcall-presentation-generic-function
-                      presentation-type-history-for-stream
-                      real-history-type stream)))
-                 (do-accept (args)
-                   (with-accept-activators
-                       (stream (or activation-gestures additional-activation-gestures)
-                               activatorsp additional-activators-p
-                               (or delimiter-gestures additional-delimiter-gestures)
-                               delimitersp additional-delimiters-p)
-                     (apply #'stream-accept stream real-type args))))
-          (let* ((default-from-history (and (not defaultp) provide-default))
-                 (history (get-history))
-                 (results
-                  (multiple-value-list
-                   (if history
-                       (unwind-protect
-                            (let ((*active-history-type* real-history-type))
-                              (cond (defaultp
-                                     (with-object-on-history
-                                         (history default real-default-type)
-                                       (do-accept rest-args)))
-                                    (default-from-history
-                                     (multiple-value-bind
-                                           (history-default history-type)
-                                         (presentation-history-top history
-                                                                   real-default-type)
-                                       (do-accept (if history-type
-                                                      (list* :default history-default
-                                                             :default-type history-type
-                                                             rest-args)
-                                                      rest-args))))
-                                    (t (do-accept rest-args))))
-                         (unless *recursive-accept-p*
-                           ;; (get-history) can return NIL if, for
-                           ;; example, the frame layout changes.
-                           (when-let ((history (get-history)))
-                             (presentation-history-reset-pointer history))))
-                       (do-accept rest-args)))))
-            (when-let ((results-history (get-history)))
-              (presentation-history-add results-history
-                                        (car results)
-                                        real-type))
-            (values-list results)))))))
+        (when viewp
+          ;; This seems to be an extension of dubious utility. -- jd 2026-03-24
+          (typecase view
+            (symbol (setf rest-args (list* :view (funcall #'make-instance view) rest-args)))
+            (cons   (setf rest-args (list* :view (apply #'make-instance view) rest-args)))))
+        (with-accept-activators
+            (stream (or activation-gestures additional-activation-gestures)
+                    activatorsp additional-activators-p
+                    (or delimiter-gestures additional-delimiter-gestures)
+                    delimitersp additional-delimiters-p)
+          (apply #'stream-accept stream real-type rest-args))))))
 
 (defun accept-1 (stream type &rest args
                  &key (view (stream-default-view stream))
@@ -218,12 +178,8 @@
          (handler-bind ((input-not-of-required-type #'empty-input-handler)
                         (end-of-file #'end-of-file-handler))
            (invoke-accept stream)
-           ;; Below is not strictly necessary but it it groups parsed input into
-           ;; a single ACCEPT-RESULT, so during rescan we have less parsing.
-           ;; -- jd 2025-10-12
-           (when (and replace-input (input-editing-stream-p stream))
-             (presentation-sensitize-input
-              stream accepted-object accepted-type view :rescan nil))
+           (when (input-editing-stream-p stream)
+             (sensitize-input stream accepted-object accepted-type view :rescan nil))
            (values accepted-object accepted-type))
        ;; A presentation was clicked on, or something.
        (t
@@ -231,13 +187,8 @@
               accepted-type (or object-type type))
         (unless *recursive-accept-p*
           (setf (stream-activator stream) event))
-        (if (getf options :echo t)
-            (when (and replace-input
-                       (not (stream-rescanning-p stream)))
-              ;; Remove all items in the current chunk before inserting the new
-              ;; result to avoid misleading text in the buffer.
-              (presentation-replace-input
-               stream object object-type view :rescan nil))
+        (if (and replace-input (getf options :echo t))
+            (presentation-replace-input stream object object-type view :rescan nil)
             (setf accepted-type
                   (make-presentation-type-specifier accepted-type :echo nil)))
         (return-from accept-1
@@ -294,12 +245,10 @@
                             input
                             type))))
 
-(defmethod stream-accept ((stream standard-extended-input-stream) type
-                          &rest args
-                          &key (view (stream-default-view stream))
-                          &allow-other-keys)
-  (apply #'prompt-for-accept stream type view args)
-  (apply #'accept-1 stream type args))
+(defmethod stream-accept ((stream standard-extended-input-stream)
+                          type &rest args)
+  (with-input-editing (stream)
+    (apply #'stream-accept stream type args)))
 
 (defmethod stream-accept ((stream string-input-stream) type &rest args)
   (apply #'accept-1 stream type args))
@@ -368,3 +317,92 @@
     (type stream view &rest args)
   (declare (ignore view))
   (apply #'accept-using-read stream type :read-eval t args))
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;
+;;; Presentation type history support
+;;;
+;;; Presentation histories are pretty underspecified, so we have to rely on
+;;; internal features and implement input-editor support in CLIM-INTERNALS.
+
+(defvar *active-type-history* nil)
+(defvar *active-type-buffer-start* nil)
+
+(defun history-accept-slide (stream)
+  (let* ((buffer-start *active-type-buffer-start*)
+         (scan-cursor (find-cursor stream :scan))
+         (result-slide (find-slide stream :replace buffer-start scan-cursor)))
+    (slide-items* result-slide)))
+
+(defun history-replace-input (stream result)
+  (replace-input stream result
+                 :buffer-start *active-type-buffer-start* :redraw nil)
+  (reset-scan-pointer stream *active-type-buffer-start*)
+  (immediate-rescan stream))
+
+(defmethod stream-accept :around
+    ((stream standard-input-editing-stream) type &rest args)
+  (declare (ignore args))
+  ;; We insert only topmost ACCEPT results to the history.
+  (if-let ((history (and (null *recursive-accept-p*)
+                         (presentation-type-history type))))
+    (let ((*active-type-history* history)
+          (*active-type-buffer-start* (stream-scan-pointer stream))
+          result-object
+          result-type)
+      (unwind-protect (multiple-value-setq (result-object result-type)
+                        ;; We estabilish a new editing context to contain
+                        ;; IMMEDIATE-RESCAN from history yank. -- jd 2026-03-31
+                        (with-input-editing (stream)
+                          (call-next-method)))
+        (when-let ((ptr (presentation-history-pointer history)))
+          ;; Close the history.
+          (let ((array (presentation-history-array history)))
+            ;; Delete the last entry when it is empty or when we have selected
+            ;; something else (the last entry was never activated).
+            (when (or (< ptr (1- (length array)))
+                      (emptyp (last-elt array)))
+              (vector-pop array))
+            ;; close the history
+            (setf (presentation-history-pointer history) nil)))
+        ;; Add the current input to the history (unless empty).
+        (let ((slide (history-accept-slide stream)))
+          (unless (or (emptyp slide)
+                      (equals slide (presentation-history-top history)))
+            (presentation-history-add history slide))))
+      (values result-object result-type))
+    (call-next-method)))
+
+(defun history-yank-next (stream input-buffer gesture numeric-argument)
+  (declare (ignore input-buffer gesture numeric-argument))
+  (when-let ((history *active-type-history*))
+    (with-accessors ((ptr presentation-history-pointer)
+                     (array presentation-history-array)) history
+        ;; If no navigation has been performed, we have no object to go forwards to.
+      (unless (or (null ptr) (>= (1+ ptr) (length array)))
+        (setf (aref array ptr) (history-accept-slide stream)) ;save current state
+        (incf ptr)
+        (history-replace-input stream (aref array ptr))))))
+
+(defun history-yank-prev (stream input-buffer gesture numeric-argument)
+  (declare (ignore input-buffer gesture numeric-argument))
+  (when-let ((history *active-type-history*))
+    (with-accessors ((ptr presentation-history-pointer)
+                     (array presentation-history-array))
+        history
+      (if (null ptr)
+          ;; The first history access. If there are entries, then we want to save
+          ;; the current line as a newest entry, and navigate to the previous one.
+          (when (plusp (length array))
+            (setf ptr (1- (fill-pointer array)))
+            (presentation-history-add history (history-accept-slide stream))
+            (history-replace-input stream (aref array ptr)))
+          ;; When pointer is ZEROP, then we are already at the stack bottom.
+          (when (plusp ptr)
+            (setf (aref array ptr) (history-accept-slide stream)) ;save current state
+            (decf ptr)
+            (history-replace-input stream (aref array ptr)))))))
+
+(add-input-editor-command '((#\n :meta)) 'history-yank-next)
+(add-input-editor-command '((#\p :meta)) 'history-yank-prev)

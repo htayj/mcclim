@@ -183,10 +183,6 @@
   (when-let ((actual-pane (get-frame-pane frame pane)))
     (redisplay-frame-pane frame actual-pane :force-p force-p)))
 
-(define-presentation-method presentation-type-history-for-stream
-    ((type t) (stream clim-stream-pane))
-  (funcall-presentation-generic-function presentation-type-history type))
-
 ;;; INTERACTOR PANES
 
 (defclass interactor-pane (clim-stream-pane)

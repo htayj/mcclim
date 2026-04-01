@@ -139,7 +139,7 @@ corresponds to the input editor's buffer starting at the position
 ;;; 24.4 Reading and Writing of Tokens
 
 (defgeneric replace-input
-    (stream new-input &key start end buffer-start rescan)
+    (stream new-input &key start end buffer-start rescan &allow-other-keys)
   ;; XXX: Nonstandard behavior for :rescan.
   (:documentation "Replaces the part of the input editing stream
 `stream's input buffer that extends from `buffer-start' to its

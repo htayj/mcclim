@@ -295,7 +295,10 @@
                (with-text-face (stream :italic)
                  (write-noise-object item stream))))
            (replay-value-object (item stream)
-             (with-text-face (stream :bold)
+             (surrounding-output-with-border
+                 (stream :padding-y -1 :padding-right -1 :filled t
+                         :ink (compose-in +black+ (make-opacity .1))
+                         :outline-ink +dark-grey+)
                (with-output-as-presentation
                    (stream (accept-result-object item)
                            (accept-result-type item)
@@ -592,7 +595,10 @@
                  ;; Activation gestures are not processed - we don't want for them
                  ;; to show in the input editing buffer.
                  ((activation-gesture-p gesture)
-                  (return-from stream-read-gesture gesture))
+                  (when (= (stream-scan-pointer stream)
+                           (stream-insertion-pointer stream)
+                           (stream-fill-pointer stream))
+                    (return-from stream-read-gesture gesture)))
                  ((stream-process-gesture stream gesture (type-of gesture))
                   ;; Processing succeeded, so something might have changed.
                   (redraw-input-buffer stream)
@@ -657,7 +663,8 @@
                            (1- (stream-scan-pointer stream)))
                         (or (delimiter-gesture-p next-gesture)
                             (activation-gesture-p next-gesture)
-                            (null next-gesture)))
+                            ;; NULL means that we are still editing.
+                            #+ (or) (null next-gesture)))
                (return-from stream-accept
                  (values (accept-result-object gesture)
                          (accept-result-type gesture)))))))
@@ -685,6 +692,11 @@
    (acceptable-p :initarg :acceptable-p :reader accept-result-acceptable-p)
    (for-context-type :initarg :for-context-type :reader accept-result-for-context-type)
    (query-identifier :initarg :query-identifier :reader accept-result-query-identifier)))
+
+(defmethod equals ((a accept-result) (b accept-result))
+  (and (equals (accept-result-object a) (accept-result-object b))
+       (equals (accept-result-type a) (accept-result-type b))
+       (equals (accept-result-view a) (accept-result-view b))))
 
 (defun accept-result-p (gesture)
   (typep gesture 'accept-result))
@@ -757,6 +769,8 @@
   ((format-string :initarg :format-string :reader noise-string-format-string)
    (format-args :initarg :format-args :reader noise-string-format-args)))
 
+(defmethod equals ((a noise-string) (b noise-string)) t)
+
 (defun noise-record-p (gesture)
   (typep gesture 'noise-string))
 
@@ -773,23 +787,26 @@
                           &key (start 0)
                                (end (length new-input))
                                (buffer-start (stream-zero-pointer stream))
-                               rescan)
+                               rescan
+                               (redraw t))
   (let* ((scan-cursor (find-cursor stream :scan))
          (replace-slide (find-slide stream :replace buffer-start scan-cursor)))
     (smooth-replace-input replace-slide new-input :start start :end end)
     (if rescan
         (queue-rescan stream)
         (smooth-set-position scan-cursor (rcursor replace-slide)))
-    (redraw-input-buffer stream)
+    (when redraw
+      (redraw-input-buffer stream))
     (stream-scan-pointer stream)))
 
 ;;; This function makes the part of the buffer [buffer-start, scan-cursor] an
 ;;; accept-result. Old elements are reused when the result is unparsed.
-(defmethod presentation-sensitize-input
+(defun sensitize-input
     (stream object type view
      &key (buffer-start (stream-zero-pointer stream))
           (atomic nil)
           (rescan nil)
+          (redraw t)
           query-identifier
           (for-context-type type))
   (let* ((scan-cursor (find-cursor stream :scan))
@@ -800,10 +817,11 @@
                                                     query-identifier
                                                     for-context-type)))
     (smooth-replace-input replace-slide accept-result)
-    (smooth-set-position scan-cursor (rcursor replace-slide))
     (if rescan
         (queue-rescan stream)
-        (redraw-input-buffer stream))
+        (smooth-set-position scan-cursor (rcursor replace-slide)))
+    (when redraw
+      (redraw-input-buffer stream))
     (stream-scan-pointer stream)))
 
 ;;; This function kills the part of the buffer [buffer-start, scan-cursor] and
@@ -818,6 +836,6 @@
   (declare (ignore rescan query-identifier for-context-type))
   (multiple-value-bind (string acceptably-p)
       (try-present-acceptably-to-string object type view)
-    (replace-input stream string :rescan nil :buffer-start buffer-start)
-    (apply #'presentation-sensitize-input stream object type view
-           :atomic (not acceptably-p) args)))
+    (replace-input stream string :redraw nil :buffer-start buffer-start)
+    (apply #'sensitize-input stream object type view
+           :atomic (not acceptably-p) :redraw nil args)))
