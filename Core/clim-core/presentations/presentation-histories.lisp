@@ -79,52 +79,8 @@ found, returns NIL."
         nil
         (last-elt array))))
 
-(defun presentation-history-reset-pointer (history)
-  "Set the pointer to point at the object most recently added object."
-  (setf (presentation-history-pointer history) nil))
-
-(defun presentation-history-next (history)
-  "Go to the next input (forward in time) in HISTORY respective to the pointer in
-HISTORY. Returns input vector or NIL."
-  (with-accessors ((pointer presentation-history-pointer)
-                   (array presentation-history-array)) history
-    ;; If no navigation has been performed, we have no object to go forwards to.
-    (if (or (null pointer) (>= (1+ pointer) (length array)))
-        nil
-        (progn
-          (incf pointer)
-          (aref array pointer)))))
-
-(defun presentation-history-prev (history)
-  "Go to the previous input (back in time) in HISTORY respective to the pointer in
-HISTORY. Returns input vector or NIL."
-  (with-accessors ((pointer presentation-history-pointer)
-                   (array presentation-history-array)) history
-    (if (and (numberp pointer) (zerop pointer))
-        nil
-        (progn
-          (cond ((and (numberp pointer) (plusp pointer))
-                 (decf pointer))
-                ((plusp (length array))
-                 (setf pointer (1- (fill-pointer array)))))
-          (if (and (numberp pointer) (array-in-bounds-p array pointer))
-              (aref array pointer)
-              nil)))))
-
 (defun presentation-history-add (history result)
-  "Add RESULT to the HISTORY unless it is already at the front."
+  "Push RESULT to the HISTORY unless it is already at the front."
   (let ((top-result (presentation-history-top history)))
     (unless (equals result top-result)
       (presentation-history-insert history result))))
-
-#+ (or)
-(defmacro with-object-on-history ((history object ptype) &body body)
-  "Evaluate `body' with `object' as `ptype' as the head (most
-recently added object) on `history', and remove it again after
-`body' has run. If `body' as `ptype' is already the head, the
-history will be unchanged."
-  (with-gensyms (added)
-    `(let ((,added (presentation-history-add ,history ,object ,ptype)))
-       (unwind-protect (progn ,@body)
-         (when ,added
-           (decf (fill-pointer (presentation-history-array ,history))))))))

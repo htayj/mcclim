@@ -325,23 +325,84 @@
 ;;;
 ;;; Presentation histories are pretty underspecified, so we have to rely on
 ;;; internal features and implement input-editor support in CLIM-INTERNALS.
+
+(defvar *active-type-history* nil)
+(defvar *active-type-buffer-start* nil)
+
+(defun history-accept-slide (stream)
+  (let* ((buffer-start *active-type-buffer-start*)
+         (scan-cursor (find-cursor stream :scan))
+         (result-slide (find-slide stream :replace buffer-start scan-cursor)))
+    (slide-items* result-slide)))
+
 (defun history-replace-input (stream result)
   (replace-input stream result
                  :buffer-start *active-type-buffer-start* :redraw nil)
   (reset-scan-pointer stream *active-type-buffer-start*)
   (immediate-rescan stream))
 
+(defmethod stream-accept :around
+    ((stream standard-input-editing-stream) type &rest args)
+  (declare (ignore args))
+  ;; We insert only topmost ACCEPT results to the history.
+  (if-let ((history (and (null *recursive-accept-p*)
+                         (presentation-type-history type))))
+    (let ((*active-type-history* history)
+          (*active-type-buffer-start* (stream-scan-pointer stream))
+          result-object
+          result-type)
+      (unwind-protect (multiple-value-setq (result-object result-type)
+                        ;; We estabilish a new editing context to contain
+                        ;; IMMEDIATE-RESCAN from history yank. -- jd 2026-03-31
+                        (with-input-editing (stream)
+                          (call-next-method)))
+        (when-let ((ptr (presentation-history-pointer history)))
+          ;; Close the history.
+          (let ((array (presentation-history-array history)))
+            ;; Delete the last entry when it is empty or when we have selected
+            ;; something else (the last entry was never activated).
+            (when (or (< ptr (1- (length array)))
+                      (emptyp (last-elt array)))
+              (vector-pop array))
+            ;; close the history
+            (setf (presentation-history-pointer history) nil)))
+        ;; Add the current input to the history (unless empty).
+        (let ((slide (history-accept-slide stream)))
+          (unless (or (emptyp slide)
+                      (equals slide (presentation-history-top history)))
+            (presentation-history-add history slide))))
+      (values result-object result-type))
+    (call-next-method)))
+
 (defun history-yank-next (stream input-buffer gesture numeric-argument)
   (declare (ignore input-buffer gesture numeric-argument))
-  (when-let* ((history *active-type-history*)
-              (result (presentation-history-next history)))
-    (history-replace-input stream result)))
+  (when-let ((history *active-type-history*))
+    (with-accessors ((ptr presentation-history-pointer)
+                     (array presentation-history-array)) history
+        ;; If no navigation has been performed, we have no object to go forwards to.
+      (unless (or (null ptr) (>= (1+ ptr) (length array)))
+        (setf (aref array ptr) (history-accept-slide stream)) ;save current state
+        (incf ptr)
+        (history-replace-input stream (aref array ptr))))))
 
 (defun history-yank-prev (stream input-buffer gesture numeric-argument)
   (declare (ignore input-buffer gesture numeric-argument))
-  (when-let* ((history *active-type-history*)
-              (result (presentation-history-prev history)))
-    (history-replace-input stream result)))
+  (when-let ((history *active-type-history*))
+    (with-accessors ((ptr presentation-history-pointer)
+                     (array presentation-history-array))
+        history
+      (if (null ptr)
+          ;; The first history access. If there are entries, then we want to save
+          ;; the current line as a newest entry, and navigate to the previous one.
+          (when (plusp (length array))
+            (setf ptr (1- (fill-pointer array)))
+            (presentation-history-add history (history-accept-slide stream))
+            (history-replace-input stream (aref array ptr)))
+          ;; When pointer is ZEROP, then we are already at the stack bottom.
+          (when (plusp ptr)
+            (setf (aref array ptr) (history-accept-slide stream)) ;save current state
+            (decf ptr)
+            (history-replace-input stream (aref array ptr)))))))
 
 (add-input-editor-command '((#\n :meta)) 'history-yank-next)
 (add-input-editor-command '((#\p :meta)) 'history-yank-prev)

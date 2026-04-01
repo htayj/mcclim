@@ -623,3 +623,20 @@
           (map-over-items #'vec-push slide))
         vector)
       #()))
+
+;;; Like slide-items, but skips noise strings and unpacks accept results.
+(defun slide-items* (slide)
+  (if (and (mark-attached-p slide)
+           (not (cursor= (lcursor slide) (rcursor slide))))
+      (let ((vector (make-array 0 :fill-pointer t :adjustable t)))
+        (labels ((vec-insert (item)
+                   (typecase item
+                     (character
+                      (vector-push-extend item vector))
+                     (vector
+                      (map nil #'vec-insert item))
+                     (accept-result
+                      (vec-insert (accept-result-items item))))))
+          (map-over-items #'vec-insert slide))
+        vector)
+      #()))
