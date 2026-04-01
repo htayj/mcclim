@@ -726,11 +726,12 @@
            (*viewport-h* (graft-height graft :units :device))
            (bbox (format nil "0 0 ~a ~a" (fmt *viewport-w*) (fmt *viewport-h*))))
       (sheet-adopt-child graft stream)
-      (cl-who:with-html-output (destination (destination port))
-        (:svg :version "1.1" :width w-in :height h-in :|viewBox| bbox
-         :xmlns "http://www.w3.org/2000/svg"
-         :|xmlns:xlink| "http://www.w3.org/1999/xlink"
-         (stream-replay stream))))))
+      (with-output-recording-options (stream :record nil :draw t)
+        (cl-who:with-html-output (destination (destination port))
+          (:svg :version "1.1" :width w-in :height h-in :|viewBox| bbox
+           :xmlns "http://www.w3.org/2000/svg"
+           :|xmlns:xlink| "http://www.w3.org/1999/xlink"
+           (stream-replay stream)))))))
 
 (defun one-pass-drawing (continuation port &rest args
                          &key (orientation :default) (units :device) width height
@@ -746,11 +747,12 @@
                                      (sheet-native-region graft)))
          (stream (make-instance 'clim-stream-pane :port port :background +white+ :region region)))
     (sheet-adopt-child graft stream)
-    (cl-who:with-html-output (destination (destination port))
-      (:svg :version "1.1" :width w-in :height h-in :|viewBox| bbox
-       :xmlns "http://www.w3.org/2000/svg"
-       :|xmlns:xlink| "http://www.w3.org/1999/xlink"
-       (funcall continuation stream)))))
+    (with-output-recording-options (stream :record nil :draw t)
+      (cl-who:with-html-output (destination (destination port))
+        (:svg :version "1.1" :width w-in :height h-in :|viewBox| bbox
+         :xmlns "http://www.w3.org/2000/svg"
+         :|xmlns:xlink| "http://www.w3.org/1999/xlink"
+         (funcall continuation stream))))))
 
 (defmethod invoke-with-output-to-drawing-stream
     (continuation (port svg-port) (destination stream) &rest args)
