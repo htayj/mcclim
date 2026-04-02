@@ -3,19 +3,19 @@
 (defclass render-medium-mixin (ttf-medium-mixin basic-medium)
   ((%buffer% ;; stores the drawn string glyph ids.
     :initform (make-array 1024
-                          :element-type '(unsigned-byte 32)
+                          :element-type 'mcclim-truetype::glyph-code
                           :adjustable nil
                           :fill-pointer nil)
     :accessor render-medium-%buffer%
-    :type (simple-array (unsigned-byte 32)))))
+    :type (simple-array mcclim-truetype::glyph-code))))
 
 (defun glyph-codes-buffer (medium length)
   (let ((buffer (render-medium-%buffer% medium)))
-    (when (< (length (the (simple-array (unsigned-byte 32))
+    (when (< (length (the (simple-array mcclim-truetype::glyph-code)
                           (render-medium-%buffer% medium)))
              length)
       (setf buffer (make-array length
-                               :element-type '(unsigned-byte 32)
+                               :element-type 'mcclim-truetype::glyph-code
                                :adjustable nil :fill-pointer nil)
             (render-medium-%buffer% medium) buffer))
     buffer))

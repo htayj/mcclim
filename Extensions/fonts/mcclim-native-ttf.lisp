@@ -345,6 +345,9 @@
                        (char-glyph-code char next))
         do (funcall fun code)))
 
+(deftype glyph-code ()
+  `(unsigned-byte ,(* 2 (ceiling (log char-code-limit 2)))))
+
 (defun string-glyph-codes (string &key (start 0) (end (length string)))
   "Converts string to a sequence of glyph codes. Some characters are composed of
 many codepoints – it is not guaranteed that length of the string and the length
@@ -355,7 +358,7 @@ of resulting sequence are equal."
   (let ((index 0)
         (array (make-array (- end start) :fill-pointer nil
                                          :adjustable nil
-                                         :element-type '(unsigned-byte 32))))
+                                         :element-type 'glyph-code)))
     (flet ((doit (code)
              (setf (aref array index) code)
              (incf index)))
