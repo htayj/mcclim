@@ -16,9 +16,8 @@
 ;;; letters     A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
 ;;; digits      0 1 2 3 4 5 6 7 8 9
 ;;; misc        ! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~
-;;; mod keys    SHIFT-LEFT SHIFT-RIGHT CONTROL-LEFT CONTROL-RIGHT
-;;;             META-LEFT META-RIGHT ALT-LEFT ALT-RIGHT
-;;;             SUPER-LEFT SUPER-RIGHT HYPER-LEFT HYPER-RIGHT
+;;; mod keys    LSHIFT LCTRL LMETA LALT LSUPER LHYPER
+;;;             RSHIFT RCTRL RMETA RALT RSUPER RHYPER
 ;;; lock keys   MODE-SWITCH NUM-LOCK CAPS-LOCK SCROLL-LOCK
 ;;; navigation  UP DOWN LEFT RIGHT PAGE-UP PAGE-DOWN HOME END MENU
 ;;; editing     RETURN BACKSPACE INSERT DELETE ESCAPE TAB SPACE
