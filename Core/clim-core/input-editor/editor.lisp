@@ -125,35 +125,35 @@
 
 ;;; Motion
 (define-input-editor-command (ie-forward-object :type :motion)
-    ((:keyboard #\f :control)
+    ((:keyboard :f :control)
      (:keyboard :right)))
 
 (define-input-editor-command (ie-forward-word :type :motion)
-    ((:keyboard #\f :meta)
+    ((:keyboard :f :meta)
      (:keyboard :right :control)))
 
 (define-input-editor-command (ie-backward-object :type :motion)
-    ((:keyboard #\b :control)
+    ((:keyboard :b :control)
      (:keyboard :left)))
 
 (define-input-editor-command (ie-backward-word :type :motion)
-    ((:keyboard #\b :meta)
+    ((:keyboard :b :meta)
      (:keyboard :left :control)))
 
 (define-input-editor-command (ie-beginning-of-line :type :motion)
-    ((:keyboard #\a :control)
+    ((:keyboard :a :control)
      (:keyboard :home)))
 
 (define-input-editor-command (ie-end-of-line :type :motion)
-    ((:keyboard #\e :control)
+    ((:keyboard :e :control)
      (:keyboard :end)))
 
 (define-input-editor-command (ie-next-line :type :motion)
-    ((:keyboard #\n :control)
+    ((:keyboard :n :control)
      (:keyboard :down)))
 
 (define-input-editor-command (ie-previous-line :type :motion)
-    ((:keyboard #\p :control)
+    ((:keyboard :p :control)
      (:keyboard :up)))
 
 (define-input-editor-command (ie-beginning-of-buffer :type :motion)
@@ -201,8 +201,7 @@
 ;;; think that it is the same as #\backspace. To avoid confusion use #\rubout.
 
 (define-input-editor-command (ie-delete-object :type :edit)
-    ((:keyboard #\d :control)
-     (:keyboard #\D :control)
+    ((:keyboard :d :control)
      (:keyboard #\rubout)
      (:keyboard #\rubout :shift)))
 
@@ -217,8 +216,8 @@
 ;;; Killing spree
 
 (define-input-editor-command (ie-delete-word :type :kill)
-    ((:keyboard #\d :meta)
-     (:keyboard #\D :meta)
+    ((:keyboard :d :meta)
+     (:keyboard :d :meta)
      (:keyboard #\rubout :control)
      (:keyboard #\rubout :control :shift)))
 
@@ -229,45 +228,45 @@
      (:keyboard #\Backspace :control :shift)))
 
 (define-input-editor-command (ie-kill-line :type :kill)
-    ((:keyboard #\k :control)))
+    ((:keyboard :k :control)))
 
 (define-input-editor-command (ie-kill-slide :type :kill)
-    ((:keyboard #\w :control)))
+    ((:keyboard :w :control)))
 
 #+ (or)
 (define-input-editor-command (ie-kill-region :type :kill)
-    ((:keyboard #\w :control)))
+    ((:keyboard :w :control)))
 
 ;;; Editing operations
 
 (define-input-editor-command (ie-insert-newline :type :edit)
-    ((:keyboard #\j :control)
+    ((:keyboard :j :control)
      (:keyboard #\Newline)
      (:keyboard #\Return)
      (:keyboard :kp-enter)))
 
 (define-input-editor-command (ie-insert-newline-after-cursor :type :edit)
-    ((:keyboard #\o :control)))
+    ((:keyboard :o :control)))
 
 ;;; Transposition commands seem to be savoured by some Emacs users, so we'll
 ;;; leave them be. They don't seem to be present in the "cua" world.
 (define-input-editor-command (ie-transpose-objects :type :edit)
-    ((:keyboard #\t :control)))
+    ((:keyboard :t :control)))
 
 (define-input-editor-command (ie-transpose-words :type :edit)
-    ((:keyboard #\t :meta)))
+    ((:keyboard :t :meta)))
 
 ;;; IE-YANK-HISTORY is for input editing streams. Should IE-YANK-KILL-RING
 ;;; first look in the clipboard? Should IE-KILL-* put killed content in the
 ;;; clipboard? The answer to both question is "rather yes".
 (define-input-editor-command (ie-yank-kill-ring :type :yank)
-    ((:keyboard #\y :control)))
+    ((:keyboard :y :control)))
 
 (define-input-editor-command (ie-yank-next-item :type :yank)
-    ((:keyboard #\y :meta)))
+    ((:keyboard :y :meta)))
 
 (define-input-editor-command (ie-yank-history :type :yank)
-    ((:keyboard #\y :control :meta)))
+    ((:keyboard :y :control :meta)))
 
 
 ;;; The clipboard and the primary selection
@@ -275,17 +274,17 @@
     ((:pointer-button-press :middle)))
 
 (define-input-editor-command (ie-cut :type :edit)
-    ((:keyboard #\x :control)))
+    ((:keyboard :x :control)))
 
 (define-input-editor-command (ie-copy :type nil)
-    ((:keyboard #\c :control)))
+    ((:keyboard :c :control)))
 
 (define-input-editor-command (ie-paste :type :edit)
-    ((:keyboard #\v :control)))
+    ((:keyboard :v :control)))
 
 ;;;
 (define-input-editor-command (ie-abort :type :abort)
-    ((:keyboard #\g :control)))
+    ((:keyboard :g :control)))
 
 ;;; implementme(?) C-z (cua) C-/ (emacs), redo C-y (cua) C-spooky (emacs)
 
@@ -294,7 +293,7 @@
 ;;; FIXME this does not accept the integer - good enough for testing.
 ;;; FIXME do we really want to handle universal arguments as commands?
 (define-input-editor-command (ie-numeric-argument :type nil)
-    ((:keyboard #\u :control)))
+    ((:keyboard :u :control)))
 
 ;;; TODO predicate gesture qualifiers (digit-char-p)
 ;;; TODO input editor command arguments (read with accept or lower?)
@@ -308,13 +307,13 @@
     (setf (numeric-argument stream) (parse-integer event)))
 
   (define-input-editor-command (ie-read-numeric-argument :type nil)
-      ((:keyboard #\u :control))
+      ((:keyboard :u :control))
       ((value 'integer :default 4))
     (setf (numeric-argument stream) value)))
 
 ;;; FIXME we should put here something meaningful. Then use (:TYPE :EDIT).
 (define-input-editor-command (ie-complete-object :type nil)
-    ((:keyboard #\tab)))
+    ((:keyboard :tab)))
 
 ;;; Inserts an object in the buffer.
 (define-input-editor-command (ie-insert-object :type :push)
