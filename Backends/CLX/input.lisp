@@ -112,6 +112,7 @@
          (make-instance (if (eq event-key :key-press)
                             'key-press-event
                             'key-release-event)
+                        :key-code code
                         :key-name keysym-name
                         :key-character (and (characterp keyname) keyname)
                         :x x :y y

@@ -151,19 +151,29 @@
           (slot-value event 'sheet-y) y)))
 
 (define-event-class keyboard-event (device-event)
-  ((key-name :initarg :key-name
+  ((key-code :initarg :key-code
+             :reader keyboard-event-key-code)
+   (key-name :initarg :key-name
              :reader keyboard-event-key-name)
    (key-character :initarg :key-character :reader keyboard-event-character
                   :initform nil)))
 
 (defmethod initialize-instance :after
-    ((event keyboard-event)
-     &key key-name modifier-state (key-character nil key-character-p))
-  (declare (ignore key-character))
-  ;; We don't overwrite a character if the backend initialized it.
+    ((event keyboard-event) &key (key-code nil key-code-p)
+                              (key-name nil key-name-p)
+                              (key-character nil key-character-p)
+                              (modifier-state +no-key+))
+  (unless key-code-p
+    (setf key-code (cond (key-name (find-keysym-keycode key-name))
+                         (key-character (char-code key-character))
+                         (t nil))
+          (slot-value event 'key-code) key-code))
+  (unless key-name-p
+    (setf key-name (find-keysym-keyname key-code)
+          (slot-value event 'key-name) key-name))
   (unless key-character-p
     (setf (slot-value event 'key-character)
-          (compute-keyboard-event-character key-name modifier-state))))
+          (find-keysym-character (or key-name key-code) modifier-state))))
 
 (defmethod print-object ((event keyboard-event) stream)
   (print-unreadable-object (event stream :type t :identity nil)

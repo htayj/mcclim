@@ -319,4 +319,5 @@
 ;;; Inserts an object in the buffer.
 (define-input-editor-command (ie-insert-object :type :push)
     ((:keyboard t)
+     (:keyboard t :shift)
      (:keyboard #\space :shift)))

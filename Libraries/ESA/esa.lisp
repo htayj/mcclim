@@ -401,13 +401,8 @@ that is not just the sole pressing of a modifier key."
       (and (typep gesture 'keyboard-event)
            (or (keyboard-event-character gesture)
                (not (member (keyboard-event-key-name gesture)
-                            '(:control-left :control-right
-                              :shift-left :shift-right
-                              :meta-left :meta-right
-                              :super-left :super-right
-                              :hyper-left :hyper-right
-                              :shift-lock :caps-lock
-                              :alt-left :alt-right)))))))
+                            '(:lshift :lctrl :lmeta :lalt :lsuper :lhyper
+                              :rshift :rctrl :rmeta :ralt :rsuper :rhyper)))))))
 
 (define-condition unbound-gesture-sequence (simple-condition)
   ((%gestures :initarg :gestures
