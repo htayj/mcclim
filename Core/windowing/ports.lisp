@@ -121,6 +121,12 @@
    (pressed-sheet :initform nil :accessor port-pressed-sheet
                   :documentation "The sheet the pointer is pressed on, if any")))
 
+(defmethod port-type ((port basic-port))
+  (car (port-server-path port)))
+
+(defmethod port-name ((port basic-port))
+  (format nil "~{~s~^ ~}" (cdr (port-server-path port))))
+
 (defmethod note-input-focus-changed (sheet state)
   (declare (ignore sheet state)))
 
