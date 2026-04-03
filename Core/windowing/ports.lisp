@@ -490,8 +490,10 @@
     (when (process-state process)
       (destroy-process process))
     (setf (port-event-process port) nil))
-  (setf *all-ports* (remove port *all-ports*))
   t)
+
+(defmethod destroy-port :after ((port basic-port))
+  (setf *all-ports* (remove port *all-ports*)))
 
 ;;; Graft
 
