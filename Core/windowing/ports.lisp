@@ -38,7 +38,8 @@
 (defvar *all-ports* nil)
 (defvar *all-ports-lock* (make-lock "All ports lock."))
 
-(defun find-port (&key (server-path *default-server-path*))
+(defun find-port (&rest initargs
+                  &key (server-path *default-server-path*) &allow-other-keys)
   (setf server-path (alexandria:ensure-list server-path))
   (let (port-class)
     (flet ((try-port (type path)
@@ -52,7 +53,8 @@
              (find server-path *all-ports* :test #'equal
                                            :key #'port-server-path))
            (create-port (class)
-             (let ((port (make-instance class :server-path server-path)))
+             (let ((port (apply #'make-instance class
+                                :server-path server-path initargs)))
                (push port *all-ports*)
                port)))
       (if (null server-path)
