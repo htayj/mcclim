@@ -310,7 +310,8 @@
                              ;; enabling should be left to enable-frame
                              :enabled-p nil))
          (panes (frame-panes frame))
-         (graft (find-graft :port (port fm))))
+         (port (port fm))
+         (graft (find-graft :port port)))
     (setf (slot-value frame 'top-level-sheet) t-l-s)
     (sheet-adopt-child t-l-s panes)
     (sheet-adopt-child graft t-l-s)
@@ -327,10 +328,12 @@
                          :height     height
                          :max-height max-height))
                  (ws (space-requirement-width space))
-                 (hs (space-requirement-height space))
-                 (x0 (slot-value frame 'left))
-                 (y0 (slot-value frame 'top)))
-            (move-and-resize-sheet t-l-s x0 y0 ws hs)))))))
+                 (hs (space-requirement-height space)))
+            (with-slots (left top) frame
+              (unless top
+                (multiple-value-setq (left top)
+                  (sheet-pointer-position graft (port-pointer port))))
+              (move-and-resize-sheet t-l-s left top ws hs))))))))
 
 (defmethod disown-frame
     ((fm standard-frame-manager) (frame menu-frame))
