@@ -176,7 +176,16 @@
         (format nil "bdn+~s ~s"
                 (event-modifier-state event)
                 (pointer-event-button event)))
-  (update-title sheet))
+  (update-title sheet)
+  (let ((now (get-internal-real-time))
+        (cnt 360))
+    (dotimes (i 36)
+      (incf *angle* 10)
+      (setf *angle* (mod *angle* 360))
+      (dispatch-repaint sheet +everywhere+))
+    (let ((sec (/ (- (get-internal-real-time) now)
+                  internal-time-units-per-second)))
+      (log:info "animation fps ~a" (float (/ cnt sec))))))
 
 (defmethod handle-event ((sheet plain-sheet) (event pointer-button-release-event))
   (setf (getf *extra* :pointer)
@@ -204,8 +213,8 @@
                                 medium
                                 (port medium)
                                 (graft medium))
-            do (draw-text* medium (princ-to-string object) x y :align-y :top))
-      (medium-finish-output medium))))
+            do (draw-text* medium (princ-to-string object) x y :align-y :top))))
+  (medium-finish-output sheet))
 
 (defun cl-user::start (&optional (*default-server-path* *default-server-path*)
                                  (server-args '())
