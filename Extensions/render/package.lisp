@@ -49,6 +49,7 @@
                 #:standard-flipping-ink
                 #:maxf #:minf #:nconcf #:orf #:clampf)
   (:import-from #:clim-backend
+                #:put-mirror-geometry
                 #:set-mirror-geometry
                 #:medium-native-transformation
                 #:medium-device-transformation

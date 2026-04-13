@@ -223,6 +223,7 @@ disable-mirror
 set-mirror-name
 set-mirror-icon
 set-mirror-geometry
+put-mirror-geometry
 port-force-output
 set-sheet-pointer-cursor
 @end verbatim

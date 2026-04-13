@@ -120,18 +120,29 @@ infinite recursion on (setf sheet-*).")
 ;;; This mirror is invisible because it doesn't intersect its parent's mirror.
 (defconstant +nowhere-mirror+ (make-bounding-rectangle -5 -5 -4 -4))
 
+;;; This function is used to update the medium after the mirror is resized.
+(defmethod put-mirror-geometry ((port port)
+                                (sheet mirrored-sheet-mixin)
+                                region)
+  (bounding-rectangle* region))
+
+;;; This function is used to request the mirror resize.
+(defmethod set-mirror-geometry ((port port)
+                                (sheet mirrored-sheet-mixin)
+                                region)
+  (bounding-rectangle* region))
+
 (defun %set-mirror-geometry (sheet region)
   (when (region-equal region +nowhere+)
     (setf region +nowhere-mirror+))
   (let ((geometry (sheet-mirror-geometry sheet)))
+    ;; We may propose the mirror dimensions but it is not guaranteed that the
+    ;; host window system will accept them - coordinates may be rounded or
+    ;; truncated to fill the host limitations, or a tiling window manager may
+    ;; force us back in the last position.  -- jd 2023-09-05
     (setf (rectangle-edges* geometry)
           (if (eql *configuration-event-p* sheet)
-              (bounding-rectangle* region)
-              ;; We may propose the mirror dimensions but it is not guaranteed
-              ;; that the host window system will accept them - coordinates may
-              ;; be rounded or truncated to fill the host limitations, or a
-              ;; tiling window manager may force us back in the last position.
-              ;; -- jd 2023-09-05
+              (put-mirror-geometry (port sheet) sheet region)
               (set-mirror-geometry (port sheet) sheet region)))
     geometry))
 

@@ -2086,6 +2086,7 @@
    #:set-mirror-name
    #:set-mirror-icon
    #:set-mirror-geometry
+   #:put-mirror-geometry
    ;; ~
    #:port-force-output
    #:port-grab-pointer
