@@ -7,7 +7,7 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 
-(in-package #:clim-null)
+(in-package "MCCLIM-NULL")
 
 (defclass null-medium (basic-medium)
   ())

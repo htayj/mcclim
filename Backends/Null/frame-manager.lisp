@@ -7,7 +7,7 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 
-(in-package #:clim-null)
+(in-package "MCCLIM-NULL")
 
 (defclass null-frame-manager (standard-frame-manager)
   ())

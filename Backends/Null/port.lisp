@@ -8,7 +8,7 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 
-(in-package #:clim-null)
+(in-package "MCCLIM-NULL")
 
 (defclass null-port (basic-port)
   ((id)
