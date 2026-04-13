@@ -160,3 +160,136 @@
 (define-sdl2-request bury-window (mirror)
   (let ((window (sdl2-mirror-window mirror)))
     (sdl2-ffi.functions:sdl-bury-window window)))
+
+;;; https://wiki.libsdl.org/SDL2/SDL_GetWindowSize
+;;;
+;;; FIXME we use GET-WINDOW-SIZE but on platforms with HIGHDPI support it may
+;;; return a different result than i.e GL-GET-DRAWABLE-SIZE. Incorporate that
+;;; distinction into the backend.
+(define-sdl2-request get-window-size (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (plus-c:c-with ((w :int) (h :int))
+      (sdl2-ffi.functions:sdl-get-window-size window
+                                              (w plus-c:&)
+                                              (h plus-c:&))
+      (values w h))))
+
+(define-sdl2-request get-window-position (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (plus-c:c-with ((x :int) (y :int))
+      (sdl2-ffi.functions:sdl-get-window-position window
+                                                  (x plus-c:&)
+                                                  (y plus-c:&))
+      (values x y))))
+
+(define-sdl2-request get-window-dimensions (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (plus-c:c-with ((x :int) (y :int) (w :int) (h :int))
+      (sdl2-ffi.functions:sdl-get-window-position window
+                                                  (x plus-c:&)
+                                                  (y plus-c:&))
+      (sdl2-ffi.functions:sdl-get-window-size window
+                                              (w plus-c:&)
+                                              (h plus-c:&))
+      (values x y w h))))
+
+
+;;; Window SDL2 event handlers.
+
+;;; Between pressing quit and the actual close the user may still use the
+;;; window for a brief period, so i.e a window event may sneak in. The window
+;;; event handler should ignore events to windows that are already destroyed.
+
+(define-sdl2-handler (ev :windowevent) (event window-id timestamp data1 data2)
+  (with-sdl2-window (mirror port) window-id
+    (declare (ignore port))
+    (let ((sheet (sdl2-mirror-sheet mirror))
+          (event-key (autowrap:enum-key '(:enum (windowevent.event)) event)))
+      (handle-sdl2-window-event event-key sheet timestamp data1 data2))))
+
+(defgeneric handle-sdl2-window-event (event-key sheet timestamp data1 data2)
+  (:method (event-key sheet timestamp data1 data2)
+    (log:info "Unhandled window event ~s." event-key)))
+
+;;; Close and redraw.
+
+(defmethod handle-sdl2-window-event ((key (eql :close)) sheet stamp d1 d2)
+  (make-instance 'window-manager-delete-event :sheet sheet :timestamp stamp))
+
+;;; https://forums.libsdl.org/viewtopic.php?p=34408
+;;;
+;;; FIXME The :EXPOSED event is signaled when the window is obscured by
+;;; another and the part of the content should be redrawn SDL2 does not
+;;; include in the event the information about the exposed rectangle. That
+;;; forces us to redraw whole window. Kind of gross, but may be mitigated by
+;;; using a compositing window manager.
+(defmethod handle-sdl2-window-event ((key (eql :exposed)) sheet stamp d1 d2)
+  (log:info "Window exposed")
+  (make-instance 'window-repaint-event :sheet sheet :region +everywhere+))
+
+;;; FIXME When the window is created we don't receive :moved: or :size-changed
+;;; event. That means that the native transformation and the native region are
+;;; not set.
+(defmethod handle-sdl2-window-event ((key (eql :shown)) sheet stamp d1 d2)
+  (log:info "Window shown")
+  (alx:when-let ((mirror (sheet-mirror sheet)))
+    (multiple-value-bind (x y w h) (get-window-dimensions mirror)
+      (log:info "Window is shown at [~a ~a] with size [~a ~a]" x y w h)
+      (make-instance 'window-configuration-event
+                     :sheet sheet
+                     :region (make-bounding-rectangle x y (+ x w) (+ y h))))))
+
+;;; FIXME we access the internal interface sheet-mirror-geometry - we should
+;;; either query the window position with sdl2 interfaces, export the
+;;; interface, or move updating the mirror geometry to the backend. Because it
+;;; is not an obvious decision I'm leaving this until we resolve the issue.
+
+(defmethod handle-sdl2-window-event ((key (eql :moved)) sheet stamp d1 d2)
+  (log:info "Window position changed to ~s ~s" d1 d2)
+  (with-bounding-rectangle* (:width w :height h)
+      (climi::sheet-mirror-geometry sheet)
+    (make-instance 'window-configuration-event
+                   :sheet sheet
+                   :region (make-bounding-rectangle d1 d2 (+ d1 w) (+ d2 h)))))
+
+(defmethod handle-sdl2-window-event ((key (eql :size-changed)) sheet stamp d1 d2)
+  (log:info "Window size changed to ~s ~s" d1 d2)
+  (with-bounding-rectangle* (x y) (climi::sheet-mirror-geometry sheet)
+    (make-instance 'window-configuration-event
+                   :sheet sheet
+                   :region (make-bounding-rectangle x y (+ x d1) (+ y d2)))))
+
+;;; Keyboard focus
+
+(defmethod handle-sdl2-window-event ((key (eql :focus-gained)) sheet stamp d1 d2)
+  (make-instance 'window-manager-focus-event :sheet sheet))
+
+(defmethod handle-sdl2-window-event ((key (eql :focus-lost)) sheet stamp d1 d2)
+  (log:debug "Window keyboard focus lost (ignoring)"))
+
+(defmethod handle-sdl2-window-event ((key (eql :take-focus)) sheet stamp d1 d2)
+  (log:debug "Window keyboard take focus opportunity (ignoring)"))
+
+;;; Pointer focus
+
+;;; XXX SDL2 specifies both enter and leave events as window events while
+;;; McCLIM treats them as pointer events. To generate an appropriate boundary
+;;; event we need to query the pointer position.
+
+(defmethod handle-sdl2-window-event ((key (eql :enter)) sheet stamp d1 d2)
+  (let* ((port *sdl2-port*)
+         (pointer (port-pointer port))
+         (modifier-state (port-modifier-state port)))
+    (multiple-value-bind (x y) (climi::sheet-pointer-position sheet pointer)
+      (make-instance 'pointer-enter-event
+                     :sheet sheet :modifier-state modifier-state
+                     :pointer pointer :x x :y y))))
+
+(defmethod handle-sdl2-window-event ((key (eql :leave)) sheet stamp d1 d2)
+  (let* ((port *sdl2-port*)
+         (pointer (port-pointer port))
+         (modifier-state (port-modifier-state port)))
+    (multiple-value-bind (x y) (climi::sheet-pointer-position sheet pointer)
+      (make-instance 'pointer-exit-event
+                     :sheet sheet :modifier-state modifier-state
+                     :pointer pointer :x x :y y))))
