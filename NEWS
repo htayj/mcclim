@@ -111,6 +111,12 @@ to McCLIM.
 ** Backend changes
 - raster backend renders faster when recording is not required (#1493)
 - ps/pdf backends are now clim-stream-pane instances (#1495)
+- null backend package name is now "MCCLIM-NULL" (old one is nicknamed)
+- null backend exports NULL-{PORT,GRAFT,MEDIUM,FRAME-MANAGER}
+- FIND-PORT accepts and applies initargs for newly created port
+- PORT-TYPE and PORT-NAME have default methods specialized to BASIC-PORT
+- define DESTROY-PORT :AFTER method removes instance from *ALL-PORTS*
+- remove a geometry kludge necessary for positioning the frame
 
 ** Documentation changes
 - rewrite "development history" section to account for recent years
