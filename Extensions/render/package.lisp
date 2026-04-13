@@ -3,6 +3,7 @@
   (:use #:clim #:clime #:climb #:clim-lisp #:mcclim-truetype)
   ;; FIXME document mixins and add examples.
   (:export #:render-port-mixin
+           #:render-medium-mixin
            #:image-mirror-mixin)
   (:export
    ;; colors
