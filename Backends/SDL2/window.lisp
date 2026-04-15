@@ -1,0 +1,295 @@
+(in-package #:mcclim-sdl2)
+
+;;; Usually ports start with a software renderer, and then evolve towards faster
+;;; drawing. A separate base port with null medium saves us from the refactor in
+;;; the future, because medium is often tightly coupled with mirror and port.
+
+(defmethod make-medium ((port sdl2-port) sheet)
+  (make-instance 'mcclim-null:null-medium :port port :sheet sheet))
+
+;;; SDL2 window on Wayland is not shown until the surface is created. For our
+;;; null mirror to be visible, we need to do a minimal amount of "rendering".
+;;; On other platforms if we don't do this, we can have a buffer with garbage,
+;;; so overall calling this function is beneficial in all cases.
+(define-sdl2-request prepare-surface (mirror)
+  (let* ((window (sdl2-mirror-window mirror))
+         (surface (sdl2:get-window-surface window))
+         (width (sdl2:surface-width surface))
+         (height (sdl2:surface-height surface))
+         (rectangle (sdl2:make-rect 0 0 width height)))
+    (sdl2-ffi.functions:sdl-lock-surface surface)
+    (unwind-protect
+         (sdl2-ffi.functions:sdl-fill-rect surface rectangle #x002828)
+      (sdl2-ffi.functions:sdl-unlock-surface surface))
+    (sdl2-ffi.functions:sdl-update-window-surface window)))
+
+(defmethod realize-mirror ((port sdl2-port) (sheet unmanaged-sheet-mixin))
+  (with-bounding-rectangle* (x y :width w :height h) sheet
+    (let* ((title "(McCLIM)")
+           (flags '(:borderless))
+           (mirror (sdl2-create-mirror
+                    'sdl2-mirror sheet title x y w h flags :synchronize t)))
+      (register-resource port mirror)
+      mirror)))
+
+(defmethod realize-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
+  (with-bounding-rectangle* (x y :width w :height h) sheet
+    (let* ((title (sheet-pretty-name sheet))
+           (flags '(:hidden :resizable))
+           (mirror (sdl2-create-mirror
+                    'sdl2-mirror sheet title x y w h flags :synchronize t)))
+      (register-resource port mirror)
+      (alx:when-let ((icon (sheet-icon sheet)))
+        (let ((resource (ensure-resource (port (alx:ensure-car icon))
+                          (sdl2-create-rgb-surface-from-image
+                           ^clim-object :synchronize t))))
+          (change-window-icon mirror resource)))
+      mirror)))
+
+#+ (or) ;; SDL2 port does not implement mirrored sub-windows.
+(defmethod realize-mirror ((port sdl2-port) (sheet mirrored-sheet-mixin))
+  (error "ENOTIMLEMENTED"))
+
+(defmethod destroy-mirror ((port sdl2-port) (sheet mirrored-sheet-mixin))
+  (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+    (destroy-window mirror :synchronize t)
+    (deregister-resource port mirror)))
+
+(defmethod set-mirror-geometry
+    ((port sdl2-port) (sheet mirrored-sheet-mixin) region)
+  (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h) region
+    (change-window-size (sheet-direct-mirror sheet) x1 y1 w h)
+    (values x1 y1 x2 y2)))
+
+(defmethod enable-mirror ((port sdl2-port) (sheet mirrored-sheet-mixin))
+  (alx:when-let ((window (sheet-direct-mirror sheet)))
+    (show-window window)
+    (prepare-surface window)))
+
+(defmethod disable-mirror ((port sdl2-port) (sheet mirrored-sheet-mixin))
+  (alx:when-let ((window (sheet-direct-mirror sheet)))
+    (hide-window window)))
+
+;;; The following functions are specific to top-level sheets.
+
+(defmethod set-mirror-name
+    ((port sdl2-port) (sheet top-level-sheet-mixin) name)
+  (alx:when-let ((window (sheet-direct-mirror sheet)))
+    (change-window-title window name)))
+
+(defmethod set-mirror-icon
+    ((port sdl2-port) (sheet top-level-sheet-mixin) icon)
+  (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+    (alx:if-let ((icon (sheet-icon sheet)))
+      (let ((resource (ensure-resource (port (alx:ensure-car icon))
+                        (sdl2-create-rgb-surface-from-image
+                         ^clim-object :synchronize t))))
+        (change-window-icon mirror resource))
+      (log:warn "Unsupported operation: remove a window icon."))))
+
+(defmethod shrink-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
+  (alx:when-let ((window (sheet-direct-mirror sheet)))
+    (minimize-window window)))
+
+(defmethod unshrink-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
+  (alx:when-let ((window (sheet-direct-mirror sheet)))
+    (restore-window window)))
+
+(defmethod raise-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
+  (alx:when-let ((window (sheet-direct-mirror sheet)))
+    (raise-window window)))
+
+(defmethod bury-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
+  (log:warn "Unsupported operation: BURY-MIRROR."))
+
+
+;;; Requests
+(define-sdl2-request create-window (title x y w h flags)
+  (setf x (floor x) y (floor y) w (ceiling w) h (ceiling h))
+  (let* ((flags (autowrap:mask-apply 'sdl-window-flags flags))
+         (window (sdl2-ffi.functions:sdl-create-window
+                  title x y w h flags)))
+    (sdl2-ffi.functions:sdl-get-window-id window)))
+
+(define-sdl2-request destroy-window (mirror)
+  (free-sdl2-resource mirror)
+  nil)
+
+(define-sdl2-request change-window-title (mirror title)
+  (let ((window (sdl2-mirror-window mirror)))
+    (sdl2-ffi.functions:sdl-set-window-title window title)))
+
+;;; FIXME SDL2 can't remove the icon(!).
+(define-sdl2-request change-window-icon (mirror object)
+  (let ((window (sdl2-mirror-window mirror))
+        (icon (sdl2-image-surface object)))
+    (sdl2-ffi.functions:sdl-set-window-icon window icon)))
+
+(define-sdl2-request change-window-size (mirror x y w h)
+  (let ((window (sdl2-mirror-window mirror)))
+    (setf x (floor x) y (floor y) w (ceiling w) h (ceiling h))
+    (sdl2-ffi.functions:sdl-set-window-position window x y)
+    (sdl2-ffi.functions:sdl-set-window-size window w h)))
+
+(define-sdl2-request hide-window (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (sdl2-ffi.functions:sdl-hide-window window)))
+
+(define-sdl2-request show-window (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (sdl2-ffi.functions:sdl-show-window window)))
+
+(define-sdl2-request minimize-window (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (sdl2-ffi.functions:sdl-minimize-window window)))
+
+(define-sdl2-request maximize-window (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (sdl2-ffi.functions:sdl-maximize-window window)))
+
+(define-sdl2-request restore-window (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (sdl2-ffi.functions:sdl-restore-window window)))
+
+;;; Specified by SDL2 but doesn't seem to work on X11.
+(define-sdl2-request raise-window (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (sdl2-ffi.functions:sdl-raise-window window)))
+
+#+ (or) ;; Not specified by SDL2.
+(define-sdl2-request bury-window (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (sdl2-ffi.functions:sdl-bury-window window)))
+
+;;; https://wiki.libsdl.org/SDL2/SDL_GetWindowSize
+;;;
+;;; FIXME we use GET-WINDOW-SIZE but on platforms with HIGHDPI support it may
+;;; return a different result than i.e GL-GET-DRAWABLE-SIZE. Incorporate that
+;;; distinction into the backend.
+(define-sdl2-request get-window-size (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (plus-c:c-with ((w :int) (h :int))
+      (sdl2-ffi.functions:sdl-get-window-size window
+                                              (w plus-c:&)
+                                              (h plus-c:&))
+      (values w h))))
+
+(define-sdl2-request get-window-position (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (plus-c:c-with ((x :int) (y :int))
+      (sdl2-ffi.functions:sdl-get-window-position window
+                                                  (x plus-c:&)
+                                                  (y plus-c:&))
+      (values x y))))
+
+(define-sdl2-request get-window-dimensions (mirror)
+  (let ((window (sdl2-mirror-window mirror)))
+    (plus-c:c-with ((x :int) (y :int) (w :int) (h :int))
+      (sdl2-ffi.functions:sdl-get-window-position window
+                                                  (x plus-c:&)
+                                                  (y plus-c:&))
+      (sdl2-ffi.functions:sdl-get-window-size window
+                                              (w plus-c:&)
+                                              (h plus-c:&))
+      (values x y w h))))
+
+
+;;; Window SDL2 event handlers.
+
+;;; Between pressing quit and the actual close the user may still use the
+;;; window for a brief period, so i.e a window event may sneak in. The window
+;;; event handler should ignore events to windows that are already destroyed.
+
+(define-sdl2-handler (ev :windowevent) (event window-id timestamp data1 data2)
+  (with-sdl2-window (mirror port) window-id
+    (declare (ignore port))
+    (let ((sheet (sdl2-mirror-sheet mirror))
+          (event-key (autowrap:enum-key '(:enum (windowevent.event)) event)))
+      (handle-sdl2-window-event event-key sheet timestamp data1 data2))))
+
+(defgeneric handle-sdl2-window-event (event-key sheet timestamp data1 data2)
+  (:method (event-key sheet timestamp data1 data2)
+    (log:info "Unhandled window event ~s." event-key)))
+
+;;; Close and redraw.
+
+(defmethod handle-sdl2-window-event ((key (eql :close)) sheet stamp d1 d2)
+  (make-instance 'window-manager-delete-event :sheet sheet :timestamp stamp))
+
+;;; https://forums.libsdl.org/viewtopic.php?p=34408
+;;;
+;;; FIXME The :EXPOSED event is signaled when the window is obscured by
+;;; another and the part of the content should be redrawn SDL2 does not
+;;; include in the event the information about the exposed rectangle. That
+;;; forces us to redraw whole window. Kind of gross, but may be mitigated by
+;;; using a compositing window manager.
+(defmethod handle-sdl2-window-event ((key (eql :exposed)) sheet stamp d1 d2)
+  (log:info "Window exposed")
+  (make-instance 'window-repaint-event :sheet sheet :region +everywhere+))
+
+;;; FIXME When the window is created we don't receive :moved: or :size-changed
+;;; event. That means that the native transformation and the native region are
+;;; not set.
+(defmethod handle-sdl2-window-event ((key (eql :shown)) sheet stamp d1 d2)
+  (log:info "Window shown")
+  (alx:when-let ((mirror (sheet-mirror sheet)))
+    (multiple-value-bind (x y w h) (get-window-dimensions mirror)
+      (log:info "Window is shown at [~a ~a] with size [~a ~a]" x y w h)
+      (make-instance 'window-configuration-event
+                     :sheet sheet
+                     :region (make-bounding-rectangle x y (+ x w) (+ y h))))))
+
+;;; FIXME we access the internal interface sheet-mirror-geometry - we should
+;;; either query the window position with sdl2 interfaces, export the
+;;; interface, or move updating the mirror geometry to the backend. Because it
+;;; is not an obvious decision I'm leaving this until we resolve the issue.
+
+(defmethod handle-sdl2-window-event ((key (eql :moved)) sheet stamp d1 d2)
+  (log:info "Window position changed to ~s ~s" d1 d2)
+  (with-bounding-rectangle* (:width w :height h)
+      (climi::sheet-mirror-geometry sheet)
+    (make-instance 'window-configuration-event
+                   :sheet sheet
+                   :region (make-bounding-rectangle d1 d2 (+ d1 w) (+ d2 h)))))
+
+(defmethod handle-sdl2-window-event ((key (eql :size-changed)) sheet stamp d1 d2)
+  (log:info "Window size changed to ~s ~s" d1 d2)
+  (with-bounding-rectangle* (x y) (climi::sheet-mirror-geometry sheet)
+    (make-instance 'window-configuration-event
+                   :sheet sheet
+                   :region (make-bounding-rectangle x y (+ x d1) (+ y d2)))))
+
+;;; Keyboard focus
+
+(defmethod handle-sdl2-window-event ((key (eql :focus-gained)) sheet stamp d1 d2)
+  (make-instance 'window-manager-focus-event :sheet sheet))
+
+(defmethod handle-sdl2-window-event ((key (eql :focus-lost)) sheet stamp d1 d2)
+  (log:debug "Window keyboard focus lost (ignoring)"))
+
+(defmethod handle-sdl2-window-event ((key (eql :take-focus)) sheet stamp d1 d2)
+  (log:debug "Window keyboard take focus opportunity (ignoring)"))
+
+;;; Pointer focus
+
+;;; XXX SDL2 specifies both enter and leave events as window events while
+;;; McCLIM treats them as pointer events. To generate an appropriate boundary
+;;; event we need to query the pointer position.
+
+(defmethod handle-sdl2-window-event ((key (eql :enter)) sheet stamp d1 d2)
+  (let* ((port *sdl2-port*)
+         (pointer (port-pointer port))
+         (modifier-state (port-modifier-state port)))
+    (multiple-value-bind (x y) (climi::sheet-pointer-position sheet pointer)
+      (make-instance 'pointer-enter-event
+                     :sheet sheet :modifier-state modifier-state
+                     :pointer pointer :x x :y y))))
+
+(defmethod handle-sdl2-window-event ((key (eql :leave)) sheet stamp d1 d2)
+  (let* ((port *sdl2-port*)
+         (pointer (port-pointer port))
+         (modifier-state (port-modifier-state port)))
+    (multiple-value-bind (x y) (climi::sheet-pointer-position sheet pointer)
+      (make-instance 'pointer-exit-event
+                     :sheet sheet :modifier-state modifier-state
+                     :pointer pointer :x x :y y))))
