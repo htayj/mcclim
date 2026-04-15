@@ -238,7 +238,7 @@
 (defmethod medium-finish-output ((medium sdl2-gl-medium))
   (gl-draw-finish (medium-drawable medium) :synchronize t))
 
-(defmethod medium-foroce-output ((medium sdl2-gl-medium))
+(defmethod medium-force-output ((medium sdl2-gl-medium))
   (gl-draw-finish (medium-drawable medium) :synchronize t))
 
 ;;; FIXME enabling these flushes leads to a flicker with double buffering, most
