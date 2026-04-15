@@ -2,6 +2,43 @@
 #+author: Daniel 'jackdaniel' Kochmański
 #+date: [2022-04-12 wto]
 
+* Important note
+
+This file is a work in progress and is intended as a blueprint for the
+decumentation for writing backends. Currently ([2026-04-15 Wed]) it is not
+up-to-date with some changes in the codebase, most notably it does not reflect
+the conclusion, that each renderer should inherit from the same base port. Use
+at your own risk, or wait for the proper documentation :-), treat :SDL2-SOFT
+backend as alpha quality and :SDL2-OPENGL as something even less baked.
+
+TODO for this backend:
+- improve graft and mirror transformation handling
+- create a proper opengl renderer (we have a hack)
+- create SDL hw-accelerated renderer
+- drop cl-sdl2 in favor of raw libsdl3 bindings (use autowrap)
+- update the documentation
+- integrate with (the upcoming) repaint queue
+- when error is encountered in sdl2 routine, it may be necessary to restart lisp
+- make plain-sheet a separate entity/example/documentation piece
+
+That said, it does work, and with software renderer it should be rather portable
+across platforms supported by libsdl2. To check it out:
+
+#+BEGIN_SRC lisp
+(ql:quickload '(mcclmi-sdl2 clim-examples))
+(setf clim:*default-server-path* :sdl2-soft) ; :sdl2-opengl for adventurous
+(clim-demo:demodemo)
+#+END_SRC
+
+There is also a test class ~plain-sheet~ that is much more lightweight than CL
+frames (defines a single mirror with a few basic drawing operations (and text).
+
+#+BEGIN_SRC lisp
+(ql:quickload '(mcclmi-sdl2))
+(start :sdl2-soft) ; START is interned in CL-USER
+(start :clx-ttf)   ; this also works, so it is generally a testing sheet
+#+END_SRC
+
 * Introduction
 
 SDL2 is a fine choice for an interactive and portable backend. The abstraction
