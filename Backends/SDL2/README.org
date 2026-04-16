@@ -25,10 +25,20 @@ That said, it does work, and with software renderer it should be rather portable
 across platforms supported by libsdl2. To check it out:
 
 #+BEGIN_SRC lisp
-(ql:quickload '(mcclmi-sdl2 clim-examples))
-(setf clim:*default-server-path* :sdl2-soft) ; :sdl2-opengl for adventurous
-(clim-demo:demodemo)
+  (ql:quickload '("mcclim-sdl2" "clim-examples"))
+  (setf clim:*default-server-path* :sdl2-soft)
+  (clim-demo:demodemo)
 #+END_SRC
+
+Or, if you feel adventurous:
+
+#+begin_src lisp
+  (ql:quickload '("mcclim-sdl2/opengl" "clim-examples"))
+  (setf clim:*default-server-path* :sdl2-opengl)
+  (clim-demo:demodemo)
+#+end_src
+
+#+BEGIN_SRC lisp
 
 There is also a test class ~plain-sheet~ that is much more lightweight than CL
 frames (defines a single mirror with a few basic drawing operations (and text).

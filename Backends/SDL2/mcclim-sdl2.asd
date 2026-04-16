@@ -16,5 +16,8 @@
                (:file "window")         ; mirrors
                (:file "medium-sw")      ; soft renderer (slow)
                ;; (:file "medium-hw")   ; sdl2 renderer (fast)
-               (:file "medium-gl")      ; opengl renderer (3d)
                (:file "plain-sheet")))  ; testing
+
+(defsystem "mcclim-sdl2/opengl"
+  :depends-on ("mcclim-sdl2" "cl-opengl")
+  :components ((:file "medium-gl")))
