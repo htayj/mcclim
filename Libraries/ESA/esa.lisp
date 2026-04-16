@@ -995,7 +995,7 @@ used.")
              ;; behaviour; really this canonization should happen in
              ;; McCLIM's input layer.
              (set-key command table
-                      (list (list :escape)
+                      (list (list #\escape)
                             (let ((esc-list (remove :meta gesture)))
                               (if (and (= (length esc-list) 2)
                                        (find :shift esc-list))
