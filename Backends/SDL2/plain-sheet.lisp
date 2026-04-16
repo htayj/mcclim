@@ -170,6 +170,8 @@
                 (pointer-event-delta-y event)))
   (update-title sheet))
 
+(defparameter *angle* 0)
+
 (defmethod handle-event ((sheet plain-sheet) (event pointer-button-press-event))
   (log:info "Button pressed on ~s" sheet)
   (setf (getf *extra* :pointer)
