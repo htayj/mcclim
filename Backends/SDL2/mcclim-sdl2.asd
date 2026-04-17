@@ -3,7 +3,7 @@
 (defsystem "mcclim-sdl2"
   :author "Daniel Kochmański"
   :description "SDL2 backend"
-  :depends-on ("mcclim" "mcclim-render" "sdl2" "log4cl" "lparallel" "cl-opengl")
+  :depends-on ("clim-core" "mcclim-render" "mcclim-null" "sdl2" "log4cl" "lparallel")
   :serial t
   :components ((:file "packages")
                (:file "utilities")      ; sdl2 glue
@@ -15,9 +15,24 @@
                (:file "screen")         ; screen dimensions and root window
                (:file "window")         ; mirrors
                (:file "medium-sw")      ; soft renderer (slow)
-               ;; (:file "medium-hw")   ; sdl2 renderer (fast)
-               (:file "plain-sheet")))  ; testing
+               ))
+
+;;; Soft renderer (slow)
+#+ (or)
+(defsystem "mcclim-sdl2/slow"
+  :depends-on ("mcclim-sdl2" "mcclim-render")
+  :components ((:file "medium-sw")))
+
+;;; SDL2 renderer (fast)
+#+ (or)
+(defsystem "mcclim-sdl2/fast"
+  :depends-on ("mcclim-sdl2")
+  :components ((:file "medium-hw")))
 
 (defsystem "mcclim-sdl2/opengl"
   :depends-on ("mcclim-sdl2" "cl-opengl")
   :components ((:file "medium-gl")))
+
+(defsystem "mcclim-sdl2/extras"
+  :depends-on ("mcclim-sdl2" "mcclim-sdl2/opengl")
+  :components ((:file "plain-sheet")))  ; testing
