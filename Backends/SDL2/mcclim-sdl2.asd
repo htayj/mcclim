@@ -3,7 +3,10 @@
 (defsystem "mcclim-sdl2"
   :author "Daniel Kochmański"
   :description "SDL2 backend"
-  :depends-on ("clim-core" "mcclim-render" "mcclim-null" "sdl2" "log4cl" "lparallel")
+  :depends-on ("mcclim-sdl2/base" "mcclim-sdl2/slow"))
+
+(defsystem "mcclim-sdl2/base"
+  :depends-on ("clim-core" "mcclim-null" "sdl2" "log4cl" "lparallel")
   :serial t
   :components ((:file "packages")
                (:file "utilities")      ; sdl2 glue
@@ -14,25 +17,27 @@
                (:file "keyboard")       ; keyboard
                (:file "screen")         ; screen dimensions and root window
                (:file "window")         ; mirrors
-               (:file "medium-sw")      ; soft renderer (slow)
                ))
 
 ;;; Soft renderer (slow)
-#+ (or)
 (defsystem "mcclim-sdl2/slow"
-  :depends-on ("mcclim-sdl2" "mcclim-render")
+  :depends-on ("mcclim-sdl2/base" "mcclim-render")
   :components ((:file "medium-sw")))
 
 ;;; SDL2 renderer (fast)
-#+ (or)
 (defsystem "mcclim-sdl2/fast"
-  :depends-on ("mcclim-sdl2")
+  :depends-on ("mcclim-sdl2/base")
   :components ((:file "medium-hw")))
 
+;;; Hack fixed function OpenGL renderer
 (defsystem "mcclim-sdl2/opengl"
-  :depends-on ("mcclim-sdl2" "cl-opengl")
+  :depends-on ("mcclim-sdl2/base" "cl-opengl")
   :components ((:file "medium-gl")))
 
-(defsystem "mcclim-sdl2/extras"
-  :depends-on ("mcclim-sdl2" "mcclim-sdl2/opengl")
+(defsystem "mcclim-sdl2/full"
+  :depends-on ("mcclim"
+               "mcclim-sdl2/base"
+               "mcclim-sdl2/slow"
+               "mcclim-sdl2/fast"
+               "mcclim-sdl2/opengl")
   :components ((:file "plain-sheet")))  ; testing

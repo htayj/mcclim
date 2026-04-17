@@ -59,15 +59,8 @@
          (surface (sdl2:get-window-surface window))
          (width (sdl2:surface-width surface))
          (height (sdl2:surface-height surface)))
-    (;assert
-     unless
-     (and (>= (pattern-width pattern) width)
-          (>= (pattern-height pattern) height))
-     (log:warn "Pattern is smaller than a surface(!) -- ignoring")
-     (return-from update-surface)
-     ;; (mcclim-render::%set-image-region mirror (make-rectangle* 0 0 width height))
-     ;; (setf pattern (mcclim-render:image-mirror-image mirror))
-     )
+    (assert (and (>= (pattern-width pattern) width)
+                 (>= (pattern-height pattern) height)))
     (with-bounding-rectangle* (x1 y1 x2 y2) (region-intersection dirty-region (bounding-rectangle pattern))
       (update-surface-from-pattern surface pattern x1 y1 x2 y2)
       (sdl2-ffi.functions:sdl-update-window-surface window))))

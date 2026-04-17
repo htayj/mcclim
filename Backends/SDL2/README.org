@@ -44,8 +44,9 @@ There is also a test class ~plain-sheet~ that is much more lightweight than CL
 frames (defines a single mirror with a few basic drawing operations (and text).
 
 #+BEGIN_SRC lisp
-(ql:quickload '(mcclmi-sdl2))
+(ql:quickload '(mcclmi-sdl2/full))
 (start :sdl2-soft) ; START is interned in CL-USER
+(start :sdl2-opengl) ; START is interned in CL-USER
 (start :clx-ttf)   ; this also works, so it is generally a testing sheet
 #+END_SRC
 
