@@ -31,7 +31,7 @@
 ;;; GL context doesn't need to be in the main thread, but it must not change the
 ;;; thread it has been created in. For now we'll render in the port thread.
 (defclass sdl2-gl-mirror (sdl2-mirror)
-  ((gl-context :initarg :gl-context :accessor gl-context :initform nil)))
+  ((gl-context :accessor gl-context :initform nil)))
 
 (defclass sdl2-gl-medium (mcclim-truetype:ttf-medium-mixin basic-medium) ())
 
