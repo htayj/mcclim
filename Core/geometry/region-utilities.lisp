@@ -1694,7 +1694,7 @@ and RADIUS2-DY"
     (collect (coords)
       (labels ((approximate-single-arc (lambda1 lambda2)
                  (multiple-value-bind (px1 py1 cx1 cy1 cx2 cy2 px2 py2)
-                     (ellipse-cubic-bezier-points* eta1 eta2 cx cy rdx1 rdy1 rdx2 rdy2)
+                     (ellipse-cubic-bezier-points* lambda1 lambda2 cx cy rdx1 rdy1 rdx2 rdy2)
                    (when first-p
                      (coords px1 py1)
                      (setf first-p nil))
