@@ -1689,6 +1689,9 @@ and RADIUS2-DY"
 ;;; rework it so it is reusable without software renderer. This approximation is
 ;;; also _good_, but less precise than render's APPROXIMATE-ELLIPTICAL-ARC, as
 ;;; we approximate each quadrant with a single curve (without refinements).
+;;;
+;;; FIXME polygonalize-ellipse* handles also filled argument; make them similar.
+;;; TODO define basic-medium method for drawing ellipse that draws a bezigon.
 (defun bezigonalize-ellipse* (cx cy rdx1 rdy1 rdx2 rdy2 eta1 eta2)
   (let ((first-p t))
     (collect (coords)
