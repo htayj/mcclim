@@ -60,12 +60,10 @@
   (make-polybezier (coord-seq->point-seq coord-seq)))
 
 (defun make-bezigon (point-seq)
-  (assert (region-equal (car point-seq) (car (last point-seq))))
+  (assert (region-equal (elt point-seq 0) (last-elt point-seq)))
   (make-instance 'standard-bezigon :points point-seq))
 
 (defun make-bezigon* (coord-seq)
-  (assert (and (coordinate= (car coord-seq) (car (last coord-seq 2)))
-               (coordinate= (cadr coord-seq) (car (last coord-seq)))))
   (make-bezigon (coord-seq->point-seq coord-seq)))
 
 (defmethod transform-region (transformation (object bezier-thing))

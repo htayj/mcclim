@@ -1682,6 +1682,48 @@ and RADIUS2-DY"
                 (- p2x e2x) (- p2y e2y)
                 p2x p2y)))))
 
+;;; Gotta love these names :-) -- jd 2026-04-22
+;;;
+;;; FIXME duplicates /Extensions/render/render/prim-arc.lisp; the functionality
+;;; from prim-arc has a better algorithm that also handles precision; we should
+;;; rework it so it is reusable without software renderer. This approximation is
+;;; also _good_, but less precise than render's APPROXIMATE-ELLIPTICAL-ARC, as
+;;; we approximate each quadrant with a single curve (without refinements).
+(defun bezigonalize-ellipse* (cx cy rdx1 rdy1 rdx2 rdy2 eta1 eta2)
+  (let ((first-p t))
+    (collect (coords)
+      (labels ((approximate-single-arc (lambda1 lambda2)
+                 (multiple-value-bind (px1 py1 cx1 cy1 cx2 cy2 px2 py2)
+                     (ellipse-cubic-bezier-points* eta1 eta2 cx cy rdx1 rdy1 rdx2 rdy2)
+                   (when first-p
+                     (coords px1 py1)
+                     (setf first-p nil))
+                   (coords cx1 cy1 cx2 cy2 px2 py2))))
+        (cond
+          ((<= (- eta2 eta1) (/ pi 2))
+           (approximate-single-arc eta1 eta2))
+          ((<= (- eta2 eta1) pi)
+           (let ((eta-mid (/ (+ eta1 eta2) 2)))
+             (approximate-single-arc eta1 eta-mid)
+             (approximate-single-arc eta-mid eta2)))
+          ((<= (- eta2 eta1) (* 3/2 pi))
+           (let* ((distance (/ (- eta2 eta1) 3))
+                  (eta-mid1 (+ eta1 distance))
+                  (eta-mid2 (- eta2 distance)))
+             (approximate-single-arc eta1 eta-mid1)
+             (approximate-single-arc eta-mid1 eta-mid2)
+             (approximate-single-arc eta-mid2 eta2)))
+          (t
+           (let* ((distance (/ (- eta2 eta1) 4))
+                  (eta-mid1 (+ eta1 distance))
+                  (eta-mid2 (+ eta-mid1 distance))
+                  (eta-mid3 (- eta2 distance)))
+             (approximate-single-arc eta1 eta-mid1)
+             (approximate-single-arc eta-mid1 eta-mid2)
+             (approximate-single-arc eta-mid2 eta-mid3)
+             (approximate-single-arc eta-mid3 eta2)))))
+      (coords))))
+
 ;;; Bezier -> Polygon
 ;;; Converting a path to a polyline or an area to a polygon
 
