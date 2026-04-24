@@ -721,7 +721,7 @@ this might be different from the sheet's native region and transformation.")))
 
 (defmethod sheet-native-region ((sheet mirrored-sheet-mixin))
   (unless (%sheet-native-transformation sheet)
-    (return-from sheet-native-region +everywhere+))
+    (return-from sheet-native-region +nowhere+))
   (or (%sheet-native-region sheet) +everywhere+))
 
 (defmethod sheet-native-transformation ((sheet mirrored-sheet-mixin))
