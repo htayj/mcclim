@@ -399,10 +399,10 @@
               (:right "end")))
           (dominant-baseline
             (ecase align-y
-              (:top "text-before-edge")
+              (:top "text-after-edge")
               (:center "central")
               (:baseline "alphabetic")
-              (:bottom "text-after-edge"))))
+              (:bottom "text-before-edge"))))
       ;; FIXME SVG can do LTR, RTL and TTB, but not BTT -- implement that and
       ;; replace :LEFT-TO-RIGHT with (MEDIUM-LINE-DIRECTION MEDIUM).
       (let ((transformation (draw-text-rotation* x y toward-x toward-y)))
