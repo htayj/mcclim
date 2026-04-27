@@ -327,6 +327,8 @@
 ;;; Keep in mind that there may be multiple lines after wrapping and each could
 ;;; have possibly a different baseline. -- jd 2025-09-09
 (defun replay-input-cursor (stream)
+  (unless (sheet-grafted-p stream)
+    (return-from replay-input-cursor))
   (multiple-value-bind (x y)
       (position-from-text-index stream
                                 (%stream-prompt-record stream)

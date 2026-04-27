@@ -154,6 +154,8 @@
 
 (def-stream-method port ((stream standard-encapsulating-stream)))
 
+(def-stream-method sheet-grafted-p ((stream standard-encapsulating-stream)))
+
 ;;; trampoline methods
 
 (def-stream-method medium-foreground ((stream standard-encapsulating-stream)))
