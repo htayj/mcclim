@@ -48,8 +48,8 @@
   ((abbreviations :accessor abbreviations
                   :initform *abbreviations*))
   (:panes
-   (explanation :application                
-                :background +beige+                
+   (explanation :application
+                :background +beige+
                 :end-of-line-action :wrap*
                 :display-function (lambda (frame pane)
                                     (declare (ignore frame))
@@ -78,7 +78,7 @@
   (alexandria:when-let ((fn (presentation-modifier editable)))
     (let ((new-value (accept (presentation-type editable)
                              :default (presentation-object editable))))
-    (funcall fn new-value))))
+      (funcall fn new-value))))
 
 (define-presentation-to-command-translator com-edit-presentation-translator
     (t com-edit-presentation modifier-demo
