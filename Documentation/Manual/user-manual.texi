@@ -1540,6 +1540,42 @@ customize matchers to use i.e a fuzzy completer. More on that later.
 @caption{Screenshot of the completion variants.}
 @end float
 
+@clim{} defines the completion substrate in a way where suggestions and
+matching are handled separately. Generators may be provided by the user
+by calling the function @code{complete-from-generator} with a callback
+function that suggests possibilities to the caller. Matching on the
+other hand has no specified customization interface.
+
+@mcclim{} defines an extension macro @code{with-complete-input-matcher}
+that accepts functions that perform matching a single chunk and for
+matching compound input (that is composed of multiple chunks). These
+functions are called with user input and with the suggested possibility,
+and return true when they match - otherwise they return @code{nil}.
+
+For convenience, we predefine the most common matchers. Also the
+compound matching function argument is optional, and it defaults to
+using the chunk matcher repeatedly.
+
+@lisp
+(defun try-completer ()
+  (let ((window (open-window-stream))
+        (symbols '()))
+    (do-external-symbols (s "CL")
+      (push s symbols))
+    (flet ((completer (string action)
+             (complete-from-possibilities string symbols '(#\-)
+                                          :action action
+                                          :name-key #'symbol-name
+                                          :value-key #'identity)))
+      (clime:with-complete-input-matcher (:fuzzy)
+       (complete-input window #'completer :partial-completers '(#\-))))))
+
+(try-completer)
+@end lisp
+
+Available predefined matchers are @code{:always}, @code{prefix},
+@code{:fuzzy} and @code{:apropos}.
+
 @c @node How-To Guides
 @c @section How-To Guides
 
