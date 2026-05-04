@@ -42,6 +42,9 @@
 
 *** Stream improvements
 
+- PEEK-CHAR on CLIM streams blocks until the character is available because
+  extended input streams are interactive streams. Fix #1505.
+
 - page layout of the stream is a thread-local slot
 
   It is possible now to have two different page layouts (i.e margins) and write
