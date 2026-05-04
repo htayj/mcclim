@@ -407,10 +407,13 @@ keys read."))
   (with-encapsulating-stream (estream stream)
     (stream-unread-gesture estream char)))
 
+;;; STERAM-PEEK-CHAR is expected to wait for a character on interactive stream,
+;;; so we set :TIMEOUT to NIL. But we don't pass the flag :PEEK-P, because we
+;;; read gestures until we find the first character.
 (defmethod stream-peek-char ((stream standard-extended-input-stream))
   (with-encapsulating-stream (estream stream)
     (loop for gesture = (stream-read-gesture estream
-                                             :timeout 0
+                                             :timeout nil
                                              :input-wait-test nil
                                              :input-wait-handler nil
                                              :pointer-button-press-handler nil)
