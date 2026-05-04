@@ -41,7 +41,7 @@ prompt ``Command:''. To see global commands type ``Help Commands''.
 @ref{fig:figsmoke} shows what ought to be visible on the screen.
 
 @float Figure,fig:figsmoke
-@center @image{figures/usermanual-figsmoke,5in,5in,Screenshot of a smoke test}
+@center @image{figures/usermanual-figsmoke,5in,,Screenshot of a smoke test}
 @caption{Screenshot of a minimal application.}
 @end float
 
@@ -241,10 +241,10 @@ provided in subsequent sections and are concluded with a full listing.
 (defun display-study (frame stream) ...)
 @end lisp
 
-@ref{fig:figsmoke} shows what ought to be visible on the screen.
+@ref{fig:fig-firstapp} shows what ought to be visible on the screen.
 
-@float Figure,fig:figstudy
-@center @image{figures/usermanual-figstudy,5in,5in,Screenshot of a smoke test}
+@float Figure,fig:fig-firstapp
+@center @image{figures/usermanual-figstudy,5in,,Screenshot of the first application.}
 @caption{Screenshot of the first application.}
 @end float
 
@@ -802,6 +802,7 @@ available in the command line.
 
 @menu
 * Displaying output::
+* Editing input::
 * Using incremental redisplay::
 * Using presentation types::
 * Using views::
@@ -898,6 +899,112 @@ to keep track of the output records in the display list, and inform
 is that the programmer must now write the application to keep track of
 the output records itself, as opposed to leaving it to @clim{}.
 @end table
+
+@node Editing input
+@subsection Editing input
+
+Between subsequent displays it is possible to interact with objects on
+the screen by using presentation translators.  One such interaction is
+editing input, most notably used in the interactor to accept commands.
+
+To start the input editor on the stream the programmer should use the
+macro @code{with-input-editing}. To provide interactive feedback to the
+user, they can display it inside @code{with-input-editor-typeout} --
+this macro creates an output area directly below the edited text. The
+typeout is automatically erased when we exit the input editing context.
+
+When the user wants to ensure a certain dynamic context for drawing on
+the input stream (for example add borders), they should use the argument
+@code{input-sensitizer}.
+
+Putting all that together:
+
+@lisp
+(defun draw-input (stream cont)
+  (surrounding-output-with-border (stream :background +light-steel-blue+
+                                          :outline-ink +black+
+                                          :line-thickness 2)
+    (funcall cont stream)))
+
+(defun try-editor ()
+  (let ((window (open-window-stream)))
+    (with-input-editing (window :input-sensitizer 'draw-input
+                                :initial-contents "some input")
+      (with-input-editor-typeout (window)
+        (format window "This is a typeout.")
+        (draw-rectangle* window 10 40 100 140 :ink +deep-pink+)))))
+
+(try-editor)
+@end lisp
+
+@ref{fig:fig-ie-first} shows what ought to be visible on the screen.
+
+@float Figure,fig:fig-ie-first
+@center @image{figures/usermanual-ie-first,5in,,Screenshot of input editing with typeout.}
+@caption{Screenshot of input editing with typeout.}
+@end float
+
+
+The input editing context plays well with calls to @code{accept}. When
+the input can't be correctly parsed into the requested type, then an
+appropriate parse error is printed in the typeout.
+
+@lisp
+(defun try-editor ()
+  (let ((window (open-window-stream)))
+    (with-input-editing (window)
+      (accept '((sequence integer) :separator #\,) :prompt "Type some integers."
+              :stream window))))
+
+(try-editor)
+@end lisp
+
+@ref{fig:fig-ie-accept} shows what ought to be visible on the screen.
+
+@float Figure,fig:fig-ie-accept
+@center @image{figures/usermanual-ie-accept,5in,,Screenshot of ACCEPT called inside the editing context.}
+@caption{Screenshot of ACCEPT called inside the editing context.}
+@end float
+
+The input editor works well also with completions (@xref{Completions}).
+One example is when we accept a member type, but the following program
+will illustrate an explicit use of the operator:
+
+@lisp
+(defun try-editor ()
+  (let ((window (open-window-stream)))
+    (with-input-editing (window)
+      (completing-from-suggestions (window)
+        (loop for m in '("Jan" "Feb" "Mar" "Apr" "May" "Jun"
+                         "Jul" "Aug" "Sep" "Oct" "Nov" "Dec")
+              do (suggest m))))))
+
+(try-editor)
+@end lisp
+
+@ref{fig:fig-ie-complete} shows what ought to be visible on the screen.
+
+@float Figure,fig:fig-ie-complete
+@center @image{figures/usermanual-ie-complete,5in,,Screenshot of completion inside the editing context.}
+@caption{Screenshot of completion inside the editing context.}
+@end float
+
+To toggle the display of available completions in the typeout, issue a
+gesture @code{:possibilities} (by default @code{#\? :control}), and to
+complete input up to the next ambiguous point, issue a gesture
+@code{:complete} (by default @code{:tab}).
+
+When invoking the input editor from inside another input editing context
+(i.e. while reading the command), it is important to be aware of a
+dynamic environment - most notably accelerator gestures that may be
+handled by the external input context and escape the current editor (and
+close it).
+
+To avoid that, it is currently recommended to invoke the input editor
+when there is no other input editing context active -- for example from
+inside the command body. If it is invoked directly from the presentation
+translator, then the command is still being read, so we have two editing
+contexts.
 
 @node Using incremental redisplay
 @subsection Using incremental redisplay
