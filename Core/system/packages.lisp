@@ -2060,7 +2060,8 @@
    #:invoke-with-output-as-presentation
    #:present*
    ;; input-editing
-   #:stream-activated-p))
+   #:stream-activated-p
+   #:with-complete-input-matcher))
 
 ;;; Symbols that must be defined by a backend.
 ;;;

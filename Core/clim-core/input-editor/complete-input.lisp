@@ -352,10 +352,16 @@
      (lambda ()
        (multiple-value-bind (string success object nmatches)
            (funcall finish)
-         (if-let ((ndx (position-if #'partial-completion-gesture-p string
-                                    :start (length so-far))))
-           (values (subseq string 0 ndx) nil nil nmatches nil)
-           (values string success object nmatches nil)))))))
+         (if-let ((ndx (and (< (length so-far) (length string))
+                            (position-if #'partial-completion-gesture-p string
+                                         :start (length so-far)))))
+           (let ((result (subseq string 0 ndx)))
+             (if (funcall *complete-input-match* so-far result)
+                 (values result nil nil nmatches nil)
+                 (values so-far nil nil nmatches nil)))
+           (if (funcall *complete-input-match* so-far string)
+               (values string success object nmatches nil)
+               (values so-far nil nil nmatches nil))))))))
 
 ;;; The maximal completer has a nice property of ignoring mismatch between
 ;;; different (valid) delimiters. For example "Brown_Fox" may match "Brown-Fox".
@@ -392,8 +398,11 @@
           (let* ((del (find-if #'characterp *partial-completion-gestures*))
                  (fmt (if (null del) "~{~a~}"
                           (substitute del #\- "~{~a~^-~}")))
-                 (str (format nil fmt merge-chunk)))
-            (values str nil nil match-count nil))))))))
+                 (merged (format nil fmt merge-chunk))
+                 (chunks (match-compound so-far merged *complete-input-match*)))
+            (if (null chunks)
+                (values so-far nil nil match-count nil)
+                (values merged nil nil match-count nil)))))))))
 
 (defun make-consing-completer (so-far)
   (let ((match-count 0))

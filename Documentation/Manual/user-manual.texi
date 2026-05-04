@@ -41,7 +41,7 @@ prompt ``Command:''. To see global commands type ``Help Commands''.
 @ref{fig:figsmoke} shows what ought to be visible on the screen.
 
 @float Figure,fig:figsmoke
-@center @image{figures/usermanual-figsmoke,5in,5in,Screenshot of a smoke test}
+@center @image{figures/usermanual-figsmoke,5in,,Screenshot of a smoke test}
 @caption{Screenshot of a minimal application.}
 @end float
 
@@ -241,10 +241,10 @@ provided in subsequent sections and are concluded with a full listing.
 (defun display-study (frame stream) ...)
 @end lisp
 
-@ref{fig:figsmoke} shows what ought to be visible on the screen.
+@ref{fig:fig-firstapp} shows what ought to be visible on the screen.
 
-@float Figure,fig:figstudy
-@center @image{figures/usermanual-figstudy,5in,5in,Screenshot of a smoke test}
+@float Figure,fig:fig-firstapp
+@center @image{figures/usermanual-figstudy,5in,,Screenshot of the first application.}
 @caption{Screenshot of the first application.}
 @end float
 
@@ -802,11 +802,13 @@ available in the command line.
 
 @menu
 * Displaying output::
+* Editing input::
 * Using incremental redisplay::
 * Using presentation types::
 * Using views::
 * Using command tables::
 * Using menu bar::
+* Using completions::
 @end menu
 
 @node Displaying output
@@ -898,6 +900,112 @@ to keep track of the output records in the display list, and inform
 is that the programmer must now write the application to keep track of
 the output records itself, as opposed to leaving it to @clim{}.
 @end table
+
+@node Editing input
+@subsection Editing input
+
+Between subsequent displays it is possible to interact with objects on
+the screen by using presentation translators.  One such interaction is
+editing input, most notably used in the interactor to accept commands.
+
+To start the input editor on the stream the programmer should use the
+macro @code{with-input-editing}. To provide interactive feedback to the
+user, they can display it inside @code{with-input-editor-typeout} --
+this macro creates an output area directly below the edited text. The
+typeout is automatically erased when we exit the input editing context.
+
+When the user wants to ensure a certain dynamic context for drawing on
+the input stream (for example add borders), they should use the argument
+@code{input-sensitizer}.
+
+Putting all that together:
+
+@lisp
+(defun draw-input (stream cont)
+  (surrounding-output-with-border (stream :background +light-steel-blue+
+                                          :outline-ink +black+
+                                          :line-thickness 2)
+    (funcall cont stream)))
+
+(defun try-editor ()
+  (let ((window (open-window-stream)))
+    (with-input-editing (window :input-sensitizer 'draw-input
+                                :initial-contents "some input")
+      (with-input-editor-typeout (window)
+        (format window "This is a typeout.")
+        (draw-rectangle* window 10 40 100 140 :ink +deep-pink+)))))
+
+(try-editor)
+@end lisp
+
+@ref{fig:fig-ie-first} shows what ought to be visible on the screen.
+
+@float Figure,fig:fig-ie-first
+@center @image{figures/usermanual-ie-first,5in,,Screenshot of input editing with typeout.}
+@caption{Screenshot of input editing with typeout.}
+@end float
+
+
+The input editing context plays well with calls to @code{accept}. When
+the input can't be correctly parsed into the requested type, then an
+appropriate parse error is printed in the typeout.
+
+@lisp
+(defun try-editor ()
+  (let ((window (open-window-stream)))
+    (with-input-editing (window)
+      (accept '((sequence integer) :separator #\,) :prompt "Type some integers."
+              :stream window))))
+
+(try-editor)
+@end lisp
+
+@ref{fig:fig-ie-accept} shows what ought to be visible on the screen.
+
+@float Figure,fig:fig-ie-accept
+@center @image{figures/usermanual-ie-accept,5in,,Screenshot of ACCEPT called inside the editing context.}
+@caption{Screenshot of ACCEPT called inside the editing context.}
+@end float
+
+The input editor works well also with completions (@xref{Using completions}).
+One example is when we accept a member type, but the following program
+will illustrate an explicit use of the operator:
+
+@lisp
+(defun try-editor ()
+  (let ((window (open-window-stream)))
+    (with-input-editing (window)
+      (completing-from-suggestions (window)
+        (loop for m in '("Jan" "Feb" "Mar" "Apr" "May" "Jun"
+                         "Jul" "Aug" "Sep" "Oct" "Nov" "Dec")
+              do (suggest m))))))
+
+(try-editor)
+@end lisp
+
+@ref{fig:fig-ie-complete} shows what ought to be visible on the screen.
+
+@float Figure,fig:fig-ie-complete
+@center @image{figures/usermanual-ie-complete,5in,,Screenshot of the completion inside the editing context.}
+@caption{Screenshot of the completion inside the editing context.}
+@end float
+
+To toggle the display of available completions in the typeout, issue a
+gesture @code{:possibilities} (by default @code{#\? :control}), and to
+complete input up to the next ambiguous point, issue a gesture
+@code{:complete} (by default @code{:tab}).
+
+When invoking the input editor from inside another input editing context
+(i.e. while reading the command), it is important to be aware of a
+dynamic environment - most notably accelerator gestures that may be
+handled by the external input context and escape the current editor (and
+close it).
+
+To avoid that, it is currently recommended to invoke the input editor
+when there is no other input editing context active -- for example from
+inside the command body. If it is invoked directly from the presentation
+translator, then the command is still being read, so we have two editing
+contexts.
 
 @node Using incremental redisplay
 @subsection Using incremental redisplay
@@ -1288,6 +1396,185 @@ update the menu bar. For that you need to replace the existing
 @t{setf}. The typical way to do this is to use @t{let} to create a
 copy of @t{frame-command-table}, modify it and at the end call
 @t{setf} to replace the original.
+
+@node Using completions
+@subsection Using completions
+
+The function @code{complete-input} is responsible for completing input
+for CLIM streams. One of its arguments is a continuation that is
+responsible for producing completions based on the text typed so far.
+That continuation accepts the string and the completion action. A
+convenient way to make the continuation is to wrap @clim{} functions
+that implement generating possibilities.
+
+@lisp
+(defun try-completer ()
+  (let ((window (open-window-stream))
+        (symbols '()))
+    (do-external-symbols (s "CL")
+      (push s symbols))
+    (flet ((completer (string action)
+             (complete-from-possibilities string symbols '(#\-)
+                                          :action action
+                                          :name-key #'symbol-name
+                                          :value-key #'identity)))
+      (complete-input window #'completer :partial-completers '(#\-)))))
+
+(try-completer)
+@end lisp
+
+@ref{fig:fig-complete-first} shows what ought to be visible on the screen.
+
+@float Figure,fig:fig-complete-first
+@center @image{figures/usermanual-complete-first,5in,,Screenshot of the completion from possibilities.}
+@caption{Screenshot of the completion from possibilities.}
+@end float
+
+To understand the difference between variants of completion actions we
+need to consider, that input is often composed of text ``chunks'' with a
+partial delimiter. Such delimiter may be a dash in kebab-case names.
+Partial completers are accepted as an argument to @code{complete-input}.
+
+Available actions are:
+
+@itemize @bullet
+
+@item @code{:complete}
+
+Completes input ignoring partial delimiters. It is the most obvious
+string completion. For example, when completing against symbols in the
+package ``COMMON-LISP'':
+
+@itemize
+
+@item @code{with-i} -> @code{with-input-from-string}
+@item @code{wit} -> @code{with-}
+@item @code{w-i} -> @code{w-i}
+
+@end itemize
+
+In the first case the completion is successful and returns a completed
+string, a flag indicating the success and the object (a symbol).
+
+In the second case there are numerous symbols with the same prefix, so
+it is not possible to select one completion. The string is completed to
+the diverging point, and the flag indicating success is false.
+
+In the third case there are no completion candidates and the string is
+returned as is, and the flag indicating success is false.
+
+This type of completion is used, when the user attempts to activate the
+current input context, i.e by pressing @code{:newline}. In that case,
+when the completion is successful, or when @code{:allow-any-input} is
+true, then the function @code{complete-input} returns.
+
+@item @code{:complete-limited}
+
+This variant is used to complete the currently edited chunk of text,
+that is up to the partial delimiter.
+
+@itemize
+
+@item @code{with-i} -> @code{with-input}
+@item @code{wit} -> @code{with}
+@item @code{w-i} -> @code{w-i}
+
+@end itemize
+
+This type of completion is used, when the user issues the partial
+delimiter gesture, i.e by pressing @code{-}. In that case, first the
+completer finishes the current chunk, and then appends the partial
+delimiter at the position after the completion.
+
+For example when string so far is @code{wit}, and the user types
+@code{-}, then the resulting completion will be @code{with-}.  This
+operation does not activate the stream.
+
+@item @code{:complete-maximal}
+
+This variant is used to complete separately all edited chunks of text,
+that is each delimited part is treated separately:
+
+@itemize
+
+@item @code{with-i} -> @code{with-input-from-string}
+@item @code{wit} -> @code{with-}
+@item @code{w-i} -> @code{with-input-from-string}
+@item @code{t-w---s} -> @code{two-way-stream--stream}
+@item @code{t-w--i-s} -> @code{two-way-stream-input-stream}
+
+@end itemize
+
+This type of completion is used when the user explicitly requests the
+completion by using the @code{:complete} gesture (by default
+@code{:tab}).
+
+@item @code{:possibilities}
+
+Completions above try to find only a single matching result or the best
+matching common completion. This variant is used to present all
+available possibilities either as a convenient clickable set, or as a
+helpful reminder what is possible.
+
+@itemize
+
+@item @code{w-i} -> @emph{No matching possibilities}
+@item @code{two-} -> @code{TWO-WAY-STREAM-INPUT-STREAM}, @code{TWO-WAY-STREAM-OUTPUT-STREAM}
+
+@end itemize
+
+Note, that in the first example there are ``no maching possibilities'',
+but when the user issues @code{:complete} gesture, the completion will
+be succesful.
+
+This is under the assumption that default matcher is used that considers
+only prefixes. @mcclim{} has an extension that allows the user to
+customize matchers to use i.e a fuzzy completer. More on that later.
+
+@end itemize
+
+@ref{fig:fig-complete-wit} shows various types of completions.
+
+@float Figure,fig:fig-complete-wit
+@center @image{figures/usermanual-complete-wit,5in,,Screenshot of the completion variants.}
+@caption{Screenshot of the completion variants.}
+@end float
+
+@clim{} defines the completion substrate in a way where suggestions and
+matching are handled separately. Generators may be provided by the user
+by calling the function @code{complete-from-generator} with a callback
+function that suggests possibilities to the caller. Matching on the
+other hand has no specified customization interface.
+
+@mcclim{} defines an extension macro @code{with-complete-input-matcher}
+that accepts functions that perform matching a single chunk and for
+matching compound input (that is composed of multiple chunks). These
+functions are called with user input and with the suggested possibility,
+and return true when they match - otherwise they return @code{nil}.
+
+For convenience, we predefine the most common matchers. Also the
+compound matching function argument is optional, and it defaults to
+using the chunk matcher repeatedly.
+
+@lisp
+(defun try-completer ()
+  (let ((window (open-window-stream))
+        (symbols '()))
+    (do-external-symbols (s "CL")
+      (push s symbols))
+    (flet ((completer (string action)
+             (complete-from-possibilities string symbols '(#\-)
+                                          :action action
+                                          :name-key #'symbol-name
+                                          :value-key #'identity)))
+      (clime:with-complete-input-matcher (:fuzzy)
+       (complete-input window #'completer :partial-completers '(#\-))))))
+
+(try-completer)
+@end lisp
+
+Available predefined matchers are @code{:always}, @code{prefix},
+@code{:fuzzy} and @code{:apropos}.
 
 @c @node How-To Guides
 @c @section How-To Guides
