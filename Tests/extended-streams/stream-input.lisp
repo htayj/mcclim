@@ -15,7 +15,6 @@
 
 (test stream-read-gesture.smoke
   "Smoke test for `stream-read-gesture'."
-
   (let ((lame-event (make-instance 'pointer-event :sheet nil :x 0 :y 0
                                                   :modifier-state climi::+no-key+))
         (sis        (make-instance 'standard-input-stream))
@@ -42,3 +41,33 @@
     ;; Nothing available.
     (is (null (climi::stream-gesture-available-p sis)))
     (is (null (climi::stream-gesture-available-p seis)))))
+
+(test seis.character-stream
+  "Tests whether we can use character stream operations on SEIS."
+  (let ((event (make-instance 'pointer-event :sheet nil :x 0 :y 0
+                                             :modifier-state climi::+no-key+))
+        (stream (make-instance 'standard-extended-input-stream)))
+    ;; Append gestures [event #\d]. Char operations will skip
+    ;; non-character items, so the event will be immediately removed.
+    (climi::stream-append-gesture stream event)
+    (climi::stream-append-gesture stream #\d)
+    (is (eql (peek-char t stream) #\d))
+    (is (eql (read-char stream) #\d))
+    ;; The stream is empty now.
+    (is (null (climi::stream-gesture-available-p stream)))
+    (is (null (read-char-no-hang stream)))
+    ;; READ-CHAR and PEEK-CHAR should block (stream is interactive). We test that
+    ;; only on multiprocessing builds, so that we can interrupt the process.
+    (when (member :clim-mp *features*)
+      (let ((process (clim-sys:make-process
+                      (lambda () (peek-char t stream)))))
+        (sleep .1)
+        (is (not (null (clim-sys:process-state process))))
+        (when (clim-sys:process-state process)
+          (clim-sys:destroy-process process)))
+      (let ((process (clim-sys:make-process
+                      (lambda () (read-char stream)))))
+        (sleep .1)
+        (is (not (null (clim-sys:process-state process))))
+        (when (clim-sys:process-state process)
+          (clim-sys:destroy-process process))))))
