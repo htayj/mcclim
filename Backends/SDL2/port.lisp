@@ -33,7 +33,7 @@
   (destructuring-bind (type &key (version :alpha)) server-path
     `(,type :version ,version)))
 
-(defmethod find-port-type ((port (eql :sdl2)))
+(defmethod find-port-type ((port (eql :sdl2-base)))
   (values 'sdl2-port 'parse-server-path))
 
 (defmethod initialize-instance :after ((port sdl2-port) &key server-path)

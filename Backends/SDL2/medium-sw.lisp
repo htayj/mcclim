@@ -12,6 +12,9 @@
 (defmethod find-port-type ((port (eql :sdl2-soft)))
   (values 'sdl2-sw-port 'parse-server-path))
 
+(defmethod find-port-type ((port (eql :sdl2)))
+  (values 'sdl2-sw-port 'parse-server-path))
+
 (defmethod realize-mirror ((port sdl2-sw-port) (sheet unmanaged-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title "(McCLIM)")
