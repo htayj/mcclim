@@ -237,12 +237,15 @@
                             input
                             type))))
 
-(defmethod stream-accept :around ((stream standard-extended-input-stream)
-                                  type &rest args)
+(defmethod stream-accept ((stream standard-extended-input-stream)
+                          type &rest args)
   (if (interactive-stream-p stream)
       (with-input-editing (stream)
         (apply #'stream-accept stream type args))
       (call-next-method)))
+
+(defmethod stream-accept ((stream string-input-stream) type &rest args)
+  (apply #'accept-1 stream type args))
 
 (defmethod stream-accept (stream type &rest args)
   (apply #'accept-1 stream type args))
