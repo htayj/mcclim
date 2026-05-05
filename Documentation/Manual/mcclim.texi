@@ -13,7 +13,7 @@
 @setfilename mcclim
 @settitle McCLIM User's Manual
 
-@set MCCLIMVERSION 0.9.8
+@set MCCLIMVERSION 1.0.0
 
 @copying
 Copyright @copyright{} 2004,2005,2006,2007,2008,2017,2019 the McCLIM hackers.

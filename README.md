@@ -1,6 +1,6 @@
 # ![logo](https://common-lisp.net/project/mcclim/img/mcclim.png)
 
-## [McCLIM](https://common-lisp.net/project/mcclim/) Version 0.9.9 "Ostara"
+## [McCLIM](https://common-lisp.net/project/mcclim/) Version 1.0.0 "Ostara"
 
 McCLIM, an implementation of the "[Common Lisp Interface Manager CLIM II
 Specification](http://bauhh.dyndns.org:8000/clim-spec/index.html)", is a
