@@ -254,7 +254,6 @@
 (defmethod initialize-instance :after ((stream string-input-stream)
                                        &key (string (error "A string must be provided"))
                                             (start 0)
-                                            (end (length string))
                                        &allow-other-keys)
   (setf (stream-input-buffer stream) string)
   (setf (stream-zero-pointer stream) start

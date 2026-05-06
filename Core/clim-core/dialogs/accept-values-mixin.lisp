@@ -602,7 +602,7 @@
 
 (define-presentation-method present
     (object (type accept-values-command-button) stream view &rest args)
-  (declare (ignore args))
+  (declare (ignore type view args))
   (surrounding-output-with-border (stream :shape :rounded
                                           :background +light-grey+
                                           :highlight-background +light-yellow+)
@@ -621,7 +621,7 @@
     ((stream accept-values-mixin) continuation view prompt
      &key (documentation prompt) (query-identifier prompt)
           cache-value cache-test resynchronize)
-  (declare (ignore cache-value cache-test))
+  (declare (ignore view cache-value cache-test))
   (let ((pval (if (functionp prompt)
                   prompt
                   (lambda (stream)

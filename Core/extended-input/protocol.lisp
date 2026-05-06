@@ -74,4 +74,5 @@ returns the two values `gesture' and `type'."))
 ;;; For ordinary input streams it is equivalent to STREAM-READ-GESTURE.
 (defgeneric stream-discard-gesture (stream gesture)
   (:method ((stream input-stream) gesture)
+    (declare (ignore gesture))
     (stream-read-gesture stream)))

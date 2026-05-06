@@ -407,7 +407,8 @@ caller ensures that each node has sufficient size to accomodate dimensions."))
   (&key port left top right bottom width height foreground background text-style
         (vertical-spacing 2) end-of-line-action end-of-page-action output-record
         (draw t) (record t) (initial-cursor-visibility :off) text-margin save-under
-        input-buffer (scroll-bars :vertical) borders label))
+        input-buffer (scroll-bars :vertical) borders label
+        &allow-other-keys))
 
 
 ;;; 30.3 Basic gadgets
@@ -434,7 +435,8 @@ caller ensures that each node has sufficient size to accomodate dimensions."))
 (defgeneric gadget-activate-callback (gadget))
 (defgeneric activate-callback (gadget client gadget-id)
   (:argument-precedence-order client gadget-id gadget)
-  (:method (gadget client gadget-id)))
+  (:method (gadget client gadget-id)
+    (declare (ignore gadget client gadget-id))))
 (defgeneric gadget-orientation (gadget))
 (define-accessor gadget-label (value gadget))
 (define-accessor gadget-label-align-x (value gadget))

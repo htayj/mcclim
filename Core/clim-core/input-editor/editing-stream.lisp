@@ -116,7 +116,7 @@
                                      stream
                                      (view textual-view)
                                      &key acceptably for-context-type)
-  (declare (ignore acceptably for-context-type))
+  (declare (ignore type acceptably for-context-type))
   (setf (%stream-prompt-record self)
         (updating-output (stream :unique-id :editor
                                  :cache-test #'eql
@@ -395,6 +395,7 @@
 (defmethod ie-context-menu ((self standard-input-editing-stream)
                             (buffer cluffer:buffer)
                             event numeric-arg)
+  (declare (ignore event numeric-arg))
   nil)
 
 ;;; SIES additionally handles noise records and accept results. The former are
@@ -421,7 +422,6 @@
 (defmethod ie-forward-word ((self standard-input-editing-stream)
                             (buffer cluffer:buffer)
                             event numeric-argument)
-  (declare (ignore event))
   (let* ((cursor (edit-cursor self))
          (item (smooth-item-after-cursor cursor)))
     (cond
@@ -472,7 +472,6 @@
 (defmethod ie-delete-object ((self standard-input-editing-stream)
                                (buffer cluffer:buffer)
                                event numeric-argument)
-  (declare (ignore event))
   (let* ((cursor (edit-cursor self))
          (item (smooth-item-after-cursor cursor)))
     (cond
@@ -489,7 +488,6 @@
 (defmethod ie-erase-object ((self standard-input-editing-stream)
                             (buffer cluffer:buffer)
                             event numeric-argument)
-  (declare (ignore event))
   (let* ((cursor (edit-cursor self))
          (item (smooth-item-before-cursor cursor)))
     (cond
@@ -538,12 +536,14 @@
 
 (defmethod note-input-editor-command-executed :after
     ((self standard-input-editing-stream) last)
+  (declare (ignore last))
   (let ((slide (find-slide self :select)))
     (replay-input-select self slide)))
 
 
 (defmethod stream-process-gesture
     ((stream standard-input-editing-stream) gesture type)
+  (declare (ignore type))
   (when (and (typep gesture 'pointer-event)
              (not (eql (event-sheet gesture)
                        (encapsulating-stream-stream* stream))))
@@ -570,6 +570,7 @@
      (call-next-method))))
 
 (defmethod stream-discard-gesture ((stream standard-input-editing-stream) gesture)
+  (declare (ignore gesture))
   (with-accelerator-gestures (nil :override t)
     (stream-read-gesture stream)))
 

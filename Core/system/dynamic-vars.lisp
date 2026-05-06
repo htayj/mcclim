@@ -58,6 +58,7 @@
 (in-package "CLIM-SYS/DYNAMIC-VARS")
 
 (defgeneric dynamic-variable-bindings (dvar))
+(defgeneric (setf dynamic-variable-bindings) (value dvar))
 (defgeneric dynamic-variable-value (dvar))
 (defgeneric (setf dynamic-variable-value) (value dvar))
 (defgeneric dynamic-variable-bound-p (dvar))
@@ -114,24 +115,22 @@
   `(dynamic-variable-value ,variable))
 
 (defmacro dynamic-variable-progv (vars vals &body body)
-  (let ((cont (gensym)))
-    (multiple-value-bind (let-bindings var-bindings cleanup)
-     (loop for dvar in vars
-           for dsym = (gensym)
-           for dval = (if vals (pop vals) '+fake-unbound+)
-           collect `(,dsym ,dvar)
-             into vsyms
-           collect `(push ,dval (dynamic-variable-bindings ,dsym))
-             into binds
-           collect `(pop (dynamic-variable-bindings ,dsym))
-             into frees
-           finally
-              (return (values vsyms binds frees)))
-      `(flet ((,cont () ,@body))
-         (let ,let-bindings
-           ,@var-bindings
-           (unwind-protect (progn ,@body)
-             ,@cleanup))))))
+  (multiple-value-bind (let-bindings var-bindings cleanup)
+   (loop for dvar in vars
+         for dsym = (gensym)
+         for dval = (if vals (pop vals) '+fake-unbound+)
+         collect `(,dsym ,dvar)
+           into vsyms
+         collect `(push ,dval (dynamic-variable-bindings ,dsym))
+           into binds
+         collect `(pop (dynamic-variable-bindings ,dsym))
+           into frees
+         finally
+            (return (values vsyms binds frees)))
+    `(let ,let-bindings
+       ,@var-bindings
+       (unwind-protect (progn ,@body)
+         ,@cleanup))))
 
 
 (defclass tls-table ()

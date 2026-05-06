@@ -102,7 +102,7 @@
 ;;; Mark area knobs
 (define-presentation-method present (object (type mark-area-gadget)
                                      stream (view gadget-view) &rest args)
-  (declare (ignore args))
+  (declare (ignore object args))
   (unless (null-bounding-rectangle-p area)
     (with-clipping-region (stream (sheet-region stream))
       (draw-design stream area :ink *mark-area-ink*)
@@ -114,7 +114,7 @@
 
 (define-presentation-method present (object (type mark-area-corner)
                                      stream (view gadget-view) &rest args)
-  (declare (ignore args))
+  (declare (ignore object args))
   (with-bounding-rectangle* (x1 y1 x2 y2) area
     (surrounding-output-with-border (stream :move-cursor nil
                                             :padding 7
@@ -251,7 +251,7 @@
 
 (define-presentation-method present (object (type mark-text-gadget)
                                      stream (view gadget-view) &rest args)
-  (declare (ignore args))
+  (declare (ignore object args))
   (when (region-equal p1 p2)
     (return-from present))
   (let (x1 y1 h1 x2 y2 h2
@@ -288,7 +288,7 @@
 
 (define-presentation-method present (object (type mark-text-corner)
                                      stream (view gadget-view) &rest args)
-  (declare (ignore args))
+  (declare (ignore object args))
   (surrounding-output-with-border (stream :move-cursor nil
                                           :filled t
                                           :ink +light-green+

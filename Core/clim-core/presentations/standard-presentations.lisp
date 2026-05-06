@@ -113,7 +113,7 @@
       (princ object stream)))
 
 (define-presentation-method accept
-    ((type symbol) stream (view textual-view) &rest args)
+    ((type symbol) stream (view textual-view) &rest args &key &allow-other-keys)
   (apply #'accept-using-read stream type args))
 
 ;;; Standard presentation type `keyword'
@@ -347,7 +347,7 @@
     (princ object stream)))
 
 (define-presentation-method accept
-    ((type real) stream (view textual-view) &rest args)
+    ((type real) stream (view textual-view) &rest args &key &allow-other-keys)
   (let ((*read-base* base))
     (apply #'accept-using-read stream type args)))
 
@@ -366,7 +366,7 @@
   (princ object stream))
 
 (define-presentation-method accept
-    ((type character) stream (view textual-view) &rest args)
+    ((type character) stream (view textual-view) &rest args &key &allow-other-keys)
   (apply #'accept '(string 1) :stream stream
                               :view view
                               :prompt nil
@@ -992,7 +992,7 @@
            :acceptably acceptably :for-context-type for-context-type))
 
 (define-presentation-method accept
-    ((type and) stream (view textual-view) &rest args)
+    ((type and) stream (view textual-view) &rest args &key &allow-other-keys)
   (let ((subtype (first types)))
     (multiple-value-bind (obj ptype)
         (apply-presentation-generic-function accept subtype stream view args)

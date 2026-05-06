@@ -154,7 +154,7 @@
 
 (defmethod replay-output-record ((self outlined-output-record) stream
                                  &optional region x-offset y-offset)
-  (declare (ignore region x-offset y-offset))
+  (declare (ignore stream region x-offset y-offset))
   (with-slots (record stream shape drawing-options) self
     ;; If, for some reason, we want to learn about the bounding rectangle of the
     ;; outline, then we capture "under" and "over" decorations and measure.

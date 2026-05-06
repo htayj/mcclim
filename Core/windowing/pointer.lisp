@@ -20,6 +20,7 @@
   (values 0 0))
 
 (defmethod (setf pointer-cursor) :after (new-value (pointer standard-pointer))
+  (declare (ignore new-value))
   (port-refresh-current-pointer-cursor (port pointer) pointer))
 
 (defmethod* (setf pointer-position) (x y (pointer standard-pointer))
