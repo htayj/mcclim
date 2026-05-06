@@ -369,10 +369,10 @@ second curve point, yielding (200 50)."
    (%negative-areas :initarg :negative-areas :initform '() :reader negative-areas)))
 
 (defmethod transform-region (transformation (area bezier-difference))
-  (let* ((pareas (loop for area in (positive-areas area)
-                       collect (transform-region transformation area)))
-         (nareas (loop for area in (negative-areas area)
-                    collect (transform-region transformation area))))
+  (let* ((pareas (loop for positive in (positive-areas area)
+                       collect (transform-region transformation positive)))
+         (nareas (loop for negative in (negative-areas area)
+                    collect (transform-region transformation negative))))
     (make-instance 'bezier-difference
                    :positive-areas pareas
                    :negative-areas nareas)))

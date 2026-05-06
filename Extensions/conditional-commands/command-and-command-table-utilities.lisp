@@ -4,8 +4,8 @@
 ;; command/command-table helper functions
 
 (defun commands-of-command-table (command-table)
-  (loop for i being the hash-key of (climi::commands command-table)
-                 collect i))
+  (loop for i being the hash-keys of (climi::commands command-table)
+        collect i))
 
 (defun command-or-commands-of-command-table (command-or-command-table-name)
   (let ((command-table (ignore-errors (find-command-table command-or-command-table-name))))

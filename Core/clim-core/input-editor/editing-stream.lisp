@@ -192,10 +192,10 @@
 (defmethod reset-scan-pointer
     ((stream standard-input-editing-stream) &optional (scan-pointer 0))
   (let ((scan (find-cursor stream :scan scan-pointer)))
-    (loop until (cluffer:end-of-buffer-p scan)
-          for item = (smooth-forward-item scan)
-          when (noise-record-p item)
-            do (cluffer:erase-item scan)))
+    (loop until (cluffer:end-of-buffer-p scan) do
+      (let ((item (smooth-forward-item scan)))
+        (when (noise-record-p item)
+          (cluffer:erase-item scan)))))
   (setf (stream-scan-pointer stream) scan-pointer)
   (setf (%stream-rescanning-p stream) t))
 
@@ -318,9 +318,9 @@
     (let ((scan (find-cursor stream :scan))
           (inner-stream (encapsulating-stream-stream stream)))
       (smooth-set-position scan line 0)
-      (loop until (cluffer:end-of-line-p scan)
-            for item = (smooth-forward-item scan)
-            do (replay-item item inner-stream)))))
+      (loop until (cluffer:end-of-line-p scan) do
+        (let ((item (smooth-forward-item scan)))
+          (replay-item item inner-stream))))))
 
 ;;; FIXME this works only for lines that have the same metrics as the current
 ;;; text style. That means - no higher output records nor varying text size.

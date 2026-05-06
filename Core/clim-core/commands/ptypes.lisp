@@ -30,7 +30,7 @@
   (multiple-value-bind (table success string)
       (completing-from-suggestions (stream)
         (loop
-           for name being the hash-key of *command-tables*
+           for name being the hash-keys of *command-tables*
              using (hash-value table)
            do (suggest (symbol-name name) table)))
     (if success

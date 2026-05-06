@@ -287,18 +287,18 @@
 (defmethod ie-erase-object
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event))
-  (loop with cursor = (edit-cursor sheet)
-        repeat numeric-argument
-        for item = (smooth-erase-item cursor)
-        finally (return item)))
+  (let ((cursor (edit-cursor sheet))
+        (item nil))
+    (loop repeat numeric-argument do (setf item (smooth-erase-item cursor)))
+    item))
 
 (defmethod ie-delete-object
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event))
-  (loop with cursor = (edit-cursor sheet)
-        repeat numeric-argument
-        for item = (smooth-delete-item cursor)
-        finally (return item)))
+  (let ((cursor (edit-cursor sheet))
+        (item nil))
+    (loop repeat numeric-argument do (setf item (smooth-delete-item cursor)))
+    item))
 
 ;;; Killing commands
 
@@ -346,10 +346,10 @@
                    (lambda (condition)
                      (declare (ignore condition))
                      (return-from ie-kill-line))))
-    (loop with cursor = (edit-cursor sheet)
-          repeat numeric-argument
-          for line = (smooth-kill-line cursor)
-          do (edward-kill-object sheet line :back))))
+    (let ((cursor (edit-cursor sheet)))
+      (loop repeat numeric-argument do
+        (let ((line (smooth-kill-line cursor)))
+          (edward-kill-object sheet line :back))))))
 
 (defmethod ie-kill-slide
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)

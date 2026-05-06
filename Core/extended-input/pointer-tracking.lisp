@@ -235,11 +235,11 @@
                  (setq args (append args '(&allow-other-keys))))
                args)))
       (loop
-        for (name arglist . body) in body
+        for (name arglist . action) in body
         for handler-name = (gensym (symbol-name name))
         do (unless (typep name 'tracking-pointer-clause)
              (error "TRACKING-POINTER: ~s is not a valid clause name." name))
-        collect `(,handler-name ,(fix-args name arglist) ,@body) into bindings
+        collect `(,handler-name ,(fix-args name arglist) ,@action) into bindings
         collect `#',handler-name into fn-names
         append  `(,name #',handler-name) into initargs
         finally (return `(flet ,bindings

@@ -155,13 +155,12 @@
 
 (defun split-font-name (name)
   (loop
-     repeat 12
-     for next = (position #\- name :start 0)
-     :then (position #\- name :start (1+ next))
+     for next = (position #\- name :start 0) then (position #\- name :start (1+ next))
      and prev = nil then next
+     repeat 12
      while next
      when prev
-     collect (subseq name (1+ prev) next)))
+       collect (subseq name (1+ prev) next)))
 
 ;;; XXX: xlib can acquire very large set of fonts from xserver, but
 ;;; most of them doesn't have a pixelsize or doesn't handle even basic
