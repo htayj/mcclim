@@ -15,7 +15,7 @@
 ;;; This path may be used by clime:port-all-font-familes by the
 ;;; port-specific implementation to list "system" fonts.
 (defparameter *truetype-font-path*
-  (or (find-if #'probe-file
+  (or (find-if #'uiop:directory-exists-p
                '(#p"/usr/share/fonts/truetype/ttf-dejavu/"
                  #p"/usr/share/fonts/truetype/dejavu/"
                  #p"/usr/share/fonts/dejavu/"

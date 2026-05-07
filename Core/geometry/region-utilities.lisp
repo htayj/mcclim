@@ -440,10 +440,10 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
                (loop with v0 = (pop points)
                      with v1 = (pop points)
                      with stack = (list v1 v0)
-                     while points
-                     for (point chain) = (pop points)
                      for (top top-chain) = (car stack)
-                     do (if (eq chain top-chain)
+                     while points
+                     do (multiple-value-bind (point chain) (pop points)
+                          (if (eq chain top-chain)
                             (loop for ((n-1 nil) (n-2 nil)) on stack
                                   while n-2
                                   while (valid-triangle-p chain point n-1 n-2)
@@ -456,7 +456,7 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
                                   unless (colinear-p point n-1 n-2)
                                     do (triangles point n-1 n-2)
                                   finally (setf stack (list (list point chain)
-                                                            (list top top-chain))))))))
+                                                            (list top top-chain)))))))))
       (loop for chain in (polygon-op-inner* (polygon->pg-edges polygon nil) :even-odd)
             for points = (sort-points (pg-splitter-left chain)
                                       (pg-splitter-right chain))

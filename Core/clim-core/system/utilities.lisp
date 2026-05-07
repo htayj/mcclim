@@ -56,8 +56,8 @@
                                    (list (if (member match '(otherwise t))
                                              `(t ,@body)
                                              (make-match match body)))
-                                   (loop for match in match
-                                         collect (make-match match body))))))))
+                                   (loop for m in match
+                                         collect (make-match m body))))))))
 
 ;;; Utilities
 (defun parse-method (description)

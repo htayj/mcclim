@@ -303,7 +303,7 @@ and used to ensure that presentation-translators-caches are up to date.")
         ;; despite not having the same presentation metaclass, like
         ;; "meta" presentation types OR, AND etc. -- jd 2020-06-24
         (loop with translators = (translators (presentation-translators table))
-              for tr being the hash-value of translators
+              for tr being the hash-values of translators
               if (and (stupid-subtypep from-type (from-type tr))
                       (stupid-subtypep (to-type tr) to-type))
                 do (vector-push-extend (cons tr table-counter)
