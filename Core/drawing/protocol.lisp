@@ -171,7 +171,7 @@
 (declfun draw-bezigon (sheet point-seq &rest drawing-args &key (filled t) (closed t) &allow-other-keys))
 (declfun draw-bezigon* (sheet position-seq &rest drawing-args &key (filled t) (closed t) &allow-other-keys))
 (declfun draw-image (sheet pattern point &rest drawing-options))
-(declfun draw-image* (sheet pattern x y &rest drawing-options))
+(declfun draw-image* (sheet pattern x y &rest drawing-options &key clipping-region transformation))
 (declfun draw-pixmap* (sheet pixmap x y &rest copy-from-options))
 
 ;;; 12.5.2 Compound Drawing Functions

@@ -519,6 +519,7 @@ and used to ensure that presentation-translators-caches are up to date.")
 (defgeneric call-presentation-translator
     (translator presentation context-type frame event window x y)
   (:method :around (translator presentation context-type frame event window x y)
+    (declare (ignore presentation context-type frame event window x y))
     (if *catch-presentation-translator-errors-p*
         (handler-case (call-next-method)
           (serious-condition (c)

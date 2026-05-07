@@ -22,10 +22,11 @@
     "The value of *multiprocessing-p* is t if the current Lisp environment
 supports multi-processing, otherwise it is nil."))
 
-(defun make-process (function &rest args)
+(defun make-process (function &rest args &key name &allow-other-keys)
     "Creates a process named name. The new process will evaluate the
 function function. On systems that do not support multi-processing,
 make-process will signal an error."
+  (declare (ignore name))
   (apply #'bt:make-thread function args))
 
 (defun destroy-process (process)

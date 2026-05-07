@@ -449,6 +449,7 @@ add output recording facilities. It is not instantiable."))
 ;;; Currently we simply create a new one.
 (defgeneric stream-open-text-output-record (stream text-style)
   (:method ((stream standard-output-recording-stream) text-style)
+    (declare (ignore text-style))
     (let ((cursor (stream-text-cursor stream)))
       (empty-stream-cursor stream cursor)
       (multiple-value-bind (dx dy fx fy bx by ex ey)

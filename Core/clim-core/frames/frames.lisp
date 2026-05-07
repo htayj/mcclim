@@ -505,7 +505,7 @@
 
 (defgeneric default-frame-top-level/process-command (frame stream &key prompt)
   (:method :around ((frame application-frame) stream  &key prompt)
-    (declare (ignore prompt))
+    (declare (ignore stream prompt))
     (restart-case (call-next-method)
       (abort ()
         :report "Return to application command loop."

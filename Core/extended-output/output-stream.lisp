@@ -137,6 +137,8 @@
 ;;; to the old value. This function ensures that layout is performed immedietely
 ;;; for the sheet to enable correct scrolling. This should go away when we pivot
 ;;; to a repaint queue where everything is batched. -- jd 2025-07-14
+
+(declaim (special *changing-space-requirements*))
 (defun seos-update-layout (stream)
   (if *changing-space-requirements*
       (let ((*changing-space-requirements* nil))

@@ -200,7 +200,7 @@
 ;;; by the call to (accept 'command-or-form ...) -- we let it do all the cleanup
 ;;; like replacing input, etc.
 (define-presentation-method accept
-    ((type command-or-form) stream (view textual-view) &rest args)
+    ((type command-or-form) stream (view textual-view) &rest args &key &allow-other-keys)
   (let* ((command-ptype `(command :command-table ,command-table))
          (accept-ptype command-ptype))
     (with-input-context (`(or ,command-ptype form))

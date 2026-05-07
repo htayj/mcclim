@@ -306,7 +306,7 @@ and button states of the pointer."))
 ;;; 9.2 Ports
 
 (pledge :class basic-port)
-(declfun find-port (&key (server-path *default-server-path*)))
+(declfun find-port (&key (server-path *default-server-path*) &allow-other-keys))
 (defgeneric find-port-type (symbol))
 (pledge :variable *default-server-path*)
 (pledge :macro with-port ((port-var server &rest args &key &allow-other-keys) &body body))

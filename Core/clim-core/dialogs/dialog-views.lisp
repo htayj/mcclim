@@ -69,6 +69,7 @@
       (apply #'make-pane (view-gadget-name view) initargs))))
 
 (defmethod make-output-record-from-view ((view gadget-view) stream query-identifier &rest initargs)
+  (declare (ignore query-identifier))
   (let ((gadget (apply #'make-gadget-pane-from-view view stream initargs)))
     (with-output-as-gadget (stream)
       gadget)))
@@ -107,6 +108,7 @@
      (define-presentation-method accept-present-default
          ((type ,type) stream (view ,view) default default-supplied-p
           present-p query-identifier)
+       (declare (ignorable default-supplied-p query-identifier))
        ,(when gadget-default-p
           `(unless default-supplied-p
              (setf default ,gadget-default)
@@ -134,7 +136,7 @@
                                          buttons)))
                       (t 'default)))))))
      (define-presentation-method accept
-         ((type ,type) stream (view ,view) &key default query-identifier)
+         ((type ,type) stream (view ,view) &key default query-identifier &allow-other-keys)
        (if (typep stream 'accept-values-mixin)
            (let* ((query (find-av-query query-identifier stream))
                   (record (query-record query))
@@ -151,6 +153,7 @@
 (define-default-presentation-method accept-present-default
     (type stream view default default-supplied-p
      present-p query-identifier)
+  (declare (ignore view))
   (funcall-presentation-generic-function accept-present-default
                                          type
                                          stream
@@ -192,6 +195,7 @@
 (define-default-presentation-method accept-present-default
     (type stream (view textual-dialog-view)
      default default-supplied-p present-p query-identifier)
+  (declare (ignore query-identifier))
   (labels ((ensure-min (ie-stream)
              ;; Ensure a minimal size of the editor.
              (multiple-value-bind (cx cy) (stream-cursor-position ie-stream)
@@ -233,7 +237,7 @@
           (redisplay-output-record (%stream-editor-record stream) stream))))))
 
 (define-default-presentation-method accept
-    (type stream (view textual-dialog-view) &key default query-identifier)
+    (type stream (view textual-dialog-view) &key default query-identifier &allow-other-keys)
   (if (typep stream 'accept-values-mixin)
       (let* ((object (find-av-query query-identifier stream))
              (prompt (av-query-prompt object)))
@@ -413,7 +417,7 @@ COMPLETION presentation type as a pop-up menu."))
 (define-presentation-method accept-present-default
     ((type completion) stream (view pop-up-menu-view)
      default default-supplied-p present-p query-identifier)
-  (declare (ignore present-p))
+  (declare (ignore present-p query-identifier))
   (unless default-supplied-p
     (setq default (funcall value-key (elt sequence 0))))
   ;; The record is always redisplayed to account for styles (i.e 'selected') and
@@ -429,7 +433,7 @@ COMPLETION presentation type as a pop-up menu."))
     record))
 
 (define-presentation-method accept
-    ((type completion) stream (view pop-up-menu-view) &key query-identifier)
+    ((type completion) stream (view pop-up-menu-view) &key query-identifier &allow-other-keys)
   (multiple-value-bind (new-value item event)
       (menu-choose (map 'list
                         #'(lambda (item)

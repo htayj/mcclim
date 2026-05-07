@@ -1548,6 +1548,7 @@ if INVOKE-CALLBACK is given."))
     (disarm-gadget pane)))
 
 (defmethod activate-callback ((pane generic-option-pane) client id)
+  (declare (ignore client id))
   (unwind-protect (popup-list-box pane)
     (disarm-gadget pane)))
 

@@ -95,7 +95,7 @@
                                      allow-any-input
                                      (possibility-printer #'possibility-printer)
                                      (help-displays-possibilities t))
-  (declare (ignore allow-any-input possibility-printer help-displays-possibilities))
+  (declare (ignore function allow-any-input possibility-printer help-displays-possibilities))
   (unwind-protect
        (with-input-context ('possibility)
            (possibility)

@@ -126,6 +126,7 @@
           (apply #'values values ))))))
 
 (defmethod note-frame-enabled :after (fm (frame accept-values))
+  (declare (ignore fm))
   (setf (slot-value frame 'stream)
         (frame-standard-output frame)))
 
@@ -142,12 +143,14 @@
 ;;; Display sections of the accepting values gadget.
 (defgeneric display-av-label (frame stream view)
   (:method ((frame accept-values) stream view)
+    (declare (ignore view))
     (unless (accept-values-own-window-p frame)
       (when-let ((label (slot-value frame 'label)))
         (format stream "~&~a~%" label)))))
 
 (defgeneric display-av-queries (frame stream view)
   (:method ((frame accept-values) stream view)
+    (declare (ignore view))
     (setf (slot-value frame 'stream) stream)
     (setf (av-display-values frame)
           (multiple-value-list
@@ -274,6 +277,7 @@
         (av-execute-action av #'av-macro-cancel t))))
 
 (defmethod display-exit-boxes ((frame accept-values) stream view)
+  (declare (ignore stream view))
   (let ((exits (accept-values-exit-boxes frame))
         (av-stream frame))
     (flet ((draw-exit (exit-button)
@@ -345,7 +349,7 @@
 ;;; Support for ALIGN-PROMPTS.
 
 (defmethod stream-accept :around ((stream accept-values) ptype &rest args)
-  (declare (ignore args))
+  (declare (ignore ptype args))
   (let (result)
     (flet ((maybe-table ()
              (if (align-prompts stream)
@@ -356,7 +360,7 @@
       (apply #'values result))))
 
 (defmethod prompt-for-accept :around ((stream accept-values) ptype view &rest args)
-  (declare (ignore args))
+  (declare (ignore ptype view args))
   (if (align-prompts stream)
       (let (result)
         (formatting-cell (stream :align-x :right :align-y :center)
@@ -374,7 +378,7 @@
       (call-next-method)))
 
 (defmethod display-av-queries :around ((frame accept-values) stream view)
-  (declare (ignore view))
+  (declare (ignore stream view))
   (if (align-prompts frame)
       (let (result)
         (formatting-table (frame)
