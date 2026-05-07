@@ -106,8 +106,8 @@
                          (redisplay-output-record ,record ,stream)
                          ;; Don't be a pig!
                          (sleep 1/60)))))))
-       (setf (fdefinition ',name) ,fun)
        (c2mop:set-funcallable-instance-function ,fun ,lam)
+       (setf (fdefinition ',name) ,fun)
        ,fun)))
 
 (defun draw-random-matrix (stream)
