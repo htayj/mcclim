@@ -442,7 +442,7 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
                      with stack = (list v1 v0)
                      for (top top-chain) = (car stack)
                      while points
-                     do (multiple-value-bind (point chain) (pop points)
+                     do (destructuring-bind (point chain) (pop points)
                           (if (eq chain top-chain)
                             (loop for ((n-1 nil) (n-2 nil)) on stack
                                   while n-2
