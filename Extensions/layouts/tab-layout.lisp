@@ -427,7 +427,11 @@ that the frame manager can customize the implementation."))
 
 (defmethod compose-space ((pane tab-bar-pane) &key width height)
   (declare (ignore width height))
-  (make-space-requirement :min-height 22 :height 22 :max-height 22))
+  (multiple-value-bind (x y) (stream-cursor-position pane)
+    (declare (ignore x))
+    (let* ((height (+ y (bounding-rectangle-height (stream-output-history pane))))
+           (height (if (< height 22) 22 height)))
+      (make-space-requirement :min-height height :height height :max-height height))))
 
 (defmethod initialize-instance :after ((instance tab-layout-pane) &key pages)
   (let ((current (tab-layout-enabled-page instance)))
