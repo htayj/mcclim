@@ -147,7 +147,9 @@ to specify its contents when creating it dynamically using MAKE-PANE."))
    ;; concrete tab pane.  Gtkairo will only look for the :INK in this list.
    (drawing-options :initform nil
                     :accessor tab-page-drawing-options
-                    :initarg :drawing-options))
+                    :initarg :drawing-options)
+   (header-height :initform nil
+                  :accessor tab-page-header-height))
   (:documentation "Instances of TAB-PAGE represent the pages in a TAB-LAYOUT.
 For each child pane, there is a TAB-PAGE providing the page's title and
 additional information about the child.  Valid initialization arguments
