@@ -321,11 +321,11 @@ as :PRESENTATION-TYPE to pane creation forms that specify no type themselves."
 (defparameter +tab-bar-view+ (make-instance 'tab-bar-view))
 
 (declaim (inline button-polygon))
-(defun button-polygon (x y top-line-length)
-  (vector x                         (+ y 14)
+(defun button-polygon (x y top-line-length height)
+  (vector x                         (+ y height)
           (+ x 6)                   y
           (+ x 6 top-line-length)   y
-          (+ x 6 top-line-length 6) (+ y 14)))
+          (+ x 6 top-line-length 6) (+ y height)))
 
 (defun draw-tab-header (stream page state)
   (let* ((title (tab-page-title page))
@@ -334,7 +334,7 @@ as :PRESENTATION-TYPE to pane creation forms that specify no type themselves."
     ;; Draw polygon.
     (multiple-value-bind (x y) (stream-cursor-position stream)
       (let* ((text-size (text-size stream title :text-style text-style))
-             (polygon (button-polygon x y (+ text-size 4))))
+             (polygon (button-polygon x y (+ text-size 4) (tab-page-header-height page))))
         (flet ((draw-button (&rest options)
                  (apply #'draw-polygon* stream polygon options)))
           (ecase state
