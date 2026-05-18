@@ -147,7 +147,9 @@ to specify its contents when creating it dynamically using MAKE-PANE."))
    ;; concrete tab pane.  Gtkairo will only look for the :INK in this list.
    (drawing-options :initform nil
                     :accessor tab-page-drawing-options
-                    :initarg :drawing-options))
+                    :initarg :drawing-options)
+   (header-height :initform nil
+                  :accessor tab-page-header-height))
   (:documentation "Instances of TAB-PAGE represent the pages in a TAB-LAYOUT.
 For each child pane, there is a TAB-PAGE providing the page's title and
 additional information about the child.  Valid initialization arguments
@@ -319,11 +321,11 @@ as :PRESENTATION-TYPE to pane creation forms that specify no type themselves."
 (defparameter +tab-bar-view+ (make-instance 'tab-bar-view))
 
 (declaim (inline button-polygon))
-(defun button-polygon (x y top-line-length)
-  (vector x                         (+ y 14)
+(defun button-polygon (x y top-line-length height)
+  (vector x                         (+ y height)
           (+ x 6)                   y
           (+ x 6 top-line-length)   y
-          (+ x 6 top-line-length 6) (+ y 14)))
+          (+ x 6 top-line-length 6) (+ y height)))
 
 (defun draw-tab-header (stream page state)
   (let* ((title (tab-page-title page))
@@ -332,7 +334,7 @@ as :PRESENTATION-TYPE to pane creation forms that specify no type themselves."
     ;; Draw polygon.
     (multiple-value-bind (x y) (stream-cursor-position stream)
       (let* ((text-size (text-size stream title :text-style text-style))
-             (polygon (button-polygon x y (+ text-size 4))))
+             (polygon (button-polygon x y (+ text-size 4) (tab-page-header-height page))))
         (flet ((draw-button (&rest options)
                  (apply #'draw-polygon* stream polygon options)))
           (ecase state
@@ -392,22 +394,29 @@ that the frame manager can customize the implementation."))
   (call-next-method))
 
 (defun default-display-tab-header (tab-layout pane)
-  (stream-increment-cursor-position pane 0 3)
-  (flet ((draw-line-and-increment (stream length)
+  (setf (stream-cursor-position pane) (values 0 3))
+  (flet ((draw-line-and-increment (stream length height)
            (multiple-value-bind (x y) (stream-cursor-position stream)
-             (draw-line* stream x (+ y 14) (+ x length) (+ y 14) :ink +black+)
-             (stream-increment-cursor-position stream length 0))))
-    (draw-line-and-increment pane 5)
-    (dolist (page (tab-layout-pages tab-layout))
-      (let ((presentation-type (tab-page-presentation-type page))
-            (page-pane (tab-page-pane page)))
-        (if (eq presentation-type 'tab-page)
-            (present page 'tab-page :stream pane)
-            (with-output-as-presentation (pane page-pane presentation-type)
-              (present page 'tab-page :stream pane))))
-      (draw-line-and-increment pane 7))
-    (draw-line-and-increment pane (- (bounding-rectangle-width pane)
-                                     (stream-cursor-position pane)))))
+             (draw-line* stream x (+ y height) (+ x length) (+ y height) :ink +black+)
+             (stream-increment-cursor-position stream length 0)))
+         (header-max-height (stream tab-layout)
+           (loop for page in (tab-layout-pages tab-layout)
+                 maximize (text-style-height (getf (tab-page-drawing-options page) :text-style)
+                                             stream))))
+    (let ((max-height (header-max-height pane tab-layout)))
+      (draw-line-and-increment pane 5 max-height)
+      (dolist (page (tab-layout-pages tab-layout))
+        (setf (tab-page-header-height page) max-height)
+        (let ((presentation-type (tab-page-presentation-type page))
+              (page-pane (tab-page-pane page)))
+          (if (eq presentation-type 'tab-page)
+              (present page 'tab-page :stream pane)
+              (with-output-as-presentation (pane page-pane presentation-type)
+                (present page 'tab-page :stream pane))))
+        (draw-line-and-increment pane 7 max-height))
+      (draw-line-and-increment pane (- (bounding-rectangle-width pane)
+                                       (stream-cursor-position pane))
+                               max-height))))
 
 (defclass tab-bar-pane (application-pane)
   ()
@@ -418,7 +427,11 @@ that the frame manager can customize the implementation."))
 
 (defmethod compose-space ((pane tab-bar-pane) &key width height)
   (declare (ignore width height))
-  (make-space-requirement :min-height 22 :height 22 :max-height 22))
+  (multiple-value-bind (x y) (stream-cursor-position pane)
+    (declare (ignore x))
+    (let* ((height (+ y (bounding-rectangle-height (stream-output-history pane))))
+           (height (if (< height 22) 22 height)))
+      (make-space-requirement :min-height height :height height :max-height height))))
 
 (defmethod initialize-instance :after ((instance tab-layout-pane) &key pages)
   (let ((current (tab-layout-enabled-page instance)))
