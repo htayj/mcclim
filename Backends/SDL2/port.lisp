@@ -94,6 +94,7 @@
   (log:info "Starting the port ~s." port)
   (if *multiprocessing-p*
       (unless (main-thread port)
+        (%init-sdl2)
         (setf (main-thread port)
               (clim-sys:make-process (alx:curry #'%loop-port port)))
         (loop until *initialized-p*
@@ -118,7 +119,6 @@
 (defvar *ignore-loop-errors* nil)
 
 (defun %loop-port (port)
-  (%init-sdl2)
   (unwind-protect
        (let ((exit-port nil))
          (handler-bind ((sdl2-exit-port
