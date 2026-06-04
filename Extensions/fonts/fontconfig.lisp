@@ -29,6 +29,8 @@
                  #p"/opt/X11/share/fonts/"
                  #p"~/.guix-profile/share/fonts/truetype/"
                  #p"/Library/Fonts/"
+                 #p"/System/Library/Fonts/"
+                 #p"~/Library/Fonts/"
                  #p"C:/Windows/Fonts/"))
       ""))
 
