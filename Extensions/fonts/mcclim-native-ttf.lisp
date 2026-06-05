@@ -572,7 +572,8 @@ of resulting sequence are equal."
   (setf size (climb:normalize-font-size size))
   (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
     (multiple-value-bind (loader loader-foundp) (gethash filename font-loader-cache)
-      (unless loader-foundp
+      (unless (or loader-foundp
+                  (streamp source))
         (setf source (open source
                            :direction :input
                            :element-type '(unsigned-byte 8)
