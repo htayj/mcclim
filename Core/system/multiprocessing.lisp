@@ -18,7 +18,7 @@
 ;;; a uniform interface to the multi-processing functionality.
 
 (eval-when (:load-toplevel :compile-toplevel :execute)
-  (defconstant *multiprocessing-p*
+  (defconstant *multiprocessing-p* bt:*supports-threads-p*
     "The value of *multiprocessing-p* is t if the current Lisp environment
 supports multi-processing, otherwise it is nil."))
 
