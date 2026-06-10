@@ -22,8 +22,7 @@
   (declare (ignore initargs))
   (setf (slot-value port 'id) (gensym "NULL-PORT-"))
   ;; FIXME: it seems bizarre for this to be necessary
-  (push (make-instance 'null-frame-manager :port port)
-        (slot-value port 'climi::frame-managers)))
+  (make-instance 'null-frame-manager :port port))
 
 (defmethod print-object ((object null-port) stream)
   (print-unreadable-object (object stream :identity t :type t)
