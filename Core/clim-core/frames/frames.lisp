@@ -309,7 +309,7 @@
     (call-next-method)
     (when-let ((fm (frame-manager frame)))
       (generate-panes fm frame)
-      (if-let ((tls (and (frame-resize-frame frame)
+      (if-let ((tls (and (not (frame-resize-frame frame))
                          (frame-top-level-sheet frame))))
         (multiple-value-bind (width height)
             (bounding-rectangle-size tls)
