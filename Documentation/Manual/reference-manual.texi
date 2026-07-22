@@ -440,6 +440,16 @@ overwritten by the layout protocol.
 @node Scrolling
 @subsection Scrolling
 
+Scrolling is achieved by changing the child sheet transformation and
+clipping its @glossref{visible area, Visible area} with a region of
+the @pane{viewport-pane}.
+
+As with moving and resizing sheets, @clim{} specifies a convenience
+higher-level function @genfun{scroll-extent}. Calling
+@code{(scroll-extent sheet x y)} moves @var{sheet} so that the point
+[x y] in its own coordinates is positioned at the upper left corner of
+its viewport. When there is no viewport, the function does nothing.
+
 @node Drawing functions
 @section Drawing functions
 
