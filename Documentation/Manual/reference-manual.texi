@@ -335,8 +335,32 @@ the sheet.
 @node Computing the native transformation
 @subsection Computing the native transformation
 
+The native transformation of a @glossref{mirrored sheet, Mirrored sheet} is
+derived from the @glossref{mirror, Mirror} geometry, and other sheets have
+their native transformation computed by composing the @glossref{sheet
+transformation, Sheet transformation} and parent's @glossref{sheet native
+transformation}.
+
+@lisp
+(compose-transformations (sheet-native-transformation (sheet-parent sheet))
+                         (sheet-transformation sheet))
+@end lisp
+
 @node Computing the native region
 @subsection Computing the native region
+
+The native region of a @glossref{mirrored sheet, Mirrored sheet} is derived
+from the @glossref{mirror, Mirror} geometry, and other sheets have their
+native region computed by calling @genfun{region-intersection} on the parent's
+@glossref{native region, Native region} and @glossref{sheet region, Sheet
+region} transformed with @glossref{sheet native transformation, Native
+transformation}.
+
+@lisp
+(region-intersection (sheet-native-region (sheet-parent sheet))
+                     (transform-region (sheet-native-transformation sheet)
+                                       (sheet-region sheet)))
+@end lisp
 
 @node Moving and resizing sheets and regions
 @subsection Moving and resizing sheets and regions
