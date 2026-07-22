@@ -76,7 +76,7 @@ will then be the @gloss{sheet} that receives the drawing commands.
 
 @glossentry{Mirrored sheet}
 
-A @gloss{sheet} in the @clim{} @gloss{sheet hiearchy} that has a direct
+A @gloss{sheet} in the @clim{} @gloss{sheet hierarchy} that has a direct
 parallel (called the @glossref{direct mirror,Direct mirror}) in the host
 windowing system.  A mirrored sheet is always an instance of the class
 @class{mirrored-sheet-mixin}, but instances of that class are not
@@ -146,7 +146,7 @@ windowing system.
 
 @glossentry{Potentially visible area}
 
-A bounded area of an otherwise infinte drawing plane that is visible
+A bounded area of an otherwise infinite drawing plane that is visible
 unless it is covered by other @glossref{visible areas,Visible area}.
 
 @glossentry{Sheet coordinates}
@@ -528,7 +528,7 @@ direction from that of its parent.
 When the shapes of, and relationship between sheets are as simple as
 those of a typical windowing system, each sheet typically has an
 associated window in the underlying windowing system.  In that case,
-drawing on a sheet translates in a relativly straightforward way into
+drawing on a sheet translates in a relatively straightforward way into
 drawing on the corresponding window.  @clim{} sheets that have associated
 windows in the underlying windowing system are called @gloss{mirrored
 sheets} and the system-dependent window object is called the
@@ -844,7 +844,7 @@ note-space-requirement-changed has been called in between.
 When @genfun{allocate-space} is called on a pane @var{P}, it must
 compare the space-requirement of the children of @var{P} to the
 available space, in order to distribute it in the most preferable way.
-In order to avoid a second recursive invokation of
+In order to avoid a second recursive invocation of
 @genfun{compose-space} at this point, we store the result of the
 previous call to @genfun{compose-space} in each pane.
 
@@ -879,7 +879,7 @@ space.
 
 The purpose of the change-space notification protocol is to force a
 recalculation of the space occupied by potentially each pane in the
-@gloss{pane hierarchy}. The protocol is triggerred by a call to
+@gloss{pane hierarchy}. The protocol is triggered by a call to
 @genfun{change-space-requirements} on a pane @var{P} that invalidates cached
 space requirements of the pane and propagates the change to the parent.
 
