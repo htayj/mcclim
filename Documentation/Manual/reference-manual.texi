@@ -783,39 +783,24 @@ space.
 
 The purpose of the change-space notification protocol is to force a
 recalculation of the space occupied by potentially each pane in the
-@gloss{pane hierarchy}.  The protocol is triggerred by a call to
-@genfun{note-space-requirement-changed} on a pane @var{P}. In @mcclim, we
-must therefore invalidate the stored space-requirement value and
-re-invoke @genfun{compose-space} on @var{P}.  Finally, the
-@gloss{parent} of @var{P} must be notified recursively.
+@gloss{pane hierarchy}. The protocol is triggerred by a call to
+@genfun{change-space-requirements} on a pane @var{P} that invalidates cached
+space requirements of the pane and propagates the change to the parent.
 
-This process would be repeated for all the panes on a path from @var{P}
-to the top-level pane, if it weren't for the fact that some panes
-compute their space requirements independently of those of their
-children.  Thus, we stop calling @genfun{note-space-requirement-changed}
-in the following cases:
+To compress multiple calls to @genfun{change-space-requirements} the user
+should wrap the body in a macro @fmacro{changing-space-requirements} that
+defers them until the end of the dynamic context of the body.
 
-@itemize
-@item
-when @var{P} is a @pane{restraining-pane},
+@mcclim{} propagates the change by calling
+@genfun{note-space-requirement-changed} and the specialization is responsible
+for accommodating new requirements, or propagating the change upwards. New
+requirements are usually accomodated by invoking the layout protocol.
 
-@item
-when @var{P} is a @pane{top-level-sheet-pane}, or
-
-@item
-when @var{P} has been given explicit values for @initarg{:width} and
-@initarg{:height}
-@end itemize
+Example parent panes that do not propagate the change upwards are
+@pane{restraining-pane} and @pane{top-level-sheet-pane}, or panes with
+explicitly specified @initarg{:width} and @initarg{:height}.
 
 In either of those cases, @genfun{allocate-space} is called.
-
-@issue{JD, This description is wrong. @genfun{note-space-requirement-change}
-is called by @clim{} after the space requirements has changed. Application
-programmer should call @genfun{change-space-requirements} to indicate that
-@genfun{compose-space} may now return something different from the previous
-invocation and/or to update user space requirements options. This may (but
-doesn't have to) trigger @gloss{layout-protocol}.  Macro
-@fmacro{changing-space-requirements} should be described too.}
 
 @node Output Protocol
 @section Output Protocol
