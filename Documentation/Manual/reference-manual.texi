@@ -335,11 +335,11 @@ the sheet.
 @node Computing the native transformation
 @subsection Computing the native transformation
 
-The native transformation of a @glossref{mirrored sheet, Mirrored sheet} is
-derived from the @glossref{mirror, Mirror} geometry, and other sheets have
-their native transformation computed by composing the @glossref{sheet
-transformation, Sheet transformation} and parent's @glossref{sheet native
-transformation}.
+The native transformation of a @glossref{mirrored sheet, Mirrored
+sheet} is derived from the @glossref{mirror, Mirror} geometry, and
+other sheets have their native transformation computed by composing
+the @glossref{sheet transformation, Sheet transformation} and the
+parent's @glossref{native transformation, Native transformation}.
 
 @lisp
 (compose-transformations (sheet-native-transformation (sheet-parent sheet))
@@ -349,12 +349,12 @@ transformation}.
 @node Computing the native region
 @subsection Computing the native region
 
-The native region of a @glossref{mirrored sheet, Mirrored sheet} is derived
-from the @glossref{mirror, Mirror} geometry, and other sheets have their
-native region computed by calling @genfun{region-intersection} on the parent's
-@glossref{native region, Native region} and @glossref{sheet region, Sheet
-region} transformed with @glossref{sheet native transformation, Native
-transformation}.
+The native region of a @glossref{mirrored sheet, Mirrored sheet} is
+derived from the @glossref{mirror, Mirror} geometry, and other sheets
+have their native region computed by calling
+@genfun{region-intersection} on the parent's @glossref{native region,
+Native region} and @glossref{sheet region, Sheet region} transformed
+with sheet @glossref{native transformation, Native transformation}.
 
 @lisp
 (region-intersection (sheet-native-region (sheet-parent sheet))
@@ -364,6 +364,78 @@ transformation}.
 
 @node Moving and resizing sheets and regions
 @subsection Moving and resizing sheets and regions
+
+A sheet has a region that defines its area. The @glossref{sheet
+region, Sheet region} is specified in sheet coordinates and its
+position on the parent's plane is defined by the @glossref{sheet
+transformation, Sheet transformation}. This provides two distinct
+methods for moving and resizing a sheet: changing the region itself,
+or changing the transformation. These operations have a very different
+semantic meaning.
+
+Let's assume that the initial state of the sheet is that its
+transformation to the parent is identity, and the region is a square
+of size 100x100:
+
+@lisp
+(defun reset-sheet (sheet)
+  (setf (sheet-transformation sheet) +identity-transformation+)
+  (setf (sheet-region sheet) (make-rectangle* 0 0 100 100)))
+@end lisp
+
+Modifying the region itself:
+
+@lisp
+;;; initial geometry
+(reset-sheet sheet)
+;;; move by changing the region
+(setf (sheet-region sheet)
+      (transform-region (make-translation-transformation 100 100)
+                        (sheet-region sheet)))
+@end lisp
+
+This operation changes the @glossref{sheet region, Sheet region} in
+parent's coordinate system, but also changes the visible region in the
+sheet's coordinate system. If we draw a circle with a center at [100
+100], part of the circle will be visible at the top-left corner of the
+drawing area.
+
+Modifying the transformation:
+
+@lisp
+;;; initial geometry
+(reset-sheet sheet)
+;;; move by changing the transformation
+(setf (sheet-transformation sheet)
+      (make-translation-transformation 100 100))
+@end lisp
+
+This operation changes the sheet position within the parent coordinate
+system without changing the @glossref{potentially visible
+area,Potentially visible area} of the sheet's own drawing plane. If we
+draw a circle with a center at [100 100], part of the circle will be
+visible at the bottom-right corner of the drawing area.
+
+This principle generalizes to other affine transformations. Resizing
+the sheet requires modifying the sheet region and zooming it requires
+modifying the sheet transformation to scaling transformation.
+
+To sidestep these intricate interactions @clim{} specifies a protocol
+that is tailored for managing children:
+
+@genfun{move-sheet} changes the sheet transformation so that its
+origin [0 0] in sheet coordinates is located at [x y] in parent
+coordinates.
+
+@genfun{resize-sheet} sets the sheet region to a rectangle of the
+specified size. Width and height are specified in sheet coordinates.
+
+@genfun{move-and-resize-sheet} combines both operations in a single
+request.
+
+It is important to remember that in a managed pane hierarchy, manually
+setting the sheet region and transformation will usually be
+overwritten by the layout protocol.
 
 @node Scrolling
 @subsection Scrolling
