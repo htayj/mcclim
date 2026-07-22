@@ -6,6 +6,17 @@
 ** Documentation changes
 
 * Changes in mcclim-1.x.x-dev "???" relative to 1.0.0 "Koliada"
+
+** Core infrastructure changes
+** Backend changes
+** Application and Example changes
+** Documentation changes
+*** Fill missing entries in Reference Manual > Sheet hierarchies
+Subsections computing the native transformation, computing the native region,
+moving and resizing sheets and regions and scrolling were empty. Fix them.
+*** Add missing glossary entries marked as TODO
+*** Address false claims in the documentation of CHANGE-SPACE-REQUIREMENTS
+
 * Changes in mcclim-1.0.0 "Koliada" relative to 0.9.9 "Ostara"
 
 ** Core infrastructure changes
