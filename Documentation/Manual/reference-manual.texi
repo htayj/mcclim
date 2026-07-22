@@ -28,7 +28,9 @@ into its region.
 
 @glossentry{Device transformation}
 
-TODO
+The composition of the @glossref{user transformation, User transformation} and
+the @glossref{native transformation, Native transformation} - rather than
+applying each transformation as a separate step.
 
 @glossentry{Direct mirror}
 
@@ -137,7 +139,10 @@ coordinates,Native coordinates} of the sheet.
 
 @glossentry{Native transformation}
 
-TODO
+The transformation that converts @glossref{sheet coordinates, Sheet coordinates}
+into @glossref{native coordinates, Native coordinates}, i.e the coordinates of
+the sheet's @glossref{mirror, Mirror} (direct or inherited) in the underlying
+windowing system.
 
 @glossentry{Potentially visible area}
 
@@ -188,7 +193,10 @@ coordinate system transformations, etc.
 
 @glossentry{Clipping region}
 
-TODO
+A region expressed in @glossref{user coordinates, User coordinates} that limits
+the effect of @gloss{drawing functions}. Unlike @glossentry{user clipping
+region, User clipping region} that may be explicitly set by the user, it is the
+initial value derived from the @glossref{sheet's region, Sheet region}.
 
 @glossentry{User clipping region}
 
@@ -214,7 +222,10 @@ function}.
 
 @glossentry{Visible area}
 
-TODO
+A visible region of the sheet on the display specified in @glossref{sheet
+coordinates, Sheet coordinates}. It is derived from @glossref{potentially
+visible area, Potentially visible area} and accounts for occlusion from other
+elements on the screen.
 
 @node Concepts
 @section Concepts
