@@ -26,8 +26,7 @@
           (let ((port (or port (with-keywords-removed (options (:port))
                                  (apply #'find-port options)))))
             (first (or (frame-managers port)
-                       (push (make-instance 'standard-frame-manager :port port)
-                             (frame-managers port))))))))
+                       (make-instance 'standard-frame-manager :port port)))))))
 
 (defmacro with-frame-manager ((frame-manager) &body body)
   `(let ((*frame-manager* ,frame-manager))
@@ -117,6 +116,12 @@
   ((port
     :initarg :port
     :reader port)))
+
+(defmethod initialize-instance :after ((fm standard-frame-manager)
+                                       &rest initargs &key port)
+  (declare (ignore initargs))
+  (when (typep port 'basic-port)
+    (alexandria:appendf (frame-managers port) (list fm))))
 
 (defmethod adopt-frame
     ((fm standard-frame-manager) (frame standard-application-frame))
