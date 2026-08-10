@@ -71,8 +71,7 @@ windowing abstraction Silica."
      (:file "protocol")
      (:file "resources")
      (:file "cluffer-clim")
-     (:file "internal-buffer" :depends-on ("cluffer-clim"))
-     (:file "encapsulating-streams" :depends-on ("protocol"))))))
+     (:file "internal-buffer" :depends-on ("cluffer-clim"))))))
 
 (defsystem "silex/geometry"
   :depends-on ("silex/system")

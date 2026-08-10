@@ -8,7 +8,7 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 
-(in-package #:clim-internals)
+(in-package "CLIM-INTERNALS")
 
 (defvar *original-stream* nil)
 

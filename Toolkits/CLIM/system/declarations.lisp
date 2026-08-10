@@ -483,7 +483,6 @@ caller ensures that each node has sufficient size to accomodate dimensions."))
 (defgeneric check-box-selections (gadget))
 
 
-
 ;;; E.0 Drawing backend protocols (generalization of the postscript backend)
 (declmacro with-output-to-drawing-stream (stream-var backend destination &rest args))
 (defgeneric invoke-with-output-to-drawing-stream (continuation backend destination &key &allow-other-keys)

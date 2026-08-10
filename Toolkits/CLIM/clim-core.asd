@@ -12,7 +12,10 @@
 (defsystem "clim-core/streams"
   :depends-on ("spatial-trees")
   :components
-  ((:module "extended-output"
+  ((:module "system"
+    :components ((:file "protocol")
+                 (:file "encapsulating-streams")))
+   (:module "extended-output"
     :components ((:file "protocol")
                  (:file "extra-colors")
                  (:file "utilities"        :depends-on ("protocol"))
@@ -30,7 +33,7 @@
                  (:file "bordered-output"  :depends-on ("utilities" "extra-colors" "protocol" "record-stream"))
                  (:file "table-formatting" :depends-on ("utilities" "protocol" "record-stream"))))
    (:module "extended-input"
-    :depends-on ("extended-output")
+    :depends-on ("system" "extended-output")
     :components ((:file "protocol")
                  (:file "gestures")
                  (:file "standard-gestures" :depends-on ("gestures"))
