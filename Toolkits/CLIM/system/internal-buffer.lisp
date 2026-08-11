@@ -10,7 +10,8 @@
 ;;; slides and the kill ring. This file contains no "visual" representation
 ;;; and is not concerned with sheets and streams.
 
-(in-package #:clim-internals)
+
+(in-package "CLIM-INTERNALS")
 
 (defclass internal-buffer (cluffer-standard-buffer:buffer)
   ((string-timestamp

@@ -10,11 +10,13 @@
 (defsystem "clim-core/silex")
 
 (defsystem "clim-core/streams"
-  :depends-on ("spatial-trees")
+  :depends-on ("silex" "spatial-trees" "trivial-garbage" "cluffer")
   :components
   ((:module "system"
     :components ((:file "protocol")
-                 (:file "encapsulating-streams")))
+                 (:file "encapsulating-streams")
+                 (:file "cluffer-clim")
+                 (:file "internal-buffer" :depends-on ("cluffer-clim"))))
    (:module "extended-output"
     :components ((:file "protocol")
                  (:file "extra-colors")
