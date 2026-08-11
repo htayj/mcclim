@@ -374,43 +374,61 @@
 (defmethod note-sheet-transformation-changed ((sheet basic-sheet))
   nil)
 
+;;; KLUDGE we don't cache native geometry for mirrors.
+;;; c.f UPDATE-MIRROR-GEOMETRY.
+(defmethod sheet-native-transformation :around ((sheet basic-sheet))
+  (or (%sheet-native-transformation sheet)
+      (if (typep sheet 'mirrored-sheet-mixin)
+          (call-next-method)
+          (setf (%sheet-native-transformation sheet)
+                (call-next-method)))))
+
+;;; KLUDGE we don't cache native geometry for mirrors.
+;;; c.f UPDATE-MIRROR-GEOMETRY.
+(defmethod sheet-native-region :around ((sheet basic-sheet))
+  (or (%sheet-native-region sheet)
+      (if (typep sheet 'mirrored-sheet-mixin)
+          (call-next-method)
+          (setf (%sheet-native-region sheet)
+                (call-next-method)))))
+
 (defmethod sheet-native-transformation ((sheet basic-sheet))
-  (or (slot-value sheet 'native-transformation)
-      (setf (slot-value sheet 'native-transformation)
-            (if-let ((parent (sheet-parent sheet)))
-              (compose-transformations
-               (sheet-native-transformation parent)
-               (sheet-transformation sheet))
-              +identity-transformation+))))
+  (if-let ((parent (sheet-parent sheet)))
+    (compose-transformations
+     (sheet-native-transformation parent)
+     (sheet-transformation sheet))
+    +identity-transformation+))
 
-;;; Native region is volatile, and is only computed at the first
-;;; request when it's equal to nil.
 (defmethod sheet-native-region ((sheet basic-sheet))
-  (or (slot-value sheet 'native-region)
-      (setf (slot-value sheet 'native-region)
-            (let ((this-native-region (transform-region
-                                       (sheet-native-transformation sheet)
-                                       (sheet-region sheet)))
-                  (parent (sheet-parent sheet)))
-              (if (null parent)
-                  this-native-region
-                  (region-intersection this-native-region
-                                       (sheet-native-region parent)))))))
+  (let ((this-native-region (transform-region
+                             (sheet-native-transformation sheet)
+                             (sheet-region sheet)))
+        (parent (sheet-parent sheet)))
+    (if (null parent)
+        this-native-region
+        (region-intersection this-native-region
+                             (sheet-native-region parent)))))
 
-(defmethod sheet-device-transformation ((sheet basic-sheet))
+(defmethod sheet-device-transformation :around ((sheet basic-sheet))
   (or (slot-value sheet 'device-transformation)
       (setf (slot-value sheet 'device-transformation)
-            (compose-transformations
-             (sheet-native-transformation sheet)
-             (medium-transformation sheet)))))
+            (call-next-method))))
 
-(defmethod sheet-device-region ((sheet basic-sheet))
+(defmethod sheet-device-transformation ((sheet basic-sheet))
+  (compose-transformations
+   (sheet-native-transformation sheet)
+   (medium-transformation sheet)))
+
+(defmethod sheet-device-region :around ((sheet basic-sheet))
   (or (slot-value sheet 'device-region)
       (setf (slot-value sheet 'device-region)
-            (region-intersection
-             (sheet-native-region sheet)
-             (transform-region (sheet-device-transformation sheet)
-                               (medium-clipping-region sheet))))))
+            (call-next-method))))
+
+(defmethod sheet-device-region ((sheet basic-sheet))
+  (region-intersection
+   (sheet-native-region sheet)
+   (transform-region (sheet-device-transformation sheet)
+                     (medium-clipping-region sheet))))
 
 (defmethod invalidate-cached-transformations ((sheet basic-sheet))
   (with-slots (native-transformation device-transformation) sheet

@@ -183,10 +183,6 @@
 (defclass postscript-graft (graft)
   ())
 
-(defmethod initialize-instance :after ((graft postscript-graft) &key)
-  (setf (slot-value graft 'native-transformation) nil)
-  (setf (slot-value graft 'native-region) nil))
-
 (defun graft-length (length units)
   (* length (ecase units
               (:device       1)
@@ -207,21 +203,8 @@
                      (graft-height sheet :units units))))
 
 (defmethod sheet-native-region ((sheet postscript-graft))
-  (with-slots (native-region) sheet
-    (unless native-region
-      (setf native-region
-            (paper-region (device-type (port sheet))
-                          (page-orientation (port sheet)))))
-    native-region))
-
-;; This is necessary because McCLIM didn't reset the
-;; native-transformation for basic-sheet. -- admich 2020-01-30
-(defmethod invalidate-cached-transformations ((sheet postscript-graft))
-  (with-slots (native-transformation device-transformation) sheet
-    (setf native-transformation nil
-     device-transformation nil))
-  (loop for child in (sheet-children sheet)
-     do (invalidate-cached-transformations child)))
+  (paper-region (device-type (port sheet))
+                (page-orientation (port sheet))))
 
 (defun graft-units-transformation (graft)
   (ecase (graft-units graft)
@@ -242,13 +225,9 @@
                    (make-reflection-transformation* 0 0 1 0))))))
 
 (defmethod sheet-native-transformation ((sheet postscript-graft))
-  (with-slots (native-transformation) sheet
-    (unless native-transformation
-      (setf native-transformation
-            (compose-transformations
-             (graft-orientation-transformation sheet)
-             (graft-units-transformation sheet))))
-    native-transformation))
+  (compose-transformations
+   (graft-orientation-transformation sheet)
+   (graft-units-transformation sheet)))
 
 ;;; Port
 
