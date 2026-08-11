@@ -91,8 +91,6 @@
                :initarg :properties)
    (grafts :initform nil
            :accessor port-grafts)
-   (frame-managers :initform nil
-                   :accessor frame-managers)
    (event-process
     :initform nil
     :initarg  :event-process

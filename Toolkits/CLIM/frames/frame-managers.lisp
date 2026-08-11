@@ -9,7 +9,13 @@
 ;;; Frame managers.
 ;;;
 
-(in-package #:clim-internals)
+(in-package "CLIM-INTERNALS")
+
+(defmethod frame-managers ((port basic-port))
+  (port-properties port :frame-managers))
+
+(defmethod (setf frame-managers) (new-value (port basic-port))
+  (setf (port-properties port :frame-managers) new-value))
 
 (defgeneric make-frame-manager (port)
   (:method :around ((port basic-port))
