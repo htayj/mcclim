@@ -79,7 +79,6 @@ interface management system."
   :depends-on ("mcclim-bitmaps"
                "conditional-commands"
                "mcclim-layouts/tab"
-               "mcclim-bezier"
                "clim-pdf"
                "clim-postscript"
                "mcclim-franz"))
@@ -112,8 +111,7 @@ interface management system."
                              (:module "drawing"
                               :depends-on ("package")
                               :components ((:file "medium")
-                                           (:file "design")
-                                           (:file "bezier")))
+                                           (:file "design")))
                              (:module "extended-streams"
                               :depends-on ("package")
                               :components ((:file "stream-input")

@@ -13,7 +13,6 @@
 (defpackage #:mcclim-bezier-clx
   (:use #:clim #:clim-lisp #:mcclim-bezier)
   (:import-from #:clim-clx
-                #:round-coordinate
                 #:clx-medium
                 #:with-clx-graphics)
   (:import-from #:climi
@@ -34,8 +33,8 @@
              (coord-vec (make-array (* 2 (length points)) :fill-pointer 0)))
         (map nil (lambda (point)
                    (multiple-value-bind (x y) (point-position point)
-                     (vector-push (round-coordinate x) coord-vec)
-                     (vector-push (round-coordinate y) coord-vec)))
+                     (vector-push (round x) coord-vec)
+                     (vector-push (round y) coord-vec)))
              points)
         coord-vec))))
 
