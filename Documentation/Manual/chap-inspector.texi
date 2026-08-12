@@ -45,7 +45,7 @@ To get up and running quickly with Clouseau:
 Load the @t{clouseau} system with @cl{(ql:quickload
 "clouseau")}.  Alternatively, use @cl{(asdf:load-system "clouseau")},
 potentially after manually loading
-@file{mcclim/Apps/Clouseau/clouseau.asd}.
+@file{mcclim/Applications/Clouseau/clouseau.asd}.
 
 @item
 Inspect an object with @cl{(@codefunref{clouseau:inspect} @var{object})} where
@@ -697,7 +697,7 @@ Our final version looks like this:
 @center @image{figures/clouseau-inspect-object-4,5cm}
 
 For more examples of how to extend the inspector, you can look at the
-files in the @file{Apps/Clouseau/src/objects/} directory.
+files in the @file{Applications/Clouseau/src/objects/} directory.
 
 @node API
 @subsection API

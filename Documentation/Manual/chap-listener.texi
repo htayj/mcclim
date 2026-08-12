@@ -57,7 +57,7 @@ To get up and running quickly with the Listener:
 Load the @t{clim-listener} system with @cl{(ql:quickload
 "clim-listener")}.  Alternatively, use @cl{(asdf:load-system
 "clim-listener")}, potentially after manually loading
-@file{mcclim/Apps/Listener/clim-listener.asd}.
+@file{mcclim/Applications/Listener/clim-listener.asd}.
 
 @item
 Once loaded, you can run the Listener using:

@@ -31,17 +31,8 @@
 
 ;;; Application frame
 
-(macrolet ((load-icon (name)
-             `(make-pattern-from-bitmap-file
-               (merge-pathnames
-                ,(make-pathname :name (pathname-name name)
-                                :type (pathname-type name)
-                                :host nil :device nil
-                                :directory '(:relative :up :up :up "data" "icons"))
-                #.(or *compile-file-pathname*
-                      *load-pathname*)))))
-  (defvar *default-icon* (load-icon "inspector-logo.png"))
-  (defvar *small-icon* (load-icon "inspector-logo-small.png")))
+(defvar *default-icon* (climi::load-icon "inspector-logo"))
+(defvar *small-icon* (climi::load-icon "inspector-logo-small"))
 
 (define-application-frame inspector ()
   ((%state          :accessor %state

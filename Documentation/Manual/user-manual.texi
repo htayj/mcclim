@@ -15,7 +15,7 @@
 The @mcclim{} source code comes with a number of examples and
 applications. They are intended to showcase specific @clim{} features,
 demonstrate programming techniques or provide useful tools. You may
-find them in directories @file{Examples} and @file{Apps}.
+find them in directories @file{Examples} and @file{Applications}.
 
 @subheading Smoke Test
 
@@ -65,7 +65,7 @@ This will open a window presenting a set of available examples.
 Additionally @mcclim{} has a few bundled applications:
 
 @table @file
-@item Apps/Listener
+@item Applications/Listener
 @clim{}-enabled Lisp listener.
 
 System name is @t{clim-listener}. @xref{Listener} for more
@@ -78,7 +78,7 @@ information.
 
 This will open a graphical Lisp listener in a separate window.
 
-@item Apps/Clouseau
+@item Applications/Clouseau
 @clim{}-enabled Lisp inspector.
 
 System name is @t{clouseau}. @xref{Inspector} for more information.
@@ -90,7 +90,7 @@ System name is @t{clouseau}. @xref{Inspector} for more information.
 
 This will open a graphical Lisp inspector in a separate window.
 
-@item Apps/Debugger
+@item Applications/Debugger
 @clim{}-enabled Lisp debugger.
 
 System name is @t{clim-debugger}. @xref{Debugger} for more
