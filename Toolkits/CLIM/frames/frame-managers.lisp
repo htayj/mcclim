@@ -14,7 +14,7 @@
 (defgeneric make-frame-manager (port)
   (:method :around ((port basic-port))
     (let ((fm (call-next-method)))
-      (alexandria:appendf (frame-managers port) (list fm))
+      (appendf (frame-managers port) (list fm))
       fm))
   (:method ((port basic-port))
     (make-instance 'standard-frame-manager :port port)))

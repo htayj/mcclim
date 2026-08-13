@@ -426,6 +426,7 @@ sequence.  The iteration is then \"stepped\" by the specified number."
 (define-modify-macro nconcf (&rest args) nconc)
 (define-modify-macro orf (&rest args) or)
 (define-modify-macro clampf (min max) clamp)
+(define-modify-macro appendf (&rest lists) append)
 
 (define-modify-macro region-union-f (new-region) region-union)
 

@@ -726,9 +726,9 @@
 
   (defmethod convert-value-to-position ((pane slider-pane))
     (multiple-value-bind (good-dim1 good-dim2) (compute-dims pane)
-      (alexandria:lerp (unlerp (gadget-value pane)
-                               (gadget-min-value pane) (gadget-max-value pane))
-                       good-dim1 good-dim2)))
+      (lerp (unlerp (gadget-value pane)
+                    (gadget-min-value pane) (gadget-max-value pane))
+            good-dim1 good-dim2)))
 
   (defmethod convert-position-to-value ((pane slider-pane) (position real))
     (multiple-value-bind (good-dim1 good-dim2) (compute-dims pane)
@@ -737,7 +737,7 @@
              (quantized (if-let ((quanta (slider-number-of-quanta pane)))
                           (/ (round (* displacement (1- quanta))) (1- quanta))
                           displacement)))
-        (alexandria:lerp quantized (gadget-min-value pane) (gadget-max-value pane))))))
+        (lerp quantized (gadget-min-value pane) (gadget-max-value pane))))))
 
 (defmethod convert-position-to-value ((pane slider-pane) (position pointer-event))
   (convert-position-to-value pane (if (eq (gadget-orientation pane) :vertical)
