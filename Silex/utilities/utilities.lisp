@@ -564,16 +564,6 @@ in KEYWORDS preserved (other keywords are removed)."
   #-CMU
   `(declare (ignorable ,@variables)))
 
-
-(defun gen-invoke-trampoline (fun to-bind to-pass body)
-  "Macro helper function, generates the LABELS / INVOKE-WITH-... ideom."
-  (let ((cont (gensym ".CONT.")))
-    `(labels ((,cont (,@to-bind)
-               ,(apply #'declare-ignorable to-bind)
-               ,@body))
-      (declare (dynamic-extent (function ,cont)))
-      (,fun ,@to-bind (function ,cont) ,@to-pass))))
-
 ;;; Macro writing
 
 ;;; This is a utility which is intended to be used by macro writers to
