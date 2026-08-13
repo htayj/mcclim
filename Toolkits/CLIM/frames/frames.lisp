@@ -57,6 +57,7 @@
         (values width height left top)))))
 
 (defclass standard-application-frame (application-frame
+                                      properties-mixin
                                       frame-geometry-mixin
                                       presentation-history-mixin)
   ((name
@@ -141,10 +142,6 @@
     :initform nil
     :reader frame-manager
     :accessor %frame-manager)
-   (properties
-    :accessor %frame-properties
-    :initarg :properties
-    :initform nil)
    (top-level-lambda
     :initarg :top-level-lambda
     :reader frame-top-level-lambda)
@@ -383,10 +380,10 @@
   (stream-replay stream region))
 
 (defmethod frame-properties ((frame application-frame) property)
-  (getf (%frame-properties frame) property))
+  (get-property frame property))
 
 (defmethod (setf frame-properties) (value (frame application-frame) property)
-  (setf (getf (%frame-properties frame) property) value))
+  (set-property frame property value))
 
 ;;; Command loop interface
 
