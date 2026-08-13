@@ -429,6 +429,16 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
 
 ;;; CHANGING-SPACE-REQUIREMENTS macro
 
+;;; KLUDGE CHANGING-SPACE-REQUIREMENTS implementation is not correct -- the
+;;; macro should work on the current application frame and not on all frames in
+;;; the dynamic context. I'm already sidetracked by this, so I'm adding this
+;;; kludge and leave that as is. -- jd 2025-01-29
+(defmethod invoke-with-output-to-drawing-stream :around (continuation port destination &rest args)
+  (declare (ignore continuation port destination args))
+  (let ((*changing-space-requirements* nil))
+    (declare (special *changing-space-requirements*))
+    (call-next-method)))
+
 (defmacro changing-space-requirements ((&key resize-frame layout) &body body)
   `(invoke-with-changing-space-requirements
     (lambda () ,@body) :resize-frame ,resize-frame :layout ,layout))
