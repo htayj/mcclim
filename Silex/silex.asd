@@ -58,9 +58,7 @@ windowing abstraction Silica."
     :serial t
     :components
     ((:file "patch")                    ;first possible patches
-     (:file "fix-acl"   :if-feature :excl)
-     (:file "fix-clisp" :if-feature :clisp)
-     (:file "fix-sbcl"  :if-feature :sbcl)
+     (:file "fix-impl")
      (:file "packages")
      (:file "multiprocessing" :if-feature :clim-mp)
      (:file "singleprocessing" :if-feature (:not :clim-mp))
