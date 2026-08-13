@@ -403,18 +403,6 @@ sequence.  The iteration is then \"stepped\" by the specified number."
   `(lambda (&rest more)
      (apply ,fun ,@args more)))
 
-(defun always (x)
-  #'(lambda (&rest more)
-      (declare (ignore more))
-      x))
-
-(define-compiler-macro always (x)
-  (let ((g (gensym)))
-    `(let ((,g ,x))
-       (lambda (&rest more)
-         (declare (ignore more))
-         ,g))))
-
 (defun clamp (val min max)
   (max (min val max) min))
 
