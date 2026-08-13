@@ -603,7 +603,7 @@
       (set-sheet-pointer-cursor port msheet new-cursor))))
 
 (defmethod destroy-mirror :after ((port basic-port) sheet)
-  (remhash sheet (slot-value port 'cursors)))
+  (remhash sheet (port-cursors port)))
 
 (defun stored-object (port selection)
   (check-type port basic-port)
