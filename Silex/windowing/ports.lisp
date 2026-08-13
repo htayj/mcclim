@@ -406,7 +406,7 @@
   ;; - Pressing the button sends the focus event
   ;; - Pointer motion may result in synthesized boundary events
   ;; - Events are delivered to the innermost child of the sheet
-  (flet ((update-cursor (cursor-sheet)
+  (flet ((update-pointer-cursor (cursor-sheet)
            (when cursor-sheet
              (let* ((event-sheet (event-sheet event))
                     (old-pointer-cursor
@@ -419,7 +419,7 @@
       (unless (sheetp grabbed-sheet)
         (setf grabbed-sheet (synthesize-boundary-events port event)))
       (when (sheetp grabbed-sheet)
-        (update-cursor grabbed-sheet)
+        (update-pointer-cursor grabbed-sheet)
         (unless (typep event 'pointer-boundary-event)
           (dispatch-event-copy grabbed-sheet event)))
       (return-from distribute-event))
@@ -427,7 +427,7 @@
     (let ((pressed-sheet (port-pressed-sheet port))
           (pointer-sheet (synthesize-boundary-events port event)))
       ;; Set the pointer cursor.
-      (update-cursor (or pressed-sheet pointer-sheet))
+      (update-pointer-cursor (or pressed-sheet pointer-sheet))
       ;; Handle some events specially.
       (typecase event
         ;; Pressing the pointer button over a sheet makes a sheet pressed and
