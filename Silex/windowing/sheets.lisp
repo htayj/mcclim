@@ -736,11 +736,8 @@ this might be different from the sheet's native region and transformation.")))
 
 (defclass top-level-sheet-mixin ()
   ((focused-sheet :initform nil :accessor focused-sheet)
-   ;; The NAME slot intentionally uses the same slot name as the NAME
-   ;; in the PANE class so that both collapse into a single effective
-   ;; slot in e.g. the TOP-LEVEL-SHEET-PANE class.
-   (name :initarg :name :reader sheet-name)
-   (%pretty-name :initarg :pretty-name :accessor clime:sheet-pretty-name)
+   (%name :initarg :name :reader sheet-name)
+   (%pretty-name :initarg :pretty-name :accessor sheet-pretty-name)
    (icon :initarg :icon :accessor sheet-icon
          :documentation "If non-NIL, an array pattern or a sequence of
                          array patterns that should be used by the
