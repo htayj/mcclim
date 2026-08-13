@@ -20,9 +20,7 @@
 
 (defmethod initialize-instance :after ((port null-port) &rest initargs)
   (declare (ignore initargs))
-  (setf (slot-value port 'id) (gensym "NULL-PORT-"))
-  ;; FIXME: it seems bizarre for this to be necessary
-  (make-instance 'null-frame-manager :port port))
+  (setf (slot-value port 'id) (gensym "NULL-PORT-")))
 
 (defmethod print-object ((object null-port) stream)
   (print-unreadable-object (object stream :identity t :type t)
