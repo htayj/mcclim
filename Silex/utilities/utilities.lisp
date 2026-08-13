@@ -192,6 +192,23 @@ When A = B, return 0.5."
                           (progn ,@compute))
                     nil))))))
 
+;;; This macro executes BODY repeatedly and updates TIME-VAR to the remaining
+;;; TIMEOUT corresponding to the elapsed time. When we are overdue, then
+;;; TIME-VAR is bound to zero. When TIMEOUT is NIL, then TIME-VAR is NIL.
+;;;
+;;; Most notably handling the expired timeout is client's responsibility.
+;;;
+(defmacro with-timeout-decay-loop ((timeout-var timeout) &body body)
+  (once-only (timeout)
+    (with-gensyms (deadline)
+      `(loop with ,deadline = (and ,timeout
+                                   (+ (get-internal-real-time)
+                                      (* ,timeout internal-time-units-per-second)))
+             for ,timeout-var = (and ,deadline
+                                     (max 0 (/ (- ,deadline (get-internal-real-time))
+                                               internal-time-units-per-second)))
+             do (progn ,@body)))))
+
 
 (defun check-letf-form (form)
   (assert (and (listp form)
