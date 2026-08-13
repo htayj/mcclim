@@ -61,23 +61,20 @@
 ;;; The input buffer is expected to be filled from HANDLE-EVENT methods. All
 ;;; tests operate on the stream's input buffer. -- jd 2020-07-28
 (defmethod stream-input-wait ((stream input-stream-kernel) &key timeout input-wait-test)
-  (loop
-    with wait-fun = (and input-wait-test (curry input-wait-test stream))
-    with timeout-time = (and timeout (+ timeout (now)))
-    when (stream-gesture-available-p stream)
-      do (return-from stream-input-wait t)
-    do (multiple-value-bind (available reason)
-           (event-listen-or-wait stream :timeout timeout
-                                        :wait-function wait-fun)
-         (when (and (null available) (eq reason :timeout))
-           (return-from stream-input-wait (values nil :timeout)))
-         (when-let ((event (event-read-no-hang stream)))
-           (handle-event (event-sheet event) event))
-         (when timeout
-           (setf timeout (compute-decay timeout-time nil)))
-         (when (maybe-funcall input-wait-test stream)
-           (return-from stream-input-wait
-             (values nil :input-wait-test))))))
+  (let ((wait-fun (and input-wait-test (curry input-wait-test stream))))
+    (with-timeout-decay-loop (timeout timeout)
+      (when (stream-gesture-available-p stream)
+        (return-from stream-input-wait t))
+      (multiple-value-bind (available reason)
+          (event-listen-or-wait stream :timeout timeout
+                                       :wait-function wait-fun)
+        (when (and (null available) (eq reason :timeout))
+          (return-from stream-input-wait (values nil :timeout)))
+        (when-let ((event (event-read-no-hang stream)))
+          (handle-event (event-sheet event) event))
+        (when (maybe-funcall input-wait-test stream)
+          (return-from stream-input-wait
+            (values nil :input-wait-test)))))))
 
 (defmethod stream-listen ((stream input-stream-kernel))
   (stream-input-wait stream))
@@ -148,9 +145,8 @@
   nil)
 
 (defmethod stream-clear-input ((stream input-stream-kernel))
-  (let ((queue (stream-input-buffer stream)))
-    (setf (queue-head queue) nil
-          (queue-tail queue) nil)))
+  (queue-drain (stream-input-buffer stream))
+  nil)
 
 ;;; Trampolines for stream-read-gesture and stream-unread-gesture.
 (defun read-gesture (&key (stream *standard-input*) timeout peek-p
