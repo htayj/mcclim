@@ -582,7 +582,7 @@ in KEYWORDS preserved (other keywords are removed)."
                         (otherwise ,designator))))
      ,@body))
 
-(defun declare-ignorable-form (variables)
+(defun declare-ignorable (&rest variables)
   #+CMU
   ;; CMUCL barfs if you declare a special variable ignorable, work
   ;; around that.
@@ -593,16 +593,12 @@ in KEYWORDS preserved (other keywords are removed)."
   #-CMU
   `(declare (ignorable ,@variables)))
 
-;;; spread version:
-
-(defun declare-ignorable-form* (&rest variables)
-  (declare-ignorable-form variables))
 
 (defun gen-invoke-trampoline (fun to-bind to-pass body)
   "Macro helper function, generates the LABELS / INVOKE-WITH-... ideom."
   (let ((cont (gensym ".CONT.")))
     `(labels ((,cont (,@to-bind)
-               ,(declare-ignorable-form to-bind)
+               ,(apply #'declare-ignorable to-bind)
                ,@body))
       (declare (dynamic-extent (function ,cont)))
       (,fun ,@to-bind (function ,cont) ,@to-pass))))

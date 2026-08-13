@@ -43,7 +43,7 @@
              (rebind-arguments initargs)
            `(let ,bindings
               (flet ((,continuation (,stream ,record)
-                       ,(declare-ignorable-form* stream record)
+                       ,(declare-ignorable stream record)
                        ,@body))
                 (declare (dynamic-extent #',continuation))
                 (,',func-name ,stream #',continuation ,record-type ,@m-i-args))))))))
@@ -82,7 +82,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
   (with-stream-designator (stream '*standard-output*)
     (with-gensyms (continuation)
       `(flet ((,continuation  (,stream)
-                ,(declare-ignorable-form* stream)
+                ,(declare-ignorable stream)
                 ,@body))
          (declare (dynamic-extent #',continuation))
          (invoke-with-output-recording-options

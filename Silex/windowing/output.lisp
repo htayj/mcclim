@@ -26,7 +26,7 @@
   (check-type medium symbol)
   (let ((fn (gensym)))
     `(flet ((,fn (,medium)
-              ,(declare-ignorable-form* medium)
+              ,(declare-ignorable medium)
               ,@body))
        (invoke-with-sheet-medium (function ,fn) ,sheet))))
 
@@ -59,7 +59,7 @@
         (medium-var (if (symbolp medium) medium (gensym))))
     (once-only (sheet)
       `(flet ((,fn (,medium-var)
-                ,(declare-ignorable-form* medium-var)
+                ,(declare-ignorable medium-var)
                 ,@body))
          (invoke-with-sheet-medium-bound (function ,fn) ,medium ,sheet)))))
 
