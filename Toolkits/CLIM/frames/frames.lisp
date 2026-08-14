@@ -155,12 +155,6 @@
    (client-settings
     :accessor client-settings
     :initform nil)
-   (event-queue
-    :initarg :frame-event-queue
-    :initform nil
-    :accessor frame-event-queue
-    :documentation "The event queue that, by default, will be shared by all
-                    panes in the frame.")
    (input-buffer
     :initarg :frame-input-buffer
     :initform (make-instance 'concurrent-queue :port nil)
@@ -232,21 +226,6 @@
 (defmethod frame-query-io ((frame standard-application-frame))
   (or (frame-standard-input frame)
       (frame-standard-output frame)))
-
-;;; This method causes related frames share the same queue by default (on both
-;;; SMP and non-SMP systems). Thanks to that we have a single loop processing
-;;; events. Alternative approach is executed with window-stream frames which
-;;; have a standalone-event-loop (see panes.lisp). -- jd 2018-12-27
-(defmethod initialize-instance :after ((obj standard-application-frame) &key)
-  (unless (frame-event-queue obj)
-    (when-let* ((calling-frame (frame-calling-frame obj))
-                (calling-queue (frame-event-queue calling-frame)))
-      (setf (frame-event-queue obj) calling-queue)
-      (return-from initialize-instance))
-    (setf (frame-event-queue obj)
-          (if *multiprocessing-p*
-              (make-instance 'concurrent-queue)
-              (make-instance 'simple-queue)))))
 
 (defmethod shared-initialize :after
     ((obj standard-application-frame) slot-names

@@ -137,23 +137,15 @@
   (call-next-method)
   (setf (%frame-manager frame) fm)
   (with-look-and-feel-realization (fm frame)
-    (let ((event-queue (frame-event-queue frame)))
-      (setf (slot-value frame 'top-level-sheet)
-            (find-pane-for-frame fm frame))
-      (generate-panes fm frame)
-      (setf (slot-value frame 'state) :disabled)
-      (when (typep event-queue 'queue)
-        (setf (queue-port event-queue) (port fm)))
-      frame)))
+    (setf (slot-value frame 'top-level-sheet)
+          (find-pane-for-frame fm frame))
+    (generate-panes fm frame)
+    (setf (slot-value frame 'state) :disabled)
+    frame))
 
 (defmethod disown-frame
     ((fm standard-frame-manager) (frame standard-application-frame))
   (call-next-method)
-  (when-let* ((event-queue (frame-event-queue frame))
-              (calling-frame (frame-calling-frame frame))
-              (calling-queue (frame-event-queue calling-frame))
-              (another-queue-p (not (eql calling-queue event-queue))))
-    (setf (queue-port event-queue) nil))
   (let ((tpl-sheet (frame-top-level-sheet frame)))
     (sheet-disown-child (sheet-parent tpl-sheet) tpl-sheet))
   (setf (frame-panes frame) nil)
@@ -173,22 +165,29 @@
 
 (defmethod make-pane-1 :around
     ((fm standard-frame-manager) (frame standard-application-frame)
-     (type class) &rest args &key (event-queue nil evq-p) &allow-other-keys)
-  ;; Default event-queue to the frame event queue.
-  (declare (ignore event-queue))
-  (if (null evq-p)
-      (let ((evq (frame-event-queue frame))
-            (*input-buffer* (frame-input-buffer frame)))
-        (apply #'call-next-method fm frame type :event-queue evq args))
-      (call-next-method)))
+     (type class) &rest args)
+  (let ((*input-buffer* (frame-input-buffer frame)))
+    (when-let* ((top-frame (or (frame-calling-frame frame) frame))
+                (top-sheet (frame-top-level-sheet top-frame))
+                (queue (sheet-event-queue top-sheet)))
+      ;; KLUDGE :%EVENT-QUEUE and :%EVENT-QUEUE-OWNER-P are unspecified initargs
+      ;; to STANDARD-SHEET-INPUT-MIXIN, a proper fix requires making non-window
+      ;; BASIC-PANE instances to be instances of DELEGATE-SHEET-INPUT-MIXIN.  --
+      ;; jd 2026-08-14
+      (return-from make-pane-1
+        (apply #'call-next-method fm frame type
+               :%event-queue queue
+               :%event-queue-owner-p nil
+               args)))
+    (call-next-method)))
 
 (defmethod find-pane-for-frame
     ((fm standard-frame-manager) (frame standard-application-frame))
+  ;; TOP-LEVEL-SHEET-PANE is enabled from ENABLE-FRAME.
   (make-pane-1 fm frame 'top-level-sheet-pane
                :name (frame-name frame)
                :pretty-name (frame-pretty-name frame)
                :icon (frame-icon frame)
-               ;; sheet is enabled from enable-frame
                :enabled-p nil))
 
 (defun disown-frame-panes (fm frame)

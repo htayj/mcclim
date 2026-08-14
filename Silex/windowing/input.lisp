@@ -14,12 +14,31 @@
 
 ;;; STANDARD-SHEET-INPUT-MIXIN
 
+;;; KLUDGE CLIM assumes a single queue for all panes in the hierarchy instead of
+;;; making top level sheet descendants DELEGATE-SHEET-INPUT-MIXIN; to account
+;;; for that we need to track who is the event queue owner, so that we don't
+;;; prematurely set the queue port to NIL. -- jd 2026-08-14
 (defclass standard-sheet-input-mixin ()
-  ((event-queue :initform (if *multiprocessing-p*
-                              (make-instance 'concurrent-queue)
-                              (make-instance 'simple-queue))
-                :reader sheet-event-queue
-                :initarg :event-queue)))
+  ((event-queue
+    :reader sheet-event-queue
+    :initarg :%event-queue
+    :initform (if *multiprocessing-p*
+                  (make-instance 'concurrent-queue)
+                  (make-instance 'simple-queue)))
+   (%event-queue-owner-p
+    :reader %sheet-event-queue-owner-p
+    :initarg :%event-queue-owner-p
+    :initform t)))
+
+(defmethod note-sheet-grafted-internal :after
+    (port (sheet standard-sheet-input-mixin))
+  (when (%sheet-event-queue-owner-p sheet)
+    (setf (queue-port (sheet-event-queue sheet)) port)))
+
+(defmethod note-sheet-degrafted-internal :after
+    (port (sheet standard-sheet-input-mixin))
+  (when (%sheet-event-queue-owner-p sheet)
+    (setf (queue-port (sheet-event-queue sheet)) nil)))
 
 (defmethod dispatch-event ((sheet standard-sheet-input-mixin) event)
   (queue-event sheet event))
