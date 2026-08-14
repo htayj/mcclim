@@ -69,10 +69,9 @@
                          :width width
                          :height height
                          :initargs args
-                         (typecase input-buffer
-                           (queue  (list :frame-event-queue input-buffer))
-                           (vector (list :frame-input-buffer input-buffer))
-                           (otherwise nil)))))
+                         (if (null input-buffer)
+                             '()
+                             (list :frame-input-buffer input-buffer)))))
       ;; Adopt and enable the pane
       (when (eq (frame-state frame) :disowned)
         (adopt-frame fm frame))
@@ -96,10 +95,10 @@
  handle-event methods, which also handles FRAME-EXIT."
   (with-application-frame (frame)
     (handler-case
-        (let ((queue (frame-event-queue frame)))
+        (when-let* ((sheet (frame-top-level-sheet frame))
+                    (queue (sheet-event-queue sheet)))
+          ;; QUEUE-READ in single-process mode calls PROCESS-NEXT-EVENT itself.
           (loop for event = (queue-read queue)
-                ;; EVENT-QUEUE-READ in single-process mode calls
-                ;; PROCESS-NEXT-EVENT itself.
                 do (handle-event (event-sheet event) event)))
       (frame-exit ()
         (when-let ((fm (frame-manager frame)))

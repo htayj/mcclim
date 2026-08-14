@@ -1045,7 +1045,7 @@ First ask if modified buffers should be saved. If you decide not to save a modif
   (funcall continuation
            (open-window-stream
             :label title
-            :input-buffer (climi::frame-event-queue *application-frame*)
+            :input-buffer (climi::frame-input-buffer *application-frame*)
             :width 400)))
 
 (defmacro with-help-stream ((stream title) &body body)

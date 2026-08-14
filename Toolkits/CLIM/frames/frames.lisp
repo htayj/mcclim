@@ -875,10 +875,11 @@ frames and will not have focus.
 (defun simple-event-loop (&optional (frame *application-frame*))
   "An simple event loop for applications that want all events to be handled by
  handle-event methods"
-  (let ((queue (frame-event-queue frame)))
+  (when-let* ((sheet (frame-top-level-sheet frame))
+              (queue (sheet-event-queue sheet)))
+    ;; QUEUE-READ in single-process mode calls PROCESS-NEXT-EVENT itself.
     (loop for event = (queue-read queue)
-       ;; EVENT-QUEUE-READ in single-process mode calls PROCESS-NEXT-EVENT itself.
-       do (handle-event (event-sheet event) event))))
+          do (handle-event (event-sheet event) event))))
 
 ;;; Am I missing something?  Does this need to do more? - moore
 (defmacro with-application-frame ((frame) &body body)
