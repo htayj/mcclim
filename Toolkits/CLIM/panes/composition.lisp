@@ -260,6 +260,12 @@
                          (event window-manager-deiconify-event))
   (enable-frame (pane-frame pane)))
 
+(defmethod handle-event ((sheet top-level-sheet-pane) (event window-map-event))
+  (setf (sheet-enabled-p sheet) t))
+
+(defmethod handle-event ((sheet top-level-sheet-pane) (event window-unmap-event))
+  (setf (sheet-enabled-p sheet) nil))
+
 ;;; UNMANAGED-TOP-LEVEL-SHEET PANE
 
 (defclass unmanaged-top-level-sheet-pane (unmanaged-sheet-mixin top-level-sheet-pane)
