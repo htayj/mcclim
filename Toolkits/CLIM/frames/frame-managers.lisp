@@ -25,8 +25,9 @@
           *default-frame-manager*
           (let ((port (or port (with-keywords-removed (options (:port))
                                  (apply #'find-port options)))))
-            (first (or (frame-managers port)
-                       (make-instance 'standard-frame-manager :port port)))))))
+            (if-let ((managers (frame-managers port)))
+              (first managers)
+              (make-instance 'standard-frame-manager :port port))))))
 
 (defmacro with-frame-manager ((frame-manager) &body body)
   `(let ((*frame-manager* ,frame-manager))
