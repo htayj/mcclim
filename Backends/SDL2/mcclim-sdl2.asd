@@ -6,7 +6,12 @@
   :depends-on ("mcclim-sdl2/base" "mcclim-sdl2/slow"))
 
 (defsystem "mcclim-sdl2/base"
-  :depends-on ("clim-core" "mcclim-null" "sdl2" "log4cl" "lparallel")
+  :depends-on ("clim-core"
+               "mcclim-null"
+               "sdl2"
+               "log4cl"
+               "lparallel"
+               "float-features")
   :serial t
   :components ((:file "packages")
                (:file "utilities")      ; sdl2 glue

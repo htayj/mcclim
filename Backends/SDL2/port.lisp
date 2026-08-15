@@ -118,30 +118,31 @@
 (defvar *ignore-loop-errors* nil)
 
 (defun %loop-port (port)
-  (%init-sdl2)
-  (unwind-protect
-       (let ((exit-port nil))
-         (handler-bind ((sdl2-exit-port
-                          (lambda (c)
-                            (declare (ignore c))
-                            ;; We don't return from the function eagerly
-                            ;; because PROCESS-NEXT-EVENT may still have
-                            ;; something to finish.
-                            (setf exit-port t)))
-                        (error
-                          (lambda (c)
-                            (when *ignore-loop-errors*
-                              (log:error "Ignoring the error ~a" c)
-                              (invoke-restart (find-restart 'ignore c))))))
-           (log:info "SDL2 loop started.")
-           (loop
-             (when exit-port
-               (return-from %loop-port))
-             (with-simple-restart (ignore "Ignore error and continue.")
-               (process-next-event port)))))
-    (setf (main-thread port) nil)
-    (log:info "SDL2 loop stopped.")
-    (%quit-sdl2)))
+  (float-features:with-float-traps-masked t
+    (%init-sdl2)
+    (unwind-protect
+         (let ((exit-port nil))
+           (handler-bind ((sdl2-exit-port
+                            (lambda (c)
+                              (declare (ignore c))
+                              ;; We don't return from the function eagerly
+                              ;; because PROCESS-NEXT-EVENT may still have
+                              ;; something to finish.
+                              (setf exit-port t)))
+                          (error
+                            (lambda (c)
+                              (when *ignore-loop-errors*
+                                (log:error "Ignoring the error ~a" c)
+                                (invoke-restart (find-restart 'ignore c))))))
+             (log:info "SDL2 loop started.")
+             (loop
+               (when exit-port
+                 (return-from %loop-port))
+               (with-simple-restart (ignore "Ignore error and continue.")
+                 (process-next-event port)))))
+      (setf (main-thread port) nil)
+      (log:info "SDL2 loop stopped.")
+      (%quit-sdl2))))
 
 
 ;;; User-requested exit - this event is usually signaled when the last window
