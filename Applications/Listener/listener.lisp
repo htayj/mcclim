@@ -68,17 +68,8 @@
 
 ;;; Listener application frame
 
-(macrolet ((load-icon (name)
-             `(make-pattern-from-bitmap-file
-               (merge-pathnames
-                ,(make-pathname :name (pathname-name name)
-                                :type (pathname-type name)
-                                :host nil :device nil
-                                :directory '(:relative :up :up "data" "icons"))
-                #.(or *compile-file-pathname*
-                      *load-pathname*)))))
-  (defvar *default-icon* (load-icon "listener-logo.png"))
-  (defvar *small-icon* (load-icon "listener-logo-small.png")))
+(defvar *default-icon* (climi::load-icon "listener-logo"))
+(defvar *small-icon* (climi::load-icon "listener-logo-small"))
 
 (define-application-frame listener (standard-application-frame)
   ((system-command-reader :accessor system-command-reader

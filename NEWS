@@ -8,7 +8,18 @@
 * Changes in mcclim-1.x.x-dev "???" relative to 1.0.0 "Koliada"
 
 ** Core infrastructure changes
+*** Reorganize directories
+Directories in the project have been reorganized:
+- Core -> and Silex and Toolkits :: separate windowing from semantic toolkit
+- Apps -> Applications :: simple rename
+- Auxiliary :: contains experimental code, tools, icons, deprecated systems etc
+
 ** Backend changes
+** Extension changes
+*** mcclim-bezier is now deprecated
+"mcclim-bezier" is an old extension and is now obsolete because we have a better
+integrated alternative directly in the core.
+
 ** Application and Example changes
 ** Documentation changes
 *** Fill missing entries in Reference Manual > Sheet hierarchies
