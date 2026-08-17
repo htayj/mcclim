@@ -161,7 +161,9 @@
 (macrolet ((frob (selection)
              `(defmethod request-selection ((port clx-selection-mixin)
                                             (selection (eql ,selection))
-                                            (requested-object selection-object))
+                                            (requested-object selection-object)
+                                            &key timeout)
+                (declare (ignore timeout))
                 ;; Shortcut the request if the selection is owned by a window in the
                 ;; same image. This improves translations and overall responsiveness.
                 (when-let*

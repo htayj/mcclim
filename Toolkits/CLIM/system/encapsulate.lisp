@@ -586,4 +586,5 @@
                                       selection object presentation-type))
 
 (def-stream-method request-selection ((stream standard-encapsulating-stream)
-                                      selection presentation-type))
+                                      selection presentation-type
+                                      &key timeout errorp))

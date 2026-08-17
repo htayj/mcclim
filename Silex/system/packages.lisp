@@ -2037,11 +2037,52 @@
    #:rgb-image
    #:xpm-parse-file
    #:*xpm-x11-colors*
-   ;; selection
+   ;; selections (old api)
    #:define-selection-translator
    #:release-selection
    #:publish-selection
    #:request-selection
+   ;; selections (port boxes)
+   #:stored-object
+   #:with-box-locked
+   ;; selections (new api)
+   #:make-selection-publish
+   #:make-selection-request
+   #:selection-publish
+   #:selection-request
+   #:publish-selection
+   #:request-selection
+   #:release-selection
+   #:port-publish-selection
+   #:port-request-selection
+   #:port-release-selection
+   #:port-cancel-selection-request
+   ;; selections (piping)
+   #:port-list-selection-wire-formats
+   #:port-list-selection-lisp-formats
+   #:port-selection-format-equal-p
+   #:port-materialize-selection
+   #:port-internalize-selection
+   ;; selections (events)
+   #:selection-clear-event
+   #:selection-abort-event
+   #:selection-paste-event
+   ;; selections (conditions)
+   #:selection-error
+   #:selection-publish-error
+   #:selection-request-error
+   #:selection-convert-error
+   ;; selections (accessors)
+   #:selection-sheet
+   #:selection-value
+   #:selection-box
+   #:selection-state
+   #:selection-event
+   #:selection-token
+   #:selection-formats
+   ;; selections (helpers)
+   #:compute-published-wire-formats
+   #:compute-requested-wire-formats
    ;; franz
    #:pointer-place-rubber-band-line*
    #:pointer-input-rectangle*
