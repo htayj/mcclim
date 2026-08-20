@@ -19,7 +19,6 @@
                  (:file "internal-buffer" :depends-on ("cluffer-clim"))))
    (:module "extended-output"
     :components ((:file "protocol")
-                 (:file "extra-colors")
                  (:file "utilities"        :depends-on ("protocol"))
                  (:file "views"            :depends-on ("protocol"))
                  (:file "text-cursor"      :depends-on ("protocol"))
@@ -32,7 +31,7 @@
                  ;; Formatting:
                  (:file "text-formatting"  :depends-on ("protocol" "record-stream" "utilities"))
                  (:file "graph-formatting" :depends-on ("protocol" "record-stream"))
-                 (:file "bordered-output"  :depends-on ("utilities" "extra-colors" "protocol" "record-stream"))
+                 (:file "bordered-output"  :depends-on ("utilities" "protocol" "record-stream"))
                  (:file "table-formatting" :depends-on ("utilities" "protocol" "record-stream"))))
    (:module "extended-input"
     :depends-on ("system" "extended-output")
