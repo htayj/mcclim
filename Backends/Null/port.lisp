@@ -92,10 +92,6 @@
 (defmethod port-force-output ((port null-port))
   nil)
 
-(defmethod distribute-event :around ((port null-port) event)
-  (declare (ignore event))
-  nil)
-
 (defmethod set-sheet-pointer-cursor ((port null-port) sheet cursor)
   (declare (ignore sheet cursor))
   nil)
