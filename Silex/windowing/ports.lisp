@@ -83,12 +83,10 @@
 
 ;;; Basic port
 
-(defclass basic-port (port)
+(defclass basic-port (properties-mixin port)
   ((server-path :initform nil
                 :initarg :server-path
                 :reader port-server-path)
-   (properties :initform nil
-               :initarg :properties)
    (grafts :initform nil
            :accessor port-grafts)
    (event-process
@@ -174,12 +172,10 @@
     (setf (sheet-direct-mirror sheet) nil)))
 
 (defmethod port-properties ((port basic-port) indicator)
-  (with-slots (properties) port
-    (getf properties indicator)))
+  (get-property port indicator))
 
 (defmethod (setf port-properties) (value (port basic-port) indicator)
-  (with-slots (properties) port
-    (setf (getf properties indicator) value)))
+  (set-property port indicator value))
 
 ;;; This function determines the sheet to which the pointer event
 ;;; should be delivered. The right thing is not obvious:
