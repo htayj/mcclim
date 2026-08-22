@@ -122,6 +122,7 @@
       (setf (queue-tail queue) nil))
     res))
 
+;;; FIXME what about overdue scheduled events? -- jd 2026-08-12
 (defun %queue-drain (queue)
   (let ((res (queue-head queue)))
     (unless (null res)
@@ -158,6 +159,11 @@ use condition-variables nor locks."))
          (process-next-event port :timeout decay)
          (process-next-event port))
        (check-schedule queue)))
+
+(defmethod queue-drain ((queue simple-queue))
+  (do-port-force-output queue)
+  (check-schedule queue)
+  (%queue-drain queue))
 
 (defmethod queue-read-no-hang ((queue simple-queue))
   (do-port-force-output queue)
@@ -370,7 +376,7 @@ use condition-variables nor locks."))
                   (decay (compute-decay nil schedule-time)))
              (condition-wait cv lock decay)))))))
 
-(defmethod queue-drain ((queue simple-queue))
+(defmethod queue-drain ((queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
   (with-lock-held ((queue-lock queue))

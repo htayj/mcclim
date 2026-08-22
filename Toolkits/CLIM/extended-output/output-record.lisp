@@ -864,14 +864,13 @@ the associated sheet can be determined."
 (defmethod* (setf output-record-position) :before
   (nx ny (self gs-ink-mixin))
   (with-output-record-offset (dx dy ox oy nx ny self)
-    (let ((tr (make-translation-transformation dx dy)))
-      (with-slots (ink) self
-        (setf (graphics-state-ink self)
-              (transform-region tr ink))))))
+    (setf (graphics-state-ink self)
+          (transform-region (make-translation-transformation dx dy)
+                            (graphics-state-ink self)))))
 
 (defrecord-predicate gs-ink-mixin (ink)
   (if-supplied (ink)
-    (design-equalp (slot-value record 'ink) ink)))
+    (design-equalp (graphics-state-ink record) ink)))
 
 (defmethod replay-output-record :around
     ((record gs-line-style-mixin) stream &optional region x-offset y-offset)
@@ -881,7 +880,7 @@ the associated sheet can be determined."
 
 (defrecord-predicate gs-line-style-mixin (line-style)
   (if-supplied (line-style)
-    (line-style-equalp (slot-value record 'line-style) line-style)))
+    (line-style-equalp (graphics-state-line-style record) line-style)))
 
 (defmethod replay-output-record :around
     ((record gs-text-style-mixin) stream &optional region x-offset y-offset)
@@ -891,7 +890,7 @@ the associated sheet can be determined."
 
 (defrecord-predicate gs-text-style-mixin (text-style)
   (if-supplied (text-style)
-    (text-style-equalp (slot-value record 'text-style) text-style)))
+    (text-style-equalp (graphics-state-text-style record) text-style)))
 
 (defmethod replay-output-record :around
     ((record gs-transformation-mixin) stream &optional region (x-offset 0) (y-offset 0))
@@ -920,18 +919,20 @@ the associated sheet can be determined."
 
 (defrecord-predicate gs-layout-mixin (line-direction page-direction)
   (and (if-supplied (line-direction)
-         (eql (slot-value record 'line-direction) line-direction))
+         (eql (graphics-state-line-direction record) line-direction))
        (if-supplied (page-direction)
-         (eql (slot-value record 'page-direction) page-direction))))
+         (eql (graphics-state-page-direction record) page-direction))))
 
 ;;; 16.3.2. Graphics Displayed Output Records
 
 (defclass standard-displayed-output-record
     (gs-ink-mixin basic-output-record displayed-output-record)
-  ((ink :reader displayed-output-record-ink)
-   (stream :initarg :stream))
+  ((stream :initarg :stream))
   (:documentation "Implementation class for DISPLAYED-OUTPUT-RECORD.")
   (:default-initargs :stream nil))
+
+(defmethod displayed-output-record-ink ((self standard-displayed-output-record))
+  (graphics-state-ink self))
 
 (defclass standard-graphics-displayed-output-record
     (standard-displayed-output-record
@@ -1118,12 +1119,12 @@ the associated sheet can be determined."
              `((defclass ,class-name (,@mixins standard-graphics-displayed-output-record)
                  ,slots)
                (defmethod initialize-instance :after ((graphic ,class-name) &key)
-                 (with-slots (stream ink line-style text-style ,@slot-names)
+                 (with-slots (stream ,@slot-names)
                      graphic
                    (setf (rectangle-edges* graphic)
                          (progn ,@body))))
                (defmethod reinitialize-instance :after ((graphic ,class-name) &key)
-                 (with-slots (stream ink line-style text-style ,@slot-names)
+                 (with-slots (stream ,@slot-names)
                      graphic
                    (setf (rectangle-edges* graphic)
                          (progn ,@body))))))
@@ -1146,7 +1147,7 @@ the associated sheet can be determined."
          (thickness (line-style-effective-thickness line-style medium)))
     (unless (eq (line-style-unit line-style) :normal)
       (let ((dashes (line-style-effective-dashes line-style medium)))
-        (setf (slot-value graphic 'line-style)
+        (setf (graphics-state-line-style graphic)
               (make-line-style :thickness thickness
                                :joint-shape (line-style-joint-shape line-style)
                                :cap-shape (line-style-cap-shape line-style)
@@ -1446,7 +1447,8 @@ the associated sheet can be determined."
   (let* ((transform (medium-transformation stream))
          (transformed-coord-seq (transform-positions transform coord-seq))
          (border (unless filled
-                   (/ (fix-line-style-unit graphic stream) 2))))
+                   (/ (fix-line-style-unit graphic stream) 2)))
+         (line-style (graphics-state-line-style graphic)))
     (setf coord-seq transformed-coord-seq)
     (polygon-record-bounding-rectangle transformed-coord-seq
                                        closed filled line-style border
@@ -1478,7 +1480,8 @@ the associated sheet can be determined."
          (pre-coords (expand-rectangle-coords left top right bottom))
          (coords (transform-positions transform pre-coords))
          (border (unless filled
-                   (/ (fix-line-style-unit graphic stream) 2))))
+                   (/ (fix-line-style-unit graphic stream) 2)))
+         (line-style (graphics-state-line-style graphic)))
     (setf (values left top) (transform-position transform left top))
     (setf (values right bottom) (transform-position transform right bottom))
     (polygon-record-bounding-rectangle coords t filled line-style border
@@ -1499,16 +1502,17 @@ the associated sheet can be determined."
     (coord-seq filled)
   (let* ((transform (medium-transformation stream))
          (border (unless filled
-                   (/ (fix-line-style-unit graphic stream) 2))))
-    (let ((transformed-coord-seq
-            (map-repeated-sequence 'vector 2
-                                   (lambda (x y)
-                                     (with-transformed-position (transform x y)
-                                       (values x y)))
-                                   coord-seq)))
-      (polygon-record-bounding-rectangle transformed-coord-seq
-                                         t filled line-style border
-                                         (medium-miter-limit stream)))))
+                   (/ (fix-line-style-unit graphic stream) 2)))
+         (transformed-coord-seq
+           (map-repeated-sequence 'vector 2
+                                  (lambda (x y)
+                                    (with-transformed-position (transform x y)
+                                      (values x y)))
+                                  coord-seq))
+         (line-style (graphics-state-line-style graphic)))
+    (polygon-record-bounding-rectangle transformed-coord-seq
+                                       t filled line-style border
+                                       (medium-miter-limit stream))))
 
 (defmethod medium-draw-rectangles* :around ((stream output-recording-stream)
                                             coord-seq filled)

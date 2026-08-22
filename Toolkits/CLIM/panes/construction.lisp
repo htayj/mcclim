@@ -230,12 +230,6 @@ returned or error is signaled depending on the argument ERRORP.")
         (medium-background medium) (pane-background pane)
         (medium-text-style medium) (pane-text-style pane)))
 
-(defmethod handle-event ((sheet basic-pane) (event window-map-event))
-  (setf (sheet-enabled-p sheet) t))
-
-(defmethod handle-event ((sheet basic-pane) (event window-unmap-event))
-  (setf (sheet-enabled-p sheet) nil))
-
 (defmethod handle-repaint :around ((sheet basic-pane) region)
   (declare (ignore region))
   (letf (((medium-background sheet) (pane-background sheet))

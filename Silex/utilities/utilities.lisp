@@ -130,12 +130,6 @@ ARRAY-DIMENSION-LIMIT."
 (deftype function-designator ()
   `(or function symbol (cons (eql setf) (cons symbol null))))
 
-;;; The command object is specified to be a list where the first argument is
-;;; the command name (a symbol). However we allow symbols to be put in menus
-;;; and drei inserts sometimes a literal function instead of a symbol.
-(deftype command-designator ()
-  `(or (cons function-designator) function-designator))
-
 (defun 2+ (x)
   (+ x 2))
 
@@ -160,17 +154,6 @@ When A = B, return 0.5."
       0.5
       (/ (- v a) (- b a))))
 
-(defun snap-viewport (view-min view-max object-min object-max)
-  "Returns a new value of view-min so object fits in a viewport"
-  (unless (<= object-max view-max)
-    (let ((delta (- object-max view-max)))
-      (incf view-min delta)
-      (incf view-max delta)))
-  (unless (<= view-min object-min)
-    (let ((delta (- object-min view-min)))
-      (incf view-min delta)))
-  view-min)
-
 (declaim (inline ensure-list ensure-car))
 (defun ensure-list (maybe-list)
   (if (listp maybe-list)
@@ -191,6 +174,23 @@ When A = B, return 0.5."
             (values (setf (gethash ,key ,hash-table)
                           (progn ,@compute))
                     nil))))))
+
+;;; This macro executes BODY repeatedly and updates TIME-VAR to the remaining
+;;; TIMEOUT corresponding to the elapsed time. When we are overdue, then
+;;; TIME-VAR is bound to zero. When TIMEOUT is NIL, then TIME-VAR is NIL.
+;;;
+;;; Most notably handling the expired timeout is client's responsibility.
+;;;
+(defmacro with-timeout-decay-loop ((timeout-var timeout) &body body)
+  (once-only (timeout)
+    (with-gensyms (deadline)
+      `(loop with ,deadline = (and ,timeout
+                                   (+ (get-internal-real-time)
+                                      (* ,timeout internal-time-units-per-second)))
+             for ,timeout-var = (and ,deadline
+                                     (max 0 (/ (- ,deadline (get-internal-real-time))
+                                               internal-time-units-per-second)))
+             do (progn ,@body)))))
 
 
 (defun check-letf-form (form)
@@ -386,18 +386,6 @@ sequence.  The iteration is then \"stepped\" by the specified number."
   `(lambda (&rest more)
      (apply ,fun ,@args more)))
 
-(defun always (x)
-  #'(lambda (&rest more)
-      (declare (ignore more))
-      x))
-
-(define-compiler-macro always (x)
-  (let ((g (gensym)))
-    `(let ((,g ,x))
-       (lambda (&rest more)
-         (declare (ignore more))
-         ,g))))
-
 (defun clamp (val min max)
   (max (min val max) min))
 
@@ -409,6 +397,7 @@ sequence.  The iteration is then \"stepped\" by the specified number."
 (define-modify-macro nconcf (&rest args) nconc)
 (define-modify-macro orf (&rest args) or)
 (define-modify-macro clampf (min max) clamp)
+(define-modify-macro appendf (&rest lists) append)
 
 (define-modify-macro region-union-f (new-region) region-union)
 
@@ -564,7 +553,7 @@ in KEYWORDS preserved (other keywords are removed)."
                         (otherwise ,designator))))
      ,@body))
 
-(defun declare-ignorable-form (variables)
+(defun declare-ignorable (&rest variables)
   #+CMU
   ;; CMUCL barfs if you declare a special variable ignorable, work
   ;; around that.
@@ -574,20 +563,6 @@ in KEYWORDS preserved (other keywords are removed)."
                           variables)))
   #-CMU
   `(declare (ignorable ,@variables)))
-
-;;; spread version:
-
-(defun declare-ignorable-form* (&rest variables)
-  (declare-ignorable-form variables))
-
-(defun gen-invoke-trampoline (fun to-bind to-pass body)
-  "Macro helper function, generates the LABELS / INVOKE-WITH-... ideom."
-  (let ((cont (gensym ".CONT.")))
-    `(labels ((,cont (,@to-bind)
-               ,(declare-ignorable-form to-bind)
-               ,@body))
-      (declare (dynamic-extent (function ,cont)))
-      (,fun ,@to-bind (function ,cont) ,@to-pass))))
 
 ;;; Macro writing
 

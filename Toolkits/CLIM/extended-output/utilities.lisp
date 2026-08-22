@@ -315,3 +315,12 @@ COUNT specifies how many breaks we want to collect."
   (maxf w 1)
   (maxf h 1)
   (draw-rectangle* stream x y (+ x w) (+ y h) :ink +transparent-ink+))
+
+(defun gen-invoke-trampoline (fun to-bind to-pass body)
+  "Macro helper function, generates the LABELS / INVOKE-WITH-... ideom."
+  (let ((cont (gensym ".CONT.")))
+    `(labels ((,cont (,@to-bind)
+                ,(apply #'declare-ignorable to-bind)
+               ,@body))
+      (declare (dynamic-extent (function ,cont)))
+      (,fun ,@to-bind (function ,cont) ,@to-pass))))

@@ -105,6 +105,17 @@
 ;;; Utilities
 ;;;
 
+(defun snap-viewport (view-min view-max object-min object-max)
+  "Returns a new value of view-min so object fits in a viewport"
+  (unless (<= object-max view-max)
+    (let ((delta (- object-max view-max)))
+      (incf view-min delta)
+      (incf view-max delta)))
+  (unless (<= view-min object-min)
+    (let ((delta (- object-min view-min)))
+      (incf view-min delta)))
+  view-min)
+
 ;; Since, I hate to duplicate code for HBOX and VBOX, I define this
 ;; evil macro:
 
@@ -259,6 +270,12 @@
 (defmethod handle-event ((pane top-level-sheet-pane)
                          (event window-manager-deiconify-event))
   (enable-frame (pane-frame pane)))
+
+(defmethod handle-event ((sheet top-level-sheet-pane) (event window-map-event))
+  (setf (sheet-enabled-p sheet) t))
+
+(defmethod handle-event ((sheet top-level-sheet-pane) (event window-unmap-event))
+  (setf (sheet-enabled-p sheet) nil))
 
 ;;; UNMANAGED-TOP-LEVEL-SHEET PANE
 

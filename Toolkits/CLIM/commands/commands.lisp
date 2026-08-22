@@ -13,6 +13,12 @@
 
 (in-package #:clim-internals)
 
+;;; The command object is specified to be a list where the first argument is
+;;; the command name (a symbol). However we allow symbols to be put in menus
+;;; and drei inserts sometimes a literal function instead of a symbol.
+(deftype command-designator ()
+  `(or (cons function-designator) function-designator))
+
 ;;; Container for info about a command
 (defclass command-item ()
   ((command-name

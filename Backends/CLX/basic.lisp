@@ -47,7 +47,6 @@
     (make-graft port)
     (setf (slot-value port 'pointer)
           (make-instance 'clim-clx::clx-basic-pointer :port port))
-    (apply #'make-instance 'clx-frame-manager :port port options)
     (clime:port-all-font-families port)
     (restart-port port)))
 

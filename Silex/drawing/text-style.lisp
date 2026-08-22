@@ -347,7 +347,7 @@
   (check-type medium symbol)
   (with-gensyms (cont)
     `(flet ((,cont (,medium)
-              ,(declare-ignorable-form* medium)
+              ,(declare-ignorable medium)
               ,@body))
        (declare (dynamic-extent #',cont))
        (invoke-with-text-style ,medium #',cont
@@ -374,7 +374,7 @@
     (setq medium '*standard-output*))
   (with-gensyms (cont)
     `(flet ((,cont (,medium)
-              ,(declare-ignorable-form* medium)
+              ,(declare-ignorable medium)
               ,@body))
        (declare (dynamic-extent #',cont))
        (invoke-with-text-style ,medium #',cont
@@ -386,7 +386,7 @@
     (setq medium '*standard-output*))
   (with-gensyms (cont)
     `(flet ((,cont (,medium)
-              ,(declare-ignorable-form* medium)
+              ,(declare-ignorable medium)
               ,@body))
        (declare (dynamic-extent #',cont))
        (invoke-with-text-style ,medium #',cont
@@ -397,7 +397,7 @@
   (when (eq medium t) (setq medium '*standard-output*))
   (with-gensyms (cont)
     `(flet ((,cont (,medium)
-              ,(declare-ignorable-form* medium)
+              ,(declare-ignorable medium)
               ,@body))
        (declare (dynamic-extent #',cont))
        (invoke-with-text-style ,medium #',cont

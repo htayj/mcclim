@@ -2075,6 +2075,7 @@
    ;; CLIM-INTERNALS
    #:find-port-type
    #:make-graft
+   #:make-frame-manager
    ;; window managament
    #:realize-mirror
    #:destroy-mirror

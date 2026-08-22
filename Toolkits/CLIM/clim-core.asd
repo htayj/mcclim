@@ -10,11 +10,15 @@
 (defsystem "clim-core/silex")
 
 (defsystem "clim-core/streams"
-  :depends-on ("spatial-trees")
+  :depends-on ("silex" "spatial-trees" "trivial-garbage" "cluffer")
   :components
-  ((:module "extended-output"
+  ((:module "system"
     :components ((:file "protocol")
-                 (:file "extra-colors")
+                 (:file "encapsulating-streams")
+                 (:file "cluffer-clim")
+                 (:file "internal-buffer" :depends-on ("cluffer-clim"))))
+   (:module "extended-output"
+    :components ((:file "protocol")
                  (:file "utilities"        :depends-on ("protocol"))
                  (:file "views"            :depends-on ("protocol"))
                  (:file "text-cursor"      :depends-on ("protocol"))
@@ -27,10 +31,10 @@
                  ;; Formatting:
                  (:file "text-formatting"  :depends-on ("protocol" "record-stream" "utilities"))
                  (:file "graph-formatting" :depends-on ("protocol" "record-stream"))
-                 (:file "bordered-output"  :depends-on ("utilities" "extra-colors" "protocol" "record-stream"))
+                 (:file "bordered-output"  :depends-on ("utilities" "protocol" "record-stream"))
                  (:file "table-formatting" :depends-on ("utilities" "protocol" "record-stream"))))
    (:module "extended-input"
-    :depends-on ("extended-output")
+    :depends-on ("system" "extended-output")
     :components ((:file "protocol")
                  (:file "gestures")
                  (:file "standard-gestures" :depends-on ("gestures"))

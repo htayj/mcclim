@@ -51,8 +51,7 @@ windowing abstraction Silica."
                "trivial-gray-streams"
                "trivial-features"
                "trivial-garbage"
-               "closer-mop"
-               "cluffer")
+               "closer-mop")
   :components
   ((:module "system"
     :serial t
@@ -69,10 +68,7 @@ windowing abstraction Silica."
     :components
     ((:file "utilities")
      (:file "protocol")
-     (:file "resources")
-     (:file "cluffer-clim")
-     (:file "internal-buffer" :depends-on ("cluffer-clim"))
-     (:file "encapsulating-streams" :depends-on ("protocol"))))))
+     (:file "resources")))))
 
 (defsystem "silex/geometry"
   :depends-on ("silex/system")

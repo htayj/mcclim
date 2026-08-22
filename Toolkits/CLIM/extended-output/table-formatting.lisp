@@ -100,21 +100,21 @@
                                            (passp t))
                 arg
               (let ((keyword (alexandria:make-keyword name)))
-                (alexandria:appendf keywords (list keyword))
-                (alexandria:appendf keyword-arguments (list name))
+                (appendf keywords (list keyword))
+                (appendf keyword-arguments (list name))
                 (when bindp
-                  (alexandria:appendf keyword-arguments/defaults
-                                      (list name)))
+                  (appendf keyword-arguments/defaults
+                           (list name)))
                 (when (or defaultp transformp)
-                  (alexandria:appendf keyword-arguments/defaults
-                                      (list `(,name ,default))))
+                  (appendf keyword-arguments/defaults
+                           (list `(,name ,default))))
                 (when (and passp (or defaultp transformp))
-                  (alexandria:appendf transformed-keyword-arguments
-                                      `(,keyword ,(if transformp
-                                                      transform
-                                                      name))))
+                  (appendf transformed-keyword-arguments
+                           `(,keyword ,(if transformp
+                                           transform
+                                           name))))
                 (when (or defaultp transformp (not passp))
-                  (alexandria:appendf remove-keyword-arguments (list keyword))))))
+                  (appendf remove-keyword-arguments (list keyword))))))
           args)
     `(progn
        (defun ,invoke-name (,stream-var continuation

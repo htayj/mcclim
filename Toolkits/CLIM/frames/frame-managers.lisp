@@ -9,7 +9,21 @@
 ;;; Frame managers.
 ;;;
 
-(in-package #:clim-internals)
+(in-package "CLIM-INTERNALS")
+
+(defmethod frame-managers ((port basic-port))
+  (port-properties port :frame-managers))
+
+(defmethod (setf frame-managers) (new-value (port basic-port))
+  (setf (port-properties port :frame-managers) new-value))
+
+(defgeneric make-frame-manager (port)
+  (:method :around ((port basic-port))
+    (let ((fm (call-next-method)))
+      (appendf (frame-managers port) (list fm))
+      fm))
+  (:method ((port basic-port))
+    (make-instance 'standard-frame-manager :port port)))
 
 ;; FIXME: The spec says the port must "conform to options".  I've added a check
 ;; that the ports match, but we've no protocol for testing the other
@@ -27,7 +41,7 @@
                                  (apply #'find-port options)))))
             (if-let ((managers (frame-managers port)))
               (first managers)
-              (make-instance 'standard-frame-manager :port port))))))
+              (make-frame-manager port))))))
 
 (defmacro with-frame-manager ((frame-manager) &body body)
   `(let ((*frame-manager* ,frame-manager))
@@ -117,12 +131,6 @@
   ((port
     :initarg :port
     :reader port)))
-
-(defmethod initialize-instance :after ((fm standard-frame-manager)
-                                       &rest initargs &key port)
-  (declare (ignore initargs))
-  (when (typep port 'basic-port)
-    (alexandria:appendf (frame-managers port) (list fm))))
 
 (defmethod adopt-frame
     ((fm standard-frame-manager) (frame standard-application-frame))

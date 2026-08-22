@@ -83,16 +83,12 @@
 
 ;;; Basic port
 
-(defclass basic-port (port)
+(defclass basic-port (properties-mixin port)
   ((server-path :initform nil
                 :initarg :server-path
                 :reader port-server-path)
-   (properties :initform nil
-               :initarg :properties)
    (grafts :initform nil
            :accessor port-grafts)
-   (frame-managers :initform nil
-                   :accessor frame-managers)
    (event-process
     :initform nil
     :initarg  :event-process
@@ -176,12 +172,10 @@
     (setf (sheet-direct-mirror sheet) nil)))
 
 (defmethod port-properties ((port basic-port) indicator)
-  (with-slots (properties) port
-    (getf properties indicator)))
+  (get-property port indicator))
 
 (defmethod (setf port-properties) (value (port basic-port) indicator)
-  (with-slots (properties) port
-    (setf (getf properties indicator) value)))
+  (set-property port indicator value))
 
 ;;; This function determines the sheet to which the pointer event
 ;;; should be delivered. The right thing is not obvious:
@@ -406,7 +400,7 @@
   ;; - Pressing the button sends the focus event
   ;; - Pointer motion may result in synthesized boundary events
   ;; - Events are delivered to the innermost child of the sheet
-  (flet ((update-cursor (cursor-sheet)
+  (flet ((update-pointer-cursor (cursor-sheet)
            (when cursor-sheet
              (let* ((event-sheet (event-sheet event))
                     (old-pointer-cursor
@@ -419,7 +413,7 @@
       (unless (sheetp grabbed-sheet)
         (setf grabbed-sheet (synthesize-boundary-events port event)))
       (when (sheetp grabbed-sheet)
-        (update-cursor grabbed-sheet)
+        (update-pointer-cursor grabbed-sheet)
         (unless (typep event 'pointer-boundary-event)
           (dispatch-event-copy grabbed-sheet event)))
       (return-from distribute-event))
@@ -427,7 +421,7 @@
     (let ((pressed-sheet (port-pressed-sheet port))
           (pointer-sheet (synthesize-boundary-events port event)))
       ;; Set the pointer cursor.
-      (update-cursor (or pressed-sheet pointer-sheet))
+      (update-pointer-cursor (or pressed-sheet pointer-sheet))
       ;; Handle some events specially.
       (typecase event
         ;; Pressing the pointer button over a sheet makes a sheet pressed and
@@ -603,7 +597,7 @@
       (set-sheet-pointer-cursor port msheet new-cursor))))
 
 (defmethod destroy-mirror :after ((port basic-port) sheet)
-  (remhash sheet (slot-value port 'cursors)))
+  (remhash sheet (port-cursors port)))
 
 (defun stored-object (port selection)
   (check-type port basic-port)

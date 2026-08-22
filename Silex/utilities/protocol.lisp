@@ -78,14 +78,6 @@
          (every #'equals a b))))
 
 
-;;; Input buffer extensions
-
-(defgeneric mark-attached-p (mark))
-(defgeneric mark-visibility (mark))
-(defgeneric attach-mark (mark target))
-(defgeneric detach-mark (mark))
-
-
 ;;; KLUDGE both PORT and SHEET are referenced through the codebase so we need to
 ;;; define protocol classes early.
 
