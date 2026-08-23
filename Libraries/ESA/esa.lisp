@@ -966,11 +966,12 @@ used.")
 (defun ensure-subtable (table gesture)
   ;; Not having a sheet here is not conforming.
   (let* ((modifier-state (apply #'make-modifier-state (cdr gesture)))
+         (key (car gesture))
          (event (make-instance 'key-press-event
                                :sheet nil
                                :x 0 :y 0
-                               :key-name nil
-                               :key-character (car gesture)
+                               :key-name (and (symbolp key) key)
+                               :key-character (and (characterp key) key)
                                :modifier-state modifier-state))
          (item (find-keystroke-item event table :errorp nil)))
     (when (or (null item) (not (eq (command-menu-item-type item) :menu)))
