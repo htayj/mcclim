@@ -268,25 +268,12 @@ current message was set."))
                                         delimiter-gestures)
                                     :override delimitersp)
             (let ((accept-results nil))
-              (climi::handle-empty-input
-                  (stream)
-                  (setq accept-results
-                        (multiple-value-list
-                         (if defaultp
-                             (funcall-presentation-generic-function
-                              accept type stream view
-                              :default default :default-type default-type)
-                             (funcall-presentation-generic-function
-                              accept type stream view))))
-                ;; User entered activation or delimiter gesture
-                ;; without any input.
-                (if defaultp
-                    (presentation-replace-input
-                     stream default default-type view :rescan nil)
-                    (simple-parse-error
-                     "Empty input for type ~S with no supplied default"
-                     type))
-                (setq accept-results (list default default-type)))
+              (if defaultp
+                  (funcall-presentation-generic-function
+                   accept type stream view
+                   :default default :default-type default-type)
+                  (funcall-presentation-generic-function
+                   accept type stream view))
               ;; Eat trailing activation gesture
               ;; XXX what about pointer gestures?
               ;; XXX and delimiter gestures?
@@ -880,9 +867,13 @@ used.")
                             (redisplay-frame-pane ,frame (frame-standard-input ,frame))
                             (setf (frame-command-table ,frame) command-table)
                             (process-gestures-or-command ,frame))
+                        ;; This spews nonsense like C-CONTROL-LEFT is not bound
+                        ;; for pressing and releasing the modifier.
                         (unbound-gesture-sequence (c)
-                          (display-message "~A is not bound" (gesture-name (gestures c)))
-                          (redisplay-frame-panes ,frame))
+                          ;; (display-message "~A is not bound"
+                          ;;                  (gesture-name (gestures c)))
+                          ;; (redisplay-frame-panes ,frame)
+                          )
                         (abort-gesture (c)
                           (if (overriding-handler ,frame)
                               (let ((*command-processor* (overriding-handler ,frame)))
