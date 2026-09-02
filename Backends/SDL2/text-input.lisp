@@ -108,7 +108,7 @@
                              (,sdl2-ffi:+sdlk-tab+       . #\tab)
                              (,sdl2-ffi:+sdlk-return+    . #\return)
                              (,sdl2-ffi:+sdlk-space+     . #\space)
-                             (,sdl2-ffi:+sdlk-delete+    . #\delete)
+                             (,sdl2-ffi:+sdlk-delete+    . #\rubout)
                              (,sdl2-ffi:+sdlk-escape+    . #\escape))
       for key-code = (char-code char)
       for key-name = (alx:make-keyword (string-upcase (char-name char)))
