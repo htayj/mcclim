@@ -17,9 +17,7 @@
 
 ;;; CLX-PORT class
 
-(defclass clx-port (clim-xcommon:keysym-port-mixin
-                    clx-selection-mixin
-                    clx-basic-port)
+(defclass clx-port (clim-xcommon:keysym-port-mixin clx-basic-port)
   ((color-table
     :initform (make-hash-table :test #'eq))
    ;; The design cache maintains pixmaps that are shared between drawables on

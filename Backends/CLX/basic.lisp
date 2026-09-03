@@ -23,7 +23,10 @@
            :accessor clx-port-window)
    (font-families :initform nil :accessor font-families)
    (cursor-table :initform (make-hash-table :test #'eq)
-                 :accessor clx-port-cursor-table)))
+                 :accessor clx-port-cursor-table)
+   ;; This slot is updated by the event handler after each event.
+   (timestamp :initform nil
+              :accessor clx-port-timestamp)))
 
 (defmethod initialize-instance :after ((port clx-basic-port) &rest args)
   (declare (ignore args))

@@ -94,21 +94,25 @@
 (defvar *wait-function*)
 
 (defun event-handler (&key display window kind event-key code state mode time
-                        type width height x y root-x root-y
-                        data override-redirect-p send-event-p
-                        target property requestor selection
-                        request first-keycode count
-                        &allow-other-keys)
+                           type width height x y root-x root-y
+                           data override-redirect-p send-event-p
+                           target property requestor selection
+                           request first-keycode count
+                      &allow-other-keys)
   (declare (ignore first-keycode count root-x root-y))
   (when (eql event-key :mapping-notify)
     (xlib:mapping-notify display request 0 0)
     (return-from event-handler (maybe-funcall *wait-function*)))
-  (when-let ((sheet (and window (getf (xlib:drawable-plist window) 'sheet))))
+  (let ((port *clx-port*)
+        (sheet (and window (getf (xlib:drawable-plist window) 'sheet))))
+    (when time
+      (setf (clx-port-timestamp port) time))
+    (unless sheet
+      (return-from event-handler))
     (case event-key
       ((:key-press :key-release)
        (multiple-value-bind (keyname modifier-state keysym-name)
-           (clim-xcommon:x-event-to-key-name-and-modifiers *clx-port*
-                                                           event-key code state)
+           (clim-xcommon:x-event-to-key-name-and-modifiers port event-key code state)
          (make-instance (if (eq event-key :key-press)
                             'key-press-event
                             'key-release-event)
@@ -119,7 +123,7 @@
                         :sheet sheet
                         :modifier-state modifier-state :timestamp time)))
       ((:button-press :button-release)
-       (let ((modifier-state (clim-xcommon:x-event-state-modifiers *clx-port* state))
+       (let ((modifier-state (clim-xcommon:x-event-state-modifiers port state))
              (button (decode-x-button-code code)))
          (if (member button '(#.+pointer-wheel-up+
                               #.+pointer-wheel-down+
@@ -129,7 +133,7 @@
              ;; release event. We ignore the latter. -- jd 2019-09-01
              (when (eq event-key :button-press)
                (make-instance 'pointer-scroll-event
-                              :pointer (port-pointer *clx-port*)
+                              :pointer (port-pointer port)
                               :button button :x x :y y
                               :sheet sheet
                               :modifier-state modifier-state
@@ -145,7 +149,7 @@
              (make-instance (if (eq event-key :button-press)
                                 'pointer-button-press-event
                                 'pointer-button-release-event)
-                            :pointer (port-pointer *clx-port*)
+                            :pointer (port-pointer port)
                             :button button :x x :y y
                             :sheet sheet :modifier-state modifier-state
                             :timestamp time))))
@@ -175,11 +179,11 @@
                                            (:grab 'pointer-grab-enter-event)
                                            (:ungrab 'pointer-ungrab-enter-event)
                                            (t 'pointer-enter-event))))
-                        :pointer (port-pointer *clx-port*)
+                        :pointer (port-pointer port)
                         :x x :y y
                         :sheet sheet
                         :modifier-state (clim-xcommon:x-event-state-modifiers
-                                         *clx-port* state)
+                                         port state)
                         :timestamp time)))
       (:configure-notify
        (cond ((and (eq (sheet-parent sheet) (graft sheet))
@@ -197,7 +201,7 @@
                   (xlib:translate-coordinates window
                                               0
                                               0
-                                              (clx-port-window *clx-port*))
+                                              (clx-port-window port))
                 (make-instance 'window-configuration-event
                                :sheet sheet
                                :region (make-bounding-rectangle
@@ -220,10 +224,10 @@
       (:destroy-notify
        (make-instance 'window-destroy-event :sheet sheet))
       (:motion-notify
-       (let ((modifier-state (clim-xcommon:x-event-state-modifiers *clx-port*
-                                                                   state)))
+       (let ((modifier-state (clim-xcommon:x-event-state-modifiers
+                              port state)))
          (make-instance 'pointer-motion-event
-                        :pointer (port-pointer *clx-port*)
+                        :pointer (port-pointer port)
                         :x x :y y
                         :sheet sheet
                         :modifier-state modifier-state
@@ -242,23 +246,22 @@
                       :timestamp time
                       :sheet sheet
                       :region (make-rectangle* x y (+ x width) (+ y height))))
-      ;; port processes selection events synchronously and there is
-      ;; no event passed to the rest of the system.
       (:selection-notify
-       (process-selection-notify *clx-port* window target property selection time)
+       (process-selection-notify port window target property selection time)
        (maybe-funcall *wait-function*))
       (:selection-clear
-       (process-selection-clear *clx-port* selection)
+       (process-selection-clear port window target property selection time)
        (maybe-funcall *wait-function*))
       (:selection-request
-       (process-selection-request *clx-port* window sheet target property requestor selection time)
+       (process-selection-request port window sheet target property requestor selection time)
        (maybe-funcall *wait-function*))
       (:client-message
        (or (port-client-message sheet time type data)
            (maybe-funcall *wait-function*)))
       (t
-       (unless (xlib:event-listen (clx-port-display *clx-port*))
-         (xlib:display-force-output (clx-port-display *clx-port*)))
+       (let ((display (clx-port-display port)))
+         (unless (xlib:event-listen display)
+           (xlib:display-force-output display)))
        (maybe-funcall *wait-function*)))))
 
 
@@ -309,16 +312,17 @@
                                      :handler #'event-handler
                                      :discard-p t
                                      :force-output-p t)))
-      (case event
-        ((nil)
+      (cond
+        ((null event)
          (if (maybe-funcall wait-function)
              (values nil :wait-function)
              (values nil :timeout)))
-        ((t)
+        ((eql event t)
          (values nil :wait-function))
-        (otherwise
-         (prog1 t
-           (distribute-event port event)))))))
+        ((eventp event)
+         (prog1 t (distribute-event port event)))
+        (t
+         (warn "??? ~s" event))))))
 
 ;;; pointer button bits in the state mask
 

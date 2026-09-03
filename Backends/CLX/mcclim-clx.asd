@@ -13,7 +13,7 @@
   ((:module "basic" :pathname "" :components
             ((:file "package")
              (:file "utilities")
-             (:file "clipboard")
+             (:file "clipboard" :depends-on ("port" "window"))
              (:file "basic" :depends-on ("package"))
              (:file "port" :depends-on ("package" "graft" "basic" "mirror"))
              (:file "frame-manager" :depends-on ("port"))

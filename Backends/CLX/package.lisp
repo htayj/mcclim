@@ -14,6 +14,7 @@
 
 (defpackage #:clim-clx
   (:use #:clim #:clim-lisp #:clim-backend #:clime #:mcclim-truetype)
+  (:local-nicknames (#:sel #:clim-extensions))
   (:import-from #:climi
                 ;;
                 #:ensure-gethash
