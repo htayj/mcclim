@@ -1,171 +1,120 @@
-(in-package #:climi)
+(in-package "CLIMI")
 
-;;; How selection boxes work
-;;;
-;;; User may use any number of selection boxes designated by a symbol. Some boxes
-;;; may be treated specially – for instance on x11 :clipboard and :primary are
-;;; integrated with the display server boxes. Backends are allowed to
-;;; EQL-specialize other boxes too. If a box is not specialized then it is
-;;; available only for frames which are in the same lisp image.
-;;;
-;;; Some boxes have default treatment:
-;;;
-;;;   :LOCAL-SELECTION
-;;;
-;;;     Active selection on clim-stream made with a gesture.
-;;;
-;;;   :PRIMARY
-;;;
-;;;     Current selection on a display server.  Gesture on clim-stream will change
-;;;     the selection, but another window may overwrite it. Content of this box is
-;;;     pasted when appropriate gesture is made.
-;;;
-;;;   :CLIPBOARD
-;;;
-;;;     Clipboard holds a result of the last kill operation which may be used in a
-;;;     yank operation.
-;;;
-;;; End users:
-;;;
-;;;   Some predefined gestures are defined to make the end user life
-;;;   easier. For text-selection:
-;;;
-;;;     Shift-Mouse-L: select text by dragging cursor (sets the box :primary)
-;;;     Shift-Mouse-R: move nearest point of existing selection
-;;;     Shift-Mouse-M: paste content of the box :primary
-;;;
-;;;   On text-editing fields kill command puts content in the box :clipboard and
-;;;   yank command takes the content from said box and puts it in the buffer.
-;;;
-;;; Instances of class SELECTION-OBJECT are used for both requesting and
-;;; publishing the selection. Methods specialized on port are specialized on this
-;;; class of object and it is a responsibility of methods specialized on sheets to
-;;; allocate these objects for functions PUBLISH-SELECTION, RELEASE-SELECTION and
-;;; REQUEST-SELECTION.
-;;;
-;;; SELECTION-OBJECT-CONTENT - content to publish/clear or a selection for rquest
-;;; SELECTION-OBJECT-TYPES - presentation types associated with the content
-;;; SELECTION-OBJECT-OWNER - sheet associated with the content
-;;;
-;;; Backend developers:
-;;;
-;;;   Backend developers should write methods for CLIMB:CLEAR-SELECTION,
-;;;   CLIMB:PUBLISH-SELECTION and CLIMB:REQUEST-SELECTION for each box which
-;;;   should have a special behavior associated with it.
-;;;
-;;;   CLIMB:SELECTION-OBJECT is a class with the following accessors:
-;;;
-;;;     CLIMB:SELECTION-OBJECT-CONTENT - content to publish/clear or a selection for request
-;;;     CLIMB:SELECTION-OBJECT-TYPES - presentation types associated with the content
-;;;     CLIMB:SELECTION-OBJECT-OWNER - sheet associated with the content
-;;;
-;;;   CLIMB:PUBLISH-SELECTION publisher selection object type
-;;;
-;;;     PUBLISHER should be specialized on developed port, SELECTION should have
-;;;     EQL-specialization on a symbol denoting the box and OBJECT should be
-;;;     specialized on CLIMB:SELECTION-OBJECT. Argument TYPE should be ignored.
-;;;
-;;;   CLIMB:RELEASE-SELECTION publisher selection object
-;;;
-;;;     PUBLISHER should be specialized on developed port and SELECTION should
-;;;     have EQL-specialization on a symbol denoting the box. Result of this
-;;;     operation is making the selection unavailable for new requests.
-;;;
-;;;   CLIMB:REQUEST-SELECTION requester selection requested
-;;;
-;;;     REQUESTER should be specialized on developed port. SELECTION should have
-;;;     EQL-specialization on a symbol denoting the box. REQUESTED is an instance
-;;;     of CLIMB:SELECTION-OBJECT. Type associated with this object is treated as
-;;;     input-context (acceptable type). When it is possible to synchronously
-;;;     return the selection of requested type function returns selection content
-;;;     and its type. Otherwise NIL is returned.
-;;;
-;;; Selection translations
-;;;
-;;;   Selection object table is a command table where function
-;;;   REQUEST-SLECTION should look for translations in case of the
-;;;   presentation type mismatch. Selection translators are defined
-;;;   with DEFINE-SELECTION-TRANSLATOR. Algorithm works as follows:
-;;;
-;;;   1. Return object if its type is subtype of a requested one.
-;;;   2. Look for a matching translator in the publisher table.
-;;;   3. Look for a matching translator in the requester table.
+;;; This file brings together presentation translators and selections.
+;;; Translators applicable to selections are called selection translators.
+;;; 
+;;; The specification enlists predefined formats that should be supported by all
+;;; backends: STRING. We treat STRING as an intermediate format.
 
-(defclass selection-object ()
-  ((content :initarg :content :accessor selection-object-content)
-   (type    :initarg :type    :accessor selection-object-type)
-   (owner   :initarg :owner   :reader   selection-object-owner)))
+;;; * -> TARGET-TYPE  -> (find-selection-translators table nil target-type)
+;;; SOURCE-TYPE -> *  -> (find-selection-translators table source-type t)
+(defun find-selection-translators (table source-type target-type)
+  (let* ((all (find-presentation-translators source-type target-type table))
+         (sel (remove-if-not (lambda (tr) (typep tr 'selection-translator)) all)))
+    (remove-duplicates sel :test #'equals :from-end t)))
 
-(defun get-object-table (object)
-  (check-type object selection-object)
-  (let ((sheet (selection-object-owner object)))
-    (etypecase sheet
-      (pane (frame-command-table (pane-frame sheet)))
-      (sheet (find-command-table 'global-command-table)))))
 
-(defgeneric publish-selection (publisher selection object type)
-  (:documentation "Publish the object in the selection box.")
-  (:method ((sheet basic-sheet) selection object type)
-    (check-type selection symbol)
-    (when-let ((port (port sheet)))
-      (publish-selection port selection
-                         (make-instance 'selection-object
-                                        :content object
-                                        :type type
-                                        :owner sheet)
-                         nil)))
-  (:method ((port basic-port) selection (object selection-object) type)
-    (declare (ignore type))
-    (setf (stored-object port selection) object)))
+;;; selection translator exists: STRING -> FLOAT
+;;; selection translator exists: STRING <- INTEGER
 
-(defgeneric release-selection (publisher selection object)
-  (:documentation "Release the selection box.")
-  (:method ((sheet basic-sheet) selection object)
-    (declare (ignore object))
-    (check-type selection symbol)
-    (when-let* ((port (port sheet))
-                (object (stored-object port selection)))
-      (release-selection port selection object)))
-  (:method ((port basic-port) selection object)
-    (declare (ignore object))
-    (remove-stored-object port selection)))
+;;;
+;;; (publish 'integer)
+;;;   (see-translated-lisp-formats) 'string
+;;;   (see-advertised-wire-formats) "text/plain", "text/utf-8"
+;;;
 
-(defun ensure-selection-object (requester selection requested)
-  (if (typep requested 'selection-object)
-      requested
-      (make-instance 'selection-object
-                     :content selection
-                     :type requested
-                     :owner requester)))
+(defmethod port-list-selection-wire-formats ((port basic-port)
+                                             (box symbol)
+                                             (sheet output-recording-stream)
+                                             lisp-format)
+  (when (port-selection-format-equal-p port box sheet lisp-format 'string)
+    (return-from port-list-selection-wire-formats
+      (call-next-method)))
+  (let* ((frame (pane-frame sheet))
+         (table (frame-command-table frame)))
+    (remove-duplicates
+     (append (list lisp-format)
+             (mapcar #'to-type (find-selection-translators table lisp-format t))
+             (call-next-method))
+     :test (curry #'port-selection-format-equal-p port box sheet)
+     :from-end t)))
 
-(defgeneric request-selection (requester selection requested)
-  (:documentation "Request an object from the selection box.")
-  (:method ((sheet basic-sheet) selection type)
-    (check-type selection symbol)
-    (let ((object (ensure-selection-object sheet selection type)))
-      (request-selection (port sheet) selection object)))
-  (:method ((port basic-port) selection request)
-    (setf request (ensure-selection-object port selection request))
-    (alexandria:when-let ((object (stored-object port selection)))
-      (let ((selected-type (selection-object-type object))
-            (requested-type (selection-object-type request)))
-        (when (presentation-subtypep selected-type requested-type)
-          (return-from request-selection
-            (values (selection-object-content object) selected-type)))
-        (let ((table-1 (get-object-table object))
-              (table-2 (get-object-table request))
-              (presentation (make-instance 'standard-presentation
-                                           :object (selection-object-content object)
-                                           :type selected-type
-                                           :view +textual-view+)))
-          (flet ((try-translators (translators visited)
-                   (some (lambda (tr)
-                           (and (typep tr 'selection-translator)
-                                (not (member tr visited))
-                                (test-presentation-translator tr presentation requested-type nil nil nil nil)
-                                (call-presentation-translator tr presentation requested-type nil nil nil nil nil)))
-                         translators)))
-            (let ((tr1 (find-presentation-translators selected-type requested-type table-1)))
-              (or (try-translators tr1 nil)
-                  (try-translators (find-presentation-translators selected-type requested-type table-2)
-                                   tr1)))))))))
+(defmethod port-materialize-selection ((port basic-port)
+                                       (box symbol)
+                                       (sheet output-recording-stream)
+                                       lisp-object lisp-format wire-format)
+  (when (port-selection-format-equal-p port box sheet wire-format lisp-format)
+    (return-from port-materialize-selection
+      (values lisp-object lisp-format)))
+  (let* ((frame (pane-frame sheet))
+         (table (frame-command-table frame))
+         (translators (find-selection-translators table lisp-format 'string))
+         (presentation (make-instance 'standard-presentation
+                                      :object lisp-object
+                                      :type lisp-format
+                                      :view +textual-view+)))
+    (domap (translator translators)
+      (when (test-presentation-translator translator presentation 'string
+                                          frame sheet nil nil)
+        (let ((string (call-presentation-translator translator presentation 'string
+                                                    frame nil sheet nil nil)))
+          (return-from port-materialize-selection
+            (port-materialize-selection port box sheet string 'string wire-format)))))
+    (values nil nil)))
+
+;;;
+;;; (request 'float)
+;;;   (see-advertised-wire-formats) -> "text/plain", "text/utf-8", "xxx", "yyy"
+;;;   (see-recognized-wire-formats) -> "text/plain", "text/utf-8"
+;;;   (see-acceptable-lisp-formats) -> string
+;;;   (see-translated-lisp-formats) -> float
+;;; 
+;;; (request 'integer)
+;;;   (see-advertised-wire-formats) -> "text/plain", "text/utf-8", "xxx", "yyy"
+;;;   (see-recognized-wire-formats) -> "text/plain", "text/utf-8"
+;;;   (see-acceptable-lisp-formats) -> string
+;;;   (see-translated-lisp-formats) ()
+;;; 
+
+(defmethod port-list-selection-lisp-formats ((port basic-port)
+                                             (box symbol)
+                                             (sheet output-recording-stream)
+                                             wire-format)
+  (let* ((lisp-formats (call-next-method))
+         (frame (pane-frame sheet))
+         (table (frame-command-table frame)))
+    (remove-duplicates
+     (append (mappend
+              (lambda (lisp-format)
+                (mapcar #'from-type (find-selection-translators table lisp-format t)))
+              lisp-formats)
+             (call-next-method))
+     :test (curry #'port-selection-format-equal-p port box sheet)
+     :from-end t)))
+
+(defmethod port-internalize-selection ((port basic-port)
+                                       (box symbol)
+                                       (sheet output-recording-stream)
+                                       wire-object wire-format lisp-format)
+  (when (port-selection-format-equal-p port box sheet wire-format lisp-format)
+    (return-from port-internalize-selection
+      (values wire-object lisp-format)))
+  (multiple-value-bind (object ptype) (call-next-method)
+    (unless ptype
+      (return-from port-internalize-selection (values object ptype)))
+    (let* ((frame (pane-frame sheet))
+           (table (frame-command-table frame))
+           (translators (find-selection-translators table nil lisp-format))
+           (presentation (make-instance 'standard-presentation
+                                        :object object
+                                        :type ptype
+                                        :view +textual-view+)))
+      (domap (translator translators)
+        (when (test-presentation-translator translator presentation lisp-format
+                                            frame sheet nil nil)
+          (return-from port-internalize-selection
+            (call-presentation-translator translator presentation lisp-format
+                                          frame nil sheet nil nil))))
+      (values nil nil))))
+
+

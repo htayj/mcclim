@@ -1,310 +1,429 @@
-(in-package :clim-clx)
+(in-package "CLIM-CLX")
 
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; CLX implementation of clipboard management
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;;; Utilities
-(defun ensure-presentation (object type)
-  (typecase object
-    (presentation
-     object)
-    (selection-object
-     (make-instance 'standard-presentation
-                    :object (selection-object-content object)
-                    :type type :view nil))
-    (t
-     (make-instance 'standard-presentation
-                    :object object
-                    :type type :view nil))))
-
-(defun call-selection-translator (object selected-type requested-type table)
-  (when (subtypep selected-type requested-type)
-    (return-from call-selection-translator (values object selected-type)))
-  (let ((pres (ensure-presentation object selected-type)))
-    (when-let ((tr (find-selection-translator pres selected-type requested-type table)))
-      (call-presentation-translator tr pres requested-type nil nil nil nil nil))))
-
-(defun find-selection-translator (object selected-type requested-type table
-                                  &aux (pres (ensure-presentation object selected-type)))
-  (some (lambda (tr)
-          (and (typep tr 'climi::selection-translator)
-               (test-presentation-translator tr pres requested-type nil nil nil nil)
-               tr))
-        (find-presentation-translators selected-type requested-type table)))
-
-(defun find-selection-translators (selected-type requested-type table)
-  (remove-if-not (lambda (tr) (typep tr 'climi::selection-translator))
-                 (find-presentation-translators selected-type requested-type table)))
-
-;;; Port mixin
-
-(defclass clx-selection-mixin ()
-  (;; For requests which await objects from other applications:
-   (outstanding-request :initform nil :accessor clipboard-outstanding-request)))
-
-(macrolet ((frob (selection)
-             `(defmethod climb:publish-selection ((port clx-selection-mixin)
-                                                  (selection (eql ,selection))
-                                                  (object climb:selection-object)
-                                                  object-type)
-                (declare (ignore port object-type))
-                (when-let ((mirror (sheet-mirror (climb:selection-object-owner object))))
-                  (let* ((window (window mirror))
-                         (display (xlib:window-display window)))
-                    ;; We're not actually supposed to call set-selection-owner without
-                    ;; a timestamp due to the following statemnt in ICCCM:
-                    ;;
-                    ;;     Clients attempting to acquire a selection must set the time
-                    ;;     value of the SetSelectionOwner request to the timestamp of
-                    ;;     the event triggering the acquisition attempt, not to
-                    ;;     CurrentTime. A zero-length append to a property is a way to
-                    ;;     obtain a timestamp for this purpose; the timestamp is in
-                    ;;     the corresponding PropertyNotify event.
-                    ;;
-                    ;; The reasons for his seems to be to ensure that the ownership is
-                    ;; actually transferred correctly. This shouldn't be a major issue
-                    ;; in practice, and it significantly simplifies the implementation.
-                    (xlib:set-selection-owner display selection window nil)
-                    (if (eq (xlib:selection-owner display selection) window)
-                        (call-next-method)
-                        (warn "Couldn't set X11 selection ~s owner to ~s."
-                              selection window)))))))
-  (frob :primary)
-  (frob :clipboard))
-
-(macrolet ((frob (selection)
-             `(defmethod climb:release-selection ((port clx-selection-mixin)
-                                                  (selection (eql ,selection))
-                                                  (object climb:selection-object))
-                (when-let*
-                    ((sheet (climb:selection-object-owner object))
-                     (mirror (sheet-direct-mirror sheet))
-                     (window (window mirror))
-                     (display (xlib:window-display window)))
-                  (when (eq window (xlib:selection-owner display selection))
-                    (xlib:set-selection-owner display selection nil nil)))
-                (call-next-method))))
-  (frob :primary)
-  (frob :clipboard))
-
-;;;  Paste support
 ;;;
-;;;  When a client requests the content of the clipboard or selection, a REQUESTED-OBJECT
-;;;  parameter is used to indicate what kind of of object the caller expects to
-;;;  receive. Selection objects are explained in ports.lisp.
-;;;
-;;;  First we shortcut result if the selection owner is a sheet in the same image. Then we
-;;;  try to negotiate the type – ask for :TARGETS. If response is empty we default to
-;;;  :STRING. Then we verify whether we can translate proposed types to the requested one
-;;;  and if it is possible we request that type with convert-selection. Otherwise NIL is
-;;;  returned.
+;;; The clipboard managament on X11 is as follows:
+;;; 
+;;; Publication:
+;;;   xlib:set-selection-owner - notify x11 that we own the selection
+;;;   <- :SELECTION-REQUEST - someone asks us for the selection
+;;;   <- :SELECTION-CLEAR   - someone overwrites our selection
+;;; 
+;;; Requests:
+;;;   xlib:convert-selection :targets   - ask peer about available types
+;;;   xlib:convert-selection final-type - ask peer to transmit data
+;;;   <- :SELECTION-NOTIFY - peer answers
+;;;   xlib:get-property - get whatever peer sent us
+;;; 
+;;; Protocol description: https://tronche.com/gui/x/icccm/sec-2.html
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defun clx-request-selection (port selection requested-object)
-  (setf (clipboard-outstanding-request port) requested-object)
-  (let* ((sheet (selection-object-owner requested-object))
-         (mirror (sheet-mirror (selection-object-owner requested-object)))
+(defmacro define-selection-method (name (port box (action action-type))
+                                   &body body)
+  (let ((%name (climi::symbol-concat '%clx- name)))
+    `(progn
+       (defun ,%name (,port ,box ,action)
+         (block ,name ,@body))
+       ,@(loop for box-name in '(:primary :secondary :clipboard)
+               collect `(defmethod ,name ((,port clx-basic-port)
+                                          (,box (eql ,box-name))
+                                          (,action ,action-type))
+                          (,%name ,port ,box ,action))))))
+
+(defclass selection-token ()
+  ((timestamp :initarg :timestamp :accessor %selection-token-timestamp)
+   (remaining :initarg :remaining :accessor %selection-token-remaining)
+   (property  :initarg :property  :accessor %selection-token-property))
+  (:default-initargs :timestamp nil :remaining nil :property nil))
+
+(defun make-selection-token (timestamp)
+  (make-instance 'selection-token
+                 :timestamp timestamp
+                 :property (string (gensym "CLX"))))
+
+(defmacro selection-token-timestamp (action)
+  `(%selection-token-timestamp (sel:selection-token ,action)))
+
+(defmacro selection-token-remaining (action)
+  `(%selection-token-remaining (sel:selection-token ,action)))
+
+(defun selection-token-property (action)
+  (%selection-token-property (sel:selection-token action)))
+
+
+;;; Formats
+
+;;; While we process wire formats as keywords (clx quirk), other clients seem to
+;;; be inconsistent about the character case, so internally we compare strings
+;;; with EQUALP. See PORT-MATERIALIZE-SELECTION.
+
+(defvar *utf8-string-formats* '(:|UTF8_STRING| :|text/plain;charset=utf-8|))
+(defvar *base-string-formats* '(:|STRING| :|text/plain|))
+
+(defmethod sel:port-selection-format-equal-p ((port clx-basic-port)
+                                              (box symbol)
+                                              sheet format-1 format-2)
+  (climi::equals (string format-1) (string format-2)))
+
+(defmethod sel:port-list-selection-wire-formats ((port clx-basic-port) (box symbol)
+                                                 sheet lisp-format)
+  (declare (ignore sheet))
+  (unless (member box '(:primary :secondary :clipboard))
+    (return-from sel:port-list-selection-wire-formats
+      (call-next-method)))
+  (case lisp-format
+    ;; Encodings :UTF-8 and :ISO-8859-1.
+    (string (append *utf8-string-formats* *base-string-formats*))
+    (otherwise nil)))
+
+(defmethod sel:port-list-selection-lisp-formats ((port clx-basic-port) (box symbol)
+                                                 sheet wire-format)
+  (declare (ignore sheet))
+  (unless (member box '(:primary :secondary :clipboard))
+    (return-from sel:port-list-selection-lisp-formats
+      (call-next-method)))
+  (if (or (member wire-format *utf8-string-formats*)
+          (member wire-format *base-string-formats*))
+      (list 'string)
+      '()))
+
+(defmethod sel:port-materialize-selection ((port clx-basic-port) (box symbol)
+                                           sheet lisp-object lisp-format wire-format)
+  (unless (member box '(:primary :secondary :clipboard))
+    (return-from sel:port-materialize-selection
+      (call-next-method)))
+  (unless (eql lisp-format 'string)
+    (return-from sel:port-materialize-selection
+      (values nil nil)))
+  ;; Extra-sophisticated coercion technique(!).
+  (unless (stringp lisp-object)
+    (setf lisp-object (princ-to-string lisp-object)))
+  (flet ((cmp (format-1 format-2)
+           (sel:port-selection-format-equal-p port box sheet format-1 format-2)))
+    (cond
+      ((member wire-format *utf8-string-formats* :test #'cmp)
+       (if-let ((value (babel:string-to-octets lisp-object :errorp nil :encoding :utf-8)))
+         (values value wire-format)
+         (values nil nil)))
+      ((member wire-format *base-string-formats* :test #'cmp)
+       (if-let ((value (babel:string-to-octets lisp-object :errorp nil :encoding :iso-8859-1)))
+         (values value wire-format)
+         (values nil nil)))
+      (t
+       (values nil nil)))))
+
+(defmethod sel:port-internalize-selection ((port clx-basic-port) (box symbol)
+                                           sheet wire-object wire-format lisp-format)
+  (unless (member box '(:primary :secondary :clipboard))
+    (return-from sel:port-internalize-selection
+      (call-next-method)))
+  ;; Extra-sophisticated coercion technique(!).
+  (unless (eql lisp-format 'string)
+    (return-from sel:port-internalize-selection
+      (values nil nil)))
+  (setf wire-object (coerce wire-object '(vector (unsigned-byte 8))))
+  (flet ((cmp (format-1 format-2)
+           (sel:port-selection-format-equal-p port box sheet format-1 format-2)))
+    (cond
+      ((member wire-format *utf8-string-formats* :test #'cmp)
+       (if-let ((value (babel:octets-to-string wire-object :errorp nil :encoding :utf-8)))
+         (values value lisp-format)
+         (values nil nil)))
+      ((member wire-format *base-string-formats* :test #'cmp)
+       (if-let ((value (babel:octets-to-string wire-object :errorp nil :encoding :iso-8859-1)))
+         (values value lisp-format)
+         (values nil nil)))
+      (t
+       (values nil nil)))))
+
+
+;;; Publishing and serving requests.
+
+(define-selection-method sel:port-publish-selection
+    (port box (action sel:selection-publish))
+  (let* ((sheet (sel:selection-sheet action))
+         (mirror (sheet-mirror sheet))
          (window (window mirror))
-         (to-type (selection-object-type requested-object))
-         (table (climi::get-object-table requested-object)))
-    (labels ((wait-for-request ()
-               (flet ((wait-fn ()
-                        (or (not (clipboard-outstanding-request port))
-                            (not (eq selection (selection-object-content requested-object))))))
-                 (declare (dynamic-extent #'wait-fn))
-                 ;; event-listen-or-wait will return on any event
-                 ;; becoming available in the queue, that's why we
-                 ;; loop until our condition is met (or timeout).
-                 (loop
-                    with timeout-time = (1+ (climi::now))
-                    for decay = (- timeout-time (climi::now))
-                    do
-                      (cond ((wait-fn)   (return t))
-                            ((< decay 0) (return nil))
-                            (t (event-listen-or-wait sheet
-                                                     :wait-function #'wait-fn
-                                                     :timeout decay))))))
-             (negotiate-selection-type ()
-               (xlib:convert-selection selection :targets window :mcclim nil)
-               ;; Either window is closed or peer does not understand
-               ;; targets. We will try to request string in that case.
-               (unless (and (wait-for-request)
-                            (clipboard-outstanding-request port))
-                 (setf (clipboard-outstanding-request port) requested-object
-                       (selection-object-content requested-object) '(:utf8_string)))
-               ;; We look for the first proposed type which is suitable for the
-               ;; selection translation. If not found it is NIL.
-               ;;
-               ;; XXX: we should collect all applicable translators and their
-               ;; types and sort them by priority as they are sorted in
-               ;; find-presentation-translators. -- jd 2019-06-14
-               (setf (selection-object-type requested-object) nil)
-               (some (lambda (from-type)
-                       (when (or (and (not (eql to-type t))
-                                      (subtypep from-type to-type))
-                                 (find-selection-translators from-type to-type table))
-                         (setf (selection-object-type requested-object) from-type)))
-                     (selection-object-content requested-object))))
-      (declare (dynamic-extent #'wait-for-request))
-      (negotiate-selection-type)
-      ;; rewind the content to selection
-      (when-let ((from-type (selection-object-type requested-object)))
-        (setf (selection-object-content requested-object) selection)
-        (xlib:convert-selection selection from-type window :mcclim nil)
-        (when-let ((result (and (wait-for-request)
-                                (clipboard-outstanding-request port))))
-          (call-selection-translator (selection-object-content result)
-                                     (selection-object-type result)
-                                     to-type
-                                     table))))))
+         (display (xlib:window-display window))
+         (timestamp (clx-port-timestamp port))
+         (clear-event nil)
+         (abort-event nil))
+    (sel:with-box-locked (port box)
+      (when-let ((old-action (sel:stored-object port box)))
+        (let ((old-sheet (sel:selection-sheet old-action)))
+          (setf clear-event (make-instance 'sel:selection-clear-event
+                                           :sheet old-sheet
+                                           :action old-action)
+                (sel:selection-event old-action) clear-event
+                (sel:selection-state old-action) :terminated)))
+      (setf (sel:stored-object port box) action)
+      (setf (sel:selection-box action) box)
+      (setf (sel:selection-state action) :published)
+      (setf (sel:selection-token action) (make-selection-token timestamp))
+      (xlib:set-selection-owner display box window timestamp)
+      (unless (eq (xlib:selection-owner display box) window)
+        (setf abort-event (make-instance 'sel:selection-abort-event
+                                         :sheet sheet
+                                         :action action
+                                         :failure :denied)
+              (sel:stored-object port box) nil
+              (sel:selection-event action) abort-event
+              (sel:selection-state action) :terminated)))
+    (when clear-event
+      (distribute-event port clear-event))
+    (when abort-event
+      (distribute-event port abort-event))))
 
-(macrolet ((frob (selection)
-             `(defmethod request-selection ((port clx-selection-mixin)
-                                            (selection (eql ,selection))
-                                            (requested-object selection-object))
-                ;; Shortcut the request if the selection is owned by a window in the
-                ;; same image. This improves translations and overall responsiveness.
-                (when-let*
-                    ((object (climi::stored-object port selection))
-                     (sheet (climb:selection-object-owner object))
-                     (mirror (sheet-direct-mirror sheet))
-                     (window (window mirror))
-                     (display (xlib:window-display window)))
-                  (if (eq window (xlib:selection-owner display selection))
-                      (return-from request-selection (call-next-method))
-                      (climb:release-selection port selection nil)))
-                (clx-request-selection port selection requested-object))))
-  (frob :primary)
-  (frob :clipboard))
+(defun process-selection-request (port window sheet target property
+                                  requestor box time)
+  (declare (ignorable sheet))
+  (let ((item (sel:stored-object port box)))
+    ;; Compatibility with obsolete peers. -- jd 2019-06-04
+    (when (member property '(nil :none))
+      (setf property target))
+    (when (null item)
+      (xlib:send-event requestor :selection-notify nil
+                                 :event-window requestor
+                                 :selection box
+                                 :target target
+                                 :property :none
+                                 :time time)
+      (return-from process-selection-request))
+    (flet ((clx-advertise-targets ()
+             (let* ((sheet (sel:selection-sheet item))
+                    (display (xlib:window-display window))
+                    (formats (sel:selection-formats item))
+                    (targets (sel:compute-published-wire-formats port box sheet formats))
+                    (results (mapcar (climi::curry #'xlib:intern-atom display)
+                                     (list* :targets targets))))
+               (xlib:change-property requestor property results :atom 32)
+               (xlib:send-event requestor :selection-notify nil
+                                          :event-window requestor
+                                          :selection box
+                                          :target target
+                                          :property property
+                                          :time time)))
+           (clx-advertise-timestamp ()
+             (let ((timestamp (selection-token-timestamp item)))
+               (xlib:change-property requestor property (list timestamp) :integer 32)
+               (xlib:send-event requestor :selection-notify nil
+                                          :event-window requestor
+                                          :selection box
+                                          :target target
+                                          :property property
+                                          :time time)))
+           (clx-selection-request ()
+             (let* ((value (sel:selection-value item))
+                    (sheet (sel:selection-sheet item)))
+               (flet ((cmp (format-1 format-2)
+                        (sel:port-selection-format-equal-p port box sheet format-1 format-2)))
+                 (loop for lisp-format in (sel:selection-formats item)
+                       for wire-formats = (sel:port-list-selection-wire-formats port box sheet lisp-format)
+                       when (member target wire-formats :test #'cmp) do
+                         (when-let ((payload (sel:port-materialize-selection
+                                              port box sheet
+                                              value lisp-format target)))
+                           (xlib:change-property requestor property payload target 8)
+                           (xlib:send-event requestor :selection-notify nil
+                                                      :event-window requestor
+                                                      :selection box
+                                                      :target target
+                                                      :property property
+                                                      :time time)
+                           (return-from clx-selection-request)))
+                 (xlib:send-event requestor :selection-notify nil
+                                            :event-window requestor
+                                            :selection box
+                                            :target target
+                                            :property :none ;failure
+                                            :time time)))))
+      (case target
+        (:targets   (clx-advertise-targets))
+        (:timestamp (clx-advertise-timestamp))
+        (otherwise  (clx-selection-request))))))
 
-;;; define basic translators
+(define-selection-method sel:port-release-selection
+    (port box (action sel:selection-publish))
+  (let* ((sheet (sel:selection-sheet action))
+         (mirror (sheet-mirror sheet))
+         (window (window mirror))
+         (display (xlib:window-display window))
+         (timestamp (selection-token-timestamp action))
+         (event nil))
+    (sel:with-box-locked (port box)
+      (when (eql action (sel:stored-object port box))
+        (xlib:set-selection-owner display box nil timestamp)
+        (setf event (make-instance 'sel:selection-clear-event
+                                   :sheet sheet
+                                   :action action)
+              (sel:stored-object port box) nil
+              (sel:selection-event action) event
+              (sel:selection-state action) :terminated)))
+    (when event
+      (distribute-event port event))))
 
-;; Usually :utf8_string target exists if the output is textual and that's what
-;; we really want. If we had wanted to support clients not capable of copying
-;; :utf8_string (but capble of copying :string) we could use the following
-;; translators. In order to make them work though we should implement priorities
-;; to prevent a situation when :string is picked instead of :utf8_string (emacs
-;; then skips characters which are not encodable and some clients quote utf-16
-;; characters with \uXXXX syntax. There may be more oddballs. -- jd 2019-06-14
+(defun process-selection-clear (port window target property box time)
+  (declare (ignore window target property time))
+  (let ((event nil))
+    (sel:with-box-locked (port box)
+      (when-let ((action (sel:stored-object port box)))
+        (setf event (make-instance 'sel:selection-clear-event
+                                   :sheet (sel:selection-sheet action)
+                                   :action action)
+              (sel:stored-object port box) nil
+              (sel:selection-event action) event
+              (sel:selection-state action) :terminated)))
+    (when event
+      (distribute-event port event))))
 
-;; (define-presentation-type clx-string    ())
-;; (define-presentation-type :string       () :inherit-from 'clx-string)
-;; (define-presentation-type :|text/plain| () :inherit-from 'clx-string)
-;; (clime:define-selection-translator clx-string->lisp-string
-;;       (clx-string string global-command-table :priority 0)
-;;     (object)
-;;   (let ((payload (coerce object '(vector (unsigned-byte 8)))))
-;;     (babel:octets-to-string :encoding :iso-8859-1)))
+
+;;; Requesting data.
 
-(define-presentation-type clx-utf8-string             ())
-(define-presentation-type :utf8_string                () :inherit-from 'clx-utf8-string)
-(define-presentation-type :|text/plain;charset=utf-8| () :inherit-from 'clx-utf8-string)
+(defmacro outstanding-requests (port)
+  `(climi::ref-property ,port 'outstanding-requests))
 
-(clime:define-selection-translator clx-utf8-string->lisp-string
-      (clx-utf8-string string global-command-table :priority 1)
-      (object)
-  (let ((payload (coerce object '(vector (unsigned-byte 8)))))
-    (babel:octets-to-string payload :encoding :utf-8)))
+(defun find-outstanding-request (port box property)
+  (declare (ignore box))
+  (find (string property) (outstanding-requests port)
+        :key #'selection-token-property
+        :test #'string=))
 
-(defun process-selection-request (port window sheet target property requestor selection time
-                                  &aux object from-type table)
-  (declare (ignorable window sheet))
-  (when (setf object (climi::stored-object port selection))
-    (setf from-type (selection-object-type object)
-          table (climi::get-object-table object)))
-  (unless (and property object)
-    ;; we can't set NIL property (this may happen with bogus peers) -- jd 2019-06-04
-    (xlib:send-event requestor :selection-notify nil
-                     :event-window requestor :selection selection :target target
-                     :property property :time time)
-    (setf (clipboard-outstanding-request port) nil)
-    (return-from process-selection-request))
-  (cond
-    ;; We treat TARGETS specially: we look for all selection
-    ;; translators from the type and return them. If the target type
-    ;; is a keyword, we return it as is. Strings are treated in a
-    ;; similar manner.
-    ((eql target :targets)
-     (let* ((to-type (loop
-                        for tr in (find-selection-translators from-type t table)
-                        for type = (climi::to-type tr)
-                        if (keywordp type)
-                        collect type
-                        else if (eql type 'string)
-                        collect :utf8_string))
-            (targets (mapcar (alexandria:curry #'xlib:intern-atom
-                                               (xlib:window-display window))
-                             (cond ((keywordp from-type)
-                                    (list* :targets from-type to-type))
-                                   ((eql from-type 'string)
-                                    (list* :targets :utf8_string to-type))
-                                   (t (list* :targets to-type))))))
-       (if (alexandria:length= 1 targets)
-           (setf property :none)
-           (xlib:change-property requestor property targets :atom 32))))
-    ;; If a specific type is requested we look for a specific
-    ;; translator (i.e :|text/html|).
-    ((find-selection-translators from-type target table)
-     (if-let ((content (call-selection-translator object from-type target table)))
-       (typecase content
-         (string
-          (let ((content (babel:string-to-octets content :encoding :utf-8)))
-            (xlib:change-property requestor property content :utf8_string 8)))
-         ((vector (unsigned-byte 8))
-          (xlib:change-property requestor property content target 8))
-         ((vector (unsigned-byte 16))
-          (xlib:change-property requestor property content target 16))
-         ((vector (unsigned-byte 32))
-          (xlib:change-property requestor property content target 32))
-         (otherwise
-          (warn "CLX backend can't handle selection of type ~s." (type-of content))
-          (setf property :none)))
-       (setf property :none)))
-    ;; If there is no a translator specifically tailored for the request we use
-    ;; string normalization tricks for known types and look if translators for
-    ;; them exist. First we look for a translator then we format object
-    ;; aesthetically.
-    ((member target '(:utf8_string :|text/plain;charset=utf-8|))
-     (let* ((content (selection-object-content object))
-            (string (or (call-selection-translator content from-type 'string table)
-                        (format nil "~a" content)))
-            (payload (babel:string-to-octets string :encoding :utf-8)))
-       (xlib:change-property requestor property payload :utf8_string 8)))
-    ((member target '(:string :|text/plain|))
-     (let* ((content (selection-object-content object))
-            (string (or (call-selection-translator content from-type 'string table)
-                        (format nil "~a" content)))
-            (payload (babel:string-to-octets string :encoding :iso-8859-1)))
-       (xlib:change-property requestor property payload :string 8)))
-    ;; Finally we give up and send back nothing.
-    (t
-     ;; (warn "could not find translator for -> ~s ~s" from-type target)
-     (setf property :none)))
-  (xlib:send-event requestor :selection-notify nil ; window, event-key, event-mask
-                   ;; &rest args
-                   :event-window requestor
-                   :selection selection
-                   :target target
-                   :property property
-                   :time time))
+(defun push-outstanding-request (port box action)
+  (declare (ignore box))
+  (with-port-locked (port)
+    (push action (outstanding-requests port)))
+  (call-outstanding-request action))
 
-(defun process-selection-notify (port window target property selection time
-                                 &aux (request (clipboard-outstanding-request port)))
+(defun kill-outstanding-request (port box action event)
+  (declare (ignore box))
+  (with-port-locked (port)
+    (setf (outstanding-requests port)
+          (remove action (outstanding-requests port)))
+    (when (eql (sel:selection-state action) :terminated)
+      (return-from kill-outstanding-request nil))
+    (setf (sel:selection-event action) event
+          (sel:selection-state action) :terminated))
+  (let* ((sheet (sel:selection-sheet action))
+         (window (window (sheet-mirror sheet)))
+         (property (selection-token-property action)))
+    (sel:selection-token action) nil
+    (xlib:delete-property window property))
+  (distribute-event port event)
+  t)
+
+(defun call-outstanding-request (action)
+  (let* ((sheet (sel:selection-sheet action))
+         (box (sel:selection-box action))
+         (window (window (sheet-mirror sheet)))
+         (timestamp (selection-token-timestamp action))
+         (property (selection-token-property action)))
+    (xlib:convert-selection box :targets window property timestamp)))
+
+(defmethod sel:port-cancel-selection-request ((port clx-basic-port)
+                                              (box symbol)
+                                              (action sel:selection-request)
+                                              &key (failure :aborted)
+                                                cause)
+  (unless (member box '(:primary :secondary :clipboard))
+    (return-from sel:port-cancel-selection-request
+      (call-next-method)))
+  (let ((event (make-instance 'sel:selection-abort-event
+                              :sheet (sel:selection-sheet action)
+                              :action action
+                              :failure failure
+                              :cause cause)))
+    (kill-outstanding-request port box action event)))
+
+(define-selection-method sel:port-request-selection
+    (port box (action sel:selection-request))
+  (when-let ((object (sel:stored-object port box)))
+    (let ((sheet (sel:selection-sheet action)))
+      (when (eql sheet (sel:selection-sheet object))
+        ;; We are in possession of the selection, so we don't need to do the
+        ;; roundtrip to the display server.
+        (let ((event (if-let ((format
+                               (find-if (lambda (fmt)
+                                          (member fmt (sel:selection-formats object)
+                                                  :test (climi::curry
+                                                         #'sel:port-selection-format-equal-p
+                                                         port box sheet)))
+                                        (sel:selection-formats action))))
+                       (make-instance 'sel:selection-paste-event
+                                      :sheet sheet
+                                      :action action
+                                      :format format
+                                      :value (sel:selection-value object))
+                       (make-instance 'sel:selection-abort-event
+                                      :sheet sheet
+                                      :action action
+                                      :failure :unavailable))))
+          (setf (sel:selection-box action) box
+                (sel:selection-event action) event
+                (sel:selection-state action) :terminated)
+          (distribute-event port event))
+        (return-from sel:port-request-selection))))
+  ;; We request a selection from the display server. This goes in two
+  ;; asynchronous passes (request followed by an event from the server):
+  ;;
+  ;; 1. request targets (available formats) -> notify -> process-targets
+  ;; 2. request selection (the final value) -> notify -> process-convert
+  (let ((timestamp (clx-port-timestamp port)))
+    (setf (sel:selection-box action) box
+          (sel:selection-state action) :requested
+          (sel:selection-token action) (make-selection-token timestamp))
+    (push-outstanding-request port box action)
+    t))
+
+(defun process-selection-notify (port window target property box time)
   (declare (ignore time))
-  (unless (and request
-               property
-               (eq (climb:selection-object-content request) selection)
-               (not (eq property :none)))
-    ;; This means that the peer can't return a requested type. This
-    ;; should not happen when we negotiate types. -- jd 2019-06-05
-    (setf (clipboard-outstanding-request port) nil)
-    (return-from process-selection-notify))
-  (if (eq target :targets)
-      (setf (selection-object-content request)
-            (mapcar (alexandria:curry #'xlib:atom-name (xlib:window-display window))
-                    (xlib:get-property window property)))
-      (setf (selection-object-content request)
-            (xlib:get-property window property))))
-
-(defun process-selection-clear (port selection)
-  (climb:release-selection port selection nil))
+  (when-let ((action (find-outstanding-request port box property)))
+    (labels ((clx-request-none-selection-target ()
+               (let ((event (make-instance 'sel:selection-abort-event
+                                           :sheet (sel:selection-sheet action)
+                                           :action action
+                                           :failure :unavailable)))
+                 (kill-outstanding-request port box action event)
+                 (return-from process-selection-notify)))
+             (clx-request-done-selection-target (value format)
+               (let ((event (make-instance 'sel:selection-paste-event
+                                           :sheet (sel:selection-sheet action)
+                                           :action action
+                                           :value value
+                                           :format format)))
+                 (kill-outstanding-request port box action event)
+                 (return-from process-selection-notify)))
+             (clx-request-next-selection-target ()
+               (if-let ((format (pop (selection-token-remaining action))))
+                 (xlib:convert-selection box format window
+                                         (selection-token-property action)
+                                         (selection-token-timestamp action))
+                 (clx-request-none-selection-target)))
+             (clx-selection-targets ()
+               (let* ((display (xlib:window-display window))
+                      (sheet (sel:selection-sheet action))
+                      (formats (sel:selection-formats action))
+                      (targets (mapcar (climi::curry #'xlib:atom-name display)
+                                       (xlib:get-property window property)))
+                      (negotiated (sel:compute-requested-wire-formats port box sheet formats targets)))
+                 (setf (selection-token-remaining action) negotiated)
+                 (clx-request-next-selection-target)))
+             (clx-selection-convert ()
+               (let ((wire-object (xlib:get-property window property))
+                     (wire-format target)
+                     (lisp-formats (sel:selection-formats action))
+                     (sheet (sel:selection-sheet action)))
+                 (dolist (format lisp-formats)
+                   (when-let ((value (sel:port-internalize-selection
+                                      port box sheet
+                                      wire-object wire-format format)))
+                     (clx-request-done-selection-target value format)))
+                 (clx-request-next-selection-target))))
+      (when (member property '(nil :none))
+        ;; This means that the peer can't return a requested type. This
+        ;; should not happen when we negotiate types. -- jd 2019-06-05
+        (clx-request-none-selection-target))
+      (if (eql target :targets)
+          (clx-selection-targets)
+          (clx-selection-convert))
+      t)))

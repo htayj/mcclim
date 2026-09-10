@@ -106,7 +106,6 @@
    (pointer :initform nil :initarg :pointer :accessor port-pointer
             :documentation "The pointer of the port")
    (cursors :initform (make-hash-table) :reader port-cursors)
-   (selections :initform (make-hash-table) :reader port-selections)
    ;; The difference between grabbed-sheet and pressed-sheet is that
    ;; the former takes all pointer events while pressed-sheet receives
    ;; replicated pointer motion events. -- jd 2019-08-21
@@ -598,20 +597,3 @@
 
 (defmethod destroy-mirror :after ((port basic-port) sheet)
   (remhash sheet (port-cursors port)))
-
-(defun stored-object (port selection)
-  (check-type port basic-port)
-  (check-type selection symbol)
-  (gethash selection (port-selections port)))
-
-(defsetf stored-object (port selection) (value)
-  (once-only (port selection)
-    `(progn
-       (check-type ,port basic-port)
-       (check-type ,selection symbol)
-       (setf (gethash ,selection (port-selections ,port)) ,value))))
-
-(defun remove-stored-object (port selection)
-  (check-type port basic-port)
-  (check-type selection symbol)
-  (remhash selection (port-selections port)))

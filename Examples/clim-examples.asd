@@ -57,7 +57,7 @@
                (:file "patterns-overlap")
                (:file "text-transformation-test")
                (:file "indentation")
-               (:file "selection")
+               (:file "selections-test")
                (:file "frame-sheet-name-test")
                (:file "dnd-commented")
                (:file "tracking-pointer")
