@@ -27,7 +27,7 @@
 
 ;;; No multi-processing here
 
-(defconstant *multiprocessing-p* nil)
+(defparameter *multiprocessing-p* nil)
 
 (defun make-process (function &rest args)
   (declare (ignore function args))
