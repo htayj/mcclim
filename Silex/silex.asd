@@ -20,7 +20,17 @@ windowing abstraction Silica."
   :depends-on ("silex/system"
                "silex/geometry"
                "silex/graphics"
-               "silex/windowing"))
+               "silex/windowing")
+  :in-order-to ((test-op (test-op "silex/tests"))))
+
+(defsystem "silex/tests"
+  :pathname "tests"
+  :depends-on ("silex" "mcclim-null" "fiveam")
+  :components
+  ((:file "common")
+   (:file "selections"))
+  :perform (test-op (operation component)
+             (uiop:symbol-call "SILEX/TESTS" "RUN-TESTS")))
 
 ;;; Curbed from bordeaux-threads.asd
 (eval-when (:compile-toplevel :load-toplevel :execute)
