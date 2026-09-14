@@ -165,6 +165,3 @@
       ;;
       (when (sheet-enabled-p sheet)
         (xlib:map-window window)))))
-
-(defmethod note-space-requirements-changed :after ((graft clx-graft) pane)
-  (tell-window-manager-about-space-requirements pane))
