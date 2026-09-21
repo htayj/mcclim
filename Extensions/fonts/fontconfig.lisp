@@ -28,6 +28,7 @@
                  #p"/opt/X11/share/fonts/TTF/"
                  #p"/opt/X11/share/fonts/"
                  #p"~/.guix-profile/share/fonts/truetype/"
+                 #P"/run/current-system/sw/share/fonts/truetype/"
                  #p"/Library/Fonts/"
                  #p"/System/Library/Fonts/"
                  #p"~/Library/Fonts/"
