@@ -3,7 +3,8 @@
   (:export #:+golden-ratio+
            #:parent #:children :add-child :delete-child :repaint
            #:defapp #:display #:present* #:defpresent
-           #:with-table #:row #:col #:cell #:*pane*))
+           #:with-table #:row #:col #:cell #:*pane*
+           #:with-pane #:with-opts))
 (in-package #:slim)
 
 (defparameter +golden-ratio+ #. (/ (+ 1 (sqrt 5)) 2)
