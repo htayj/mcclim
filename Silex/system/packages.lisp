@@ -2108,7 +2108,12 @@
    #:present*
    ;; input-editing
    #:stream-activated-p
-   #:with-complete-input-matcher))
+   #:with-complete-input-matcher
+   ;; IME
+   #:set-mirror-ime-region
+   #:set-mirror-ime
+   #:ime-enabled-p
+   #:ime-composing-p))
 
 ;;; Symbols that must be defined by a backend.
 ;;;
