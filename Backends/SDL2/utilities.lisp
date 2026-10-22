@@ -80,6 +80,9 @@
     ((:quit)                                                                     :quit)
     ((:syswmevent)                                                               :syswm)
     ((:textediting)                                                              :edit)
+    ;; Only available when cl-sdl2 upstream or the local user updates the spec
+    ;; files -- CMM 2026-09-10
+    ;; ((:textediting-ext)                                                           :edit-ext)
     ((:textinput)                                                                :text)
     ((:userevent)                                                                :user)
     ((:windowevent)                                                              :window)))

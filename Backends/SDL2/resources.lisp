@@ -101,6 +101,8 @@
                        :window window))
 
 (define-sdl2-request sdl2-create-mirror (class sheet title x y width height flags)
+  ;; SDL2 hint for having long IME preedit text before a commit.
+  (sdl2-ffi.functions:sdl-set-hint "SDL_IME_SUPPORT_EXTENDED_TEXT" "1")
   (let* ((flags (autowrap:mask-apply 'sdl-window-flags flags))
          (window (sdl2-ffi.functions:sdl-create-window
                   title x y width height flags))
