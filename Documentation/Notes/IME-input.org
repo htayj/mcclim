@@ -1,0 +1,64 @@
+#+title: IME Input Extension
+#+author: Charlie McMackin
+#+date: [2026-06-13 Sat]
+* Introduction
+
+The IME Input extension adds CLIM events, handlers, and input editor commands
+to allow backend developers to support native-system level IME events. These
+input methods rely on a CLIM-external application to provide and display
+completion choices, substitutions, and user selections. Whether they could
+also support a CLIM-native implementation is left for future exploration.
+
+* Backend Integration
+
+Adding IME input support to a backend is achieved by dispatching the IME events
+and protocols for the port:
+
+** Port
+- ~IME-ANCHOR-REGION~ :: A region in a sheet's mirrored ancestor's sheet-native
+  coordinate system where the IME's completion window will be anchored and
+  aligned without obscuring the user's input.
+- ~SET-MIRROR-IME-REGION~ :: McCLIM calls this method when requesting a region
+  for the IME to align its completion window. Backends should specialize on
+  this method.
+- ~IME-ENABLED-P~ :: ~T~ when IME input is enabled. ~NIL~ when IME input is
+  disabled. When enabled, the external IME can send ~WINDOW-IME-PREEDIT-EVENT~
+  and ~WINDOW-IME-COMMIT-EVENT~ events.
+- ~SET-MIRROR-IME~ :: McCLIM calls this method when requesting the IME to be
+  enabled and begin sending IME events or disabled and stop sending
+  events. Backends should specialize on this method.
+- ~IME-COMPOSING-P~ :: ~T~ beginning when a series of
+  ~WINDOW-IME-PREEDIT-EVENT~ events are received. ~NIL~ when an empty-text
+  ~WINDOW-IME-PREEDIT-EVENT~ is received; a ~WINDOW-IME-COMMIT-EVENT~ is
+  received; or when IME input is disabled.
+
+** Events
+- ~WINDOW-IME-PREEDIT-EVENT~ :: A ~WINDOW-MANAGER-EVENT~ received from the
+  native system through the ~PORT~ when the user is typing and the IME is
+  completing or substituting their input. A backend developer should
+  specialize this event for their ~PORT~ and distribute it in the
+  ~PROCESS-NEXT-EVENT~ command loop. If ~IME-COMPOSING-P~ is ~NIL~, it is
+  changed to ~T~. Each ~WINDOW-IME-PREEDIT-EVENT~ contains the entire string a
+  user is completing or composing through the external IME, accessed with the
+  ~IME-TEXT~ reader.
+- ~WINDOW-IME-COMMIT-EVENT~ :: A ~WINDOW-MANAGER-EVENT~ received when the user
+  has made their choice of completion through the IME interface. A backend
+  developer should specialize this event for their ~PORT~ and distribute it in
+  their ~PROCESS-NEXT-EVENT~ command loop. ~IME-COMPOSING-P~ becomes ~NIL~
+  after this event is handled. Each ~WINDOW-IME-COMMIT-EVENT~ contains the
+  entire string a user has completed through the external IME and is accessed
+  with the ~IME-TEXT~ reader.
+- ~IME-TEXT~ :: the string of the user's composing text for
+  ~WINDOW-IME-PREEDIT-EVENT~ or the final composed text for
+  ~WINDOW-IME-COMMIT-EVENT~.
+
+** Input Focus
+Should a backend require the IME to be disabled or enabled based on sheet or
+gadget focus, specializing on the ~(SETF PORT-KEYBOARD-INPUT-FOCUS)~ method
+could be considered.
+
+** Input Editing
+Both ~CLIM-STREAM-PANE~ and ~TEXT-EDITING-GADGET~ objects will handle IME
+events and common IME input behavior without any extra work from the backend
+developer. Only ~WINDOW-IME-COMMIT-EVENT~ should trigger a
+~VALUE-CHANGED-CALLBACK~ invocation.
