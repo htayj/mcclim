@@ -165,6 +165,25 @@
   (when (editable-p sheet)
     (stream-set-input-focus sheet)))
 
+(defmethod handle-event
+    ((sheet text-editing-gadget) (event window-ime-preedit-event))
+  (if (handle-input-editor-event sheet event)
+      (update-gadget sheet)
+      (call-next-method)))
+
+(defmethod handle-event
+    ((sheet text-editing-gadget) (event window-ime-commit-event))
+  (if (handle-input-editor-event sheet event)
+      (update-gadget sheet)
+      (call-next-method)))
+
+(defmethod handle-event :after
+    ((sheet text-editing-gadget) (event window-ime-commit-event))
+  ;; enable and update cursor rectangle
+  (when-let ((port (port sheet)))
+    (set-mirror-ime port sheet t)
+    (setf (ime-composing-p port) nil)))
+
 (defmethod note-input-focus-changed ((sheet text-editing-gadget) state)
   (declare (ignore state))
   (dispatch-repaint sheet (sheet-region sheet)))
@@ -177,11 +196,13 @@
          (current-y 0)
          ;; Selection
          (select-slide (find-slide sheet :select))
-         select-i0 select-i1)
-    (if (mark-attached-p select-slide)
-        (setf select-i0 (cluffer:cursor-position (lcursor select-slide))
-              select-i1 (cluffer:cursor-position (rcursor select-slide)))
-        (setf select-slide nil))
+         ;; Pre-edit
+         (pre-edit-slide (find-slide sheet :pre-edit)))
+    (unless (mark-attached-p select-slide)
+      (setf select-slide nil))
+    (unless (and (mark-attached-p pre-edit-slide)
+                 (getf (mark-properties pre-edit-slide) :active))
+      (setf pre-edit-slide nil))
     (labels ((fix-cursor (line text)
                ;; Update the cursor.
                (when (and (cursor-active edit-cursor)
@@ -193,30 +214,52 @@
                    pos)
                  (draw-design sheet edit-cursor)
                  (setf edit-cursor nil)))
-             (fix-select (line text)
-               (case (slide-compare select-slide line)
-                 (-3 #| [ ] L |#)
-                 (-2 #| [ L ] L |#
-                  (draw-rect text 0 select-i1))
-                 (-1 #| [ L ] |#
-                  (draw-rect text 0 (cluffer:item-count line)))
-                 (0  #| [L] |#
-                  (draw-rect text 0 (cluffer:item-count line)))
-                 (+1 #| L [ ] L |#
-                  (draw-rect text select-i0 select-i1))
-                 (+2 #| L [ L ] |#
-                  (draw-rect text select-i0 (cluffer:item-count line)))
-                 (+3 #| L [ ] |#)))
+             (fix-select (slide line text draw-fun)
+               (when (mark-attached-p slide)
+                 (let ((select-i0 (cluffer:cursor-position (lcursor slide)))
+                       (select-i1 (cluffer:cursor-position (rcursor slide))))
+                   (case (slide-compare slide line)
+                     (-3 #| [ ] L |#)
+                     (-2 #| [ L ] L |#
+                      (funcall draw-fun text 0 select-i1))
+                     (-1 #| [ L ] |#
+                      (funcall draw-fun text 0 (cluffer:item-count line)))
+                     (0  #| [L] |#
+                      (funcall draw-fun text 0 (cluffer:item-count line)))
+                     (+1 #| L [ ] L |#
+                      (funcall draw-fun text select-i0 select-i1))
+                     (+2 #| L [ L ] |#
+                      (funcall draw-fun text select-i0 (cluffer:item-count line)))
+                     (+3 #| L [ ] |#)))))
              (draw-rect (string i0 i1)
                (let ((x1 (text-size sheet string :start 0 :end i0))
                      (x2 (text-size sheet string :start 0 :end i1))
                      (y2 (+ current-y line-height)))
                  (draw-rectangle* sheet x1 current-y x2 y2 :ink +light-blue+)))
+             (draw-preedit-text (string i0 i1)
+               (let ((x1 (text-size sheet string :start 0 :end i0))
+                     (x2 (text-size sheet string :start 0 :end i1))
+                     (underline-y (+ current-y line-height 2)))
+                 ;; Draw dashed line for entire completion:
+                 (draw-line* sheet x1 underline-y x2 underline-y :line-dashes #(5 3))
+                 ;; Then draw solid line under a sub-selection
+                 (if-let ((cursor-start (getf (mark-properties pre-edit-slide) :cursor-start))
+                          (cursor-end (getf (mark-properties pre-edit-slide) :cursor-end)))
+                   (let* ((cur-i0 (+ i0 cursor-start))
+                          (cur-i1 (+ i0 cursor-end))
+                          (cx1 (text-size sheet string :start 0 :end cur-i0))
+                          (cx2 (text-size sheet string :start 0 :end cur-i1)))
+                     (unless (and (= cur-i1 i1) (= cur-i0 i0))
+                       (draw-line* sheet cx1 underline-y cx2 underline-y
+                                   :line-thickness 2))))))
              (draw-line (line)
                (let ((string (line-string line)))
-                 (and select-slide (fix-select line string))
+                 (and select-slide
+                      (fix-select select-slide line string #'draw-rect))
                  (draw-text* sheet string 0 current-y :align-x :left :align-y :top)
-                 (and edit-cursor  (fix-cursor line string)))
+                 (and pre-edit-slide
+                      (fix-select pre-edit-slide line string #'draw-preedit-text))
+                 (and edit-cursor (fix-cursor line string)))
                (incf current-y line-height)))
       (map-over-lines #'draw-line (input-editor-buffer sheet)))))
 
@@ -231,7 +274,7 @@
            (ts-w (text-style-width text-style sheet))
            (ts-h (text-style-height text-style sheet))
            (min-w (* ts-w (text-editor-ncolumns sheet)))
-	   (min-h (* ts-h (text-editor-nlines sheet)))
+           (min-h (* ts-h (text-editor-nlines sheet)))
            (result-w (max min-w buffer-w))
            (result-h (max min-h buffer-h)))
       (make-space-requirement

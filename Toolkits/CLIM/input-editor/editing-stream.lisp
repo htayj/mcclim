@@ -538,7 +538,8 @@
     ((self standard-input-editing-stream) last)
   (declare (ignore last))
   (let ((slide (find-slide self :select)))
-    (replay-input-select self slide)))
+    (replay-input-select self slide))
+  (update-sheet-ime-position self))
 
 
 (defmethod stream-process-gesture
@@ -848,3 +849,31 @@
     (replace-input stream string :redraw nil :buffer-start buffer-start)
     (apply #'sensitize-input stream object type view
            :atomic (not acceptably-p) :redraw nil args)))
+
+(defun %edward-stream-native-cursor-position (sheet)
+  (declare (optimize (speed 3)))
+  (let ((cursor (editing-cursor sheet)))
+    (when (eq (cursor-visibility cursor) :on)
+      (multiple-value-call #'transform-position
+        (sheet-native-transformation sheet)
+        (cursor-position cursor)))))
+
+(defun %edward-stream-native-cursor-region (sheet)
+  (multiple-value-bind (cursor-x cursor-y)
+      (%edward-stream-native-cursor-position sheet)
+    (when cursor-x
+      (let* ((text-style (medium-text-style sheet))
+             (ts-height (text-style-height text-style sheet))
+             (ts-width (text-style-width text-style sheet))
+             (y-offset 4))
+        (transform-region
+         (make-translation-transformation cursor-x (+ cursor-y y-offset))
+         (make-bounding-rectangle 0 0 ts-width ts-height))))))
+
+(defmethod update-sheet-ime-position ((sheet standard-input-editing-stream))
+  (declare (optimize (speed 3)))
+  (let ((input-focus (port-keyboard-input-focus (port sheet))))
+    (when (or (eq sheet input-focus)
+              (eq (encapsulating-stream-stream sheet) input-focus))
+      (when-let ((anchor-region (%edward-stream-native-cursor-region sheet)))
+        (set-mirror-ime-region (port input-focus) input-focus anchor-region)))))

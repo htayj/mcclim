@@ -320,3 +320,10 @@
     ((:keyboard t)
      (:keyboard t :shift)
      (:keyboard #\space :shift)))
+
+;;; IME
+(define-input-editor-command (ie-ime-preedit-object :type nil)
+    ((:keyboard :ie-ime-preedit-object)))
+
+(define-input-editor-command (ie-ime-commit-object :type :edit)
+    ((:keyboard :ie-ime-commit-object)))

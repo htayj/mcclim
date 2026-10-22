@@ -44,7 +44,8 @@
     (attach-mark cursor line-0)
     (setf (gethash :edit  (cursors editor)) cursor
           (gethash :yank   (slides editor)) (make-buffer-slide)
-          (gethash :select (slides editor)) (make-buffer-slide))))
+          (gethash :select (slides editor)) (make-buffer-slide)
+          (gethash :pre-edit (slides editor)) (make-buffer-slide))))
 
 (defmethod note-input-editor-command-executed :after ((editor edward-mixin) last)
   (flet ((maybe-detach (slide expected)
@@ -60,7 +61,8 @@
       (extend-buffer-slide slide (edit-cursor editor))
       (let ((string (slide-string slide)))
         (unless (emptyp string)
-          (clime:publish-selection editor :primary string 'string))))))
+          (clime:publish-selection editor :primary string 'string)))))
+  (update-sheet-ime-position editor))
 
 (defun edit-cursor (editor)
   (gethash :edit (cursors editor)))
@@ -545,3 +547,77 @@
         (:cut (ie-cut sheet buffer event numeric-arg))
         (:copy (ie-copy sheet buffer event numeric-arg))
         (:paste (ie-paste sheet buffer event numeric-arg))))))
+
+;;; IME
+
+(defun %edward-gadget-native-cursor-position (sheet)
+  (declare (optimize (speed 3)))
+  (let ((cursor (edit-cursor sheet)))
+    (when (cursor-visibility cursor)
+      (multiple-value-call #'transform-position
+        (sheet-native-transformation sheet)
+        (cursor-position cursor)))))
+
+(defun %edward-gadget-native-cursor-region (sheet)
+  (multiple-value-bind (cursor-x cursor-y)
+      (%edward-gadget-native-cursor-position sheet)
+    (when cursor-x
+      (let* ((text-style (medium-text-style sheet))
+             (ts-height (text-style-height text-style sheet))
+             (ts-width (text-style-width text-style sheet))
+             (y-offset 4))
+        (transform-region
+         (make-translation-transformation cursor-x (+ cursor-y y-offset))
+         (make-bounding-rectangle 0 0 ts-width ts-height))))))
+
+(defmethod update-sheet-ime-position ((sheet edward-mixin))
+  (declare (optimize (speed 3)))
+  (let ((input-focus (port-keyboard-input-focus (port sheet))))
+    (when (or (eq sheet input-focus)
+              (eq (encapsulating-stream-stream sheet) input-focus))
+      (let ((anchor-region (%edward-gadget-native-cursor-region sheet)))
+        (set-mirror-ime-region (port input-focus) input-focus anchor-region)))))
+
+(defmethod ie-ime-preedit-object
+    ((sheet edward-mixin) (buffer cluffer:buffer)
+     (event window-ime-preedit-event) numeric-argument)
+  (declare (ignore buffer numeric-argument))
+  (let ((slide (find-slide sheet :pre-edit))
+        (ime-text (ime-text event))
+        (cursor-start (ime-cursor-start event))
+        (cursor-end (ime-cursor-end event)))
+    (cond ((emptyp ime-text)
+           ;; Empty strings can also indicate end of pre-edit.
+           (remf (mark-properties slide) :active)
+           (remf (mark-properties slide) :cursor-start)
+           (remf (mark-properties slide) :cursor-end)
+           (detach-mark slide)
+           ;; Update IME anchor because pre-edit does not trigger a
+           ;; NOTE-INPUT-EDITOR-COMMAND-EXECUTED on purpose.
+           (update-sheet-ime-position sheet))
+          (t
+           ;; Start preedit slide
+           (unless (and (mark-attached-p slide)
+                        (getf (mark-properties slide) :active))
+             (move-buffer-slide slide (edit-cursor sheet))
+             (setf (getf (mark-properties slide) :active) t))
+           (smooth-replace-input slide ime-text)
+           (setf (getf (mark-properties slide) :cursor-start) cursor-start
+                 (getf (mark-properties slide) :cursor-end) cursor-end)))))
+
+(defmethod ie-ime-commit-object
+    ((sheet edward-mixin) (buffer cluffer:buffer)
+     (event window-ime-commit-event) numeric-argument)
+  (declare (ignore buffer numeric-argument))
+  (let* ((slide (find-slide sheet :pre-edit))
+         (ime-text (ime-text event)))
+    (when (not (emptyp ime-text))
+      (if (and (mark-attached-p slide)
+               (getf (mark-properties slide) :active))
+          (smooth-replace-input slide ime-text)
+          (smooth-insert-input (edit-cursor sheet) ime-text)))
+    ;; Pre-edit slide should be disabled regardless.
+    (remf (mark-properties slide) :active)
+    (remf (mark-properties slide) :cursor-start)
+    (remf (mark-properties slide) :cursor-end)
+    (detach-mark slide)))
