@@ -1921,6 +1921,12 @@
    #:delete-pulse-event
    #:timer-event-qualifier
    #:window-manager-focus-event
+   #:window-ime-event
+   #:window-ime-preedit-event
+   #:window-ime-commit-event
+   #:ime-text
+   #:ime-cursor-start
+   #:ime-cursor-end
    #:pointer-scroll-event
    #:pointer-event-delta-x
    #:pointer-event-delta-y

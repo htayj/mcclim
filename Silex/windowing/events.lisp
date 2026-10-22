@@ -253,6 +253,15 @@
 (define-event-class window-manager-iconify-event    (window-manager-event) ())
 (define-event-class window-manager-deiconify-event  (window-manager-event) ())
 
+(define-event-class window-ime-event (window-manager-event)
+  ((text :initarg :text :initform "" :reader ime-text)))
+
+(define-event-class window-ime-commit-event (window-ime-event) ())
+
+(define-event-class window-ime-preedit-event (window-ime-event)
+  ((cursor-start :initarg :cursor-start :initform 0 :reader ime-cursor-start)
+   (cursor-end :initarg :cursor-end :initform 0 :reader ime-cursor-end)))
+
 (define-event-class timer-event (standard-event)
   ((qualifier :initarg :qualifier :reader timer-event-qualifier))
   (:default-initargs :qualifier nil))
