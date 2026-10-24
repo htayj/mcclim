@@ -327,6 +327,18 @@
     (event-data-matches-gesture-p :timer
                                   (timer-event-qualifier event)
                                   :ignore
+                                  physical-gestures))
+  (:method ((event window-ime-preedit-event) physical-gestures)
+    (declare (ignore event))
+    (event-data-matches-gesture-p :keyboard
+                                  :ie-ime-preedit-object
+                                  :ignore
+                                  physical-gestures))
+  (:method ((event window-ime-commit-event) physical-gestures)
+    (declare (ignore event))
+    (event-data-matches-gesture-p :keyboard
+                                  :ie-ime-commit-object
+                                  :ignore
                                   physical-gestures)))
 
 (defun event-matches-gesture-name-p (event gesture-name)

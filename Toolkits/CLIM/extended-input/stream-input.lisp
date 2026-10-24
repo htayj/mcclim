@@ -327,6 +327,44 @@ keys read."))
     ((client standard-extended-input-stream) (event timer-event))
   (stream-append-gesture client event))
 
+(defmethod ie-ime-preedit-object ((sheet standard-extended-input-stream)
+                                  (buffer cluffer:buffer)
+                                  (event window-ime-preedit-event)
+                                  numeric-argument)
+  (with-encapsulating-stream (es sheet)
+    (ie-ime-preedit-object es buffer event numeric-argument)))
+
+(defmethod ie-ime-commit-object ((sheet standard-extended-input-stream)
+                                 (buffer cluffer:buffer)
+                                 (event window-ime-commit-event)
+                                 numeric-argument)
+  (with-encapsulating-stream (es sheet)
+    (ie-ime-commit-object es buffer event numeric-argument)))
+
+(defun %stream-native-cursor-position (stream)
+  (multiple-value-call #'transform-position
+    (sheet-native-transformation stream)
+    (stream-cursor-position stream)))
+
+(defun %stream-native-cursor-anchor (stream)
+  (multiple-value-bind (cursor-x cursor-y)
+      (%stream-native-cursor-position stream)
+    (when cursor-x
+      (let* ((text-style (medium-text-style stream))
+             (ts-height (text-style-height text-style stream))
+             (ts-width (text-style-width text-style stream))
+             (y-offset 4))
+        (transform-region
+         (make-translation-transformation cursor-x (+ cursor-y y-offset))
+         (make-bounding-rectangle 0 0 ts-width ts-height))))))
+
+(defmethod update-sheet-ime-position ((sheet standard-extended-input-stream))
+  (declare (optimize (speed 3)))
+  (let ((input-focus (port-keyboard-input-focus (port sheet))))
+    (when (eq sheet input-focus)
+      (when-let ((anchor-region (%stream-native-cursor-anchor sheet)))
+        (set-mirror-ime-region (port input-focus) input-focus anchor-region)))))
+
 (defmethod stream-process-gesture
     ((stream standard-extended-input-stream) gesture type)
   (declare (ignore type))
@@ -341,7 +379,16 @@ keys read."))
     (timer-event
      (values gesture (type-of gesture)))
     (character
-     (values gesture 'character))))
+     (values gesture 'character))
+    (window-ime-preedit-event
+     (values gesture (type-of gesture)))
+    (window-ime-commit-event
+     (when-let ((text (ime-text gesture))
+                (port (port stream)))
+       (if (and (= (length text) 1)
+                (not (ime-composing-p port)))
+           (values (char text 0) 'character)
+           (values gesture (type-of gesture)))))))
 
 (defmethod stream-read-gesture ((stream standard-extended-input-stream)
                                 &key &allow-other-keys)

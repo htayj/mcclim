@@ -75,6 +75,24 @@
            :event event)
     (call-next-method)))
 
+(defmethod handle-event :before
+    ((sheet clim-stream-pane) (event window-ime-preedit-event))
+  (when-let ((port (port sheet)))
+    (when (and (not (emptyp (ime-text event)))
+               (not (ime-composing-p port)))
+      (setf (ime-composing-p port) t))))
+
+(defmethod handle-event :after
+    ((sheet clim-stream-pane) (event window-ime-preedit-event))
+  (prog1 (stream-append-gesture sheet event)
+    (when-let (port (port sheet))
+      (when (emptyp (ime-text event))
+        (setf (ime-composing-p port) nil)))))
+
+(defmethod handle-event :after
+    ((sheet clim-stream-pane) (event window-ime-commit-event))
+  (stream-append-gesture sheet event))
+
 (defmethod interactive-stream-p ((stream clim-stream-pane))
   t)
 

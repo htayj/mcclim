@@ -49,6 +49,9 @@
 (define-gesture-name :return  :keyboard (#\return))
 (define-gesture-name :delete  :keyboard (#\delete) :unique nil)
 
+(define-gesture-name :ie-ime-preedit-object :keyboard :ie-ime-preedit-object)
+(define-gesture-name :ie-ime-commit-object :keyboard :ie-ime-commit-object)
+
 ;;; The standard delimiter
 
 (define-gesture-name command-delimiter :keyboard (#\space))

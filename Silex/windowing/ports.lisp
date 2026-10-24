@@ -29,7 +29,7 @@
               ((member :mcclim-clx-fb       *features*) :clx-fb)
               ((member :mcclim-ugly         *features*) :clx)
               (t :clx-ttf))
-	:null))
+        :null))
 
 (defmethod find-port-type ((port symbol))
   (values (get port :port-type)
@@ -116,7 +116,22 @@
    (grabbed-sheet :initform nil :accessor port-grabbed-sheet
                   :documentation "The sheet the pointer is grabbing, if any")
    (pressed-sheet :initform nil :accessor port-pressed-sheet
-                  :documentation "The sheet the pointer is pressed on, if any")))
+                  :documentation "The sheet the pointer is pressed on, if any")
+   (ime-enabled-p
+    :initform nil
+    :accessor ime-enabled-p
+    :documentation
+    "PORT communicates to windowing system to enable or disable IME input.")
+   (ime-composing-p
+    :initform nil
+    :accessor ime-composing-p
+    :documentation
+    "When T, user is composing text input through an IME. Normal key-press events could be supressed.")
+   (ime-anchor-region
+    :initform +nowhere+
+    :accessor ime-anchor-region
+    :documentation
+    "Region on the mirror of the focused sheet where an IME completion menu should align.")))
 
 (defmethod port-type ((port basic-port))
   (car (port-server-path port)))
@@ -145,6 +160,23 @@
         (setf (focused-sheet top-sheet) new-sheet))
       (note-input-focus-changed old-sheet nil)
       (note-input-focus-changed new-sheet t))))
+
+(defmethod (setf port-keyboard-input-focus) :before
+    (sheet (port basic-port))
+  (let ((focus (port-keyboard-input-focus port)))
+    (unless (or (eq sheet focus)
+                (and (encapsulating-stream-p sheet)
+                     (eq (encapsulating-stream-stream sheet) focus)))
+      (set-mirror-ime port sheet nil))))
+
+(defmethod (setf port-keyboard-input-focus) :after
+    (sheet (port basic-port))
+  (declare (ignore sheet))
+  ;; We don't care if the focused sheet matches the SHEET input here.
+  (let ((focus (port-keyboard-input-focus port)))
+    (when focus
+      (update-sheet-ime-position focus)
+      (set-mirror-ime port sheet t))))
 
 
 ;;; Mirrors
@@ -597,3 +629,25 @@
 
 (defmethod destroy-mirror :after ((port basic-port) sheet)
   (remhash sheet (port-cursors port)))
+
+;;; IME
+(defgeneric set-mirror-ime (port sheet enabled-p)
+  (:method (port sheet enabled-p)
+    (setf (ime-enabled-p port) enabled-p)
+    (unless enabled-p
+      (setf (ime-composing-p port) nil))))
+
+(defgeneric set-mirror-ime-region (port sheet region)
+  (:method (port sheet region)
+    (when-let ((mirrored-sheet (sheet-mirrored-ancestor sheet)))
+      (setf (ime-anchor-region port) region)
+      region)))
+
+(defgeneric update-sheet-ime-position (client)
+  (:method (client)
+    (when-let ((port (port client)))
+      (set-mirror-ime-region port client +nowhere+)))
+
+  (:documentation
+   "Method to communicate new location the external IME handler should display its
+controls."))

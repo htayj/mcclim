@@ -20,11 +20,19 @@
 
 ;;; Keyboard SDL2 event handlers.
 ;;;
-;;; FIXME McCLIM specifies a standard set of keys that have defined names. Some
-;;; of them are expected to be mapped to characters. While SDL handles text
-;;; input and keyboard layouts, this is not very useful because there is no
-;;; specified way to correlate keys and text. That's why we manually process
-;;; keys into a very narrow set of characters (roughly ASCII).
+;;; McCLIM specifies a standard set of keys that have defined names. Some of
+;;; them are expected to be mapped to characters. SDL handles text input
+;;; differently than direct key-release and key-press events: all :keyup and
+;;; :keydown SDL events are related to the keyboard's key matrix and all
+;;; locale influenced input is handled with :textinput, :textinput-ext, and
+;;; :textediting events.
+;;;
+;;; SDL emits both these "key matrix events" and "locale influenced events"
+;;; simultaneously which complicates input handling for McCLIM. The "locale
+;;; events" are also used by SDL2 for IME input processing. We handle this in
+;;; McCLIM by ignoring the :keyup and :keydown events when the :textediting or
+;;; :textinput events are more appropriate, as determined by the
+;;; DEFER-TO-TEXT-INPUT-P heuristic below.
 
 (defun process-keyboard-event (window-id keysym class)
   (with-sdl2-window (mirror port) window-id
@@ -33,10 +41,19 @@
           (scancode (plus-c:c-ref keysym sdl2-ffi:sdl-keysym :scancode))
           (key-code (plus-c:c-ref keysym sdl2-ffi:sdl-keysym :sym))
           (modifier (plus-c:c-ref keysym sdl2-ffi:sdl-keysym :mod)))
-      (multiple-value-bind (x y)
-          (climi::sheet-pointer-position sheet pointer)
-        (multiple-value-bind (mod-state key-name character)
-            (sdl2-key-to-clim-key scancode key-code modifier)
+      (multiple-value-bind (mod-state key-name character)
+          (sdl2-key-to-clim-key scancode key-code modifier)
+        (let ((defer-to-text-input-p
+                ;; If IME is active, we still want to have direction and
+                ;; modified key presses handled by SDL.
+                (and (ime-enabled-p port)
+                     (and character (graphic-char-p character))
+                     (not (logtest mod-state
+                                   (logior +control-key+ +meta-key+))))))
+          (when defer-to-text-input-p
+            (return-from process-keyboard-event nil)))
+        (multiple-value-bind (x y)
+            (climi::sheet-pointer-position sheet pointer)
           (make-instance class
                          :sheet sheet :x x :y y
                          :modifier-state mod-state
@@ -66,25 +83,85 @@
 ;;;
 ;;;     https://github.com/libsdl-org/SDL/issues/5977
 ;;;
-#+ (or)
 (define-sdl2-handler (ev :textinput) (window-id text)
   (with-sdl2-window (mirror port) window-id
-    (let ((sheet (sdl2-resource-clim-object mirror))
-          (modifier-state (port-modifier-state port))
-          (string (cffi:foreign-string-to-lisp
-                   (plus-c:c-ref ev sdl2-ffi:sdl-event :text :text plus-c:&))))
-      (multiple-value-bind (x y)
-          (climi::sheet-pointer-position sheet (port-pointer port))
-        (make-instance 'text-input-event :sheet sheet :x x :y y
-                                         :string string
-                                         :modifier-state modifier-state)))))
+    (when (ime-enabled-p port)
+      (alx:when-let* ((focused-sheet (port-keyboard-input-focus port))
+                      (string (cffi:foreign-string-to-lisp
+                               (plus-c:c-ref ev sdl2-ffi:sdl-event :text :text plus-c:&))))
+        (distribute-event port
+                          (make-instance 'window-ime-commit-event
+                                         :sheet focused-sheet
+                                         :text string))))))
 
-#+ (or)
-;;; This should not happen because we don't call StartTextInput().
-(define-sdl2-handler (ev :textediting) (text)
-  (let ((string (cffi:foreign-string-to-lisp
-                 (plus-c:c-ref ev sdl2-ffi:sdl-event :text :text plus-c:&))))
-    (log:warn "Unexpected :TEXTEDITING event (~s)" string)))
+;;; NB: For desktop systems, text input is enabled by default in SDL2 but we
+;;; also explicitly enable it in the IME flow.
+;;; CMM 2026-10-18
+(define-sdl2-handler (ev :textediting) (text start length)
+  (alx:when-let* ((port *sdl2-port*)
+                  (focused-sheet (port-keyboard-input-focus port)))
+    (let ((string (cffi:foreign-string-to-lisp
+                   (plus-c:c-ref ev sdl2-ffi:sdl-event :text :text plus-c:&))))
+      (distribute-event port
+                        (make-instance 'window-ime-preedit-event
+                                       :sheet focused-sheet
+                                       :text string
+                                       :cursor-start start
+                                       :cursor-end (+ start length))))))
+
+;;; This event is useful for IME long text input between IME commit
+;;; events. Unfortunately upstream cl-sdl2 doesn't generate access to it at
+;;; this time. The user or upstream needs to update the cl-sdl2 spec files to
+;;; access this event. -- CMM 2026-09-10
+#+(or)
+(define-sdl2-handler (ev :textediting-ext) (text start length)
+  (alx:when-let* ((port *sdl2-port*)
+                  (focused-sheet (port-keyboard-input-focus port)))
+    (distribute-event *sdl2-port*
+                      (make-instance 'window-ime-preedit-event
+                                     :sheet focused-sheet
+                                     :text text
+                                     :cursor-start start
+                                     :cursor-end (+ start length)))))
+
+(define-sdl2-request sdl2-text-input-active-p ()
+  (sdl2-ffi.functions:sdl-is-text-input-active))
+
+#+(or)
+(define-sdl2-request sdl2-text-input-shown-p ()
+  (sdl2-ffi.functions:sdl-is-text-input-shown))
+
+(define-sdl2-request sdl2-start-text-input ()
+  (sdl2-ffi.functions:sdl-start-text-input))
+
+(define-sdl2-request sdl2-stop-text-input ()
+  (sdl2-ffi.functions:sdl-stop-text-input))
+
+(define-sdl2-request sdl2-set-text-input-rect (x y w h)
+  (sdl2-ffi.functions:sdl-set-text-input-rect (sdl2:make-rect x y w h)))
+
+;;; CL-SDL2 doesn't seem to find this function mentioned in the SDL2
+;;; documentation as being available since its version 2.0.22 when tested on a
+;;; system with 2.30.8 -- CMM 2026-07-31
+;;; Likely due to out-of-date spec files -- CMM 2026-09-10
+#+(or)
+(define-sdl2-request sdl2-clear-composition ()
+  (sdl2-ffi.functions:sdl-clear-composition))
+
+(defmethod set-mirror-ime :after ((port sdl2-port) sheet enabled-p)
+  (declare (ignore sheet enabled-p))
+  (if (ime-enabled-p port)
+      (sdl2-start-text-input)
+      (sdl2-stop-text-input)))
+
+(defmethod set-mirror-ime-region :after ((port sdl2-port) sheet region)
+  (declare (ignore port))
+  (unless (eq +nowhere+ region)
+    (with-bounding-rectangle* (x y :width w :height h) region
+      (sdl2-set-text-input-rect (climi::round-coordinate x)
+                                (climi::round-coordinate y)
+                                (climi::round-coordinate w)
+                                (climi::round-coordinate h)))))
 
 #+ (or)
 ;;; Mentioned, but not documented(!)

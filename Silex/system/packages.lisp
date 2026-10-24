@@ -1921,6 +1921,12 @@
    #:delete-pulse-event
    #:timer-event-qualifier
    #:window-manager-focus-event
+   #:window-ime-event
+   #:window-ime-preedit-event
+   #:window-ime-commit-event
+   #:ime-text
+   #:ime-cursor-start
+   #:ime-cursor-end
    #:pointer-scroll-event
    #:pointer-event-delta-x
    #:pointer-event-delta-y
@@ -2102,7 +2108,12 @@
    #:present*
    ;; input-editing
    #:stream-activated-p
-   #:with-complete-input-matcher))
+   #:with-complete-input-matcher
+   ;; IME
+   #:set-mirror-ime-region
+   #:set-mirror-ime
+   #:ime-enabled-p
+   #:ime-composing-p))
 
 ;;; Symbols that must be defined by a backend.
 ;;;
