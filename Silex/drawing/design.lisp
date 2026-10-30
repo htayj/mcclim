@@ -970,24 +970,3 @@
               (ash (transform red)     16)
               (ash (transform green)    8)
               (ash (transform blue)     0)))))
-
-;;; Color utilities
-
-(defmethod highlight-shade (ink) ink)
-
-(defmethod highlight-shade ((ink (eql +background-ink+)))
-  +foreground-ink+)
-
-(defmethod highlight-shade ((ink (eql +foreground-ink+)))
-  +background-ink+)
-
-(defmethod highlight-shade ((ink standard-color))
-  (let ((brighten-factor 0.5)
-        (darken-factor 0.15))
-  (multiple-value-bind (r g b) (color-rgb ink)
-    (multiple-value-bind (blend-ink factor)
-        (if (> (- 3.0 r g b) 0.2)
-            (values +white+ brighten-factor)
-            (values +black+ darken-factor))
-      (compose-over (compose-in blend-ink (make-opacity factor))
-                    ink)))))

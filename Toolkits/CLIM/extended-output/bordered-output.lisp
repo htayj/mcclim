@@ -64,6 +64,27 @@
    "Draws the portion of border shape which is visible above the surrounded
     output"))
 
+(defgeneric highlight-shade (ink)
+  (:documentation
+   "Produce an alternate shade of the given ink for the purpose of highlighting.
+    Typically the ink will be brightened, but very light inks may be darkened.")
+  (:method ((ink design))
+    ink)
+  (:method ((ink (eql +background-ink+)))
+    +foreground-ink+)
+  (:method ((ink (eql +foreground-ink+)))
+    +background-ink+)
+  (:method ((ink color))
+    (let ((brighten-factor 0.5)
+          (darken-factor 0.15))
+      (multiple-value-bind (r g b) (color-rgb ink)
+        (multiple-value-bind (blend-ink factor)
+            (if (> (- 3.0 r g b) 0.2)
+                (values +white+ brighten-factor)
+                (values +black+ darken-factor))
+          (compose-over (compose-in blend-ink (make-opacity factor))
+                        ink))))))
+
 ;;; Keep this around just for fun, so we can list the defined border types.
 (defvar *border-types* nil)
 
@@ -375,17 +396,13 @@
 (define-border-type :inset (stream left top right bottom)
   (let ((dark  *3d-dark-color*)
         (light *3d-light-color*))
-    (flet ((draw (left-edge right-edge bottom-edge top-edge light dark)
-             (draw-line* stream left-edge bottom-edge left-edge top-edge
-                         :ink dark)
-             (draw-line* stream left-edge top-edge right-edge top-edge
-                         :ink dark)
-             (draw-line* stream right-edge bottom-edge right-edge top-edge
-                         :ink light)
-             (draw-line* stream left-edge bottom-edge right-edge bottom-edge
-                         :ink light)))
-      (draw left right bottom top light dark)
-      (draw (1+ left) (1- right) (1- bottom) (1+ top) light dark))))
+    (flet ((draw (left right bottom top)
+             (draw-line* stream left bottom left top :ink dark)
+             (draw-line* stream left top right top  :ink dark)
+             (draw-line* stream right bottom right top  :ink light)
+             (draw-line* stream left bottom right bottom :ink light)))
+      (draw left right bottom top)
+      (draw (1+ left) (1- right) (1- bottom) (1+ top)))))
 
 (define-border-type* :inset (stream left top right bottom
                                     filled shadow shadow-offset ink background)

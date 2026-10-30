@@ -250,10 +250,6 @@ for a dashed line, rendered on MEDIUM with the style LINE-STYLE."))
 (defgeneric color-rgb (instance))
 (defgeneric color-ihs (instance))
 (defgeneric color-rgba (instance))
-(defgeneric highlight-shade (ink)
-  (:documentation
-   "Produce an alternate shade of the given ink for the purpose of highlighting.
-    Typically the ink will be brightened, but very light inks may be darkened."))
 
 ;;; 13.3.1 Standard Color Names and Constants
 (pledge :constant +red+)
