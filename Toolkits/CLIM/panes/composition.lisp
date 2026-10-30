@@ -249,15 +249,6 @@
                       (space-requirement-max-height req))))
       (%layout-sheet child ws hs))))
 
-(defmethod handle-event ((sheet top-level-sheet-pane)
-                         (event window-configuration-event))
-  (with-bounding-rectangle* (x y :width width :height height)
-      (window-event-native-region event)
-    (let ((*configuration-event-p* sheet))
-      (let ((new-transformation (make-translation-transformation x y))
-            (new-region (make-bounding-rectangle 0 0 width height)))
-        (%set-sheet-region-and-transformation sheet new-region new-transformation)))))
-
 (defmethod handle-event ((pane top-level-sheet-pane)
                          (event window-manager-delete-event))
   (frame-exit (pane-frame (event-sheet event))))

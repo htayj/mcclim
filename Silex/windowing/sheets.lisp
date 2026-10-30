@@ -750,6 +750,22 @@ this might be different from the sheet's native region and transformation.")))
   (setf (rectangle-edges* (sheet-mirror-geometry sheet))
         (bounding-rectangle* (window-event-native-region event))))
 
+;;; FIXME we should split the request and update parts of the geometry change
+;;; protocol. That will eliminate the need for this kludge. -- jd 2026-09-15
+
+(defvar *configuration-event-p* nil
+  "Flag used to inhibit setting mirror region and transformation to prevent
+infinite recursion on (setf sheet-*).")
+
+(defmethod handle-event
+    ((sheet mirrored-sheet-mixin) (event window-configuration-event))
+  (with-bounding-rectangle* (x y :width width :height height)
+                            (window-event-native-region event)
+    (let ((*configuration-event-p* sheet))
+      (let ((new-transformation (make-translation-transformation x y))
+            (new-region (make-bounding-rectangle 0 0 width height)))
+        (%set-sheet-region-and-transformation sheet new-region new-transformation)))))
+
 ;;; Top-level sheets
 
 (defclass top-level-sheet-mixin ()
