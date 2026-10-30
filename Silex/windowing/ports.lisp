@@ -164,19 +164,15 @@
 (defmethod (setf port-keyboard-input-focus) :before
     (sheet (port basic-port))
   (let ((focus (port-keyboard-input-focus port)))
-    (unless (or (eq sheet focus)
-                (and (encapsulating-stream-p sheet)
-                     (eq (encapsulating-stream-stream sheet) focus)))
+    (unless (eq sheet focus)
       (set-mirror-ime port sheet nil))))
 
 (defmethod (setf port-keyboard-input-focus) :after
     (sheet (port basic-port))
-  (declare (ignore sheet))
   ;; We don't care if the focused sheet matches the SHEET input here.
-  (let ((focus (port-keyboard-input-focus port)))
-    (when focus
-      (update-sheet-ime-position focus)
-      (set-mirror-ime port sheet t))))
+  (when-let ((focus (port-keyboard-input-focus port)))
+    (update-sheet-ime-position focus)
+    (set-mirror-ime port sheet t)))
 
 
 ;;; Mirrors
