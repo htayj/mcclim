@@ -102,23 +102,6 @@
 (defmethod handle-event ((sheet plain-sheet) (event window-repaint-event))
   (dispatch-repaint sheet (window-event-region event)))
 
-;;; It may be surprising that nobody updates SHEET-MIRROR-GEOMETRY but
-;;; HANDLE-SDL2-WINDOW-EVENT gets correct values. This is because of a
-;;; HANDLE-EVENT :BEFORE method specialized to MIRRORED-SHEET-MIXIN in core.
-;;; Whether that method stays depends on how we resolve the FIXME above.
-
-(defmethod handle-event ((sheet plain-sheet) (event window-configuration-event))
-  (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h)
-                            (window-event-native-region event)
-    (let ((climi::*configuration-event-p* sheet))
-      (let ((new-transformation (make-translation-transformation x1 y1))
-            (new-region (make-bounding-rectangle 0 0 w h)))
-        ;; This indirectly modifies the native region.
-        (climi::%set-sheet-region-and-transformation sheet new-region new-transformation)))
-    (setf (getf *extra* :dims)
-          (format nil "[~s ~s ~s ~s] (~s x ~s)" x1 y1 x2 y2 w h))
-    (update-title sheet)))
-
 (defmethod handle-event ((sheet plain-sheet) (event window-manager-focus-event))
   (setf (port-keyboard-input-focus (port sheet)) sheet))
 

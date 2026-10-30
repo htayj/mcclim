@@ -113,10 +113,6 @@
 
 ;;; Mirror geometry functions
 
-(defparameter *configuration-event-p* nil
-  "Flag used to inhibit setting mirror region and transformation to prevent
-infinite recursion on (setf sheet-*).")
-
 ;;; This mirror is invisible because it doesn't intersect its parent's mirror.
 (defconstant +nowhere-mirror+ (make-bounding-rectangle -5 -5 -4 -4))
 

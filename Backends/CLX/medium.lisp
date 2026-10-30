@@ -162,7 +162,10 @@
 (defun %set-gc-clipping-region (medium gc)
   (declare (type clx-medium medium))
   (let ((clipping-region (medium-device-region medium))
-        (tmp (slot-value medium 'clipping-region-tmp)))
+        (last-clipping-region (last-medium-device-region medium)))
+    (when (eq last-clipping-region clipping-region)
+      (return-from %set-gc-clipping-region))
+    (setf (last-medium-device-region medium) clipping-region)
     (typecase clipping-region
       (climi::nowhere-region
        (setf (xlib:gcontext-clip-mask gc) #()))
@@ -171,11 +174,12 @@
       (clim:standard-rectangle
        (multiple-value-bind (x1 y1 width height)
            (region->clipping-values clipping-region)
-         (setf (aref tmp 0) x1
-               (aref tmp 1) y1
-               (aref tmp 2) width
-               (aref tmp 3) height
-               (xlib:gcontext-clip-mask gc :yx-banded) tmp)))
+         (let ((tmp (slot-value medium 'clipping-region-tmp)))
+           (setf (aref tmp 0) x1
+                 (aref tmp 1) y1
+                 (aref tmp 2) width
+                 (aref tmp 3) height
+                 (xlib:gcontext-clip-mask gc :yx-banded) tmp))))
       (climi::standard-rectangle-set
        (when-let ((rect-seq (clipping-region->rect-seq clipping-region)))
          ;; What McCLIM is generating is not :yx-banded in the same
@@ -216,18 +220,14 @@ responsible for setting graphical context mask."))
          (bg.ink (medium-background medium))
          (bg.ink (if (colorp bg.ink) bg.ink +deep-pink+))
          (gc (ensure-gcontext medium)))
-    (with-slots (last-medium-device-region) medium
-      (setf (xlib:gcontext-function gc) boole-1)
-      (setf (xlib:gcontext-foreground gc) (X-pixel port ink)
-            (xlib:gcontext-background gc) (X-pixel port bg.ink))
-      (let ((fn (text-style-mapping port (medium-text-style medium))))
-        (when (typep fn 'xlib:font)
-          (setf (xlib:gcontext-font gc) fn)))
-      (let ((device-region (medium-device-region medium)))
-        (unless (eq last-medium-device-region device-region)
-          (setf last-medium-device-region device-region)
-          (%set-gc-clipping-region medium gc)))
-      gc)))
+    (setf (xlib:gcontext-function gc) boole-1)
+    (setf (xlib:gcontext-foreground gc) (X-pixel port ink)
+          (xlib:gcontext-background gc) (X-pixel port bg.ink))
+    (let ((fn (text-style-mapping port (medium-text-style medium))))
+      (when (typep fn 'xlib:font)
+        (setf (xlib:gcontext-font gc) fn)))
+    (%set-gc-clipping-region medium gc)
+    gc))
 
 (defmethod medium-gcontext ((medium clx-medium) (ink uniform-compositum))
   (let ((opacity (climi::compositum-mask ink))
