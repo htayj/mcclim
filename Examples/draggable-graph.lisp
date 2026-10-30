@@ -13,6 +13,7 @@
 
 (define-application-frame draggable-graph-demo () ()
   (:menu-bar nil)
+  (:resize-frame t)
   (:panes (app (make-pane 'application-pane
                           :width :compute
                           :height :compute
