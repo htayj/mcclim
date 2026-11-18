@@ -318,7 +318,7 @@ contributed fixes to printing and geometry and developed a PDF
 backend, further extending @mcclim{}’s capabilities.
 
 From 2022 onward, the focus shifted to new functionality and
-modernization of core subsystems.  from Daniel Kochmański
+modernization of core subsystems. Daniel Kochmański
 (2016-present) refactored the native @emph{TrueType} renderer,
 introduced kerning and transformed text support, rewrote input
 editing, and implemented abstractions for completion and
