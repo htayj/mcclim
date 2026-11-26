@@ -1030,7 +1030,7 @@ that automates a large part of this task.  As we mentioned earlier,
 mechanism is used to obtain incremental redisplay.
 
 To use incremental redisplay, client code remains structured in the
-simple way that was mention above: after each iteration of the command
+simple way that was mentioned above: after each iteration of the command
 loop, the display function output the entire data structure as usual,
 except that it helps the incremental redisplay mechanism by telling @clim{}
 which piece of output corresponds to which piece of output during the
