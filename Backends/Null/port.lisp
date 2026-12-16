@@ -31,7 +31,7 @@
   (bounding-rectangle* region))
 
 (defmethod realize-mirror ((port null-port) (sheet mirrored-sheet-mixin))
-  nil)
+  :null-mirror)
 
 (defmethod destroy-mirror ((port null-port) (sheet mirrored-sheet-mixin))
   nil)
