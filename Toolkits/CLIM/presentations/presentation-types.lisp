@@ -426,11 +426,11 @@ filled in."
 (declaim (inline presentation-type-name))
 
 (defun presentation-type-name (type)
-  (cond ((atom type)
-         type)
-        ((atom (car type))
-         (car type))
-        (t (caar type))))
+  (etypecase type
+    (symbol               type)
+    (class                (class-name type))
+    ((cons symbol)        (car type))
+    ((cons (cons symbol)) (caar type))))
 
 (defun decode-parameters (type)
   (cond ((atom type)
@@ -780,34 +780,34 @@ suitable for SUPER-NAME"))
                                     ,description ,history
                                     ,parameters-are-types)))))
 
-(defun presentation-type-parameters (type-name &optional env)
-  (let ((maybe-type (get-ptype type-name env)))
+(defun presentation-type-parameters (type-spec &optional env)
+  (let ((maybe-type (get-ptype type-spec env)))
     (if (and maybe-type (typep maybe-type 'presentation-type-info))
         (parameters maybe-type)
         '())))
 
-(defun presentation-type-options (type-name &optional env)
-  (let ((maybe-type (get-ptype type-name env)))
+(defun presentation-type-options (type-spec &optional env)
+  (let ((maybe-type (get-ptype type-spec env)))
     (if (and maybe-type (typep maybe-type 'presentation-type-info))
         (options maybe-type)
         '())))
 
 ;;; XXX specification states, that the type-name must be a
 ;;; presentation type specifier. Should we error otherwise?
-(defmacro with-presentation-type-parameters ((type-name type) &body body)
-  (let ((ptype (get-ptype type-name)))
-    (unless (or ptype (compile-time-clos-p type-name))
-      (warn "~S is not a presentation type name." type-name))
+(defmacro with-presentation-type-parameters ((type-spec type) &body body)
+  (let ((ptype (get-ptype type-spec)))
+    (unless (or ptype (compile-time-clos-p type-spec))
+      (warn "~S is not a presentation type specifier." type-spec))
     (if (typep ptype 'presentation-type-info)
         (let* ((params-ll (parameters-lambda-list ptype))
                (params (gensym "PARAMS"))
                (type-var (gensym "TYPE-VAR"))
                (ignorable-vars (get-all-params params-ll)))
           `(let ((,type-var ,type))
-             (unless (eq ',type-name (presentation-type-name ,type-var))
+             (unless (eq ',type-spec (presentation-type-name ,type-var))
                (error "Presentation type specifier ~S does not match the name ~S"
                       ,type-var
-                      ',type-name))
+                      ',type-spec))
              (let ((,params (decode-parameters ,type-var)))
                (destructuring-bind ,params-ll ,params
                  (declare (ignorable ,@ignorable-vars))
@@ -815,22 +815,22 @@ suitable for SUPER-NAME"))
         `(let ()
            ,@body))))
 
-;;; XXX specification states, that the TYPE-NAME must be a
+;;; XXX specification states, that the TYPE-SPEC must be a
 ;;; presentation type specifier. Should we error otherwise?
-(defmacro with-presentation-type-options ((type-name type) &body body)
-  (let ((ptype (get-ptype type-name)))
-    (unless (or ptype (compile-time-clos-p type-name))
-      (warn "~S is not a presentation type name." type-name))
+(defmacro with-presentation-type-options ((type-spec type) &body body)
+  (let ((ptype (get-ptype type-spec)))
+    (unless (or ptype (compile-time-clos-p type-spec))
+      (warn "~S is not a presentation type specifier." type-spec))
     (if (typep ptype 'presentation-type-info)
         (let* ((options-ll (options-lambda-list ptype))
                (options (gensym "OPTIONS"))
                (type-var (gensym "TYPE-VAR"))
                (ignorable-vars (get-all-params options-ll)))
           `(let ((,type-var ,type))
-             (unless (eq ',type-name (presentation-type-name ,type-var))
+             (unless (eq ',type-spec (presentation-type-name ,type-var))
                (error "Presentation type specifier ~S does not match the name ~S"
                       ,type-var
-                      ',type-name))
+                      ',type-spec))
              (let ((,options (decode-options ,type-var)))
                (destructuring-bind ,options-ll ,options
                  (declare (ignorable ,@ignorable-vars))
