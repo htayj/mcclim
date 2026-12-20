@@ -72,9 +72,10 @@
   (and fn (funcall fn)))
 
 (defmethod process-next-event ((port sdl2-port) &key wait-function timeout)
-  (let ((*sdl2-port* port))
+  (let ((*sdl2-port* port)
+        (sdl-timeout (and timeout (truncate timeout 1000))))
     (loop (multiple-value-bind (result reason)
-              (%next-sdl2 wait-function timeout)
+              (%next-sdl2 wait-function sdl-timeout)
             (cond ((eventp result)
                    (distribute-event (port (event-sheet result)) result)
                    (return-from process-next-event
