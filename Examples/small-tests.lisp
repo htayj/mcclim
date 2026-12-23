@@ -151,7 +151,7 @@
   ()
   (:menu-bar nil)
   (:panes
-   (substring :text-field :value "inter" :max-width +fill+
+   (substring :text-field :value "inter"
                           :value-changed-callback
               (lambda (pane value)
                 (alexandria:when-let*
