@@ -64,17 +64,17 @@
         (time-2              (max 0 (- time-2 (now))))
         (t                   nil)))
 
-;; See if it's time to inject a scheduled event into the queue.
+;; Inject the scheduled events that are due into the queue.
 (defgeneric check-schedule (queue)
   (:method ((queue schedule-mixin))
-    (when-let* ((schedule-time (event-schedule-time queue))
-                (execute-p (>= (now) schedule-time))
-                (entry (pop (schedule-queue queue))))
-      (setf (event-schedule-time queue)
-            (if-let ((next-entry (first (schedule-queue queue))))
-              (schedule-entry-time next-entry)
-              nil))
-      (queue-append queue (schedule-entry-event entry)))))
+    (when-let ((schedule-time (event-schedule-time queue)))
+      (loop with now = (now)
+            while (and schedule-time (>= now schedule-time))
+            do (let ((entry (pop (schedule-queue queue)))
+                     (next-entry (first (schedule-queue queue))))
+                 (setf schedule-time (and next-entry (schedule-entry-time next-entry))
+                       (event-schedule-time queue) schedule-time)
+                 (queue-append queue (schedule-entry-event entry)))))))
 
 (defmethod queue-schedule ((queue schedule-mixin) event delay)
   (with-slots (schedule) queue
@@ -122,7 +122,6 @@
       (setf (queue-tail queue) nil))
     res))
 
-;;; FIXME what about overdue scheduled events? -- jd 2026-08-12
 (defun %queue-drain (queue)
   (let ((res (queue-head queue)))
     (unless (null res)

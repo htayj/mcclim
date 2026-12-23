@@ -285,8 +285,7 @@
 
 (defproperty input.queue.overdue-events-are-released-together
     ((kind (gen-input-queue-kind)) (count (gen-integer-in 0 5)))
-    (:suite :mcclim.properties.input
-     :known-failure "each queue operation releases at most one overdue event")
+    (:suite :mcclim.properties.input)
   (let ((queue (input-make-queue kind)))
     (loop for index from 0 below count
           do (climi::queue-schedule queue index 0))
