@@ -12,8 +12,8 @@ Only `Tests/properties/commands/*` and this file changed.
 
 ## Results
 
-Commands ran through `agent-job --memory-max 4G -- nix develop -c`, the last four
-rows and both replays also through a shared `flock` slot.
+Commands ran through `agent-job --memory-max 4G -- nix develop -c`, and all but
+the first row also through a shared `flock` slot.
 
 | Command | Result |
 |---|---|
@@ -210,6 +210,6 @@ prop-presentations, so the generator here leaves those characters out.
   and `translators.lisp`. I did not repeat them, but a later search for
   `accept-using-read` printed `accept.lisp:219-264`, which overlaps one of them;
   finding 2 uses it.
-- `tables.model` has `:max-size 40`, which limits it to about 50 operations in
+- `tables.model` has `:max-size 40`, which limits it to about 80 operations in
   a deep run, because each operation is followed by a comparison of all tables.
   Whether every property then fits the deep cap has not been measured.
