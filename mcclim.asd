@@ -138,6 +138,119 @@ interface management system."
                 :components ((:file "package")
                              (:file "test-page")))))
 
+(defsystem "mcclim/properties"
+  :depends-on ("mcclim"
+               "mcclim-raster-image"
+               "mcclim/test-util"
+               "alexandria"
+               "fiveam"
+               "check-it")
+  :components ((:module "Tests/properties"
+                :serial t
+                :components ((:file "package")
+                             (:file "harness")
+                             (:file "planted")
+                             (:module "generators"
+                              :serial t
+                              :components ((:file "base")
+                                           (:file "geometry")
+                                           (:file "scene")))
+                             (:module "support"
+                              :serial t
+                              :components ((:file "raster")
+                                           (:file "self-test")))
+                             (:module "geometry"
+                              :serial t
+                              :components ((:file "model")
+                                           (:file "transforms")
+                                           (:file "regions")
+                                           (:file "bounding-rectangles")
+                                           (:file "planted")
+                                           (:file "regressions")))
+                             (:module "drawing"
+                              :serial t
+                              :components ((:file "oracle")
+                                           (:file "shapes")
+                                           (:file "options")
+                                           (:file "designs")
+                                           (:file "planted")
+                                           (:file "regressions")))
+                             (:module "records"
+                              :serial t
+                              :components ((:file "model")
+                                           (:file "tree")
+                                           (:file "replay")
+                                           (:file "planted")
+                                           (:file "regressions")))
+                             (:module "redisplay"
+                              :serial t
+                              :components ((:file "documents")
+                                           (:file "redisplay")
+                                           (:file "planted")
+                                           (:file "regressions")))
+                             (:module "formatting"
+                              :serial t
+                              :components ((:file "text")
+                                           (:file "tables")
+                                           (:file "graphs")
+                                           (:file "planted")
+                                           (:file "regressions")))
+                             (:module "presentations"
+                              :serial t
+                              :components ((:file "generators")
+                                           (:file "lattice")
+                                           (:file "round-trip")
+                                           (:file "translators")
+                                           (:file "planted")
+                                           (:file "regressions")))
+                             (:module "input"
+                              :serial t
+                              :components ((:file "buffer-model")
+                                           (:file "editor")
+                                           (:file "gestures")
+                                           (:file "queue-model")
+                                           (:file "planted")
+                                           (:file "regressions")))
+                             (:module "commands"
+                              :serial t
+                              :components ((:file "generators")
+                                           (:file "tables")
+                                           (:file "parsing")
+                                           (:file "planted")
+                                           (:file "regressions")))
+                             (:module "sheets"
+                              :serial t
+                              :components ((:file "test-port")
+                                           (:file "model")
+                                           (:file "ops")
+                                           (:file "genealogy")
+                                           (:file "events")
+                                           (:file "tracking")
+                                           (:file "planted")
+                                           (:file "regressions")))
+                             (:module "layout"
+                              :serial t
+                              :components ((:file "generators")
+                                           (:file "space")
+                                           (:file "panes")
+                                           (:file "frames")
+                                           (:file "planted")
+                                           (:file "regressions"))))))
+  :perform (test-op (operation component)
+             (uiop:symbol-call '#:clim-properties '#:run-properties)))
+
+(defsystem "mcclim/robustness"
+  :depends-on ("mcclim/properties"
+               "clim-examples")
+  :components ((:module "Tests/robustness"
+                :serial t
+                :components ((:file "package")
+                             (:file "fuzz")
+                             (:file "faults")
+                             (:file "threads"))))
+  :perform (test-op (operation component)
+             (uiop:symbol-call '#:clim-robustness '#:run-robustness)))
+
 ;;; The fact that our CLIM implementation is McCLIM is already true now.
 ;;; This feature is notably used by ESA and DREI, in cases where they need to
 ;;; know whether they are compiled with McCLIM or another CLIM implementation.

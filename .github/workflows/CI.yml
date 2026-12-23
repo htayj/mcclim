@@ -37,3 +37,14 @@ jobs:
       with:
         name: gui-smoke
         path: gui-output
+
+  properties:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@v31
+    - name: Build the development shell
+      run: nix develop -c sbcl --version
+    - name: Run the property suites
+      run: nix develop -c scripts/properties
