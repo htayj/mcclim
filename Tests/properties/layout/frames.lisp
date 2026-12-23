@@ -163,8 +163,7 @@
         (gen-layout-leaf))))
 
 (defproperty layout.work.resize-linear ((tree (gen-layout-nest)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a resize allocates space quadratically often in the depth of the panes")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-frame (frame tree)
     (multiple-value-bind (width height)
         (values-list (first (layout-frame-geometry frame)))

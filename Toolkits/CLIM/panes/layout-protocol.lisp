@@ -272,15 +272,16 @@
    As a special option we allow align-x or align-y be :expand, which
    means that the child wouldn't be aligned in that direction but its
    size would be forced."
-  (let* ((sr           (compose-space child))
+  (let* ((region       (sheet-region child))
+         (sr           (compose-space child))
          ;; The child's dimension is clamped within its min/max space requirement
          (child-width  (if (eql :expand align-x)
-                           width
+                           (max 0 width)
                            (clamp width
                                   (space-requirement-min-width sr)
                                   (space-requirement-max-width sr))))
          (child-height (if (eql :expand align-y)
-                           height
+                           (max 0 height)
                            (clamp height
                                   (space-requirement-min-height sr)
                                   (space-requirement-max-height sr))))
@@ -296,7 +297,9 @@
                          ((:bottom) (+ y (- height child-height)))
                          ((:expand)  y) )))
     (move-and-resize-sheet child child-x child-y child-width child-height)
-    (allocate-space child child-width child-height)))
+    ;; A change of the region has allocated the space already.
+    (when (region-equal region (sheet-region child))
+      (allocate-space child child-width child-height))))
 
 ;;; Note
 
