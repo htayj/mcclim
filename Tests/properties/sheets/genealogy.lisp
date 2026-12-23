@@ -196,8 +196,7 @@ one on top."
 
 (defproperty sheets.genealogy.occluding-sheets
     ((placements (gen-sheets-placements)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "SHEET-OCCLUDING-SHEETS ignores the transformations of the siblings")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let* ((parent (sheets-node-in world t :top))
            (child (first (sheets-place-children world parent :leaf placements)))

@@ -147,14 +147,17 @@
        (sheet-viewable-p (sheet-parent sheet))))
 
 (defmethod sheet-occluding-sheets ((sheet basic-sheet) (child sheet))
-  (labels ((fun (l)
-                (cond ((eq (car l) child) '())
-                      ((and (sheet-enabled-p (car l))
-                            (region-intersects-region-p
-                             (sheet-region (car l)) (sheet-region child)))
-                       (cons (car l) (fun (cdr l))))
-                      (t (fun (cdr l))))))
-    (fun (sheet-children sheet))))
+  (flet ((region-in-parent (sheet)
+           (transform-region (sheet-transformation sheet) (sheet-region sheet))))
+    (loop with children = (sheet-children sheet)
+          with region = (if (member child children)
+                            (region-in-parent child)
+                            (error 'sheet-is-not-child))
+          for sibling in children
+          until (eq sibling child)
+          when (and (sheet-enabled-p sibling)
+                    (region-intersects-region-p (region-in-parent sibling) region))
+            collect sibling)))
 
 (defmethod map-over-sheets (function (sheet basic-sheet))
   (funcall function sheet)
