@@ -231,8 +231,7 @@ its record's rectangle does not touch."
                    (gen-integer-in 1 96) (gen-integer-in 1 96)))
      (clip (tuple :rect (gen-integer-in -96 96) (gen-integer-in -96 96)
                   (gen-integer-in 1 96) (gen-integer-in 1 96))))
-    (:suite :mcclim.properties.records
-     :known-failure "the bounds of a clipping record leave out what lies outside the sheet")
+    (:suite :mcclim.properties.records)
   (with-raster-image (stream)
     (records-only-recording (stream)
       (with-drawing-options (stream :clipping-region (realize clip))

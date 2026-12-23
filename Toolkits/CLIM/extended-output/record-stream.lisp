@@ -762,10 +762,7 @@ add output recording facilities. It is not instantiable."))
                (clip (transform-region tr region)))
           (with-new-output-record (sheet 'clipping-output-record record
                                          :clipping-region clip)
-            (call-next-method)
-            (setf (rectangle-edges* record)
-                  (bounding-rectangle*
-                   (region-intersection (sheet-region sheet) clip))))))
+            (call-next-method))))
       (call-next-method)))
 
 ;;; This may look like a good idea but it is not. With this method it is
