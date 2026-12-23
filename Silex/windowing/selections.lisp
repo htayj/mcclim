@@ -268,10 +268,14 @@
             (multiple-value-bind (lisp-object actual-format)
                 (port-internalize-selection port box sheet-2
                                             wire-object wire-format lisp-format)
+              ;; The object is returned in WIRE-FORMAT when it is not translated,
+              ;; and a translator may return a more specific format.
               (when (and actual-format
                          (or (eq lisp-format 't)
                              (port-selection-format-equal-p
-                              port box sheet-2 actual-format lisp-format)))
+                              port box sheet-2 actual-format lisp-format)
+                             (not (port-selection-format-equal-p
+                                   port box sheet-2 actual-format wire-format))))
                 (return-from %fulfill-selection
                   (values lisp-object actual-format))))))))))
 

@@ -79,3 +79,27 @@
         (port-cancel-selection-request port :local-selection r1))
       (ist (null ^it)
         (port-cancel-selection-request port :local-selection r2)))))
+
+;;; Formats
+
+(defclass translating-sheet (test-sheet) ())
+
+(defmethod port-internalize-selection
+    ((port basic-port) (box symbol) (sheet translating-sheet)
+     wire-object wire-format (lisp-format (eql 'real)))
+  (if (eql wire-format 'string)
+      (values (parse-integer wire-object) 'integer)
+      (values nil nil)))
+
+(5am:def-test request+formats ()
+  (with-test-port (port sheet)
+    (let ((translating (make-instance 'translating-sheet)))
+      (sheet-adopt-child (graft sheet) translating)
+      (publish-selection sheet :local-selection "42" 'string)
+      (5am:is (null (request-selection sheet :local-selection 'real)))
+      (5am:is (equal '("42" string)
+                     (multiple-value-list
+                      (request-selection sheet :local-selection '(real string)))))
+      (5am:is (equal '(42 integer)
+                     (multiple-value-list
+                      (request-selection translating :local-selection 'real)))))))
