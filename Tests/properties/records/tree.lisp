@@ -83,8 +83,7 @@
 
 (defproperty records.recompute-ignores-empty-children
     ((operations (gen-records-operations :smallest 0)))
-    (:suite :mcclim.properties.records :cost :stateful :max-size 30
-     :known-failure "TREE-RECOMPUTE-EXTENT includes empty children")
+    (:suite :mcclim.properties.records :cost :stateful :max-size 30)
   (do-records-forests (root stream operations)
     (tree-recompute-extent (records-node-record root))
     (records-check-extents root)))
