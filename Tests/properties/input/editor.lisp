@@ -278,8 +278,7 @@
 
 (defproperty input.editor.kill-goes-to-the-front-of-the-ring
     ((entries (gen-integer-in 1 6)) (steps (gen-integer-in 0 5)))
-    (:suite :mcclim.properties.input
-     :known-failure "a kill after yank-next is added in the middle of the kill ring")
+    (:suite :mcclim.properties.input)
   (input-call-with-editor
    (lambda (editor)
      (input-kill-entries editor entries)
