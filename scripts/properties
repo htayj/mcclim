@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/properties [--deep] [--suite NAME] [--seed N]
+       scripts/properties --planted [--suite NAME] [--seed N]
+       scripts/properties --replay NAME:SEED:TRIAL:SIZE [--defect NAME]
+
+Compiles the mcclim/properties system from this checkout and runs it. Prints
+the PROPERTY-RUN line and exits nonzero on a load error, a warning in the
+property system or a failure.
+
+  --deep          use the deep budget instead of the quick one
+  --suite NAME    run one module, for example geometry
+  --seed N        use this master seed instead of a random one
+  --planted       check that every planted defect makes a property fail
+  --replay SPEC   run one trial again; exits nonzero if it still fails
+  --defect NAME   install this planted defect during the replay
+USAGE
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --deep) export MCCLIM_PROPERTY_BUDGET=deep; shift ;;
+    --planted) export MCCLIM_PROPERTY_PLANTED=1; shift ;;
+    --suite|--seed|--replay|--defect)
+      [ $# -ge 2 ] || { usage >&2; exit 2; }
+      variable=${1#--}
+      export "MCCLIM_PROPERTY_${variable^^}=$2"
+      shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+
+source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
+trap 'rm -rf "$scratch"' EXIT
+
+checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
+use_build_directory "$build_cache/$checkout_id"
+
+lisp=(sbcl --noinform --no-sysinit --no-userinit --non-interactive
+      --load "$MCCLIM_ROOT/scripts/run-properties.lisp")
+log="$scratch/build.log"
+MCCLIM_PROPERTY_STAGE=build flock "$build_cache/$checkout_id.lock" \
+  "${lisp[@]}" > "$log" 2>&1 || {
+  grep -vE '^[0-9]+: ' "$log" | tail -n 80
+  echo "FAIL: the property system did not build without warnings"
+  exit 1
+}
+
+if "${lisp[@]}"; then
+  echo "PASS"
+else
+  echo "FAIL"
+  exit 1
+fi

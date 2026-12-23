@@ -139,7 +139,7 @@
                 do (return-from find-dest-translator translator))
              nil)
            (erase-old ()
-             (when last-event
+             (when (and last-event (sheet-grafted-p (event-sheet last-event)))
                (let ((window (event-sheet last-event))
                      (x (pointer-event-x last-event))
                      (y (pointer-event-y last-event)))

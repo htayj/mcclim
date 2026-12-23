@@ -62,9 +62,11 @@
             (pkgs.sbcl.withPackages lispDependencies)
             pkgs.coreutils
             pkgs.diffutils
+            pkgs.ghostscript
             pkgs.git
             pkgs.util-linux
             pkgs.imagemagick
+            pkgs.librsvg
             pkgs.xdotool
             pkgs.xmessage
             pkgs.xvfb

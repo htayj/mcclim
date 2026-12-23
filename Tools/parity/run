@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+  cat >&2 <<'USAGE'
+Usage: nix develop -c Tools/parity/run FRANZ-CLIM2-CHECKOUT [OUTPUT-DIRECTORY]
+
+Writes ledger.json and summary.md, by default to
+Documentation/Fork/parity/mechanical. Needs python3 on PATH.
+USAGE
+  exit 2
+fi
+
+tools=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+root=$(cd "$tools/../.." && pwd -P)
+franz=$(realpath "$1")
+out=$(realpath -m "${2:-$root/Documentation/Fork/parity/mechanical}")
+work=$(mktemp -d "${TMPDIR:-/tmp}/mcclim-parity.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+export PYTHONDONTWRITEBYTECODE=1
+
+python3 "$tools/gap.py" "$root" "$franz" "$work/gap.json" > "$work/gap.log"
+"$tools/probe" "$work/facts.json" > "$work/probe.log" 2>&1 || {
+  tail -n 40 "$work/probe.log" >&2
+  exit 1
+}
+tail -n 1 "$work/probe.log"
+python3 "$tools/ledger.py" "$work/facts.json" "$work/gap.json" "$franz" "$out"

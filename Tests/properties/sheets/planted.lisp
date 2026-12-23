@@ -1,0 +1,96 @@
+(cl:in-package #:clim-properties)
+
+(define-planted-defect sheets.disown-keeps-parent
+    (:suite :mcclim.properties.sheets
+     :method (sheet-disown-child :after (t sheet-parent-mixin)))
+  (lambda (sheet child &key errorp)
+    (declare (ignore sheet child errorp))))
+
+(define-planted-defect sheets.degraft-stops-at-children
+    (:suite :mcclim.properties.sheets
+     :method (sheet-disown-child :after (basic-sheet sheet)))
+  (lambda (sheet child &key errorp)
+    (declare (ignore errorp))
+    (note-sheet-disowned child)
+    (when (sheet-grafted-p sheet)
+      (climi::map-over-sheets (lambda (descendant)
+                                (climi::note-sheet-degrafted-internal (port sheet) descendant))
+                              child)
+      (mapc #'note-sheet-degrafted (cons child (sheet-children child))))))
+
+(define-planted-defect sheets.enabling-is-silent
+    (:suite :mcclim.properties.sheets :function (setf sheet-enabled-p))
+  (lambda (enabled sheet)
+    (let ((notifications (and (typep sheet 'sheets-probe)
+                              (copy-list (sheets-notifications sheet)))))
+      (call-original enabled sheet)
+      (when (typep sheet 'sheets-probe)
+        (setf (sheets-notifications sheet) notifications))
+      enabled)))
+
+(define-planted-defect sheets.disabled-child-gets-events
+    (:suite :mcclim.properties.sheets :function climi::compute-pointer-event-sheet)
+  (lambda (event)
+    (labels ((innermost (sheet x y)
+               (dolist (child (sheet-children sheet) sheet)
+                 (multiple-value-bind (child-x child-y) (map-sheet-position-to-child child x y)
+                   (when (region-contains-position-p (sheet-region child) child-x child-y)
+                     (return (if (sheet-direct-mirror child)
+                                 sheet
+                                 (innermost child child-x child-y))))))))
+      (innermost (event-sheet event) (pointer-event-x event) (pointer-event-y event)))))
+
+(define-planted-defect sheets.exits-outermost-first
+    (:suite :mcclim.properties.sheets :function climi::synthesize-boundary-events)
+  (lambda (port event)
+    (let ((dispatch #'climi::dispatch-event-copy)
+          (exits '())
+          (enters '()))
+      (setf (fdefinition 'climi::dispatch-event-copy)
+            (lambda (sheet event &optional class)
+              (if (eq class 'pointer-exit-event)
+                  (push (list sheet event class) exits)
+                  (push (list sheet event class) enters))))
+      (multiple-value-prog1
+          (unwind-protect (call-original port event)
+            (setf (fdefinition 'climi::dispatch-event-copy) dispatch))
+        (loop for arguments in (append exits (reverse enters))
+              do (apply dispatch arguments))))))
+
+(define-planted-defect sheets.tracking-buffers-stale-sheet
+    (:suite :mcclim.properties.sheets
+     :method (event-read (standard-sheet-input-mixin)))
+  (lambda (sheet)
+    (let ((event (call-original sheet)))
+      (with-output-buffered ((event-sheet event))
+        event))))
+
+(define-planted-defect sheets.stale-events-are-handled
+    (:suite :mcclim.properties.sheets :method (sheet-grafted-p (basic-sheet)))
+  (lambda (sheet)
+    (let ((parent (sheet-parent sheet)))
+      (or (null parent) (sheet-grafted-p parent)))))
+
+(define-planted-defect sheets.grab-ignores-coordinates
+    (:suite :mcclim.properties.sheets :function climi::do-get-pointer-position)
+  (lambda (sheet event)
+    (declare (ignore sheet))
+    (values (pointer-event-x event) (pointer-event-y event))))
+
+(define-planted-defect sheets.release-keeps-pressed-sheet
+    (:suite :mcclim.properties.sheets :function (setf climi::port-pressed-sheet))
+  (lambda (sheet port)
+    (when sheet
+      (call-original sheet port))))
+
+(define-planted-defect sheets.raise-leaves-mirror
+    (:suite :mcclim.properties.sheets :method (raise-sheet (sheet-parent-mixin)))
+  (lambda (sheet)
+    (when (sheet-parent sheet)
+      (climi::raise-sheet-internal sheet (sheet-parent sheet)))))
+
+(define-planted-defect sheets.destroy-keeps-cursor
+    (:suite :mcclim.properties.sheets
+     :method (climi::destroy-mirror :after (basic-port t)))
+  (lambda (port sheet)
+    (declare (ignore port sheet))))

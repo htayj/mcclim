@@ -12,6 +12,8 @@ are run once without arguments.
 
   --output DIR       write each run to DIR/CASE-N
   --timeout SECONDS  limit for each run, passed to scripts/gui-replay
+
+MCCLIM_GUI_TIME_SCALE applies to each run; see scripts/gui-replay --help.
 USAGE
 }
 

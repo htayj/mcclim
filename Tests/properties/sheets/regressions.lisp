@@ -1,0 +1,63 @@
+(cl:in-package #:clim-properties)
+
+(define-regression sheets.genealogy.adopt-twice.pin-1 sheets.genealogy.adopt-twice 0 nil)
+(define-regression sheets.genealogy.disown-stranger.pin-1 sheets.genealogy.disown-stranger
+  :multi nil t)
+(define-regression sheets.genealogy.disown-stranger.pin-2 sheets.genealogy.disown-stranger
+  :single t nil)
+(define-regression sheets.genealogy.reorder-only-child.pin-1
+  sheets.genealogy.reorder-only-child nil)
+(define-regression sheets.genealogy.occluding-sheets.pin-1 sheets.genealogy.occluding-sheets
+  ((0 0 2 2 nil) (0 -2 2 2 nil)))
+(define-regression sheets.genealogy.occluding-sheets.pin-2 sheets.genealogy.occluding-sheets
+  ((0 6 2 8 nil) (0 14 2 2 nil)))
+
+(define-regression sheets.geometry.delta-transformation.pin-1
+  sheets.geometry.delta-transformation
+  (:tr 1 0 0 1 0 1) (:tr 1 0 0 1/2 0 0) (:point 0 0))
+(define-regression sheets.geometry.reparented-native-position.pin-1
+  sheets.geometry.reparented-native-position 0 -2 nil)
+(define-regression sheets.geometry.resize-ungrafted.pin-1
+  sheets.geometry.resize-ungrafted 2 2)
+
+(define-regression sheets.mirrors.enable-ungrafted.pin-1 sheets.mirrors.enable-ungrafted
+  :top nil)
+(define-regression sheets.mirrors.icon-ungrafted.pin-1 sheets.mirrors.icon-ungrafted)
+(define-regression sheets.mirrors.cursor-ungrafted.pin-1 sheets.mirrors.cursor-ungrafted
+  :leaf)
+(define-regression sheets.mirrors.grafted-geometry.pin-1 sheets.mirrors.grafted-geometry
+  0 0 2 2)
+(define-regression sheets.mirrors.visibility.pin-1 sheets.mirrors.visibility ((:disable 1)))
+(define-regression sheets.mirrors.stacking-after-reorder.pin-1
+  sheets.mirrors.stacking-after-reorder 2 1)
+(define-regression sheets.mirrors.stacking-after-grafting.pin-1
+  sheets.mirrors.stacking-after-grafting 2)
+
+(define-regression sheets.events.distribution.pin-1 sheets.events.distribution
+  ((:motion 1 1) (:motion-into 3)))
+(define-regression sheets.events.distribution.pin-2 sheets.events.distribution
+  ((:move-and-resize 13 0 -2 2 4) (:motion-into 1)))
+(define-regression sheets.events.drag-outside.pin-1 sheets.events.drag-outside
+  ((1 41) (1 1)))
+(define-regression sheets.events.native-coordinates.pin-1 sheets.events.native-coordinates
+  3 0)
+(define-regression sheets.events.none-to-degrafted.pin-1 sheets.events.none-to-degrafted
+  0 nil)
+
+(define-regression sheets.hygiene.pointer-sheet.pin-1 sheets.hygiene.pointer-sheet 0)
+(define-regression sheets.hygiene.pressed-sheet.pin-1 sheets.hygiene.pressed-sheet 0)
+(define-regression sheets.hygiene.grabbed-sheet.pin-1 sheets.hygiene.grabbed-sheet 0)
+(define-regression sheets.hygiene.focus.pin-1 sheets.hygiene.focus 0)
+(define-regression sheets.hygiene.top-level-focus.pin-1 sheets.hygiene.top-level-focus 0)
+
+(define-regression sheets.queues.listen.pin-1 sheets.queues.listen nil)
+(define-regression sheets.queues.read-after-degraft.pin-1 sheets.queues.read-after-degraft
+  :read-no-hang nil)
+(define-regression sheets.queues.configuration.pin-1 sheets.queues.configuration :child 2)
+(define-regression sheets.frames.disable-settles.pin-1 sheets.frames.disable-settles 2)
+(define-regression sheets.frames.adopt-again.pin-1 sheets.frames.adopt-again nil)
+
+;;; The cycle of Tests/gui/replays/menu-crossing: First is open, then its first
+;;; item, Second, the item below Second and First, faster than the events are read.
+(define-regression sheets.tracking.menu-crossing.pin-1 sheets.tracking.menu-crossing
+  ((:first-action nil) (:second nil) (:second-action nil) (:first nil)))

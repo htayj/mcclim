@@ -1,3 +1,4 @@
+(require :sb-posix)
 (require :asdf)
 
 (defpackage "GUI-DRIVER"
@@ -8,7 +9,7 @@
 (defconstant +still-running+ 124)
 (defconstant +driver-error+ 125)
 
-(defvar *arguments* (rest (member "--end-toplevel-options" sb-ext:*posix-argv* :test #'string=)))
+(defvar *arguments* (rest sb-ext:*posix-argv*))
 (defvar *case* (uiop:ensure-directory-pathname (uiop:getenv "GUI_CASE")))
 (defvar *output* (uiop:ensure-directory-pathname (uiop:getenv "GUI_OUTPUT")))
 (defvar *here* *load-truename*)
@@ -18,31 +19,112 @@
 (defun path (name &optional (extension "png"))
   (concatenate 'string (uiop:native-namestring *output*) name "." extension))
 
-(defun xd (&rest args)
+(defun run-xdotool (args)
   (uiop:run-program (cons "xdotool" (mapcar #'princ-to-string args))
                     :output :lines :error-output *standard-output*))
 
 (defun app-alive-p ()
   (uiop:process-alive-p *proc*))
 
+(defun process-threads (pid)
+  (mapcar (lambda (directory) (uiop:native-namestring directory))
+          (directory (format nil "/proc/~D/task/*/" pid) :resolve-symlinks nil)))
+
+(defun read-proc-line (directory name)
+  "The first line of a file in /proc, or NIL if it is empty or the thread is gone."
+  (handler-case (with-open-file (in (concatenate 'string directory name))
+                  (read-line in nil))
+    ((or file-error stream-error) () nil)))
+
+(defun stat-fields (directory)
+  "The fields of a stat file from the state on, or NIL if the thread is gone."
+  (let ((line (read-proc-line directory "stat")))
+    (when line
+      (uiop:split-string (subseq line (+ 2 (position #\) line :from-end t)))))))
+
+(defun thread-children (directory)
+  (mapcar #'parse-integer
+          (remove "" (uiop:split-string (or (read-proc-line directory "children") ""))
+                  :test #'string=)))
+
+(defun observed-processes (&optional (pid (sb-posix:getppid)))
+  "The X server, the application and the programs started by the driver. All of
+them descend from xvfb-run, the parent of the driver."
+  (let ((others (loop for thread in (process-threads pid)
+                      append (mapcan #'observed-processes (thread-children thread)))))
+    (if (= pid (sb-posix:getpid)) others (cons pid others))))
+
+(defun busy-p ()
+  "True if an observed thread runs, waits for a processor or waits for the disk."
+  (loop for pid in (observed-processes)
+        thereis (loop for thread in (process-threads pid)
+                      thereis (member (first (stat-fields thread)) '("R" "D")
+                                      :test #'equal))))
+
+(defun cpu-seconds ()
+  "The user CPU time of the observed processes. System time is left out because
+it grows when the machine is short of memory."
+  (loop for pid in (observed-processes)
+        for ticks = (nth 11 (stat-fields (format nil "/proc/~D/" pid)))
+        when ticks sum (/ (parse-integer ticks) 100)))
+
+(defun seconds-since (start)
+  (round (- (get-internal-real-time) start) internal-time-units-per-second))
+
 (defun wait-until (predicate &key (timeout 10) (interval .05))
-  (loop with deadline = (+ (get-internal-real-time)
-                           (* timeout internal-time-units-per-second))
+  "Poll PREDICATE. Give up when the observed processes have been idle for TIMEOUT
+seconds in total or have used three times as much CPU time."
+  (loop with cpu-limit = (+ (cpu-seconds) (* 3 timeout))
+        with idle = 0
         thereis (funcall predicate)
-        while (< (get-internal-real-time) deadline)
-        do (sleep interval)))
+        while (and (< idle timeout) (< (cpu-seconds) cpu-limit))
+        do (sleep interval)
+           (unless (busy-p)
+             (incf idle interval))))
+
+(defun settle (&key (timeout 10))
+  "Wait until the observed processes have been idle for 0.14 s."
+  (loop with start = (get-internal-real-time)
+        with cpu-limit = (+ (cpu-seconds) (* 3 timeout))
+        with quiet = 0
+        until (= quiet 7)
+        do (sleep .02)
+           (setf quiet (if (busy-p) 0 (1+ quiet)))
+           (when (>= (cpu-seconds) cpu-limit)
+             (error "The application did not settle within ~D s of CPU time, ~D s elapsed"
+                    (* 3 timeout) (seconds-since start)))))
+
+(defun pause (seconds)
+  (sleep seconds)
+  (settle))
+
+(defun xd (&rest args)
+  "Run xdotool. At each sleep command, also wait for the application to settle."
+  (let ((position (unless (member "type" args :test #'equal)
+                    (position "sleep" args :test #'equal))))
+    (if position
+        (destructuring-bind (seconds &rest others) (nthcdr (1+ position) args)
+          (append (when (plusp position)
+                    (run-xdotool (subseq args 0 position)))
+                  (progn (pause (if (stringp seconds)
+                                    (let ((*read-eval* nil))
+                                      (read-from-string seconds))
+                                    seconds))
+                         (when others
+                           (apply #'xd others)))))
+        (run-xdotool args))))
 
 (defun away ()
   (xd "mousemove" 1180 850))
 
 (defun move (x y &optional (wait .09))
   (xd "mousemove" "--window" *win* x y)
-  (sleep wait))
+  (pause wait))
 
 (defun click (x y &optional (wait .09))
-  (xd "mousemove" "--window" *win* x y
-      "sleep" ".02" "mousedown" 1 "sleep" ".02" "mouseup" 1)
-  (sleep wait))
+  (run-xdotool (list "mousemove" "--window" *win* x y
+                     "sleep" ".02" "mousedown" 1 "sleep" ".02" "mouseup" 1))
+  (pause wait))
 
 (defun key (&rest keysyms)
   (apply #'xd "key" keysyms))
@@ -50,14 +132,14 @@
 (defun enter (string &optional (wait .5))
   (xd "type" "--delay" 14 string)
   (xd "key" "Return")
-  (sleep wait))
+  (pause wait))
 
 (defun resize (width height &optional (wait .055))
   (xd "windowsize" *win* width height)
-  (sleep wait))
+  (pause wait))
 
 (defun snap (name &optional root)
-  (sleep .14)
+  (settle)
   (uiop:run-program (list "import" "-window" (if root "root" *win*) "-strip" (path name))
                     :error-output *standard-output*))
 
@@ -65,6 +147,7 @@
   (let ((pixels (parse-integer
                  (uiop:run-program
                   (list "magick" (path reference) (path image)
+                        "-colorspace" "sRGB" "-type" "TrueColor"
                         "-compose" "difference" "-composite" "-channel" "RGB"
                         "-separate" "+channel" "-evaluate-sequence" "max"
                         "-threshold" "0" "-precision" "12"
@@ -77,13 +160,21 @@
   (uiop:read-file-string (path "app" "log")))
 
 (defun wait-for-log (text &key (timeout 10))
-  (or (wait-until (lambda () (search text (app-log))) :timeout timeout)
-      (error "The application did not log ~S within ~A s" text timeout)))
+  (let ((start (get-internal-real-time)))
+    (or (wait-until (lambda () (search text (app-log))) :timeout timeout)
+        (error "The application did not log ~S within ~A s idle or ~A s of CPU time, ~D s elapsed"
+               text timeout (* 3 timeout) (seconds-since start)))))
 
 (defun visible-windows ()
   (rest (xd "search" "--onlyvisible" "--maxdepth" 1 "--name" ".*")))
 
+(defun display-ready-p ()
+  (zerop (nth-value 2 (uiop:run-program '("xdotool" "getdisplaygeometry")
+                                        :ignore-error-status t))))
+
 (defun launch ()
+  (unless (wait-until #'display-ready-p)
+    (error "The X server did not start"))
   (setf *proc*
         (uiop:launch-program
          (list "sbcl" "--noinform" "--no-sysinit" "--no-userinit" "--non-interactive"
@@ -94,10 +185,10 @@
   (wait-until (lambda ()
                 (or (not (app-alive-p))
                     (setf *win* (first (visible-windows)))))
-              :timeout 90 :interval .1)
+              :timeout 30 :interval .1)
   (unless *win*
     (error "The application opened no window"))
-  (sleep .6)
+  (settle)
   (xd "windowfocus" *win*)
   (away)
   (format t "~&~{~A~%~}" (xd "getwindowname" *win* "getwindowgeometry" *win*))

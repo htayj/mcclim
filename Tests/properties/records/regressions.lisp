@@ -1,0 +1,136 @@
+(cl:in-package #:clim-properties)
+
+(define-regression records.add-rejects-distant-ancestor.pin-1
+    records.add-rejects-distant-ancestor
+  ((:add-compound 0 :sequence) (:add-compound 1 :sequence)) 0)
+
+(define-regression records.clear-resets-extent-to-origin.pin-1
+    records.clear-resets-extent-to-origin
+  0 0 :sequence ((:rect 0 0 1 1) (:rect 0 1 1 1)) t)
+
+(define-regression records.extent-ignores-empty-children.pin-1
+    records.extent-ignores-empty-children
+  ((:add 0 0 -2 0 1) (:add-compound 0 :sequence) (:clear 1)))
+
+(define-regression records.extent-ignores-empty-children.pin-2
+    records.extent-ignores-empty-children
+  ((:add 0 0 0 1 1) (:add-compound 0 :sequence) (:move 2 0 2)))
+
+(define-regression records.recompute-ignores-empty-children.pin-1
+    records.recompute-ignores-empty-children
+  ((:add 0 0 1 0 1) (:add-compound 0 :sequence)))
+
+(define-regression records.region-query-agrees-on-thin-children.pin-1
+    records.region-query-agrees-on-thin-children
+  (:rect 0 0 1 0) (:rect 0 0 1 1))
+
+(define-regression records.sequence-delete-ignores-foreign-child.pin-1
+    records.sequence-delete-ignores-foreign-child
+  nil (:rect 0 0 1 1) t)
+
+(define-regression records.tree-delete-ignores-foreign-child.pin-1
+    records.tree-delete-ignores-foreign-child
+  nil (:rect 0 0 1 1) nil)
+
+(define-regression records.tree-region-query-with-offset.pin-1
+    records.tree-region-query-with-offset
+  ((:add 0 0 0 1 1)) ((:rect 0 0 1 1)) -2 0)
+
+(define-regression records.recording-stream-draws.pin-1
+    records.recording-stream-draws
+  (:scene ((:draw-rectangle (:rect 0 0 1 1) nil (:rgb 0 0 0)
+                            (:line-style 1 :butt :miter nil)))
+          nil nil))
+
+(define-regression records.text-replay-equals-drawing.pin-1
+    records.text-replay-equals-drawing
+  "!")
+
+(define-regression records.disabled-recording-keeps-text-out.pin-1
+    records.disabled-recording-keeps-text-out
+  ("a"))
+
+(define-regression records.square-cap-stays-in-bounds.pin-1
+    records.square-cap-stays-in-bounds
+  (:line 10 10 30 30) 6)
+
+(define-regression records.clipped-output-keeps-bounds.pin-1
+    records.clipped-output-keeps-bounds
+  (:rect 0 0 65 1) (:rect 15 0 50 1))
+
+(define-regression records.arc-stays-in-bounds.pin-1
+    records.arc-stays-in-bounds
+  (:ellipse 0 0 1 0 2 2 2.617993877991494d0 5.759586531581287d0) t)
+
+(define-regression records.replay-restores-cleared-canvas.pin-1
+    records.replay-restores-cleared-canvas
+  (:scene ((:draw-rectangle (:rect 0 0 1 1) nil (:rgb 0 0 0) (:line-style 1 :butt :miter nil))
+           (:draw-ellipse (:ellipse 0 0 1 0 0 1 0.0d0 0.1308996938995747d0) nil (:rgb 0 0 0)
+                          (:line-style 3 :square :miter nil)))
+          (:tr 0 -1 -1 0 32 32) nil))
+
+(define-regression records.replay-restores-cleared-canvas.pin-2
+    records.replay-restores-cleared-canvas
+  (:scene ((:draw-polygon (:polygon (0 0) (8 0) (0 8)) nil (:rgb 0 0 0)
+                          (:line-style 1 :butt :miter nil))
+           (:draw-ellipse (:ellipse 0 0 2 0 0 1 0.0d0 0.39269908169872414d0) nil (:rgb 0 0 0)
+                          (:line-style 4 :butt :miter nil)))
+          (:tr 0 -1 -1 0 32 32) nil))
+
+(define-regression records.replay-restores-cleared-canvas.pin-3
+    records.replay-restores-cleared-canvas
+  (:scene ((:draw-line (:line 0 0 0 0) (:rgb 0 0 0) (:line-style 1 :butt :miter nil))
+           (:draw-ellipse (:ellipse 0 0 1 0 0 3 0.2617993877991494d0 2.748893571891069d0) nil
+                          (:rgb 0 0 0) (:line-style 1 :butt :miter 0)))
+          (:tr 0 -1 -1 0 32 32) (:rectangle-set (:rect 0 0 32 32))))
+
+(define-regression records.replay-restores-cleared-canvas.pin-4
+    records.replay-restores-cleared-canvas
+  (:scene ((:draw-line (:line 0 0 0 0) (:rgb 0 0 0) (:line-style 1 :butt :miter nil))
+           (:draw-line (:line 1 41 0 40) (:rgb 0 0 0) (:line-style 5 :square :miter nil)))
+          (:tr 1 0 0 1 32 27) nil))
+
+(define-regression records.replay-equals-drawing.pin-1
+    records.replay-equals-drawing
+  (:scene ((:draw-ellipse (:ellipse 0 0 1 0 0 3 0.6544984694978735d0 1.308996938995747d0) nil
+                          (:rgb 0 0 0) (:line-style 2 :butt :miter 0)))
+          (:tr 0 1 1 0 32 32) nil))
+
+(define-regression records.replay-restores-cleared-canvas.pin-5
+    records.replay-restores-cleared-canvas
+  (:scene ((:draw-line (:line 0 0 0 0) (:rgb 0 0 0) (:line-style 1 :butt :miter nil))
+           (:draw-ellipse (:ellipse 0 0 3 0 0 2 0.1308996938995747d0 0.6544984694978735d0) nil
+                          (:rgb 0 0 0) (:line-style 2 :butt :miter nil)))
+          (:tr 0 1 1 0 32 32) nil))
+
+(define-regression records.outline-stays-in-bounds.pin-1
+    records.outline-stays-in-bounds
+  :lines (0 0 1 1 0 0 0 0) 2 :square :miter nil)
+
+(define-regression records.outline-stays-in-bounds.pin-2
+    records.outline-stays-in-bounds
+  :open (-1 10 25 18 0 0 0 0) 3 :round :bevel t)
+
+(define-regression records.outline-stays-in-bounds.pin-3
+    records.outline-stays-in-bounds
+  :open (51 30 8 -1 4 0 5 0) 3 :round :bevel t)
+
+(define-regression records.transformed-arc-stays-in-bounds.pin-1
+    records.transformed-arc-stays-in-bounds
+  (:ellipse 13 0 1 0 3 8 0.7853981633974483d0 5.105088062083413d0) nil 2 1)
+
+(define-regression records.transformed-arc-stays-in-bounds.pin-2
+    records.transformed-arc-stays-in-bounds
+  (:ellipse 0 0 2 0 0 1 0.1308996938995747d0 0.2617993877991494d0) nil 1 1/2)
+
+(define-regression records.switched-recording-keeps-its-text.pin-1
+    records.switched-recording-keeps-its-text
+  ((:text nil "a") (:text nil "a")))
+
+(define-regression records.clear-resets-extent-to-origin.pin-2
+    records.clear-resets-extent-to-origin
+  7 9 :tree ((:rect 50 50 10 10)) nil)
+
+(define-regression records.clear-resets-extent-to-origin.pin-3
+    records.clear-resets-extent-to-origin
+  7 9 :sequence ((:rect 50 50 10 10)) t)

@@ -1,0 +1,11 @@
+(defun probe-call (function)
+  (handler-case (multiple-value-list (funcall function))
+    (error (condition)
+      (list :signals (type-of condition) (and (typep condition 'parse-error) :parse-error)))))
+(defmacro probe (&rest forms)
+  `(list ,@(mapcar #'(lambda (form) `(list ',form (probe-call #'(lambda () ,form)))) forms)))
+(defun probe-round-trip (object type)
+  (let ((text (present-to-string object type :acceptably t)))
+    (list text (probe-call #'(lambda () (accept-from-string type text))))))
+(defun probe-odd-p (object) (and (integerp object) (oddp object)))
+:ready

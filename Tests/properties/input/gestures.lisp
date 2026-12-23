@@ -1,0 +1,203 @@
+(cl:in-package #:clim-properties)
+
+(defparameter *input-modifiers*
+  `((:shift ,+shift-key+) (:control ,+control-key+) (:meta ,+meta-key+)
+    (:super ,+super-key+) (:hyper ,+hyper-key+)))
+
+(defparameter *input-keyboard-keys*
+  (append (cons #\a (remove #\a (code-range 32 126)))
+          '(:newline :linefeed :return :tab :backspace :page :rubout
+            :left :right :up :down :home :end :f1 :f12)))
+
+(defparameter *input-character-keys*
+  '((:newline #\Newline) (:linefeed #\Linefeed) (:return #\Return) (:tab #\Tab)
+    (:backspace #\Backspace) (:page #\Page) (:rubout #\Rubout)))
+
+(defparameter *input-buttons*
+  `((:left ,+pointer-left-button+) (:middle ,+pointer-middle-button+)
+    (:right ,+pointer-right-button+)))
+
+(defparameter *input-button-events*
+  '((:pointer-button-press pointer-button-press-event)
+    (:pointer-button-release pointer-button-release-event)))
+
+(defun input-modifier-names (bits)
+  (loop for (name) in *input-modifiers*
+        for index from 0
+        when (logbitp index bits) collect name))
+
+(defun input-modifier-state (bits)
+  (loop for (nil state) in *input-modifiers*
+        for index from 0
+        when (logbitp index bits) sum state))
+
+(defun input-gesture-valid-p (type key bits)
+  (and (typep bits '(integer 0 31))
+       (if (eq type :keyboard)
+           (member key *input-keyboard-keys*)
+           (and (or (eq type :pointer-button) (assoc type *input-button-events*))
+                (assoc key *input-buttons*)))
+       t))
+
+(define-input-descriptor :gesture (type key bits)
+  (input-gesture-valid-p type key bits))
+
+(define-generator gen-input-gesture () (lambda (value) (descriptor-kind-p value :gesture))
+  (frequency
+   (3 (tuple :gesture :keyboard (apply #'gen-member *input-keyboard-keys*)
+             (gen-integer-in 0 31)))
+   (2 (tuple :gesture
+             (gen-member :pointer-button :pointer-button-press :pointer-button-release)
+             (gen-member :left :middle :right) (gen-integer-in 0 31)))))
+
+(defun input-near-gesture (gesture change)
+  "GESTURE with one thing different, or the same for :SAME."
+  (destructuring-bind (type key bits) (rest gesture)
+    (flet ((next (item list)
+             (or (second (member item list)) (first list))))
+      (case change
+        (:same gesture)
+        (:key `(:gesture ,type ,(next key (if (eq type :keyboard)
+                                              *input-keyboard-keys*
+                                              '(:left :middle :right)))
+                         ,bits))
+        (:type (if (eq type :keyboard)
+                   `(:gesture :pointer-button-press :left ,bits)
+                   `(:gesture ,(next type '(:pointer-button-press :pointer-button-release))
+                              ,key ,bits)))
+        (t `(:gesture ,type ,key ,(logxor bits (ash 1 change))))))))
+
+(defun input-event-type (type)
+  (if (eq type :pointer-button) :pointer-button-press type))
+
+(defun input-gesture-matches-p (event specification)
+  "The rule of section 22.3: the key or button and all modifiers agree. Newline
+and linefeed are one character in SBCL."
+  (destructuring-bind ((type key bits) (wanted-type wanted-key wanted-bits))
+      (list (rest (subst :newline :linefeed event))
+            (rest (subst :newline :linefeed specification)))
+    (and (eql key wanted-key)
+         (= bits wanted-bits)
+         (or (eq (input-event-type type) wanted-type)
+             (and (eq wanted-type :pointer-button) (not (eq type :keyboard)))))))
+
+(defun input-gesture-data (gesture)
+  "The device name and modifier state of the event for GESTURE."
+  (destructuring-bind (type key bits) (rest gesture)
+    (values (if (eq type :keyboard)
+                (or (second (assoc key *input-character-keys*)) key)
+                (second (assoc key *input-buttons*)))
+            (input-modifier-state bits))))
+
+(defun input-gesture-event (gesture)
+  (destructuring-bind (type key bits) (rest gesture)
+    (declare (ignore bits))
+    (multiple-value-bind (device modifiers) (input-gesture-data gesture)
+      (if (eq type :keyboard)
+          (input-press nil (if (characterp key) (intern (string key) '#:keyword) key)
+                       (and (characterp device) device) modifiers)
+          (make-instance (second (assoc (input-event-type type) *input-button-events*))
+                         :sheet nil :pointer nil :button device
+                         :modifier-state modifiers)))))
+
+(defun input-add-gesture (name gesture &rest options)
+  (destructuring-bind (type key bits) (rest gesture)
+    (apply #'add-gesture-name name type (cons key (input-modifier-names bits)) options)))
+
+(defmacro with-input-gesture-name ((name) &body body)
+  `(let ((,name (gensym "GESTURE")))
+     (unwind-protect (progn ,@body)
+       (delete-gesture-name ,name))))
+
+(defproperty input.gestures.match-their-specifications
+    ((specifications (list (gen-input-gesture) :min-length 1 :max-length 4))
+     (index (gen-natural))
+     (change (gen-member :same :key :type 0 1 2 3 4)))
+    (:suite :mcclim.properties.input)
+  (with-input-gesture-name (name)
+    (dolist (specification specifications)
+      (input-add-gesture name specification))
+    (let* ((specification (nth (mod index (length specifications)) specifications))
+           (gesture (input-near-gesture specification change))
+           (event (input-gesture-event gesture))
+           (expected (some (lambda (specification)
+                             (input-gesture-matches-p gesture specification))
+                           specifications))
+           (matched (event-matches-gesture-name-p event name)))
+      (classify (if expected :match :mismatch))
+      (holds (eq (and matched t) (and expected t)) "event ~S" gesture)
+      (multiple-value-bind (device modifiers) (input-gesture-data gesture)
+        (holds (eq (and (climi::event-data-matches-gesture-p
+                         (input-event-type (second gesture)) device modifiers
+                         (climi::find-gesture name))
+                        t)
+                   (and matched t)))
+        (holds (eq (and (modifier-state-matches-gesture-name-p modifiers name) t)
+                   (and (find (fourth gesture) specifications :key #'fourth) t))))
+      (delete-gesture-name name)
+      (holds (not (event-matches-gesture-name-p event name))))))
+
+(defproperty input.gestures.unique-replaces-others
+    ((old (gen-input-gesture)) (new (gen-input-gesture)))
+    (:suite :mcclim.properties.input)
+  (with-input-gesture-name (name)
+    (input-add-gesture name old)
+    (input-add-gesture name new :unique t)
+    (holds (event-matches-gesture-name-p (input-gesture-event new) name))
+    (holds (eq (and (event-matches-gesture-name-p (input-gesture-event old) name) t)
+               (input-gesture-matches-p old new)))))
+
+(defproperty input.gestures.wildcard-modifiers-match-any-state
+    ((bits (gen-integer-in 0 31)))
+    (:suite :mcclim.properties.input)
+  (with-input-gesture-name (name)
+    (add-gesture-name name :pointer-button-press '(:left t))
+    (holds (event-matches-gesture-name-p
+            (input-gesture-event `(:gesture :pointer-button-press :left ,bits)) name))
+    (holds (modifier-state-matches-gesture-name-p (input-modifier-state bits) name))))
+
+(defproperty input.gestures.every-button-event-can-be-matched
+    ((kind (gen-member :press :release :hold :click :double-click :click-and-hold)))
+    (:suite :mcclim.properties.input)
+  (flet ((event (button)
+           (make-instance (ecase kind
+                            (:press 'pointer-button-press-event)
+                            (:release 'pointer-button-release-event)
+                            (:hold 'pointer-button-hold-event)
+                            (:click 'pointer-click-event)
+                            (:double-click 'pointer-double-click-event)
+                            (:click-and-hold 'pointer-click-and-hold-event))
+                          :sheet nil :pointer nil :button button)))
+    (with-input-gesture-name (name)
+      (add-gesture-name name :pointer-button '(:left))
+      (holds (event-matches-gesture-name-p (event +pointer-left-button+) name))
+      (holds (not (event-matches-gesture-name-p (event +pointer-right-button+) name))))
+    (with-input-gesture-name (name)
+      (add-gesture-name name :pointer-button-press '(:left))
+      (holds (eq (and (event-matches-gesture-name-p (event +pointer-left-button+) name) t)
+                 (eq kind :press))))))
+
+;;; The editor's own command table
+
+(defun input-physical-gestures (designator)
+  (loop for (type device modifiers) in (if (symbolp designator)
+                                           (climi::find-gesture designator)
+                                           (list (climi::ensure-physical-gesture designator)))
+        if (eq type :indirect)
+          append (input-physical-gestures device)
+        else
+          collect (list type device modifiers)))
+
+(defproperty input.gestures.editor-commands-are-unambiguous
+    () (:suite :mcclim.properties.input)
+  (let ((names (remove :ie-insert-object
+                       (alexandria:hash-table-keys climi::*input-editor-commands*))))
+    (holds (> (length names) 30))
+    (dolist (name names)
+      (loop for (type device modifiers) in (input-physical-gestures name)
+            do (holds (equal (remove-if-not
+                              (lambda (other)
+                                (climi::event-data-matches-gesture-p
+                                 type device modifiers (input-physical-gestures other)))
+                              names)
+                             (list name)))))))

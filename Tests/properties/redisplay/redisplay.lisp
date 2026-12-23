@@ -1,0 +1,220 @@
+(cl:in-package #:clim-properties)
+
+(defun redisplay-check-records (session)
+  (with-full-display (full session)
+    (holds (equal (redisplay-flat-records session) (redisplay-flat-records full)))))
+
+(defun redisplay-check-image (session)
+  (with-full-display (full session)
+    (let ((count (image-diff-count (redisplay-image (session-stream session))
+                                   (redisplay-image (session-stream full)))))
+      (holds (zerop count) "rows ~S" (session-rows session)))))
+
+;;; Incremental redisplay equals full display
+
+(defproperty redisplay.flow.records-match-full-display
+    ((document (gen-redisplay-document :kinds *redisplay-flow-kinds*))
+     (script (gen-redisplay-script :kinds *redisplay-flow-kinds*)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (do-redisplay-steps (session ran document script)
+    (redisplay-check-records session)))
+
+(defproperty redisplay.flow.image-matches-full-display
+    ((document (gen-redisplay-document :kinds *redisplay-flow-kinds*))
+     (script (gen-redisplay-script :kinds *redisplay-flow-kinds*)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (do-redisplay-steps (session ran document script)
+    (redisplay-check-image session)))
+
+(defproperty redisplay.flow.image-without-overlap-check
+    ((document (gen-redisplay-document :kinds *redisplay-separate-kinds*))
+     (script (gen-redisplay-script :kinds *redisplay-separate-kinds*)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (do-redisplay-steps (session ran document script :check-overlapping nil)
+    (redisplay-check-image session)))
+
+(defproperty redisplay.table.records-match-full-display
+    ((document (gen-redisplay-document :kinds '(:table :text)))
+     (script (gen-redisplay-script :kinds '(:table :text))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (do-redisplay-steps (session ran document script)
+    (redisplay-check-records session)))
+
+(defproperty redisplay.table.image-matches-full-display
+    ((document (gen-redisplay-document :kinds '(:table :text)))
+     (script (gen-redisplay-script :kinds '(:table :text))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (do-redisplay-steps (session ran document script)
+    (redisplay-check-image session)))
+
+;;; Caching
+
+(defproperty redisplay.only-changed-bodies-run
+    ((document (gen-redisplay-document :kinds '(:text :rectangle :nested :table)))
+     (script (gen-redisplay-script :kinds '(:text :rectangle :nested :table))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (do-redisplay-steps (session ran document script)
+    (let* ((old (redisplay-cached-parts (session-previous-rows session)))
+           (expected (append (redisplay-uncached-parts (session-rows session))
+                             (loop for part in (redisplay-cached-parts (session-rows session))
+                                   unless (member part old :test #'equal)
+                                     collect (first part)))))
+      (classify (if (= (length ran) (length (redisplay-cached-parts (session-rows session))))
+                    :all-run
+                    :some-cached))
+      (holds (null (set-exclusive-or ran expected :test #'equal))
+             "ran ~S, expected ~S" ran expected)
+      (holds (= (length ran) (length expected))))))
+
+(defproperty redisplay.idempotent
+    ((document (gen-redisplay-document :kinds '(:text :rectangle :overhang :nested :table)))
+     (script (gen-redisplay-script :kinds '(:text :rectangle :overhang :nested :table))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (do-redisplay-steps (session ran document script)
+    (let* ((image (redisplay-image (session-stream session)))
+           (records (redisplay-flat-records session))
+           (ran-again (redisplay-update session)))
+      (holds (null (set-exclusive-or ran-again
+                                     (redisplay-uncached-parts (session-rows session))
+                                     :test #'equal)))
+      (holds (equal records (redisplay-flat-records session)))
+      (holds (images-equal image (redisplay-image (session-stream session)))))))
+
+;;; Fixed positions
+
+(defun redisplay-fixed-rectangles (session)
+  "The rectangles of the fixed rows by id, read from the caches of the document."
+  (loop for (id kind) in (session-rows session)
+        when (eq kind :fixed)
+          collect (let ((record (climi::find-child-output-record
+                                 (session-record session) nil 'updating-output-record
+                                 :unique-id id :unique-id-test #'eql)))
+                    (cons id (mapcar #'redisplay-round
+                                     (multiple-value-list (bounding-rectangle* record)))))))
+
+(defproperty redisplay.fixed.rows-stay
+    ((document (gen-redisplay-document :kinds '(:fixed :rectangle :text)))
+     (script (gen-redisplay-script :kinds '(:fixed :rectangle :text))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (let ((before '()))
+    (do-redisplay-steps (session ran document script)
+      (let ((after (redisplay-fixed-rectangles session)))
+        (loop for (id . rectangle) in after
+              for old = (assoc id before)
+              when (and old (not (member (list id) ran :test #'equal)))
+                do (classify :kept)
+                   (holds (equal rectangle (rest old)) "row ~D" id))
+        (setf before after)))))
+
+(defproperty redisplay.fixed.records-match-full-display
+    ((document (gen-redisplay-document :kinds '(:fixed :rectangle :text)))
+     (script (gen-redisplay-script :kinds '(:fixed :rectangle :text))))
+    (:suite :mcclim.properties.redisplay :cost :heavy
+     :known-failure "a cached fixed row resets the cursor to its old start, so the rows after it move")
+  (do-redisplay-steps (session ran document script)
+    (redisplay-check-records session)))
+
+(defproperty redisplay.fixed-last.records-match-full-display
+    ((document (gen-redisplay-document :kinds '(:fixed :rectangle :text)))
+     (script (gen-redisplay-script :kinds '(:fixed :rectangle :text))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (let ((*redisplay-fixed-last* t))
+    (do-redisplay-steps (session ran document script)
+      (redisplay-check-records session))))
+
+(defproperty redisplay.fixed-last.image-matches-full-display
+    ((document (gen-redisplay-document :kinds '(:fixed :rectangle :text)))
+     (script (gen-redisplay-script :kinds '(:fixed :rectangle :text))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (let ((*redisplay-fixed-last* t))
+    (do-redisplay-steps (session ran document script)
+      (redisplay-check-image session))))
+
+;;; Cursor
+
+(defproperty redisplay.cursor-matches-full-display
+    ((document (gen-redisplay-document :kinds '(:text :rectangle :overhang :nested :table)))
+     (script (gen-redisplay-script :kinds '(:text :rectangle :overhang :nested :table))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (do-redisplay-steps (session ran document script)
+    (with-full-display (full session)
+      (holds (equal (mapcar #'redisplay-round (session-cursor session))
+                    (mapcar #'redisplay-round (session-cursor full)))))))
+
+(defproperty redisplay.stream-cursor-is-preserved
+    ((document (gen-redisplay-document :kinds '(:text :rectangle :overhang :nested :table)))
+     (script (gen-redisplay-script :kinds '(:text :rectangle :overhang :nested :table))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (let ((before nil))
+    (do-redisplay-steps (session ran document script)
+      (let ((after (multiple-value-list (stream-cursor-position (session-stream session)))))
+        (when before
+          (holds (equal before after)))
+        (setf before after)))))
+
+;;; Glyphs
+
+(defparameter *redisplay-letters* "aWwMmvyfjk")
+
+(defun call-with-redisplay-text (function string)
+  "Show STRING and call FUNCTION with the stream and a function that shows
+another string by redisplay."
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((stream (make-redisplay-stream port '(64 64)))
+           (record (updating-output (stream)
+                     (updating-output (stream :unique-id :text :cache-value string
+                                              :cache-test #'equal)
+                       (with-drawing-options (stream :text-style *redisplay-text-style*)
+                         (write-string string stream))))))
+      (unwind-protect
+           (funcall function stream
+                    (lambda (new)
+                      (setf string new)
+                      (redisplay record stream)))
+        (destroy-redisplay-stream stream)))))
+
+(defproperty redisplay.text.replaced-text-is-erased
+    ((string (gen-string-of *redisplay-letters*)))
+    (:suite :mcclim.properties.redisplay :known-failure "a glyph paints outside the bounds of its record and stays when the text goes")
+  (call-with-redisplay-text
+   (lambda (stream show)
+     (funcall show "")
+     (let* ((image (redisplay-image stream))
+            (background (pixel image 63 63))
+            (left-over (loop for y below (image-height image)
+                             sum (loop for x below (image-width image)
+                                       count (/= background (pixel image x y))))))
+       (holds (zerop left-over))))
+   string))
+
+(defproperty redisplay.text.unchanged-text-looks-the-same
+    ((string (gen-string-of *redisplay-letters*)))
+    (:suite :mcclim.properties.redisplay :known-failure "the clip includes one column that was not erased, so glyph edges blend twice")
+  (call-with-redisplay-text
+   (lambda (stream show)
+     (let ((image (redisplay-image stream)))
+       (funcall show string)
+       (let ((changed (image-diff-count image (redisplay-image stream))))
+         (holds (zerop changed)))))
+   string))
+
+;;; Bodies without a unique id
+
+(defproperty redisplay.unnamed-bodies-are-cached
+    ((values (list (gen-redisplay-value))))
+    (:suite :mcclim.properties.redisplay :cost :heavy
+     :known-failure "a body with a cache value and no unique id runs on every redisplay")
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((*redisplay-log* '())
+           (stream (make-redisplay-stream port '(64 64)))
+           (record (updating-output (stream)
+                     (dolist (value values)
+                       (updating-output (stream :cache-value value)
+                         (redisplay-ran value)
+                         (redisplay-draw-block stream value))))))
+      (unwind-protect
+           (progn
+             (setf *redisplay-log* '())
+             (redisplay record stream)
+             (holds (null *redisplay-log*)))
+        (destroy-redisplay-stream stream)))))

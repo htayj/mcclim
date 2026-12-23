@@ -1,0 +1,341 @@
+(cl:in-package #:clim-properties)
+
+;;; Defining the command of a descriptor
+
+(defun commands-define (name line-name table call)
+  "Define NAME with the argument types of CALL. Every argument is named after its
+position; the keyword arguments are KEY-0, KEY-1 and KEY-2."
+  (destructuring-bind (required keywords reversed) (rest call)
+    (declare (ignore reversed))
+    (let ((positional (loop for value in (rest required)
+                            for index from 0
+                            collect (list (commands-symbol (format nil "ARG-~D" index))
+                                          `',(commands-value-type value))))
+          (named (loop for (value) in (rest keywords)
+                       for index from 0
+                       collect (list (commands-symbol (format nil "KEY-~D" index))
+                                     `',(commands-value-type value)))))
+      (eval `(define-command (,name :command-table ,(command-table-name table)
+                                    :name ,line-name)
+                 (,@positional ,@(when named `(&key ,@named)))
+               (list ,@(mapcar #'first positional) ,@(mapcar #'first named)))))))
+
+(defun commands-call-list (name call)
+  (destructuring-bind (required keywords reversed) (rest call)
+    (let ((supplied (loop for (value supplied) in (rest keywords)
+                          for index from 0
+                          when supplied
+                            collect (list (alexandria:make-keyword
+                                           (format nil "KEY-~D" index))
+                                          (second value)))))
+      (append (list name)
+              (mapcar #'second (rest required))
+              (alexandria:mappend #'identity
+                                  (if reversed (reverse supplied) supplied))))))
+
+(defmacro commands-with-call ((table command call &optional (line-name "Do Thing"))
+                              &body body)
+  "Bind TABLE to a table holding the command of CALL and COMMAND to the list."
+  (alexandria:once-only (call)
+    `(commands-with-package ()
+       (let ((,table (make-command-table (commands-symbol "TABLE"))))
+         (commands-define (commands-command 0) ,line-name ,table ,call)
+         (let ((,command (commands-call-list (commands-command 0) ,call)))
+           ,@body)))))
+
+;;; A pane with typed-ahead gestures. Its input editor sees them one at a time,
+;;; as if they were typed.
+
+(defun commands-accept-line (type text)
+  (let ((result nil))
+    (with-raster-image (pane :width 16 :height 16)
+      (map nil (lambda (character) (climi::stream-append-gesture pane character)) text)
+      (climi::stream-append-gesture pane #\Return)
+      (setf result (accept type :stream pane :prompt nil)))
+    result))
+
+(defun commands-line-result (type text)
+  "What ACCEPT returns, or :REJECTED if it signals a parse error or waits for the
+user to correct the line."
+  (handler-case (commands-accept-line type text)
+    ((or parse-error climi::sheet-is-mute-for-input) () :rejected)))
+
+(defun commands-unparse (table command)
+  (with-output-to-string (stream)
+    (command-line-command-unparser table stream command :acceptably t)))
+
+(defun commands-classify-call (call)
+  (classify (if (some #'second (rest (third call))) :keywords :positional)))
+
+(defproperty commands.parser.string-round-trip
+    ((call (gen-commands-call)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-with-call (table command call)
+    (commands-classify-call call)
+    (let* ((type `(command :command-table ,table))
+           (text (present-to-string command type :acceptably t)))
+      (holds (equal (values (accept-from-string type text)) command) "text ~S" text))))
+
+(defun commands-check-round-trip (call)
+  (commands-with-call (table command call)
+    (commands-classify-call call)
+    (let ((text (commands-unparse table command)))
+      (holds (equal (commands-line-result `(command :command-table ,table) text)
+                    command)
+             "text ~S" text))))
+
+(defun commands-supply-keywords (call)
+  "CALL with every keyword argument supplied."
+  (destructuring-bind (head required keywords reversed) call
+    (list head required
+          (cons :keywords (loop for (value) in (rest keywords) collect (list value t)))
+          reversed)))
+
+(defproperty commands.parser.line-round-trip
+    ((call (gen-commands-call :value #'gen-commands-token-value)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-check-round-trip (commands-supply-keywords call)))
+
+(defproperty commands.parser.omitted-keywords
+    ((call (gen-commands-call :value #'gen-commands-token-value)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-check-round-trip call))
+
+(defproperty commands.parser.trailing-delimiter
+    ((call (gen-commands-call :value #'gen-commands-token-value)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-with-call (table command call)
+    (commands-classify-call call)
+    (let ((type `(command :command-table ,table))
+          (text (format nil "~A " (commands-unparse table command))))
+      (holds (equal (commands-line-result type text) command) "text ~S" text)
+      (holds (equal (values (accept-from-string type text)) command) "text ~S" text))))
+
+(defproperty commands.parser.unparser-delimiters
+    ((call (gen-commands-call)))
+    (:suite :mcclim.properties.commands :cost :stateful)
+  (commands-with-call (table command call)
+    (let ((text (commands-unparse table command)))
+      (holds (alexandria:starts-with-subseq
+              (if (rest command) "Do Thing " "Do Thing") text))
+      (holds (string= text (string-right-trim " " text)) "text ~S" text))))
+
+(defproperty commands.parser.single-argument
+    ((value (gen-commands-value)) (keyword (gen-boolean)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (classify (first value))
+  (commands-check-round-trip
+   (if keyword
+       `(:command-call (:required) (:keywords (,value t)) nil)
+       `(:command-call (:required ,value) (:keywords) nil))))
+
+(defproperty commands.parser.argument-after-lisp-token
+    ((first (gen-commands-value)) (second (gen-commands-value)))
+    (:suite :mcclim.properties.commands :cost :heavy
+     :known-failure "arguments after an integer or keyword are dropped")
+  (commands-check-round-trip `(:command-call (:required ,first ,second) (:keywords) nil)))
+
+(defproperty commands.parser.partial
+    ((values (list (gen-commands-token-value) :max-length 4))
+     (supplied (gen-integer-in 0 4)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-with-call (table command `(:command-call (:required ,@values)
+                                                     (:keywords) nil))
+    (let* ((count (length values))
+           (supplied (min supplied count))
+           (prefix (subseq command 0 (1+ supplied)))
+           (complete (climi::expand-partial-command
+                      (commands-accept-line
+                       `(command :command-table ,table)
+                       (string-right-trim " " (commands-unparse table prefix))))))
+      (classify (if (< supplied count) :partial :complete))
+      (holds (equal complete
+                    (append prefix
+                            (make-list (- count supplied)
+                                       :initial-element *unsupplied-argument-marker*))))
+      (holds (eq (and (partial-command-p complete) t) (< supplied count))))))
+
+;;; ACCEPT on an extended input stream that is not interactive
+
+(defclass commands-input-stream (standard-extended-input-stream) ())
+
+(defmethod stream-element-type ((stream commands-input-stream))
+  'character)
+
+(defmethod input-editor-format ((stream commands-input-stream) control &rest arguments)
+  (declare (ignore control arguments)))
+
+(defvar *commands-editing-depth* 0)
+
+(define-condition commands-runaway-recursion (error) ())
+
+(defmethod climi::invoke-with-input-editing :around
+    ((stream commands-input-stream) continuation sensitizer contents class)
+  (declare (ignore continuation sensitizer contents class))
+  (let ((*commands-editing-depth* (1+ *commands-editing-depth*)))
+    (when (> *commands-editing-depth* 50)
+      (error 'commands-runaway-recursion))
+    (call-next-method)))
+
+(defproperty commands.parser.plain-input-stream
+    ((value (gen-commands-value)))
+    (:suite :mcclim.properties.commands
+     :known-failure "completion recurses without end on a stream that is not interactive")
+  (let ((stream (make-instance 'commands-input-stream))
+        (type (commands-value-type value)))
+    (map nil (lambda (character) (climi::stream-append-gesture stream character))
+         (present-to-string (second value) type :acceptably t))
+    (climi::stream-append-gesture stream #\Return)
+    (holds (equal (values (accept type :stream stream :prompt nil))
+                  (second value)))))
+
+(defproperty commands.parser.unparser-names
+    ((call (gen-commands-call)))
+    (:suite :mcclim.properties.commands :cost :stateful)
+  (commands-with-call (table command call)
+    (let ((text (commands-unparse table command)))
+      (holds (alexandria:starts-with-subseq "Do Thing" text))
+      (loop for (nil supplied) in (rest (third call))
+            for index from 0
+            when supplied
+              do (holds (search (format nil ":key-~D" index) text) "text ~S" text)))))
+
+(defproperty commands.commands.accessors
+    ((call (gen-commands-call)) (hole (gen-integer-in 0 6)))
+    (:suite :mcclim.properties.commands)
+  (commands-with-package ()
+    (let ((command (commands-call-list (commands-command 0) call)))
+      (holds (equal (cons (command-name command) (command-arguments command)) command))
+      (holds (not (partial-command-p command)))
+      (when (< hole (length (rest command)))
+        (setf (nth (1+ hole) command) *unsupplied-argument-marker*)
+        (holds (partial-command-p command))))))
+
+(defproperty commands.keystrokes.command-item
+    ((arguments (list (gen-member :marker 1 2) :max-length 4))
+     (numeric (gen-integer-in -3 9))
+     (style (gen-member :command :function :absent)))
+    (:suite :mcclim.properties.commands :cost :stateful)
+  (commands-with-gestures ()
+    (commands-with-call (table command
+                               `(:command-call (:required ,@(loop repeat 4
+                                                                  collect '(:integer 0)))
+                                               (:keywords) nil))
+      (let* ((value (cons (command-name command)
+                          (loop for argument in arguments
+                                collect (if (eq argument :marker)
+                                            *numeric-argument-marker*
+                                            argument))))
+             (event (commands-key-event :commands-control-x))
+             (padding (make-list (- 4 (length arguments))
+                                 :initial-element *unsupplied-argument-marker*)))
+        (classify style)
+        (ecase style
+          (:command
+           (add-keystroke-to-command-table table :commands-control-x :command value))
+          (:function
+           (add-keystroke-to-command-table table :commands-control-x :function
+                                           (lambda (gesture count)
+                                             (holds (eq gesture event))
+                                             (holds (eql count numeric))
+                                             value)))
+          (:absent))
+        (holds (equal (lookup-keystroke-command-item event table :numeric-arg numeric)
+                      (if (eq style :absent)
+                          event
+                          (append (substitute numeric *numeric-argument-marker* value)
+                                  padding))))))))
+
+;;; Enabled commands. The frames live on the Null port and are never run.
+
+(define-application-frame commands-frame ()
+  ()
+  (:menu-bar t)
+  (:pane (make-pane 'basic-pane)))
+
+(define-application-frame commands-bare-frame ()
+  ()
+  (:menu-bar nil)
+  (:pane (make-pane 'basic-pane)))
+
+(defvar *commands-frame-manager* nil)
+
+(defun commands-frame-manager ()
+  (or *commands-frame-manager*
+      (setf *commands-frame-manager*
+            (find-frame-manager :port (find-port :server-path '(:null))))))
+
+(defun commands-make-frame (table &optional (class 'commands-frame))
+  (let ((frame (make-application-frame class
+                                       :frame-manager (commands-frame-manager))))
+    (setf (frame-command-table frame) table)
+    frame))
+
+(defmacro commands-with-frames ((frames count table) &body body)
+  `(let ((,frames (loop repeat ,count collect (commands-make-frame ,table))))
+     (unwind-protect (progn ,@body)
+       (dolist (frame ,frames)
+         (disown-frame (commands-frame-manager) frame)))))
+
+(defproperty commands.enabled.model
+    ((operations (list (tuple (gen-integer-in 0 1) (gen-integer-in 0 3)
+                              (gen-boolean)))))
+    (:suite :mcclim.properties.commands :cost :stateful)
+  (commands-with-package ()
+    (let* ((parent (make-command-table (commands-symbol "PARENT")))
+           (table (make-command-table (commands-symbol "TABLE")
+                                      :inherit-from (list parent)))
+           (disabled (list '() '())))
+      (add-command-to-command-table (commands-command 0) parent)
+      (add-command-to-command-table (commands-command 1) table)
+      (add-command-to-command-table (commands-command 2) table)
+      (commands-with-frames (frames 2 table)
+        (loop for (position index enabled) in operations
+              for frame = (nth position frames)
+              do (setf (command-enabled (commands-command index) frame) enabled)
+                 (if enabled
+                     (setf (nth position disabled)
+                           (remove index (nth position disabled)))
+                     (pushnew index (nth position disabled)))
+                 (loop for frame in frames
+                       for set in disabled
+                       do (dotimes (index 4)
+                            (holds (eq (and (command-enabled (commands-command index)
+                                                             frame)
+                                            t)
+                                       (and (< index 3)
+                                            (not (member index set))))))))))))
+
+(defproperty commands.enabled.without-menu-bar
+    ((enabled (gen-boolean)))
+    (:suite :mcclim.properties.commands
+     :known-failure "disabling a command signals if the frame has no menu bar")
+  (commands-with-package ()
+    (let ((table (make-command-table (commands-symbol "TABLE")))
+          (command (commands-command 0)))
+      (add-command-to-command-table command table)
+      (let ((frame (commands-make-frame table 'commands-bare-frame)))
+        (unwind-protect
+             (progn
+               (setf (command-enabled command frame) enabled)
+               (holds (eq (and (command-enabled command frame) t) enabled)))
+          (disown-frame (commands-frame-manager) frame))))))
+
+(defproperty commands.enabled.parser
+    ((enabled (gen-boolean)) (color (apply #'gen-member *commands-colors*)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-with-call (table command `(:command-call (:required (:color ,color))
+                                                     (:keywords) nil))
+    (commands-with-frames (frames 1 table)
+      (let* ((*application-frame* (first frames))
+             (text (commands-unparse table command)))
+        (setf (command-enabled (command-name command) *application-frame*) enabled)
+        (holds (equal (commands-line-result `(command :command-table ,table) text)
+                      (if enabled command :rejected)))))))
+
+(defproperty commands.parser.unknown-name
+    ((text (gen-member "Absent" "Do Think" "Do Thing" "Undo Thing 3")))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-with-call (table command '(:command-call (:required) (:keywords) nil))
+    (holds (equal (commands-line-result `(command :command-table ,table) text)
+                  (if (equal text "Do Thing") command :rejected)))))

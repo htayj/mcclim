@@ -1,0 +1,102 @@
+(cl:in-package #:clim-properties)
+
+(define-regression presentations.subtypep.and-reflexive.pin-1
+    presentations.subtypep.and-reflexive
+  (:ptyped (:ptype-and (:ptype :boolean) (:ptype-satisfies :anything)) nil))
+
+(define-regression presentations.subtypep.and-below-second.pin-1
+    presentations.subtypep.and-below-second
+  (:ptyped (:ptype-range :integer nil nil) 1)
+  (:ptyped (:ptype-range :integer nil 2) 1 2))
+
+(define-regression presentations.subtypep.exclusive-integer-bound.pin-1
+    presentations.subtypep.exclusive-integer-bound
+  0 0 :rational)
+
+(define-regression presentations.subtypep.integer-ratio-bound.pin-1
+    presentations.subtypep.integer-ratio-bound
+  0 0 :ratio)
+
+(define-regression presentations.subtypep.covering-or.pin-1
+    presentations.subtypep.covering-or
+  0 0 0)
+
+(define-regression presentations.typep.not-satisfies.pin-1
+    presentations.typep.not-satisfies
+  (:ptyped (:ptype-range :integer nil nil) 1))
+
+(define-regression presentations.typep.not-abbreviation.pin-1
+    presentations.typep.not-abbreviation
+  (:ptyped (:ptype-choice :member :red) :red)
+  0)
+
+(define-regression presentations.round-trip.character.pin-1
+    presentations.round-trip.character
+  (:ptyped (:ptype :character) #\a))
+
+(define-regression presentations.round-trip.string-with-quotes.pin-1
+    presentations.round-trip.string-with-quotes
+  (:ptyped (:ptype :string) "\""))
+
+(define-regression presentations.round-trip.subset-alist.pin-1
+    presentations.round-trip.subset-alist
+  (:ptyped (:ptype-choice :subset-alist (:pentry :dotted "one" 1)) (:pvalue-list 1)))
+
+(define-regression presentations.round-trip.empty-sequence.pin-1
+    presentations.round-trip.empty-sequence
+  (:ptyped (:ptype-range :integer nil nil) 1))
+
+(define-regression presentations.round-trip.empty-subset.pin-1
+    presentations.round-trip.empty-subset
+  (:ptyped (:ptype-choice :subset :red :redder) (:pvalue-list :red :redder)))
+
+(define-regression presentations.round-trip.empty-subset.pin-2
+    presentations.round-trip.empty-subset
+  (:ptyped (:ptype-choice :subset :red) (:pvalue-list :red)))
+
+(define-regression presentations.round-trip.other-separators.pin-1
+    presentations.round-trip.other-separators
+  (:ptyped (:ptype-sequence (:ptype-range :integer nil nil)) (:pvalue-list 1 1))
+  #\Space)
+
+(define-regression presentations.round-trip.other-separators.pin-2
+    presentations.round-trip.other-separators
+  (:ptyped (:ptype-sequence (:ptype-range :integer nil nil)) (:pvalue-list 1 1))
+  #\|)
+
+(define-regression presentations.round-trip.or-with-numeric-strings.pin-1
+    presentations.round-trip.or-with-numeric-strings
+  (:ptyped (:ptype-range :integer nil nil) 1))
+
+(define-regression presentations.round-trip.names-with-separators.pin-1
+    presentations.round-trip.names-with-separators
+  "a,b" :member-sequence)
+
+(define-regression presentations.round-trip.names-with-separators.pin-2
+    presentations.round-trip.names-with-separators
+  "a,b" :subset-sequence)
+
+(define-regression presentations.any-text.expression.pin-1
+    presentations.any-text.expression
+  "")
+
+(define-regression presentations.any-text.expression.pin-2
+    presentations.any-text.expression
+  "(")
+
+(define-regression presentations.translators.test-any-gesture.pin-1
+    presentations.translators.test-any-gesture
+  (:ptranslator (:ptype :integer) (:ptype :integer) 0 t t nil 0)
+  :left 0)
+
+(define-regression presentations.translators.test-from-parameters.pin-1
+    presentations.translators.test-from-parameters
+  (:ptranslator (:ptype :integer) (:ptype :integer) 0 :select t nil 0)
+  (:ptyped (:ptype-range :integer nil 2) 1 2)
+  0)
+
+(define-regression presentations.translators.test-context-parameters.pin-1
+    presentations.translators.test-context-parameters
+  (:ptranslator (:ptype :integer) (:ptype :integer) 0 :select t nil 0)
+  (:ptyped (:ptype-range :integer nil 2) 1 2)
+  0)

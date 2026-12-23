@@ -453,7 +453,8 @@
        (push latest-undo-entry (redo-list *application-frame*))
        (enable-commands *application-frame* 'com-clear 'com-redo)))
     (unless (undo-list *application-frame*)
-      (disable-commands *application-frame* 'com-undo 'com-clear))))
+      (disable-commands *application-frame* 'com-undo 'com-clear))
+    (finish-output *standard-output*)))
 
 (define-clim-fig-command com-redo ()
   (when-let ((current-redo-entry (pop (redo-list *application-frame*))))
@@ -469,7 +470,8 @@
        (window-refresh *standard-output*))
       (T (stream-add-output-record *standard-output* current-redo-entry)))
     (unless (redo-list *application-frame*)
-      (disable-commands *application-frame* 'com-redo))))
+      (disable-commands *application-frame* 'com-redo))
+    (finish-output *standard-output*)))
 
 (define-clim-fig-command com-clear ()
   (push (coerce (output-record-children (root-output-record

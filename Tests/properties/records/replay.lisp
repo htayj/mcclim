@@ -1,0 +1,472 @@
+(cl:in-package #:clim-properties)
+
+(defmacro records-only-recording ((stream) &body body)
+  `(with-output-recording-options (,stream :record t :draw nil)
+     ,@body))
+
+(defun records-keep-size (stream)
+  "Cancel the layout that a history larger than the canvas asks for. It would
+replace the raster image and shift the stream's origin."
+  (setf (climi::needs-layout-p stream) nil))
+
+(defun records-clear-canvas (stream)
+  (with-output-recording-options (stream :record nil :draw t)
+    (medium-clear-area stream 0 0 +canvas-size+ +canvas-size+)))
+
+(defun records-replayed-image (record-output &optional (before-replay #'identity))
+  "Record what RECORD-OUTPUT does to a stream without drawing it, call
+BEFORE-REPLAY on the stream, and return the image its history replays to."
+  (with-raster-image (stream)
+    (records-only-recording (stream)
+      (funcall record-output stream))
+    (funcall before-replay stream)
+    (records-keep-size stream)
+    (stream-replay stream)))
+
+;;; Replay
+
+(defun records-arc-p (operation)
+  (and (eq (first operation) :draw-ellipse)
+       (seventh (second operation))))
+
+(defparameter *records-stray-pixels* 8
+  "How many antialiased pixels of a shape may change shade when the same shape
+reaches the renderer in other numbers.")
+
+(defun records-shows-scene-p (image scene)
+  "Exact except for arcs. Their records keep the end angle above the start angle,
+which changes where the renderer splits the arc and its dashes."
+  (let ((arcs (count-if #'records-arc-p (second scene))))
+    (<= (image-diff-count image (render-scene scene) :tolerance (if (zerop arcs) 0 64))
+        (* *records-stray-pixels* arcs))))
+
+(defproperty records.replay-equals-drawing
+    ((scene (gen-scene)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (holds (records-shows-scene-p
+          (records-replayed-image (lambda (stream) (draw-scene stream scene))) scene)))
+
+(defproperty records.replay-restores-cleared-canvas
+    ((scene (gen-scene)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (let ((image (with-raster-image (stream)
+                 (records-only-recording (stream)
+                   (draw-scene stream scene))
+                 (draw-scene stream scene)
+                 (records-clear-canvas stream)
+                 (records-keep-size stream)
+                 (stream-replay stream))))
+    (holds (records-shows-scene-p image scene))))
+
+(defproperty records.recording-stream-draws
+    ((scene (gen-scene)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (let ((image (with-raster-image (stream)
+                 (with-output-recording-options (stream :record t :draw t)
+                   (draw-scene stream scene)
+                   (records-keep-size stream)
+                   (finish-output stream)))))
+    (holds (records-shows-scene-p image scene))))
+
+(defun gen-records-movable-scene ()
+  "Scenes clipped, if at all, to a rectangle inside the canvas."
+  (generator (map (lambda (scene clipping-region)
+                    (list :scene (second scene) (third scene) clipping-region))
+                  (gen-scene)
+                  (frequency (1 nil)
+                             (1 (tuple :rect (gen-integer-in 0 40) (gen-integer-in 0 40)
+                                       (gen-integer-in 1 24) (gen-integer-in 1 24)))))))
+
+(defproperty records.moved-history-replays-translated
+    ((scene (gen-records-movable-scene))
+     (dx (gen-integer-in -16 16)) (dy (gen-integer-in -16 16)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  "Moving turns integer and rational coordinates into double floats."
+  (let ((translated (with-raster-image (stream)
+                      (with-translation (stream dx dy)
+                        (draw-scene stream scene))))
+        (moved (records-replayed-image
+                (lambda (stream) (draw-scene stream scene))
+                (lambda (stream)
+                  (let ((history (stream-output-history stream)))
+                    (multiple-value-bind (x y) (output-record-position history)
+                      (setf (output-record-position history)
+                            (values (+ x dx) (+ y dy)))))))))
+    (holds (<= (image-diff-count translated moved :tolerance 2)
+               (* *records-stray-pixels* (length (second scene)))))))
+
+(defun records-count-differences (a b test)
+  "The number of pixels that satisfy TEST, a function of column and row, and differ."
+  (loop for y below +canvas-size+
+        sum (loop for x below +canvas-size+
+                  count (and (funcall test x y)
+                             (/= (pixel a x y) (pixel b x y))))))
+
+(defun records-region-replay (scene region)
+  "The images of a blank canvas, of a full replay and of a replay limited to REGION."
+  (flet ((replayed (region)
+           (with-raster-image (stream)
+             (records-only-recording (stream)
+               (draw-scene stream scene))
+             (records-keep-size stream)
+             (when region
+               (stream-replay stream region)))))
+    (values (replayed nil) (replayed +everywhere+) (replayed (realize region)))))
+
+(defproperty records.region-replay-stays-inside
+    ((scene (gen-scene)) (region (gen-canvas-rectangle)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (multiple-value-bind (blank full limited) (records-region-replay scene region)
+    (declare (ignore full))
+    (destructuring-bind (left top width height) (rest region)
+      (holds (zerop (records-count-differences
+                     blank limited
+                     (lambda (x y)
+                       (not (and (<= left x (+ left width))
+                                 (<= top y (+ top height)))))))))))
+
+(defun gen-records-bounded-scene ()
+  "Scenes without a clipping region, because the raster backend paints one pixel
+beyond it."
+  (generator (map (lambda (scene)
+                    (list :scene (second scene) (third scene) nil))
+                  (gen-scene))))
+
+(defproperty records.region-replay-is-complete
+    ((scene (gen-records-bounded-scene)) (region (gen-canvas-rectangle)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (multiple-value-bind (blank full limited) (records-region-replay scene region)
+    (declare (ignore blank))
+    (destructuring-bind (left top width height) (rest region)
+      (holds (zerop (records-count-differences
+                     full limited
+                     (lambda (x y)
+                       (and (<= left x (+ left width -1))
+                            (<= top y (+ top height -1))))))))))
+
+(defun records-check-bounds (operation &optional (transformation +identity-transformation+))
+  "OPERATION, a descriptor or a function of a stream, leaves the pixels alone that
+its record's rectangle does not touch."
+  (let ((edges nil))
+    (labels ((draw (stream)
+               (with-drawing-options (stream :transformation transformation)
+                 (if (functionp operation)
+                     (funcall operation stream)
+                     (draw-op stream operation))))
+             (image (visible)
+               (with-raster-image (stream)
+                 (let ((record (with-output-to-output-record (stream)
+                                 (draw stream))))
+                   (setf edges (records-edges record))
+                   (when visible
+                     (draw stream))))))
+      (let ((blank (image nil))
+            (drawn (image t)))
+        (destructuring-bind (x1 y1 x2 y2) edges
+          (holds (zerop (records-count-differences
+                         blank drawn
+                         (lambda (x y)
+                           (or (<= (1+ x) x1) (<= x2 x) (<= (1+ y) y1) (<= y2 y)))))))))))
+
+(defun records-check-line-bounds (line thickness cap)
+  (records-check-bounds
+   `(:draw-line ,line (:rgb 0 0 0) (:line-style ,thickness ,cap :miter nil))))
+
+(defproperty records.arc-stays-in-bounds
+    ((ellipse (gen-canvas-ellipse)) (filled (gen-boolean)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (records-check-bounds
+   `(:draw-ellipse ,ellipse ,filled (:rgb 0 0 0) (:line-style 1 :butt :miter nil))))
+
+(defproperty records.transformed-arc-stays-in-bounds
+    ((ellipse (gen-canvas-ellipse)) (filled (gen-boolean))
+     (sx (gen-member 1 2 1/2 -1 -2)) (sy (gen-member 1 2 1/2 -1 -2)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (records-check-bounds
+   `(:draw-ellipse ,ellipse ,filled (:rgb 0 0 0) (:line-style 1 :butt :miter nil))
+   (make-scaling-transformation* sx sy (/ +canvas-size+ 2) (/ +canvas-size+ 2))))
+
+(defproperty records.line-stays-in-bounds
+    ((line (gen-line :coordinate #'gen-canvas-coordinate)) (thickness (gen-integer-in 1 6))
+     (cap (gen-member :butt :round)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (records-check-line-bounds line thickness cap))
+
+(defproperty records.square-cap-stays-in-bounds
+    ((line (gen-line :coordinate #'gen-canvas-coordinate)) (thickness (gen-integer-in 1 6)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (records-check-line-bounds line thickness :square))
+
+(defproperty records.outline-stays-in-bounds
+    ((shape (gen-member :lines :open :closed :arc))
+     (points (tuple (gen-canvas-coordinate) (gen-canvas-coordinate)
+                    (gen-canvas-coordinate) (gen-canvas-coordinate)
+                    (gen-canvas-coordinate) (gen-canvas-coordinate)
+                    (gen-canvas-coordinate) (gen-canvas-coordinate)))
+     (thickness (gen-integer-in 1 6))
+     (cap (gen-member :butt :round :square)) (joint (gen-member :miter :bevel :round))
+     (dashes (gen-boolean)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (let ((line-style (make-line-style :thickness thickness :cap-shape cap
+                                     :joint-shape joint :dashes dashes)))
+    (classify (list shape cap))
+    (records-check-bounds
+     (lambda (stream)
+       (ecase shape
+         (:lines (draw-lines* stream points :line-style line-style))
+         ((:open :closed)
+          (draw-polygon* stream points :closed (eq shape :closed) :filled nil
+                                       :line-style line-style))
+         (:arc
+          (destructuring-bind (cx cy rx ry start extent . others) points
+            (declare (ignore others))
+            (draw-ellipse* stream cx cy (1+ (abs rx)) 0 0 (1+ (abs ry))
+                           :start-angle (/ (abs start) 12)
+                           :end-angle (/ (+ (abs start) 1 (abs extent)) 12)
+                           :filled nil :line-style line-style))))))))
+
+(defproperty records.clipped-output-keeps-bounds
+    ((shape (tuple :rect (gen-integer-in -96 96) (gen-integer-in -96 96)
+                   (gen-integer-in 1 96) (gen-integer-in 1 96)))
+     (clip (tuple :rect (gen-integer-in -96 96) (gen-integer-in -96 96)
+                  (gen-integer-in 1 96) (gen-integer-in 1 96))))
+    (:suite :mcclim.properties.records)
+  (with-raster-image (stream)
+    (records-only-recording (stream)
+      (with-drawing-options (stream :clipping-region (realize clip))
+        (draw-op stream (list :draw-rectangle shape t '(:rgb 0 0 0)
+                              '(:line-style 1 :butt :miter nil)))))
+    (destructuring-bind (x1 y1 x2 y2)
+        (records-edges (elt (output-record-children (stream-output-history stream)) 0))
+      (destructuring-bind ((sx sy sw sh) (cx cy cw ch)) (list (rest shape) (rest clip))
+        (let ((left (max sx cx)) (top (max sy cy))
+              (right (min (+ sx sw) (+ cx cw))) (bottom (min (+ sy sh) (+ cy ch))))
+          (when (and (< left right) (< top bottom))
+            (classify :visible)
+            (holds (<= x1 left right x2))
+            (holds (<= y1 top bottom y2))))))))
+
+;;; Erasing. Each operation gets a record of its own, so that its index in the
+;;; scene finds it.
+
+(defun gen-records-cell-operation ()
+  "A filled opaque shape with corners at (2 2) and (13 13) at most."
+  (generator
+   (map (lambda (x y width height ink kind)
+          (let ((line-style '(:line-style 1 :butt :miter nil)))
+            (ecase kind
+              (:rectangle
+               (list :draw-rectangle (list :rect x y width height) t ink line-style))
+              (:triangle
+               (list :draw-polygon
+                     (list :polygon (list x y) (list (+ x width) y) (list x (+ y height)))
+                     t ink line-style))
+              (:ellipse
+               (list :draw-ellipse
+                     (list :ellipse (+ x (/ width 2)) (+ y (/ height 2))
+                           (/ width 2) 0 0 (/ height 2) nil nil)
+                     t ink line-style)))))
+        (gen-integer-in 2 7) (gen-integer-in 2 7) (gen-integer-in 1 6) (gen-integer-in 1 6)
+        (gen-ink) (gen-member :rectangle :triangle :ellipse))))
+
+(defun records-draw-cells (stream operations &key except)
+  "Draw each operation in its own 16 by 16 cell and return their records."
+  (loop for operation in operations
+        for index from 0
+        for (row column) = (multiple-value-list (floor index 4))
+        unless (eql index except)
+          collect (with-new-output-record (stream)
+                    (with-translation (stream (* 16 column) (* 16 row))
+                      (draw-op stream operation)))))
+
+(defproperty records.erase-removes-one-shape
+    ((operations (list (gen-records-cell-operation) :min-length 1 :max-length 16))
+     (index (gen-integer-in 0 15)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (let* ((index (mod index (length operations)))
+         (records '())
+         (erased (records-replayed-image
+                  (lambda (stream)
+                    (setf records (records-draw-cells stream operations)))
+                  (lambda (stream)
+                    (erase-output-record (nth index records) stream)))))
+    (holds (null (output-record-parent (nth index records))))
+    (holds (images-equal erased
+                         (records-replayed-image
+                          (lambda (stream)
+                            (records-draw-cells stream operations :except index)))))))
+
+(defproperty records.erase-checks-membership
+    ((operations (list (gen-records-cell-operation) :max-length 16))
+     (foreign (gen-records-cell-operation)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (with-raster-image (stream)
+    (records-only-recording (stream)
+      (records-draw-cells stream operations))
+    (let ((history (records-inserted-children (stream-output-history stream)))
+          (record (with-output-to-output-record (stream)
+                    (draw-op stream foreign))))
+      (holds (records-signals-error-p (lambda () (erase-output-record record stream))))
+      (erase-output-record record stream nil)
+      (holds (equal (records-inserted-children (stream-output-history stream)) history)))))
+
+;;; WITH-OUTPUT-TO-OUTPUT-RECORD
+
+(defun records-stream-state (stream)
+  (list :cursor (multiple-value-list (stream-cursor-position stream))
+        :ink (medium-ink stream)
+        :transformation (multiple-value-list
+                         (climi::get-transformation (medium-transformation stream)))
+        :clipping-region (medium-clipping-region stream)
+        :line-style (medium-line-style stream)
+        :text-style (medium-text-style stream)
+        :recording (stream-recording-p stream)
+        :drawing (stream-drawing-p stream)))
+
+(defun records-text-records (record)
+  "The text records below RECORD in the order they were added."
+  (if (text-displayed-output-record-p record)
+      (list record)
+      (alexandria:mappend #'records-text-records (records-inserted-children record))))
+
+(defun records-text-strings (record)
+  (mapcar #'text-displayed-output-record-string (records-text-records record)))
+
+(defproperty records.output-to-record-leaves-stream-alone
+    ((scene (gen-scene)) (before (gen-ascii-string)) (inside (gen-ascii-string))
+     (ink (gen-ink)) (text-style (gen-text-style)) (dx (gen-records-coordinate)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (flet ((run (divert)
+           (let ((result nil))
+             (with-raster-image (stream)
+               (records-only-recording (stream)
+                 (with-drawing-options (stream :ink (realize ink)
+                                               :text-style (realize text-style)
+                                               :transformation
+                                               (make-translation-transformation dx 0))
+                   (write-string before stream)
+                   (when divert
+                     (let ((record (with-output-to-output-record (stream)
+                                     (holds (equal (multiple-value-list
+                                                    (stream-cursor-position stream))
+                                                   '(0 0)))
+                                     (write-string inside stream)
+                                     (draw-scene stream scene))))
+                       (holds (null (output-record-parent record)))
+                       (holds (equal (apply #'concatenate 'string
+                                            (records-text-strings record))
+                                     inside))))
+                   (stream-close-text-output-record stream)
+                   (let ((history (stream-output-history stream)))
+                     (holds (eq (stream-current-output-record stream) history))
+                     (setf result (list (records-stream-state stream)
+                                        (output-record-count history)
+                                        (records-edges history)
+                                        (records-text-strings history)))))))
+             result)))
+    (holds (equalp (run t) (run nil)))))
+
+;;; Text records
+
+(defun gen-records-text ()
+  "A list of strings, characters and :FINISH, which ends the current record."
+  (generator
+   (list (frequency
+          (4 (gen-string-of (cons #\Newline *ascii-characters*)))
+          (2 (gen-string-of (list #\a #\Newline)))
+          (2 (map (lambda (character) (string character))
+                  (gen-member #\a #\Newline #\Space)))
+          (1 (gen-member :finish))))))
+
+(defun records-write-text (stream pieces)
+  (dolist (piece pieces)
+    (cond ((eq piece :finish) (finish-output stream))
+          ((= (length piece) 1) (write-char (char piece 0) stream))
+          (t (write-string piece stream))))
+  (finish-output stream))
+
+(defproperty records.text-records-hold-the-text
+    ((pieces (gen-records-text)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (let ((text (apply #'concatenate 'string (remove :finish pieces)))
+        (position 0)
+        (strings '()))
+    (with-raster-image (stream)
+      (records-only-recording (stream)
+        (records-write-text stream pieces))
+      (setf strings (records-text-strings (stream-output-history stream))))
+    (classify (min 3 (count #\Newline text)))
+    (flet ((skip-newlines ()
+             (setf position (or (position #\Newline text :start position :test #'char/=)
+                                (length text)))))
+      (dolist (string strings)
+        (holds (not (find #\Newline string)))
+        (when (plusp (length string))
+          (skip-newlines)
+          (let ((end (min (length text) (+ position (length string)))))
+            (holds (string= string (subseq text position end)))
+            (setf position end))))
+      (skip-newlines)
+      (holds (= position (length text))))))
+
+(defproperty records.text-replay-equals-drawing
+    ((text (gen-ascii-string)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (holds (images-equal
+          (with-raster-image (stream)
+            (write-string text stream))
+          (records-replayed-image (lambda (stream) (write-string text stream))))))
+
+;;; Without recording
+
+(defproperty records.disabled-recording-keeps-history
+    ((scene (gen-scene)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (with-raster-image (stream)
+    (with-output-recording-options (stream :record nil :draw t)
+      (draw-scene stream scene)
+      (finish-output stream))
+    (holds (zerop (output-record-count (stream-output-history stream))))))
+
+(defproperty records.disabled-recording-keeps-text-out
+    ((pieces (gen-records-text)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (with-raster-image (stream)
+    (with-output-recording-options (stream :record nil :draw t)
+      (records-write-text stream pieces))
+    (holds (null (records-text-strings (stream-output-history stream))))))
+
+(defproperty records.switched-recording-keeps-its-text
+    ((pieces (list (tuple :text (gen-boolean) (gen-string-of (list #\a #\b #\Space #\Newline))))))
+    (:suite :mcclim.properties.records :cost :heavy)
+  "Only the text written while recording is on enters the history, and all of it
+moves the cursor. Where a text record ends can change the width of the text, so
+the run that records everything closes its records at the same places."
+  (flet ((run (record-everything)
+           (let ((result nil))
+             (with-raster-image (stream)
+               (with-output-recording-options (stream :record t :draw nil)
+                 (with-end-of-line-action (stream :allow)
+                   (loop for ((nil recordp string) (nil next-recordp)) on pieces
+                         do (with-output-recording-options
+                                (stream :record (or recordp record-everything) :draw nil)
+                              (write-string string stream))
+                            (when (and record-everything
+                                       (not (and recordp next-recordp)))
+                              (stream-close-text-output-record stream)))
+                   (finish-output stream)
+                   (setf result
+                         (list (remove #\Newline
+                                       (apply #'concatenate 'string
+                                              (records-text-strings
+                                               (stream-output-history stream))))
+                               (multiple-value-list (stream-cursor-position stream)))))))
+             result)))
+    (destructuring-bind ((text cursor) (all-text all-cursor)) (list (run nil) (run t))
+      (declare (ignore all-text))
+      (holds (string= text
+                      (remove #\Newline
+                              (apply #'concatenate 'string
+                                     (loop for (nil recordp string) in pieces
+                                           when recordp collect string)))))
+      (holds (equal cursor all-cursor)))))

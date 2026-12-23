@@ -1,0 +1,48 @@
+(cl:in-package #:clim-properties)
+
+(define-planted-defect geometry.compose-swapped
+    (:suite :mcclim.properties.geometry :function compose-transformations)
+  (lambda (a b) (call-original b a)))
+
+(define-planted-defect geometry.strict-rectangle
+    (:suite :mcclim.properties.geometry
+     :method (region-contains-position-p (standard-rectangle t t)))
+  (lambda (region x y)
+    (and (call-original region x y) (/= x (rectangle-min-x region)))))
+
+(define-planted-defect geometry.inverse-is-transpose
+    (:suite :mcclim.properties.geometry :function invert-transformation)
+  (lambda (transformation)
+    (call-original transformation)
+    (destructuring-bind (mxx mxy myx myy tx ty) (geometry-matrix transformation)
+      (make-transformation mxx myx mxy myy (- tx) (- ty)))))
+
+(define-planted-defect geometry.polygon-bounds-skip-last-vertex
+    (:suite :mcclim.properties.geometry :method (bounding-rectangle* (standard-polygon)))
+  (lambda (region)
+    (geometry-extent (loop for point in (butlast (polygon-points region))
+                           collect (multiple-value-list (point-position point))))))
+
+(define-planted-defect geometry.rectangle-set-intersection-is-union
+    (:suite :mcclim.properties.geometry
+     :method (region-intersection (climi::standard-rectangle-set
+                                   climi::standard-rectangle-set)))
+  (lambda (a b) (region-union a b)))
+
+(define-planted-defect geometry.polygon-difference-swapped
+    (:suite :mcclim.properties.geometry
+     :method (region-difference (standard-polygon standard-polygon)))
+  (lambda (a b) (call-original b a)))
+
+(define-planted-defect geometry.collinear-lines-unnoticed
+    (:suite :mcclim.properties.geometry
+     :method (region-intersection (standard-line standard-line)))
+  (lambda (a b)
+    (let ((region (call-original a b)))
+      (if (linep region) +nowhere+ region))))
+
+(define-planted-defect geometry.angle-ignores-transformation
+    (:suite :mcclim.properties.geometry :function climi::transform-angle)
+  (lambda (transformation angle)
+    (declare (ignore transformation))
+    angle))

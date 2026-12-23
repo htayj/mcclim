@@ -1,0 +1,57 @@
+(cl:in-package #:clim-properties)
+
+(define-planted-defect input.backward-stops-at-line-start
+    (:suite :mcclim.properties.input :function climi::smooth-backward-item)
+  (lambda (cursor)
+    (unless (cluffer:beginning-of-line-p cursor)
+      (call-original cursor))))
+
+(define-planted-defect input.position-off-by-one-after-first-line
+    (:suite :mcclim.properties.input :function (setf climi::cursor-linear-position))
+  (lambda (position cursor)
+    (let ((first-line (cluffer:find-line (cluffer:buffer cursor) 0)))
+      (call-original (if (> position (cluffer:item-count first-line))
+                         (1- position)
+                         position)
+                     cursor))))
+
+(define-planted-defect input.motion-compression-ignores-sheet
+    (:suite :mcclim.properties.input :method (climi::queue-append (climi::simple-queue t)))
+  (lambda (queue item)
+    (when (input-plain-motion-p item)
+      (setf (climi::queue-head queue)
+            (remove-if #'input-plain-motion-p (climi::queue-head queue))
+            (climi::queue-tail queue) (last (climi::queue-head queue))))
+    (call-original queue item)))
+
+(define-planted-defect input.prepend-appends
+    (:suite :mcclim.properties.input :method (climi::queue-prepend (climi::simple-queue t)))
+  (lambda (queue item)
+    (climi::%queue-push-tail queue item)))
+
+(define-planted-defect input.gesture-match-ignores-shift
+    (:suite :mcclim.properties.input :function climi::event-data-matches-gesture-p)
+  (lambda (type device modifiers gestures)
+    (or (call-original type device modifiers gestures)
+        (and (integerp modifiers)
+             (call-original type device (logxor modifiers +shift-key+) gestures)))))
+
+(define-planted-defect input.slide-forgets-its-anchor
+    (:suite :mcclim.properties.input :function climi::extend-buffer-slide)
+  (lambda (slide position)
+    (call-original slide position)
+    (setf (climi::%anchor slide) (climi::lcursor slide))))
+
+(define-planted-defect input.unparse-drops-the-last-item
+    (:suite :mcclim.properties.input :function climi::input-editor-unparse)
+  (lambda (object stream &rest arguments)
+    (let ((items (climi::accept-result-items object)))
+      (apply #'replace-input stream (subseq items 0 (max 0 (1- (length items))))
+             arguments))))
+
+(define-planted-defect input.schedule-ignores-time
+    (:suite :mcclim.properties.input
+     :method (climi::queue-schedule (climi::schedule-mixin t t)))
+  (lambda (queue event delay)
+    (call-original queue event delay)
+    (setf (climi::schedule-queue queue) (reverse (climi::schedule-queue queue)))))

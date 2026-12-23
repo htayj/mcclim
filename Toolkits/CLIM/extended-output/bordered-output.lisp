@@ -387,8 +387,10 @@
                               (map nil #'augment (output-record-children record))))))
                   (map nil #'augment (output-record-children record))))))
   (define-shape :underline ()
-    (with-bounding-rectangle* (left nil right bottom) record
-      (draw-line* stream left bottom right bottom :ink ink)))
+    (with-bounding-rectangle* (left top right nil) record
+      (let ((baseline (+ top (text-style-ascent (graphics-state-text-style record)
+                                                stream))))
+        (draw-line* stream left baseline right baseline :ink ink))))
   (define-shape :crossout ()
     (with-bounding-rectangle* (left top right bottom :center-y middle) record
       (draw-line* stream left middle right middle :ink ink))))

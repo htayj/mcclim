@@ -1,0 +1,662 @@
+(cl:in-package #:clim-properties)
+
+;;; Cell descriptors: (:cell CONTENT ALIGN-X ALIGN-Y), where CONTENT is a word,
+;;; (:box WIDTH HEIGHT) or (:table OPTIONS ROW...). OPTIONS is
+;;; (:options X-SPACING Y-SPACING EQUALIZE) and a row is (:row CELL...).
+
+(defun formatting-box-p (value)
+  (and (consp value) (eq (first value) :box) (= (length value) 3)
+       (every (lambda (extent) (typep extent '(integer 1))) (rest value))))
+
+(defun formatting-options-p (value)
+  (and (consp value) (eq (first value) :options) (= (length value) 4)
+       (typep (second value) '(integer 0)) (typep (third value) '(integer 0))
+       (typep (fourth value) 'boolean)))
+
+(defun formatting-cell-p (value)
+  (and (consp value) (eq (first value) :cell) (= (length value) 4)
+       (or (formatting-word-p (second value)) (formatting-box-p (second value))
+           (formatting-table-p (second value)))
+       (member (third value) '(:left :center :right))
+       (member (fourth value) '(:baseline :top :center :bottom))
+       t))
+
+(defun formatting-row-p (value)
+  (and (consp value) (eq (first value) :row) (rest value)
+       (every #'formatting-cell-p (rest value))))
+
+(defun formatting-table-p (value)
+  (and (consp value) (eq (first value) :table) (rest (rest value))
+       (formatting-options-p (second value))
+       (every #'formatting-row-p (rest (rest value)))))
+
+(define-generator gen-formatting-box () #'formatting-box-p
+  (tuple :box (gen-integer-in 1 60) (gen-integer-in 1 40)))
+
+(define-generator gen-formatting-options () #'formatting-options-p
+  (tuple :options (gen-integer-in 0 20) (gen-integer-in 0 20) (gen-boolean)))
+
+(define-generator gen-formatting-cell (&key (nested nil)) #'formatting-cell-p
+  (tuple :cell
+         (if nested
+             (generator (frequency (3 (gen-formatting-word)) (3 (gen-formatting-box))
+                                   (1 (chain () (gen-formatting-table)))))
+             (generator (frequency (1 (gen-formatting-word)) (1 (gen-formatting-box)))))
+         (gen-member :left :center :right)
+         (gen-member :baseline :top :center :bottom)))
+
+(define-generator gen-formatting-row (&key (nested nil)) #'formatting-row-p
+  (map (lambda (first others) (list* :row first others))
+       (gen-formatting-cell :nested nested)
+       (list (gen-formatting-cell :nested nested) :max-length 4)))
+
+(define-generator gen-formatting-table (&key (nested nil)) #'formatting-table-p
+  (map (lambda (options first others) (list* :table options first others))
+       (gen-formatting-options)
+       (gen-formatting-row :nested nested)
+       (list (gen-formatting-row :nested nested) :max-length 5)))
+
+(defun formatting-table-rows (table)
+  (mapcar #'rest (rest (rest table))))
+
+(defun formatting-full-table (table)
+  "TABLE with every row cut to the length of the shortest."
+  (let* ((rows (formatting-table-rows table))
+         (columns (reduce #'min rows :key #'length)))
+    (list* :table (second table)
+           (loop for row in rows collect (cons :row (subseq row 0 columns))))))
+
+;;; Drawing tables
+
+(defun formatting-draw-content (stream content)
+  (cond ((stringp content) (write-string content stream))
+        ((eq (first content) :box)
+         (draw-rectangle* stream 0 0 (second content) (third content)))
+        (t (formatting-draw-table stream content))))
+
+(defun formatting-draw-cell (stream cell)
+  (destructuring-bind (content align-x align-y) (rest cell)
+    (formatting-cell (stream :align-x align-x :align-y align-y)
+      (formatting-draw-content stream content))))
+
+(defun formatting-draw-table (stream table &key by-columns multiple-columns wrap)
+  "Draw TABLE by rows, or take each of its rows as a column if BY-COLUMNS. WRAP
+puts a presentation around every row and every cell."
+  (destructuring-bind (x-spacing y-spacing equalize) (rest (second table))
+    (flet ((draw-cells (stream cells)
+             (dolist (cell cells)
+               (if wrap
+                   (with-output-as-presentation (stream 0 'integer)
+                     (formatting-draw-cell stream cell))
+                   (formatting-draw-cell stream cell)))))
+      (flet ((draw-line (stream cells)
+               (if by-columns
+                   (formatting-column (stream) (draw-cells stream cells))
+                   (formatting-row (stream) (draw-cells stream cells)))))
+        (formatting-table (stream :x-spacing x-spacing :y-spacing y-spacing
+                                  :equalize-column-widths equalize
+                                  :multiple-columns multiple-columns)
+          (dolist (cells (formatting-table-rows table))
+            (if wrap
+                (with-output-as-presentation (stream 0 'integer)
+                  (draw-line stream cells))
+                (draw-line stream cells))))))))
+
+(defun formatting-table-lines (record)
+  "The cell records of the table RECORD, one list for each row or column."
+  (loop for line in (formatting-find-records
+                     (lambda (record)
+                       (or (row-output-record-p record) (column-output-record-p record)))
+                     record)
+        collect (formatting-find-records #'cell-output-record-p line)))
+
+(defun formatting-first-table (record)
+  (first (formatting-find-records #'table-output-record-p record)))
+
+(defun formatting-transpose (lines)
+  "Transpose a list of lists. Missing elements at the end of a list become NIL."
+  (loop for index from 0 below (reduce #'max lines :key #'length :initial-value 0)
+        collect (loop for line in lines collect (nth index line))))
+
+(defmacro formatting-table-capture ((stream) &body body)
+  `(formatting-first-table (formatting-capture (,stream) ,@body)))
+
+;;; The table model
+
+(defun formatting-overlap-p (a b)
+  (destructuring-bind (ax1 ay1 ax2 ay2) (formatting-edges a)
+    (destructuring-bind (bx1 by1 bx2 by2) (formatting-edges b)
+      (and (< (+ ax1 1/1000) bx2) (< (+ bx1 1/1000) ax2)
+           (< (+ ay1 1/1000) by2) (< (+ by1 1/1000) ay2)))))
+
+(defun formatting-check-disjoint (records)
+  (loop for (a . others) on records
+        do (dolist (b others)
+             (holds (not (formatting-overlap-p a b)) "~S and ~S overlap"
+                    (formatting-edges a) (formatting-edges b)))))
+
+(defun formatting-check-alignment (alignment low high from to)
+  "Check that the interval LOW, HIGH is aligned in the slot from FROM to TO."
+  (holds (<= (- from 1/1000) low))
+  (holds (<= high (+ to 1/1000)))
+  (ecase alignment
+    ((:left :top) (holds (formatting-close-p low from)))
+    ((:right :bottom) (holds (formatting-close-p high to)))
+    (:center (holds (formatting-close-p (+ low high) (+ from to))))))
+
+(defun formatting-column-widths (rows equalize)
+  "The width of each column as the specification defines it: that of its widest
+cell or, if EQUALIZE, of the widest cell of the table."
+  (let ((widths (loop for column in (formatting-transpose rows)
+                      collect (loop for cell in column
+                                    when cell
+                                      maximize (bounding-rectangle-width cell)))))
+    (if equalize
+        (mapcar (constantly (reduce #'max widths)) widths)
+        widths)))
+
+(defun formatting-check-columns (rows descriptors left x-spacing widths)
+  (loop for (row . nil) on rows
+        for (cells . nil) on descriptors
+        do (loop for record in row
+                 for cell in cells
+                 for width in widths
+                 for x = left then (+ x previous-width x-spacing)
+                 for previous-width = width
+                 do (formatting-check-alignment (third cell) (formatting-left record)
+                                                (formatting-right record)
+                                                x (+ x width)))))
+
+(defun formatting-check-rows (rows descriptors y-spacing)
+  "Check the vertical layout. The slot of a row is the extent of its cells."
+  (loop for row in rows
+        for cells in descriptors
+        for top = (reduce #'min row :key #'formatting-top)
+        for bottom = (reduce #'max row :key #'formatting-bottom)
+        for previous = nil then previous-bottom
+        for previous-bottom = bottom
+        do (when previous
+             (holds (formatting-close-p (- top previous) y-spacing)))
+           (loop for record in row
+                 for cell in cells
+                 unless (eq (fourth cell) :baseline)
+                   do (formatting-check-alignment (fourth cell) (formatting-top record)
+                                                  (formatting-bottom record) top bottom))
+           (let ((texts (loop for record in row
+                              for (nil content nil align-y) in cells
+                              when (and (stringp content) (eq align-y :baseline))
+                                collect (formatting-top record))))
+             (holds (or (null texts) (= (reduce #'min texts) (reduce #'max texts)))
+                    "the baselines differ"))))
+
+(defun formatting-content-size (record)
+  "The size of the output in a cell, taken from its displayed output records."
+  (let ((edges (mapcar #'formatting-edges
+                       (formatting-find-records #'displayed-output-record-p record))))
+    (list (- (reduce #'max edges :key #'third) (reduce #'min edges :key #'first))
+          (- (reduce #'max edges :key #'fourth) (reduce #'min edges :key #'second)))))
+
+(defun formatting-check-contents (rows descriptors)
+  (loop for row in rows
+        for cells in descriptors
+        do (loop for record in row
+                 for (nil content) in cells
+                 for (width height) = (list (bounding-rectangle-width record)
+                                            (bounding-rectangle-height record))
+                 do (cond ((stringp content)
+                           (holds (string= content
+                                           (formatting-text-string
+                                            (first (formatting-find-records
+                                                    #'formatting-text-record-p record))))))
+                          ((eq (first content) :box)
+                           (holds (formatting-close-p width (second content)))
+                           (holds (formatting-close-p height (third content))))
+                          (t (formatting-check-table (formatting-first-table record)
+                                                     content))))))
+
+(defun formatting-check-table (record table &key by-columns)
+  "Check the table record made for the descriptor TABLE."
+  (destructuring-bind (x-spacing y-spacing equalize) (rest (second table))
+    (let ((rows (formatting-table-lines record))
+          (descriptors (formatting-table-rows table)))
+      (when by-columns
+        (setf rows (formatting-transpose rows)
+              descriptors (formatting-transpose descriptors)))
+      (holds (equal (mapcar #'length descriptors) (mapcar #'length rows)))
+      (formatting-check-contents rows descriptors)
+      (formatting-check-columns rows descriptors
+                                (reduce #'min (apply #'append rows) :key #'formatting-left)
+                                x-spacing (formatting-column-widths rows equalize))
+      (formatting-check-rows rows descriptors y-spacing)
+      (formatting-check-disjoint (apply #'append rows)))))
+
+(defun formatting-left-aligned (table)
+  "TABLE with a left-aligned first column, which fixes the left edge of the table."
+  (list* :table (second table)
+         (loop for ((nil content nil align-y) . others) in (formatting-table-rows table)
+               collect (list* :row (list :cell content :left align-y) others))))
+
+;;; Table properties
+
+(defproperty formatting.table.rows-and-columns-align
+    ((table (gen-formatting-table)) (wrap (gen-boolean)))
+    (:suite :mcclim.properties.formatting :max-size 12)
+  (let ((table (formatting-left-aligned table)))
+    (classify (if (fourth (second table)) :equalized :natural))
+    (formatting-check-table (formatting-table-capture (stream)
+                              (formatting-draw-table stream table :wrap wrap))
+                            table)))
+
+(defproperty formatting.table.nested-tables-align
+    ((table (gen-formatting-table :nested t)))
+    (:suite :mcclim.properties.formatting :max-size 6)
+  (labels ((align (table)
+             (list* :table (second table)
+                    (loop for cells in (formatting-table-rows (formatting-left-aligned table))
+                          collect (cons :row (mapcar #'align-cell cells)))))
+           (align-cell (cell)
+             (destructuring-bind (content align-x align-y) (rest cell)
+               (if (and (consp content) (eq (first content) :table))
+                   (progn (classify :nested)
+                          (list :cell (align content) align-x align-y))
+                   cell))))
+    (let ((table (align table)))
+      (formatting-check-table (formatting-table-capture (stream)
+                                (formatting-draw-table stream table))
+                              table))))
+
+(defproperty formatting.table.columns-equal-transposed-rows
+    ((table (gen-formatting-table)))
+    (:suite :mcclim.properties.formatting :max-size 12)
+  (let* ((table (formatting-full-table table))
+         (transposed (list* :table (second table)
+                            (loop for column in (formatting-transpose
+                                                 (formatting-table-rows table))
+                                  collect (cons :row column)))))
+    (flet ((positions (lines)
+             (loop for line in lines collect (mapcar #'formatting-edges line))))
+      (holds (equalp (positions (formatting-table-lines
+                                 (formatting-table-capture (stream)
+                                   (formatting-draw-table stream table))))
+                     (positions (formatting-transpose
+                                 (formatting-table-lines
+                                  (formatting-table-capture (stream)
+                                    (formatting-draw-table stream transposed
+                                                           :by-columns t))))))))))
+
+(defproperty formatting.table.uneven-columns-align
+    ((table (gen-formatting-table)))
+    (:suite :mcclim.properties.formatting :max-size 12)
+  (destructuring-bind ((x-spacing y-spacing equalize) first-column . others)
+      (list* (rest (second table)) (rest (rest table)))
+    (declare (ignore y-spacing))
+    (let* ((table (list* :table (second table)
+                         (cons :row (loop for (nil content nil align-y) in (rest first-column)
+                                          collect (list :cell content :left align-y)))
+                         others))
+           (columns (formatting-table-lines
+                     (formatting-table-capture (stream)
+                       (formatting-draw-table stream table :by-columns t))))
+           (widths (formatting-column-widths (formatting-transpose columns) equalize)))
+      (holds (equal (mapcar #'length (formatting-table-rows table))
+                    (mapcar #'length columns)))
+      (formatting-check-disjoint (apply #'append columns))
+      (loop for column in columns
+            for cells in (formatting-table-rows table)
+            for width in widths
+            for left = 0 then (+ left previous-width x-spacing)
+            for previous-width = width
+            do (loop for record in column
+                     for cell in cells
+                     do (formatting-check-alignment
+                         (third cell) (formatting-left record) (formatting-right record)
+                         left (+ left width)))))))
+
+(defun formatting-blocks (rows)
+  "Split ROWS where a row starts above the one before it."
+  (let ((blocks '()))
+    (loop for row in rows
+          for top = (reduce #'min row :key #'formatting-top)
+          for previous = nil then previous-top
+          for previous-top = top
+          do (if (or (null previous) (<= top previous))
+                 (push (list row) blocks)
+                 (push row (first blocks))))
+    (nreverse (mapcar #'nreverse blocks))))
+
+(defproperty formatting.table.multiple-columns-keep-rows
+    ((table (gen-formatting-table)) (count (gen-integer-in 1 5)))
+    (:suite :mcclim.properties.formatting :max-size 12)
+  (destructuring-bind (x-spacing y-spacing equalize) (rest (second table))
+    (let* ((table (formatting-left-aligned (formatting-full-table table)))
+           (descriptors (formatting-table-rows table))
+           (rows (formatting-table-lines
+                  (formatting-table-capture (stream)
+                    (formatting-draw-table stream table :multiple-columns count))))
+           (blocks (formatting-blocks rows))
+           (widths (formatting-column-widths rows equalize))
+           (block-width (+ (reduce #'+ widths) (* x-spacing (length widths)))))
+      (classify (length blocks))
+      (holds (equal (mapcar #'length descriptors) (mapcar #'length rows)))
+      (holds (<= (length blocks) count))
+      (formatting-check-contents rows descriptors)
+      (formatting-check-disjoint (apply #'append rows))
+      (loop for block in blocks
+            for left = 0 then (+ left block-width)
+            do (formatting-check-columns block descriptors left x-spacing widths)
+               (formatting-check-rows block descriptors y-spacing)
+               (setf descriptors (nthcdr (length block) descriptors))))))
+
+(defproperty formatting.table.multiple-columns-accept-uneven-columns
+    ((table (gen-formatting-table)) (count (gen-integer-in 1 5)))
+    (:suite :mcclim.properties.formatting :max-size 12)
+  (flet ((columns (count)
+           (loop for column in (formatting-table-lines
+                                (formatting-table-capture (stream)
+                                  (formatting-draw-table stream table :by-columns t
+                                                                      :multiple-columns count)))
+                 collect (mapcar #'formatting-edges column))))
+    (let ((columns (columns count)))
+      (holds (equal (mapcar #'length (formatting-table-rows table))
+                    (mapcar #'length columns)))
+      (holds (equalp columns (columns nil))))))
+
+(defproperty formatting.table.optimal-columns-fit-the-page
+    ((table (gen-formatting-table)))
+    (:suite :mcclim.properties.formatting :max-size 12)
+  (let* ((table (formatting-full-table table))
+         (record (formatting-table-capture (stream)
+                   (formatting-draw-table stream table :multiple-columns t)))
+         (rows (formatting-table-lines record)))
+    (classify (if (rest (formatting-blocks rows)) :several :one))
+    (holds (= (length (formatting-table-rows table)) (length rows)))
+    (formatting-check-disjoint (apply #'append rows))
+    (holds (<= (formatting-right record) *formatting-page-width*))))
+
+(defun formatting-placement (table lines indentation &rest options)
+  "The position of the upper left corner of TABLE and that of the cursor before it."
+  (multiple-value-bind (record x y)
+      (formatting-capture (stream)
+        (dotimes (line lines)
+          (terpri stream))
+        (stream-increment-cursor-position stream indentation 0)
+        (multiple-value-prog1 (stream-cursor-position stream)
+          (apply #'climi::invoke-formatting-table stream
+                 (lambda (stream)
+                   (dolist (row (formatting-table-rows table))
+                     (formatting-row (stream)
+                       (dolist (cell row)
+                         (formatting-draw-cell stream cell)))))
+                 options)
+          (finish-output stream)))
+    (let ((cells (formatting-find-records #'cell-output-record-p record)))
+      (values (list (reduce #'min cells :key #'formatting-left)
+                    (reduce #'min cells :key #'formatting-top))
+              (list x y)))))
+
+(defun formatting-check-placement (table lines indentation &rest options)
+  (destructuring-bind ((left top) (x y))
+      (multiple-value-list (apply #'formatting-placement table lines indentation options))
+    (holds (formatting-close-p left x))
+    (holds (formatting-close-p top y))))
+
+(defproperty formatting.table.text-starts-at-the-cursor
+    ((words (gen-formatting-words)) (lines (gen-integer-in 0 3))
+     (indentation (gen-integer-in 0 50)))
+    (:suite :mcclim.properties.formatting :max-size 6)
+  (formatting-check-placement
+   (list :table '(:options 5 5 nil)
+         (cons :row (loop for word in (rest words)
+                          collect (list :cell word :left :baseline))))
+   lines indentation))
+
+(defproperty formatting.table.graphics-start-at-the-cursor
+    ((box (gen-formatting-box)) (lines (gen-integer-in 0 3))
+     (indentation (gen-integer-in 0 50)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-check-placement
+   (list :table '(:options 5 5 nil) (list :row (list :cell box :left :top)))
+   lines indentation))
+
+(defproperty formatting.table.starts-at-the-cursor-it-does-not-move
+    ((table (gen-formatting-table)) (lines (gen-integer-in 0 3))
+     (indentation (gen-integer-in 0 50)))
+    (:suite :mcclim.properties.formatting :max-size 6)
+  (formatting-check-placement table lines indentation :move-cursor nil))
+
+(defproperty formatting.table.graphics-align-at-the-bottom
+    ((boxes (tuple (gen-formatting-box) (gen-formatting-box))))
+    (:suite :mcclim.properties.formatting)
+  (let ((bottoms (mapcar #'formatting-bottom
+                         (first (formatting-table-lines
+                                 (formatting-table-capture (stream)
+                                   (formatting-table (stream)
+                                     (formatting-row (stream)
+                                       (dolist (box boxes)
+                                         (formatting-cell (stream :align-y :baseline)
+                                           (formatting-draw-content stream box)))))))))))
+    (holds (apply #'= bottoms))))
+
+;;; Cells
+
+(defproperty formatting.cell.minimum-size
+    ((content (gen-formatting-box)) (width (gen-integer-in 0 100))
+     (height (gen-integer-in 0 100)))
+    (:suite :mcclim.properties.formatting)
+  (let ((cell (first (first (formatting-table-lines
+                             (formatting-table-capture (stream)
+                               (formatting-table (stream)
+                                 (formatting-row (stream)
+                                   (formatting-cell (stream :min-width width
+                                                            :min-height height)
+                                     (formatting-draw-content stream content))))))))))
+    (holds (formatting-close-p (bounding-rectangle-width cell) (max width (second content))))
+    (holds (formatting-close-p (bounding-rectangle-height cell)
+                               (max height (third content))))))
+
+(defproperty formatting.cell.accepts-nil-minimum
+    ((option (gen-member :min-width :min-height)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (formatting-table (stream)
+      (formatting-row (stream)
+        (flet ((draw (stream)
+                 (write-string "a" stream)))
+          (climi::invoke-formatting-cell stream #'draw option nil))))))
+
+(defproperty formatting.cell.fits-its-output
+    ((x (gen-integer-in 0 30)) (y (gen-integer-in 0 30)) (box (gen-formatting-box)))
+    (:suite :mcclim.properties.formatting)
+  (destructuring-bind (width height) (rest box)
+    (let ((cell (first (first (formatting-table-lines
+                               (formatting-table-capture (stream)
+                                 (formatting-table (stream)
+                                   (formatting-row (stream)
+                                     (formatting-cell (stream)
+                                       (draw-rectangle* stream x y (+ x width)
+                                                        (+ y height)))))))))))
+      (holds (formatting-close-p (bounding-rectangle-width cell) width))
+      (holds (formatting-close-p (bounding-rectangle-height cell) height)))))
+
+;;; Item lists
+
+(defun formatting-boxes-p (value)
+  (and (consp value) (eq (first value) :boxes) (rest value)
+       (every #'formatting-box-p (rest value))))
+
+(define-generator gen-formatting-boxes () #'formatting-boxes-p
+  (map (lambda (first others) (list* :boxes first others))
+       (gen-formatting-box) (list (gen-formatting-box))))
+
+(defun formatting-item-list-cells (boxes &rest options)
+  "The cell records of an item list of BOXES aligned at the top left."
+  (formatting-find-records
+   #'cell-output-record-p
+   (formatting-capture (stream)
+     (apply #'climi::invoke-formatting-item-list stream
+            (lambda (stream)
+              (dolist (box (rest boxes))
+                (formatting-cell (stream :align-x :left :align-y :top)
+                  (formatting-draw-content stream box))))
+            options))))
+
+(defun formatting-slices (cells start end)
+  "Split CELLS, in order, where one does not start after the end of the last."
+  (let ((slices '()))
+    (loop for cell in cells
+          for previous = nil then before
+          for before = cell
+          do (if (or (null previous)
+                     (< (funcall start cell) (- (funcall end previous) 1/1000)))
+                 (push (list cell) slices)
+                 (push cell (first slices))))
+    (nreverse (mapcar #'nreverse slices))))
+
+(defun formatting-item-list-rows (items columns rows row-wise)
+  "The rows of a grid of COLUMNS and ROWS that ITEMS fill in order."
+  (loop for row from 0 below rows
+        collect (loop for column from 0 below columns
+                      for index = (if row-wise
+                                      (+ column (* row columns))
+                                      (+ row (* column rows)))
+                      when (< index (length items))
+                        collect (nth index items))))
+
+(defun formatting-item-list-width (boxes columns x-spacing row-wise)
+  (let ((widths (loop for column in (formatting-transpose
+                                     (formatting-item-list-rows
+                                      (rest boxes) columns
+                                      (ceiling (length (rest boxes)) columns) row-wise))
+                      collect (reduce #'max (remove nil column) :key #'second))))
+    (+ (reduce #'+ widths) (* x-spacing (1- (length widths))))))
+
+(defun formatting-item-list-height (boxes columns y-spacing row-wise)
+  (let ((heights (loop for row in (formatting-item-list-rows
+                                   (rest boxes) columns
+                                   (ceiling (length (rest boxes)) columns) row-wise)
+                       when row
+                         collect (reduce #'max row :key #'third))))
+    (+ (reduce #'+ heights) (* y-spacing (1- (length heights))))))
+
+(defun formatting-check-item-list (cells boxes columns rows &key row-wise x-spacing y-spacing)
+  "Check that CELLS fill a grid in which rows and columns line up."
+  (holds (= (length (rest boxes)) (length cells)))
+  (flet ((rows (items)
+           (remove nil (formatting-item-list-rows items columns rows row-wise))))
+    (let ((records (rows cells))
+          (descriptors (rows (loop for box in (rest boxes)
+                                   collect (list :cell box :left :top)))))
+      (formatting-check-contents records descriptors)
+      (formatting-check-columns records descriptors 0 x-spacing
+                                (formatting-column-widths records nil))
+      (formatting-check-rows records descriptors y-spacing)
+      (formatting-check-disjoint cells))))
+
+(defproperty formatting.item-list.items-flow-in-order
+    ((boxes (gen-formatting-boxes)) (row-wise (gen-boolean))
+     (limit (gen-member :n-columns :n-rows :max-width :max-height nil))
+     (count (gen-integer-in 1 6))
+     (x-spacing (gen-integer-in 0 20)) (y-spacing (gen-integer-in 0 20)))
+    (:suite :mcclim.properties.formatting)
+  (let* ((size (+ 60 (* 40 count)))
+         (items (length (rest boxes)))
+         (cells (apply #'formatting-item-list-cells boxes
+                       :row-wise row-wise :x-spacing x-spacing :y-spacing y-spacing
+                       (ecase limit
+                         ((:n-columns :n-rows) (list limit count))
+                         ((:max-width :max-height) (list limit size))
+                         ((nil) '())))))
+    (classify (list limit (if row-wise :row-wise :column-wise)))
+    (flet ((fits-p (columns)
+             (if (eq limit :max-height)
+                 (<= (formatting-item-list-height boxes columns y-spacing row-wise) size)
+                 (<= (formatting-item-list-width boxes columns x-spacing row-wise)
+                     (if limit size *formatting-page-width*)))))
+      (let ((columns (cond ((eq limit :n-columns) count)
+                           ((eq limit :n-rows) (ceiling items count))
+                           ((eq limit :max-height)
+                            (or (loop for columns from 1 to items
+                                      when (fits-p columns) return columns)
+                                items))
+                           ((or limit row-wise)
+                            (or (loop for columns from items downto 1
+                                      when (fits-p columns) return columns)
+                                1))
+                           (t 1))))
+        (formatting-check-item-list cells boxes columns
+                                    (if (eq limit :n-rows) count (ceiling items columns))
+                                    :row-wise row-wise :x-spacing x-spacing
+                                    :y-spacing y-spacing)))))
+
+(defproperty formatting.item-list.initial-spacing
+    ((boxes (gen-formatting-boxes)) (columns (gen-integer-in 1 6))
+     (x-spacing (gen-integer-in 0 20)) (y-spacing (gen-integer-in 0 20)))
+    (:suite :mcclim.properties.formatting)
+  (dolist (cells (formatting-slices
+                  (formatting-item-list-cells boxes :n-columns columns :initial-spacing t
+                                                    :x-spacing x-spacing
+                                                    :y-spacing y-spacing)
+                  #'formatting-left #'formatting-right))
+    (holds (formatting-close-p (formatting-left (first cells)) x-spacing))))
+
+(defproperty formatting.item-list.too-many-items-ignore-n-rows
+    ((boxes (gen-formatting-boxes)) (columns (gen-integer-in 1 4))
+     (rows (gen-integer-in 1 4)) (row-wise (gen-boolean)))
+    (:suite :mcclim.properties.formatting)
+  (let ((slices (formatting-slices
+                 (formatting-item-list-cells boxes :n-columns columns :n-rows rows
+                                                   :row-wise row-wise)
+                 (if row-wise #'formatting-left #'formatting-top)
+                 (if row-wise #'formatting-right #'formatting-bottom))))
+    (when (> (length (rest boxes)) (* columns rows))
+      (holds (<= (if row-wise (reduce #'max slices :key #'length) (length slices))
+                 columns)))))
+
+(defproperty formatting.item-list.columns-align
+    ((boxes (gen-formatting-boxes)) (columns (gen-integer-in 1 4)))
+    (:suite :mcclim.properties.formatting)
+  (let ((cells (formatting-item-list-cells boxes :n-columns columns)))
+    (loop for cell in cells
+          for below in (nthcdr columns cells)
+          do (holds (formatting-close-p (formatting-left cell) (formatting-left below))))))
+
+(defproperty formatting.item-list.skips-intervening-records
+    ((boxes (gen-formatting-boxes)) (rows (gen-integer-in 1 5)))
+    (:suite :mcclim.properties.formatting)
+  (flet ((edges (record)
+           (mapcar #'formatting-edges
+                   (formatting-find-records #'cell-output-record-p record)))
+         (draw-items (stream)
+           (dolist (box (rest boxes))
+             (formatting-cell (stream)
+               (formatting-draw-content stream box)))))
+    (holds (equalp (edges (formatting-capture (stream)
+                            (formatting-item-list (stream :n-rows rows)
+                              (draw-items stream))))
+                   (edges (formatting-capture (stream)
+                            (formatting-item-list (stream :n-rows rows)
+                              (with-output-as-presentation (stream 0 'integer)
+                                (draw-items stream)))))))))
+
+(defproperty formatting.item-list.format-items-matches-the-macro
+    ((boxes (gen-formatting-boxes)) (columns (gen-integer-in 1 5)) (vector (gen-boolean))
+     (align-x (gen-member :left :center :right)) (align-y (gen-member :top :center :bottom)))
+    (:suite :mcclim.properties.formatting)
+  (flet ((edges (record)
+           (mapcar #'formatting-edges
+                   (formatting-find-records #'cell-output-record-p record)))
+         (print-box (box stream)
+           (formatting-draw-content stream box)))
+    (holds (equalp (edges (formatting-capture (stream)
+                            (formatting-item-list (stream :n-columns columns)
+                              (dolist (box (rest boxes))
+                                (formatting-cell (stream :align-x align-x :align-y align-y)
+                                  (print-box box stream))))))
+                   (edges (formatting-capture (stream)
+                            (format-items (if vector
+                                              (coerce (rest boxes) 'vector)
+                                              (rest boxes))
+                                          :stream stream :printer #'print-box
+                                          :n-columns columns
+                                          :cell-align-x align-x
+                                          :cell-align-y align-y)))))))

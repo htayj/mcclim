@@ -1,0 +1,108 @@
+(cl:in-package #:clim-properties)
+
+(define-regression layout.compose.table.pin-1 layout.compose.table
+  (:table 0 0 :left :top
+   ((:leaf 0 0 0 0 0 0)) ((:leaf 0 0 0 0 0 0) (:leaf 0 0 1 0 0 0))))
+
+(define-regression layout.compose.table.pin-2 layout.compose.table
+  (:table 0 0 :left :top
+   ((:leaf 9 9 9 0 0 0) (:leaf 0 0 0 0 0 0)) ((:leaf 0 0 0 0 0 0) (:leaf 9 9 9 0 0 0))))
+
+(define-regression layout.compose.box-without-panes.pin-1 layout.compose.box-without-panes
+  (:hbox 1 :left :top (:fill)))
+
+(define-regression layout.compose.box-without-panes.pin-2 layout.compose.box-without-panes
+  (:hbox 1 :left :top (:gap 1)))
+
+(define-regression layout.compose.gap-keeps-minor.pin-1 layout.compose.gap-keeps-minor
+  (:hbox 0 :left :top (:leaf 0 0 0 0 0 1) (:gap 0)))
+
+(define-regression layout.scroller.compose-repeatable.pin-1 layout.scroller.compose-repeatable
+  (:scroller 0 0 (:scroller 0 0 (:leaf 0 0 0 0 0 0))))
+
+(define-regression layout.scroller.resize-restores.pin-1 layout.scroller.resize-restores
+  (:scroller 0 0 (:scroller 0 0 (:leaf 0 0 0 0 0 0))) 0 65)
+
+(define-regression layout.options.unsupplied-limits.pin-1 layout.options.unsupplied-limits 0 0)
+
+(define-regression layout.options.relative-limits.pin-1 layout.options.relative-limits 0 0 0)
+
+(define-regression layout.options.change-both-spacings.pin-1
+    layout.options.change-both-spacings
+  (:hbox 0 :left :top (:leaf 0 0 0 0 0 0) (:leaf 0 0 0 0 0 0)) 1)
+
+(define-regression layout.allocate.fill-deficit.pin-1 layout.allocate.fill-deficit
+  (:vbox 0 :left :top (:leaf 0 0 0 0 0 0) (:fill) (:leaf 0 0 0 0 1 1)) 0 0)
+
+(define-regression layout.allocate.fill-gives-way.pin-1 layout.allocate.fill-gives-way
+  :hrack 0 (:leaf 1 1 1 0 0 0) 0 0)
+
+(define-regression layout.allocate.fixed-content.pin-1 layout.allocate.fixed-content
+  :hbox 0 (:leaf 2 2 2 0 0 0))
+
+(define-regression layout.allocate.grid-spacing.pin-1 layout.allocate.grid-spacing
+  (:grid 0 1 :left :top ((:leaf 0 0 0 0 0 0)) ((:leaf 0 0 0 0 0 0))) 0 0)
+
+(define-regression layout.frame.history-in-grid.pin-1 layout.frame.history-in-grid
+  (:grid 0 0 :left :top
+   ((:hbox 0 :left :top (:leaf 0 0 0 0 0 0)))
+   ((:hbox 0 :left :top (:leaf 0 0 0 0 0 0))
+    (:hbox 0 :left :top (:leaf 0 0 0 0 0 0) (:leaf 1 1 1 0 0 0))))
+  ((:change 0 (:leaf 0 0 :fill 0 0 0))))
+
+(define-regression layout.restraining.inside-follows.pin-1 layout.restraining.inside-follows
+  (:hbox 0 :left :top (:leaf 0 0 0 0 0 0)) 0 (:leaf 0 0 0 1 1 1))
+
+(define-regression layout.work.resize-linear.pin-1 layout.work.resize-linear
+  (:spacing 1 :left :top
+   (:spacing 1 :left :top
+    (:spacing 1 :left :top
+     (:spacing 1 :left :top
+      (:spacing 1 :left :top
+       (:spacing 1 :left :top
+        (:spacing 1 :left :top (:leaf 0 0 0 0 0 1)))))))))
+
+(define-regression layout.batch.keep-frame-size.pin-1 layout.batch.keep-frame-size
+  (:spacing 0 :left :top
+   (:hbox 0 :left :top
+    (:hbox 0 :left :top (:leaf 0 0 0 0 0 0))
+    (:hbox 0 :left :top (:share 1/2 (:leaf 0 0 0 0 0 0)))))
+  ((0 (:leaf 0 0 0 0 0 0)) (1 (:leaf 0 0 0 0 0 0))))
+
+(define-regression layout.select.uses-new-requirement.pin-1 layout.select.uses-new-requirement
+  (:spacing 0 :left :top (:leaf 0 0 0 0 0 0))
+  (:spacing 0 :left :top (:restraining (:leaf 0 1 1 0 0 0))))
+
+(define-regression layout.select.keeps-frame-size.pin-1 layout.select.keeps-frame-size
+  (:spacing 0 :left :top (:bboard 0 0 (:leaf 0 0 0 0 0 0)))
+  (:restraining (:hbox 0 :left :top (:leaf 0 0 0 0 0 0))) 1 1)
+
+(define-regression layout.select.layouts-survive-disown.pin-1
+    layout.select.layouts-survive-disown
+  (:leaf 0 0 0 0 0 0))
+
+(define-regression layout.state.disowned-not-enabled.pin-1 layout.state.disowned-not-enabled
+  :enable nil)
+
+(define-regression layout.state.disowned-not-enabled.pin-2 layout.state.disowned-not-enabled
+  :disable nil)
+
+(define-regression layout.state.adopt-twice.pin-1 layout.state.adopt-twice :disabled)
+
+(define-regression layout.state.transfer-preserves.pin-1 layout.state.transfer-preserves :enabled)
+
+(define-regression layout.frame.resize-restores.pin-1 layout.frame.resize-restores
+  (:restraining (:hbox 0 :left :top (:fill) (:fixed 1 (:leaf 0 0 0 0 0 0)))) 2 0)
+
+(define-regression layout.frame.resize-restores.pin-2 layout.frame.resize-restores
+  (:restraining (:vbox 0 :left :top (:fill) (:leaf 0 0 0 0 0 0))) 0 1)
+
+(define-regression layout.frame.history-in-scroller.pin-1 layout.frame.history-in-scroller
+  (:hbox 0 :left :top (:leaf 0 0 0 0 0 0)) ())
+
+(define-regression layout.frame.history.pin-1 layout.frame.history
+  (:table 0 0 :left :top
+   ((:hbox 0 :left :top (:leaf 0 0 0 0 0 0) (:leaf 0 6 6 0 0 0)))
+   ((:table 0 0 :left :top ((:leaf 0 0 0 0 0 0)))
+    (:hbox 0 :left :top (:share 1/2 (:leaf 0 0 0 0 0 0)) (:leaf 6 6 6 0 0 0))))
+  ((:change 0 (:leaf 0 1 1 0 0 0))))
