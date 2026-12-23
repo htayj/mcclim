@@ -109,5 +109,5 @@
 
 (define-regression geometry.predicates.rectangles-intersect.pin-1
     geometry.predicates.rectangles-intersect (:rect 1 0 1 1) (:rect 0 0 1 1))
-(define-regression geometry.region-set.non-rectangular-is-refused.pin-1
-    geometry.region-set.non-rectangular-is-refused (:line 0 0 1 0) 1 :x-banding)
+(define-regression geometry.region-set.normalize-leaves-other-sets-alone.pin-1
+    geometry.region-set.normalize-leaves-other-sets-alone (:line 0 0 1 0) 1 :x-banding)

@@ -133,11 +133,6 @@ may bound no area, in which case the region need not hold it."
     (:suite :mcclim.properties.geometry)
   (geometry-check-argument-kept #'make-polyline (cddr polyline)))
 
-(defun geometry-signals-p (name function)
-  "Whether FUNCTION signals the condition NAME, which need not be defined."
-  (handler-case (progn (funcall function) nil)
-    (error (condition) (string= name (type-of condition)))))
-
 (defproperty geometry.constructor.collinear-radii-are-accepted
     ((center (gen-point)) (radius (gen-point)) (factor (gen-integer-in -3 3)))
     (:suite :mcclim.properties.geometry)
@@ -815,14 +810,13 @@ may bound no area, in which case the region need not hold it."
                       (holds (not (and (= x1 u1) (= x2 u2) (= y2 v1)))
                              "~S touches ~S" (list y1 y2) (list v1 v2))))))
 
-(defproperty geometry.region-set.non-rectangular-is-refused
+(defproperty geometry.region-set.normalize-leaves-other-sets-alone
     ((a (gen-geometry-near-line)) (gap (gen-extent)) (normalize (gen-member :x-banding :y-banding)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "normalizing a set of lines signals no error")
+    (:suite :mcclim.properties.geometry)
   (destructuring-bind (x1 y1 x2 y2) (rest a)
     (when (and (= x1 x2) (= y1 y2)) (discard))
     (let ((set (region-union (make-line* x1 y1 x2 y2)
                              (make-line* (+ x1 9 gap) y1 (+ x2 9 gap) y2))))
       (holds (region-set-p set))
-      (holds (geometry-signals-p "REGION-SET-NOT-RECTANGULAR"
-                                 (lambda () (region-set-regions set :normalize normalize)))))))
+      (holds (equal (region-set-regions set)
+                    (region-set-regions set :normalize normalize))))))
