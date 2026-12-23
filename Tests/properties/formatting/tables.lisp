@@ -419,8 +419,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 (defproperty formatting.table.starts-at-the-cursor-it-does-not-move
     ((table (gen-formatting-table)) (lines (gen-integer-in 0 3))
      (indentation (gen-integer-in 0 50)))
-    (:suite :mcclim.properties.formatting :max-size 6
-     :known-failure "with :move-cursor nil a table is placed at the origin of the page")
+    (:suite :mcclim.properties.formatting :max-size 6)
   (formatting-check-placement table lines indentation :move-cursor nil))
 
 (defproperty formatting.table.graphics-align-at-the-bottom

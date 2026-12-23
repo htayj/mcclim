@@ -147,6 +147,13 @@
            (gen-invoke-trampoline
             ',invoke-name (list stream) args body))))))
 
+;;; Tables and item lists have their upper left corner at the cursor.
+(defun format-insert-table (record stream move-cursor)
+  (stream-close-text-output-record stream)
+  (unless move-cursor
+    (setf (output-record-position record) (stream-cursor-position stream)))
+  (format-insert-record record stream move-cursor))
+
 (defun format-insert-record (record stream move-cursor)
   (if (null move-cursor)
       (cond
@@ -342,7 +349,7 @@
      (equalize-column-widths))
   ((stream record)
    (format-output-record record stream)
-   (format-insert-record record stream move-cursor)
+   (format-insert-table record stream move-cursor)
    record))
 
 ;;; Think about rewriting this using a common superclass for row and
@@ -422,7 +429,7 @@
      (row-wise :default t))
     ((stream record)
      (format-output-record record stream)
-     (format-insert-record record stream move-cursor)
+     (format-insert-table record stream move-cursor)
      record))
 
 (defmethod format-output-record ((item-list standard-item-list-output-record) stream)
