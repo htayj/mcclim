@@ -240,6 +240,7 @@
           (new-root (maybe-add-auxiliary-panes frame)))
       (setf (frame-panes frame) new-root)
       (sheet-adopt-child tpl-sheet new-root)
+      (setf (pane-space-requirement tpl-sheet) nil)
       (unless (sheet-parent tpl-sheet)
         (sheet-adopt-child (find-graft :port (port fm)) tpl-sheet))
       ;; Set the geometry for a new frame.

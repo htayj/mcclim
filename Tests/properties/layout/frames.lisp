@@ -235,8 +235,7 @@
 
 (defproperty layout.select.uses-new-requirement
     ((first-tree (gen-layout-tree :depth 2)) (second-tree (gen-layout-tree :depth 2)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a new layout gets the size and limits of the previous one")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-frame (frame first-tree second-tree)
     (setf (frame-current-layout frame) :second)
     (layout-frame frame)
