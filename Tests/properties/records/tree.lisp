@@ -158,7 +158,7 @@
             do (classify (min 2 (length expected)))
                (holds (equal (records-visited #'map-over-output-records-containing-position
                                               (records-node-record node)
-                                              (+ x x-offset) (+ y y-offset)
+                                              (- x x-offset) (- y y-offset)
                                               x-offset y-offset)
                              expected))))))
 
@@ -176,8 +176,8 @@
                                         (records-children-meeting
                                          node x y (+ x width) (+ y height))
                                         :key #'records-edges)
-              for left = (+ x x-offset)
-              for top = (+ y y-offset)
+              for left = (- x x-offset)
+              for top = (- y y-offset)
               do (classify (min 2 (length expected)))
                  (holds (equal (visited (make-rectangle* left top
                                                          (+ left width) (+ top height)))

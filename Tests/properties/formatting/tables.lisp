@@ -437,6 +437,28 @@ cell or, if EQUALIZE, of the widest cell of the table."
                                            (formatting-draw-content stream box)))))))))))
     (holds (apply #'= bottoms))))
 
+(defproperty formatting.table.cells-default-to-the-top
+    ((cells (list (tuple :cell (or (gen-formatting-word) (gen-formatting-box))
+                         (gen-member :default :nil :top))
+                  :min-length 2 :max-length 6)))
+    (:suite :mcclim.properties.formatting)
+  (let ((tops (mapcar #'formatting-top
+                      (first (formatting-table-lines
+                              (formatting-table-capture (stream)
+                                (formatting-table (stream)
+                                  (formatting-row (stream)
+                                    (loop for (nil content align-y) in cells
+                                          do (flet ((draw (stream)
+                                                      (formatting-draw-content stream content)))
+                                               (ecase align-y
+                                                 (:default (formatting-cell (stream)
+                                                             (draw stream)))
+                                                 (:nil (formatting-cell (stream :align-y nil)
+                                                         (draw stream)))
+                                                 (:top (formatting-cell (stream :align-y :top)
+                                                         (draw stream))))))))))))))
+    (holds (apply #'= tops))))
+
 ;;; Cells
 
 (defproperty formatting.cell.minimum-size

@@ -111,7 +111,7 @@ and the answers of CLIM 72.0.
 
 | Behaviour | Genera | Fork |
 |---|---|---|
-| `:align-y :baseline` | error: fell through ECASE | specification |
+| `:align-y :baseline` | error: fell through ECASE, for text and for graphics | specification |
 | Cutoff with merged duplicates | loses D in A→B→C, A→C→D at depth 3 | keeps D |
 | Item list that does not fill its grid | error: subscript out of bounds | laid out |
 | Item list with the cursor at 50,30 | placed at 0,0, though tables go to the cursor | at the cursor |
@@ -119,12 +119,15 @@ and the answers of CLIM 72.0.
 | Word wider than the fill width, last in the body | followed by a line break | no line break |
 | Cursor after an indented body that ends in a newline | right of the last text: `yy` at 32,14 | start of the next line |
 
+The default `:align-y` of a cell used to be `:baseline` here, as in the
+specification. It is now `:top`, as on Genera and in Franz, where text and graphics
+both start at the top of the row (`genera/align-y.lisp`). `nil`, which `format-items`
+passes when it is given no alignment, means the default too.
+
 ## Differences left alone
 
 These are not among the findings. Someone should decide on them.
 
-- The default `:align-y` of a cell is `:top` on Genera and in Franz, and
-  `:baseline` in the specification and here.
 - Genera ignores `:multiple-columns` for tables of five rows or fewer, and puts
   at least three rows in a column.
 - With `:max-width` and items that do not fit in one row, Genera uses the widest
