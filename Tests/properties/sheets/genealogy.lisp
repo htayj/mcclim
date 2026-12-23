@@ -288,8 +288,7 @@ one on top."
 
 (defproperty sheets.mirrors.enable-ungrafted
     ((kind (gen-member :top :child)) (enabled (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "(SETF SHEET-ENABLED-P) signals on an ungrafted mirrored sheet")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((node (sheets-node-in world nil kind :enabled (not enabled))))
       (sheets-attempt '() (lambda ()

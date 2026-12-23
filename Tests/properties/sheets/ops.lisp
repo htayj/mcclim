@@ -166,9 +166,7 @@ and SHEETS.GEOMETRY.REPARENTED-NATIVE-POSITION test what happens without this."
       (sheets-disown (sheets-node-parent child) child))))
 
 (defun sheets-set-enabled (node enabled)
-  "Mirrored sheets are left alone until they are grafted: see
-SHEETS.MIRRORS.ENABLE-UNGRAFTED."
-  (when (and node (or (sheets-live-p node) (not (sheets-mirrored-p node))))
+  (when node
     (sheets-attempt '() (lambda ()
                           (setf (sheet-enabled-p (sheets-node-sheet node)) enabled)))
     (sheets-model-enable node enabled)))

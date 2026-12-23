@@ -726,7 +726,8 @@ that its mirror was mapped or unmapped.")
 
 (defmethod (setf sheet-enabled-p) :after
     (new-value (sheet mirrored-sheet-mixin))
-  (unless (eq sheet *visibility-event-sheet*)
+  (when (and (sheet-direct-mirror sheet)
+             (not (eq sheet *visibility-event-sheet*)))
     (if new-value
         (enable-mirror (port sheet) sheet)
         (disable-mirror (port sheet) sheet))))
