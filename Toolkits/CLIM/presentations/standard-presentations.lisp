@@ -1060,10 +1060,6 @@ its first gesture to offer completion."
 (define-presentation-type-abbreviation type-or-string (type)
   `(or ,type string))
 
-(define-presentation-method presentation-typep (object (type expression))
-  (declare (ignore object))
-  t)
-
 (define-presentation-method present (object (type expression)
                                      stream
                                      (view textual-view)
