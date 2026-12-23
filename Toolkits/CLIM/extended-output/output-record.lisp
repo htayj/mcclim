@@ -831,20 +831,18 @@ the associated sheet can be determined."
   (typecase region
     (everywhere-region (map-over-output-records-1 function record function-args))
     (nowhere-region nil)
-    (otherwise (map-over-tree-output-records
-                (lambda (child)
-                  (when (region-intersects-region-p
-                         (with-bounding-rectangle* (x1 y1 x2 y2) child
-                           (make-rectangle* (+ x1 x-offset)
-                                            (+ y1 y-offset)
-                                            (+ x2 x-offset)
-                                            (+ y2 y-offset)))
-                         region)
-                    (apply function child function-args)))
-                record
-                (%record-to-spatial-tree-rectangle (bounding-rectangle region))
-                :most-recent-last
-                '()))))
+    (otherwise
+     (let* ((function (alexandria:ensure-function function))
+            (offset (make-translation-transformation x-offset y-offset))
+            (region (untransform-region offset region)))
+       (map-over-tree-output-records
+        (lambda (child)
+          (when (region-intersects-region-p region child)
+            (apply function child function-args)))
+        record
+        (%record-to-spatial-tree-rectangle (bounding-rectangle region))
+        :most-recent-last
+        '())))))
 
 (defmethod recompute-extent-for-changed-child :before
     ((record standard-tree-output-record) child

@@ -210,8 +210,7 @@
 (defproperty records.tree-region-query-with-offset
     ((operations (gen-records-operations)) (regions (gen-records-regions))
      (x-offset (gen-records-coordinate)) (y-offset (gen-records-coordinate)))
-    (:suite :mcclim.properties.records :cost :stateful :max-size 30
-     :known-failure "a tree record searches its index without applying the offsets")
+    (:suite :mcclim.properties.records :cost :stateful :max-size 30)
   (records-check-region-queries operations regions x-offset y-offset '(:tree)))
 
 (defproperty records.region-query-agrees-on-thin-children
@@ -221,8 +220,7 @@
                      (gen-integer-in 1 12) (gen-boolean)))
      (region (tuple :rect (gen-records-coordinate) (gen-records-coordinate)
                     (gen-integer-in 1 16) (gen-integer-in 1 16))))
-    (:suite :mcclim.properties.records
-     :known-failure "a tree record does not find children without width or height by region")
+    (:suite :mcclim.properties.records)
   (with-records-stream (stream)
     (destructuring-bind (x y width height) (rest rectangle)
       (flet ((visits (class)
