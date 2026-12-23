@@ -234,8 +234,7 @@
 
 (defproperty input.queue.listen-tells-whether-events-are-queued
     ((kind (gen-input-queue-kind)) (events (list (gen-input-event) :max-length 3)))
-    (:suite :mcclim.properties.input
-     :known-failure "queue-listen calls 0 as a wait function")
+    (:suite :mcclim.properties.input)
   (let ((queue (input-make-queue kind))
         (sheets (input-make-sheets)))
     (dolist (descriptor events)

@@ -430,8 +430,7 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
 
 (defproperty sheets.queues.listen
     ((queued (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "EVENT-LISTEN calls zero as a wait function")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((sheet (sheets-node-sheet (sheets-node-in world t :top))))
       (when queued

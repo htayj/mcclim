@@ -347,7 +347,12 @@ use condition-variables nor locks."))
                (t (check-schedule queue))))))
 
 (defmethod queue-listen ((queue simple-queue))
-  (queue-listen-or-wait queue nil 0))
+  (do-port-force-output queue)
+  (check-schedule queue)
+  (loop with port = (queue-port queue)
+        until (queue-head queue)
+        while (process-next-event port :timeout 0))
+  (not (null (queue-head queue))))
 
 
 ;;; XXX SBCL doesn't reacquire lock when condition-variable prematurely returns.
@@ -462,6 +467,12 @@ use condition-variables nor locks."))
                  (let ((decay (compute-decay timeout-time
                                              (event-schedule-time queue))))
                    (condition-wait cv lock decay)))))))
+
+(defmethod queue-listen ((queue concurrent-queue))
+  (do-port-force-output queue)
+  (check-schedule queue)
+  (with-lock-held ((queue-lock queue))
+    (not (null (queue-head queue)))))
 
 (defmethod check-schedule :around ((queue concurrent-queue))
   (with-lock-held ((schedule-queue-lock queue))
