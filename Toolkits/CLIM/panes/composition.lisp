@@ -1207,9 +1207,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
                     right hand side of the scroller pane."))
   (:default-initargs
    :x-spacing 0
-   :y-spacing 0
-   :width 300
-   :height 300))
+   :y-spacing 0))
 
 (define-accessor scroll-bar-values (min-value max-value thumb-size value scroll-bar)
   (:documentation "The accessor for min/max values, thumb size and current value."))

@@ -97,7 +97,7 @@
       (:restraining (layout-model (first arguments)))
       (:bboard
        (loop for size in (subseq arguments 0 2)
-             collect (list size 0 +fill+))))))
+             collect (list size size size))))))
 
 (defun layout-model-requirement (descriptor)
   (reduce #'append (layout-model descriptor)))
@@ -257,8 +257,7 @@
 
 (defproperty layout.options.unsupplied-limits
     ((width (gen-natural)) (height (gen-natural)))
-    (:suite :mcclim.properties.layout
-     :known-failure "unsupplied limits are 0 and +fill+, not the preferred size")
+    (:suite :mcclim.properties.layout)
   (layout-with-look-and-feel ()
     (holds (equal (list width width width height height height)
                   (layout-requirement (layout-lone-leaf :width width :height height))))))
