@@ -235,7 +235,9 @@
                        (frame-pointer-documentation-output frame) stream)))
              (if (or menu pdoc)
                  (make-pane-1 fm frame 'vrack-pane
-                                :contents (remove nil (list menu root pdoc)))
+                                :contents (remove nil (list menu
+                                                             (list +fill+ root)
+                                                             pdoc)))
                  root))))
     (let ((tpl-sheet (frame-top-level-sheet frame))
           (new-root (maybe-add-auxiliary-panes frame)))
