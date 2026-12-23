@@ -142,8 +142,7 @@ a mirrored child."
 
 (defproperty sheets.genealogy.adopt-twice
     ((others (gen-integer-in 0 3)) (grafted (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "adopting a child again adds it to the children twice")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((parent (sheets-node-in world grafted :top)))
       (loop repeat others do (sheets-node-in world parent :leaf))

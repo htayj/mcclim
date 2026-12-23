@@ -495,7 +495,7 @@
   ((parent :initform nil :accessor sheet-parent)))
 
 (defmethod sheet-adopt-child :before (sheet (child sheet-parent-mixin))
-  (when (and (sheet-parent child) (not (eq sheet (sheet-parent child))))
+  (when (sheet-parent child)
     (error 'sheet-already-has-parent))
   (when (sheet-ancestor-p sheet child)
     (error 'sheet-is-ancestor)))

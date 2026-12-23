@@ -112,12 +112,9 @@ and SHEETS.GEOMETRY.REPARENTED-NATIVE-POSITION test what happens without this."
       (climi::update-mirror-geometry (sheets-node-sheet node)))))
 
 (defun sheets-adopt (world parent child)
-  "Unmirrored children of a graft are left out, since no port supports them. So
-is adoption by the present parent: see SHEETS.GENEALOGY.ADOPT-TWICE."
+  "Unmirrored children of a graft are left out, since no port supports them."
   (declare (ignore world))
-  (unless (or (and (eq (sheets-node-kind parent) :graft) (not (sheets-mirrored-p child)))
-              (and (eq parent (sheets-node-parent child))
-                   (not (eq (sheets-node-kind parent) :single))))
+  (unless (and (eq (sheets-node-kind parent) :graft) (not (sheets-mirrored-p child)))
     (when (sheets-attempt (sheets-adopt-violations parent child)
                           (lambda ()
                             (sheet-adopt-child (sheets-node-sheet parent)
