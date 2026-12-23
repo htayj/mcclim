@@ -591,14 +591,13 @@ cell or, if EQUALIZE, of the widest cell of the table."
 (defproperty formatting.item-list.initial-spacing
     ((boxes (gen-formatting-boxes)) (columns (gen-integer-in 1 6))
      (x-spacing (gen-integer-in 0 20)) (y-spacing (gen-integer-in 0 20)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "initial-spacing has no effect unless :move-cursor is nil")
+    (:suite :mcclim.properties.formatting)
   (dolist (cells (formatting-slices
                   (formatting-item-list-cells boxes :n-columns columns :initial-spacing t
                                                     :x-spacing x-spacing
                                                     :y-spacing y-spacing)
                   #'formatting-left #'formatting-right))
-    (holds (formatting-close-p (formatting-left (first cells)) (/ x-spacing 2) 1))))
+    (holds (formatting-close-p (formatting-left (first cells)) x-spacing))))
 
 (defproperty formatting.item-list.too-many-items-ignore-n-rows
     ((boxes (gen-formatting-boxes)) (columns (gen-integer-in 1 4))

@@ -460,6 +460,13 @@
      (format-insert-table record stream move-cursor)
      record))
 
+;;; The blank space before the first column is part of the item list.
+(defmethod tree-recompute-extent :after ((record standard-item-list-output-record))
+  (unless (null-bounding-rectangle-p record)
+    (with-bounding-rectangle* (x1 y1 x2 y2) record
+      (setf (rectangle-edges* record)
+            (values (- x1 (item-list-initial-spacing record)) y1 x2 y2)))))
+
 (defmethod format-output-record ((item-list standard-item-list-output-record) stream)
   (adjust-item-list-cells item-list stream)
   (tree-recompute-extent item-list))
@@ -640,7 +647,7 @@
 
 (defun item-list-initial-spacing (record)
   (with-slots (initial-spacing x-spacing) record
-    (if initial-spacing (floor x-spacing 2) 0)))
+    (if initial-spacing x-spacing 0)))
 
 (defun item-list-extent (sizes slice-length spacing across-slices-p)
   "The extent of a grid that is filled in slices of SLICE-LENGTH cells, either
