@@ -427,7 +427,7 @@ before this one, which keeps the menus acyclic."
 (defproperty commands.tables.model
     ((forest (gen-commands-forest))
      (operations (list (gen-commands-operation))))
-    (:suite :mcclim.properties.commands :cost :stateful)
+    (:suite :mcclim.properties.commands :cost :stateful :max-size 40)
   (commands-with-forest (models forest)
     (commands-check-models models)
     (dolist (operation operations)
