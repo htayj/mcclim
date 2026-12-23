@@ -45,11 +45,14 @@ PRESENTATION-SUBTYPEP on the way."
     (holds (eq :yes (presentations-relation type t)))
     (holds (eq :yes (presentations-relation nil type)))))
 
+(defparameter *presentations-inexact-kinds*
+  '(:ptype-and :ptype-or :ptype-token-or :ptype-null-or :ptype-or-string))
+
 (defproperty presentations.subtypep.known
     ((typed-a (gen-presentations-typed)) (typed-b (gen-presentations-typed)))
     (:suite :mcclim.properties.presentations)
-  (discard-presentations-and typed-a)
-  (discard-presentations-and typed-b)
+  (discard-presentations-kinds typed-a *presentations-inexact-kinds*)
+  (discard-presentations-kinds typed-b *presentations-inexact-kinds*)
   (let ((a (presentations-expand (first (realize typed-a))))
         (b (presentations-expand (first (realize typed-b)))))
     (holds (not (eq :unknown (presentations-relation a b))) "~S ~S" a b)))
@@ -119,13 +122,16 @@ PRESENTATION-SUBTYPEP on the way."
         (when (eq :yes (presentations-relation a b))
           (holds (climi::stupid-subtypep a b)))))))
 
-(defun discard-presentations-and (typed)
-  (labels ((and-type-p (descriptor)
+(defun discard-presentations-kinds (typed kinds)
+  (labels ((contains-p (descriptor)
              (and (consp descriptor)
-                  (or (eq (first descriptor) :ptype-and)
-                      (some #'and-type-p (rest descriptor))))))
-    (when (and-type-p (presentations-typed-type typed))
+                  (or (member (first descriptor) kinds)
+                      (some #'contains-p (rest descriptor))))))
+    (when (contains-p (presentations-typed-type typed))
       (discard))))
+
+(defun discard-presentations-and (typed)
+  (discard-presentations-kinds typed '(:ptype-and)))
 
 ;;; Numeric types against an interval model
 
@@ -209,8 +215,7 @@ only ratios lie in the range. DIRECTION points into the range."
 
 (defproperty presentations.subtypep.covering-or
     ((low (integer)) (left (gen-natural)) (right (gen-natural)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "a range covered by an OR of two ranges is reported as definitely not a subtype")
+    (:suite :mcclim.properties.presentations)
   (let* ((middle (+ low left))
          (high (+ middle 1 right))
          (range `(integer ,low ,high))

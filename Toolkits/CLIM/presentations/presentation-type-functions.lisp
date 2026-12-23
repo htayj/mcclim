@@ -220,22 +220,16 @@ otherwise return false."
                           (setq result nil)))))))))
         ((eq maybe-supertype-name 'or)
          (assert (not (eq maybe-subtype-name 'or)))
-         ;; FIXME: this would be the right method were it not for the
-         ;; fact that there can be unions 'in disguise' in the
-         ;; subtype; examples:
+         ;; The answer is never a definite no, because the subtype can be a
+         ;; union in disguise; examples:
          ;;
          ;;   (PRESENTATION-SUBTYPEP 'NUMBER '(OR REAL COMPLEX))
          ;;   (PRESENTATION-SUBTYPEP '(INTEGER 3 6)
          ;;                          '(OR (INTEGER 2 5) (INTEGER 4 7)))
-         ;; Sorry about that.
-         (let ((surep t))
-           (dolist (or-type maybe-supertype-parameters
-                            (return-from presentation-subtypep (values nil surep)))
-             (multiple-value-bind (yp sp)
-                 (presentation-subtypep maybe-subtype or-type)
-               (cond
-                 (yp (return-from presentation-subtypep (values t t)))
-                 ((not sp) (setq surep nil)))))))
+         (let ((yesp (some (lambda (or-type)
+                             (values (presentation-subtypep maybe-subtype or-type)))
+                           maybe-supertype-parameters)))
+           (return-from presentation-subtypep (values yesp yesp))))
         ((eq maybe-subtype-name 'and)
          (assert (not (eq maybe-supertype-name 'and)))
          (let ((yesp (some (lambda (and-type)
