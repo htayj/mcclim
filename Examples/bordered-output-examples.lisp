@@ -133,7 +133,7 @@
                   (format-items (shapes-of frame)
                                 :stream stream
                                 :presentation-type 'border-style
-                                :cell-align-x :center
+                                :cell-align-x :left
                                 :cell-align-y :center
                                 :y-spacing 16
                                 :x-spacing 16

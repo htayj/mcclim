@@ -112,6 +112,7 @@
                              :display-function (lambda (frame pane)
                                                  (declare (ignore frame))
                                                  (format pane *explanation*))
+                             :height 340 :min-height 0 :max-height +fill+
                              :scroll-bars nil))
   (:layouts (default (vertically ()
                        (:fill desc)
