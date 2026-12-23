@@ -862,8 +862,6 @@ application since the last such change that a map or unmap event confirmed."))
 (defmethod compose-space ((pane table-pane) &key width height)
   (declare (ignore width height))
   (with-slots (array x-spacing y-spacing) pane
-    ;; ---v our problem is here.
-    ;; Which problem? --GB
     (let ((rsrs (loop for i from 0 below (array-dimension array 0)
                       collect (table-pane-row-space-requirement pane i)))
           (csrs (loop for j from 0 below (array-dimension array 1)
@@ -873,12 +871,12 @@ application since the last such change that a map or unmap event confirmed."))
       (let ((r (stack-space-requirements-vertically rsrs))
             (c (stack-space-requirements-horizontally csrs)))
         (make-space-requirement
-         :width      (+ (space-requirement-width r) xs)
-         :min-width  (+ (space-requirement-min-width r) xs)
-         :max-width  (+ (space-requirement-max-width r) xs)
-         :height     (+ (space-requirement-height c) ys)
-         :min-height (+ (space-requirement-min-height c) ys)
-         :max-height (+ (space-requirement-max-height c) ys))))))
+         :width      (+ (space-requirement-width c) xs)
+         :min-width  (+ (space-requirement-min-width c) xs)
+         :max-width  (+ (space-requirement-max-width c) xs)
+         :height     (+ (space-requirement-height r) ys)
+         :min-height (+ (space-requirement-min-height r) ys)
+         :max-height (+ (space-requirement-max-height r) ys))))))
 
 (defmethod allocate-space ((pane table-pane) width height)
   (with-slots (array x-spacing y-spacing) pane

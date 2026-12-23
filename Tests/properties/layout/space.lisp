@@ -164,8 +164,7 @@
     (holds (equal (layout-model-requirement tree) (layout-requirement pane)))))
 
 (defproperty layout.compose.table ((tree (gen-layout-table)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a table is as wide as its widest row and as high as its highest column")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-pane (pane tree)
     (holds (equal (layout-model-requirement tree) (layout-requirement pane)))))
 
