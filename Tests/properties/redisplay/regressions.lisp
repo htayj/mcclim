@@ -46,3 +46,7 @@
 (define-regression redisplay.text.ink-stays-in-its-record.pin-3
     redisplay.text.ink-stays-in-its-record
   "́a" :sans-serif :roman 12)
+
+(define-regression redisplay.unnamed-bodies-are-numbered.pin-1
+    redisplay.unnamed-bodies-are-numbered
+  (0 1 2) (0 3 2))

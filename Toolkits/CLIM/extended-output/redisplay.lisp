@@ -91,6 +91,9 @@
 
 (defvar *current-updating-output* nil)
 
+(defvar *unnamed-output-count* 0
+  "The number of bodies without a unique id that the current one contains so far.")
+
 (defmethod compute-new-output-records
     ((record standard-updating-output-record) stream)
   (with-output-recording-options (stream :record t :draw nil)
@@ -145,7 +148,8 @@
     (setf (rectangle-edges* (old-bounds record))
           (rectangle-edges* sub-record))
     (delete-output-record sub-record record))
-  (let ((cursor (stream-text-cursor stream)))
+  (let ((cursor (stream-text-cursor stream))
+        (*unnamed-output-count* 0))
     (tracking-cursor (stream cursor record)
       (with-stream-draw-record (stream record)
         (with-new-output-record (stream 'standard-sequence-output-record r)
@@ -176,6 +180,16 @@
         (list      nil nil (draws) (erases) nil))))
 
 (defvar *no-unique-id* (cons nil nil))
+
+;;; The ids are symbols, because the siblings may use any ID-TEST and the cache
+;;; compares every id with it. Only the children of the current record are
+;;; numbered: another cache may hold output of a body that does not run this time.
+(defun generate-unique-id (parent-cache)
+  (if (and *current-updating-output*
+           (eq parent-cache *current-updating-output*))
+      (intern (format nil "UNNAMED-OUTPUT-~D" (1- (incf *unnamed-output-count*)))
+              "CLIM-INTERNALS")
+      (gensym "UNIQUE-ID")))
 
 (defmethod find-child-output-record
     ((cache updating-output-map-mixin) use-old-records record-type
@@ -267,7 +281,7 @@
   (setf parent-cache (or parent-cache *current-updating-output* stream))
   (when (or (eq unique-id *no-unique-id*)
             (null unique-id))
-    (setq unique-id (gensym "UNIQUE-ID")))
+    (setq unique-id (generate-unique-id parent-cache)))
   (let ((record (get-from-map parent-cache unique-id id-test)))
     (if (null record)
         (with-new-output-record

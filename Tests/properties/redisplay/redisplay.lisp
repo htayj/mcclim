@@ -278,8 +278,7 @@ to the right and lower side."
 
 (defproperty redisplay.unnamed-bodies-are-cached
     ((values (list (gen-redisplay-value))))
-    (:suite :mcclim.properties.redisplay :cost :heavy
-     :known-failure "a body with a cache value and no unique id runs on every redisplay")
+    (:suite :mcclim.properties.redisplay :cost :heavy)
   (climi::with-port (port :raster :width 1 :height 1)
     (let* ((*redisplay-log* '())
            (stream (make-redisplay-stream port '(64 64)))
@@ -293,4 +292,29 @@ to the right and lower side."
              (setf *redisplay-log* '())
              (redisplay record stream)
              (holds (null *redisplay-log*)))
+        (destroy-redisplay-stream stream)))))
+
+(defproperty redisplay.unnamed-bodies-are-numbered
+    ((before (list (gen-redisplay-value))) (after (list (gen-redisplay-value))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((*redisplay-log* '())
+           (values before)
+           (stream (make-redisplay-stream port '(64 64)))
+           (record (updating-output (stream)
+                     (loop for value in values
+                           for position from 0
+                           do (updating-output (stream :cache-value value)
+                                (redisplay-ran position)
+                                (redisplay-draw-block stream value))))))
+      (unwind-protect
+           (progn
+             (setf *redisplay-log* '()
+                   values after)
+             (redisplay record stream)
+             (holds (equal (reverse *redisplay-log*)
+                           (loop for value in after
+                                 for position from 0
+                                 unless (eql value (nth position before))
+                                   collect (list position)))))
         (destroy-redisplay-stream stream)))))
