@@ -110,3 +110,11 @@
 (define-regression layout.scroller.shows-negative-contents.pin-1
     layout.scroller.shows-negative-contents
   1 0 1 1 nil)
+
+(define-regression layout.text-gadget.follows-the-frame.pin-1
+    layout.text-gadget.follows-the-frame
+  :text-field 1 0 nil)
+
+(define-regression layout.text-gadget.follows-the-frame.pin-2
+    layout.text-gadget.follows-the-frame
+  :text-editor 0 1 nil)

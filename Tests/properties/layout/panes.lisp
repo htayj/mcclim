@@ -349,6 +349,22 @@
         (holds (<= x (- left)))
         (holds (<= y (- top)))))))
 
+(defproperty layout.text-gadget.follows-the-frame
+    ((type (gen-member :text-field :text-editor))
+     (extra-width (gen-integer-in 0 300)) (extra-height (gen-integer-in 0 300))
+     (max-width (gen-member nil 0 500)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (layout-with-wrapped (frame type :max-width (or max-width +fill+))
+    (let ((pane (layout-wrapped-pane frame 'climi::text-editing-gadget))
+          (scroller (frame-panes frame)))
+      (destructuring-bind (width min-width scroller-max height &rest heights)
+          (layout-requirement scroller)
+        (declare (ignore heights))
+        (holds (= scroller-max (if max-width (max min-width max-width) +fill+)))
+        (layout-frame frame (+ width extra-width) (+ height extra-height))
+        (holds (equal (list (+ width extra-width) (+ height extra-height))
+                      (layout-sizes pane)))))))
+
 ;;; Panes with text, on the raster port, which has font metrics
 
 (defproperty layout.label.holds-text
