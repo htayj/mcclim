@@ -315,6 +315,38 @@ MAYBE-SUPERTYPE, regardless of parameters."
                                    maybe-subtype-name)
       nil)))
 
+(defun nominal-subtypep (maybe-subtype maybe-supertype)
+  "Return true if MAYBE-SUBTYPE is a presentation subtype of MAYBE-SUPERTYPE when
+the parameters of both are ignored. The parameters of OR and AND are types, so
+those are compared one by one; predicates in AND are ignored."
+  (labels ((types (type)
+             (with-presentation-type-decoded (name parameters) type
+               (declare (ignore name))
+               (remove-if (lambda (type)
+                            (member (presentation-type-name type) '(not satisfies)))
+                          parameters)))
+           (nominalp (sub super)
+             (let ((sub-name (presentation-type-name sub))
+                   (super-name (presentation-type-name super)))
+               (cond ((or (null sub-name) (eq super-name t)) t)
+                     ((eq sub-name 'or)
+                      (every (lambda (type) (nominalp type super)) (types sub)))
+                     ((eq super-name 'and)
+                      (every (lambda (type) (nominalp sub type)) (types super)))
+                     ((eq super-name 'or)
+                      (some (lambda (type) (nominalp sub type)) (types super)))
+                     ((eq sub-name 'and)
+                      (some (lambda (type) (nominalp type super)) (types sub)))
+                     (t
+                      (when-let ((super-meta (get-ptype-metaclass super-name)))
+                        (map-over-ptype-superclasses
+                         (lambda (meta)
+                           (when (eq meta super-meta)
+                             (return-from nominalp t)))
+                         sub-name)
+                        nil))))))
+    (nominalp maybe-subtype maybe-supertype)))
+
 (define-default-presentation-method presentation-subtypep
     (type maybe-supertype)
   (with-presentation-type-decoded (name params)

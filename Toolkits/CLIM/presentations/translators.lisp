@@ -416,17 +416,14 @@ and used to ensure that presentation-translators-caches are up to date.")
       (and ;; We call PRESENTATION-SUBTYPEP because applicable translators are
            ;; matched only by the presentation type's name.
            ;;
-           ;; - we are liberal with FROM-TYPE to allow translators from types
-           ;; like COMPLETION - it is correct because when the type has
-           ;; parameters we always call PRESENTATION-TYPEP
+           ;; - we ignore the parameters of FROM-TYPE - it is correct because
+           ;; when the type has parameters we always call PRESENTATION-TYPEP
            ;;
            ;; - we are conservative with TO-TYPE, because the tester may be
            ;; definitive and then we could succeed with a wrong translator
            ;;
            ;; -- jd 2020-09-01
-           (multiple-value-bind (yesp surep)
-               (presentation-subtypep ptype from-type)
-             (or yesp (not surep)))
+           (nominal-subtypep ptype from-type)
            (multiple-value-bind (yesp surep)
                (presentation-subtypep to-type context-type)
              (and yesp surep))
