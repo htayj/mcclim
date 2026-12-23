@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/parity-genera [--list]
+
+Evaluates the probes in Tests/parity/genera on this checkout and compares
+them with the stored results from CLIM 72 on Genera. Exits nonzero on a
+disagreement that known-gaps.lisp does not list. Genera is not needed.
+
+  --list  print every disagreement with both values instead, and exit 0
+USAGE
+}
+
+entry=RUN-TESTS
+case "${1:-}" in
+  '') ;;
+  --list) entry=PRINT-DISAGREEMENTS ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
+trap 'rm -rf "$scratch"' EXIT
+use_build_directory "$build_cache/$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)"
+
+export PARITY_ENTRY=$entry
+sbcl --noinform --no-sysinit --no-userinit --non-interactive \
+  --load "$MCCLIM_ROOT/Tests/parity/genera/run.lisp"
