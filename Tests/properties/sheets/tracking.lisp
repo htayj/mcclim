@@ -145,8 +145,7 @@ before it, faster than the application reads."
          (3 (tuple :read (gen-integer-in 0 1))))))
 
 (defstruct (sheets-frame-model (:copier nil))
-  "A place for one frame at a time. A frame is not adopted again after it was
-disowned: see SHEETS.FRAMES.ADOPT-AGAIN."
+  "A frame that is adopted again after it was disowned."
   (frame nil)
   (state :disowned))
 
@@ -172,8 +171,9 @@ disowned: see SHEETS.FRAMES.ADOPT-AGAIN."
             (ecase kind
               (:adopt-frame
                (when (eq state :disowned)
-                 (setf frame (sheets-make-frame nil)
-                       (sheets-frame-model-frame model) frame)
+                 (unless frame
+                   (setf frame (sheets-make-frame nil)
+                         (sheets-frame-model-frame model) frame))
                  (adopt-frame manager frame)
                  (become :disabled)))
               (:enable-frame
