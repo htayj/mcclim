@@ -1767,6 +1767,14 @@ the associated sheet can be determined."
    (stream
     :reader text-output-record-stream
     :initarg :stream)
+   (recording-p
+    :reader text-output-record-recording-p
+    :initarg :recording-p
+    :initform t)
+   (drawing-p
+    :reader text-output-record-drawing-p
+    :initarg :drawing-p
+    :initform t)
    ;; Was the text output record closed with a newline?
    ;; ... otherwise it is possible to reopen it and join the next text.
    (closed

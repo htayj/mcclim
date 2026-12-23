@@ -341,19 +341,35 @@ add output recording facilities. It is not instantiable."))
 
 (defmethod invoke-with-output-recording-options
     ((stream standard-output-recording-stream) continuation save draw)
-  (if save
-      (let* ((context (stream-record-context stream))
-             (medium (make-context-medium context)))
-        (setf (graphics-state medium) (sheet-medium stream))
-        (with-stream-context stream
-            ((draw-p draw)
-             (save-p save)
-             (medium medium))
-          (funcall continuation stream)))
-      (with-stream-context stream
-          ((draw-p draw)
-           (save-p save))
-        (funcall continuation stream))))
+  (let ((toggle-p (not (eq (not save) (not (stream-recording-p stream)))))
+        (text-record (stream-current-text-output-record stream)))
+    (flet ((call-continuation ()
+             (multiple-value-prog1 (funcall continuation stream)
+               ;; Text metrics call this function while a text record is open,
+               ;; so only a record that CONTINUATION has opened is closed.
+               (when (and toggle-p
+                          (not (eq (stream-current-text-output-record stream)
+                                   text-record)))
+                 (stream-close-text-output-record stream)))))
+      (if save
+          (let* ((context (stream-record-context stream))
+                 (medium (make-context-medium context)))
+            (setf (graphics-state medium) (sheet-medium stream))
+            (with-stream-context stream
+                ((draw-p draw)
+                 (save-p save)
+                 (medium medium))
+              (call-continuation)))
+          (with-stream-context stream
+              ((draw-p draw)
+               (save-p save))
+            (call-continuation))))))
+
+(defun stream-draw-output-record (stream record)
+  (with-output-recording-options (stream :record nil :draw t)
+    (with-cursor-off ((stream-text-cursor stream))
+      (with-identity-transformation (stream)
+        (replay-output-record record stream +everywhere+)))))
 
 
 (defmethod stream-replay ((stream standard-output-recording-stream)
@@ -398,9 +414,18 @@ add output recording facilities. It is not instantiable."))
     (stream-add-dirty-region stream record)))
 
 ;;; 16.4.3. Text Output Recording
+(defun text-output-record-switches-current-p (stream record)
+  (and (eq (not (stream-recording-p stream))
+           (not (text-output-record-recording-p record)))
+       (eq (not (stream-drawing-p stream))
+           (not (text-output-record-drawing-p record)))))
+
 (defmethod stream-text-output-record
     ((stream standard-output-recording-stream) text-style)
   (orf text-style (medium-text-style stream))
+  (when-let ((record (stream-current-text-output-record stream)))
+    (unless (text-output-record-switches-current-p stream record)
+      (stream-close-text-output-record stream)))
   (or (stream-current-text-output-record stream)
       (setf (stream-current-text-output-record stream)
             (stream-open-text-output-record stream text-style))))
@@ -457,25 +482,39 @@ add output recording facilities. It is not instantiable."))
         (declare (ignore dx dy fx fy))
         (setf (cursor-offset cursor) (values bx by)
               (cursor-extent cursor) (values ex ey))))
-    (make-instance 'standard-text-displayed-output-record :stream stream)))
+    (make-instance 'standard-text-displayed-output-record
+                   :stream stream
+                   :recording-p (stream-recording-p stream)
+                   :drawing-p (stream-drawing-p stream))))
 
 (defmethod stream-close-text-output-record ((stream standard-output-recording-stream))
   ;; INV STREAM-CURRENT-TEXT-OUTPUT-RECORD is thread-local. -- jd 2024-11-15
   (when-let ((record (stream-current-text-output-record stream)))
     (setf (stream-current-text-output-record stream) nil)
-    (with-stream-history-locked (stream :write-text)
-      (let ((stream-cursor (stream-text-cursor stream))
-            (record-cursor (record-text-cursor record)))
-        (update-cursor record-cursor stream-cursor)
-        (tracking-cursor (stream record-cursor record)
-          (rewrap-text-output-record stream record)
-          (when (text-output-record-closed record)
-            (stream-advance-one-line stream record-cursor nil)))
-        (update-cursor stream-cursor record-cursor)
-        (tree-recompute-extent record)
-        (stream-add-output-record stream record))
-      (setf (needs-scroll-p stream) t)
-      t)))
+    (if (text-output-record-switches-current-p stream record)
+        (finish-text-output-record stream record)
+        (with-output-recording-options
+            (stream :record (text-output-record-recording-p record)
+                    :draw (text-output-record-drawing-p record))
+          (finish-text-output-record stream record)))
+    t))
+
+(defun finish-text-output-record (stream record)
+  (with-stream-history-locked (stream :write-text)
+    (let ((stream-cursor (stream-text-cursor stream))
+          (record-cursor (record-text-cursor record)))
+      (update-cursor record-cursor stream-cursor)
+      (tracking-cursor (stream record-cursor record)
+        (rewrap-text-output-record stream record)
+        (when (text-output-record-closed record)
+          (stream-advance-one-line stream record-cursor nil)))
+      (update-cursor stream-cursor record-cursor)
+      (tree-recompute-extent record)
+      (cond ((stream-recording-p stream)
+             (stream-add-output-record stream record))
+            ((stream-drawing-p stream)
+             (stream-draw-output-record stream record))))
+    (setf (needs-scroll-p stream) t)))
 
 (defmacro with-stream-text-output-record ((record stream) &body body)
   (check-type stream symbol)
@@ -763,7 +802,10 @@ add output recording facilities. It is not instantiable."))
           (with-new-output-record (sheet 'clipping-output-record record
                                          :clipping-region clip)
             (call-next-method))))
-      (call-next-method)))
+      (progn
+        (stream-close-text-output-record sheet)
+        (multiple-value-prog1 (call-next-method)
+          (stream-close-text-output-record sheet)))))
 
 ;;; This may look like a good idea but it is not. With this method it is
 ;;; impossible to have feedback when recording. -- jd 2025-02-07

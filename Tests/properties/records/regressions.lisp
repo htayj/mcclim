@@ -122,3 +122,7 @@
 (define-regression records.transformed-arc-stays-in-bounds.pin-2
     records.transformed-arc-stays-in-bounds
   (:ellipse 0 0 2 0 0 1 0.1308996938995747d0 0.2617993877991494d0) nil 1 1/2)
+
+(define-regression records.switched-recording-keeps-its-text.pin-1
+    records.switched-recording-keeps-its-text
+  ((:text nil "a") (:text nil "a")))
