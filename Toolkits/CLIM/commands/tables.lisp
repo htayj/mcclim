@@ -141,11 +141,12 @@
 
 (defmacro define-command-table (name &key (inherit-from '(global-command-table))
                                           (menu nil menu-supplied-p)
-                                          inherit-menu)
+                                          (inherit-menu nil inherit-menu-supplied-p))
   `(if-let ((old-table (gethash ',name *command-tables* nil)))
      (with-slots (inherit-from inherit-menu menu) old-table
-       (setq inherit-from ',inherit-from
-             inherit-menu ',inherit-menu)
+       (setq inherit-from ',inherit-from)
+       ,@(when inherit-menu-supplied-p
+           `((setq inherit-menu ',inherit-menu)))
        ,@(when inherit-menu
            `((setf (removed-inherited-items old-table) '())))
        ,(when menu-supplied-p

@@ -715,8 +715,7 @@ before this one, which keeps the menus acyclic."
 (defproperty commands.tables.redefinition-keeps-inherit-menu
     ((inherit-menu (gen-member nil t :menu :keystrokes))
      (text (gen-commands-text)))
-    (:suite :mcclim.properties.commands
-     :known-failure "redefining a table resets inherit-menu")
+    (:suite :mcclim.properties.commands)
   (commands-with-package ()
     (multiple-value-bind (parent child) (commands-inheriting-tables inherit-menu)
       (declare (ignore parent))
