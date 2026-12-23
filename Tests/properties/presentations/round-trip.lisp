@@ -292,8 +292,7 @@
 
 (defproperty presentations.any-text.expression
     ((string (gen-presentations-text)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "incomplete text for EXPRESSION signals END-OF-FILE, which is not a PARSE-ERROR")
+    (:suite :mcclim.properties.presentations)
   (check-presentations-any-text 'expression string))
 
 (defproperty presentations.any-text.other-presentation

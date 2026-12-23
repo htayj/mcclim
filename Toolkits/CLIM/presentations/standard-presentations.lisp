@@ -1071,3 +1071,13 @@ its first gesture to offer completion."
   (declare (ignore for-context-type))
   (let ((*print-readably* acceptably))
     (prin1 object stream)))
+
+;;; An input editor waits for more text at the end of its buffer, and ACCEPT-1
+;;; handles its END-OF-FILE. Text on any other stream is incomplete for good.
+(define-presentation-method accept :around
+    ((type expression) stream (view textual-view) &key &allow-other-keys)
+  (if (input-editing-stream-p stream)
+      (call-next-method)
+      (handler-case (call-next-method)
+        (end-of-file ()
+          (simple-parse-error "The input is not a complete Lisp expression.")))))
