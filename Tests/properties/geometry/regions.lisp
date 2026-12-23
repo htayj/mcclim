@@ -544,8 +544,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.algebra.ellipses
     ((a (gen-geometry-full-ellipse)) (b (gen-geometry-full-ellipse)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the intersection of ellipses depends on their order")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-algebra a b))
 
 (defproperty geometry.algebra.mixed-dimensions
