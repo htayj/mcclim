@@ -314,8 +314,8 @@
                       (coordinate= 0 (line-equation x1 y1 x2 y2 u2 v2)))
                  (let ((k1 (position->line-fktn x1 y1 x2 y2 u1 v1))
                        (k2 (position->line-fktn x1 y1 x2 y2 u2 v2)))
-                   (psetq k1 (max 0 (min k1 k2))
-                          k2 (min 1 (max k1 k2)))
+                   (psetq k1 (clamp (min k1 k2) 0 1)
+                          k2 (clamp (max k1 k2) 0 1))
                    (let ((r (nconc (if (> k1 0)
                                        (list (make-line* x1
                                                          y1

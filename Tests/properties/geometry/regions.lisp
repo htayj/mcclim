@@ -226,8 +226,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.composition.collinear-difference
     ((lines (gen-geometry-collinear-lines)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the difference of collinear lines can extend beyond the first line")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-pair :difference (first lines) (second lines)))
 
 (define-generator gen-geometry-steps () (lambda (value) (every #'consp value))
@@ -717,8 +716,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.equality.equal-polylines
     ((polyline (gen-geometry-grid-polyline)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "a polyline with separate collinear edges is not region-equal to its copy")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-equal-copies polyline))
 
 (defproperty geometry.equality.equal-slices
