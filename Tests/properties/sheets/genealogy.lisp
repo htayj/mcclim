@@ -87,7 +87,7 @@
     (cond ((and live (sheets-mirrored-p node))
            (holds (typep mirror 'sheets-window))
            (holds (sheets-window-alive mirror))
-           (holds (eq (sheets-window-mapped mirror) (sheets-node-enabled node))))
+           (holds (eq (sheets-window-mapped mirror) (sheets-shown-in-window-p node))))
           (t (holds (null mirror))))))
 
 (defun sheets-check-world (world)
@@ -360,10 +360,23 @@ one on top."
 (define-generator gen-sheets-toggles () #'sheets-operations-p
   (list (tuple (gen-member :disable :enable) (gen-integer-in 0 3))))
 
+(defproperty sheets.mirrors.visibility-of-grafted-sheets
+    ((operations (gen-sheets-toggles)))
+    (:suite :mcclim.properties.sheets :cost :stateful)
+  (with-sheets-world (world)
+    (let* ((top (sheets-node-in world nil :top))
+           (middle (sheets-node-in world top :multi))
+           (inner (sheets-node-in world (sheets-node-in world middle :multi) :child)))
+      (dolist (operation operations)
+        (sheets-perform-operation world operation))
+      (sheets-adopt world (sheets-world-graft world) top)
+      (holds (eq (sheets-window-mapped (sheet-direct-mirror (sheets-node-sheet inner)))
+                 (sheets-shown-in-window-p inner)))
+      (sheets-check-world world))))
+
 (defproperty sheets.mirrors.visibility
     ((operations (gen-sheets-toggles)))
-    (:suite :mcclim.properties.sheets :cost :stateful
-     :known-failure "disabling an unmirrored sheet leaves the mirrors inside it mapped")
+    (:suite :mcclim.properties.sheets :cost :stateful)
   (with-sheets-world (world)
     (let* ((top (sheets-node-in world t :top))
            (middle (sheets-node-in world top :multi))

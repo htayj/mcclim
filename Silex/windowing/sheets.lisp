@@ -715,7 +715,38 @@ this might be different from the sheet's native region and transformation.")))
   (setf (port sheet) nil))
 
 (defmethod note-sheet-grafted-internal :after (port (sheet mirrored-sheet-mixin))
-  (realize-mirror port sheet))
+  (realize-mirror port sheet)
+  (when (and (sheet-enabled-p sheet) (not (%sheet-mirror-enabled-p sheet)))
+    (disable-mirror port sheet)))
+
+;;; A disabled sheet without a mirror hides the mirrors inside it, so their
+;;; state depends on more than their own sheets.
+
+(defun %sheet-mirror-enabled-p (sheet)
+  "Whether SHEET and the sheets between it and the next mirror are enabled."
+  (loop for ancestor = sheet then (sheet-parent ancestor)
+        while (or (eq ancestor sheet)
+                  (not (or (null ancestor) (typep ancestor 'mirrored-sheet-mixin))))
+        always (sheet-enabled-p ancestor)))
+
+(defun map-over-outermost-mirrored-sheets (function sheet)
+  "Call FUNCTION on SHEET if it has a mirror, otherwise on the nearest
+descendants that have one, the bottom one first."
+  (if (sheet-direct-mirror sheet)
+      (funcall function sheet)
+      (dolist (child (reverse (sheet-children sheet)))
+        (map-over-outermost-mirrored-sheets function child))))
+
+(defmethod (setf sheet-enabled-p) :after (new-value (sheet basic-sheet))
+  (declare (ignore new-value))
+  (unless (typep sheet 'mirrored-sheet-mixin)
+    (map-over-outermost-mirrored-sheets
+     (lambda (mirrored)
+       (cond ((%sheet-mirror-enabled-p mirrored)
+              (enable-mirror (port mirrored) mirrored))
+             ((sheet-enabled-p mirrored)
+              (disable-mirror (port mirrored) mirrored))))
+     sheet)))
 
 (defmethod note-sheet-degrafted-internal :after (port (sheet mirrored-sheet-mixin))
   (destroy-mirror port sheet))
@@ -728,9 +759,10 @@ that its mirror was mapped or unmapped.")
     (new-value (sheet mirrored-sheet-mixin))
   (when (and (sheet-direct-mirror sheet)
              (not (eq sheet *visibility-event-sheet*)))
-    (if new-value
-        (enable-mirror (port sheet) sheet)
-        (disable-mirror (port sheet) sheet))))
+    (cond ((%sheet-mirror-enabled-p sheet)
+           (enable-mirror (port sheet) sheet))
+          ((not new-value)
+           (disable-mirror (port sheet) sheet)))))
 
 (defmethod (setf sheet-pretty-name) :after (new-name (sheet mirrored-sheet-mixin))
   (when-let ((port (port sheet)))
