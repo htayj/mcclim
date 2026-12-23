@@ -138,7 +138,12 @@
   (when (set-difference new-ordering (sheet-children sheet))
     (error 'sheet-is-not-child))
   (when (rest new-ordering)
-    (setf (sheet-children sheet) new-ordering))
+    (setf (sheet-children sheet) new-ordering)
+    (dolist (child (reverse new-ordering))
+      (map-over-outermost-mirrored-sheets
+       (lambda (mirrored)
+         (raise-mirror (port mirrored) mirrored))
+       child)))
   sheet)
 
 (defmethod sheet-viewable-p ((sheet basic-sheet))

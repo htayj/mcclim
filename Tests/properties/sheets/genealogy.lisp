@@ -412,8 +412,7 @@ one on top."
 
 (defproperty sheets.mirrors.stacking-after-reorder
     ((count (gen-integer-in 0 4)) (permutation (gen-integer-in 0 23)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "REORDER-SHEETS does not restack the mirrors")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((top (sheets-node-in world t :top)))
       (loop repeat count do (sheets-node-in world top :child))
