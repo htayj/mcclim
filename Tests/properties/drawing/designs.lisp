@@ -366,8 +366,7 @@
 
 (defproperty drawing.text.width-is-additive
     ((a (gen-drawing-words)) (b (gen-drawing-words)) (style (gen-text-style)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "the width is that of the glyph rectangle, not the cursor motion")
+    (:suite :mcclim.properties.drawing)
   (with-raster-image (stream :width 8 :height 8)
     (flet ((width (string)
              (values (text-size stream string :text-style (realize style)))))
@@ -395,8 +394,7 @@
 
 (defproperty drawing.text.width-is-the-cursor-motion
     ((string (gen-drawing-words)) (style (gen-text-style)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "the width is that of the glyph rectangle, not the cursor motion")
+    (:suite :mcclim.properties.drawing)
   (with-raster-image (stream :width 8 :height 8)
     (multiple-value-bind (width height x y)
         (text-size stream string :text-style (realize style))
@@ -407,9 +405,7 @@
 (defproperty drawing.text.glyphs-stay-in-their-rectangle
     ((string (gen-drawing-words)) (style (gen-text-style))
      (x (gen-canvas-coordinate)) (y (gen-canvas-coordinate)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "glyphs that start left of the origin stick out"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (let* ((rectangle '())
          (image (with-raster-image (stream)
                   (setf rectangle (multiple-value-list

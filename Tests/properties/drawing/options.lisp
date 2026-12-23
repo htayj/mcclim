@@ -36,9 +36,7 @@
 
 (defproperty drawing.clip.integer-edges-are-exact
     ((scene (gen-drawing-plain-scene)) (clip (gen-drawing-clip)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "a clip paints one more column and row at its right and bottom edges"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-check-clip scene clip 0))
 
 (defproperty drawing.clip.other-areas
