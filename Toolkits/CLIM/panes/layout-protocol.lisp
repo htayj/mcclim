@@ -303,17 +303,8 @@
                          ((:center) (+ y (/ (- height child-height) 2)))
                          ((:bottom) (+ y (- height child-height)))
                          ((:expand)  y) )))
-    (with-bounding-rectangle* (x0 y0 :width ws :height hs) child
-      ;; Ensure the sheet position and size.
-      (unless (and (= x0 child-x)
-                   (= y0 child-y)
-                   (= ws child-width)
-                   (= hs child-height))
-        (move-and-resize-sheet child
-                               child-x child-y
-                               child-width child-height))
-      ;; Actually layout the child.
-      (allocate-space child child-width child-height))))
+    (move-and-resize-sheet child child-x child-y child-width child-height)
+    (allocate-space child child-width child-height)))
 
 ;;; Note
 
