@@ -7,10 +7,6 @@ import re
 import sys
 from collections import defaultdict
 
-MCCLIM = sys.argv[1]
-FRANZ = sys.argv[2]
-OUT = sys.argv[3]
-
 ARITY2 = {"defmacro", "defun", "defgeneric", "defmethod", "defaftermethod",
           "defaroundmethod", "defpredicate", "defptype", "defptypeabbrev",
           "defpresmeth"}
@@ -28,6 +24,11 @@ KIND = {
     "defpresmeth": "presentation-method", "defhandler": "generic",
     "defcallback": "generic",
 }
+
+
+def read_text(path):
+    with open(path, errors="replace") as stream:
+        return stream.read()
 
 
 def balanced(text, i, open_c, close_c):
@@ -67,7 +68,7 @@ def spec_entries(directory):
     for name in sorted(os.listdir(directory)):
         if not name.endswith(".tex") or name in ("spec-macros.tex", "foo.tex"):
             continue
-        text = open(os.path.join(directory, name), errors="replace").read()
+        text = read_text(os.path.join(directory, name))
         for m in re.finditer(r"^\\([Dd]ef[A-Za-z]+)[ \t]*\{", text, re.M):
             macro = m.group(1).lower()
             if macro not in KIND:
@@ -184,7 +185,7 @@ def symname(tok):
 
 
 def package_exports(path):
-    text = strip_comments(open(path, errors="replace").read())
+    text = strip_comments(read_text(path))
     pkgs = defaultdict(set)
     for m in re.finditer(r"\(defpackage\s", text, re.I):
         form, _ = read_sexp(text, m.start())
@@ -227,7 +228,7 @@ def scan_definitions(root, skip):
     arglists = defaultdict(dict)
     stubs = defaultdict(list)
     for path in source_files(root, skip):
-        raw = open(path, errors="replace").read()
+        raw = read_text(path)
         text = strip_comments(raw)
         rel = os.path.relpath(path, root)
         for m in DEF_RE.finditer(text):
@@ -434,6 +435,7 @@ def main():
     def ll_pass(args, label):
         stats = defaultdict(int)
         diffs = []
+        absent = []
         done = set()
         for e in spec:
             if e["kind"] not in ("generic", "function", "macro", "predicate") or e["arglist"] is None:
@@ -446,6 +448,7 @@ def main():
             cands = args.get(key)
             if not cands:
                 stats["no_lambda_list_found"] += 1
+                absent.append(key)
                 continue
             op = next(o for o in PRIORITY if o in cands)
             form, site = cands[op]
@@ -466,6 +469,7 @@ def main():
                 diffs.append({"name": key, "spec": f"{e['file']}:{e['line']}",
                               "spec_arglist": e["arglist"], "impl_site": site,
                               "impl_operator": op, "issues": issues})
+        result[label + "_no_lambda_list"] = absent
         return dict(stats), diffs
 
     result["mcclim_lambda_stats"], result["mcclim_lambda_diffs"] = ll_pass(mc_args, "mcclim")
@@ -485,4 +489,6 @@ def main():
         print(k, len(v) if isinstance(v, (list, dict)) and not k.endswith(("counts", "stats", "kind")) else v)
 
 
-main()
+if __name__ == "__main__":
+    MCCLIM, FRANZ, OUT = sys.argv[1:4]
+    main()

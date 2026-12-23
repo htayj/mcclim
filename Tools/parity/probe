@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ $# -ne 1 ]; then
+  echo "Usage: nix develop -c Tools/parity/probe FACTS.json" >&2
+  exit 2
+fi
+
+PARITY_FACTS=$(realpath -m "$1")
+export PARITY_FACTS
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/environment.sh"
+trap 'rm -rf "$scratch"' EXIT
+use_build_directory "$build_cache/parity"
+sbcl --noinform --non-interactive --no-sysinit --no-userinit \
+  --load "$MCCLIM_ROOT/Tools/parity/probe.lisp"
