@@ -614,14 +614,16 @@ before this one, which keeps the menus acyclic."
 
 (defproperty commands.tables.line-name-taken-over
     ((text (gen-commands-text)) (remove-first (gen-boolean)))
-    (:suite :mcclim.properties.commands
-     :known-failure "removing a command removes a name another command has taken")
+    (:suite :mcclim.properties.commands)
   (commands-with-package ()
     (let ((table (make-command-table (commands-symbol "TABLE")))
           (first-command (commands-command 0))
           (second-command (commands-command 1)))
       (add-command-to-command-table first-command table :name text)
       (add-command-to-command-table second-command table :name text)
+      (holds (command-present-in-command-table-p first-command table))
+      (holds (null (command-line-name-for-command first-command table :errorp nil)))
+      (holds (equal (command-line-name-for-command second-command table) text))
       (when remove-first
         (remove-command-from-command-table first-command table))
       (holds (eq (find-command-from-command-line-name text table :errorp nil)

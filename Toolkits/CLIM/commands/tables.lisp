@@ -284,6 +284,13 @@ designator) inherits menu items."
           (apply-with-command-table-inheritance #'map-func command-table)
           (map-func command-table)))))
 
+(defun release-command-line-name (table name)
+  "Leave the command of TABLE that is called NAME without a command-line name."
+  (when-let* ((command-name (gethash name (command-line-names table)))
+              (item (gethash command-name (commands table))))
+    (setf (slot-value item 'command-line-name) nil))
+  (remhash name (command-line-names table)))
+
 (defun add-command-to-command-table
     (command-name command-table &key name menu keystroke (errorp t))
   (let ((command-table (find-command-table command-table))
@@ -322,6 +329,7 @@ designator) inherits menu items."
         (remove-keystroke-from-command-table command-table keystroke :errorp nil))
       (setf (gethash command-name (commands command-table)) item)
       (when name
+        (release-command-line-name command-table name)
         (setf (gethash name (command-line-names command-table)) command-name))
       (when (or menu keystroke)
         (%add-menu-item command-table item after)))))
