@@ -117,10 +117,6 @@
  "command.present.unnamed"
  "command.present.unknown")
 
-("Unparsed commands have lower-case keyword names in the fork"
- "command.unparse.keyword"
- "command.unparse-acceptably.keyword")
-
 ("S-expression commands and parenthesis insertion are missing from the input editor"
  "editor.forward-sexp"
  "editor.backward-sexp"

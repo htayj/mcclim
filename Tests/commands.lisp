@@ -568,7 +568,7 @@
   (loop for (command text) in '(((com-string-none) "Do Nothing")
                                 ((com-string-two 1 2) "Do Two 1 2")
                                 ((com-string-keys) "Do Keys")
-                                ((com-string-keys :count 3) "Do Keys :count 3")
+                                ((com-string-keys :count 3) "Do Keys :Count 3")
                                 ((com-string-mixed 1) "Do Mixed 1"))
         do (is (string= text
                         (present-to-string

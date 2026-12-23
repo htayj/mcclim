@@ -14,7 +14,7 @@
     (let ((text (with-output-to-string (string)
                   (apply #'call-original table string command arguments))))
       (loop for index below 3
-            for name = (format nil ":key-~D " index)
+            for name = (format nil ":Key-~D " index)
             for start = (search name text)
             when start
               do (setf text (concatenate 'string (subseq text 0 start)

@@ -30,7 +30,7 @@
                        0))))))
 
 (defun keyword-arg-name-from-symbol (item)
-  (format nil "~(:~a~)" item))
+  (format nil ":~:(~a~)" item))
 
 ;;; Move this early so it can be used in presentations.lisp, which comes before
 ;;; commands.lisp.

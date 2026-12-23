@@ -196,7 +196,7 @@ user to correct the line."
       (loop for (nil supplied) in (rest (third call))
             for index from 0
             when supplied
-              do (holds (search (format nil ":key-~D" index) text) "text ~S" text)))))
+              do (holds (search (format nil ":Key-~D" index) text) "text ~S" text)))))
 
 (defproperty commands.commands.accessors
     ((call (gen-commands-call)) (hole (gen-integer-in 0 6)))
