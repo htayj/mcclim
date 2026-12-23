@@ -97,6 +97,7 @@ interface management system."
                              (:file "input-editing")
                              (:file "commands")
                              (:file "text-selection")
+                             (:file "degraft-toolkit")
                              (:file "text-formatting")
                              (:file "text-styles")
                              (:file "setf-star")

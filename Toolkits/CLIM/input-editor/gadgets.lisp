@@ -132,7 +132,7 @@
 
 (defmethod handle-event :around ((sheet text-editing-gadget) event)
   (with-activation-gestures ((activation-gestures sheet) :override t)
-    (if (activation-gesture-p event)
+    (if (and (sheet-grafted-p sheet) (activation-gesture-p event))
         (activate-callback sheet (gadget-client sheet) (gadget-id sheet))
         (call-next-method))))
 

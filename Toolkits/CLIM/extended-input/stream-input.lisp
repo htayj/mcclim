@@ -50,11 +50,22 @@
     (check-type gesture input-gesture-object)
     (queue-append (stream-input-buffer stream) gesture)))
 
+(defun degrafted-pointer-gesture-p (gesture)
+  (and (typep gesture 'pointer-event)
+       (sheetp (event-sheet gesture))
+       (not (sheet-grafted-p (event-sheet gesture)))))
+
 ;;; This function is like (a fictional) PEEK-NO-HANG but only locally in the
-;;; buffer, i.e it does not trigger wait on the event queue.
+;;; buffer, i.e it does not trigger wait on the event queue. Stale gestures are
+;;; dropped here, and not when they are read, so that a reader does not block
+;;; after it was told that a gesture is available.
 (defgeneric stream-gesture-available-p (stream)
   (:method ((stream input-stream-kernel))
-    (queue-peek (stream-input-buffer stream))))
+    (loop with buffer = (stream-input-buffer stream)
+          for gesture = (queue-peek buffer)
+          while (degrafted-pointer-gesture-p gesture)
+          do (queue-read-no-hang buffer)
+          finally (return gesture))))
 
 ;;; Default input-stream-kernel methods.
 

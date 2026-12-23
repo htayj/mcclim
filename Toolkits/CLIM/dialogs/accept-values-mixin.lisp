@@ -81,12 +81,12 @@
 (defmethod accept-values-resynchronize ((stream accept-values-mixin))
   (when-let ((query (selected-query stream)))
     (av-accept-query query))
-  (when-let ((record (av-record stream)))
+  (when (and (av-record stream) (sheet-grafted-p stream))
     (fresh-queries stream)
     (redisplay-output-record (av-record stream) stream)))
 
 (defun accept-values-redisplay-queries (stream &rest queries)
-  (when-let ((av-record (av-record stream)))
+  (when-let ((av-record (and (sheet-grafted-p stream) (av-record stream))))
     (let ((av-old-br  (copy-bounding-rectangle av-record)))
       (dolist (query (remove-duplicates queries))
         (when query
@@ -350,10 +350,10 @@
     (with-activation-gestures (activator)
       (signal 'accelerator-gesture :event activator)))
   ;; STREAM-READ-GESTURE may be blocked while waiting for the next event.
-  (let* ((sheet (encapsulating-stream-stream* (query-stream query)))
-         (port (port sheet))
-         (pptr (port-pointer port))
-         (event (synthesize-pointer-motion-event port pptr sheet)))
+  (when-let* ((sheet (encapsulating-stream-stream* (query-stream query)))
+              (port (port sheet))
+              (pptr (port-pointer port))
+              (event (synthesize-pointer-motion-event port pptr sheet)))
     (dispatch-event sheet event)))
 
 ;;; When we invoke the query, it may be possible to still use other translators,
