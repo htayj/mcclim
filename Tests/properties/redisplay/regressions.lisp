@@ -16,3 +16,11 @@
 (define-regression redisplay.unnamed-bodies-are-cached.pin-1
     redisplay.unnamed-bodies-are-cached
   (0))
+
+(define-regression redisplay.clip.paints-the-pixels-inside.pin-1
+    redisplay.clip.paints-the-pixels-inside
+  :rectangle 8 8 8 8 1 nil)
+
+(define-regression redisplay.clip.paints-the-pixels-inside.pin-2
+    redisplay.clip.paints-the-pixels-inside
+  :rectangle 9 9 8 8 1/2 t)

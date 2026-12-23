@@ -175,7 +175,7 @@ another string by redisplay."
 
 (defproperty redisplay.text.replaced-text-is-erased
     ((string (gen-string-of *redisplay-letters*)))
-    (:suite :mcclim.properties.redisplay :known-failure "a glyph paints outside the bounds of its record and stays when the text goes")
+    (:suite :mcclim.properties.redisplay)
   (call-with-redisplay-text
    (lambda (stream show)
      (funcall show "")
@@ -189,7 +189,7 @@ another string by redisplay."
 
 (defproperty redisplay.text.unchanged-text-looks-the-same
     ((string (gen-string-of *redisplay-letters*)))
-    (:suite :mcclim.properties.redisplay :known-failure "the clip includes one column that was not erased, so glyph edges blend twice")
+    (:suite :mcclim.properties.redisplay)
   (call-with-redisplay-text
    (lambda (stream show)
      (let ((image (redisplay-image stream)))
@@ -197,6 +197,51 @@ another string by redisplay."
        (let ((changed (image-diff-count image (redisplay-image stream))))
          (holds (zerop changed)))))
    string))
+
+;;; The columns and rows that a repaint may touch
+
+(defun redisplay-inside-p (rectangle column row)
+  "The rule of the rendering conventions: the center decides, and an edge belongs
+to the right and lower side."
+  (destructuring-bind (x y width height) rectangle
+    (and (<= x (+ column 1/2)) (< (+ column 1/2) (+ x width))
+         (<= y (+ row 1/2)) (< (+ row 1/2) (+ y height)))))
+
+(defun redisplay-draw-sample (stream kind)
+  (ecase kind
+    (:rectangle (draw-rectangle* stream 3 3 60 60 :ink +red+))
+    (:ellipse (draw-ellipse* stream 32 32 27 5 -3 24 :ink +blue+))
+    (:outline (draw-circle* stream 32 32 20 :filled nil :line-thickness 9))
+    (:text (draw-text* stream "WMW" 4 44
+                       :text-style (make-text-style :sans-serif :bold 32)))))
+
+(defproperty redisplay.clip.paints-the-pixels-inside
+    ((kind (gen-member :rectangle :ellipse :outline :text))
+     (x (gen-integer-in 0 63)) (y (gen-integer-in 0 63))
+     (width (gen-integer-in 1 64)) (height (gen-integer-in 1 64))
+     (scale (gen-member 1 1/2 1/3)) (hole (gen-member nil t)))
+    (:suite :mcclim.properties.redisplay)
+  (let* ((outer (list (* scale x) (* scale y) width height))
+         (inner (list (+ (* scale x) 1) (+ (* scale y) 1)
+                      (max 0 (- width 2)) (max 0 (- height 2))))
+         (region (flet ((region (rectangle)
+                          (destructuring-bind (x y width height) rectangle
+                            (make-rectangle* x y (+ x width) (+ y height)))))
+                   (if hole
+                       (region-difference (region outer) (region inner))
+                       (region outer))))
+         (open (with-raster-image (stream) (redisplay-draw-sample stream kind)))
+         (blank (with-raster-image (stream) (finish-output stream)))
+         (clipped (with-raster-image (stream)
+                    (with-drawing-options (stream :clipping-region region)
+                      (redisplay-draw-sample stream kind)))))
+    (dotimes (row (image-height open))
+      (dotimes (column (image-width open))
+        (let ((inside (and (redisplay-inside-p outer column row)
+                           (not (and hole (redisplay-inside-p inner column row))))))
+          (holds (= (pixel clipped column row)
+                    (pixel (if inside open blank) column row))
+                 "column ~D, row ~D" column row))))))
 
 ;;; Bodies without a unique id
 
