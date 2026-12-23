@@ -337,8 +337,7 @@ LEVELS. Return the first table and the candidates."
 (defproperty presentations.translators.test-context-parameters
     ((descriptor (gen-presentations-translator)) (range (gen-presentations-range))
      (object (integer)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "a translator to INTEGER does not match the context (INTEGER 0 2)")
+    (:suite :mcclim.properties.presentations)
   (check-presentations-test descriptor '(:ptype :integer) object
                             (presentations-typed-type range) :left 0))
 

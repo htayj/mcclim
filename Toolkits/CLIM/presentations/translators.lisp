@@ -383,6 +383,15 @@ and used to ensure that presentation-translators-caches are up to date.")
 ;;; - modifier-state :: a bitmask of pressed keyboard modifiers
 ;;;
 ;;; -- jd 2023-02-02
+(defun context-subtypep (to-type context-type)
+  "Return true if a translator to TO-TYPE can apply in CONTEXT-TYPE. Parameters are
+ignored, except those of OR and AND, which are types."
+  (flet ((compound-p (type)
+           (member (presentation-type-name type) '(or and))))
+    (if (or (compound-p to-type) (compound-p context-type))
+        (values (presentation-subtypep to-type context-type))
+        (nominal-subtypep to-type context-type))))
+
 (defun test-presentation-translator
     (translator presentation context-type frame window x y
      &key for-menu event gesture-type button modifier-state)
@@ -419,14 +428,15 @@ and used to ensure that presentation-translators-caches are up to date.")
            ;; - we ignore the parameters of FROM-TYPE - it is correct because
            ;; when the type has parameters we always call PRESENTATION-TYPEP
            ;;
-           ;; - we are conservative with TO-TYPE, because the tester may be
-           ;; definitive and then we could succeed with a wrong translator
+           ;; - we compare TO-TYPE again, because FIND-PRESENTATION-TRANSLATORS
+           ;; also returns translators to unrelated types when OR, AND or
+           ;; COMPLETION is involved, and a definitive tester would let them
+           ;; through. The parameters of CONTEXT-TYPE are tested on the
+           ;; translated object unless the tester is definitive
            ;;
            ;; -- jd 2020-09-01
            (nominal-subtypep ptype from-type)
-           (multiple-value-bind (yesp surep)
-               (presentation-subtypep to-type context-type)
-             (and yesp surep))
+           (context-subtypep to-type context-type)
            (or (null (decode-parameters from-type))
                (presentation-typep object from-type))
            (or (null (tester translator))
