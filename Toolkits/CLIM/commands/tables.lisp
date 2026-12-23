@@ -264,10 +264,13 @@ designator) inherits menu items."
                           :key #'command-menu-item-name))))
       (t
        (check-type after string)
-       (push item
-             (cdr (member after menu
-                          :key #'command-menu-item-name
-                          :test #'equal)))))))
+       (let ((position (member after menu
+                               :key #'command-menu-item-name
+                               :test #'equalp)))
+         (unless position
+           (error 'command-not-present :command-table-name
+                  (command-table-designator-as-name command-table)))
+         (push item (cdr position)))))))
 
 
 ;;; Command table item accessors.
@@ -448,7 +451,7 @@ menu item to see if it is `:menu'."
       (cond ((eq owner table)
              (setf menu (delete string menu
                                 :key #'command-menu-item-name
-                                :test #'equal)))
+                                :test #'equalp)))
             (item
              (remove-inherited-menu-items table string))
             (errorp

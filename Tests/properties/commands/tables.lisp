@@ -577,8 +577,7 @@ before this one, which keeps the menus acyclic."
 
 (defproperty commands.menu.remove-ignores-case
     ((text (gen-commands-text)) (change (gen-member :same :upcase :downcase)))
-    (:suite :mcclim.properties.commands
-     :known-failure "a menu item named in another case is not removed")
+    (:suite :mcclim.properties.commands)
   (commands-with-package ()
     (let ((table (make-command-table (commands-symbol "TABLE"))))
       (add-menu-item-to-command-table table text :divider nil)
@@ -595,6 +594,22 @@ before this one, which keeps the menus acyclic."
       (holds (eq (find-command-from-command-line-name (commands-change-case text change)
                                                       table :errorp nil)
                  (commands-command 0))))))
+
+(defproperty commands.menu.after-ignores-case
+    ((change (gen-member :same :upcase :downcase)) (presentp (gen-boolean)))
+    (:suite :mcclim.properties.commands)
+  (commands-with-package ()
+    (let ((table (make-command-table (commands-symbol "TABLE"))))
+      (add-menu-item-to-command-table table "One" :divider nil)
+      (add-menu-item-to-command-table table "Two" :divider nil)
+      (commands-check-signalled
+       (if presentp nil 'command-not-present)
+       (lambda ()
+         (add-menu-item-to-command-table
+          table "Three" :divider nil
+          :after (commands-change-case (if presentp "One" "Four") change))))
+      (holds (equal (mapcar #'first (commands-collect-menu table))
+                    (if presentp '("One" "Three" "Two") '("One" "Two")))))))
 
 ;;; Names and conditions
 
