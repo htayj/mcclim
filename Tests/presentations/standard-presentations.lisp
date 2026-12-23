@@ -317,11 +317,14 @@
    '(() #\a t))
   :present
   ('(() #\a "a"))
-  #+not-implemented :accept
-  #+not-implemented (;; Invalid
-                     '(() "no-such-character" parse-error)
-                     ;; Valid
-                     '(() "a"                 #\a)))
+  :accept
+  (;; Invalid
+   '(() ""   parse-error)
+   ;; Valid
+   '(() "a"  #\a)
+   '(() " "  #\Space)
+   '(() "\"" #\")
+   '(() "ab" #\a 1)))
 
 (define-presentation-type-tests (string)
   :typep
@@ -393,7 +396,9 @@
   ('((((1 2 3)))                               ()     "")
    '((((1 2 3)))                               (1 3)  "1,3")
    '((((:foo :bar)))                           (:foo) "Foo")
-   '((((:foo :bar)) :name-key string-downcase) (:foo) "foo"))
+   '((((:foo :bar)) :name-key string-downcase) (:foo) "foo")
+   '((((-1 -2) :value-key abs))                (1 2)  "-1,-2")
+   '((((("a" . 1) ("b" . 2)) :value-key cdr) :name-key car) (1 2) "a,b"))
   #+not-implemented :accept
   #+not-implemented (;; Invalid
                      '((((1 2 3)))                                            "4"   parse-error)
@@ -424,9 +429,12 @@
    '((boolean)        "1"       parse-error)
    '((number)         "Yes"     parse-error)
    '((number)         "1,Yes"   parse-error)
+   '((number)         "1 2"     parse-error)
    ;; Valid
    '((number)         "1"       (1))
    '((number)         "1,2"     (1 2))
+   '((((number)) :separator #\Space) "1 2" (1 2))
+   '((((number)) :separator #\|)     "1|2" (1 2))
    '((t)              "1, :foo" (1 :foo))))
 
 (define-presentation-type-tests (sequence-enumerated)
@@ -492,7 +500,10 @@
    '(()              :foo t)
    '((number)        1    t)
    '((number real)   1    t)
-   '((number real)   1.0  t))
+   '((number real)   1.0  t)
+   '((integer (not (satisfies oddp)))       1 nil)
+   '((integer (not (satisfies oddp)))       2 t)
+   '((integer (not (not (satisfies oddp)))) 1 t))
   :present
   ('((number)          1 "1")
    '((number integer)  1 "1")

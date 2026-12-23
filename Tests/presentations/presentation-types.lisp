@@ -149,7 +149,13 @@
   (expect-t-t '(or integer symbol) '(or symbol integer))
 
   (expect-t-t '(or real complex) 'number)
-  (fails (expect-t-t 'number '(or real complex))))
+  (fails (expect-t-t 'number '(or real complex)))
+  (expect-nil-nil 'number '(or real complex))
+  (expect-nil-nil '(integer 0 1) '(or (integer 0 0) (integer 1 1)))
+  (expect-nil-t 'integer '(or symbol string))
+  (expect-nil-t '(integer 0 1) '(or (integer 0 0) string))
+  (expect-nil-t t '(or symbol string))
+  (expect-nil-t 'climi::menu-item '(or command form)))
 
 (test presentations.type-relations.5
   (let ((type (expand-presentation-type-abbreviation '(member "a" 3))))
