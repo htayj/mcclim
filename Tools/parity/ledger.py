@@ -302,6 +302,7 @@ def render(facts):
 def load_mcclim(root, facts_path):
     with open(facts_path) as stream:
         facts = json.load(stream)
+    check_plausible(facts)
     text = Source(root, {"Examples", "Tests", "Documentation", "Auxiliary", "Applications",
                          "Tools", "scripts"})
     public, by_export, internal = defaultdict(set), {}, {}
@@ -422,6 +423,20 @@ def entry_row(entry, mcclim, franz):
         if entry.get(key):
             row[key] = entry[key]
     return row
+
+
+def check_plausible(facts):
+    """Stops before anything is written when the facts cannot describe McCLIM."""
+    problems = [f"package {package} was not found in the checkout"
+                for package in ("clim-internals", *MCCLIM_PUBLIC) if package not in facts["packages"]]
+    for package in MCCLIM_PUBLIC:
+        exports = [s for s in facts["symbols"] if package in s.get("external_in", [])]
+        defined = [s for s in exports if set(s) - {"name", "package", "external_in"}]
+        if len(defined) < 0.8 * len(exports) or not exports:
+            problems.append(f"package {package} has {len(defined)} defined of "
+                            f"{len(exports)} exported symbols")
+    if problems:
+        raise SystemExit("Implausible facts, no ledger written: " + "; ".join(problems))
 
 
 def main():

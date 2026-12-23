@@ -7,6 +7,7 @@ import os
 import sys
 import unittest
 
+import ledger
 import spec
 from compare import lambda_issues
 
@@ -95,6 +96,18 @@ class Ledger(unittest.TestCase):
     def test_keyword_macros_are_expanded(self):
         rows = {row["name"]: row for row in self.ledger["entries"]}
         self.assertIn("ink clipping-region transformation", rows["draw-line"]["arglist"])
+
+    def test_implausible_facts_stop_the_run(self):
+        packages = ["clim-internals", *ledger.MCCLIM_PUBLIC]
+        symbols = [{"name": f"s{i}", "package": "clim-internals", "function": {},
+                    "external_in": ledger.MCCLIM_PUBLIC} for i in range(10)]
+        ledger.check_plausible({"packages": packages, "symbols": symbols})
+        with self.assertRaises(SystemExit):
+            ledger.check_plausible({"packages": ["clim-lisp"], "symbols": symbols})
+        for symbol in symbols[:5]:
+            del symbol["function"]
+        with self.assertRaises(SystemExit):
+            ledger.check_plausible({"packages": packages, "symbols": symbols})
 
     def test_every_export_has_a_row(self):
         counts = self.ledger["export_counts"]["mcclim"]

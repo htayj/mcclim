@@ -10,6 +10,7 @@ PARITY_FACTS=$(realpath -m "$1")
 export PARITY_FACTS
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/environment.sh"
 trap 'rm -rf "$scratch"' EXIT
-use_build_directory "$build_cache/parity"
+checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
+use_build_directory "$build_cache/parity-$checkout_id"
 sbcl --noinform --non-interactive --no-sysinit --no-userinit \
   --load "$MCCLIM_ROOT/Tools/parity/probe.lisp"

@@ -213,12 +213,13 @@ PRIORITY = ["defgeneric", "defun", "defmacro", "define-compiler-macro", "defmeth
 
 def source_files(root, skip):
     for base, dirs, files in os.walk(root):
+        dirs.sort()
         rel = os.path.relpath(base, root)
         top = rel.split(os.sep)[0]
         if top in skip or ".git" in rel.split(os.sep):
             dirs[:] = []
             continue
-        for f in files:
+        for f in sorted(files):
             if f.endswith((".lisp", ".cl")):
                 yield os.path.join(base, f)
 

@@ -19,7 +19,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/mcclim-parity.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 export PYTHONDONTWRITEBYTECODE=1
 
-python3 "$tools/gap.py" "$root" "$franz" "$work/gap.json"
+python3 "$tools/gap.py" "$root" "$franz" "$work/gap.json" > "$work/gap.log"
 "$tools/probe" "$work/facts.json" > "$work/probe.log" 2>&1 || {
   tail -n 40 "$work/probe.log" >&2
   exit 1

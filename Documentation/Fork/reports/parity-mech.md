@@ -60,6 +60,32 @@ Deciding by the original text changes these McCLIM results:
 - `map-over-column-cells` is no longer an unexported spec name. The original calls
   both the row and the column function `map-over-row-cells`, probably by mistake.
 
+## Revision: same ledger from any checkout
+
+A run from the main checkout wrote a ledger with 1,255 `missing-symbol` entries.
+Two defects in this tool caused wrong or unstable output:
+
+- **Shared build cache.** `Tools/parity/probe` compiled every checkout into one
+  directory, `~/.cache/mcclim-fork/parity`. When a checkout's files were older than
+  the fasls that another checkout had left there, ASDF loaded those fasls. They
+  record the other checkout's source paths, so the probe took McCLIM's packages for
+  foreign ones and kept 3 of 26. Stale code could have been measured the same way.
+  The directory name now includes a hash of the checkout path, as in
+  `scripts/gui-replay`.
+- **File order.** `gap.py` read files in directory order and kept the first
+  definition of a name, so one text-pass count moved between 27 and 28 from clone
+  to clone. It now reads them in sorted order.
+
+The first determinism check missed both: it used one checkout and never let one
+checkout read another's fasls.
+
+`ledger.py` now stops with an error, before writing anything, if a public McCLIM
+package or `clim-internals` was not found in the checkout, or if under 80% of a
+public package's exports are defined. A correct image has at least 94% for each.
+
+`run` no longer prints `gap.py`'s own counts. They describe the planner's 1,496
+entry pass, are kept in `text_pass`, and are not the ledger's.
+
 ## Findings that change the plan
 
 - **The 18 Silica names are not a gap.** They are commented out of the spec, and
@@ -139,9 +165,9 @@ All builds went through `agent-job --memory-max 4G`, one at a time.
 - SHA-256 of both runs: `ledger.json` `a5e20ae631ac...`, `summary.md`
   `ae8514fa6983...`.
 - `Tools/parity/selftest.py ~/projects/lisp-machine/evidence/clim/clim2`:
-  `Ran 16 tests`, `OK`. It covers the argument-list
+  `Ran 17 tests`, `OK`. It covers the argument-list
   rules, one known status per entry and side, one row per export, the commented-out
-  block, the choice of text and the keyword macros.
+  block, the choice of text, the keyword macros and the plausibility check.
 - Planted defects: eight edits to the probed facts (an extra required argument, a
   removed superclass, initarg, presentation option, export, function and method
   set, and a generic function made ordinary) changed exactly those eight entries,
