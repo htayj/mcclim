@@ -319,6 +319,7 @@
                  (formatting-cell (pane) (princ r pane)))))))
        (fresh-line pane)
        (display-backtrace frame pane)
+       (finish-output pane)
 
        (let ((history (stream-output-history pane)))
          (change-space-requirements

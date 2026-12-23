@@ -1,0 +1,6 @@
+exit: 0
+log: Selected restart #1 ABORT (3 times, no other restart)
+log: Result 56088 (3 times)
+log: Listener stopped
+variants: initial, reaim, key; all three run in one process
+exit without the fix: 125, "Selected restart #6 ABORT", Listener gone
