@@ -131,8 +131,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.constructor.polyline-keeps-its-argument
     ((polyline (gen-geometry-grid-polyline)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "make-polyline removes points from the list it is given")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-argument-kept #'make-polyline (cddr polyline)))
 
 (defun geometry-signals-p (name function)
@@ -151,8 +150,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.composition.polyline-union-keeps-its-operands
     ((a (gen-geometry-grid-polyline)) (b (gen-geometry-grid-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "region-union removes vertices from its operands")
+    (:suite :mcclim.properties.geometry)
   (let ((a (realize a)) (b (realize b)))
     (flet ((vertices (region)
              (loop for point in (polygon-points region)

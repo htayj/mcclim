@@ -44,7 +44,7 @@
 
 (defun make-polyline (point-seq &key closed)
   (assert (every #'pointp point-seq))
-  (setf point-seq (clean-up-polyline-points point-seq closed))
+  (setf point-seq (clean-up-polyline-points (coerce (copy-seq point-seq) 'list) closed))
   (if (< (length point-seq) 2)
       +nowhere+
       (make-instance 'standard-polyline :points point-seq :closed closed)))

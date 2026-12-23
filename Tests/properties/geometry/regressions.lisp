@@ -27,6 +27,9 @@
 (define-regression geometry.composition.polyline-union-keeps-its-operands.pin-1
     geometry.composition.polyline-union-keeps-its-operands
   (:polyline nil (0 1) (1 1) (0 0)) (:polyline nil (0 0) (1 0)))
+(define-regression geometry.constructor.polyline-keeps-its-argument.pin-2
+    geometry.constructor.polyline-keeps-its-argument
+  (:polyline nil (0 0) (1 0) (0 1) (0 1)))
 (define-regression geometry.composition.polyline-union.pin-1
     geometry.composition.polyline-union
   (:polyline nil (2 1) (3 1) (2 0)) (:line 2 0 2 1))
