@@ -307,43 +307,38 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
 (defun sheets-grafted-or-null-p (sheet)
   (or (null sheet) (sheet-grafted-p sheet)))
 
-(defmacro define-sheets-hygiene-property (name known-failure (port sheet) prepare kept)
+(defmacro define-sheets-hygiene-property (name (port sheet) prepare law)
+  "PREPARE gives SHEET a role in PORT. LAW must hold after SHEET is degrafted."
   `(defproperty ,name
        ((depth (gen-integer-in 0 2)))
-       (:suite :mcclim.properties.sheets
-        ,@(when known-failure `(:known-failure ,known-failure)))
+       (:suite :mcclim.properties.sheets)
      (sheets-call-with-degrafted
       (lambda (,port world)
-        (declare (ignorable world))
-        (holds (sheets-grafted-or-null-p ,kept)))
+        (let ((,sheet (sheets-node-sheet (third (sheets-world-nodes world)))))
+          (declare (ignorable ,sheet))
+          (holds ,law)))
       depth
       (lambda (,port ,sheet)
         (declare (ignorable ,port ,sheet))
         ,prepare))))
 
-(define-sheets-hygiene-property sheets.hygiene.pointer-sheet
-    "the pointer keeps a degrafted sheet"
-    (port sheet)
-  nil
-  (pointer-sheet (port-pointer port)))
-
-(define-sheets-hygiene-property sheets.hygiene.pressed-sheet
-    nil
-    (port sheet)
+(define-sheets-hygiene-property sheets.hygiene.pressed-sheet (port sheet)
   (sheets-server-press port +pointer-left-button+)
-  (climi::port-pressed-sheet port))
+  (sheets-grafted-or-null-p (climi::port-pressed-sheet port)))
 
-(define-sheets-hygiene-property sheets.hygiene.grabbed-sheet
-    "the port keeps a degrafted grabbing sheet"
-    (port sheet)
+;;; In CLIM 2 on Genera a sheet keeps these roles after it is degrafted.
+
+(define-sheets-hygiene-property sheets.hygiene.pointer-sheet (port sheet)
+  nil
+  (eq (pointer-sheet (port-pointer port)) sheet))
+
+(define-sheets-hygiene-property sheets.hygiene.grabbed-sheet (port sheet)
   (climi::port-grab-pointer port (port-pointer port) sheet)
-  (climi::port-grabbed-sheet port))
+  (eq (climi::port-grabbed-sheet port) sheet))
 
-(define-sheets-hygiene-property sheets.hygiene.focus
-    "the port keeps a degrafted keyboard focus"
-    (port sheet)
+(define-sheets-hygiene-property sheets.hygiene.focus (port sheet)
   (setf (port-keyboard-input-focus port) sheet)
-  (port-keyboard-input-focus port))
+  (eq (port-keyboard-input-focus port) sheet))
 
 (defproperty sheets.hygiene.top-level-focus
     ((depth (gen-integer-in 0 1)))
@@ -374,10 +369,11 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
               (sheets-server-move-pointer port 9 9)
               (sheets-pump-port port)))))
 
+;;; CLIM 2 on Genera sends the exit event of a degrafted sheet when the pointer
+;;; moves on. It has no pressed sheet.
 (defproperty sheets.events.none-to-degrafted
     ((depth (gen-integer-in 0 2)) (press (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "boundary events are dispatched to degrafted sheets")
+    (:suite :mcclim.properties.sheets)
   (sheets-call-with-degrafted
    (lambda (port world)
      (declare (ignore world))
@@ -385,7 +381,8 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
      (sheets-server-move-pointer port 41 1)
      (sheets-pump-port port)
      (loop for (sheet event grafted) in *sheets-deliveries*
-           do (holds grafted "~A got ~A" sheet event)))
+           do (holds (or grafted (typep event 'pointer-exit-event))
+                     "~A got ~A" sheet event)))
    depth
    (lambda (port sheet)
      (declare (ignore sheet))
