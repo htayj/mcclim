@@ -48,6 +48,12 @@
 (define-regression geometry.expression.paths.pin-1
     geometry.expression.paths
   (:difference (:polyline t (0 0) (1 0) (0 1)) (:line 0 0 -1 0)))
+(define-regression geometry.composition.polyline-difference.pin-2
+    geometry.composition.polyline-difference
+  (:polyline nil (2 0) (20 -1) (1 0)) (:polyline nil (2 1) (6 -7) (1 2)))
+(define-regression geometry.expression.paths.pin-2
+    geometry.expression.paths
+  (:difference (:polyline t (-3 2) (-2 2) (7 6)) (:line 4 7 -2 -6)))
 (define-regression geometry.algebra.polylines.pin-1
     geometry.algebra.polylines
   (:polyline nil (1 2) (2 2)) (:polyline nil (0 0) (1 0) (1 2)))

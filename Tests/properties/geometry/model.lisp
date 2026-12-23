@@ -231,7 +231,7 @@ Pass NIL for the ellipse of the specification."
   "Triples of a point on a path and its two neighbours on the same line, also
 beyond the ends of the edge. A path crosses another in a point that the
 dimensionality rule may add or drop, so a sample counts only if the model gives
-all three the same answer."
+all three the same answer for every leaf."
   (loop for (a b) in (geometry-path-edges descriptor)
         nconc (loop for position in '(-97/53 -31/89 1/97 11/53 23/59 41/67 64/83 88/89 101/83 151/59)
                     collect (loop for offset in '(0 -1/1000000 1/1000000)
@@ -240,11 +240,26 @@ all three the same answer."
                                                 for q in b
                                                 collect (+ p (* s (- q p))))))))
 
+(defun geometry-leaf-answers (descriptor x y)
+  "What the model says of (X Y) for every leaf of DESCRIPTOR."
+  (case (first descriptor)
+    ((:rectangle-set :union :intersection :difference)
+     (loop for argument in (rest descriptor)
+           append (geometry-leaf-answers argument x y)))
+    (:transform
+     (multiple-value-bind (x y)
+         (geometry-model-apply
+          (geometry-model-inverse (geometry-model-matrix (second descriptor))) x y)
+       (geometry-leaf-answers (third descriptor) x y)))
+    (t (list (geometry-model-member descriptor x y :on-path :in)))))
+
 (defun geometry-model-on-path (descriptor sample)
-  (let ((answers (loop for (x y) in sample
-                       collect (geometry-model-member descriptor x y :on-path :in))))
-    (if (every #'eq answers (rest answers))
-        (first answers)
+  (destructuring-bind (answers . others)
+      (loop for (x y) in sample
+            collect (geometry-leaf-answers descriptor x y))
+    (if (every (lambda (other) (equal answers other)) others)
+        (destructuring-bind (x y) (first sample)
+          (geometry-model-member descriptor x y :on-path :in))
         :boundary)))
 
 (defun geometry-member-p (region x y)
