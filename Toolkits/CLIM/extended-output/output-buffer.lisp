@@ -425,7 +425,13 @@
                           ((not (characterp elt))
                            (setf object-break (1+ index)))))
                   record :start start :end end)
-                 (or word-break object-break))))
+                 (or word-break object-break)))
+             (next-word-break (start)
+               (map-over-text-items
+                (lambda (elt index)
+                  (when (or (break-after-p elt) (not (characterp elt)))
+                    (return-from next-word-break (1+ index))))
+                record :start start)))
       (let ((char-end (bisect start length #'fits-p)))
         (cond
           ((and (eql (stream-end-of-line-action sheet) :wrap*)
@@ -434,6 +440,9 @@
            (if (eql (stream-end-of-line-action sheet) :wrap*)
                start
                char-end))
+          ((listp strategy)
+           (let ((next (next-word-break char-end)))
+             (and next (< next length) next)))
           (t
            (max char-end (1+ start))))))))
 
@@ -559,7 +568,6 @@
            ((and eol-p break-line-p)
             (setf split (stream-text-break stream cursor record start fresh-line-p))
             (unless split
-              (warn "Incongruent motion and break (not fatal).")
               (stream-display-text-items stream cursor record start split)
               (return-from stream-rewrap-text-record))
             #+ (or)

@@ -304,8 +304,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.filling.keeps-long-words-whole
     ((length (gen-integer-in 1 40)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "a word wider than fill-width is split")
+    (:suite :mcclim.properties.formatting)
   (let ((word (make-string length :initial-element #\a)))
     (holds (equal (list word) (mapcar #'first (formatting-fill word 100))))))
 
