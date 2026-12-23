@@ -317,8 +317,7 @@ separation and the nodes of a generation by at least theirs."
 
 (defproperty formatting.graph.cutoff-keeps-shallower-nodes
     ((graph (gen-formatting-graph :max-nodes 10)) (cutoff (gen-integer-in 1 6)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "a node first reached at the cutoff depth loses its inferiors")
+    (:suite :mcclim.properties.formatting)
   (let* ((children (formatting-graph-children graph :dag))
          (roots (formatting-graph-roots children))
          (depths (formatting-graph-depths children roots))
