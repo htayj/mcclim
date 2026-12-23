@@ -1164,7 +1164,47 @@ the associated sheet can be determined."
              (values (* dx scale) (* dy scale))))
           (t (values (/ dx norm) (/ dy norm))))))
 
+(defun line-record-bounds (x1 y1 x2 y2 line-style border)
+  (let ((border (if (eq (line-style-cap-shape line-style) :square)
+                    (multiple-value-bind (ux uy) (normalize-coords (- x2 x1) (- y2 y1))
+                      (* border (max 1 (+ (abs ux) (abs uy)))))
+                    border)))
+    (values (- (min x1 x2) border)
+            (- (min y1 y2) border)
+            (+ (max x1 x2) border)
+            (+ (max y1 y2) border))))
+
+(defun capped-line-style-p (line-style closed)
+  (case (line-style-cap-shape line-style)
+    (:square (or (not closed) (line-style-dashes line-style)))
+    (:round (line-style-dashes line-style))))
+
+(defun curve-record-border (line-style closed border)
+  (if (and (eq (line-style-cap-shape line-style) :square)
+           (capped-line-style-p line-style closed))
+      (* border (sqrt 2))
+      border))
+
 (defun polygon-record-bounding-rectangle
+    (coord-seq closed filled line-style border miter-limit)
+  (multiple-value-bind (min-x min-y max-x max-y)
+      (polygon-joint-bounds coord-seq closed filled line-style border miter-limit)
+    (when (and (not filled) (capped-line-style-p line-style closed))
+      (flet ((add-segment (x1 y1 x2 y2)
+               (multiple-value-bind (x1 y1 x2 y2)
+                   (line-record-bounds x1 y1 x2 y2 line-style border)
+                 (minf min-x x1) (minf min-y y1)
+                 (maxf max-x x2) (maxf max-y y2))))
+        (loop with last = (- (length coord-seq) 2)
+              for i from 0 below last by 2
+              do (add-segment (elt coord-seq i) (elt coord-seq (+ i 1))
+                              (elt coord-seq (+ i 2)) (elt coord-seq (+ i 3)))
+              finally (when closed
+                        (add-segment (elt coord-seq last) (elt coord-seq (1+ last))
+                                     (elt coord-seq 0) (elt coord-seq 1))))))
+    (values min-x min-y max-x max-y)))
+
+(defun polygon-joint-bounds
     (coord-seq closed filled line-style border miter-limit)
   (cond (filled
          (coord-seq-bounds coord-seq 0))
@@ -1402,10 +1442,8 @@ the associated sheet can be determined."
               (slot-value graphic 'point-y1) point-y1
               (slot-value graphic 'point-x2) point-x2
               (slot-value graphic 'point-y2) point-y2)
-        (values (- (min point-x1 point-x2) border)
-                (- (min point-y1 point-y2) border)
-                (+ (max point-x1 point-x2) border)
-                (+ (max point-y1 point-y2) border))))))
+        (line-record-bounds point-x1 point-y1 point-x2 point-y2
+                            (graphics-state-line-style graphic) border)))))
 
 (defmethod* (setf output-record-position) :around
   (nx ny (self draw-line-output-record))
@@ -1433,9 +1471,18 @@ the associated sheet can be determined."
     ((coord-seq (copy-sequence-into-vector coord-seq)))
   (let* ((transformation (medium-transformation stream))
          (transformed-coord-seq (transform-positions transformation coord-seq))
-         (border (/ (fix-line-style-unit graphic stream) 2)))
+         (border (/ (fix-line-style-unit graphic stream) 2))
+         (line-style (graphics-state-line-style graphic)))
     (setf coord-seq transformed-coord-seq)
-    (coord-seq-bounds transformed-coord-seq border)))
+    (multiple-value-bind (min-x min-y max-x max-y)
+        (coord-seq-bounds transformed-coord-seq border)
+      (when (capped-line-style-p line-style nil)
+        (do-sequence ((x1 y1 x2 y2) transformed-coord-seq)
+          (multiple-value-bind (x1 y1 x2 y2)
+              (line-record-bounds x1 y1 x2 y2 line-style border)
+            (minf min-x x1) (minf min-y y1)
+            (maxf max-x x2) (maxf max-y y2))))
+      (values min-x min-y max-x max-y))))
 
 ;;; (setf output-record-position) and predicates for draw-lines-output-record
 ;;; are taken care of by methods on superclasses.
@@ -1466,7 +1513,9 @@ the associated sheet can be determined."
   (let* ((transform (medium-transformation stream))
          (transformed-coord-seq (transform-positions transform coord-seq))
          (border (unless filled
-                   (/ (fix-line-style-unit graphic stream) 2))))
+                   (let ((border (/ (fix-line-style-unit graphic stream) 2)))
+                     (curve-record-border (graphics-state-line-style graphic)
+                                          closed border)))))
     (setf coord-seq transformed-coord-seq)
     (bezigon-record-bounding-rectangle transformed-coord-seq closed filled border)))
 
@@ -1569,22 +1618,18 @@ the associated sheet can be determined."
           (transform-distance transform radius-1-dx radius-1-dy))
     (setf (values radius-2-dx radius-2-dy)
           (transform-distance transform radius-2-dx radius-2-dy))
-    ;; We untransform-angle below, as the ellipse angles go counter-clockwise
-    ;; in screen coordinates, whereas our transformations rotate clockwise in
-    ;; the default coorinate system. -Hefner
-    (setf start-angle (untransform-angle transform start-angle))
-    (setf end-angle   (untransform-angle transform end-angle))
-    (when (reflection-transformation-p transform)
-      (rotatef start-angle end-angle))
     (multiple-value-setq (start-angle end-angle)
-      (normalize-angle* start-angle end-angle))
+      (transform-ellipse-angles transform start-angle end-angle))
     (multiple-value-bind (min-x min-y max-x max-y)
         (ellipse-bounding-rectangle*
          center-x center-y radius-1-dx radius-1-dy radius-2-dx radius-2-dy
          start-angle end-angle filled)
       (if filled
           (values min-x min-y max-x max-y)
-          (let ((border (/ (fix-line-style-unit graphic stream) 2)))
+          (let* ((thickness (fix-line-style-unit graphic stream))
+                 (closed (= (- end-angle start-angle) (* 2 pi)))
+                 (border (curve-record-border (graphics-state-line-style graphic)
+                                              closed (/ thickness 2))))
             (values (floor (- min-x border))
                     (floor (- min-y border))
                     (ceiling (+ max-x border))

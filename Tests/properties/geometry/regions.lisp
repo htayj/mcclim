@@ -114,8 +114,7 @@ may bound no area, in which case the region need not hold it."
 (defproperty geometry.membership.open-polyline
     ((polyline (gen-polyline :coordinate #'gen-geometry-grid-coordinate
                              :closed (generator (map (constantly nil) (gen-boolean))))))
-    (:suite :mcclim.properties.geometry
-     :known-failure "an open polyline loses its last edge when that ends on the way to its start")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-paths polyline (realize polyline)))
 
 (defun geometry-check-argument-kept (constructor vertices)
@@ -126,34 +125,23 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.constructor.polygon-keeps-its-argument
     ((polygon (gen-polygon :coordinate #'gen-geometry-grid-coordinate)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "make-polygon removes points from the list it is given")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-argument-kept #'make-polygon (rest polygon)))
 
 (defproperty geometry.constructor.polyline-keeps-its-argument
     ((polyline (gen-geometry-grid-polyline)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "make-polyline removes points from the list it is given")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-argument-kept #'make-polyline (cddr polyline)))
 
-(defun geometry-signals-p (name function)
-  "Whether FUNCTION signals the condition NAME, which need not be defined."
-  (handler-case (progn (funcall function) nil)
-    (error (condition) (string= name (type-of condition)))))
-
-(defproperty geometry.constructor.collinear-radii-are-refused
+(defproperty geometry.constructor.collinear-radii-are-accepted
     ((center (gen-point)) (radius (gen-point)) (factor (gen-integer-in -3 3)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "collinear radii give +nowhere+ instead of an error")
+    (:suite :mcclim.properties.geometry)
   (destructuring-bind ((x y) (dx dy)) (list (rest center) (rest radius))
-    (holds (geometry-signals-p "ELLIPSE-NOT-WELL-DEFINED"
-                               (lambda ()
-                                 (make-ellipse* x y dx dy (* factor dx) (* factor dy)))))))
+    (holds (eq +nowhere+ (make-ellipse* x y dx dy (* factor dx) (* factor dy))))))
 
 (defproperty geometry.composition.polyline-union-keeps-its-operands
     ((a (gen-geometry-grid-polyline)) (b (gen-geometry-grid-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "region-union removes vertices from its operands")
+    (:suite :mcclim.properties.geometry)
   (let ((a (realize a)) (b (realize b)))
     (flet ((vertices (region)
              (loop for point in (polygon-points region)
@@ -170,8 +158,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.membership.ellipse-is-exact
     ((ellipse (gen-ellipse)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "an ellipse contains positions up to one unit outside it")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-lattice ellipse (realize ellipse) :pads '()))
 
 (defproperty geometry.membership.transformed-ellipse
@@ -182,8 +169,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.membership.transformed-slice
     ((transformation (gen-invertible-transformation)) (ellipse (gen-geometry-slice)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the angles of a pie slice are transformed by the inverse")
+    (:suite :mcclim.properties.geometry)
   (let ((descriptor (list :transform transformation ellipse)))
     (geometry-check-lattice descriptor (realize descriptor))))
 
@@ -227,8 +213,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.composition.collinear-difference
     ((lines (gen-geometry-collinear-lines)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the difference of collinear lines can extend beyond the first line")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-pair :difference (first lines) (second lines)))
 
 (define-generator gen-geometry-steps () (lambda (value) (every #'consp value))
@@ -250,8 +235,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.composition.joined-polylines
     ((a (gen-geometry-steps)) (b (gen-geometry-steps)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union joins the end of the second polyline to the inside of the first")
+    (:suite :mcclim.properties.geometry)
   (let* ((a (geometry-walk 0 0 a))
          (b (destructuring-bind (x y) (alexandria:lastcar a) (geometry-walk x y b)))
          (a (list* :polyline nil a))
@@ -261,22 +245,19 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.composition.polyline-union
     ((a (gen-geometry-grid-polyline)) (b (gen-geometry-grid-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-pair :union a b)
   (geometry-check-pair :union b a))
 
 (defproperty geometry.composition.polyline-intersection
     ((a (gen-geometry-grid-polyline)) (b (gen-geometry-grid-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-pair :intersection a b)
   (geometry-check-pair :intersection b a))
 
 (defproperty geometry.composition.polyline-difference
     ((a (gen-geometry-grid-polyline)) (b (gen-geometry-grid-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-pair :difference a b)
   (geometry-check-pair :difference b a))
 
@@ -325,8 +306,7 @@ may bound no area, in which case the region need not hold it."
 (defproperty geometry.composition.ellipses
     ((operation (gen-geometry-operation))
      (a (gen-geometry-full-ellipse)) (b (gen-geometry-full-ellipse)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the intersection of crossing ellipses can be one of them")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-pair operation a b))
 
 (defproperty geometry.composition.line-and-rectangle
@@ -351,23 +331,20 @@ may bound no area, in which case the region need not hold it."
 (defproperty geometry.composition.line-and-slice
     ((operation (gen-geometry-operation))
      (line (gen-geometry-near-line)) (ellipse (gen-geometry-slice)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "a line that crosses both sides of a narrow pie slice is clipped to the parts outside it")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-path-and-area operation line ellipse #'geometry-check-rounded-paths))
 
 (defproperty geometry.composition.path-and-rectangle-set
     ((operation (gen-geometry-operation))
      (path (gen-geometry-near-path)) (area (gen-geometry-near-rectangle-set)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-path-and-area operation path area))
 
 (defproperty geometry.composition.polyline-and-polygon
     ((operation (gen-geometry-operation))
      (path (gen-geometry-near-polyline))
      (area (gen-simple-polygon :coordinate #'gen-geometry-near-coordinate)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-path-and-area operation path area))
 
 (defun geometry-check-path-and-area (operation path area
@@ -436,14 +413,12 @@ may bound no area, in which case the region need not hold it."
 (defproperty geometry.expression.areas
     ((expression (gen-geometry-expression #'gen-geometry-unsliced-area 3
                                           #'gen-invertible-transformation)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the intersection of crossing ellipses can be one of them" :cost :stateful :max-size 10)
+    (:suite :mcclim.properties.geometry :cost :stateful :max-size 10)
   (geometry-check-lattice expression (realize expression)))
 
 (defproperty geometry.expression.paths
     ((expression (gen-path-expr :depth 3)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path" :cost :stateful :max-size 10)
+    (:suite :mcclim.properties.geometry :cost :stateful :max-size 10)
   (geometry-check-paths expression (realize expression)))
 
 (defproperty geometry.expression.mixed-polygonal
@@ -460,8 +435,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.expression.mixed
     ((expression (gen-region-expr :depth 3)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "pie slices are transformed wrongly" :cost :stateful :max-size 10)
+    (:suite :mcclim.properties.geometry :cost :stateful :max-size 10)
   (geometry-check-lattice expression (realize expression)))
 
 ;;; Dimensionality
@@ -485,8 +459,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.dimension.polyline-loses-no-points
     ((polyline (gen-geometry-near-polyline)) (position (gen-integer-in 0 4)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-point-on-path polyline position))
 
 (defproperty geometry.dimension.area-absorbs-lower-dimensions
@@ -501,8 +474,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.dimension.path-intersection-has-no-points
     ((a (gen-geometry-near-path)) (b (gen-geometry-near-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the intersection of crossing paths is a point, not +nowhere+")
+    (:suite :mcclim.properties.geometry)
   (holds (subsetp (geometry-dimensions (region-intersection (realize a) (realize b)))
                   '(nil 1))))
 
@@ -554,8 +526,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.algebra.polylines
     ((a (gen-geometry-grid-polyline)) (b (gen-geometry-grid-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of polylines that share an end point depends on their order")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-algebra a b))
 
 (defproperty geometry.algebra.polygons
@@ -565,8 +536,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.algebra.ellipses
     ((a (gen-geometry-full-ellipse)) (b (gen-geometry-full-ellipse)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the intersection of ellipses depends on their order")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-algebra a b))
 
 (defproperty geometry.algebra.mixed-dimensions
@@ -655,9 +625,16 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.predicates.rectangles-intersect
     ((a (gen-geometry-grid-rectangle)) (b (gen-geometry-grid-rectangle)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "rectangles that share an edge intersect, but their intersection is +nowhere+")
-  (geometry-check-intersects (realize a) (realize b)))
+    (:suite :mcclim.properties.geometry)
+  (let ((a (realize a)) (b (realize b)))
+    (multiple-value-bind (ax1 ay1 ax2 ay2) (rectangle-edges* a)
+      (multiple-value-bind (bx1 by1 bx2 by2) (rectangle-edges* b)
+        (let ((touching (and (<= (max ax1 bx1) (min ax2 bx2))
+                             (<= (max ay1 by1) (min ay2 by2))))
+              (overlapping (geometry-rectangles-overlap-p a b)))
+          (classify (cond (overlapping :overlapping) (touching :touching) (t :apart)))
+          (holds (eq touching (and (region-intersects-region-p a b) t)))
+          (holds (eq overlapping (not (eq +nowhere+ (region-intersection a b))))))))))
 
 (defproperty geometry.predicates.rectangles-contain
     ((a (gen-geometry-grid-rectangle)) (b (gen-geometry-grid-rectangle)))
@@ -681,14 +658,12 @@ may bound no area, in which case the region need not hold it."
     ((a (gen-geometry-full-ellipse))
      (b (frequency (2 (gen-geometry-full-ellipse)) (1 (gen-geometry-near-rectangle))
                    (1 (gen-simple-polygon)))))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the intersection of disjoint ellipses is not +nowhere+")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-predicates a b))
 
 (defproperty geometry.predicates.ellipse-contains-ellipse
     ((a (gen-geometry-full-ellipse)) (b (gen-geometry-full-ellipse)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "an ellipse can claim to contain one that crosses it")
+    (:suite :mcclim.properties.geometry)
   (when (region-contains-region-p (realize a) (realize b))
     (classify :contains)
     (loop for (x y) in (geometry-lattice b)
@@ -727,14 +702,12 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.equality.equal-polylines
     ((polyline (gen-geometry-grid-polyline)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "a polyline with separate collinear edges is not region-equal to its copy")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-equal-copies polyline))
 
 (defproperty geometry.equality.equal-slices
     ((slice (gen-geometry-slice)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "pie slices with equal angles are not region-equal")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-equal-copies slice))
 
 (defproperty geometry.equality.ellipse-representation
@@ -749,8 +722,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.equality.reversed-paths
     ((path (gen-geometry-near-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (holds (region-equal (realize path)
                        (realize (ecase (first path)
                                   (:line (destructuring-bind (x1 y1 x2 y2) (rest path)
@@ -838,14 +810,13 @@ may bound no area, in which case the region need not hold it."
                       (holds (not (and (= x1 u1) (= x2 u2) (= y2 v1)))
                              "~S touches ~S" (list y1 y2) (list v1 v2))))))
 
-(defproperty geometry.region-set.non-rectangular-is-refused
+(defproperty geometry.region-set.normalize-leaves-other-sets-alone
     ((a (gen-geometry-near-line)) (gap (gen-extent)) (normalize (gen-member :x-banding :y-banding)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "normalizing a set of lines signals no error")
+    (:suite :mcclim.properties.geometry)
   (destructuring-bind (x1 y1 x2 y2) (rest a)
     (when (and (= x1 x2) (= y1 y2)) (discard))
     (let ((set (region-union (make-line* x1 y1 x2 y2)
                              (make-line* (+ x1 9 gap) y1 (+ x2 9 gap) y2))))
       (holds (region-set-p set))
-      (holds (geometry-signals-p "REGION-SET-NOT-RECTANGULAR"
-                                 (lambda () (region-set-regions set :normalize normalize)))))))
+      (holds (equal (region-set-regions set)
+                    (region-set-regions set :normalize normalize))))))

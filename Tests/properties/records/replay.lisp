@@ -29,21 +29,6 @@ BEFORE-REPLAY on the stream, and return the image its history replays to."
   (and (eq (first operation) :draw-ellipse)
        (seventh (second operation))))
 
-(defun records-upright-arc (operation)
-  "Records of slanted arcs have wrong bounds, which RECORDS.ARC-STAYS-IN-BOUNDS
-covers."
-  (if (records-arc-p operation)
-      (destructuring-bind (kind (shape cx cy r1dx r1dy r2dx . others) . options) operation
-        (declare (ignore r2dx))
-        (list* kind (list* shape cx cy r1dx r1dy 0 others) options))
-      operation))
-
-(defun gen-records-scene ()
-  (generator (map (lambda (scene)
-                    (destructuring-bind (kind operations . others) scene
-                      (list* kind (mapcar #'records-upright-arc operations) others)))
-                  (gen-scene))))
-
 (defparameter *records-stray-pixels* 8
   "How many antialiased pixels of a shape may change shade when the same shape
 reaches the renderer in other numbers.")
@@ -56,13 +41,13 @@ which changes where the renderer splits the arc and its dashes."
         (* *records-stray-pixels* arcs))))
 
 (defproperty records.replay-equals-drawing
-    ((scene (gen-records-scene)))
+    ((scene (gen-scene)))
     (:suite :mcclim.properties.records :cost :heavy)
   (holds (records-shows-scene-p
           (records-replayed-image (lambda (stream) (draw-scene stream scene))) scene)))
 
 (defproperty records.replay-restores-cleared-canvas
-    ((scene (gen-records-scene)))
+    ((scene (gen-scene)))
     (:suite :mcclim.properties.records :cost :heavy)
   (let ((image (with-raster-image (stream)
                  (records-only-recording (stream)
@@ -74,7 +59,7 @@ which changes where the renderer splits the arc and its dashes."
     (holds (records-shows-scene-p image scene))))
 
 (defproperty records.recording-stream-draws
-    ((scene (gen-records-scene)))
+    ((scene (gen-scene)))
     (:suite :mcclim.properties.records :cost :heavy
      :known-failure "a recording raster stream does not draw")
   (let ((image (with-raster-image (stream)
@@ -88,7 +73,7 @@ which changes where the renderer splits the arc and its dashes."
   "Scenes clipped, if at all, to a rectangle inside the canvas."
   (generator (map (lambda (scene clipping-region)
                     (list :scene (second scene) (third scene) clipping-region))
-                  (gen-records-scene)
+                  (gen-scene)
                   (frequency (1 nil)
                              (1 (tuple :rect (gen-integer-in 0 40) (gen-integer-in 0 40)
                                        (gen-integer-in 1 24) (gen-integer-in 1 24)))))))
@@ -130,7 +115,7 @@ which changes where the renderer splits the arc and its dashes."
     (values (replayed nil) (replayed +everywhere+) (replayed (realize region)))))
 
 (defproperty records.region-replay-stays-inside
-    ((scene (gen-records-scene)) (region (gen-canvas-rectangle)))
+    ((scene (gen-scene)) (region (gen-canvas-rectangle)))
     (:suite :mcclim.properties.records :cost :heavy)
   (multiple-value-bind (blank full limited) (records-region-replay scene region)
     (declare (ignore full))
@@ -142,11 +127,11 @@ which changes where the renderer splits the arc and its dashes."
                                  (<= top y (+ top height)))))))))))
 
 (defun gen-records-bounded-scene ()
-  "Scenes that paint only inside the bounds of their records. The raster backend
-paints one pixel beyond a clipping region, and the bounds leave out square caps."
+  "Scenes without a clipping region, because the raster backend paints one pixel
+beyond it."
   (generator (map (lambda (scene)
-                    (list :scene (subst :butt :square (second scene)) (third scene) nil))
-                  (gen-records-scene))))
+                    (list :scene (second scene) (third scene) nil))
+                  (gen-scene))))
 
 (defproperty records.region-replay-is-complete
     ((scene (gen-records-bounded-scene)) (region (gen-canvas-rectangle)))
@@ -160,16 +145,22 @@ paints one pixel beyond a clipping region, and the bounds leave out square caps.
                        (and (<= left x (+ left width -1))
                             (<= top y (+ top height -1))))))))))
 
-(defun records-check-bounds (operation)
-  "OPERATION leaves the pixels alone that its record's rectangle does not touch."
+(defun records-check-bounds (operation &optional (transformation +identity-transformation+))
+  "OPERATION, a descriptor or a function of a stream, leaves the pixels alone that
+its record's rectangle does not touch."
   (let ((edges nil))
-    (flet ((image (visible)
-             (with-raster-image (stream)
-               (let ((record (with-output-to-output-record (stream)
-                               (draw-op stream operation))))
-                 (setf edges (records-edges record))
-                 (when visible
-                   (draw-op stream operation))))))
+    (labels ((draw (stream)
+               (with-drawing-options (stream :transformation transformation)
+                 (if (functionp operation)
+                     (funcall operation stream)
+                     (draw-op stream operation))))
+             (image (visible)
+               (with-raster-image (stream)
+                 (let ((record (with-output-to-output-record (stream)
+                                 (draw stream))))
+                   (setf edges (records-edges record))
+                   (when visible
+                     (draw stream))))))
       (let ((blank (image nil))
             (drawn (image t)))
         (destructuring-bind (x1 y1 x2 y2) edges
@@ -184,10 +175,17 @@ paints one pixel beyond a clipping region, and the bounds leave out square caps.
 
 (defproperty records.arc-stays-in-bounds
     ((ellipse (gen-canvas-ellipse)) (filled (gen-boolean)))
-    (:suite :mcclim.properties.records :cost :heavy
-     :known-failure "the bounds of a slanted arc leave out part of it")
+    (:suite :mcclim.properties.records :cost :heavy)
   (records-check-bounds
    `(:draw-ellipse ,ellipse ,filled (:rgb 0 0 0) (:line-style 1 :butt :miter nil))))
+
+(defproperty records.transformed-arc-stays-in-bounds
+    ((ellipse (gen-canvas-ellipse)) (filled (gen-boolean))
+     (sx (gen-member 1 2 1/2 -1 -2)) (sy (gen-member 1 2 1/2 -1 -2)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (records-check-bounds
+   `(:draw-ellipse ,ellipse ,filled (:rgb 0 0 0) (:line-style 1 :butt :miter nil))
+   (make-scaling-transformation* sx sy (/ +canvas-size+ 2) (/ +canvas-size+ 2))))
 
 (defproperty records.line-stays-in-bounds
     ((line (gen-line :coordinate #'gen-canvas-coordinate)) (thickness (gen-integer-in 1 6))
@@ -197,9 +195,36 @@ paints one pixel beyond a clipping region, and the bounds leave out square caps.
 
 (defproperty records.square-cap-stays-in-bounds
     ((line (gen-line :coordinate #'gen-canvas-coordinate)) (thickness (gen-integer-in 1 6)))
-    (:suite :mcclim.properties.records :cost :heavy
-     :known-failure "the bounds of a line leave out the corners of square caps")
+    (:suite :mcclim.properties.records :cost :heavy)
   (records-check-line-bounds line thickness :square))
+
+(defproperty records.outline-stays-in-bounds
+    ((shape (gen-member :lines :open :closed :arc))
+     (points (tuple (gen-canvas-coordinate) (gen-canvas-coordinate)
+                    (gen-canvas-coordinate) (gen-canvas-coordinate)
+                    (gen-canvas-coordinate) (gen-canvas-coordinate)
+                    (gen-canvas-coordinate) (gen-canvas-coordinate)))
+     (thickness (gen-integer-in 1 6))
+     (cap (gen-member :butt :round :square)) (joint (gen-member :miter :bevel :round))
+     (dashes (gen-boolean)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (let ((line-style (make-line-style :thickness thickness :cap-shape cap
+                                     :joint-shape joint :dashes dashes)))
+    (classify (list shape cap))
+    (records-check-bounds
+     (lambda (stream)
+       (ecase shape
+         (:lines (draw-lines* stream points :line-style line-style))
+         ((:open :closed)
+          (draw-polygon* stream points :closed (eq shape :closed) :filled nil
+                                       :line-style line-style))
+         (:arc
+          (destructuring-bind (cx cy rx ry start extent . others) points
+            (declare (ignore others))
+            (draw-ellipse* stream cx cy (1+ (abs rx)) 0 0 (1+ (abs ry))
+                           :start-angle (/ (abs start) 12)
+                           :end-angle (/ (+ (abs start) 1 (abs extent)) 12)
+                           :filled nil :line-style line-style))))))))
 
 (defproperty records.clipped-output-keeps-bounds
     ((shape (tuple :rect (gen-integer-in -96 96) (gen-integer-in -96 96)
@@ -310,7 +335,7 @@ paints one pixel beyond a clipping region, and the bounds leave out square caps.
   (mapcar #'text-displayed-output-record-string (records-text-records record)))
 
 (defproperty records.output-to-record-leaves-stream-alone
-    ((scene (gen-records-scene)) (before (gen-ascii-string)) (inside (gen-ascii-string))
+    ((scene (gen-scene)) (before (gen-ascii-string)) (inside (gen-ascii-string))
      (ink (gen-ink)) (text-style (gen-text-style)) (dx (gen-records-coordinate)))
     (:suite :mcclim.properties.records :cost :heavy)
   (flet ((run (divert)
@@ -398,7 +423,7 @@ paints one pixel beyond a clipping region, and the bounds leave out square caps.
 ;;; Without recording
 
 (defproperty records.disabled-recording-keeps-history
-    ((scene (gen-records-scene)))
+    ((scene (gen-scene)))
     (:suite :mcclim.properties.records :cost :heavy)
   (with-raster-image (stream)
     (with-output-recording-options (stream :record nil :draw t)
