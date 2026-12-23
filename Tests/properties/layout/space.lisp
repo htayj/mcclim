@@ -265,8 +265,7 @@
 
 (defproperty layout.options.relative-limits
     ((width (gen-natural)) (shrink (gen-natural)) (stretch (gen-natural)))
-    (:suite :mcclim.properties.layout
-     :known-failure "a limit of the form (number :relative) signals an error")
+    (:suite :mcclim.properties.layout)
   (layout-with-look-and-feel ()
     (holds (equal (list width (max 0 (- width shrink)) (+ width stretch))
                   (subseq (layout-requirement

@@ -61,7 +61,7 @@
         (and (consp x)
              (realp (car x))
              (consp (cdr x))
-             (member (cadr x) '(:point :pixel :mm :character :line))
+             (member (cadr x) '(:point :pixel :mm :character :line :relative))
              (null (cddr x)))
         ;; For clim-stream-pane
         (eq x :compute))))
@@ -149,33 +149,27 @@
 
 (defgeneric spacing-value-to-device-units (pane x))
 
+;;; The specification writes (NUMBER :RELATIVE). (:RELATIVE NUMBER) is an older
+;;; McCLIM spelling.
+(defun relative-size-p (value)
+  (typep value '(or (cons real (cons (eql :relative) null))
+                    (cons (eql :relative) (cons real null)))))
+
+(defun relative-size-amount (value)
+  (find-if #'realp value))
+
 (defun merge-one-option (pane foo user-foo user-min-foo user-max-foo min-foo max-foo)
-  (macrolet ((frob (user-val pane-val null-val)
-               `(setf ,user-val
-                      (cond ((eq ,user-val :compute)
-                             (spacing-value-to-device-units pane ,pane-val))
-                            ((eq ,user-val nil)
-                             (spacing-value-to-device-units pane ,null-val))
-                            (t
-                             (spacing-value-to-device-units pane ,user-val))))))
-    (frob user-foo foo foo)
-    ;; MIN and MAX when NIL are defaulting to 0 and +FILL+ - this is for
-    ;; consistency with MAKE-SPACE-REQUIREMENT.
-    ;;
-    ;; When the value is (:RELATIVE NUMBER), then it indicates the mumber of
-    ;; device units that the pane is willing to stretch or shrink.
-    ;;
-    ;; -- jd 2022-05-24
-    (if (typep user-min-foo '(cons (eql :relative)))
-        (destructuring-bind (key val) user-min-foo
-          (assert (eq key :relative))
-          (setf user-min-foo (- user-foo val)))
-        (frob user-min-foo min-foo 0))
-    (if (typep user-max-foo '(cons (eql :relative)))
-        (destructuring-bind (key val) user-max-foo
-          (assert (eq key :relative))
-          (setf user-max-foo (+ user-foo val)))
-        (frob user-max-foo max-foo +fill+)))
+  (flet ((resolve (value computed default)
+           (cond ((eq value :compute) computed)
+                 ((null value) default)
+                 (t (spacing-value-to-device-units pane value)))))
+    (setf user-foo (resolve user-foo foo foo)
+          user-min-foo (if (relative-size-p user-min-foo)
+                           (max 0 (- user-foo (relative-size-amount user-min-foo)))
+                           (resolve user-min-foo min-foo 0))
+          user-max-foo (if (relative-size-p user-max-foo)
+                           (+ user-foo (relative-size-amount user-max-foo))
+                           (resolve user-max-foo max-foo +fill+))))
   ;; Now we have two space requirements which need to be 'merged'.
   (setf min-foo (clamp user-min-foo min-foo max-foo)
         max-foo (clamp user-max-foo min-foo max-foo)
