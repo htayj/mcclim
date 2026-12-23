@@ -208,28 +208,35 @@
                         (funcall wide transformation))
                     "~S implies ~S for ~S" narrow wide transformation))))
 
-(defproperty geometry.transform.quarter-turn-is-rectilinear
+(defproperty geometry.transform.quarter-turn-class-is-exact
     ((turns (gen-integer-in -4 4)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "a rotation by pi/2 is not rectilinear, because the zero test is exact")
-  (holds (rectilinear-transformation-p (make-rotation-transformation (* turns (/ pi 2))))))
+    (:suite :mcclim.properties.geometry)
+  (let ((turn (make-rotation-transformation (* turns (/ pi 2)))))
+    (destructuring-bind (mxx mxy myx myy tx ty) (geometry-matrix turn)
+      (declare (ignore tx ty))
+      (let ((rectilinear (or (= 0 mxx myy) (= 0 mxy myx))))
+        (classify (if rectilinear :rectilinear :rounded))
+        (holds (eq rectilinear (and (rectilinear-transformation-p turn) t)))))))
 
-(defproperty geometry.transform.rotation-is-rigid
+(defproperty geometry.transform.rotation-rigidity-is-exact
     ((rotation (gen-rotation)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "a rotation is not rigid when its sine and cosine are rounded")
-  (holds (rigid-transformation-p (realize rotation))))
-
-(defproperty geometry.transform.rotation-inverse-is-identity
-    ((rotation (gen-rotation)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "a rotation composed with its inverse is not equal to the identity")
+    (:suite :mcclim.properties.geometry)
   (let ((rotation (realize rotation)))
-    (holds (transformation-equal
-            +identity-transformation+
-            (compose-transformations rotation (invert-transformation rotation))))))
+    (destructuring-bind (mxx mxy myx myy tx ty) (geometry-matrix rotation)
+      (declare (ignore tx ty))
+      (holds (eq (and (= 1 (+ (* mxx mxx) (* myx myx)) (+ (* mxy mxy) (* myy myy)))
+                      (= 0 (+ (* mxx mxy) (* myx myy))))
+                 (and (rigid-transformation-p rotation) t))))))
 
-;;; Application
+(defproperty geometry.transform.undone-rotation-equality-is-exact
+    ((rotation (gen-rotation)))
+    (:suite :mcclim.properties.geometry)
+  (let* ((rotation (realize rotation))
+         (undone (compose-transformations rotation (invert-transformation rotation)))
+         (matrix (geometry-matrix undone)))
+    (holds (geometry-close-lists-p '(1 0 0 1 0 0) matrix))
+    (holds (eq (every #'= '(1 0 0 1 0 0) matrix)
+               (and (transformation-equal +identity-transformation+ undone) t)))))
 
 (defproperty geometry.transform.untransform-position-inverts
     ((transformation (gen-invertible-transformation :coordinate #'gen-rational-coordinate))

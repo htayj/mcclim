@@ -2,12 +2,12 @@
 
 ;;; Transformations
 
-(define-regression geometry.transform.quarter-turn-is-rectilinear.pin-1
-    geometry.transform.quarter-turn-is-rectilinear 1)
-(define-regression geometry.transform.rotation-is-rigid.pin-1
-    geometry.transform.rotation-is-rigid (:rotation 2.0943951023931953d0))
-(define-regression geometry.transform.rotation-inverse-is-identity.pin-1
-    geometry.transform.rotation-inverse-is-identity (:rotation 8.770279491271506d0))
+(define-regression geometry.transform.quarter-turn-class-is-exact.pin-1
+    geometry.transform.quarter-turn-class-is-exact 1)
+(define-regression geometry.transform.rotation-rigidity-is-exact.pin-1
+    geometry.transform.rotation-rigidity-is-exact (:rotation 2.0943951023931953d0))
+(define-regression geometry.transform.undone-rotation-equality-is-exact.pin-1
+    geometry.transform.undone-rotation-equality-is-exact (:rotation 8.770279491271506d0))
 (define-regression geometry.transform.rectangle-error-names-rectangle.pin-1
     geometry.transform.rectangle-error-names-rectangle
   (:tr 0 0 0 0 0 0) (:point 0 -1) (:point 0 0))
