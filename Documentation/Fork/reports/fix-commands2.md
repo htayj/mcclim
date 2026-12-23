@@ -11,6 +11,9 @@ Branch `w/fix-commands2`, based on `7584de27`.
 - **41 parity gaps are closed.** The five that stay in the commands group are
   deliberate.
 
+- **Added later: seed 93 of `formatting.table.nested-tables-align` is fixed.** The
+  layout was wrong, not the property. See "Nested tables".
+
 **Two decisions for the lead:**
 
 1. *Keyword names of several words.* The fork writes `:Very-Loud`, as Franz does;
@@ -24,8 +27,23 @@ Branch `w/fix-commands2`, based on `7584de27`.
 
 ## Gates
 
-All on `4466085b`, whose base is still the current `master`, so there was nothing to
-merge. Only this report was committed after them.
+### On the merged tree
+
+On `bda2d278`, with `master` at `6facf03b` merged in. Only this report was committed
+after them.
+
+| Command | Result |
+|---|---|
+| `scripts/test` | exit 0, 49 and 2262 checks, 87 warnings (baseline 87) |
+| `scripts/parity-genera` | exit 0, 793 checks |
+| `scripts/gui-replay-all` | exit 0, 19 runs |
+| All property suites, seeds 1 2 3 7 21 42 93 99 1234 5150 31337 777777 20261223 | exit 0 on all 13 |
+| Formatting suite alone, seeds 61 77 81 82 101 to 113 | exit 0 on all 17, so 30 seeds with the above |
+| Planted defects of the formatting suite, seed 7 | 9 of 9 caught |
+
+### Before the merge
+
+On `4466085b`.
 
 | Command | Result |
 |---|---|
@@ -104,6 +122,20 @@ So the fork differs from Genera on purpose in these cases:
 **New finding, not changed.** Without an `or`, Genera also tests the object when only the
 parameters differ: 2 of type `(integer 0 9)` applies in the context `(integer 0 3)`, and
 1 of type `integer` in `(member 1 2)`. The fork takes the definite no.
+
+## Nested tables
+
+Commit `bda2d278`. A nested table is an object on a line of text. A `:baseline` cell took
+the baseline of that line, even if the table held no text. In the case of seed 93 the
+table holds one box of height 1, the baseline was 10, and the row became 10 high.
+
+The specification aligns textual cells on their baselines and graphical cells at the
+bottom. Genera signals an error for `:baseline`. The baseline is now that of the first
+string in the cell, and a cell without one goes to the bottom. This also corrects a
+nested table with text below a box: its text did not line up with the text beside it.
+
+The case is pinned. `formatting.table.nested-tables-align-on-their-text` is new, with two
+pins. With seed 93 both properties fail on the old code and pass on the new.
 
 ## Gaps that stay
 
