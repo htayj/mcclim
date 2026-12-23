@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/gui-replay-all [--output DIR] [--timeout SECONDS]
+
+Runs scripts/gui-replay for every case in Tests/gui/replays and exits
+nonzero if any run fails. A case with a file named runs is run once for
+each nonblank line, with the words of the line as arguments. Other cases
+are run once without arguments.
+
+  --output DIR       write each run to DIR/CASE-N
+  --timeout SECONDS  limit for each run, passed to scripts/gui-replay
+USAGE
+}
+
+output= options=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --output) output=${2:?--output needs a directory}; shift 2 ;;
+    --timeout) options+=(--timeout "${2:?--timeout needs a number}"); shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+
+scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+results=() failures=0
+
+run_case() {
+  local case=$1 number=$2 status=0
+  shift 2
+  local run=("${options[@]}")
+  [ -z "$output" ] || run+=(--output "$output/$case-$number")
+  echo "=== $case $*"
+  "$scripts/gui-replay" "${run[@]}" "$case" "$@" < /dev/null || status=$?
+  results+=("$status $case $*")
+  [ "$status" -eq 0 ] || failures=$((failures + 1))
+}
+
+for directory in "$scripts"/../Tests/gui/replays/*/; do
+  [ -d "$directory" ] || continue
+  case=$(basename "$directory")
+  if [ -f "$directory/runs" ]; then
+    number=0
+    while read -r -a arguments || [ "${#arguments[@]}" -gt 0 ]; do
+      [ "${#arguments[@]}" -gt 0 ] || continue
+      number=$((number + 1))
+      run_case "$case" "$number" "${arguments[@]}"
+    done < "$directory/runs"
+    [ "$number" -gt 0 ] || { echo "$directory/runs lists no runs" >&2; exit 2; }
+  else
+    run_case "$case" 1
+  fi
+done
+
+[ "${#results[@]}" -gt 0 ] || { echo "No cases in Tests/gui/replays" >&2; exit 2; }
+echo "=== Exit status of each run"
+printf '%s\n' "${results[@]}"
+if [ "$failures" -gt 0 ]; then
+  echo "FAIL: $failures of ${#results[@]} runs failed"
+  exit 1
+fi
+echo "PASS: ${#results[@]} runs"
