@@ -50,7 +50,7 @@
   (gen-presentations-string))
 (define-presentations-round-trip presentations.round-trip.string-with-quotes
   (gen-presentations-string :characters '(#\a #\Space #\" #\\))
-  :known-failure "PRESENT escapes quotes and backslashes, ACCEPT keeps the escapes")
+  :known-failure "PRESENT escapes quotes and backslashes, ACCEPT keeps the escapes, as on Genera")
 (define-presentations-round-trip presentations.round-trip.pathname
   (gen-presentations-exact-pathname))
 (define-presentations-round-trip presentations.round-trip.member
@@ -90,14 +90,14 @@
 (defproperty presentations.round-trip.empty-sequence
     ((typed (gen-presentations-range)))
     (:suite :mcclim.properties.presentations
-     :known-failure "the empty text of an empty sequence is rejected")
+     :known-failure "the empty text of an empty sequence is rejected, as on Genera")
   (check-presentations-round-trip
    `(:ptyped (:ptype-sequence ,(presentations-typed-type typed)) (:pvalue-list))))
 
 (defproperty presentations.round-trip.empty-subset
     ((typed (gen-presentations-choice :names '(:subset :subset-sequence))))
     (:suite :mcclim.properties.presentations
-     :known-failure "the empty text of an empty subset is rejected")
+     :known-failure "the empty text of an empty subset is rejected, as on Genera")
   (check-presentations-round-trip
    `(:ptyped ,(presentations-typed-type typed) (:pvalue-list))))
 
