@@ -1220,6 +1220,8 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
 
 ;;; Layout
 
+(defparameter *default-scroller-size* 300)
+
 (defmethod compose-space ((pane scroller-pane) &key width height)
   (declare (ignore width height))
   (with-slots (viewport vscrollbar hscrollbar
@@ -1228,47 +1230,39 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
     (unless viewport
       (return-from compose-space
         (make-space-requirement)))
-    (let ((req (make-space-requirement
-                :width user-width
-                :min-width (* 2 x-spacing)
-                :max-width +fill+
-                :height user-height
-                :min-height (* 2 y-spacing)
-                :max-height +fill+))
-          (viewport-child (sheet-child viewport)))
-      (when vscrollbar
-        (setq req (space-requirement+*
-                   (space-requirement-combine #'max
-                                              req
-                                              (compose-space vscrollbar))
-                   :height     *scrollbar-thickness*
-                   :min-height *scrollbar-thickness*
-                   :max-height *scrollbar-thickness*)))
-      (when hscrollbar
-        (setq req (space-requirement+*
-                   (space-requirement-combine
-                    #'max req (compose-space hscrollbar))
-                   :width     *scrollbar-thickness*
-                   :min-width *scrollbar-thickness*
-                   :max-width *scrollbar-thickness*)))
-      (let* ((viewport-sr (compose-space viewport
-                                         :width user-width
-                                         :height user-height))
-             (max-width (+ (space-requirement-max-width viewport-sr)
-                           (bounding-rectangle-width viewport-child)))
-             (max-height (+ (space-requirement-max-height viewport-sr)
-                            (bounding-rectangle-height viewport-child))))
-        (setq req (space-requirement-combine #'min req
-                      (make-space-requirement :width max-width
-                                              :min-width max-width
-                                              :max-width max-width
-                                              :height max-height
-                                              :min-height max-height
-                                              :max-height max-height))
-              req (fuse-space-requirement req :max-measure-ws max-width
-                                              :max-measure-hs max-height)))
-
-      req)))
+    (let ((vbar (if vscrollbar (compose-space vscrollbar) +null-space-req+))
+          (hbar (if hscrollbar (compose-space hscrollbar) +null-space-req+)))
+      (flet ((preferred-size (user-size)
+               (if (member user-size '(nil :compute))
+                   *default-scroller-size*
+                   (spacing-value-to-device-units pane user-size)))
+             ;; The child limits the scroller, but a size that the user asked
+             ;; for takes precedence.
+             (compose (preferred user-size bar-thickness bar-length spacing child-max)
+               (let* ((margin (+ bar-thickness (* 2 spacing)))
+                      (min (+ margin bar-length))
+                      (max (max min (min +fill+ (+ margin child-max))))
+                      (max (if user-size (max max preferred) max)))
+                 (values (clamp preferred min max) min max))))
+        (let* ((preferred-width (preferred-size user-width))
+               (preferred-height (preferred-size user-height))
+               (content (compose-space viewport :width preferred-width
+                                                :height preferred-height)))
+          (multiple-value-bind (width min-width max-width)
+              (compose preferred-width user-width
+                       (space-requirement-width vbar)
+                       (space-requirement-min-width hbar)
+                       x-spacing
+                       (space-requirement-max-width content))
+            (multiple-value-bind (height min-height max-height)
+                (compose preferred-height user-height
+                         (space-requirement-height hbar)
+                         (space-requirement-min-height vbar)
+                         y-spacing
+                         (space-requirement-max-height content))
+              (make-space-requirement
+               :width width :min-width min-width :max-width max-width
+               :height height :min-height min-height :max-height max-height))))))))
 
 (defmethod allocate-space ((pane scroller-pane) width height)
   (with-slots (viewport vscrollbar hscrollbar x-spacing y-spacing vertical-scroll-bar-position) pane

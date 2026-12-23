@@ -292,8 +292,7 @@
    :pane (lambda () (gen-layout-tree :depth 1 :kinds '(:leaf :scroller)))))
 
 (defproperty layout.scroller.compose-repeatable ((tree (gen-layout-nested-scroller)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "the maximum of a scroller includes the current size of its child")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-check-repeatable tree))
 
 ;;; Panes with text, on the raster port, which has font metrics

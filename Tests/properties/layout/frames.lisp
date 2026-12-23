@@ -56,8 +56,7 @@
 (defproperty layout.scroller.resize-restores
     ((tree (gen-layout-nested-scroller)) (width (gen-integer-in 0 300))
      (height (gen-integer-in 0 300)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "the maximum of a scroller includes the current size of its child")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-check-restored tree width height))
 
 ;;; Changes to a live frame must lead to the geometry of a frame built anew.
