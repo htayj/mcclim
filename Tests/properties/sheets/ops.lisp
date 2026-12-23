@@ -102,29 +102,15 @@ there are none. Return true if it returned."
      (:single (when (sheets-node-children parent)
                 '(climi::sheet-supports-only-one-child))))))
 
-(defun sheets-refresh-geometry (node)
-  "Do what a layout does after it adopts a sheet. SHEETS.MIRRORS.GRAFTED-GEOMETRY
-and SHEETS.GEOMETRY.REPARENTED-NATIVE-POSITION test what happens without this."
-  (climi::invalidate-cached-transformations (sheets-node-sheet node))
-  (climi::invalidate-cached-regions (sheets-node-sheet node))
-  (dolist (node (sheets-subtree node))
-    (when (sheets-mirrored-p node)
-      (climi::update-mirror-geometry (sheets-node-sheet node)))))
-
 (defun sheets-adopt (world parent child)
-  "Unmirrored children of a graft are left out, since no port supports them. So
-is adoption by the present parent: see SHEETS.GENEALOGY.ADOPT-TWICE."
+  "Unmirrored children of a graft are left out, since no port supports them."
   (declare (ignore world))
-  (unless (or (and (eq (sheets-node-kind parent) :graft) (not (sheets-mirrored-p child)))
-              (and (eq parent (sheets-node-parent child))
-                   (not (eq (sheets-node-kind parent) :single))))
+  (unless (and (eq (sheets-node-kind parent) :graft) (not (sheets-mirrored-p child)))
     (when (sheets-attempt (sheets-adopt-violations parent child)
                           (lambda ()
                             (sheet-adopt-child (sheets-node-sheet parent)
                                                (sheets-node-sheet child))))
-      (sheets-model-adopt parent child)
-      (when (sheets-live-p child)
-        (sheets-refresh-geometry child)))))
+      (sheets-model-adopt parent child))))
 
 (defmethod sheets-perform ((kind (eql :make)) world &rest arguments)
   "The first sheet of a world is a top-level sheet."
@@ -146,23 +132,21 @@ is adoption by the present parent: see SHEETS.GENEALOGY.ADOPT-TWICE."
       (sheets-adopt world parent child))))
 
 (defun sheets-disown (parent child &optional (errorp t))
-  (when (sheets-attempt (unless (eq parent (sheets-node-parent child))
-                          (if (eq (sheets-node-kind parent) :leaf)
-                              '(error)
-                              '(climi::sheet-is-not-child)))
-                        (lambda ()
-                          (sheet-disown-child (sheets-node-sheet parent)
-                                              (sheets-node-sheet child)
-                                              :errorp errorp)))
-    (sheets-model-disown parent child)))
+  (let ((parentp (eq parent (sheets-node-parent child))))
+    (when (and (sheets-attempt (unless (or parentp (not errorp))
+                                 '(climi::sheet-is-not-child))
+                               (lambda ()
+                                 (sheet-disown-child (sheets-node-sheet parent)
+                                                     (sheets-node-sheet child)
+                                                     :errorp errorp)))
+               parentp)
+      (sheets-model-disown parent child))))
 
 (defmethod sheets-perform ((kind (eql :disown)) world &rest arguments)
-  "Disowning a stranger with ERRORP false is left to
-SHEETS.GENEALOGY.DISOWN-STRANGER."
   (destructuring-bind (parent child errorp) arguments
     (let ((parent (sheets-any-node world parent))
           (child (sheets-child-node world child)))
-      (when (and child (or errorp (eq parent (sheets-node-parent child))))
+      (when child
         (sheets-disown parent child errorp)))))
 
 (defmethod sheets-perform ((kind (eql :disown-from-parent)) world &rest arguments)
@@ -171,9 +155,7 @@ SHEETS.GENEALOGY.DISOWN-STRANGER."
       (sheets-disown (sheets-node-parent child) child))))
 
 (defun sheets-set-enabled (node enabled)
-  "Mirrored sheets are left alone until they are grafted: see
-SHEETS.MIRRORS.ENABLE-UNGRAFTED."
-  (when (and node (or (sheets-live-p node) (not (sheets-mirrored-p node))))
+  (when node
     (sheets-attempt '() (lambda ()
                           (setf (sheet-enabled-p (sheets-node-sheet node)) enabled)))
     (sheets-model-enable node enabled)))
@@ -209,7 +191,6 @@ SHEETS.MIRRORS.ENABLE-UNGRAFTED."
           (cons element (sheets-permute (remove element list :count 1) quotient))))))
 
 (defmethod sheets-perform ((kind (eql :reorder)) world &rest arguments)
-  "Only for parents of several children: see SHEETS.GENEALOGY.REORDER-ONLY-CHILD."
   (destructuring-bind (parent index how) arguments
     (let* ((parent (sheets-any-node world parent))
            (children (sheets-node-children parent))
@@ -222,12 +203,11 @@ SHEETS.MIRRORS.ENABLE-UNGRAFTED."
                 ((and (eq how :foreign) stranger)
                  (values (append permuted (list stranger)) '(climi::sheet-is-not-child)))
                 (t (values permuted '())))
-        (unless (member (sheets-node-kind parent) '(:leaf :single))
-          (when (sheets-attempt violated
-                                (lambda ()
-                                  (reorder-sheets (sheets-node-sheet parent)
-                                                  (mapcar #'sheets-node-sheet ordering))))
-            (setf (sheets-node-children parent) ordering)))))))
+        (when (sheets-attempt violated
+                              (lambda ()
+                                (reorder-sheets (sheets-node-sheet parent)
+                                                (mapcar #'sheets-node-sheet ordering))))
+          (setf (sheets-node-children parent) ordering))))))
 
 (defmethod sheets-perform ((kind (eql :move)) world &rest arguments)
   (destructuring-bind (index x y) arguments
@@ -237,10 +217,9 @@ SHEETS.MIRRORS.ENABLE-UNGRAFTED."
         (sheets-model-move node x y)))))
 
 (defmethod sheets-perform ((kind (eql :resize)) world &rest arguments)
-  "Only for grafted sheets: see SHEETS.GEOMETRY.RESIZE-UNGRAFTED."
   (destructuring-bind (index width height) arguments
     (let ((node (sheets-child-node world index)))
-      (when (and node (sheets-live-p node))
+      (when node
         (sheets-attempt '() (lambda ()
                               (resize-sheet (sheets-node-sheet node) width height)))
         (sheets-model-resize node width height)))))
