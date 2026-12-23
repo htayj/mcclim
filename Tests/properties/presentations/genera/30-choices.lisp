@@ -1,0 +1,13 @@
+(probe
+ (probe-round-trip '(1) '(subset-alist (("one" . 1) ("two" . 2))))
+ (probe-round-trip '(1 2) '(subset-alist (("one" . 1) ("two" . 2))))
+ (probe-round-trip "a,b" '(member-sequence ("a,b" "z") :test equal))
+ (probe-round-trip '("a,b" "z") '(sequence (member-sequence ("a,b" "z") :test equal)))
+ (probe-round-trip '("a,b" "z") '(subset-sequence ("a,b" "z") :test equal))
+ (present-to-string '("a" "z") '(subset-sequence ("a" "z") :test equal))
+ (probe-round-trip '() '(subset "a" "z"))
+ (probe-round-trip '() '(subset "a"))
+ (accept-from-string '(member "a") "")
+ (probe-round-trip '() '(sequence integer))
+ (probe-round-trip '() '(sequence string))
+ (probe-round-trip '(1 2) '(sequence integer)))

@@ -341,15 +341,30 @@
 
 (define-presentation-method present (object (type real) stream (view textual-view)
                                      &key acceptably for-context-type)
-  (declare (ignore acceptably for-context-type))
+  (declare (ignore for-context-type))
   (let ((*print-base* base)
         (*print-radix* radix))
-    (princ object stream)))
+    (write-token (princ-to-string object) stream :acceptably acceptably)))
 
 (define-presentation-method accept
-    ((type real) stream (view textual-view) &rest args &key &allow-other-keys)
-  (let ((*read-base* base))
-    (apply #'accept-using-read stream type args)))
+    ((type number) stream (view textual-view) &key &allow-other-keys)
+  (let ((token (read-token stream))
+        (*read-base* (getf (decode-options type) :base 10))
+        (*read-eval* nil))
+    (when (emptyp token)
+      (empty-input-for-type type))
+    (multiple-value-bind (object end)
+        (handler-case (read-from-string token)
+          (error (condition)
+            (simple-parse-error "~a" (princ-to-string condition))))
+      (cond ((find-if-not (lambda (character)
+                            (member character '(#\Space #\Tab #\Newline #\Return)))
+                          token :start end)
+             (simple-parse-error "Extra text ~S after ~S." (subseq token end) object))
+            ((presentation-typep object type)
+             (values object type))
+            (t
+             (input-not-of-required-type object type))))))
 
 ;;; Standard presentation type `character'
 
@@ -366,11 +381,16 @@
   (princ object stream))
 
 (define-presentation-method accept
-    ((type character) stream (view textual-view) &rest args &key &allow-other-keys)
-  (apply #'accept '(string 1) :stream stream
-                              :view view
-                              :prompt nil
-         args))
+    ((type character) stream (view textual-view) &key &allow-other-keys)
+  (let ((gesture (read-gesture :stream stream)))
+    (cond ((and (characterp gesture)
+                (not (activation-gesture-p gesture))
+                (not (delimiter-gesture-p gesture)))
+           (values gesture type))
+          (t
+           (when gesture
+             (unread-gesture gesture :stream stream))
+           (empty-input-for-type type)))))
 
 ;;; Standard presentation type `string'
 
@@ -602,14 +622,18 @@
                                    super-sequence super-test super-value-key)
                 t)))))
 
+(defun choice-name (object sequence test value-key name-key type)
+  (if-let ((position (position object sequence :test test :key value-key)))
+    (funcall name-key (elt sequence position))
+    ;; Should define a condition type here.
+    (error "~S is not of presentation type ~S" object type)))
+
 (define-presentation-method present (object (type completion) stream
                                      (view textual-view)
                                      &key acceptably for-context-type)
-  (declare (ignore acceptably for-context-type))
-  (if-let ((obj-pos (position object sequence :test test :key value-key)))
-    (princ (funcall name-key (elt sequence obj-pos)) stream)
-    ;; Should define a condition type here.
-    (error "~S is not of presentation type ~S" object type)))
+  (declare (ignore for-context-type))
+  (funcall printer (choice-name object sequence test value-key name-key type)
+           stream :acceptably acceptably))
 
 (define-presentation-method accept ((type completion)
                                     stream
@@ -717,10 +741,10 @@
   (let ((length (length object))
         (index  0))
     (do-sequence (element object)
-      (let ((name (funcall name-key element)))
+      (let ((name (choice-name element sequence test value-key name-key type)))
         (with-output-as-presentation
             (stream element (presentation-type-of element) :view view)
-          (write-string name stream)))
+          (funcall printer name stream :acceptably acceptably)))
       (when (< (incf index) length)
         (if acceptably
             (princ separator stream)
@@ -729,7 +753,9 @@
 (define-presentation-method accept ((type subset-completion) stream (view textual-view)
                                     &key default default-type)
   (declare (ignore default default-type))
-  (let ((element-type `(completion ,sequence :test ,test :value-key ,value-key)))
+  (let ((element-type `((completion ,sequence :test ,test :value-key ,value-key)
+                        :name-key ,name-key
+                        :partial-completers ,partial-completers)))
     (loop
       with separators = (list separator)
       for element = (accept element-type ; i.e., the type parameter
@@ -969,19 +995,16 @@
 (define-presentation-type and (&rest types)
   :parameters-are-types t)
 
+(defun and-element-typep (object type)
+  (with-presentation-type-decoded (name parameters) type
+    (case name
+      (satisfies (funcall (first parameters) object))
+      (not (not (and-element-typep object (first parameters))))
+      (otherwise
+       (presentation-typep object (expand-presentation-type-abbreviation type))))))
+
 (define-presentation-method presentation-typep (object (type and))
-  (loop for type in types
-        for real-type = (expand-presentation-type-abbreviation type)
-        do (with-presentation-type-decoded (name parameters) real-type
-             (cond ((eq name 'satisfies)
-                    (unless (funcall (first parameters) object)
-                      (return-from presentation-typep nil)))
-                   ((eq name 'not)
-                    (unless (not (presentation-typep object (first parameters)))
-                      (return-from presentation-typep nil)))
-                   (t (unless (presentation-typep object real-type)
-                        (return-from presentation-typep nil))))))
-  t)
+  (every (lambda (type) (and-element-typep object type)) types))
 
 (define-presentation-method present (object (type and)
                                      stream
@@ -1010,10 +1033,6 @@
 (define-presentation-type-abbreviation type-or-string (type)
   `(or ,type string))
 
-(define-presentation-method presentation-typep (object (type expression))
-  (declare (ignore object))
-  t)
-
 (define-presentation-method present (object (type expression)
                                      stream
                                      (view textual-view)
@@ -1021,3 +1040,13 @@
   (declare (ignore for-context-type))
   (let ((*print-readably* acceptably))
     (prin1 object stream)))
+
+;;; An input editor waits for more text at the end of its buffer, and ACCEPT-1
+;;; handles its END-OF-FILE. Text on any other stream is incomplete for good.
+(define-presentation-method accept :around
+    ((type expression) stream (view textual-view) &key &allow-other-keys)
+  (if (input-editing-stream-p stream)
+      (call-next-method)
+      (handler-case (call-next-method)
+        (end-of-file ()
+          (simple-parse-error "The input is not a complete Lisp expression.")))))

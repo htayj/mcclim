@@ -30,7 +30,7 @@
     :accessor commands
     :type hash-table)
    (command-line-names
-    :initform (make-hash-table :test #'equal)
+    :initform (make-hash-table :test #'equalp)
     :accessor command-line-names
     :type hash-table)
    (presentation-translators
@@ -48,6 +48,10 @@
    (menu
     :initarg :menu
     :initform '()
+    :type list)
+   (removed-inherited-items
+    :initform '()
+    :accessor removed-inherited-items
     :type list)))
 
 (defmethod print-object ((table standard-command-table) stream)
@@ -137,11 +141,14 @@
 
 (defmacro define-command-table (name &key (inherit-from '(global-command-table))
                                           (menu nil menu-supplied-p)
-                                          inherit-menu)
+                                          (inherit-menu nil inherit-menu-supplied-p))
   `(if-let ((old-table (gethash ',name *command-tables* nil)))
      (with-slots (inherit-from inherit-menu menu) old-table
-       (setq inherit-from ',inherit-from
-             inherit-menu ',inherit-menu)
+       (setq inherit-from ',inherit-from)
+       ,@(when inherit-menu-supplied-p
+           `((setq inherit-menu ',inherit-menu)))
+       ,@(when inherit-menu
+           `((setf (removed-inherited-items old-table) '())))
        ,(when menu-supplied-p
           `(setq menu (menu-items-from-list ',menu)))
        old-table)
@@ -258,10 +265,13 @@ designator) inherits menu items."
                           :key #'command-menu-item-name))))
       (t
        (check-type after string)
-       (push item
-             (cdr (member after menu
-                          :key #'command-menu-item-name
-                          :test #'equal)))))))
+       (let ((position (member after menu
+                               :key #'command-menu-item-name
+                               :test #'equalp)))
+         (unless position
+           (error 'command-not-present :command-table-name
+                  (command-table-designator-as-name command-table)))
+         (push item (cdr position)))))))
 
 
 ;;; Command table item accessors.
@@ -274,6 +284,13 @@ designator) inherits menu items."
       (if inherited
           (apply-with-command-table-inheritance #'map-func command-table)
           (map-func command-table)))))
+
+(defun release-command-line-name (table name)
+  "Leave the command of TABLE that is called NAME without a command-line name."
+  (when-let* ((command-name (gethash name (command-line-names table)))
+              (item (gethash command-name (commands table))))
+    (setf (slot-value item 'command-line-name) nil))
+  (remhash name (command-line-names table)))
 
 (defun add-command-to-command-table
     (command-name command-table &key name menu keystroke (errorp t))
@@ -313,6 +330,7 @@ designator) inherits menu items."
         (remove-keystroke-from-command-table command-table keystroke :errorp nil))
       (setf (gethash command-name (commands command-table)) item)
       (when name
+        (release-command-line-name command-table name)
         (setf (gethash name (command-line-names command-table)) command-name))
       (when (or menu keystroke)
         (%add-menu-item command-table item after)))))
@@ -346,8 +364,22 @@ designator) inherits menu items."
             (funcall function item table))
         (slot-value table 'menu))
   (when inherited
-    (dolist (sub-table (command-table-inherit-from table))
-      (map-over-command-table-menu function sub-table))))
+    (let ((removed-items (removed-inherited-items table)))
+      (dolist (sub-table (command-table-inherit-from table))
+        (map-over-command-table-menu
+         (lambda (item owner)
+           (unless (member item removed-items :test #'eq)
+             (funcall function item owner)))
+         sub-table)))))
+
+(defun remove-inherited-menu-items (table string)
+  "Hide the inherited items named STRING in TABLE. Their own tables keep them."
+  (map-over-command-table-menu
+   (lambda (item owner)
+     (when (and (not (eq owner table))
+                (equalp string (command-menu-item-name item)))
+       (pushnew item (removed-inherited-items table))))
+   table))
 
 ;;; This internal function is like find-menu-item, but it allows looking for
 ;;; entries by a command name, a menu name or a keystroke. Moreover it allows
@@ -361,7 +393,7 @@ designator) inherits menu items."
            (values menu-item table))))
    command-table :inherited inherited)
   (if errorp
-      (error 'command-not-accessible
+      (error 'command-not-present
              :command-table-name (command-table-designator-as-name command-table))
       (values nil nil)))
 
@@ -415,7 +447,7 @@ menu item to see if it is `:menu'."
     (when old-item-1
       (remove-menu-item-from-command-table command-table string))
     (when (and old-item-2 (not (eql old-item-1 old-item-2)))
-      (remove-keystroke-from-command-table command-table keystroke))
+      (remove-keystroke-from-command-table command-table keystroke :errorp nil))
     (let ((item (apply #'make-menu-item string type value args)))
       (%add-menu-item command-table item after))))
 
@@ -424,13 +456,16 @@ menu item to see if it is `:menu'."
   "Removes item from the `command-table'."
   (setf table (find-command-table table))
   (with-slots (menu) table
-    (if-let ((item (find-menu-item string table :errorp nil)))
-      (setf menu (delete string menu
-                         :key #'command-menu-item-name
-                         :test #'equal))
-      (when errorp
-        (error 'command-not-present :command-table-name
-               (command-table-designator-as-name table))))))
+    (multiple-value-bind (item owner) (find-menu-item string table :errorp nil)
+      (cond ((eq owner table)
+             (setf menu (delete string menu
+                                :key #'command-menu-item-name
+                                :test #'equalp)))
+            (item
+             (remove-inherited-menu-items table string))
+            (errorp
+             (error 'command-not-present :command-table-name
+                    (command-table-designator-as-name table)))))))
 
 (defun map-over-command-table-keystrokes (function table &key (inherited t))
   (flet ((fun (item table)

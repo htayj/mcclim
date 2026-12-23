@@ -252,6 +252,7 @@
   (let* ((cutoff-depth (slot-value graph-output-record 'cutoff-depth))
          (merge-duplicates (slot-value graph-output-record 'merge-duplicates))
          (node-list '())
+         (next-generation '())
          (hashed (and merge-duplicates
                       (member duplicate-test '(#'eq #'eql #'equal #'equalp))))
          (hash-table (and hashed (make-hash-table :test duplicate-test))))
@@ -286,21 +287,25 @@
              (when parent
                (push parent (graph-node-parents child)))
              (values child oldp)))
-         (traverse-objects (parent objects depth)
-           (unless (and cutoff-depth (>= depth cutoff-depth))
-             (collect (children)
-               (do-sequence (object objects)
-                 (multiple-value-bind (node oldp) (merge-node parent object)
-                   (unless oldp
-                     (setf (graph-node-children node)
-                           (traverse-objects
-                            node
-                            (funcall inferior-producer object)
-                            (+ depth 1))))
-                   (children node)))
-               (children)))))
+         (make-children (parent objects)
+           (collect (children)
+             (do-sequence (object objects)
+               (multiple-value-bind (node oldp) (merge-node parent object)
+                 (unless oldp
+                   (push (cons node object) next-generation))
+                 (children node)))
+             (children))))
+      ;; Go breadth first, so that a node is first met at its smallest depth and
+      ;; the cutoff does not hide inferiors that a shorter path leads to.
       (setf (graph-root-nodes graph-output-record)
-            (traverse-objects nil root-objects 0))
+            (unless (and cutoff-depth (<= cutoff-depth 0))
+              (make-children nil root-objects)))
+      (loop for depth from 1
+            while (and next-generation
+                       (or (null cutoff-depth) (< depth cutoff-depth)))
+            do (loop for (node . object) in (nreverse (shiftf next-generation '()))
+                     do (setf (graph-node-children node)
+                              (make-children node (funcall inferior-producer object)))))
       (values))))
 
 (defun traverse-graph-nodes (graph continuation)
@@ -505,8 +510,9 @@ Assumes that GENERATE-GRAPH-NODES has generated only nodes up to the cutoff-dept
                     (u 0)
                     (v 0))
                 (do-sequence (elt (graph-root-nodes graph-output-record))
-                  (setf v (compute-position elt majors u v))
-                  (incf v within-generation-separation))))))))))
+                  (unless (gethash elt parent-hash)
+                    (setf v (compute-position elt majors u v))
+                    (incf v within-generation-separation)))))))))))
 
 ;;;; Edges
 

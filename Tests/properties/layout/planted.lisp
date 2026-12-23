@@ -1,1 +1,48 @@
 (cl:in-package #:clim-properties)
+
+(define-planted-defect layout.horizontal-box-sums-heights
+    (:suite :mcclim.properties.layout
+     :method (climi::box-layout-mixin/horizontally-compose-space (climi::box-layout-mixin)))
+  (lambda (pane)
+    (destructuring-bind (width min-width max-width &rest heights)
+        (layout-components (call-original pane))
+      (declare (ignore heights))
+      (destructuring-bind (height min-height max-height)
+          (loop for component from 3 below 6
+                collect (loop for child in (sheet-children pane)
+                              sum (nth component (layout-components (compose-space child)))))
+        (make-space-requirement
+         :width width :min-width min-width :max-width max-width
+         :height height :min-height min-height :max-height max-height)))))
+
+(define-planted-defect layout.vertical-spacing-once-less
+    (:suite :mcclim.properties.layout
+     :method (climi::box-layout-mixin/vertically-compose-space (climi::box-layout-mixin)))
+  (lambda (pane)
+    (let ((missing (if (rest (sheet-children pane)) (- (climi::pane-y-spacing pane)) 0)))
+      (space-requirement+* (call-original pane)
+                           :height missing :min-height missing :max-height missing))))
+
+(define-planted-defect layout.allocation-ignores-maximum
+    (:suite :mcclim.properties.layout :function climi::layout-child)
+  (lambda (child align-x align-y x y width height)
+    (destructuring-bind (max-width max-height)
+        (let ((requirement (compose-space child)))
+          (list (space-requirement-max-width requirement)
+                (space-requirement-max-height requirement)))
+      (call-original child
+                     (if (> width max-width) :expand align-x)
+                     (if (> height max-height) :expand align-y)
+                     x y width height))))
+
+(define-planted-defect layout.enable-stays-disabled
+    (:suite :mcclim.properties.layout :method (enable-frame (application-frame)))
+  (lambda (frame)
+    (call-original frame)
+    (setf (slot-value frame 'climi::state) :disabled)))
+
+(define-planted-defect layout.change-keeps-cached-requirement
+    (:suite :mcclim.properties.layout
+     :method (change-space-requirements :before (climi::layout-protocol-mixin)))
+  (lambda (pane &rest options)
+    (declare (ignore pane options))))

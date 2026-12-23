@@ -4,6 +4,11 @@
     input.editor.counted-kill-then-yank-restores
   "a " 0 :delete-word)
 
+(define-regression input.editor.commands-match-model.counted-kill-line
+    input.editor.commands-match-model
+  ((:type #\a) (:command :newline) (:type #\b) (:command :bob) (:counted :kill-line)
+   (:command :yank)))
+
 (define-regression input.editor.kill-goes-to-the-front-of-the-ring.after-one-step
     input.editor.kill-goes-to-the-front-of-the-ring
   2 1)
@@ -11,6 +16,11 @@
 (define-regression input.editor.transpose-permutes-the-text.one-character
     input.editor.transpose-permutes-the-text
   "a" 1)
+
+(define-regression input.editor.transpose-swaps-neighbours.end-of-line
+    input.editor.transpose-swaps-neighbours
+  "ab
+a" 2)
 
 (define-regression input.gestures.every-button-event-can-be-matched.hold
     input.gestures.every-button-event-can-be-matched

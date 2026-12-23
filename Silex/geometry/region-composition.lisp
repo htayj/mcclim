@@ -70,9 +70,9 @@
                  (polyline-closed b))
              (make-instance 'standard-region-union :regions (list a b)))
             ((region-equal (car (last a-points)) (car b-points))
-             (make-polyline (append b-points (rest a-points))))
-            ((region-equal (car (last b-points)) (car a-points))
              (make-polyline (append a-points (rest b-points))))
+            ((region-equal (car (last b-points)) (car a-points))
+             (make-polyline (append b-points (rest a-points))))
             (t
              (make-instance 'standard-region-union :regions (list a b)))))))
 
@@ -160,10 +160,9 @@
         (multiple-value-bind (u2 v2) (line-end-point* b)
           (multiple-value-bind (r sx1 sy1 sx2 sy2)
               (line-intersection* x1 y1 x2 y2 u1 v1 u2 v2)
-            (case r
-              (:hit (make-point sx1 sy1))
-              (:coincident (make-line* sx1 sy1 sx2 sy2))
-              ((nil) +nowhere+))))))))
+            (if (eq r :coincident)
+                (make-line* sx1 sy1 sx2 sy2)
+                +nowhere+)))))))
 
 ;;; Paths/areas
 
@@ -190,49 +189,9 @@
                                                          p1x p1y p2x p2y)))))
             (start-angle (ellipse-start-angle ellipse-var))
             (end-angle (ellipse-end-angle ellipse-var)))
-        (when (or (null start-angle) (region-equal region +nowhere+))
-          (return-from region-intersection region))
-        (multiple-value-bind (sx sy)
-            (%ellipse-angle->position ellipse-var start-angle)
-          (multiple-value-bind (ex ey)
-              (%ellipse-angle->position ellipse-var end-angle)
-            (let* ((start-ray (make-line* cx cy sx sy))
-                   (end-ray (make-line* cx cy ex ey))
-                   (si (region-intersection region start-ray))
-                   (ei (region-intersection region end-ray))
-                   (sip (not (region-equal +nowhere+ si)))
-                   (eip (not (region-equal +nowhere+ ei)))
-                   (p1 (line-start-point region))
-                   (p2 (line-end-point region))
-                   (p1p (multiple-value-call
-                            #'region-contains-position-p ellipse-var
-                          (point-position p1)))
-                   (p2p (multiple-value-call
-                            #'region-contains-position-p ellipse-var
-                          (point-position p2))))
-              (cond
-                ;; line goes through the center. Only in this case line may be
-                ;; coincident with angle rays, so we don't have to bother with
-                ;; checking later.
-                ((region-contains-position-p region cx cy)
-                 (make-line (if p1p p1 (make-point cx cy))
-                            (if p2p p2 (make-point cx cy))))
-                ;; line doesn't intersect any of angle rays
-                ((and (not sip) (not eip))
-                 ;; p1p implies p2p here, but rounding may say otherwise
-                 (if (or p1p p2p) region +nowhere+))
-                ;; line intersects with both angle rays
-                ((and sip eip)
-                 ;; region difference may not work here due to float rounding
-                 (let ((guess-line (make-line p1 si)))
-                   (let ((intersection-line
-                           (if (not (region-intersects-region-p guess-line end-ray))
-                               (region-union guess-line (make-line p2 ei))
-                               (region-union (make-line p1 ei) (make-line p2 si)))))
-                     intersection-line)))
-                ;; line intersect only one angle ray
-                (t (make-line (if p1p p1 p2)
-                              (if sip si ei)))))))))))
+        (if (or (null start-angle) (region-equal region +nowhere+))
+            region
+            (intersection-line/sector region cx cy start-angle end-angle))))))
 
 (define-commutative-method region-intersection
     ((polygon-var polygon) (line-var line))
@@ -252,6 +211,16 @@
 (define-commutative-method region-intersection
     ((a standard-polygon) (b standard-rectangle))
   (polygon-op a b #'logand))
+
+(defmethod region-intersection ((a standard-ellipse) (b standard-ellipse))
+  (if (ellipses-disjoint-p a b)
+      +nowhere+
+      (call-next-method)))
+
+(define-commutative-method region-intersection ((a standard-ellipse) (b polygon))
+  (if (eq :outside (ellipse-polygon-side a b))
+      +nowhere+
+      (call-next-method)))
 
 (defmethod region-difference ((x bounding-rectangle) (y bounding-rectangle))
   (if (and (subtypep (type-of x) (type-of y))
@@ -314,8 +283,8 @@
                       (coordinate= 0 (line-equation x1 y1 x2 y2 u2 v2)))
                  (let ((k1 (position->line-fktn x1 y1 x2 y2 u1 v1))
                        (k2 (position->line-fktn x1 y1 x2 y2 u2 v2)))
-                   (psetq k1 (max 0 (min k1 k2))
-                          k2 (min 1 (max k1 k2)))
+                   (psetq k1 (clamp (min k1 k2) 0 1)
+                          k2 (clamp (max k1 k2) 0 1))
                    (let ((r (nconc (if (> k1 0)
                                        (list (make-line* x1
                                                          y1
@@ -355,3 +324,18 @@
 
 (defmethod region-difference ((a standard-rectangle) (b standard-polygon))
   (polygon-op a b #'logandc2))
+
+(defmethod region-difference ((x standard-ellipse) (y standard-ellipse))
+  (cond ((region-contains-region-p y x) +nowhere+)
+        ((ellipses-disjoint-p x y) x)
+        (t (call-next-method))))
+
+(defmethod region-difference ((x standard-ellipse) (y polygon))
+  (cond ((region-contains-region-p y x) +nowhere+)
+        ((eq :outside (ellipse-polygon-side x y)) x)
+        (t (call-next-method))))
+
+(defmethod region-difference ((x polygon) (y standard-ellipse))
+  (cond ((region-contains-region-p y x) +nowhere+)
+        ((eq :outside (ellipse-polygon-side y x)) x)
+        (t (call-next-method))))

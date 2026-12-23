@@ -201,6 +201,8 @@ otherwise return false."
                              (return-from presentation-subtypep
                                (values result result)))
              (cond
+               ((and (eq maybe-subtype-name 'and)
+                     (member and-type maybe-subtype-parameters :test #'equal)))
                ((and (consp and-type) (eq (car and-type) 'satisfies))
                 (setq result nil))
                ((and (consp and-type) (eq (car and-type) 'not))
@@ -218,28 +220,39 @@ otherwise return false."
                           (setq result nil)))))))))
         ((eq maybe-supertype-name 'or)
          (assert (not (eq maybe-subtype-name 'or)))
-         ;; FIXME: this would be the right method were it not for the
-         ;; fact that there can be unions 'in disguise' in the
-         ;; subtype; examples:
+         ;; The subtype can be a union in disguise if it is related to more
+         ;; than one of the types, and then the answer is not known; examples:
          ;;
          ;;   (PRESENTATION-SUBTYPEP 'NUMBER '(OR REAL COMPLEX))
          ;;   (PRESENTATION-SUBTYPEP '(INTEGER 3 6)
          ;;                          '(OR (INTEGER 2 5) (INTEGER 4 7)))
-         ;; Sorry about that.
-         (let ((surep t))
-           (dolist (or-type maybe-supertype-parameters
-                            (return-from presentation-subtypep (values nil surep)))
+         ;;
+         ;; Otherwise a definite no matters: the default translator tests the
+         ;; object when the answer is not known, and in the context
+         ;; (OR COMMAND FORM) every object is a FORM.
+         (let ((surep t)
+               (related 0))
+           (dolist (or-type maybe-supertype-parameters)
              (multiple-value-bind (yp sp)
                  (presentation-subtypep maybe-subtype or-type)
-               (cond
-                 (yp (return-from presentation-subtypep (values t t)))
-                 ((not sp) (setq surep nil)))))))
+               (when yp
+                 (return-from presentation-subtypep (values t t)))
+               (unless sp
+                 (setq surep nil)))
+             (when (or (nominal-subtypep maybe-subtype or-type)
+                       (nominal-subtypep or-type maybe-subtype))
+               (incf related)))
+           (return-from presentation-subtypep
+             (values nil (and surep
+                              (or (eq maybe-subtype-name t) (< related 2)))))))
         ((eq maybe-subtype-name 'and)
          (assert (not (eq maybe-supertype-name 'and)))
-         (multiple-value-bind (yp sp)
-             (presentation-subtypep (car maybe-subtype-parameters) maybe-supertype)
-           (declare (ignore sp))
-           (return-from presentation-subtypep (values yp yp))))
+         (let ((yesp (some (lambda (and-type)
+                             (unless (member (presentation-type-name and-type)
+                                             '(not satisfies))
+                               (values (presentation-subtypep and-type maybe-supertype))))
+                           maybe-subtype-parameters)))
+           (return-from presentation-subtypep (values yesp yesp))))
         ((and (eq maybe-subtype-name 'sequence-enumerated)
               (eq maybe-supertype-name 'sequence))
          (let ((sub-element-types maybe-subtype-parameters)
@@ -314,6 +327,38 @@ MAYBE-SUPERTYPE, regardless of parameters."
                                        (return-from stupid-subtypep t)))
                                    maybe-subtype-name)
       nil)))
+
+(defun nominal-subtypep (maybe-subtype maybe-supertype)
+  "Return true if MAYBE-SUBTYPE is a presentation subtype of MAYBE-SUPERTYPE when
+the parameters of both are ignored. The parameters of OR and AND are types, so
+those are compared one by one; predicates in AND are ignored."
+  (labels ((types (type)
+             (with-presentation-type-decoded (name parameters) type
+               (declare (ignore name))
+               (remove-if (lambda (type)
+                            (member (presentation-type-name type) '(not satisfies)))
+                          parameters)))
+           (nominalp (sub super)
+             (let ((sub-name (presentation-type-name sub))
+                   (super-name (presentation-type-name super)))
+               (cond ((or (null sub-name) (eq super-name t)) t)
+                     ((eq sub-name 'or)
+                      (every (lambda (type) (nominalp type super)) (types sub)))
+                     ((eq super-name 'and)
+                      (every (lambda (type) (nominalp sub type)) (types super)))
+                     ((eq super-name 'or)
+                      (some (lambda (type) (nominalp sub type)) (types super)))
+                     ((eq sub-name 'and)
+                      (some (lambda (type) (nominalp type super)) (types sub)))
+                     (t
+                      (when-let ((super-meta (get-ptype-metaclass super-name)))
+                        (map-over-ptype-superclasses
+                         (lambda (meta)
+                           (when (eq meta super-meta)
+                             (return-from nominalp t)))
+                         sub-name)
+                        nil))))))
+    (nominalp maybe-subtype maybe-supertype)))
 
 (define-default-presentation-method presentation-subtypep
     (type maybe-supertype)

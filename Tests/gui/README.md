@@ -9,7 +9,7 @@ A replay starts an application on a private Xvfb, sends it XTest input with
 
 On the shared machine, prefix the command with `agent-job --memory-max 4G --`.
 `--output DIR` chooses the output directory and `--timeout SECONDS` the limit
-for the whole replay (default 120).
+for the whole replay (default 900); see Time limits.
 
 ## Adding a case
 
@@ -34,6 +34,11 @@ Signal an error, for example with `assert`, to fail the replay.
 `smoke/` is a complete small example. The application sees no window manager,
 no user configuration and no Quicklisp. The screen is 1280x900x24.
 
+The `command-output-*` cases share one application. `command-output-visible`
+checks that output of commands and callbacks appears without `finish-output`,
+`command-output-buffered` that output buffered on purpose does not, and
+`command-output-driver` checks `*arguments*` and `diff`.
+
 ## Running every case
 
     nix develop -c scripts/gui-replay-all
@@ -48,7 +53,8 @@ arguments. `--output DIR` writes each run to `DIR/CASE-N`, and
 ## Driver functions
 
 Coordinates are relative to the application window. An optional last argument
-`wait` is the pause in seconds after the action.
+`wait` is the shortest pause in seconds after the action. The driver then also
+waits for the application to settle.
 
 | Function                         | Effect                                                    |
 |----------------------------------|-----------------------------------------------------------|
@@ -60,19 +66,44 @@ Coordinates are relative to the application window. An optional last argument
 | `(resize width height [wait])`   | Resize the window                                         |
 | `(snap name [root])`             | Save `name.png`; with `root`, the whole screen with menus |
 | `(diff name-1 name-2)`           | Print and return the number of differing pixels           |
-| `(wait-for-log text)`            | Wait up to 10 s for `text` in `app.log`, else signal      |
-| `(wait-until function)`          | Poll up to 10 s until `function` returns true             |
+| `(wait-for-log text)`            | Wait for `text` in `app.log`, else signal                 |
+| `(wait-until function)`          | Poll until `function` returns true, or return `NIL`       |
+| `(settle)`                       | Wait until application and X server are idle for 0.14 s   |
 | `(visible-windows)`              | X ids of the visible top-level windows                    |
 | `(app-alive-p)`                  | Whether the application is still running                  |
 | `(xd argument...)`               | Run `xdotool` and return its output lines                 |
 
 `*win*` is the X id of the application window, `*proc*` the application
-process and `*arguments*` the list of extra command line arguments (strings).
+process and `*arguments*` the list of extra command line arguments (strings),
+or `NIL` when none were given. `diff` compares colours, also when one of the
+images was saved in grayscale; the images must have the same size.
 One `xd` call with several chained `mousemove` commands moves the pointer
-without pauses. `xmessage` is available for covering and exposing a window.
+without pauses. A `sleep` command in an `xd` call also waits for the application
+to settle, except in a call that uses `type`. `xmessage` is available for covering and exposing a window.
 
 Prefer `wait-for-log` or `wait-until` to a fixed pause when the test depends on
 the application having finished something.
+
+## Time limits
+
+A limit is meant to catch an application that is stuck, not a busy machine. The
+driver looks in `/proc` at every thread of the X server, the application and the
+programs it started. A thread that runs, waits for a processor or waits for the
+disk is busy.
+
+- `wait-until` and `wait-for-log` take `:timeout`, default 10. They give up when
+  nothing was busy for that many seconds in total, or when the observed processes
+  have used three times that many seconds of user CPU time.
+- `click`, `move`, `enter`, `resize` and `snap` call `settle`, which signals if
+  the application uses 30 s of CPU time without becoming idle.
+- The whole replay may take 60 s times `MCCLIM_GUI_TIME_SCALE`, a positive
+  integer, default 15, or `--timeout`. Only this limit counts elapsed time.
+
+On an idle machine, an application that waits forever is given up after about
+10 s and one that loops after about 30 s, or 30 s and 90 s if it never opens a
+window. The worst case for one replay is
+900 s plus 40 s for the outer `timeout`. The build before the replay has no
+limit.
 
 ## Output
 
@@ -91,7 +122,7 @@ Each run writes to its own directory, `Tests/gui/output/CASE-TIME-XXXX` unless
 | 0      | The application exited 0 and `exercise` signalled nothing             |
 | 1      | Unhandled condition in the application, or the build failed           |
 | 2      | Bad command line or missing case file                                 |
-| 124    | The application was still running 10 s after `exercise` returned      |
+| 124    | The application did not exit after `exercise` returned                |
 | 125    | `exercise` failed or timed out, and the application did not fail      |
 | other  | The application's own status; 128 + N if signal N killed it           |
 

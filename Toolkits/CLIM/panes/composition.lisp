@@ -212,13 +212,17 @@
 
 (defmethod allocate-space ((pane single-child-composite-pane) width height)
   (when-let ((child (sheet-child pane)))
-    (resize-sheet child width height)))
+    (%layout-sheet child width height)))
 
 ;;; TOP-LEVEL-SHEET
 
 (defclass top-level-sheet-pane
     (mirrored-sheet-mixin top-level-sheet-mixin single-child-composite-pane)
-  ()
+  ((unconfirmed-visibility-changes
+    :initform 0
+    :accessor unconfirmed-visibility-changes
+    :documentation "How many times the sheet was enabled or disabled by the
+application since the last such change that a map or unmap event confirmed."))
   (:documentation "For the first pane in the layout."))
 
 (defun top-level-sheet-pane-p (pane)
@@ -235,19 +239,11 @@
             (bounding-rectangle-size pane)
           (layout-frame frame width height)))))
 
-(defmethod allocate-space ((pane top-level-sheet-pane) width height)
-  (unless (pane-space-requirement pane)
-    (setf (pane-space-requirement pane)
-          (compose-space pane)))
-  (when-let ((child (sheet-child pane)))
-    (let* ((req (pane-space-requirement pane))
-           (ws (clamp width
-                      (space-requirement-min-width req)
-                      (space-requirement-max-width req)))
-           (hs (clamp height
-                      (space-requirement-min-height req)
-                      (space-requirement-max-height req))))
-      (%layout-sheet child ws hs))))
+(defmethod change-space-requirements :around ((pane top-level-sheet-pane)
+                                              &key &allow-other-keys)
+  (if *top-level-sheets-to-layout*
+      (pushnew pane (first *top-level-sheets-to-layout*))
+      (call-next-method)))
 
 (defmethod handle-event ((pane top-level-sheet-pane)
                          (event window-manager-delete-event))
@@ -255,18 +251,50 @@
 
 (defmethod handle-event ((pane top-level-sheet-pane)
                          (event window-manager-iconify-event))
-  (setf (sheet-enabled-p pane) nil)
+  (%set-visibility-from-event pane nil)
   (shrink-frame (pane-frame pane)))
 
 (defmethod handle-event ((pane top-level-sheet-pane)
                          (event window-manager-deiconify-event))
+  (%set-visibility-from-event pane t)
   (enable-frame (pane-frame pane)))
 
+(defmethod (setf sheet-enabled-p) :after (enabled-p (sheet top-level-sheet-pane))
+  (declare (ignore enabled-p))
+  (unless (or (eq sheet *visibility-event-sheet*)
+              (null (sheet-direct-mirror sheet)))
+    (incf (unconfirmed-visibility-changes sheet))))
+
+(defmethod note-sheet-grafted-internal :after (port (sheet top-level-sheet-pane))
+  (declare (ignore port))
+  (setf (unconfirmed-visibility-changes sheet) (if (sheet-enabled-p sheet) 1 0)))
+
+(defun %set-visibility-from-event (sheet visible-p)
+  (let ((*visibility-event-sheet* sheet))
+    (setf (sheet-enabled-p sheet) visible-p)))
+
+;;; A map or unmap event either confirms an earlier change made by the
+;;; application or reports one made by somebody else, for example the window
+;;; manager. While changes of the application are unconfirmed, the event says
+;;; nothing about the present state of the window. The unconfirmed changes
+;;; alternate and the last one is the present value of SHEET-ENABLED-P. An event
+;;; that confirms the second one shows that the first one had no effect.
+(defun note-mirror-visibility (sheet visible-p)
+  (with-accessors ((unconfirmed unconfirmed-visibility-changes)) sheet
+    (if (zerop unconfirmed)
+        (%set-visibility-from-event sheet visible-p)
+        (let ((confirmed (if (eq (oddp unconfirmed)
+                                 (eq visible-p (sheet-enabled-p sheet)))
+                             1
+                             2)))
+          (when (<= confirmed unconfirmed)
+            (decf unconfirmed confirmed))))))
+
 (defmethod handle-event ((sheet top-level-sheet-pane) (event window-map-event))
-  (setf (sheet-enabled-p sheet) t))
+  (note-mirror-visibility sheet t))
 
 (defmethod handle-event ((sheet top-level-sheet-pane) (event window-unmap-event))
-  (setf (sheet-enabled-p sheet) nil))
+  (note-mirror-visibility sheet nil))
 
 ;;; UNMANAGED-TOP-LEVEL-SHEET PANE
 
@@ -375,8 +403,6 @@
       (box-layout-mixin/vertically-allocate-space pane width height)
       (box-layout-mixin/horizontally-allocate-space pane width height)))
 
-(defvar *dump-allocate-space* nil)
-
 (dada
     ((major   width        height)
      (minor   height       width)
@@ -384,7 +410,8 @@
      (xrack   hrack        vrack)
      (xically horizontally vertically)
      (major-spacing x-spacing y-spacing)
-     (minor-spacing x-spacing y-spacing)  )
+     (minor-spacing x-spacing y-spacing)
+     (major-align align-x align-y))
 
   (defgeneric xically-content-sr** (pane client))
 
@@ -392,8 +419,9 @@
     (let (p
           (sr (if-let ((pane (box-client-pane client)))
                 (compose-space pane)
-                (make-space-requirement :width 0 :min-width 0 :max-width 0
-                                        :height 0 :min-height 0 :max-height 0))))
+                (make-space-requirement
+                 :major 0 :min-major 0 :max-major 0
+                 :minor 0 :min-minor 0 :max-minor +fill+))))
       (cond ((box-client-fillp client)
              (make-space-requirement
               :major     (space-requirement-major sr)
@@ -419,8 +447,9 @@
     (let (p
           (sr (if-let ((pane (box-client-pane client)))
                 (compose-space pane)
-                (make-space-requirement :width 0 :min-width 0 :max-width 0
-                                        :height 0 :min-height 0 :max-height 0))))
+                (make-space-requirement
+                 :major 0 :min-major 0 :max-major 0
+                 :minor 0 :min-minor 0 :max-minor +fill+))))
       (cond ((box-client-fillp client)
              (make-space-requirement
               :major     (space-requirement-major sr)
@@ -453,7 +482,7 @@
   (defgeneric box-layout-mixin/xically-compose-space (pane))
 
   (defmethod box-layout-mixin/xically-compose-space ((pane box-layout-mixin))
-    (let ((n (length (sheet-enabled-children pane))))
+    (let ((gaps (max 0 (1- (length (sheet-enabled-children pane))))))
       (with-slots (major-spacing) pane
         (loop for client in (box-layout-mixin-clients pane)
               for sr = (xically-content-sr** pane client)
@@ -471,9 +500,9 @@
                                 :minor     minor
                                 :min-minor (min min-minor minor)
                                 :max-minor (max max-minor minor))
-                               :min-major (* (1- n) major-spacing)
-                               :max-major (* (1- n) major-spacing)
-                               :major     (* (1- n) major-spacing)
+                               :min-major (* gaps major-spacing)
+                               :max-major (* gaps major-spacing)
+                               :major     (* gaps major-spacing)
                                :min-minor 0
                                :max-minor 0
                                :minor     0))))))
@@ -484,56 +513,41 @@
     (declare (ignorable width height))
     (let* ((clients (box-layout-mixin-clients box))
            (children (reverse (sheet-enabled-children box)))
-           (spacing (* (1- (length children)) (slot-value box 'major-spacing)))
+           (spacing (* (max 0 (1- (length children))) (slot-value box 'major-spacing)))
            (content-srs (mapcar (lambda (c) (xically-content-sr*** box c major))
                                 clients))
            (allot       (mapcar #'space-requirement-major content-srs))
-           (wanted      (reduce #'+ allot))
-           (excess      (- major wanted spacing)))
-      (when *dump-allocate-space*
-        (format *trace-output* "~&;; ~S ~S ~D children~%"
-                'box-layout-mixin/xically-allocate-space-aux* box (length children))
-        (format *trace-output* "~&;;   major = ~D, wanted = ~D, excess = ~D, allot = ~D.~%"
-                major wanted excess allot))
-
-      (let ((qvector (mapcar (lambda (c)
-                               (cond
-                                 ((box-client-fillp c)
-                                  (vector 1 0 0))
-                                 (t
-                                  (let ((sr (xically-content-sr*** box c major)))
-                                    (vector 0 0 (abs (- (if (> excess 0)
-                                                            (space-requirement-max-major sr)
-                                                            (space-requirement-min-major sr))
-                                                        (space-requirement-major sr))))))))
-                             clients)))
-        ;;
-        (when *dump-allocate-space*
-          (format *trace-output* "~&;;   old allotment = ~S.~%" allot)
-          (format *trace-output* "~&;;   qvector = ~S.~%" qvector)
-          (format *trace-output* "~&;;   qvector 0 = ~S.~%" (mapcar (lambda (x) (elt x 0)) qvector))
-          (format *trace-output* "~&;;   qvector 1 = ~S.~%" (mapcar (lambda (x) (elt x 1)) qvector))
-          (format *trace-output* "~&;;   qvector 2 = ~S.~%" (mapcar (lambda (x) (elt x 2)) qvector)))
-        ;;
-        (dotimes (j 3)
-          (let ((sum (reduce #'+ (mapcar (lambda (x) (elt x j)) qvector))))
-            (unless (zerop sum)
-              (setf allot
-                    (mapcar (lambda (allot q)
-                              (let ((q (elt q j)))
-                                (let ((delta (if (zerop sum) 0 (/ (* excess q) sum))))
-                                  (decf excess delta)
-                                  (decf sum q)
-                                  (+ allot delta))))
-                            allot qvector))
-              (when *dump-allocate-space*
-                (format *trace-output* "~&;;   new excess = ~F, allotment = ~S.~%" excess allot)))))
-        ;;
-        (when *dump-allocate-space*
-          (format *trace-output* "~&;;   excess = ~F.~%" excess)
-          (format *trace-output* "~&;;   new allotment = ~S.~%" allot))
-
-        (values allot (mapcar #'space-requirement-minor content-srs)))))
+           (excess      (- major (reduce #'+ allot) spacing)))
+      (flet ((distribute (weights amount)
+               (let ((sum (reduce #'+ weights)))
+                 (unless (zerop sum)
+                   (setf allot (mapcar (lambda (size weight)
+                                         (+ size (/ (* amount weight) sum)))
+                                       allot weights))
+                   (decf excess amount))))
+             (weights (fillp function)
+               (mapcar (lambda (client sr size)
+                         (if (eq fillp (and (box-client-fillp client) t))
+                             (funcall function sr size)
+                             0))
+                       clients content-srs allot)))
+        (if (minusp excess)
+            ;; The fills give way first, then the other contents. A fill goes
+            ;; below the minimum of its pane when nothing else is left.
+            (flet ((shrink (fillp function)
+                     (let ((weights (weights fillp function)))
+                       (distribute weights (max excess (- (reduce #'+ weights))))))
+                   (above-minimum (sr size)
+                     (max 0 (- size (space-requirement-min-major sr)))))
+              (shrink t #'above-minimum)
+              (shrink nil #'above-minimum)
+              (shrink t (lambda (sr size) (declare (ignore sr)) size)))
+            (distribute (if (some #'box-client-fillp clients)
+                            (weights t (constantly 1))
+                            (weights nil (lambda (sr size)
+                                           (- (space-requirement-max-major sr) size))))
+                        excess)))
+      (values allot (mapcar #'space-requirement-minor content-srs))))
 
   (defmethod box-layout-mixin/xically-allocate-space-aux* :around ((box rack-layout-mixin) width height)
     (declare (ignorable width height))
@@ -561,11 +575,15 @@
             for major in majors
             for minor in minors
             do (when-let ((pane (box-client-pane child)))
-                 (layout-child pane align-x align-y
-                               ((lambda (major minor) height width) x 0)
-                               ((lambda (major minor) width height) x 0)
-                               ((lambda (major minor) height width) width real-width)
-                               ((lambda (major minor) height width) real-height height))
+                 (let ((align-x align-x)
+                       (align-y align-y))
+                   (when (box-client-fixed-size child)
+                     (setf major-align :expand))
+                   (layout-child pane align-x align-y
+                                 ((lambda (major minor) height width) x 0)
+                                 ((lambda (major minor) width height) x 0)
+                                 ((lambda (major minor) height width) width real-width)
+                                 ((lambda (major minor) height width) real-height height)))
                  (incf x spacing))
                (incf x major))))
 
@@ -720,9 +738,6 @@
 
 ;;; TABLE PANE
 
-;;; TODO: The table and grid panes should respect the :x-spacing,
-;;; :y-spacing, and :spacing initargs.
-
 (defclass table-pane (multiple-child-composite-pane)
   ((array
     :documentation "Two-dimensional array holding the child panes as they are to be arranged."))
@@ -826,8 +841,6 @@
 (defmethod compose-space ((pane table-pane) &key width height)
   (declare (ignore width height))
   (with-slots (array x-spacing y-spacing) pane
-    ;; ---v our problem is here.
-    ;; Which problem? --GB
     (let ((rsrs (loop for i from 0 below (array-dimension array 0)
                       collect (table-pane-row-space-requirement pane i)))
           (csrs (loop for j from 0 below (array-dimension array 1)
@@ -837,12 +850,12 @@
       (let ((r (stack-space-requirements-vertically rsrs))
             (c (stack-space-requirements-horizontally csrs)))
         (make-space-requirement
-         :width      (+ (space-requirement-width r) xs)
-         :min-width  (+ (space-requirement-min-width r) xs)
-         :max-width  (+ (space-requirement-max-width r) xs)
-         :height     (+ (space-requirement-height c) ys)
-         :min-height (+ (space-requirement-min-height c) ys)
-         :max-height (+ (space-requirement-max-height c) ys))))))
+         :width      (+ (space-requirement-width c) xs)
+         :min-width  (+ (space-requirement-min-width c) xs)
+         :max-width  (+ (space-requirement-max-width c) xs)
+         :height     (+ (space-requirement-height r) ys)
+         :min-height (+ (space-requirement-min-height r) ys)
+         :max-height (+ (space-requirement-max-height r) ys))))))
 
 (defmethod allocate-space ((pane table-pane) width height)
   (with-slots (array x-spacing y-spacing) pane
@@ -922,21 +935,18 @@
 
 (defmethod allocate-space ((pane grid-pane) width height)
   (with-slots (array x-spacing y-spacing) pane
-    (loop with nb-kids-p-l = (array-dimension array 1)
-          with nb-kids-p-c = (array-dimension array 0)
-          for c from nb-kids-p-c downto 1
-          for row-index from 0 by 1
-          for tmp-height = height then (decf tmp-height new-height)
-          for new-height = (/ tmp-height c)
-          for y = 0 then (+ y new-height y-spacing)
-          do (loop
-               for col-index from 0 by 1
-               for l from nb-kids-p-l downto 1
-               for child = (aref array row-index col-index)
-               for tmp-width = width then (decf tmp-width new-width)
-               for new-width = (/ tmp-width l)
-               for x = 0 then (+ x new-width x-spacing)
-               if child do (move-and-resize-sheet child x y new-width new-height)))))
+    (destructuring-bind (row-count column-count) (array-dimensions array)
+      (flet ((cell-size (size count spacing)
+               (max 0 (/ (- size (* spacing (1- count))) count))))
+        (let ((cell-width (cell-size width column-count x-spacing))
+              (cell-height (cell-size height row-count y-spacing)))
+          (dotimes (row row-count)
+            (dotimes (column column-count)
+              (when-let ((child (aref array row column)))
+                (layout-child child :expand :expand
+                              (* column (+ cell-width x-spacing))
+                              (* row (+ cell-height y-spacing))
+                              cell-width cell-height)))))))))
 
 ;;; SPACING PANE
 
@@ -1051,7 +1061,8 @@
   `(make-pane 'restraining-pane ,@options :contents (list ,@contents)))
 
 (defmethod note-space-requirements-changed ((pane restraining-pane) child)
-  (declare (ignore pane child)))
+  (declare (ignore child))
+  (multiple-value-call #'allocate-space pane (bounding-rectangle-size pane)))
 
 ;;; BBOARD PANE
 
@@ -1092,7 +1103,7 @@
            ;;      brutal vvv
            (child-width  (max (space-requirement-width  child-space) width))
            (child-height (max (space-requirement-height child-space) height)))
-      (resize-sheet child child-width child-height))
+      (%layout-sheet child child-width child-height))
     ;; Step 2: Update the scroll bars. This looks at the bounding
     ;; rectangle of CHILD which should already be updated.
     (multiple-value-bind (scroll-x scroll-y)
@@ -1165,9 +1176,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
                     right hand side of the scroller pane."))
   (:default-initargs
    :x-spacing 0
-   :y-spacing 0
-   :width 300
-   :height 300))
+   :y-spacing 0))
 
 (define-accessor scroll-bar-values (min-value max-value thumb-size value scroll-bar)
   (:documentation "The accessor for min/max values, thumb size and current value."))
@@ -1178,6 +1187,8 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
 
 ;;; Layout
 
+(defparameter *default-scroller-size* 300)
+
 (defmethod compose-space ((pane scroller-pane) &key width height)
   (declare (ignore width height))
   (with-slots (viewport vscrollbar hscrollbar
@@ -1186,47 +1197,39 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
     (unless viewport
       (return-from compose-space
         (make-space-requirement)))
-    (let ((req (make-space-requirement
-                :width user-width
-                :min-width (* 2 x-spacing)
-                :max-width +fill+
-                :height user-height
-                :min-height (* 2 y-spacing)
-                :max-height +fill+))
-          (viewport-child (sheet-child viewport)))
-      (when vscrollbar
-        (setq req (space-requirement+*
-                   (space-requirement-combine #'max
-                                              req
-                                              (compose-space vscrollbar))
-                   :height     *scrollbar-thickness*
-                   :min-height *scrollbar-thickness*
-                   :max-height *scrollbar-thickness*)))
-      (when hscrollbar
-        (setq req (space-requirement+*
-                   (space-requirement-combine
-                    #'max req (compose-space hscrollbar))
-                   :width     *scrollbar-thickness*
-                   :min-width *scrollbar-thickness*
-                   :max-width *scrollbar-thickness*)))
-      (let* ((viewport-sr (compose-space viewport
-                                         :width user-width
-                                         :height user-height))
-             (max-width (+ (space-requirement-max-width viewport-sr)
-                           (bounding-rectangle-width viewport-child)))
-             (max-height (+ (space-requirement-max-height viewport-sr)
-                            (bounding-rectangle-height viewport-child))))
-        (setq req (space-requirement-combine #'min req
-                      (make-space-requirement :width max-width
-                                              :min-width max-width
-                                              :max-width max-width
-                                              :height max-height
-                                              :min-height max-height
-                                              :max-height max-height))
-              req (fuse-space-requirement req :max-measure-ws max-width
-                                              :max-measure-hs max-height)))
-
-      req)))
+    (let ((vbar (if vscrollbar (compose-space vscrollbar) +null-space-req+))
+          (hbar (if hscrollbar (compose-space hscrollbar) +null-space-req+)))
+      (flet ((preferred-size (user-size)
+               (if (member user-size '(nil :compute))
+                   *default-scroller-size*
+                   (spacing-value-to-device-units pane user-size)))
+             ;; The child limits the scroller, but a size that the user asked
+             ;; for takes precedence.
+             (compose (preferred user-size bar-thickness bar-length spacing child-max)
+               (let* ((margin (+ bar-thickness (* 2 spacing)))
+                      (min (+ margin bar-length))
+                      (max (max min (min +fill+ (+ margin child-max))))
+                      (max (if user-size (max max preferred) max)))
+                 (values (clamp preferred min max) min max))))
+        (let* ((preferred-width (preferred-size user-width))
+               (preferred-height (preferred-size user-height))
+               (content (compose-space viewport :width preferred-width
+                                                :height preferred-height)))
+          (multiple-value-bind (width min-width max-width)
+              (compose preferred-width user-width
+                       (space-requirement-width vbar)
+                       (space-requirement-min-width hbar)
+                       x-spacing
+                       (space-requirement-max-width content))
+            (multiple-value-bind (height min-height max-height)
+                (compose preferred-height user-height
+                         (space-requirement-height hbar)
+                         (space-requirement-min-height vbar)
+                         y-spacing
+                         (space-requirement-max-height content))
+              (make-space-requirement
+               :width width :min-width min-width :max-width max-width
+               :height height :min-height min-height :max-height max-height))))))))
 
 (defmethod allocate-space ((pane scroller-pane) width height)
   (with-slots (viewport vscrollbar hscrollbar x-spacing y-spacing vertical-scroll-bar-position) pane
@@ -1285,7 +1288,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
               (y0 (+ y-spacing 0))
               (ws (- viewport-width (* 2 x-spacing)))
               (hs (- viewport-height (* 2 y-spacing))))
-         (move-and-resize-sheet viewport x0 y0 ws hs)))
+         (layout-child viewport :expand :expand x0 y0 ws hs)))
       (scroller-pane/update-scroll-bars pane))))
 
 ;;; Initialization
@@ -1624,7 +1627,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
             (y0 top)
             (ws (- (- width right) left))
             (hs (- (- height bottom) top)))
-       (move-and-resize-sheet child x0 y0 ws hs)))))
+       (layout-child child :expand :expand x0 y0 ws hs)))))
 
 (defmethod handle-repaint ((pane label-pane) region)
   (declare (ignore region))

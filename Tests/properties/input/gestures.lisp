@@ -149,8 +149,7 @@ and linefeed are one character in SBCL."
 
 (defproperty input.gestures.wildcard-modifiers-match-any-state
     ((bits (gen-integer-in 0 31)))
-    (:suite :mcclim.properties.input
-     :known-failure "modifier-state-matches-gesture-name-p ignores wildcard modifiers")
+    (:suite :mcclim.properties.input)
   (with-input-gesture-name (name)
     (add-gesture-name name :pointer-button-press '(:left t))
     (holds (event-matches-gesture-name-p
@@ -159,20 +158,24 @@ and linefeed are one character in SBCL."
 
 (defproperty input.gestures.every-button-event-can-be-matched
     ((kind (gen-member :press :release :hold :click :double-click :click-and-hold)))
-    (:suite :mcclim.properties.input
-     :known-failure "matching a hold, click or double click event signals a type error")
-  (with-input-gesture-name (name)
-    (add-gesture-name name :pointer-button '(:left))
-    (holds (event-matches-gesture-name-p
-            (make-instance (ecase kind
-                             (:press 'pointer-button-press-event)
-                             (:release 'pointer-button-release-event)
-                             (:hold 'pointer-button-hold-event)
-                             (:click 'pointer-click-event)
-                             (:double-click 'pointer-double-click-event)
-                             (:click-and-hold 'pointer-click-and-hold-event))
-                           :sheet nil :pointer nil :button +pointer-left-button+)
-            name))))
+    (:suite :mcclim.properties.input)
+  (flet ((event (button)
+           (make-instance (ecase kind
+                            (:press 'pointer-button-press-event)
+                            (:release 'pointer-button-release-event)
+                            (:hold 'pointer-button-hold-event)
+                            (:click 'pointer-click-event)
+                            (:double-click 'pointer-double-click-event)
+                            (:click-and-hold 'pointer-click-and-hold-event))
+                          :sheet nil :pointer nil :button button)))
+    (with-input-gesture-name (name)
+      (add-gesture-name name :pointer-button '(:left))
+      (holds (event-matches-gesture-name-p (event +pointer-left-button+) name))
+      (holds (not (event-matches-gesture-name-p (event +pointer-right-button+) name))))
+    (with-input-gesture-name (name)
+      (add-gesture-name name :pointer-button-press '(:left))
+      (holds (eq (and (event-matches-gesture-name-p (event +pointer-left-button+) name) t)
+                 (eq kind :press))))))
 
 ;;; The editor's own command table
 

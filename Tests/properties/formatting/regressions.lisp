@@ -1,1 +1,107 @@
 (cl:in-package #:clim-properties)
+
+(define-regression formatting.border.underline-follows-the-baseline.pin-1
+  formatting.border.underline-follows-the-baseline
+  "a")
+
+(define-regression formatting.cell.accepts-nil-minimum.pin-1
+  formatting.cell.accepts-nil-minimum
+  :min-width)
+
+(define-regression formatting.cell.fits-its-output.pin-1
+  formatting.cell.fits-its-output
+  1 0 (:box 1 1))
+
+(define-regression formatting.filling.default-width-is-80-characters.pin-1
+  formatting.filling.default-width-is-80-characters
+  27)
+
+(define-regression formatting.filling.flushing-does-not-split-words.pin-1
+  formatting.filling.flushing-does-not-split-words
+  (:words "a" "aa" "aaaaa" "aaaa") 80)
+
+(define-regression formatting.filling.keeps-long-words-whole.pin-1
+  formatting.filling.keeps-long-words-whole
+  17)
+
+(define-regression formatting.filling.needs-no-flush.pin-1
+  formatting.filling.needs-no-flush
+  (:words "a" "aaaa" "aaaa" "aaa") 80)
+
+(define-regression formatting.filling.obeys-break-characters.pin-1
+  formatting.filling.obeys-break-characters
+  (:words "aaaa" "aaaaa" "aaa") 80)
+
+(define-regression formatting.filling.prefix-follows-newlines.pin-1
+  formatting.filling.prefix-follows-newlines
+  "a" "a")
+
+(define-regression formatting.graph.cutoff-keeps-shallower-nodes.pin-1
+  formatting.graph.cutoff-keeps-shallower-nodes
+  (:graph (:node 1 1 0 1) (:node 1 1 0) (:node 1 1 0) (:node 1 1)) 3)
+
+(define-regression formatting.graph.maximized-roots-may-be-inferiors.pin-1
+  formatting.graph.maximized-roots-may-be-inferiors
+  (:graph (:node 1 1 0) (:node 1 1)))
+
+(define-regression formatting.indenting.leaves-earlier-output-alone.pin-1
+  formatting.indenting.leaves-earlier-output-alone
+  2 "a")
+
+(define-regression formatting.indenting.needs-no-final-newline.pin-1
+  formatting.indenting.needs-no-final-newline
+  2 (:words "a"))
+
+(define-regression formatting.item-list.columns-align.pin-1
+  formatting.item-list.columns-align
+  (:boxes (:box 1 1) (:box 1 1) (:box 2 1) (:box 1 1)) 2)
+
+(define-regression formatting.item-list.initial-spacing.pin-1
+  formatting.item-list.initial-spacing
+  (:boxes (:box 1 1)) 1 3 0)
+
+(define-regression formatting.item-list.skips-intervening-records.pin-1
+  formatting.item-list.skips-intervening-records
+  (:boxes (:box 1 1) (:box 1 1)) 1)
+
+(define-regression formatting.item-list.too-many-items-ignore-n-rows.pin-1
+  formatting.item-list.too-many-items-ignore-n-rows
+  (:boxes (:box 1 1) (:box 1 1)) 1 1 nil)
+
+(define-regression formatting.line-breaks.no-margin-breaks-at-newlines.pin-1
+  formatting.line-breaks.no-margin-breaks-at-newlines
+  " a" t)
+
+(define-regression formatting.table.graphics-align-at-the-bottom.pin-1
+  formatting.table.graphics-align-at-the-bottom
+  ((:box 1 1) (:box 1 2)))
+
+(define-regression formatting.table.graphics-start-at-the-cursor.pin-1
+  formatting.table.graphics-start-at-the-cursor
+  (:box 1 1) 0 0)
+
+(define-regression formatting.table.multiple-columns-accept-uneven-columns.pin-1
+  formatting.table.multiple-columns-accept-uneven-columns
+  (:table (:options 0 0 nil) (:row (:cell "a" :left :baseline))
+   (:row (:cell "a" :left :baseline) (:cell "a" :left :baseline)))
+  1)
+
+(define-regression formatting.table.starts-at-the-cursor-it-does-not-move.pin-1
+  formatting.table.starts-at-the-cursor-it-does-not-move
+  (:table (:options 0 0 nil) (:row (:cell "a" :left :baseline))) 0 1)
+
+(define-regression formatting.text-size.cursor-advances-by-the-width.pin-1
+  formatting.text-size.cursor-advances-by-the-width
+  ".")
+
+(define-regression formatting.line-breaks.always-ends.pin-1
+  formatting.line-breaks.always-ends
+  " a" 1 nil 0 :words nil)
+
+(define-regression formatting.line-breaks.always-ends.pin-2
+  formatting.line-breaks.always-ends
+  "a" 0 -4 0 :words nil)
+
+(define-regression formatting.line-breaks.always-ends.pin-3
+  formatting.line-breaks.always-ends
+  "aa" 1 -4 0 :words nil)

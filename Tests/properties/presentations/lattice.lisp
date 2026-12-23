@@ -33,8 +33,7 @@ PRESENTATION-SUBTYPEP on the way."
 
 (defproperty presentations.subtypep.and-reflexive
     ((typed (gen-presentations-and)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "(and a b) is not a subtype of an equal (and a b)")
+    (:suite :mcclim.properties.presentations)
   (let ((type (presentations-expand (first (realize typed))))
         (copy (presentations-expand (first (realize typed)))))
     (holds (eq :yes (presentations-relation type copy)) "~S" type)))
@@ -46,11 +45,14 @@ PRESENTATION-SUBTYPEP on the way."
     (holds (eq :yes (presentations-relation type t)))
     (holds (eq :yes (presentations-relation nil type)))))
 
+(defparameter *presentations-inexact-kinds*
+  '(:ptype-and :ptype-or :ptype-token-or :ptype-null-or :ptype-or-string))
+
 (defproperty presentations.subtypep.known
     ((typed-a (gen-presentations-typed)) (typed-b (gen-presentations-typed)))
     (:suite :mcclim.properties.presentations)
-  (discard-presentations-and typed-a)
-  (discard-presentations-and typed-b)
+  (discard-presentations-kinds typed-a *presentations-inexact-kinds*)
+  (discard-presentations-kinds typed-b *presentations-inexact-kinds*)
   (let ((a (presentations-expand (first (realize typed-a))))
         (b (presentations-expand (first (realize typed-b)))))
     (holds (not (eq :unknown (presentations-relation a b))) "~S ~S" a b)))
@@ -105,8 +107,7 @@ PRESENTATION-SUBTYPEP on the way."
 
 (defproperty presentations.subtypep.and-below-second
     ((typed-a (gen-presentations-leaf)) (typed-b (gen-presentations-leaf)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "(and a b) is not known to be a subtype of b")
+    (:suite :mcclim.properties.presentations)
   (let* ((a (presentations-expand (first (realize typed-a))))
          (b (presentations-expand (first (realize typed-b))))
          (both `(and ,a ,b)))
@@ -121,13 +122,16 @@ PRESENTATION-SUBTYPEP on the way."
         (when (eq :yes (presentations-relation a b))
           (holds (climi::stupid-subtypep a b)))))))
 
-(defun discard-presentations-and (typed)
-  (labels ((and-type-p (descriptor)
+(defun discard-presentations-kinds (typed kinds)
+  (labels ((contains-p (descriptor)
              (and (consp descriptor)
-                  (or (eq (first descriptor) :ptype-and)
-                      (some #'and-type-p (rest descriptor))))))
-    (when (and-type-p (presentations-typed-type typed))
+                  (or (member (first descriptor) kinds)
+                      (some #'contains-p (rest descriptor))))))
+    (when (contains-p (presentations-typed-type typed))
       (discard))))
+
+(defun discard-presentations-and (typed)
+  (discard-presentations-kinds typed '(:ptype-and)))
 
 ;;; Numeric types against an interval model
 
@@ -196,7 +200,7 @@ only ratios lie in the range. DIRECTION points into the range."
 (defproperty presentations.subtypep.exclusive-integer-bound
     ((low (integer)) (width (gen-natural)) (name (gen-member :rational :real)))
     (:suite :mcclim.properties.presentations
-     :known-failure "(integer (0) 3) is reported as definitely not a subtype of (rational 1 3)")
+     :known-failure "(integer (0) 3) is reported as definitely not a subtype of (rational 1 3), as on Genera")
   (let ((sub `(:ptype-range :integer (:open ,low) ,(+ low width 2)))
         (super `(:ptype-range ,name ,(1+ low) ,(+ low width 2))))
     (holds (not (eq :no (presentations-relation (realize sub) (realize super)))))))
@@ -204,15 +208,14 @@ only ratios lie in the range. DIRECTION points into the range."
 (defproperty presentations.subtypep.integer-ratio-bound
     ((low (integer)) (width (gen-natural)) (name (gen-member :ratio :rational :real)))
     (:suite :mcclim.properties.presentations
-     :known-failure "(ratio 0 2) is reported as definitely not a subtype of (ratio (0) (2))")
+     :known-failure "(ratio 0 2) is reported as definitely not a subtype of (ratio (0) (2)), as on Genera")
   (let ((sub `(:ptype-range :ratio ,low ,(+ low width 2)))
         (super `(:ptype-range ,name (:open ,low) (:open ,(+ low width 2)))))
     (holds (not (eq :no (presentations-relation (realize sub) (realize super)))))))
 
 (defproperty presentations.subtypep.covering-or
     ((low (integer)) (left (gen-natural)) (right (gen-natural)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "a range covered by an OR of two ranges is reported as definitely not a subtype")
+    (:suite :mcclim.properties.presentations)
   (let* ((middle (+ low left))
          (high (+ middle 1 right))
          (range `(integer ,low ,high))
@@ -266,8 +269,7 @@ only ratios lie in the range. DIRECTION points into the range."
 
 (defproperty presentations.typep.not-satisfies
     ((typed (gen-presentations-leaf)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "(not (satisfies p)) inside AND is not evaluated as a predicate")
+    (:suite :mcclim.properties.presentations)
   (destructuring-bind (type . values) (realize typed)
     (let ((type (presentations-expand type)))
       (dolist (value values)
@@ -279,8 +281,7 @@ only ratios lie in the range. DIRECTION points into the range."
 (defproperty presentations.typep.not-abbreviation
     ((typed (gen-presentations-choice :names '(:member :member-sequence :member-alist)))
      (number (integer)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "an abbreviation inside (not ...) is not expanded and signals an error")
+    (:suite :mcclim.properties.presentations)
   (let ((type (first (realize typed))))
     (holds (eq (not (presentation-typep number (presentations-expand type)))
                (and (presentation-typep number (presentations-expand

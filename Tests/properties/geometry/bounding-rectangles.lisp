@@ -64,8 +64,7 @@
 
 (defproperty geometry.bounds.slice
     ((ellipse (gen-geometry-slice)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the bounding rectangle of a slanted pie slice misses its extremes")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-ellipse-box ellipse))
 
 (defun geometry-check-expression-box (expression)

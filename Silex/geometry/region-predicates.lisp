@@ -105,20 +105,27 @@
                                 (region-complement a))))
 
 (defmethod region-contains-region-p ((a standard-ellipse) (b standard-ellipse))
-  (flet ((ellipse-contains-end-segments-p (e1 e2)
-           (multiple-value-bind (sx sy)
-               (%ellipse-angle->position e2 (or (ellipse-start-angle e2) 0.0))
-             (multiple-value-bind (ex ey)
-                 (%ellipse-angle->position e2
-                                           (or (ellipse-end-angle e2) (* 2 pi)))
-               (and (region-contains-position-p e1 sx sy)
-                    (region-contains-position-p e1 ex ey))))))
-    (multiple-value-bind (bcx bcy) (ellipse-center-point* b)
-      (and (region-contains-position-p a bcx bcy)
-           (let ((ellipse-containment (containment-ellipse/ellipse a b)))
-             (or (eq :coincident ellipse-containment)
-                 (and ellipse-containment
-                      (ellipse-contains-end-segments-p a b))))))))
+  (and (member (ellipse-outline-side a b) '(:coincident :inside))
+       (or (null (ellipse-start-angle a))
+           (ellipse-sector-contains-ellipse-p a b))))
+
+(defun ellipse-sector-contains-ellipse-p (a b)
+  "Returns true if the ellipse B, known to be inside the outline of the slice A,
+is also between its sides. False may mean that this could not be decided."
+  (if (region-equal (ellipse-center-point a) (ellipse-center-point b))
+      (multiple-value-bind (a-start a-end) (ellipse-angles a)
+        (multiple-value-bind (b-start b-end) (ellipse-angles b)
+          (<= (+ (mod (- b-start a-start) (* 2 pi)) (- b-end b-start))
+              (- a-end a-start))))
+      (multiple-value-bind (acx acy) (ellipse-center-point* a)
+        (multiple-value-bind (bcx bcy) (ellipse-center-point* b)
+          (and (region-contains-position-p a bcx bcy)
+               (let ((outline (multiple-value-call #'make-ellipse* bcx bcy
+                                (values-list (ellipse-given-radii b)))))
+                 (loop for angle in (multiple-value-list (ellipse-angles a))
+                       for side = (multiple-value-call #'make-line* acx acy
+                                    (%ellipse-angle->position a angle))
+                       never (region-intersects-region-p side outline))))))))
 
 ;;; Ellipse is a convex object. That Implies that if each of the rectangle
 ;;; vertexes lies inside it, then whole rectangle fits as well. We take a
@@ -150,6 +157,9 @@
              (return-from region-contains-region-p nil)))
        polygon))
   T)
+
+(defmethod region-contains-region-p ((a polygon) (b standard-ellipse))
+  (eq :inside (ellipse-polygon-side b a)))
 
 (defmethod region-contains-region-p ((a bounding-rectangle) (b point))
   (region-contains-position-p a (point-x b) (point-y b)))
@@ -183,6 +193,13 @@
   (equal (standard-rectangle-set-bands xs)
          (standard-rectangle-set-bands ys)))
 
+(defmethod region-equal ((a standard-region-intersection) (b standard-region-intersection))
+  (let ((as (region-set-regions a))
+        (bs (region-set-regions b)))
+    (or (and (subsetp as bs :test #'region-equal)
+             (subsetp bs as :test #'region-equal))
+        (call-next-method))))
+
 (defmethod region-equal ((a standard-rectangle) (b standard-rectangle))
   (multiple-value-bind (x1 y1 x2 y2) (rectangle-edges* a)
     (multiple-value-bind (u1 v1 u2 v2) (rectangle-edges* b)
@@ -201,21 +218,9 @@
            (region-equal (line-end-point a) (line-start-point b)))))
 
 (defmethod region-equal ((a standard-elliptical-arc) (b standard-elliptical-arc))
-  (and (region-equal (ellipse-center-point a)
-                     (ellipse-center-point b))
-       (region-equal (ellipse-conjugate-diameter-1 a)
-                     (ellipse-conjugate-diameter-1 b))
-       (region-equal (ellipse-conjugate-diameter-2 a)
-                     (ellipse-conjugate-diameter-2 b))
-       (and (eq (ellipse-start-angle a) (ellipse-start-angle b))
-            (eq (ellipse-end-angle a) (ellipse-end-angle b)))))
+  (and (eq :coincident (ellipse-outline-side a b))
+       (ellipse-angles-equal a b)))
 
 (defmethod region-equal ((a standard-ellipse) (b standard-ellipse))
-  (and (region-equal (ellipse-center-point a)
-                     (ellipse-center-point b))
-       (region-equal (ellipse-conjugate-diameter-1 a)
-                     (ellipse-conjugate-diameter-1 b))
-       (region-equal (ellipse-conjugate-diameter-2 a)
-                     (ellipse-conjugate-diameter-2 b))
-       (and (eq (ellipse-start-angle a) (ellipse-start-angle b))
-            (eq (ellipse-end-angle a) (ellipse-end-angle b)))))
+  (and (eq :coincident (ellipse-outline-side a b))
+       (ellipse-angles-equal a b)))

@@ -1,1 +1,65 @@
 (cl:in-package #:clim-properties)
+
+(define-regression commands.tables.visit-order.pin-1
+    commands.tables.visit-order
+  (:command-forest (:table nil nil) (:table (0) nil) (:table (0 1) nil)))
+
+(define-regression commands.menu.shadow-inherited-item.pin-1
+    commands.menu.shadow-inherited-item
+  "One" t)
+
+(define-regression commands.menu.remove-inherited-item.pin-1
+    commands.menu.remove-inherited-item
+  "One" t)
+
+(define-regression commands.keystrokes.replace-inherited.pin-1
+    commands.keystrokes.replace-inherited
+  :commands-x t)
+
+(define-regression commands.menu.remove-ignores-case.pin-1
+    commands.menu.remove-ignores-case
+  "One" :upcase)
+
+(define-regression commands.tables.line-name-ignores-case.pin-1
+    commands.tables.line-name-ignores-case
+  "One" :upcase)
+
+(define-regression commands.tables.line-name-taken-over.pin-1
+    commands.tables.line-name-taken-over
+  "One" t)
+
+(define-regression commands.keystrokes.missing-condition.pin-1
+    commands.keystrokes.missing-condition
+  :commands-x)
+
+(define-regression commands.tables.redefinition-keeps-inherit-menu.pin-1
+    commands.tables.redefinition-keeps-inherit-menu
+  t "One")
+
+(define-regression commands.tables.name-keeps-other-prefixes.pin-1
+    commands.tables.name-keeps-other-prefixes
+  "CMD" ("SHOW"))
+
+(define-regression commands.parser.string-round-trip.pin-1
+    commands.parser.string-round-trip
+  (:command-call (:required) (:keywords) nil))
+
+(define-regression commands.parser.omitted-keywords.pin-1
+    commands.parser.omitted-keywords
+  (:command-call (:required) (:keywords ((:color :red) t) ((:string "") nil)) nil))
+
+(define-regression commands.parser.plain-input-stream.pin-1
+    commands.parser.plain-input-stream
+  (:color :red))
+
+(define-regression commands.enabled.without-menu-bar.pin-1
+    commands.enabled.without-menu-bar
+  nil)
+
+(define-regression commands.parser.omitted-keywords.pin-2
+    commands.parser.omitted-keywords
+  (:command-call (:required (:string "")) (:keywords ((:string "") nil) ((:boolean nil) nil)) nil))
+
+(define-regression commands.parser.argument-after-lisp-token.pin-2
+    commands.parser.argument-after-lisp-token
+  (:keyword :apple) (:boolean t))

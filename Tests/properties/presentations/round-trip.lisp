@@ -45,13 +45,12 @@
   (gen-presentations-complex))
 (define-presentations-round-trip presentations.round-trip.character
   (tuple :ptyped (gen-member '(:ptype :character))
-         (apply #'gen-member *ascii-characters*))
-  :known-failure "ACCEPT of CHARACTER returns a string of length 1")
+         (apply #'gen-member *ascii-characters*)))
 (define-presentations-round-trip presentations.round-trip.string
   (gen-presentations-string))
 (define-presentations-round-trip presentations.round-trip.string-with-quotes
   (gen-presentations-string :characters '(#\a #\Space #\" #\\))
-  :known-failure "PRESENT escapes quotes and backslashes, ACCEPT keeps the escapes")
+  :known-failure "PRESENT escapes quotes and backslashes, ACCEPT keeps the escapes, as on Genera")
 (define-presentations-round-trip presentations.round-trip.pathname
   (gen-presentations-exact-pathname))
 (define-presentations-round-trip presentations.round-trip.member
@@ -63,8 +62,7 @@
 (define-presentations-round-trip presentations.round-trip.subset
   (gen-presentations-choice :names '(:subset :subset-sequence)))
 (define-presentations-round-trip presentations.round-trip.subset-alist
-  (gen-presentations-choice :names '(:subset-alist))
-  :known-failure "PRESENT of SUBSET-ALIST prints the values instead of their names")
+  (gen-presentations-choice :names '(:subset-alist)))
 (define-presentations-round-trip presentations.round-trip.sequence
   (gen-presentations-sequence))
 (define-presentations-round-trip presentations.round-trip.sequence-of-other-types
@@ -92,14 +90,14 @@
 (defproperty presentations.round-trip.empty-sequence
     ((typed (gen-presentations-range)))
     (:suite :mcclim.properties.presentations
-     :known-failure "the empty text of an empty sequence is rejected")
+     :known-failure "the empty text of an empty sequence is rejected, as on Genera")
   (check-presentations-round-trip
    `(:ptyped (:ptype-sequence ,(presentations-typed-type typed)) (:pvalue-list))))
 
 (defproperty presentations.round-trip.empty-subset
     ((typed (gen-presentations-choice :names '(:subset :subset-sequence))))
     (:suite :mcclim.properties.presentations
-     :known-failure "the empty text of an empty subset is rejected")
+     :known-failure "the empty text of an empty subset is rejected, as on Genera")
   (check-presentations-round-trip
    `(:ptyped ,(presentations-typed-type typed) (:pvalue-list))))
 
@@ -118,8 +116,7 @@
     ((typed (gen-presentations-sequence
              :element (lambda () (gen-presentations-range :names '(:integer)))))
      (separator (gen-member #\Space #\| #\:)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "numbers are read past a separator that does not end a Lisp token")
+    (:suite :mcclim.properties.presentations)
   (destructuring-bind (type . values) (rest typed)
     (check-presentations-round-trip
      `(:ptyped (:ptype-sequence ,(second type) ,separator) ,@values))))
@@ -175,8 +172,7 @@
 
 (defproperty presentations.round-trip.or-with-numeric-strings
     ((typed (gen-presentations-range)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "OR takes the quotes off a string before it tries the other types")
+    (:suite :mcclim.properties.presentations)
   (check-presentations-or
    `(:ptyped (:ptype-or ,(presentations-typed-type typed) (:ptype :string))
              ,(prin1-to-string (presentations-first-value typed)))))
@@ -184,7 +180,7 @@
 (defproperty presentations.round-trip.names-with-separators
     ((name (gen-member "a,b" "a,b c" ",")) (kind (gen-member :member-sequence :subset-sequence)))
     (:suite :mcclim.properties.presentations
-     :known-failure "names that contain the separator are printed without quotes")
+     :known-failure "names that contain the separator are printed without quotes, as on Genera")
   (let ((type `(:ptype-choice ,kind ,name "z")))
     (check-presentations-round-trip
      (if (eq kind :member-sequence)
@@ -295,8 +291,7 @@
 
 (defproperty presentations.any-text.expression
     ((string (gen-presentations-text)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "incomplete text for EXPRESSION signals END-OF-FILE, which is not a PARSE-ERROR")
+    (:suite :mcclim.properties.presentations)
   (check-presentations-any-text 'expression string))
 
 (defproperty presentations.any-text.other-presentation

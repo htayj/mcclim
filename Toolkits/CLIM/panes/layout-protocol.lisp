@@ -61,7 +61,7 @@
         (and (consp x)
              (realp (car x))
              (consp (cdr x))
-             (member (cadr x) '(:point :pixel :mm :character :line))
+             (member (cadr x) '(:point :pixel :mm :character :line :relative))
              (null (cddr x)))
         ;; For clim-stream-pane
         (eq x :compute))))
@@ -149,33 +149,28 @@
 
 (defgeneric spacing-value-to-device-units (pane x))
 
+;;; The specification writes (NUMBER :RELATIVE). (:RELATIVE NUMBER) is an older
+;;; McCLIM spelling.
+(defun relative-size-p (value)
+  (typep value '(or (cons real (cons (eql :relative) null))
+                    (cons (eql :relative) (cons real null)))))
+
+(defun relative-size-amount (value)
+  (find-if #'realp value))
+
 (defun merge-one-option (pane foo user-foo user-min-foo user-max-foo min-foo max-foo)
-  (macrolet ((frob (user-val pane-val null-val)
-               `(setf ,user-val
-                      (cond ((eq ,user-val :compute)
-                             (spacing-value-to-device-units pane ,pane-val))
-                            ((eq ,user-val nil)
-                             (spacing-value-to-device-units pane ,null-val))
-                            (t
-                             (spacing-value-to-device-units pane ,user-val))))))
-    (frob user-foo foo foo)
-    ;; MIN and MAX when NIL are defaulting to 0 and +FILL+ - this is for
-    ;; consistency with MAKE-SPACE-REQUIREMENT.
-    ;;
-    ;; When the value is (:RELATIVE NUMBER), then it indicates the mumber of
-    ;; device units that the pane is willing to stretch or shrink.
-    ;;
-    ;; -- jd 2022-05-24
-    (if (typep user-min-foo '(cons (eql :relative)))
-        (destructuring-bind (key val) user-min-foo
-          (assert (eq key :relative))
-          (setf user-min-foo (- user-foo val)))
-        (frob user-min-foo min-foo 0))
-    (if (typep user-max-foo '(cons (eql :relative)))
-        (destructuring-bind (key val) user-max-foo
-          (assert (eq key :relative))
-          (setf user-max-foo (+ user-foo val)))
-        (frob user-max-foo max-foo +fill+)))
+  (flet ((resolve (value computed default)
+           (cond ((eq value :compute) computed)
+                 ((null value) default)
+                 (t (spacing-value-to-device-units pane value)))))
+    (let ((preferred (resolve user-foo foo foo)))
+      (setf user-min-foo (if (relative-size-p user-min-foo)
+                             (max 0 (- preferred (relative-size-amount user-min-foo)))
+                             (resolve user-min-foo min-foo (if user-foo preferred 0)))
+            user-max-foo (if (relative-size-p user-max-foo)
+                             (+ preferred (relative-size-amount user-max-foo))
+                             (resolve user-max-foo max-foo (if user-foo preferred +fill+)))
+            user-foo preferred)))
   ;; Now we have two space requirements which need to be 'merged'.
   (setf min-foo (clamp user-min-foo min-foo max-foo)
         max-foo (clamp user-max-foo min-foo max-foo)
@@ -230,7 +225,7 @@
        (width :nochange) (min-width :nochange) (max-width :nochange)
        (height :nochange) (min-height :nochange) (max-height :nochange)
        (align-x :nochange) (align-y :nochange)
-       (x-spacing :nochange) (y-spacing :nochange)
+       (spacing :nochange) (x-spacing spacing) (y-spacing spacing)
      &allow-other-keys)
   (macrolet ((update (parameter slot-name)
                `(unless (eq ,parameter :nochange)
@@ -265,10 +260,8 @@
         (allocate-space sheet width height)
         (resize-sheet sheet width height))))
 
-;;; FIXME instead of calling MOVE-AND-RESIZE-SHEET, MOVE-SHEET and RESIZE-SHEET
-;;; all composition sheets should call LAYOUT-CHILD, otherwise, when the sheet
-;;; does not change its region, ALLOCATE-SPACE calls are not propagated to child.
-;;; -- jd 2025-02-11
+;;; Composite panes call LAYOUT-CHILD and not MOVE-AND-RESIZE-SHEET or
+;;; RESIZE-SHEET, which do not allocate space if the child keeps its region.
 (defun layout-child (child align-x align-y x y width height)
   "Allocates space to a child of a pane.
    x, y, width, height designate the area of available space.
@@ -280,15 +273,16 @@
    As a special option we allow align-x or align-y be :expand, which
    means that the child wouldn't be aligned in that direction but its
    size would be forced."
-  (let* ((sr           (compose-space child))
+  (let* ((region       (sheet-region child))
+         (sr           (compose-space child))
          ;; The child's dimension is clamped within its min/max space requirement
          (child-width  (if (eql :expand align-x)
-                           width
+                           (max 0 width)
                            (clamp width
                                   (space-requirement-min-width sr)
                                   (space-requirement-max-width sr))))
          (child-height (if (eql :expand align-y)
-                           height
+                           (max 0 height)
                            (clamp height
                                   (space-requirement-min-height sr)
                                   (space-requirement-max-height sr))))
@@ -303,16 +297,9 @@
                          ((:center) (+ y (/ (- height child-height) 2)))
                          ((:bottom) (+ y (- height child-height)))
                          ((:expand)  y) )))
-    (with-bounding-rectangle* (x0 y0 :width ws :height hs) child
-      ;; Ensure the sheet position and size.
-      (unless (and (= x0 child-x)
-                   (= y0 child-y)
-                   (= ws child-width)
-                   (= hs child-height))
-        (move-and-resize-sheet child
-                               child-x child-y
-                               child-width child-height))
-      ;; Actually layout the child.
+    (move-and-resize-sheet child child-x child-y child-width child-height)
+    ;; A change of the region has allocated the space already.
+    (when (region-equal region (sheet-region child))
       (allocate-space child child-width child-height))))
 
 ;;; Note
@@ -471,6 +458,10 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
   (unless *changing-space-requirements*
     (call-next-method)))
 
+(defvar *top-level-sheets-to-layout* nil
+  "While a batch notifies the parents of the changed panes, a list whose first
+element is the list of the top-level sheets that the notifications reached.")
+
 (defun invoke-with-changing-space-requirements
     (continuation &key resize-frame layout)
   (when *changing-space-requirements*
@@ -480,7 +471,10 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
     (multiple-value-prog1 (let ((*changing-space-requirements* t))
                             (funcall continuation))
       (let ((frames (car *changed-space-requirements*))
-            (panes (cdr *changed-space-requirements*)))
+            (panes (cdr *changed-space-requirements*))
+            (resized-frames '())
+            (kept-frames '())
+            (top-level-sheets (list '())))
         (dolist (frame frames)
           (when (port frame)
             (layout-frame frame)))
@@ -494,10 +488,14 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
                                 panes))
                 (cond
                   (resize-frame
-                   (layout-frame frame))
+                   (pushnew frame resized-frames))
                   (layout
-                   (with-bounding-rectangle* (:width width :height height)
-                       (frame-top-level-sheet frame)
-                     (layout-frame frame width height)))
+                   (pushnew frame kept-frames))
                   (t
-                   (note-space-requirements-changed (sheet-parent pane) pane)))))))))))
+                   (let ((*top-level-sheets-to-layout* top-level-sheets))
+                     (note-space-requirements-changed (sheet-parent pane) pane))))))))
+        (mapc #'layout-frame resized-frames)
+        (dolist (frame kept-frames)
+          (multiple-value-call #'layout-frame
+            frame (bounding-rectangle-size (frame-top-level-sheet frame))))
+        (mapc #'change-space-requirements (first top-level-sheets))))))

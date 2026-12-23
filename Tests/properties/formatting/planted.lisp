@@ -1,1 +1,78 @@
 (cl:in-package #:clim-properties)
+
+(define-planted-defect formatting.widths-from-the-first-row
+    (:suite :mcclim.properties.formatting
+     :method (climi::adjust-table-cells (climi::standard-table-output-record t)))
+  (lambda (table stream)
+    (call-original table stream)
+    (let ((rows (slot-value table 'climi::rows))
+          (x-spacing (slot-value table 'climi::x-spacing)))
+      (loop for row across rows
+            do (loop for cell across row
+                     for first across (aref rows 0)
+                     for x = 0 then (+ x width x-spacing)
+                     for width = (if first (bounding-rectangle-width first) 0)
+                     when cell
+                       do (setf (output-record-position cell)
+                                (values x (bounding-rectangle-min-y cell))))))))
+
+(define-planted-defect formatting.x-spacing-ignored
+    (:suite :mcclim.properties.formatting
+     :method (climi::adjust-table-cells (climi::standard-table-output-record t)))
+  (lambda (table stream)
+    (let ((x-spacing (slot-value table 'climi::x-spacing)))
+      (setf (slot-value table 'climi::x-spacing) 0)
+      (unwind-protect (call-original table stream)
+        (setf (slot-value table 'climi::x-spacing) x-spacing)))))
+
+(define-planted-defect formatting.generation-separation-halved
+    (:suite :mcclim.properties.formatting
+     :method (climi::layout-graph-nodes (climi::standard-graph-output-record t t t)))
+  (lambda (graph stream arc-drawer arc-drawing-options)
+    (let ((separation (slot-value graph 'climi::generation-separation)))
+      (when (realp separation)
+        (setf (slot-value graph 'climi::generation-separation) (/ separation 2)))
+      (unwind-protect (call-original graph stream arc-drawer arc-drawing-options)
+        (setf (slot-value graph 'climi::generation-separation) separation)))))
+
+(define-planted-defect formatting.fills-one-word-too-many
+    (:suite :mcclim.properties.formatting :function climi::stream-text-break)
+  (lambda (stream cursor record start fresh-line-p)
+    (let* ((break (call-original stream cursor record start fresh-line-p))
+           (length (climi::text-output-record-length record))
+           (next (1+ break)))
+      (block nil
+        (climi::map-over-text-items (lambda (item index)
+                                      (when (eql item #\space)
+                                        (return (1+ index))))
+                                    record :start (min next length) :end length)
+        break))))
+
+(define-planted-defect formatting.fills-one-word-too-few
+    (:suite :mcclim.properties.formatting :function climi::stream-text-break)
+  (lambda (stream cursor record start fresh-line-p)
+    (let ((break (call-original stream cursor record start fresh-line-p))
+          (earlier nil))
+      (climi::map-over-text-items (lambda (item index)
+                                    (when (and (eql item #\space) (< (1+ index) break))
+                                      (setf earlier (1+ index))))
+                                  record :start start :end break)
+      (or earlier break))))
+
+(define-planted-defect formatting.conjunction-dropped
+    (:suite :mcclim.properties.formatting :function format-textual-list)
+  (lambda (sequence printer &rest options)
+    (apply #'call-original sequence printer
+           (alexandria:remove-from-plist options :conjunction))))
+
+(define-planted-defect formatting.item-list-slices-too-long
+    (:suite :mcclim.properties.formatting :function climi::adjust-item-list-1)
+  (lambda (record cells columns rows)
+    (call-original record cells (1+ columns) rows)))
+
+(define-planted-defect formatting.border-padding-dropped
+    (:suite :mcclim.properties.formatting
+     :function climi::invoke-surrounding-output-with-border)
+  (lambda (stream continuation &rest options)
+    (apply #'call-original stream continuation :padding 0
+           (alexandria:remove-from-plist options :padding))))

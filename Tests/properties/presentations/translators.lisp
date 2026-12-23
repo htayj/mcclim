@@ -322,16 +322,14 @@ LEVELS. Return the first table and the candidates."
 (defproperty presentations.translators.test-any-gesture
     ((descriptor (gen-presentations-translator :gestures '(t)))
      (button (gen-member :left :right)) (modifiers (gen-member 0 :shift)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "a translator with gesture T matches no event")
+    (:suite :mcclim.properties.presentations)
   (check-presentations-test (presentations-replace-type descriptor 1 '(:ptype :t))
                             '(:ptype :integer) 0 '(:ptype :t) button modifiers))
 
 (defproperty presentations.translators.test-from-parameters
     ((descriptor (gen-presentations-translator)) (range (gen-presentations-range))
      (object (integer)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "an INTEGER presentation of 1 does not match a translator from (INTEGER 0 2)")
+    (:suite :mcclim.properties.presentations)
   (check-presentations-test
    (presentations-replace-type descriptor 1 (presentations-typed-type range))
    '(:ptype :integer) object '(:ptype :t) :left 0))
@@ -339,8 +337,7 @@ LEVELS. Return the first table and the candidates."
 (defproperty presentations.translators.test-context-parameters
     ((descriptor (gen-presentations-translator)) (range (gen-presentations-range))
      (object (integer)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "a translator to INTEGER does not match the context (INTEGER 0 2)")
+    (:suite :mcclim.properties.presentations)
   (check-presentations-test descriptor '(:ptype :integer) object
                             (presentations-typed-type range) :left 0))
 

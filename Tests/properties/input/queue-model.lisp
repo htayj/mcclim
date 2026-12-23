@@ -38,7 +38,6 @@
 (define-input-descriptor :event (kind sheet x y)
   (and (assoc kind *input-event-classes*)
        (typep sheet '(integer 0 2))
-       (not (and (eq kind :configure) (= sheet 2)))
        (typep x '(integer 0 8))
        (typep y '(integer 0 8))))
 
@@ -48,7 +47,7 @@
              (gen-integer-in 0 8) (gen-integer-in 0 8)))
    (4 (tuple :event (gen-member :motion :repaint) (gen-integer-in 0 2)
              (gen-integer-in 0 8) (gen-integer-in 0 8)))
-   (1 (tuple :event :configure (gen-integer-in 0 1)
+   (1 (tuple :event :configure (gen-integer-in 0 2)
              (gen-integer-in 0 8) (gen-integer-in 0 8)))))
 
 (define-input-descriptor :append (event) (descriptor-kind-p event :event))
@@ -234,8 +233,7 @@
 
 (defproperty input.queue.listen-tells-whether-events-are-queued
     ((kind (gen-input-queue-kind)) (events (list (gen-input-event) :max-length 3)))
-    (:suite :mcclim.properties.input
-     :known-failure "queue-listen calls 0 as a wait function")
+    (:suite :mcclim.properties.input)
   (let ((queue (input-make-queue kind))
         (sheets (input-make-sheets)))
     (dolist (descriptor events)
@@ -244,8 +242,7 @@
 
 (defproperty input.queue.child-configuration-events-are-kept
     ((kind (gen-input-queue-kind)))
-    (:suite :mcclim.properties.input
-     :known-failure "configuration events for sheets below the top level are dropped")
+    (:suite :mcclim.properties.input)
   (let ((queue (input-make-queue kind))
         (event (input-make-event :configure (make-instance 'input-child-sheet) 0 0)))
     (climi::queue-append queue event)
@@ -253,8 +250,7 @@
 
 (defproperty input.queue.events-remain-readable-without-a-port
     ((kind (gen-input-queue-kind)) (operation (gen-member :read :read-no-hang :peek)))
-    (:suite :mcclim.properties.input
-     :known-failure "a simple queue without a port cannot be read")
+    (:suite :mcclim.properties.input)
   (let* ((queue (input-make-queue kind))
          (entry (input-entry-for '(:event :key 2 0 0) (input-make-sheets))))
     (climi::queue-append queue (input-entry-event entry))
@@ -263,8 +259,7 @@
 
 (defproperty input.queue.typed-peek-discards-other-events
     ((before (gen-integer-in 0 3)))
-    (:suite :mcclim.properties.input
-     :known-failure "event-peek with a type leaves the other events in the queue")
+    (:suite :mcclim.properties.input)
   (let* ((sheet (make-instance 'input-child-sheet))
          (press (input-make-event :press sheet 0 0)))
     (setf (climi::queue-port (sheet-event-queue sheet)) (make-instance 'input-silent-port))
@@ -287,8 +282,7 @@
 
 (defproperty input.queue.overdue-events-are-released-together
     ((kind (gen-input-queue-kind)) (count (gen-integer-in 0 5)))
-    (:suite :mcclim.properties.input
-     :known-failure "each queue operation releases at most one overdue event")
+    (:suite :mcclim.properties.input)
   (let ((queue (input-make-queue kind)))
     (loop for index from 0 below count
           do (climi::queue-schedule queue index 0))

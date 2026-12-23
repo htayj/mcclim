@@ -57,13 +57,13 @@
 ;;; adding and getting the kill object is just a fancy name for inserting a
 ;;; fresh line and getting items from a specified line.
 
-;;; This function adds the object in a fresh line of the buffer.
+;;; This function adds the object in a fresh line at the end of the buffer.
 (defun smooth-add-kill-object (buffer object merge)
   ;; The cursor is always located at the end of the line.
   (let ((cursor (internal-buffer-cursor buffer)))
     (ecase merge
       ((nil)
-       (cluffer:end-of-line cursor)
+       (smooth-end-of-buffer buffer cursor)
        (unless (cluffer:beginning-of-buffer-p cursor)
          (cluffer:split-line cursor)))
       (:front
