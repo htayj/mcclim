@@ -479,5 +479,5 @@ look inside a match unless INSIDE-MATCHES."
       (write-string string stream)
       (finish-output stream)
       (let ((advance (stream-cursor-position stream)))
-        (holds (formatting-close-p advance width *formatting-bearing*))
-        (holds (formatting-close-p advance delta *formatting-bearing*))))))
+        (holds (= advance width))
+        (holds (= advance delta))))))

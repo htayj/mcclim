@@ -1,0 +1,17 @@
+(defun measure (stream string style)
+  (clim:with-text-style (stream style)
+    (clim:window-clear stream)
+    (clim:stream-set-cursor-position stream 50 60)
+    (let ((size (multiple-value-list (clim:text-size stream string)))
+          (width (multiple-value-list (clim:stream-string-width stream string))))
+      (write-string string stream)
+      (force-output stream)
+      (list string :text-size size :string-width width :cursor (cursor stream)))))
+
+(let ((stream (canvas)) (result '()))
+  (dolist (style '((:fix :roman :normal) (:sans-serif :italic :large)))
+    (push (cons style
+                (mapcar #'(lambda (string) (guarded (measure stream string style)))
+                        '("." "W" "J" "f" "!" "wide row" "a b" "")))
+          result))
+  (reverse result))
