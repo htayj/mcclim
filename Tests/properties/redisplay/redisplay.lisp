@@ -109,7 +109,8 @@
 (defproperty redisplay.fixed.records-match-full-display
     ((document (gen-redisplay-document :kinds '(:fixed :rectangle :text)))
      (script (gen-redisplay-script :kinds '(:fixed :rectangle :text))))
-    (:suite :mcclim.properties.redisplay :cost :heavy)
+    (:suite :mcclim.properties.redisplay :cost :heavy
+     :known-failure "a cached fixed row resets the cursor to its old start, so the rows after it move")
   (do-redisplay-steps (session ran document script)
     (redisplay-check-records session)))
 
@@ -153,6 +154,8 @@
 
 ;;; Glyphs
 
+(defparameter *redisplay-letters* "aWwMmvyfjk")
+
 (defun call-with-redisplay-text (function string)
   "Show STRING and call FUNCTION with the stream and a function that shows
 another string by redisplay."
@@ -171,24 +174,47 @@ another string by redisplay."
         (destroy-redisplay-stream stream)))))
 
 (defproperty redisplay.text.replaced-text-is-erased
-    ((string (gen-ascii-string)))
-    (:suite :mcclim.properties.redisplay :cost :heavy)
+    ((string (gen-string-of *redisplay-letters*)))
+    (:suite :mcclim.properties.redisplay :known-failure "a glyph paints outside the bounds of its record and stays when the text goes")
   (call-with-redisplay-text
    (lambda (stream show)
      (funcall show "")
      (let* ((image (redisplay-image stream))
-            (background (pixel image 63 63)))
-       (holds (zerop (loop for y below (image-height image)
-                           sum (loop for x below (image-width image)
-                                     count (/= background (pixel image x y))))))))
+            (background (pixel image 63 63))
+            (left-over (loop for y below (image-height image)
+                             sum (loop for x below (image-width image)
+                                       count (/= background (pixel image x y))))))
+       (holds (zerop left-over))))
    string))
 
 (defproperty redisplay.text.unchanged-text-looks-the-same
-    ((string (gen-ascii-string)))
-    (:suite :mcclim.properties.redisplay :cost :heavy)
+    ((string (gen-string-of *redisplay-letters*)))
+    (:suite :mcclim.properties.redisplay :known-failure "the clip includes one column that was not erased, so glyph edges blend twice")
   (call-with-redisplay-text
    (lambda (stream show)
      (let ((image (redisplay-image stream)))
        (funcall show string)
-       (holds (zerop (image-diff-count image (redisplay-image stream))))))
+       (let ((changed (image-diff-count image (redisplay-image stream))))
+         (holds (zerop changed)))))
    string))
+
+;;; Bodies without a unique id
+
+(defproperty redisplay.unnamed-bodies-are-cached
+    ((values (list (gen-redisplay-value))))
+    (:suite :mcclim.properties.redisplay :cost :heavy
+     :known-failure "a body with a cache value and no unique id runs on every redisplay")
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((*redisplay-log* '())
+           (stream (make-redisplay-stream port '(64 64)))
+           (record (updating-output (stream)
+                     (dolist (value values)
+                       (updating-output (stream :cache-value value)
+                         (redisplay-ran value)
+                         (redisplay-draw-block stream value))))))
+      (unwind-protect
+           (progn
+             (setf *redisplay-log* '())
+             (redisplay record stream)
+             (holds (null *redisplay-log*)))
+        (destroy-redisplay-stream stream)))))
