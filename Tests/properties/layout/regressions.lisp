@@ -94,6 +94,9 @@
 (define-regression layout.frame.resize-restores.pin-2 layout.frame.resize-restores
   (:restraining (:vbox 0 :left :top (:fill) (:leaf 0 0 0 0 0 0))) 0 1)
 
+(define-regression layout.frame.history-in-scroller.pin-1 layout.frame.history-in-scroller
+  (:hbox 0 :left :top (:leaf 0 0 0 0 0 0)) ())
+
 (define-regression layout.frame.history.pin-1 layout.frame.history
   (:table 0 0 :left :top
    ((:hbox 0 :left :top (:leaf 0 0 0 0 0 0) (:leaf 0 6 6 0 0 0)))
