@@ -396,7 +396,9 @@
   ('((((1 2 3)))                               ()     "")
    '((((1 2 3)))                               (1 3)  "1,3")
    '((((:foo :bar)))                           (:foo) "Foo")
-   '((((:foo :bar)) :name-key string-downcase) (:foo) "foo"))
+   '((((:foo :bar)) :name-key string-downcase) (:foo) "foo")
+   '((((-1 -2) :value-key abs))                (1 2)  "-1,-2")
+   '((((("a" . 1) ("b" . 2)) :value-key cdr) :name-key car) (1 2) "a,b"))
   #+not-implemented :accept
   #+not-implemented (;; Invalid
                      '((((1 2 3)))                                            "4"   parse-error)

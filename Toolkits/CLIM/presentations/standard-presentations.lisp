@@ -607,14 +607,17 @@
                                    super-sequence super-test super-value-key)
                 t)))))
 
+(defun choice-name (object sequence test value-key name-key type)
+  (if-let ((position (position object sequence :test test :key value-key)))
+    (funcall name-key (elt sequence position))
+    ;; Should define a condition type here.
+    (error "~S is not of presentation type ~S" object type)))
+
 (define-presentation-method present (object (type completion) stream
                                      (view textual-view)
                                      &key acceptably for-context-type)
   (declare (ignore acceptably for-context-type))
-  (if-let ((obj-pos (position object sequence :test test :key value-key)))
-    (princ (funcall name-key (elt sequence obj-pos)) stream)
-    ;; Should define a condition type here.
-    (error "~S is not of presentation type ~S" object type)))
+  (princ (choice-name object sequence test value-key name-key type) stream))
 
 (define-presentation-method accept ((type completion)
                                     stream
@@ -722,7 +725,7 @@
   (let ((length (length object))
         (index  0))
     (do-sequence (element object)
-      (let ((name (funcall name-key element)))
+      (let ((name (choice-name element sequence test value-key name-key type)))
         (with-output-as-presentation
             (stream element (presentation-type-of element) :view view)
           (write-string name stream)))
@@ -734,7 +737,9 @@
 (define-presentation-method accept ((type subset-completion) stream (view textual-view)
                                     &key default default-type)
   (declare (ignore default default-type))
-  (let ((element-type `(completion ,sequence :test ,test :value-key ,value-key)))
+  (let ((element-type `((completion ,sequence :test ,test :value-key ,value-key)
+                        :name-key ,name-key
+                        :partial-completers ,partial-completers)))
     (loop
       with separators = (list separator)
       for element = (accept element-type ; i.e., the type parameter

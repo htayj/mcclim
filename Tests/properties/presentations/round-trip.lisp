@@ -62,8 +62,7 @@
 (define-presentations-round-trip presentations.round-trip.subset
   (gen-presentations-choice :names '(:subset :subset-sequence)))
 (define-presentations-round-trip presentations.round-trip.subset-alist
-  (gen-presentations-choice :names '(:subset-alist))
-  :known-failure "PRESENT of SUBSET-ALIST prints the values instead of their names")
+  (gen-presentations-choice :names '(:subset-alist)))
 (define-presentations-round-trip presentations.round-trip.sequence
   (gen-presentations-sequence))
 (define-presentations-round-trip presentations.round-trip.sequence-of-other-types
