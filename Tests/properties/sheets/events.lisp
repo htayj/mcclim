@@ -346,8 +346,7 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
 
 (defproperty sheets.hygiene.top-level-focus
     ((depth (gen-integer-in 0 1)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "a top-level sheet passes the focus to a sheet it has disowned")
+    (:suite :mcclim.properties.sheets)
   (sheets-call-with-degrafted
    (lambda (port world)
      (setf (port-keyboard-input-focus port)
