@@ -106,8 +106,7 @@
 (defproperty layout.frame.history-in-grid
     ((tree (gen-layout-table :kind :grid :max-spacing 0 :pane #'gen-layout-box))
      (operations (list (gen-layout-operation) :max-length 12)))
-    (:suite :mcclim.properties.layout :cost :stateful
-     :known-failure "a grid does not lay out a child again if its cell keeps its size")
+    (:suite :mcclim.properties.layout :cost :stateful)
   (layout-check-history tree operations))
 
 (defproperty layout.restraining.outside-keeps

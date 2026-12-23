@@ -968,10 +968,10 @@ application since the last such change that a map or unmap event confirmed."))
           (dotimes (row row-count)
             (dotimes (column column-count)
               (when-let ((child (aref array row column)))
-                (move-and-resize-sheet child
-                                       (* column (+ cell-width x-spacing))
-                                       (* row (+ cell-height y-spacing))
-                                       cell-width cell-height)))))))))
+                (layout-child child :expand :expand
+                              (* column (+ cell-width x-spacing))
+                              (* row (+ cell-height y-spacing))
+                              cell-width cell-height)))))))))
 
 ;;; SPACING PANE
 
