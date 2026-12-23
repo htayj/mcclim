@@ -1,1 +1,40 @@
 (cl:in-package #:clim-properties)
+
+(define-planted-defect redisplay.cache-always-valid
+    (:suite :mcclim.properties.redisplay
+     :method (climi::output-record-cache-test (standard-updating-output-record)))
+  (lambda (record)
+    (declare (ignore record))
+    (constantly t)))
+
+(define-planted-defect redisplay.cache-never-valid
+    (:suite :mcclim.properties.redisplay
+     :method (climi::output-record-cache-test (standard-updating-output-record)))
+  (lambda (record)
+    (declare (ignore record))
+    (constantly nil)))
+
+;;; Both the difference set and the dirty region of the stream cover the old
+;;; positions, so the defect sits where the two meet.
+(define-planted-defect redisplay.old-position-not-erased
+    (:suite :mcclim.properties.redisplay
+     :method (dispatch-repaint (immediate-repainting-mixin t)))
+  (lambda (sheet region)
+    (call-original sheet
+                   (if (typep sheet 'redisplay-stream)
+                       (region-intersection
+                        region (bounding-rectangle (stream-output-history sheet)))
+                       region))))
+
+(define-planted-defect redisplay.cached-record-not-moved
+    (:suite :mcclim.properties.redisplay :function climi::set-output-record-origin*)
+  (lambda (record x y)
+    (declare (ignore record x y))
+    nil))
+
+(define-planted-defect redisplay.fixed-position-ignored
+    (:suite :mcclim.properties.redisplay
+     :method (output-record-fixed-position (standard-updating-output-record)))
+  (lambda (record)
+    (declare (ignore record))
+    nil))

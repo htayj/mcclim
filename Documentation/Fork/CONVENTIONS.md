@@ -30,6 +30,11 @@ decisions and the phases.
 - The machine is shared and short of memory. Run every build, test, SBCL
   image, Xvfb session and benchmark through
   `agent-job --memory-max 4G -- COMMAND ...`, one job at a time.
+- At most two builds run at once across all workers. Take a slot for every
+  build, test, SBCL image or replay:
+  `flock -w 14400 ~/worktrees/.mcclim-slot.N agent-job --memory-max 4G -- COMMAND ...`
+  with N 0 or 1 (pick one at random each time). Do not hold a slot while you
+  read or think.
 - If a job is killed for memory, report it; do not raise the limit above 6G.
 - Use the flake: `nix develop -c scripts/test` runs the unit suite and the
   warning gate, and `nix develop -c scripts/gui-replay CASE` runs a GUI
