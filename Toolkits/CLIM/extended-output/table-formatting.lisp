@@ -570,11 +570,9 @@
                           (with-bounding-rectangle* (:width width :height height) cell
                             (maxf (aref widthen j) width)
                             (maxf (aref heights i) height)
-                            (when (eq (cell-align-y cell) :baseline)
-                              (multiple-value-bind (bx by) (output-record-offset cell)
-                                (declare (ignore bx))
-                                (maxf (aref ascents i) by)
-                                (maxf (aref descents i) (- height by))))))))
+                            (when-let ((baseline (cell-baseline cell)))
+                              (maxf (aref ascents i) baseline)
+                              (maxf (aref descents i) (- height baseline)))))))
 
         ;; baseline aligned cells can force the row to be taller.
         (loop for i from 0 below nrows do
@@ -668,7 +666,7 @@
                                             current-x cell-y
                                             current-max-w
                                             cell-h
-                                            (output-record-offset-y item))))
+                                            (or (cell-baseline item) 0))))
                  (setf current-n 0)
                  (if row-wise-p
                      (setf current-x x0
@@ -690,7 +688,7 @@
                      (finish-slice))
                    (maxf current-max-w cell-w)
                    (maxf current-max-h cell-h)
-                   (maxf current-max-b (output-record-offset-y item))
+                   (maxf current-max-b (or (cell-baseline item) 0))
                    (incf current-n)
                    (if row-wise-p
                        (progn
@@ -729,6 +727,14 @@
               (compute-limits-for-cols))
         (adjust-item-list-1 record n-elements max-size row-wise)))))
 
+;;; The distance from the top of CELL to the baseline it is aligned on or NIL if
+;;; it is aligned otherwise. Cells without text are aligned at the bottom.
+(defun cell-baseline (cell)
+  (when (member (cell-align-y cell) '(nil :baseline))
+    (multiple-value-bind (x y textp) (output-record-offset cell)
+      (declare (ignore x))
+      (and textp y))))
+
 (defun adjust-cell* (cell x y w h ascent)
   (setf (output-record-position cell)
         (values
@@ -741,6 +747,6 @@
            (:bottom (- (+ y h) (bounding-rectangle-height cell)))
            (:center (+ y (/ (- h (bounding-rectangle-height cell)) 2)))
            ((nil :baseline)
-            ;; make (+ y ascents) line up with (+ y1 b)
-            ;; that is y+a = y1+b -> y1= y+a-b
-            (+ y (- ascent (output-record-offset-y cell))))))))
+            (if-let ((baseline (cell-baseline cell)))
+              (+ y (- ascent baseline))
+              (- (+ y h) (bounding-rectangle-height cell))))))))

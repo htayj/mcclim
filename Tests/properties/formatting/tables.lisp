@@ -423,8 +423,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 
 (defproperty formatting.table.graphics-align-at-the-bottom
     ((boxes (tuple (gen-formatting-box) (gen-formatting-box))))
-    (:suite :mcclim.properties.formatting
-     :known-failure "graphical cells aligned on the baseline hang from it by their origin")
+    (:suite :mcclim.properties.formatting)
   (let ((bottoms (mapcar #'formatting-bottom
                          (first (formatting-table-lines
                                  (formatting-table-capture (stream)
