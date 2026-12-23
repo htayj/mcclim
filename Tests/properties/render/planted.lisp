@@ -13,3 +13,10 @@
     (let ((path (apply #'call-original arguments)))
       (setf (mcclim-render::path-closed path) nil)
       path)))
+
+(define-planted-defect render.dash-after-the-end
+    (:suite :mcclim.properties.render :function mcclim-render::dash-path)
+  (lambda (path lengths)
+    (let ((end (first (mcclim-render::path-reversed-points path))))
+      (append (call-original path lengths)
+              (list (mcclim-render::make-path (car end) (cdr end)))))))

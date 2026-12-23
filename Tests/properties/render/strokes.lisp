@@ -119,3 +119,32 @@
                      for after = (pixel moved (+ x dx) (+ y dy))
                      do (holds (<= (pixel-distance before after) 1)
                                "pixel (~D ~D) is #x~X, moved it is #x~X" x y before after))))))
+
+(defproperty render.dashed-line-is-its-dashes
+    ((pattern (list (tuple (gen-integer-in 1 8) (gen-integer-in 7 12))
+                    :min-length 1 :max-length 2))
+     (periods (gen-integer-in 1 3)) (extra (gen-integer-in 0 6)) (vertical (gen-boolean))
+     (thickness (gen-integer-in 1 6)) (cap (gen-member :butt :round :square)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((lengths (apply #'append pattern))
+         (length (+ extra (* periods (reduce #'+ lengths))))
+         (dashes (loop with position = 0
+                       for index from 0
+                       for next = (+ position (nth (mod index (length lengths)) lengths))
+                       while (< position length)
+                       when (evenp index)
+                         collect (list position (min next length))
+                       do (setf position next))))
+    (classify (if (zerop extra) :ends-with-a-gap :ends-with-a-dash))
+    (flet ((image (lines &rest options)
+             (apply #'render-stroke-image
+                    (lambda (stream line-style)
+                      (loop for (start end) in lines
+                            do (if vertical
+                                   (draw-line* stream 9 (+ 4 start) 9 (+ 4 end)
+                                               :line-style line-style)
+                                   (draw-line* stream (+ 4 start) 9 (+ 4 end) 9
+                                               :line-style line-style))))
+                    :thickness thickness :cap-shape cap options)))
+      (holds (images-equal (image dashes)
+                           (image (list (list 0 length)) :dashes lengths))))))

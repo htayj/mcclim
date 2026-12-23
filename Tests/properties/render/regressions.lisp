@@ -19,3 +19,7 @@
 (define-regression render.ellipse-outline-moves-by-whole-pixels.pin-1
     render.ellipse-outline-moves-by-whole-pixels
   2 9 1 0 1 1 :miter)
+
+(define-regression render.dashed-line-is-its-dashes.pin-1
+    render.dashed-line-is-its-dashes
+  ((3 7)) 1 0 nil 1 :square)

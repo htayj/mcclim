@@ -7,6 +7,7 @@
       dashes)))
 
 (defun dash-path (path lengths)
+  "The dashes of PATH. A dash that would start where the path ends is left out."
   (let ((points (path-distinct-points path))
         (dashes '())
         (dash '())
@@ -23,7 +24,7 @@
             while to
             do (multiple-value-bind (direction available) (segment-direction from to)
                  (loop with position = 0d0
-                       while (<= missing (- available position))
+                       while (< (+ missing +distinct-distance+) (- available position))
                        do (incf position missing)
                           (push (offset-point from direction 0 position) dash)
                           (finish-dash)
