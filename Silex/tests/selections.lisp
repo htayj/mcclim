@@ -1,5 +1,7 @@
 (in-package "SILEX/TESTS")
 
+(5am:in-suite :silex)
+
 ;;; Constructors
 (5am:def-test construct ()
   "Construct a few tests, verify that constructors return correct data types."

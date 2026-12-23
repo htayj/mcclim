@@ -188,28 +188,29 @@
                        ;;
                        ;; Handling an event may degraft sheets (i.e. dismiss a
                        ;; menu) that already have events in the shared queue.
-                       ;; Events for degrafted sheets are ignored.
-                       when (sheet-grafted-p sheet)
-                       do (with-output-buffered (tracked-sheet)
-                            (with-output-buffered (sheet)
-                              (cond ((not (or multiple-window
-                                              (eql tracked-sheet sheet)))
-                                     ;; Event is not intercepted.
-                                     (handle-event sheet event))
-                                    ((typep event 'pointer-event)
-                                     (track-pointer-event event))
-                                    (t
-                                     (track-event state event nil nil)))
-                              ;; As a special exception, whenever a device event changes
-                              ;; the modifier state, we synthesize an event, so that
-                              ;; mouse-only and non-MULTIPLE-WINDOW handling can still
-                              ;; react to changed keyboard modifiers.
-                              (when (typep event 'device-event)
-                                (let ((new-state (event-modifier-state event)))
-                                  (when (not (eql modifier-state new-state))
-                                    (track-pointer-event
-                                     (synthesize-pointer-motion-event port pointer)))
-                                  (setf modifier-state new-state)))))))))
+                       ;; HANDLE-EVENT decides which of these are ignored.
+                       do (if (not (sheet-grafted-p sheet))
+                              (handle-event sheet event)
+                              (with-output-buffered (tracked-sheet)
+                                (with-output-buffered (sheet)
+                                  (cond ((not (or multiple-window
+                                                  (eql tracked-sheet sheet)))
+                                         ;; Event is not intercepted.
+                                         (handle-event sheet event))
+                                        ((typep event 'pointer-event)
+                                         (track-pointer-event event))
+                                        (t
+                                         (track-event state event nil nil)))
+                                  ;; As a special exception, whenever a device event changes
+                                  ;; the modifier state, we synthesize an event, so that
+                                  ;; mouse-only and non-MULTIPLE-WINDOW handling can still
+                                  ;; react to changed keyboard modifiers.
+                                  (when (typep event 'device-event)
+                                    (let ((new-state (event-modifier-state event)))
+                                      (when (not (eql modifier-state new-state))
+                                        (track-pointer-event
+                                         (synthesize-pointer-motion-event port pointer)))
+                                      (setf modifier-state new-state))))))))))
       (if (keyboard-handler state)
           (with-input-focus (tracked-sheet)
             (do-it))

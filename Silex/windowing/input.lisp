@@ -40,6 +40,13 @@
   (when (%sheet-event-queue-owner-p sheet)
     (setf (queue-port (sheet-event-queue sheet)) nil)))
 
+;;; A sheet may be degrafted while events for it are still in a queue, possibly
+;;; one that it shares with other sheets.
+(defmethod handle-event :around ((sheet basic-sheet) event)
+  (when (or (not (typep event 'display-event))
+            (sheet-grafted-p sheet))
+    (call-next-method)))
+
 (defmethod dispatch-event ((sheet standard-sheet-input-mixin) event)
   (queue-event sheet event))
 
