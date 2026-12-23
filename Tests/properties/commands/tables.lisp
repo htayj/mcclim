@@ -586,8 +586,7 @@ before this one, which keeps the menus acyclic."
 
 (defproperty commands.tables.line-name-ignores-case
     ((text (gen-commands-text)) (change (gen-member :same :upcase :downcase)))
-    (:suite :mcclim.properties.commands
-     :known-failure "command-line names are looked up by exact case")
+    (:suite :mcclim.properties.commands)
   (commands-with-package ()
     (let ((table (make-command-table (commands-symbol "TABLE"))))
       (add-command-to-command-table (commands-command 0) table :name text)

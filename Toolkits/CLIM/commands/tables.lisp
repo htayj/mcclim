@@ -30,7 +30,7 @@
     :accessor commands
     :type hash-table)
    (command-line-names
-    :initform (make-hash-table :test #'equal)
+    :initform (make-hash-table :test #'equalp)
     :accessor command-line-names
     :type hash-table)
    (presentation-translators
