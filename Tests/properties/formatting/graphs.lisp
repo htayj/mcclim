@@ -422,8 +422,7 @@ separation and the nodes of a generation by at least theirs."
 
 (defproperty formatting.border.underline-follows-the-baseline
     ((word (gen-formatting-word)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "the underline is drawn at the bottom of the text, below its descent")
+    (:suite :mcclim.properties.formatting)
   (multiple-value-bind (inner border) (formatting-border-parts :underline word)
     (let ((baseline (+ (formatting-top inner)
                        (nth-value 1 (formatting-capture (stream)
