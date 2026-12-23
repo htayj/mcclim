@@ -64,6 +64,27 @@
                               (render-pixel-corners x y))))
      (constantly nil))))
 
+(defproperty render.small-closed-outline-has-no-hole
+    ((width (gen-integer-in 1 8)) (height (gen-integer-in 1 8)) (slant (gen-integer-in -3 3))
+     (thickness (gen-integer-in 1 12)) (joint (gen-member :miter :bevel :round)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((corners (loop for (x y) in (list (list 0 0) (list width 0)
+                                           (list (+ width slant) height) (list slant height))
+                        collect (list (+ x 28) (+ y 28))))
+         (segments (loop for (from to) on (append corners (list (first corners)))
+                         when to collect (list from to))))
+    (render-check-pixels
+     (render-stroke-image (lambda (stream line-style)
+                            (draw-polygon* stream (apply #'append corners)
+                                           :closed t :filled nil :line-style line-style))
+                          :thickness thickness :joint-shape joint)
+     (lambda (x y)
+       (loop for (from to) in segments
+               thereis (every (lambda (corner)
+                                (render-inside-segment-p corner from to (/ thickness 2)))
+                              (render-pixel-corners x y))))
+     (constantly nil))))
+
 (defun render-ellipse-points (cx cy rx slant ry count)
   (loop for index below count
         for angle = (/ (* 2 pi index) count)
