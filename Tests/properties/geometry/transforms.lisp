@@ -286,8 +286,7 @@
 
 (defproperty geometry.transform.rectangle-error-names-rectangle
     ((transformation (gen-singular-transformation)) (a (gen-point)) (b (gen-point)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the error carries y2 where y1 belongs")
+    (:suite :mcclim.properties.geometry)
   (destructuring-bind ((x1 y1) (x2 y2)) (list (rest a) (rest b))
     (handler-case (transform-rectangle* (realize transformation) x1 y1 x2 y2)
       (climi::rectangle-transformation-error (condition)
