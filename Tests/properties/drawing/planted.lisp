@@ -27,14 +27,9 @@
       (call-original stream (list* :scene (reverse operations) others)))))
 
 (define-planted-defect drawing.stroke-too-thick
-    (:suite :mcclim.properties.drawing :function mcclim-render::stroke-path)
-  (lambda (path line-style medium)
-    (call-original path
-                   (make-line-style :thickness (+ 4 (line-style-thickness line-style))
-                                    :cap-shape (line-style-cap-shape line-style)
-                                    :joint-shape (line-style-joint-shape line-style)
-                                    :dashes (line-style-dashes line-style))
-                   medium)))
+    (:suite :mcclim.properties.drawing :function mcclim-render::stroke-contours)
+  (lambda (path thickness joint cap)
+    (call-original path (+ 4 thickness) joint cap)))
 
 (define-planted-defect drawing.over-swaps-colors
     (:suite :mcclim.properties.drawing

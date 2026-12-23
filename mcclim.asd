@@ -184,6 +184,11 @@ interface management system."
                                            (:file "replay")
                                            (:file "planted")
                                            (:file "regressions")))
+                             (:module "render"
+                              :serial t
+                              :components ((:file "strokes")
+                                           (:file "planted")
+                                           (:file "regressions")))
                              (:module "redisplay"
                               :serial t
                               :components ((:file "documents")

@@ -1,0 +1,191 @@
+(cl:in-package #:clim-properties)
+
+(5am:def-suite :mcclim.properties.render :in :mcclim.properties)
+
+;;; The renderer rounds coordinates to 1/256 of a pixel, so a pixel is judged only
+;;; if it is farther than this from the edge of the ink.
+(defparameter *render-margin* 1/32)
+
+(defun render-stroke-image (function &rest line-style-options)
+  "Black lines on white. FUNCTION gets the stream and a line style."
+  (with-raster-image (stream)
+    (funcall function stream (apply #'make-line-style line-style-options))))
+
+(defun render-pixel-corners (x y)
+  (list (list x y) (list (1+ x) y) (list (1+ x) (1+ y)) (list x (1+ y))))
+
+(defun render-inside-segment-p (point a b half)
+  "Is POINT within HALF of the line from A to B, and not beyond its ends?"
+  (let* ((dx (- (first b) (first a))) (dy (- (second b) (second a)))
+         (length (sqrt (float (+ (* dx dx) (* dy dy)) 1d0)))
+         (px (- (first point) (first a))) (py (- (second point) (second a)))
+         (along (/ (+ (* px dx) (* py dy)) length))
+         (across (/ (- (* px dy) (* py dx)) length)))
+    (and (<= *render-margin* along (- length *render-margin*))
+         (<= (abs across) (- half *render-margin*)))))
+
+(defun render-check-pixels (image inside-p outside-p)
+  (dotimes (y +canvas-size+)
+    (dotimes (x +canvas-size+)
+      (let ((pixel (pixel image x y)))
+        (cond ((funcall inside-p x y)
+               (classify :inside)
+               (holds (= #xFF000000 pixel) "a hole at (~D ~D): #x~X" x y pixel))
+              ((funcall outside-p x y)
+               (holds (= #xFFFFFFFF pixel) "ink at (~D ~D): #x~X" x y pixel)))))))
+
+(defun gen-render-vertex ()
+  (generator (tuple (gen-integer-in 0 10) (gen-integer-in 0 10))))
+
+(defproperty render.outline-covers-its-segments
+    ((a (gen-render-vertex)) (b (gen-render-vertex)) (c (gen-render-vertex))
+     (others (list (gen-render-vertex) :max-length 3))
+     (thickness (gen-integer-in 1 12)) (joint (gen-member :miter :bevel :round))
+     (cap (gen-member :butt :round :square)) (closed (gen-boolean)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((points (loop for (x y) in (list* a b c others)
+                       collect (list (+ x 27) (+ y 27))))
+         (segments (loop for (from to) on (if closed
+                                              (append points (list (first points)))
+                                              points)
+                         when (and to (not (equal from to)))
+                           collect (list from to)))
+         (half (/ thickness 2)))
+    (render-check-pixels
+     (render-stroke-image (lambda (stream line-style)
+                            (draw-polygon* stream (apply #'append points)
+                                           :closed closed :filled nil
+                                           :line-style line-style))
+                          :thickness thickness :joint-shape joint :cap-shape cap)
+     (lambda (x y)
+       (loop for (from to) in segments
+               thereis (every (lambda (corner)
+                                (render-inside-segment-p corner from to half))
+                              (render-pixel-corners x y))))
+     (constantly nil))))
+
+(defproperty render.small-closed-outline-has-no-hole
+    ((width (gen-integer-in 1 8)) (height (gen-integer-in 1 8)) (slant (gen-integer-in -3 3))
+     (thickness (gen-integer-in 1 12)) (joint (gen-member :miter :bevel :round)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((corners (loop for (x y) in (list (list 0 0) (list width 0)
+                                           (list (+ width slant) height) (list slant height))
+                        collect (list (+ x 28) (+ y 28))))
+         (segments (loop for (from to) on (append corners (list (first corners)))
+                         when to collect (list from to))))
+    (render-check-pixels
+     (render-stroke-image (lambda (stream line-style)
+                            (draw-polygon* stream (apply #'append corners)
+                                           :closed t :filled nil :line-style line-style))
+                          :thickness thickness :joint-shape joint)
+     (lambda (x y)
+       (loop for (from to) in segments
+               thereis (every (lambda (corner)
+                                (render-inside-segment-p corner from to (/ thickness 2)))
+                              (render-pixel-corners x y))))
+     (constantly nil))))
+
+(defun render-ellipse-points (cx cy rx slant ry count)
+  (loop for index below count
+        for angle = (/ (* 2 pi index) count)
+        collect (list (+ cx (* rx (cos angle)) (* slant (sin angle)))
+                      (+ cy (* ry (sin angle))))))
+
+(defun render-distance-to-point (point x y)
+  "The distances from POINT to the nearest and to the farthest place in a pixel."
+  (destructuring-bind (px py) point
+    (let ((left (- px x)) (top (- py y)))
+      (flet ((norm (dx dy) (sqrt (float (+ (* dx dx) (* dy dy)) 1d0))))
+        (values (norm (- left (alexandria:clamp left 0 1)) (- top (alexandria:clamp top 0 1)))
+                (norm (max (abs left) (abs (- 1 left))) (max (abs top) (abs (- 1 top)))))))))
+
+(defproperty render.ellipse-outline-is-an-even-band
+    ((rx (gen-integer-in 1 24)) (ry (gen-integer-in 1 24)) (slant (gen-integer-in -6 6))
+     (dx (gen-member 0 1/2 1/3)) (dy (gen-member 0 1/2 1/3)) (thickness (gen-integer-in 1 12))
+     (joint (gen-member :miter :bevel :round)) (cap (gen-member :butt :round :square)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((cx (+ 32 dx)) (cy (+ 32 dy)) (half (/ thickness 2))
+         (points (render-ellipse-points cx cy rx slant ry 400)))
+    (flet ((near-p (x y)
+             (loop for point in points
+                   minimize (values (render-distance-to-point point x y)))))
+      (render-check-pixels
+       (render-stroke-image (lambda (stream line-style)
+                              (draw-ellipse* stream cx cy rx 0 slant ry :filled nil
+                                                                        :line-style line-style))
+                            :thickness thickness :joint-shape joint :cap-shape cap)
+       (lambda (x y)
+         (loop for point in points
+                 thereis (<= (nth-value 1 (render-distance-to-point point x y))
+                             (- half *render-margin*))))
+       ;; The points are at most 0.4 apart, so half of that may be missing.
+       (lambda (x y)
+         (< (+ half 1/4) (near-p x y)))))))
+
+(defproperty render.ellipse-outline-moves-by-whole-pixels
+    ((rx (gen-integer-in 1 20)) (ry (gen-integer-in 1 20)) (slant (gen-integer-in -6 6))
+     (dx (gen-integer-in -4 4)) (dy (gen-integer-in -4 4)) (thickness (gen-integer-in 1 6))
+     (joint (gen-member :miter :bevel :round)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (flet ((image (cx cy)
+           (render-stroke-image
+            (lambda (stream line-style)
+              (draw-ellipse* stream cx cy rx 0 slant ry :filled nil :line-style line-style))
+            :thickness thickness :joint-shape joint)))
+    (let ((image (image 32 32))
+          (moved (image (+ 32 dx) (+ 32 dy))))
+      (loop for y from 4 below (- +canvas-size+ 4)
+            do (loop for x from 4 below (- +canvas-size+ 4)
+                     for before = (pixel image x y)
+                     for after = (pixel moved (+ x dx) (+ y dy))
+                     do (holds (<= (pixel-distance before after) 1)
+                               "pixel (~D ~D) is #x~X, moved it is #x~X" x y before after))))))
+
+(defproperty render.dashed-line-is-its-dashes
+    ((pattern (list (tuple (gen-integer-in 1 8) (gen-integer-in 7 12))
+                    :min-length 1 :max-length 2))
+     (periods (gen-integer-in 1 3)) (extra (gen-integer-in 0 6)) (vertical (gen-boolean))
+     (thickness (gen-integer-in 1 6)) (cap (gen-member :butt :round :square)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((lengths (apply #'append pattern))
+         (length (+ extra (* periods (reduce #'+ lengths))))
+         (dashes (loop with position = 0
+                       for index from 0
+                       for next = (+ position (nth (mod index (length lengths)) lengths))
+                       while (< position length)
+                       when (evenp index)
+                         collect (list position (min next length))
+                       do (setf position next))))
+    (classify (if (zerop extra) :ends-with-a-gap :ends-with-a-dash))
+    (flet ((image (lines &rest options)
+             (apply #'render-stroke-image
+                    (lambda (stream line-style)
+                      (loop for (start end) in lines
+                            do (if vertical
+                                   (draw-line* stream 9 (+ 4 start) 9 (+ 4 end)
+                                               :line-style line-style)
+                                   (draw-line* stream (+ 4 start) 9 (+ 4 end) 9
+                                               :line-style line-style))))
+                    :thickness thickness :cap-shape cap options)))
+      (holds (images-equal (image dashes)
+                           (image (list (list 0 length)) :dashes lengths))))))
+
+(defproperty render.image-has-the-requested-size
+    ((operations (list (gen-draw-op) :min-length 1 :max-length 5))
+     (width (frequency (1 :compute) (1 (gen-integer-in 1 80))))
+     (height (frequency (1 :compute) (1 (gen-integer-in 1 80)))))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((scene (list :scene operations nil nil))
+         (image (render-scene scene :width width :height height))
+         (fixed (render-scene scene :width 200 :height 200)))
+    (when (integerp width)
+      (holds (= width (image-width image))))
+    (when (integerp height)
+      (holds (= height (image-height image))))
+    (dotimes (y (image-height fixed))
+      (dotimes (x (image-width fixed))
+        (cond ((and (< x (image-width image)) (< y (image-height image)))
+               (holds (= (pixel fixed x y) (pixel image x y)) "at (~D ~D)" x y))
+              ((and (or (eq width :compute) (< x width))
+                    (or (eq height :compute) (< y height)))
+               (holds (= #xFFFFFFFF (pixel fixed x y)) "(~D ~D) was cut off" x y)))))))

@@ -11,10 +11,12 @@
                (:file "types")
                (:file "utilities")
                (:file "image")
-               (:file "vectors")
                (:module "render"
                 :serial t
-                :components ((:file "prim-arc")))
+                :components ((:file "path")
+                             (:file "stroke")
+                             (:file "dash")))
+               (:file "vectors")
                (:module "backend"
                 :serial t
                 :components ((:file "mirror")

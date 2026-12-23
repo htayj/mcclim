@@ -35,12 +35,9 @@
     ((x (gen-integer-in 8 48)) (y (gen-integer-in 8 48))
      (width (gen-integer-in 1 5)) (height (gen-integer-in 1 5)) (ink (gen-ink))
      (thickness (gen-integer-in 5 6)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "parts of the outline are only half covered"
-     :cost :heavy)
-  (let ((*drawing-check-known-failures* t))
-    (drawing-check-alone (list :draw-rectangle (list :rect x y width height) nil ink
-                               (list :line-style thickness :butt :miter nil)))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-alone (list :draw-rectangle (list :rect x y width height) nil ink
+                             (list :line-style thickness :butt :miter nil))))
 
 (defproperty drawing.shape.outlined-polygon
     ((operation (tuple :draw-polygon (gen-canvas-polygon) nil (gen-ink) (gen-line-style))))
@@ -76,12 +73,9 @@
     ((x (gen-integer-in 4 16)) (y (gen-integer-in 4 60)) (ink (gen-ink))
      (thickness (gen-integer-in 1 6)) (cap (gen-member :square :round))
      (dashes (gen-integer-in 0 8)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "a dash of no length is drawn if a gap ends where the line ends"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (let* ((line-style (list :line-style thickness cap :miter dashes))
-         (length (reduce #'+ (drawing-dash-pattern line-style)))
-         (*drawing-check-known-failures* t))
+         (length (reduce #'+ (drawing-dash-pattern line-style))))
     (drawing-check-alone (list :draw-line (list :line x y (+ x length) y) ink line-style))))
 
 (defproperty drawing.shape.point
@@ -185,9 +179,7 @@
     ((operation (tuple :draw-ellipse (gen-canvas-ellipse) nil (gen-ink)
                        (gen-drawing-solid-line-style)))
      (dx (gen-drawing-offset)) (dy (gen-drawing-offset)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "a joint is drawn where the outline starts"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-check-translated (list :scene (list operation) nil nil) dx dy
                             *drawing-rounding-tolerance*))
 
@@ -220,9 +212,7 @@
 
 (defproperty drawing.scene.computed-size-with-negative-coordinates
     ((operations (gen-drawing-operations #'gen-draw-op 5)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "rows and columns past the computed size are not cleared"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-check-computed-size (list :scene operations nil nil) +canvas-size+))
 
 (defproperty drawing.scene.translucent-rectangles-blend
@@ -293,11 +283,8 @@
     ((transformation (gen-drawing-rectilinear-transformation))
      (ellipse (gen-drawing-full-ellipse)) (ink (gen-ink))
      (line-style (gen-drawing-solid-line-style)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "ink is missing where the pieces of the outline join"
-     :cost :heavy)
-  (let ((*drawing-check-known-failures* t))
-    (drawing-check-transformed transformation ellipse nil ink line-style)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-transformed transformation ellipse nil ink line-style))
 
 (defproperty drawing.transform.affine-agrees-with-geometry
     ((transformation (map (lambda (shear-x sx sy shear-y tx ty)

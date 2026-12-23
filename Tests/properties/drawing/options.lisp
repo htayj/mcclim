@@ -46,9 +46,7 @@
     (drawing-check-clip scene clip 1)))
 
 (defproperty drawing.clip.polygons-signal-nothing ((clip (gen-canvas-polygon)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "a polygonal clip that crosses an outer rectangular one divides by zero"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (with-raster-image (stream)
     (with-drawing-options (stream :clipping-region (make-rectangle* 0 0 +canvas-size+
                                                                     +canvas-size+))
