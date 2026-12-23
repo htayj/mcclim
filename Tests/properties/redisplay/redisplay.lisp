@@ -243,6 +243,31 @@ to the right and lower side."
                     (pixel (if inside open blank) column row))
                  "column ~D, row ~D" column row))))))
 
+(defparameter *redisplay-overhanging-letters* (format nil "aWJfj~C" (code-char #x301))
+  "Some of these stick out of the space between the cursor positions around them.")
+
+(defproperty redisplay.text.ink-stays-in-its-record
+    ((string (gen-string-of *redisplay-overhanging-letters*))
+     (family (gen-member :fix :serif :sans-serif)) (face (gen-member :roman :italic))
+     (size (gen-integer-in 6 24)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(1000 80))))
+      (unwind-protect
+           (with-drawing-options (stream :text-style (make-text-style family face size))
+             (setf (stream-cursor-position stream) (values 40 20))
+             (write-string string stream)
+             (let* ((image (redisplay-image stream))
+                    (background (pixel image 999 79)))
+               (with-bounding-rectangle* (x1 y1 x2 y2) (stream-output-history stream)
+                 (dotimes (row (image-height image))
+                   (dotimes (column (image-width image))
+                     (unless (= background (pixel image column row))
+                       (holds (and (<= x1 column) (<= (1+ column) x2)
+                                   (<= y1 row) (<= (1+ row) y2))
+                              "column ~D, row ~D" column row)))))))
+        (destroy-redisplay-stream stream)))))
+
 ;;; Bodies without a unique id
 
 (defproperty redisplay.unnamed-bodies-are-cached

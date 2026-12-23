@@ -1662,11 +1662,7 @@ the associated sheet can be determined."
       (case align-x
         (:left (setf after sw))
         (:right (setf after 0))
-        (:center (setf after (/ sw 2)))
-        (:baseline
-         (case (graphics-state-line-direction graphic)
-           (:left-to-right (setf after sw))
-           (:right-to-left (setf after 0)))))
+        (:center (setf after (/ sw 2))))
       (case align-y
         (:top    (setf below sh))
         (:bottom (setf below 0))

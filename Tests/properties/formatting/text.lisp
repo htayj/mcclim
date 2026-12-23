@@ -472,8 +472,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.text-size.cursor-advances-by-the-width
     ((string (gen-ascii-string)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "the cursor advances by the extent of the ink, not by the string width")
+    (:suite :mcclim.properties.formatting)
   (formatting-capture (stream)
     (let ((width (stream-string-width stream string))
           (delta (nth-value 2 (text-size stream string))))

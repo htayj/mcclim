@@ -24,3 +24,15 @@
 (define-regression redisplay.clip.paints-the-pixels-inside.pin-2
     redisplay.clip.paints-the-pixels-inside
   :rectangle 9 9 8 8 1/2 t)
+
+(define-regression redisplay.text.ink-stays-in-its-record.pin-1
+    redisplay.text.ink-stays-in-its-record
+  "W" :fix :roman 8)
+
+(define-regression redisplay.text.ink-stays-in-its-record.pin-2
+    redisplay.text.ink-stays-in-its-record
+  "J" :sans-serif :italic 14)
+
+(define-regression redisplay.text.ink-stays-in-its-record.pin-3
+    redisplay.text.ink-stays-in-its-record
+  "́a" :sans-serif :roman 12)
