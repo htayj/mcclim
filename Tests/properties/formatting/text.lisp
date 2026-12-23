@@ -312,8 +312,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.filling.needs-no-flush
     ((words (gen-formatting-words)) (width (gen-integer-in 80 200)))
-    (:suite :mcclim.properties.formatting :max-size 12
-     :known-failure "output still buffered when the body returns is not filled")
+    (:suite :mcclim.properties.formatting :max-size 12)
   (let ((string (formatting-join (rest words))))
     (holds (equal (formatting-fill string width)
                   (formatting-lines

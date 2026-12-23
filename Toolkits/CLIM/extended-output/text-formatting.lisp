@@ -25,13 +25,15 @@
             &key
               (fill-width (bounding-rectangle-max-x (stream-page-region stream)))
               break-characters)
+    (stream-close-text-output-record stream)
     (with-temporary-margins (stream :right `(:absolute ,fill-width))
       (letf (((stream-end-of-line-action stream) :wrap*)
              ((line-break-strategy stream) break-characters)
              ((after-line-break stream) fresh-line-fn))
         (when (stream-start-line-p stream)
           (funcall fresh-line-fn stream nil))
-        (funcall continuation stream)))))
+        (multiple-value-prog1 (funcall continuation stream)
+          (stream-close-text-output-record stream))))))
 
 (defmacro filling-output ((stream &rest args
                                   &key
