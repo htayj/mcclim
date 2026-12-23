@@ -64,15 +64,9 @@
                               (render-pixel-corners x y))))
      (constantly nil))))
 
-(defproperty render.small-closed-outline-has-no-hole
-    ((width (gen-integer-in 1 8)) (height (gen-integer-in 1 8)) (slant (gen-integer-in -3 3))
-     (thickness (gen-integer-in 1 12)) (joint (gen-member :miter :bevel :round)))
-    (:suite :mcclim.properties.render :cost :heavy)
-  (let* ((corners (loop for (x y) in (list (list 0 0) (list width 0)
-                                           (list (+ width slant) height) (list slant height))
-                        collect (list (+ x 28) (+ y 28))))
-         (segments (loop for (from to) on (append corners (list (first corners)))
-                         when to collect (list from to))))
+(defun render-check-closed-outline (corners thickness joint)
+  (let ((segments (loop for (from to) on (append corners (list (first corners)))
+                        when to collect (list from to))))
     (render-check-pixels
      (render-stroke-image (lambda (stream line-style)
                             (draw-polygon* stream (apply #'append corners)
@@ -84,6 +78,31 @@
                                 (render-inside-segment-p corner from to (/ thickness 2)))
                               (render-pixel-corners x y))))
      (constantly nil))))
+
+(defproperty render.small-closed-outline-has-no-hole
+    ((width (gen-integer-in 1 8)) (height (gen-integer-in 1 8)) (slant (gen-integer-in -3 3))
+     (thickness (gen-integer-in 1 12)) (joint (gen-member :miter :bevel :round)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (render-check-closed-outline
+   (loop for (x y) in (list (list 0 0) (list width 0)
+                            (list (+ width slant) height) (list slant height))
+         collect (list (+ x 28) (+ y 28)))
+   thickness joint))
+
+;;; Half the thickness fits into each side of these rectangles, but twice that does
+;;; not, by at least two pixels. So the crossings at the corners use up every side.
+(defproperty render.used-up-outline-has-no-hole
+    ((side (gen-integer-in 4 8)) (longer (gen-integer-in 0 2)) (upright (gen-boolean))
+     (excess (gen-integer-in 2 8)) (joint (gen-member :miter :bevel :round)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((other (+ side longer))
+         (thickness (min (* 2 side) (+ other excess))))
+    (multiple-value-bind (width height)
+        (if upright (values side other) (values other side))
+      (render-check-closed-outline
+       (list (list 28 28) (list (+ 28 width) 28)
+             (list (+ 28 width) (+ 28 height)) (list 28 (+ 28 height)))
+       thickness joint))))
 
 (defun render-ellipse-points (cx cy rx slant ry count)
   (loop for index below count

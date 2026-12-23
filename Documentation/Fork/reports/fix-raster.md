@@ -1,6 +1,6 @@
 # fix-raster: strokes, arcs and image size of the raster renderer
 
-Branch `w/fix-raster`, based on master `7584de27`, with master `6facf03b` and
+Branch `w/fix-raster`, based on master `7584de27`, with master `4a398894` and
 `w/prop-drawing` merged in.
 
 - **The records bounds property is strict again.** The pixel outside the bounds of an
@@ -55,7 +55,7 @@ Genera draws only whole pixels, so it does not decide how partly covered pixels 
 
 ## Tests
 
-`Tests/properties/render/` is new and has six properties. The first five fail on the old
+`Tests/properties/render/` is new and has seven properties. The first five fail on the old
 renderer, with the shrunk cases as pins:
 
 | Property | Failure on the old renderer |
@@ -66,9 +66,12 @@ renderer, with the shrunk cases as pins:
 | `render.dashed-line-is-its-dashes` | a dash after the last gap |
 | `render.image-has-the-requested-size` | a larger image |
 | `render.small-closed-outline-has-no-hole` | not run there; it was added for a planted defect |
+| `render.used-up-outline-has-no-hole` | not run there; it was added for the same defect |
 
-All three planted defects are caught (`--planted --suite render --seed 7`, exit 0). The
-first run missed one, which is why the sixth property exists.
+All three planted defects are caught on seeds 1 2 3 5 7 11 42 61 1234 20261223. Before the
+last property existed, `render.crossings-use-up-the-outline` survived seed 11, because
+random shapes seldom have crossings that use up every side. Every shape of the last
+property has them: all 630 possible inputs pass on the renderer and fail with the defect.
 
 The pins were also run at each commit. Each commit cures its own finding and leaves
 the later ones failing.
@@ -137,7 +140,13 @@ Run on `0da47c91`, one job per slot, `agent-job --memory-max 4G -- nix develop -
 | `scripts/parity-genera` | 0 | 834 checks; no listed gap started to agree |
 | `scripts/gui-replay-all` | 0 | 19 runs |
 | `scripts/properties --planted --suite drawing --seed 7` | 0 | 7 of 7 caught, on the sources of `0da47c91` before the commit |
-| `scripts/properties --planted --suite render --seed 7` | 0 | 3 of 3 caught, on the sources of `3b36f0cf` before the commit |
+
+After merging master `4a398894` and adding the last property:
+
+| Command | Exit | Result |
+|---|---|---|
+| `scripts/properties --planted --suite render`, the 10 seeds above | 0 | 3 of 3 caught each |
+| `scripts/properties --seed 11` | 0 | 1093 of 1096 checks, 3 skipped (deep budget only) |
 
 ## Open
 
