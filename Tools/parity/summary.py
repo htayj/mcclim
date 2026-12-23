@@ -2,7 +2,7 @@
 from collections import Counter
 
 NAMES = {"mcclim": "McCLIM", "franz": "Franz"}
-AGREEING = ("conforms", "extended")
+AGREEING = ("conforms", "extended", "optional-absent")
 
 
 def table(header, rows):
@@ -46,6 +46,19 @@ def gap_tables(ledger, side, other):
     return "\n".join(parts)
 
 
+def copies_section(entries):
+    count = Counter(row["copies_differ"] for row in entries)
+    rows = [(row["id"], row["original_id"] or "absent", f"`{row.get('original_name', row['name'])}`",
+             row.get("arglist", "") if row["original_id"] else "",
+             "; ".join(f"{key}: {value}" for key, value in row.get("edited", {}).items())
+             or "added by the edits")
+            for row in entries if row["copies_differ"] == "definition"]
+    return (f"{count['definition']} entries differ in name, kind or argument list, or were added; "
+            f"{count['text']}\nmore differ only in "
+            "the text that follows them, which includes spelling and wording.\nEach ledger entry carries this as `copies_differ`.\n\n" +
+            table(("Here", "Original", "Name", "Original argument list", "This repository"), rows))
+
+
 def text_pass_section(ledger):
     text = ledger["text_pass"]
 
@@ -86,6 +99,12 @@ the most serious of its findings. The ledger keeps every finding.
 An entry agrees when it is one of {', '.join(f'`{s}`' for s in AGREEING)}.
 
 {kind_table(entries)}
+## The two copies of the spec
+
+The TeX in the Franz checkout is the original text and decides every status. This
+repository's copy carries later edits. Entry identifiers are line numbers here.
+
+{copies_section(entries)}
 ## McCLIM against the spec
 
 {gap_tables(ledger, 'mcclim', 'franz')}

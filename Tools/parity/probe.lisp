@@ -292,6 +292,18 @@ compiler numbers them."
           "pfunction" (presentation-function-facts symbol)
           "command_table" (and (gethash symbol climi::*command-tables*) t)))
 
+(defun server-path-facts (type &rest path-options)
+  "Whether a backend claims the port type TYPE, and whether its server path
+parser takes the options the spec lists for it."
+  (let ((method (find-method #'clim-backend:find-port-type '()
+                             (list (mop:intern-eql-specializer type)) nil)))
+    (when method
+      (let ((parser (nth-value 1 (clim-backend:find-port-type type))))
+        (object "site" (format nil "~{~A:~D~}"
+                               (source-site (introspect:find-definition-source method)))
+                "accepts_options" (bool (ignore-errors
+                                         (funcall parser (cons type path-options)))))))))
+
 (defun checkout-packages ()
   (sort (remove-if-not
          (lambda (package)
@@ -318,6 +330,11 @@ compiler numbers them."
      (object "sbcl" (lisp-implementation-version)
              "packages" (mapcar (lambda (package) (string-downcase (package-name package)))
                                 packages)
+             "server_paths" (let ((x-options '(:host "localhost" :display-id 0 :screen-id 0)))
+                              (object ":clx" (apply #'server-path-facts :clx x-options)
+                                      ":motif" (apply #'server-path-facts :motif x-options)
+                                      ":openlook" (apply #'server-path-facts :openlook x-options)
+                                      ":genera" (server-path-facts :genera :screen nil)))
              "drawing_options" (lambda-list-facts
                                 (introspect:function-lambda-list
                                  'climi::do-graphics-with-options-internal))

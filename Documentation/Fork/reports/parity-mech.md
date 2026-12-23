@@ -5,7 +5,7 @@ section 4 of `Documentation/Fork/plans/parity.md`.
 
 ## Result
 
-All 1,496 spec entries have one status against McCLIM and one against Franz,
+All 1,512 spec entries have one status against McCLIM and one against Franz,
 and no entry is unknown. Two runs, the second compiling McCLIM into an empty
 directory, wrote byte-identical files.
 
@@ -18,17 +18,52 @@ directory, wrote byte-identical files.
 
 | | McCLIM | Franz |
 |---|---|---|
-| Agrees (`conforms` or `extended`) | 1,417 | 1,277 |
-| Disagrees | 79 | 219 |
+| Agrees (`conforms` or `extended`) | 1,425 | 1,285 |
+| Recommended by the spec, not required, absent (`optional-absent`) | 3 | 0 |
+| `not-in-published-text` | 24 | 24 |
+| Disagrees | 60 | 203 |
 
 These are signature and structure results. Behaviour was not compared.
 
+## Revision: corrected inventory
+
+The first version of this pass had 1,496 entries and took this repository's copy
+of the spec as the text. The corrections in section 0 of the plan are applied:
+
+- **1,512 entries.** The 12 `\Callback` and 4 `\Defdp` entries are included.
+  McCLIM conforms on all 12 callbacks. It takes the spec's options for `:clx` and
+  has no `:motif`, `:openlook` or `:genera` backend, which the spec does not
+  require.
+- **Keyword macros are expanded** (`\DrawingOptions` and five others). No drawing
+  function in McCLIM fails on them: each passes its whole `&rest` list to
+  `with-drawing-options*`.
+- **`not-in-published-text`** covers the 20 entries in the `\comment{...}` block of
+  `silica.tex` (the 18 Silica names, `:medium-type` and a second
+  `process-next-event`) and 4 that only this repository's copy has:
+  `standard-frame-manager`, `presentation-view`, its `setf` form and
+  `:multiple-columns`. The underlying finding stays in `issues`.
+- **The Franz copy decides.** Each entry has `copies_differ`: `definition` (19),
+  `text` (121, wording and spelling included) or `no` (1,372). Where the
+  definition differs, `edited` holds this repository's version.
+- 50 of the 51 differences in `cart-spec.md` fall on flagged entries. The other,
+  the input editor pointer relation, is chapter prose before the first entry of
+  `input-editing.tex`, which no entry carries.
+- `__pycache__` is removed and ignored. It stays in the branch's history.
+
+Deciding by the original text changes these McCLIM results:
+
+- `compute-difference-set`, `note-output-record-child-changed` and
+  `propagate-output-record-changes` are now `lambda-list`. McCLIM follows the
+  edited text; the original has the older positional arguments. Whether to change
+  McCLIM here is a decision for the lead.
+- `formatting-item-list` does not name `:stream-width` and `:stream-height`.
+- `map-over-column-cells` is no longer an unexported spec name. The original calls
+  both the row and the column function `map-over-row-cells`, probably by mistake.
+
 ## Findings that change the plan
 
-- **The 18 Silica names are not a working Franz surface.** Franz exports 15 of
-  them and defines none. Section 2.2 took the exports as evidence of a real
-  facility. `gap-silica-input` has no Franz source to follow, so its case rests
-  on the Genera symbol dump.
+- **The 18 Silica names are not a gap.** They are commented out of the spec, and
+  Franz exports 15 of them and defines none.
 - **`make-lock` is not a gap.** The definition without a name argument is a
   bootstrap one in `Silex/system/dynamic-vars.lisp`; the loaded function takes
   `&optional name`. `gap-sys` has nothing left to do.
@@ -55,21 +90,22 @@ changes:
 
 | Section 2 | Now | Why |
 |---|---|---|
-| 19 names not exported | 18 missing, 1 unexported | same names |
+| 19 names not exported | 0 | 18 are not in the published text; `map-over-column-cells` is a name from the edited copy |
 | 4 exported and unused | 4, plus the `presentation-default-preprocessor` method | the text pass skipped presentation methods |
 | 2 missing `setf` forms | 0 missing, 2 without methods | made by `define-accessor` |
-| 78 without a definition form | 69 conform, 4 undefined, 1 extended, 4 with unnamed keywords | the rest come from macros, as presumed |
+| 78 without a definition form | 70 conform, 4 undefined, 1 extended, 3 with unnamed keywords | the rest come from macros, as presumed |
 | 180 without an argument list | 151 conform; the other 29 are split in `summary.md` | macro-made, `setf*` or absent |
 | 27 different argument lists | 7 break the spec, 1 has no methods, 19 accept every spec call | `&rest args &key` is not a difference; `make-lock` was misread |
 | 81 macros not compared | compared, including nested lists | |
 | 7 names with a stub marker | 4 stubs, 3 comments or another form's marker | each marker read |
 | 248 Franz extensions absent | 247 | `invoke-accept-values-command-button` is a spec method entry |
-| 313 Franz extensions | 307 | same rule, six names |
+| 313 Franz extensions | 296 | six method names and eleven callbacks are spec names |
 | 761 McCLIM-only exports | 761 | |
-| 29 Franz names not exported from home | 32 entries | adds two `setf` entries and `stream-pathname`, `stream-truename`; `grid-pane` moves to undefined |
+| 29 Franz names not exported from home | 26 entries | adds one `setf` entry, `stream-pathname` and `stream-truename`; drops `grid-pane`, now undefined, and five names not in the published text |
 
-The five argument lists that the spec puts on the line after the macro are read
-now; `gap.py` skips them.
+`gap.py` is unchanged in its counts, so its figures are still for 1,496 entries.
+Argument lists that the spec puts on the line after the macro are read by
+`spec.py`; `gap.py` skips them.
 
 ### 25 against 18 stub sites
 
@@ -96,14 +132,16 @@ All builds went through `agent-job --memory-max 4G`, one at a time.
   about 11 seconds with a warm build directory, 22 from an empty one. It printed
 
   ```text
-  mcclim {'conforms': 1390, 'keywords-unnamed': 18, 'exported-undefined': 5, 'extended': 27, 'stub': 4, 'lambda-list': 10, 'missing-option': 13, 'no-methods': 7, 'operator-kind': 1, 'exported-elsewhere': 2, 'missing-symbol': 18, 'unexported': 1}
-  franz {'conforms': 1207, 'class-structure': 2, 'operator-kind': 28, 'extended': 70, 'lambda-list': 32, 'keywords-unnamed': 20, 'missing-symbol': 15, 'exported-elsewhere': 10, 'exported-undefined': 56, 'missing-option': 49, 'unexported': 7}
+  mcclim {'conforms': 1397, 'keywords-unnamed': 16, 'exported-undefined': 5, 'extended': 28, 'stub': 4, 'lambda-list': 13, 'missing-option': 12, 'not-in-published-text': 24, 'no-methods': 7, 'operator-kind': 1, 'exported-elsewhere': 2, 'optional-absent': 3}
+  franz {'conforms': 1234, 'class-structure': 2, 'operator-kind': 28, 'extended': 51, 'lambda-list': 40, 'keywords-unnamed': 20, 'missing-symbol': 9, 'exported-elsewhere': 10, 'exported-undefined': 40, 'missing-option': 47, 'unexported': 7, 'not-in-published-text': 24}
   ```
 
-- SHA-256 of both runs: `ledger.json` `a8125b1e4734...`, `summary.md`
-  `3d863221561...`.
-- `Tools/parity/selftest.py`: `Ran 13 tests`, `OK`. It covers the argument-list
-  rules, one known status per entry and side, and one row per export.
+- SHA-256 of both runs: `ledger.json` `1a6bc7d3924d...`, `summary.md`
+  `ae8514fa6983...`.
+- `Tools/parity/selftest.py ~/projects/lisp-machine/evidence/clim/clim2`:
+  `Ran 16 tests`, `OK`. It covers the argument-list
+  rules, one known status per entry and side, one row per export, the commented-out
+  block, the choice of text and the keyword macros.
 - Planted defects: eight edits to the probed facts (an extra required argument, a
   removed superclass, initarg, presentation option, export, function and method
   set, and a generic function made ordinary) changed exactly those eight entries,
@@ -123,7 +161,7 @@ All builds went through `agent-job --memory-max 4G`, one at a time.
 ## Notes for whoever uses the ledger
 
 - A status is the most serious finding; `issues` holds all of them.
-- `keywords-unnamed` (18 on the McCLIM side) needs reading or running to settle:
+- `keywords-unnamed` (16 on the McCLIM side) needs reading or running to settle:
   the call is accepted, and whether the keyword is honoured is not known.
 - The four `medium-draw-*` differences are the same in Franz, which supports the
   plan's guess that the spec text is the outlier.

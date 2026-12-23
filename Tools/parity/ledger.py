@@ -16,6 +16,8 @@ from summary import summary
 from textscan import Source
 
 STATUSES = {
+    "not-in-published-text": "commented out in the spec's source, or present only in this "
+                             "repository's edited copy; the finding is kept as information",
     "missing-symbol": "the name is neither exported nor defined",
     "unexported": "defined, but exported from no public package",
     "exported-undefined": "exported, with no definition of the kind the spec gives it",
@@ -28,6 +30,7 @@ STATUSES = {
     "exported-elsewhere": "matches, but is exported from another package than the spec's",
     "keywords-unnamed": "accepts the spec's keywords without naming them in an argument list",
     "extended": "accepts every call the spec allows, and more",
+    "optional-absent": "the spec recommends it and does not require it",
     "conforms": "present, exported and matching in every measured respect",
 }
 RANK = list(STATUSES)
@@ -46,6 +49,16 @@ MARKERS_NOT_STUBS = {
     "display-command-table-menu": "the marker belongs to the next form, "
                                   "menu-choose-command-from-command-table",
     "note-gadget-deactivated": "the marker is a comment about re-arming",
+}
+
+# Read from the port initialization methods, which take the server path apart.
+FRANZ_SERVER_PATHS = {
+    ":clx": ("clx/clx-port.lisp:57", ["host", "screen", "display-number"]),
+    ":motif": ("tk-silica/xt-silica.lisp:114",
+               ["display", "application-name", "application-class"]),
+    ":openlook": ("tk-silica/xt-silica.lisp:114",
+                  ["display", "application-name", "application-class"]),
+    ":genera": ("genera/genera-port.lisp:48", ["host", "screen"]),
 }
 
 FACT_KIND = {"variable": "variable", "constant": "variable", "type": "type",
@@ -77,7 +90,9 @@ HOST_CONDITIONS = {"error", "parse-error", "simple-error", "simple-condition", "
 
 
 class Implementation:
-    def __init__(self, public, lookup, drawing_options, lexical, stubs=(), dropped=()):
+    def __init__(self, public, lookup, drawing_options, lexical, server_paths,
+                 stubs=(), dropped=()):
+        self.server_paths = server_paths
         self.public, self.lookup, self.stubs, self.dropped = public, lookup, stubs, dropped
         self.drawing_options, self.lexical = drawing_options, lexical
 
@@ -86,7 +101,18 @@ class Implementation:
         return sorted(packages, key=lambda p: (p != home, p))
 
     def judge(self, entry):
+        result = self.judge_as_published(entry)
+        reason = "commented out in the TeX source" if entry["commented_out"] else \
+            None if entry["in_original"] else "only in this repository's edited copy"
+        if reason:
+            result["status"] = "not-in-published-text"
+            result["issues"].insert(0, "not-in-published-text: " + reason)
+        return result
+
+    def judge_as_published(self, entry):
         kind = entry["kind"]
+        if kind == "server-path":
+            return self.judge_server_path(entry)
         if kind in ("initarg", "option"):
             return self.judge_option(entry)
         if kind == "method":
@@ -129,7 +155,7 @@ class Implementation:
 
     def operator_issues(self, entry, found, result):
         issues, kind, actual = [], entry["kind"], found.get("type", "generic")
-        if (kind == "generic" and actual != "generic") or \
+        if (kind in ("generic", "callback") and actual != "generic") or \
            (kind == "macro") != (actual == "macro") and kind != "predicate":
             issues.append(("operator-kind", f"spec {kind}, here {actual}"))
         if actual == "generic" and kind != "presentation-method" and not found.get("methods"):
@@ -138,11 +164,19 @@ class Implementation:
             result["arglist"] = render(found["lambda"])
             breaks, unnamed, adds = lambda_issues(
                 specification.lambda_facts(entry["form"]), found["lambda"],
-                found.get("method_keys", ()), found.get("method_allow"))
+                self.honoured_keys(entry, found), found.get("method_allow"))
             issues += [("lambda-list", text) for text in breaks]
             issues += [("keywords-unnamed", text) for text in unnamed]
             issues += [("extended", text) for text in adds]
         return issues
+
+    def honoured_keys(self, entry, found):
+        """Keywords taken without being in the lambda list. Drawing functions
+        hand their whole &rest list to WITH-DRAWING-OPTIONS."""
+        keys = set(found.get("method_keys", ()))
+        if entry["name"].startswith("draw-") and found["lambda"].get("rest"):
+            keys |= self.drawing_options
+        return keys
 
     def class_issues(self, entry, found, result):
         line = [short(name) for name in found["cpl"]]
@@ -202,6 +236,13 @@ class Implementation:
         if absent:
             issues.append(("missing-option", "no such class: " + " ".join(absent)))
         return self.finish(result, issues)
+
+    def judge_server_path(self, entry):
+        site, refused = self.server_paths(entry)
+        issues = [] if site else [("optional-absent", "no backend for this port type")]
+        if refused:
+            issues.append(("lambda-list", "options not accepted: " + " ".join(refused)))
+        return self.finish({"site": site}, issues)
 
     def judge_method(self, entry):
         name = entry["name"]
@@ -285,9 +326,15 @@ def load_mcclim(root, facts_path):
             if (package, name) in by_export:
                 return by_export[package, name]
         return internal.get(name, {})
+
+    def mcclim_paths(entry):
+        path = facts["server_paths"].get(entry["name"])
+        if not path:
+            return None, []
+        return path["site"], [] if path["accepts_options"] else entry_keys(entry)
     shown = {package: public[package] for package in MCCLIM_PUBLIC}
     return Implementation(shown, lookup, set(facts["drawing_options"]["keys"]), text.lexical,
-                          STUBS, DROPPED_INITARGS), public, by_export, facts, text
+                          mcclim_paths, STUBS, DROPPED_INITARGS), public, by_export, facts, text
 
 
 def load_franz(root):
@@ -295,7 +342,16 @@ def load_franz(root):
     exports = gap.package_exports(os.path.join(root, "utils/packages.lisp"))
     public = {package: exports[package] for package in FRANZ_PUBLIC}
     return Implementation(public, lambda name, home: text.facts(name),
-                          text.drawing_options, text.lexical), exports, text
+                          text.drawing_options, text.lexical, franz_paths), exports, text
+
+
+def entry_keys(entry):
+    return specification.lambda_facts(entry["form"])["keys"]
+
+
+def franz_paths(entry):
+    site, keys = FRANZ_SERVER_PATHS[entry["name"]]
+    return site, [key for key in entry_keys(entry) if key not in keys]
 
 
 def exported_symbol_rows(by_export, spec_names, franz_exports):
@@ -320,7 +376,8 @@ def text_pass(gap_result, rows):
     """The counts of the text-only pass, and where its open names ended up."""
     by_name = defaultdict(list)
     for row in rows:
-        by_name[re.sub(r"^\(setf (.*)\)$", r"setf \1", row["name"])].append(row)
+        for name in {row["name"], row.get("edited", {}).get("name", row["name"])}:
+            by_name[re.sub(r"^\(setf (.*)\)$", r"setf \1", name)].append(row)
 
     def landed(names):
         keys = [re.sub(r"^\(setf\*? (.*)\)$", r"setf \1", name) for name in names]
@@ -357,8 +414,11 @@ def write_ledger(path, ledger):
 def entry_row(entry, mcclim, franz):
     row = {"id": f"{entry['file']}:{entry['line']}", "kind": entry["kind"],
            "name": f"(setf {entry['name']})" if entry["setf"] else entry["name"],
-           "home": entry["home"], "mcclim": mcclim, "franz": franz}
-    for key in ("arglist", "superclasses", "owners", "options"):
+           "home": entry["home"], "mcclim": mcclim, "franz": franz,
+           "original_id": f"{entry['file']}:{entry['original_line']}"
+           if entry["in_original"] else None,
+           "copies_differ": entry["copies_differ"]}
+    for key in ("arglist", "superclasses", "owners", "options", "edited", "original_name"):
         if entry.get(key):
             row[key] = entry[key]
     return row
@@ -373,11 +433,13 @@ def main():
     options = parser.parse_args()
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-    entries = specification.inventory(os.path.join(root, "Documentation/Specification"))
+    entries = specification.inventory(os.path.join(root, "Documentation/Specification"),
+                                      os.path.join(options.franz, "specs"))
     mcclim, packages, by_export, facts, text = load_mcclim(root, options.facts)
     franz, franz_exports, _ = load_franz(options.franz)
     rows = [entry_row(e, mcclim.judge(e), franz.judge(e)) for e in entries]
-    spec_names = {e["name"] for e in entries if e["kind"] not in ("initarg", "option")}
+    named = [e for e in entries if e["kind"] not in ("initarg", "option", "server-path")]
+    spec_names = {e["name"] for e in named} | {e["edited"].get("name", e["name"]) for e in named}
 
     franz_extra = franz_exports["clim"] - spec_names
     anywhere = set().union(*packages.values())
