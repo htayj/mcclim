@@ -98,6 +98,7 @@ interface management system."
                              (:file "commands")
                              (:file "text-selection")
                              (:file "degraft-toolkit")
+                             (:file "frame-flush")
                              (:file "text-formatting")
                              (:file "text-styles")
                              (:file "setf-star")

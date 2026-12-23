@@ -1,1 +1,469 @@
 (cl:in-package #:clim-properties)
+
+;;; Capturing output with real font metrics
+
+(defparameter *formatting-page-width* 1000)
+
+(defun formatting-call-with-stream (function)
+  "Call FUNCTION with a recording stream whose cursor is at 0,0 and whose text
+margin is *FORMATTING-PAGE-WIDTH*. Return the record of its output, then its
+values."
+  (let ((record nil) (values '()))
+    (with-output-to-drawing-stream (stream :raster :pattern
+                                           :width *formatting-page-width* :height 16)
+      (setf record (with-output-to-output-record (stream)
+                     (setf values (multiple-value-list (funcall function stream))))))
+    (values-list (cons record values))))
+
+(defmacro formatting-capture ((stream) &body body)
+  `(formatting-call-with-stream (lambda (,stream) ,@body)))
+
+(defun formatting-close-p (a b &optional (tolerance 1/1000))
+  (<= (abs (- a b)) tolerance))
+
+(defun formatting-edges (record)
+  (multiple-value-list (bounding-rectangle* record)))
+
+(defun formatting-left (record) (bounding-rectangle-min-x record))
+(defun formatting-top (record) (bounding-rectangle-min-y record))
+(defun formatting-right (record) (bounding-rectangle-max-x record))
+(defun formatting-bottom (record) (bounding-rectangle-max-y record))
+
+(defun formatting-find-records (predicate record &key inside-matches)
+  "The descendants of RECORD that satisfy PREDICATE, in order of output. Do not
+look inside a match unless INSIDE-MATCHES."
+  (let ((found '()))
+    (labels ((visit (record)
+               (let ((match (funcall predicate record)))
+                 (when match
+                   (push record found))
+                 (when (or (not match) inside-matches)
+                   (descend record))))
+             (descend (record)
+               (map-over-output-records #'visit record)))
+      (descend record))
+    (nreverse found)))
+
+(defun formatting-text-record-p (record)
+  (typep record 'climi::draw-text-output-record))
+
+(defun formatting-text-string (record)
+  (coerce (slot-value record 'climi::string) 'simple-string))
+
+(defun formatting-lines (record)
+  "The non-empty text lines of RECORD from top to bottom, as (STRING LEFT RIGHT)."
+  (let ((lines (make-hash-table :test 'eql)))
+    (dolist (text (formatting-find-records #'formatting-text-record-p record))
+      (unless (string= (formatting-text-string text) "")
+        (push text (gethash (round (formatting-top text)) lines))))
+    (loop for top in (sort (alexandria:hash-table-keys lines) #'<)
+          for texts = (sort (reverse (gethash top lines)) #'< :key #'formatting-left)
+          collect (list (apply #'concatenate 'string
+                               (mapcar #'formatting-text-string texts))
+                        (formatting-left (first texts))
+                        (reduce #'max texts :key #'formatting-right)))))
+
+;;; Words
+
+(defun formatting-word-p (value)
+  (and (stringp value) (plusp (length value)) (not (find #\space value))))
+
+(defun formatting-words-p (value)
+  (and (consp value) (eq (first value) :words) (rest value)
+       (every #'formatting-word-p (rest value))))
+
+(defun gen-formatting-word (&optional (characters "abcdeg"))
+  "Words of 1 to 6 characters, which stay below 60 pixels in the default style."
+  (generator (map (lambda (first others) (concatenate 'string (string first) others))
+                  (apply #'gen-member (coerce characters 'list))
+                  (gen-string-of characters :max-length 5))))
+
+(define-generator gen-formatting-words (&key (characters "abcdeg")) #'formatting-words-p
+  (map (lambda (first others) (list* :words first others))
+       (gen-formatting-word characters)
+       (list (gen-formatting-word characters))))
+
+(defun formatting-join (words &optional (separator " "))
+  (format nil "~{~A~}" (loop for (word . more) on words
+                             collect word
+                             when more collect separator)))
+
+(defun formatting-split (string separator)
+  (remove "" (uiop:split-string string :separator (list separator)) :test #'string=))
+
+;;; Line breaking
+
+(defun formatting-character-width (character)
+  "A model font in which a newline has no width."
+  (case character
+    (#\newline 0)
+    ((#\m #\w) 3)
+    ((#\i #\space) 1)
+    (t 2)))
+
+(defun formatting-string-width (string start end)
+  (loop for index from start below end
+        sum (formatting-character-width (char string index))))
+
+(defun formatting-line-breaks (string &rest options)
+  (apply #'climi::line-breaks string #'formatting-string-width options))
+
+(defun formatting-opportunity-p (character strategy)
+  (ecase strategy
+    (:words (find character '(#\space #\newline)))
+    (:characters t)
+    (:dashes (eql character #\-))))
+
+(defun formatting-strategy (strategy)
+  (ecase strategy
+    (:words t)
+    (:characters nil)
+    (:dashes '(#\-))))
+
+(defproperty formatting.line-breaks.pieces-fit
+    ((string (gen-string-of "ami -w" :max-length 40))
+     (margin (gen-integer-in 1 24)) (offset (gen-integer-in -10 24))
+     (strategy (gen-member :words :characters :dashes)))
+    (:suite :mcclim.properties.formatting :cost :stateful)
+  (let* ((breaks (formatting-line-breaks string :margin margin :initial-offset offset
+                                                :break-strategy (formatting-strategy strategy)))
+         (end (length string)))
+    (if (zerop end)
+        (holds (null breaks))
+        (progn
+          (holds (= end (alexandria:lastcar breaks)))
+          (holds (apply #'< (if (eql 0 (first breaks)) -1 0) breaks))
+          (loop for start = 0 then break
+                for line-offset = offset then 0
+                for break in breaks
+                for width = (formatting-string-width string start break)
+                for opportunity = (and (< start break)
+                                       (formatting-opportunity-p
+                                        (char string (1- break)) strategy))
+                do (holds (or (<= (+ line-offset width) margin)
+                              (<= (- break start) 1))
+                          "the piece from ~D to ~D is too wide" start break)
+                   (when (and (< break end) (not opportunity) (< start break))
+                     (classify :emergency)
+                     (holds (notany (lambda (character)
+                                      (formatting-opportunity-p character strategy))
+                                    (subseq string start break))
+                            "the break at ~D ignores an earlier opportunity" break))
+                   (when (and (< start break end) opportunity)
+                     (classify :at-an-opportunity)
+                     (let ((next (position-if (lambda (character)
+                                                (formatting-opportunity-p character strategy))
+                                              string :start break)))
+                       (holds (> (+ line-offset
+                                    (formatting-string-width string start
+                                                             (if next (1+ next) end)))
+                                 margin)
+                              "more fits before the break at ~D" break))))))))
+
+(defproperty formatting.line-breaks.newlines-always-break
+    ((string (gen-string-of '(#\a #\space #\newline) :max-length 40))
+     (margin (gen-integer-in 2 24)) (words (gen-boolean)))
+    (:suite :mcclim.properties.formatting :cost :stateful)
+  (let ((breaks (formatting-line-breaks string :margin margin :break-strategy words)))
+    (loop for index from 0 below (length string)
+          when (char= #\newline (char string index))
+            do (holds (member (1+ index) breaks) "after the newline at ~D" index))))
+
+(defproperty formatting.line-breaks.no-margin-breaks-at-newlines
+    ((string (gen-string-of '(#\a #\space #\newline))) (words (gen-boolean)))
+    (:suite :mcclim.properties.formatting
+     :known-failure "with :margin nil one break repeats, without end unless :count is given")
+  (holds (equal (loop for index from 0 below (length string)
+                      when (char= #\newline (char string index))
+                        collect (1+ index))
+                (formatting-line-breaks string :margin nil :break-strategy words
+                                               :count (1+ (length string))))))
+
+(defproperty formatting.line-breaks.bounds-and-count
+    ((prefix (gen-string-of "am ")) (string (gen-string-of "am " :max-length 40))
+     (suffix (gen-string-of "am ")) (margin (gen-integer-in 3 24))
+     (count (gen-integer-in 0 6)))
+    (:suite :mcclim.properties.formatting :cost :stateful)
+  (let* ((whole (concatenate 'string prefix string suffix))
+         (start (length prefix))
+         (end (+ start (length string)))
+         (breaks (formatting-line-breaks string :margin margin)))
+    (holds (equal (mapcar (lambda (break) (+ start break)) breaks)
+                  (formatting-line-breaks whole :margin margin :start start :end end)))
+    (holds (equal (subseq breaks 0 (min count (length breaks)))
+                  (formatting-line-breaks string :margin margin :count count)))))
+
+;;; Filling. Every body that is not about flushing ends with FINISH-OUTPUT.
+
+(defun formatting-fill (string width &rest options)
+  (formatting-lines
+   (formatting-capture (stream)
+     (flet ((write-it (stream)
+              (write-string string stream)
+              (finish-output stream)))
+       (destructuring-bind (&key (break-characters '(#\space)) prefix initially) options
+         (filling-output (stream :fill-width width :break-characters break-characters
+                                 :after-line-break prefix
+                                 :after-line-break-initially initially)
+           (write-it stream)))))))
+
+(defun formatting-text-width (string)
+  (nth-value 1 (formatting-capture (stream)
+                 (values (stream-string-width stream string)))))
+
+(defparameter *formatting-bearing* 2
+  "Glyphs may extend this far beyond the cursor positions around them.")
+
+(defproperty formatting.filling.breaks-between-words
+    ((words (gen-formatting-words)) (width (gen-integer-in 80 200)))
+    (:suite :mcclim.properties.formatting)
+  (let* ((words (rest words))
+         (lines (formatting-fill (formatting-join words) width))
+         (contents (loop for (string) in lines collect (formatting-split string #\space))))
+    (classify (if (rest lines) :broken :one-line))
+    (holds (equal words (apply #'append contents)) "the lines are ~S" lines)
+    (loop for (string nil right) in lines
+          do (holds (<= right (+ width *formatting-bearing*)) "the line ~S" string))
+    (loop for (line next) on contents
+          while next
+          do (let ((longer (formatting-join (append line (list (first next) "")))))
+               (holds (> (+ (formatting-text-width longer) *formatting-bearing*) width)
+                      "~S fits on one line" longer)))))
+
+(defproperty formatting.filling.keeps-other-scripts
+    ((words (gen-formatting-words
+             :characters (list #\a #\1 (code-char #x5D0) (code-char #x5D1) (code-char #x628)
+                               (code-char #x301) (code-char #x4E00))))
+     (width (gen-integer-in 120 200)))
+    (:suite :mcclim.properties.formatting)
+  (let* ((words (rest words))
+         (lines (formatting-fill (formatting-join words) width)))
+    (holds (equal words (loop for (string) in lines
+                              append (formatting-split string #\space)))
+           "the lines are ~S" lines)
+    (loop for (string nil right) in lines
+          do (holds (<= right (+ width *formatting-bearing*)) "the line ~S" string))))
+
+(defproperty formatting.filling.prefix-starts-lines
+    ((words (gen-formatting-words)) (width (gen-integer-in 90 200))
+     (prefix (gen-member "> " "--" ">>> ")) (initially (gen-boolean)))
+    (:suite :mcclim.properties.formatting)
+  (let* ((words (rest words))
+         (lines (formatting-fill (formatting-join words) width
+                                 :prefix prefix :initially initially)))
+    (classify (if (rest lines) :broken :one-line))
+    (loop for (string nil right) in lines
+          for first = t then nil
+          for prefixed = (or initially (not first))
+          do (holds (<= right (+ width *formatting-bearing*)) "the line ~S" string)
+             (holds (eq prefixed (uiop:string-prefix-p prefix string)))
+          append (formatting-split (subseq string (if prefixed (length prefix) 0)) #\space)
+            into contents
+          finally (holds (equal words contents)))))
+
+(defproperty formatting.filling.prefix-follows-newlines
+    ((before (gen-formatting-word)) (after (gen-formatting-word)))
+    (:suite :mcclim.properties.formatting :max-size 6
+     :known-failure "after-line-break is not written after an explicit newline")
+  (let ((lines (formatting-fill (format nil "~A~%~A" before after) 200 :prefix "> ")))
+    (holds (equal (list before (concatenate 'string "> " after))
+                  (mapcar #'first lines)))))
+
+(defproperty formatting.filling.obeys-break-characters
+    ((words (gen-formatting-words)) (width (gen-integer-in 80 200)))
+    (:suite :mcclim.properties.formatting :max-size 12
+     :known-failure "break-characters are ignored; lines break at spaces or inside words")
+  (let* ((words (rest words))
+         (lines (formatting-fill (formatting-join words "-") width
+                                 :break-characters '(#\-))))
+    (holds (equal words (loop for (string) in lines
+                              append (formatting-split string #\-)))
+           "the lines are ~S" lines)))
+
+(defproperty formatting.filling.keeps-long-words-whole
+    ((length (gen-integer-in 1 40)))
+    (:suite :mcclim.properties.formatting
+     :known-failure "a word wider than fill-width is split")
+  (let ((word (make-string length :initial-element #\a)))
+    (holds (equal (list word) (mapcar #'first (formatting-fill word 100))))))
+
+(defproperty formatting.filling.needs-no-flush
+    ((words (gen-formatting-words)) (width (gen-integer-in 80 200)))
+    (:suite :mcclim.properties.formatting :max-size 12
+     :known-failure "output still buffered when the body returns is not filled")
+  (let ((string (formatting-join (rest words))))
+    (holds (equal (formatting-fill string width)
+                  (formatting-lines
+                   (formatting-capture (stream)
+                     (filling-output (stream :fill-width width
+                                             :break-characters '(#\space))
+                       (write-string string stream))))))))
+
+(defproperty formatting.filling.flushing-does-not-split-words
+    ((words (gen-formatting-words)) (width (gen-integer-in 80 200)))
+    (:suite :mcclim.properties.formatting :max-size 12
+     :known-failure "a word that starts a text record in mid-line is split at the margin")
+  (let* ((words (rest words))
+         (lines (formatting-lines
+                 (formatting-capture (stream)
+                   (filling-output (stream :fill-width width :break-characters '(#\space))
+                     (dolist (word words)
+                       (write-string word stream)
+                       (write-string " " stream)
+                       (finish-output stream)))))))
+    (holds (equal words (loop for (string) in lines
+                              append (formatting-split string #\space)))
+           "the lines are ~S" lines)))
+
+(defproperty formatting.filling.default-width-is-80-characters
+    ((words (gen-integer-in 1 60)))
+    (:suite :mcclim.properties.formatting
+     :known-failure "fill-width defaults to the right edge of the page")
+  (let ((string (formatting-join (loop repeat words collect "mmm"))))
+    (flet ((fill-by-default (stream)
+             (filling-output (stream :break-characters '(#\space))
+               (write-string string stream)
+               (finish-output stream))))
+      (holds (equal (formatting-fill string '(80 :character))
+                    (formatting-lines
+                     (formatting-capture (stream) (fill-by-default stream))))))))
+
+;;; Indentation
+
+(defun formatting-write-line (stream string)
+  (write-string string stream)
+  (terpri stream))
+
+(defproperty formatting.indenting.lines-start-at-the-indentation
+    ((outer (gen-integer-in 0 60)) (inner (gen-integer-in 0 60))
+     (first (gen-formatting-words)) (second (gen-formatting-words))
+     (last (gen-formatting-words)))
+    (:suite :mcclim.properties.formatting)
+  (let ((after '()))
+    (flet ((write-words (stream words)
+             (dolist (word (rest words))
+               (formatting-write-line stream word)))
+           (note-position (stream)
+             (push (stream-cursor-position stream) after)))
+      (let ((lines (formatting-lines
+                    (formatting-capture (stream)
+                      (indenting-output (stream outer)
+                        (write-words stream first)
+                        (indenting-output (stream inner)
+                          (write-words stream second))
+                        (note-position stream)
+                        (write-words stream last))
+                      (note-position stream)))))
+        (holds (equal (list 0 outer) (mapcar #'round after)))
+        (holds (equal (append (rest first) (rest second) (rest last))
+                      (mapcar #'first lines)))
+        (loop for (string left) in lines
+              for indentation in (append (mapcar (constantly outer) (rest first))
+                                         (mapcar (constantly (+ outer inner)) (rest second))
+                                         (mapcar (constantly outer) (rest last)))
+              do (holds (<= indentation left (+ indentation *formatting-bearing*))
+                        "the line ~S" string))))))
+
+(defproperty formatting.indenting.accepts-every-space-specification
+    ((count (gen-integer-in 0 5)) (kind (gen-member :number :string :character)))
+    (:suite :mcclim.properties.formatting)
+  (multiple-value-bind (record expected)
+      (formatting-capture (stream)
+        (let ((expected (ecase kind
+                          (:number count)
+                          (:string (text-size stream (make-string count :initial-element #\a)))
+                          (:character (* count (stream-character-width stream #\M))))))
+          (indenting-output (stream (ecase kind
+                                      (:number count)
+                                      (:string (make-string count :initial-element #\a))
+                                      (:character (list count :character))))
+            (formatting-write-line stream "a"))
+          expected))
+    (let ((left (second (first (formatting-lines record)))))
+      (holds (<= expected left (+ expected *formatting-bearing*))))))
+
+(defproperty formatting.indenting.needs-no-final-newline
+    ((indentation (gen-integer-in 0 60)) (words (gen-formatting-words)))
+    (:suite :mcclim.properties.formatting :max-size 6
+     :known-failure "a last line without a newline is not indented")
+  (let ((lines (formatting-lines
+                (formatting-capture (stream)
+                  (indenting-output (stream indentation)
+                    (loop for (word . more) on (rest words)
+                          do (write-string word stream)
+                             (when more (terpri stream))))))))
+    (loop for (string left) in lines
+          do (holds (<= indentation left (+ indentation *formatting-bearing*))
+                    "the line ~S" string))))
+
+(defproperty formatting.indenting.leaves-earlier-output-alone
+    ((indentation (gen-integer-in 0 60)) (before (gen-formatting-word)))
+    (:suite :mcclim.properties.formatting :max-size 6
+     :known-failure "text written on the line before the form moves with it")
+  (let ((lines (formatting-lines
+                (formatting-capture (stream)
+                  (write-string before stream)
+                  (indenting-output (stream indentation)
+                    (terpri stream)
+                    (formatting-write-line stream "b"))))))
+    (holds (string= before (first (first lines))))
+    (holds (<= 0 (second (first lines)) *formatting-bearing*))))
+
+;;; Textual lists
+
+(defun formatting-textual-list-model (items separator conjunction)
+  (with-output-to-string (stream)
+    (loop for (item . more) on items
+          do (write-string item stream)
+             (when more
+               (write-string (or separator ", ") stream)
+               (when (and conjunction (null (rest more)))
+                 (write-string conjunction stream)
+                 (write-string " " stream))))))
+
+(defproperty formatting.textual-list.matches-the-specification
+    ((items (list (gen-string-of "ab,"))) (vector (gen-boolean))
+     (separator (gen-member nil "; " "" "/")) (conjunction (gen-member nil "and" "or")))
+    (:suite :mcclim.properties.formatting)
+  (classify (min 3 (length items)))
+  (holds (string= (formatting-textual-list-model items separator conjunction)
+                  (with-output-to-string (stream)
+                    (apply #'format-textual-list
+                           (if vector (coerce items 'vector) items)
+                           #'write-string :stream stream
+                           (append (when separator (list :separator separator))
+                                   (when conjunction (list :conjunction conjunction))))))))
+
+;;; Text size
+
+(defproperty formatting.text-size.widths-add-up
+    ((a (gen-ascii-string)) (b (gen-ascii-string)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (let ((parts (+ (stream-string-width stream a) (stream-string-width stream b)))
+          (whole (stream-string-width stream (concatenate 'string a b))))
+      (holds (formatting-close-p parts whole *formatting-bearing*)))))
+
+(defproperty formatting.text-size.newlines-restart-the-line
+    ((words (gen-formatting-words)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (multiple-value-bind (final widest)
+        (stream-string-width stream (formatting-join (rest words) (string #\newline)))
+      (let ((widths (loop for word in (rest words)
+                          collect (stream-string-width stream word))))
+        (holds (formatting-close-p final (alexandria:lastcar widths) *formatting-bearing*))
+        (holds (formatting-close-p widest (reduce #'max widths) *formatting-bearing*))))))
+
+(defproperty formatting.text-size.cursor-advances-by-the-width
+    ((string (gen-ascii-string)))
+    (:suite :mcclim.properties.formatting
+     :known-failure "the cursor advances by the extent of the ink, not by the string width")
+  (formatting-capture (stream)
+    (let ((width (stream-string-width stream string))
+          (delta (nth-value 2 (text-size stream string))))
+      (write-string string stream)
+      (finish-output stream)
+      (let ((advance (stream-cursor-position stream)))
+        (holds (formatting-close-p advance width *formatting-bearing*))
+        (holds (formatting-close-p advance delta *formatting-bearing*))))))

@@ -8,7 +8,7 @@
 (defconstant +still-running+ 124)
 (defconstant +driver-error+ 125)
 
-(defvar *arguments* (rest (member "--end-toplevel-options" sb-ext:*posix-argv* :test #'string=)))
+(defvar *arguments* (rest sb-ext:*posix-argv*))
 (defvar *case* (uiop:ensure-directory-pathname (uiop:getenv "GUI_CASE")))
 (defvar *output* (uiop:ensure-directory-pathname (uiop:getenv "GUI_OUTPUT")))
 (defvar *here* *load-truename*)
@@ -65,6 +65,7 @@
   (let ((pixels (parse-integer
                  (uiop:run-program
                   (list "magick" (path reference) (path image)
+                        "-colorspace" "sRGB" "-type" "TrueColor"
                         "-compose" "difference" "-composite" "-channel" "RGB"
                         "-separate" "+channel" "-evaluate-sequence" "max"
                         "-threshold" "0" "-precision" "12"

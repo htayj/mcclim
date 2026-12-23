@@ -34,6 +34,11 @@ Signal an error, for example with `assert`, to fail the replay.
 `smoke/` is a complete small example. The application sees no window manager,
 no user configuration and no Quicklisp. The screen is 1280x900x24.
 
+The `command-output-*` cases share one application. `command-output-visible`
+checks that output of commands and callbacks appears without `finish-output`,
+`command-output-buffered` that output buffered on purpose does not, and
+`command-output-driver` checks `*arguments*` and `diff`.
+
 ## Running every case
 
     nix develop -c scripts/gui-replay-all
@@ -67,7 +72,9 @@ Coordinates are relative to the application window. An optional last argument
 | `(xd argument...)`               | Run `xdotool` and return its output lines                 |
 
 `*win*` is the X id of the application window, `*proc*` the application
-process and `*arguments*` the list of extra command line arguments (strings).
+process and `*arguments*` the list of extra command line arguments (strings),
+or `NIL` when none were given. `diff` compares colours, also when one of the
+images was saved in grayscale; the images must have the same size.
 One `xd` call with several chained `mousemove` commands moves the pointer
 without pauses. `xmessage` is available for covering and exposing a window.
 
