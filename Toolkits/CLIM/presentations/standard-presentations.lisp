@@ -1002,19 +1002,16 @@ its first gesture to offer completion."
 (define-presentation-type and (&rest types)
   :parameters-are-types t)
 
+(defun and-element-typep (object type)
+  (with-presentation-type-decoded (name parameters) type
+    (case name
+      (satisfies (funcall (first parameters) object))
+      (not (not (and-element-typep object (first parameters))))
+      (otherwise
+       (presentation-typep object (expand-presentation-type-abbreviation type))))))
+
 (define-presentation-method presentation-typep (object (type and))
-  (loop for type in types
-        for real-type = (expand-presentation-type-abbreviation type)
-        do (with-presentation-type-decoded (name parameters) real-type
-             (cond ((eq name 'satisfies)
-                    (unless (funcall (first parameters) object)
-                      (return-from presentation-typep nil)))
-                   ((eq name 'not)
-                    (unless (not (presentation-typep object (first parameters)))
-                      (return-from presentation-typep nil)))
-                   (t (unless (presentation-typep object real-type)
-                        (return-from presentation-typep nil))))))
-  t)
+  (every (lambda (type) (and-element-typep object type)) types))
 
 (define-presentation-method present (object (type and)
                                      stream

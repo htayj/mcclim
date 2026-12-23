@@ -266,8 +266,7 @@ only ratios lie in the range. DIRECTION points into the range."
 
 (defproperty presentations.typep.not-satisfies
     ((typed (gen-presentations-leaf)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "(not (satisfies p)) inside AND is not evaluated as a predicate")
+    (:suite :mcclim.properties.presentations)
   (destructuring-bind (type . values) (realize typed)
     (let ((type (presentations-expand type)))
       (dolist (value values)
@@ -279,8 +278,7 @@ only ratios lie in the range. DIRECTION points into the range."
 (defproperty presentations.typep.not-abbreviation
     ((typed (gen-presentations-choice :names '(:member :member-sequence :member-alist)))
      (number (integer)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "an abbreviation inside (not ...) is not expanded and signals an error")
+    (:suite :mcclim.properties.presentations)
   (let ((type (first (realize typed))))
     (holds (eq (not (presentation-typep number (presentations-expand type)))
                (and (presentation-typep number (presentations-expand

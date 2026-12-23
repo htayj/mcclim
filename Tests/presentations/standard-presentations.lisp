@@ -497,7 +497,10 @@
    '(()              :foo t)
    '((number)        1    t)
    '((number real)   1    t)
-   '((number real)   1.0  t))
+   '((number real)   1.0  t)
+   '((integer (not (satisfies oddp)))       1 nil)
+   '((integer (not (satisfies oddp)))       2 t)
+   '((integer (not (not (satisfies oddp)))) 1 t))
   :present
   ('((number)          1 "1")
    '((number integer)  1 "1")
