@@ -521,14 +521,15 @@ before this one, which keeps the menus acyclic."
 (defproperty commands.menu.remove-inherited-item
     ((text (gen-commands-text))
      (inherit-menu (gen-member nil t :menu :keystrokes)))
-    (:suite :mcclim.properties.commands
-     :known-failure "removing an item the table only inherits signals nothing")
+    (:suite :mcclim.properties.commands)
   (commands-with-package ()
     (multiple-value-bind (parent child) (commands-inheriting-tables inherit-menu)
       (add-menu-item-to-command-table parent text :divider nil)
       (commands-check-signalled
-       'command-not-present
+       (if (member inherit-menu '(t :menu)) nil 'command-not-present)
        (lambda () (remove-menu-item-from-command-table child text)))
+      (holds (null (find-menu-item text child :errorp nil)))
+      (holds (null (commands-collect-menu child)))
       (holds (find-menu-item text parent :errorp nil)))))
 
 (defproperty commands.keystrokes.replace-inherited
