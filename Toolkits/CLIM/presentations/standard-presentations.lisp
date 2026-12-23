@@ -341,15 +341,30 @@
 
 (define-presentation-method present (object (type real) stream (view textual-view)
                                      &key acceptably for-context-type)
-  (declare (ignore acceptably for-context-type))
+  (declare (ignore for-context-type))
   (let ((*print-base* base)
         (*print-radix* radix))
-    (princ object stream)))
+    (write-token (princ-to-string object) stream :acceptably acceptably)))
 
 (define-presentation-method accept
-    ((type real) stream (view textual-view) &rest args &key &allow-other-keys)
-  (let ((*read-base* base))
-    (apply #'accept-using-read stream type args)))
+    ((type number) stream (view textual-view) &key &allow-other-keys)
+  (let ((token (read-token stream))
+        (*read-base* (getf (decode-options type) :base 10))
+        (*read-eval* nil))
+    (when (emptyp token)
+      (empty-input-for-type type))
+    (multiple-value-bind (object end)
+        (handler-case (read-from-string token)
+          (error (condition)
+            (simple-parse-error "~a" (princ-to-string condition))))
+      (cond ((find-if-not (lambda (character)
+                            (member character '(#\Space #\Tab #\Newline #\Return)))
+                          token :start end)
+             (simple-parse-error "Extra text ~S after ~S." (subseq token end) object))
+            ((presentation-typep object type)
+             (values object type))
+            (t
+             (input-not-of-required-type object type))))))
 
 ;;; Standard presentation type `character'
 

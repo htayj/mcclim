@@ -116,8 +116,7 @@
     ((typed (gen-presentations-sequence
              :element (lambda () (gen-presentations-range :names '(:integer)))))
      (separator (gen-member #\Space #\| #\:)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "numbers are read past a separator that does not end a Lisp token")
+    (:suite :mcclim.properties.presentations)
   (destructuring-bind (type . values) (rest typed)
     (check-presentations-round-trip
      `(:ptyped (:ptype-sequence ,(second type) ,separator) ,@values))))
@@ -173,8 +172,7 @@
 
 (defproperty presentations.round-trip.or-with-numeric-strings
     ((typed (gen-presentations-range)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "OR takes the quotes off a string before it tries the other types")
+    (:suite :mcclim.properties.presentations)
   (check-presentations-or
    `(:ptyped (:ptype-or ,(presentations-typed-type typed) (:ptype :string))
              ,(prin1-to-string (presentations-first-value typed)))))

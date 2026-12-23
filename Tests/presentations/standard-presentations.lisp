@@ -429,9 +429,12 @@
    '((boolean)        "1"       parse-error)
    '((number)         "Yes"     parse-error)
    '((number)         "1,Yes"   parse-error)
+   '((number)         "1 2"     parse-error)
    ;; Valid
    '((number)         "1"       (1))
    '((number)         "1,2"     (1 2))
+   '((((number)) :separator #\Space) "1 2" (1 2))
+   '((((number)) :separator #\|)     "1|2" (1 2))
    '((t)              "1, :foo" (1 :foo))))
 
 (define-presentation-type-tests (sequence-enumerated)
