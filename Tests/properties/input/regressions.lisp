@@ -12,6 +12,11 @@
     input.editor.transpose-permutes-the-text
   "a" 1)
 
+(define-regression input.editor.transpose-swaps-neighbours.end-of-line
+    input.editor.transpose-swaps-neighbours
+  "ab
+a" 2)
+
 (define-regression input.gestures.every-button-event-can-be-matched.hold
     input.gestures.every-button-event-can-be-matched
   :hold)

@@ -446,16 +446,17 @@
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
   (let ((cursor (edit-cursor sheet)))
-    (when (cluffer:beginning-of-buffer-p cursor)
+    (when (or (cluffer:beginning-of-buffer-p cursor)
+              (and (cluffer:end-of-buffer-p cursor)
+                   (= (cursor-linear-position cursor) 1)))
+      (beep sheet)
       (return-from ie-transpose-objects))
-    (when (cluffer:end-of-line-p cursor)
-      (smooth-backward-item cursor))
-    (let ((elt (if (cluffer:beginning-of-line-p cursor)
-                   #\newline
-                   (cluffer:item-before-cursor cursor))))
-      (smooth-erase-item cursor)
-      (smooth-forward-item cursor)
-      (smooth-insert-item cursor elt))))
+    (unless (cluffer:end-of-buffer-p cursor)
+      (smooth-forward-item cursor))
+    (let* ((next (smooth-erase-item cursor))
+           (previous (smooth-erase-item cursor)))
+      (smooth-insert-item cursor next)
+      (smooth-insert-item cursor previous))))
 
 #+ (or)                                 ; requires more work
 (defmethod ie-transpose-words

@@ -294,8 +294,7 @@
 
 (defproperty input.editor.transpose-permutes-the-text
     ((text (gen-input-text)) (position (gen-natural)))
-    (:suite :mcclim.properties.input
-     :known-failure "transposing after the first character inserts a newline")
+    (:suite :mcclim.properties.input)
   (input-call-with-editor
    (lambda (editor)
      (input-send-text editor text)
@@ -308,22 +307,20 @@
     ((text (gen-input-text)) (position (gen-natural)))
     (:suite :mcclim.properties.input)
   (let* ((position (mod position (1+ (length text))))
-         (middle (if (= position (input-line-end text position))
-                     (1- position)
-                     position)))
-    (when (and (plusp position) (zerop middle))
-      (discard))
+         (middle (min position (1- (length text))))
+         (expected (copy-seq text)))
+    (cond ((plusp middle)
+           (classify (if (find #\Newline text :start (1- middle) :end (1+ middle))
+                         :swapped-a-newline
+                         :swapped))
+           (rotatef (char expected (1- middle)) (char expected middle)))
+          (t
+           (classify :nothing-to-swap)))
     (input-call-with-editor
      (lambda (editor)
        (input-send-text editor text)
        (setf (stream-insertion-pointer editor) position)
        (input-send-command editor :transpose)
-       (cond ((zerop position)
-              (classify :at-the-start)
-              (holds (string= (input-editor-text editor) text)))
-             (t
-              (classify :swapped)
-              (let ((expected (copy-seq text)))
-                (rotatef (char expected (1- middle)) (char expected middle))
-                (holds (string= (input-editor-text editor) expected))
-                (holds (= (stream-insertion-pointer editor) (1+ middle))))))))))
+       (holds (string= (input-editor-text editor) expected))
+       (holds (= (stream-insertion-pointer editor)
+                 (if (plusp middle) (1+ middle) position)))))))
