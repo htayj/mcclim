@@ -8,7 +8,9 @@ driver interface.
 - **`scripts/properties` passes**: 170 checks, quick budget.
 - **`scripts/test` still exits 1 on this base**, on `TEXT-SELECTION.SMOKE`, which
   the foundations report lists. Its check count (2089) and warnings (87,
-  baseline 87) are unchanged. `origin/master` has since changed that test.
+  baseline 87) are unchanged.
+- **Merged with `origin/master` at `454c7ac4`, both gates pass.** The merge has no
+  conflicts. It was built in a scratch directory; no branch was merged.
 - **One observation for `prop-drawing`**: a rectangular clip on the raster
   backend paints one extra column and row; see below.
 - **The CI job has not been run.**
@@ -24,6 +26,8 @@ All commands ran through `agent-job --memory-max 4G -- nix develop -c`.
 | `scripts/properties --deep --seed 5` | exit 0, 24 s including a full build |
 | `scripts/properties --seed 1`, earlier revision | 9.2 s wall, compiled library cached |
 | `scripts/test` | exit 1: Pass 2088, Fail 1; `Warnings: 87 (baseline 87)` |
+| `scripts/test` on the merged tree | exit 0: 49 and 2104 checks pass, 87 warnings |
+| `scripts/properties --seed 11` on the merged tree | exit 0, 170 of 170 pass |
 | 12 further seeds in one image, quick | 12 of 12 pass |
 | `(asdf:test-system "mcclim/properties")` | loads all stubs, 170 of 170 pass |
 | `(asdf:test-system "mcclim/robustness")` | loads and runs; the suites are empty |
