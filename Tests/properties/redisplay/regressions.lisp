@@ -1,9 +1,19 @@
 (cl:in-package #:clim-properties)
 
-(define-regression redisplay.fixed.records-match-full-display.pin-1
-    redisplay.fixed.records-match-full-display
+(define-regression redisplay.fixed.cursor-after-fixed-rows.pin-1
+    redisplay.fixed.cursor-after-fixed-rows
   (:document (:row 0 :rectangle 0) (:row 1 :fixed 0))
   (:script ((:insert 0 (:row 0 :fixed 0)) (:swap 0 2))))
+
+(define-regression redisplay.fixed.cursor-after-fixed-rows.pin-2
+    redisplay.fixed.cursor-after-fixed-rows
+  (:document (:row 0 :rectangle 0) (:row 1 :fixed 0))
+  (:script ((:set 0 1) (:set 1 2))))
+
+(define-regression redisplay.fixed.cursor-after-fixed-rows.pin-3
+    redisplay.fixed.cursor-after-fixed-rows
+  (:document (:row 0 :fixed 1))
+  (:script ()))
 
 (define-regression redisplay.text.replaced-text-is-erased.pin-1
     redisplay.text.replaced-text-is-erased

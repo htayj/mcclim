@@ -325,8 +325,10 @@
 
 (defun update-output-record (record stream cache-value all-new)
   (let ((fixed-position (output-record-fixed-position record)))
-    ;; INV when there is a sub-record then it is not the first invocation.
-    (when (and fixed-position (sub-record record))
+    ;; INV when there is a sub-record then it is not the first invocation. During
+    ;; REDISPLAY a body that runs continues at the cursor, as in CLIM on Genera.
+    (when (and fixed-position (sub-record record)
+               (not (stream-redisplaying-p stream)))
       (setf (stream-cursor-position stream)
             (output-record-start-cursor-position record)))
     (cond
@@ -343,7 +345,9 @@
       ;; sequence of records.
       (fixed-position
        (set-updating-output-status record :select)
-       (compute-new-output-records/update-parent record stream))
+       (compute-new-output-records/update-parent record stream)
+       (setf (stream-cursor-position stream)
+             (output-record-end-cursor-position record)))
       ;; It doesn't need to be updated, but it does go into the parent's
       ;; sequence of records. The record also needs to be moved.
       (t
