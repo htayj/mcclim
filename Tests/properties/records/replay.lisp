@@ -60,8 +60,7 @@ which changes where the renderer splits the arc and its dashes."
 
 (defproperty records.recording-stream-draws
     ((scene (gen-scene)))
-    (:suite :mcclim.properties.records :cost :heavy
-     :known-failure "a recording raster stream does not draw")
+    (:suite :mcclim.properties.records :cost :heavy)
   (let ((image (with-raster-image (stream)
                  (with-output-recording-options (stream :record t :draw t)
                    (draw-scene stream scene)
