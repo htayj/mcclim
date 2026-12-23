@@ -153,24 +153,6 @@ delimiters. Return the same values as COMPLETE-INPUT."
   :inherit-from `((completion ,keywords)
                   :name-key keyword-arg-name-from-symbol))
 
-(define-presentation-method accept
-    ((type keyword-argument-name) stream (view textual-view) &key)
-  (flet ((completer (so-far action)
-           (if (and (emptyp so-far) (eq action :complete))
-               (values so-far t nil)
-               (complete-from-possibilities so-far keywords '(#\Space)
-                                            :action action
-                                            :name-key #'keyword-arg-name-from-symbol
-                                            :value-key #'identity))))
-    (multiple-value-bind (keyword success string)
-        (complete-input stream #'completer :partial-completers '(#\Space))
-      (cond ((not success)
-             (simple-parse-error "No keyword argument named ~S" string))
-            (keyword
-             (values keyword type))
-            (t
-             (values nil 'empty))))))
-
 (define-presentation-type command
     (&key (command-table (frame-command-table *application-frame*)))
   :options ((echo t))
