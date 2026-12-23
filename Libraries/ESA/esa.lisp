@@ -1595,15 +1595,18 @@ Use C-x ( to start and C-x ) to finish recording a keyboard macro."
                                            :width 900)))
              (setf (windows *application-frame*) (list my-pane))
              (vertically ()
-               (scrolling ()
-                 my-pane)
+               (+fill+ (scrolling ()
+                         my-pane))
                my-info-pane)))
    (minibuffer (make-pane 'example-minibuffer-pane :width 900)))
   (:layouts
-   (default (vertically (:scroll-bars nil)
-              window
+   (default (vertically ()
+              (+fill+ window)
               minibuffer)))
   (:top-level (esa-top-level)))
+
+(defmethod minibuffer ((frame example))
+  (find-pane-named frame 'minibuffer))
 
 (defun display-my-pane (frame pane)
   (declare (ignore frame))

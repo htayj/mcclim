@@ -133,7 +133,7 @@
                      (push-button
                        :label "Me!"))))
      (table (lowering (:border-width 3 :background +Gray83+)
-              (tabling (:height 50)
+              (tabling (:height 50 :max-height +fill+)
                 (list (push-button :label "A") (push-button :label "B"))
                 (list (push-button :label "C") (push-button :label "D"))
                 (list (push-button :label "E") (push-button :label "F")))))
@@ -141,7 +141,8 @@
                  :label "Toggle"
                  :value t)
      (scroll    (raising (:border-width 1 :background +Gray83+)
-                   (scrolling (:background +Gray83+ :width 100 :height 100)
+                   (scrolling (:background +Gray83+ :width 100 :height 100
+                                                             :max-width +fill+ :max-height +fill+)
                      (horizontally ()
                        (vertically ()
                          (push-button :label "This is a button")

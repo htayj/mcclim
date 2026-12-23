@@ -43,7 +43,7 @@
                :scroll-bars nil))
    (:layouts
     (default (vertically ()
-               map
+               (+fill+ map)
                interactor
                pointer-doc)))
    (:top-level (default-frame-top-level :prompt #'town-example-prompt)))

@@ -149,9 +149,11 @@
   (:panes (options :application :display-function 'display
                                 :text-margins '(:left 20 :top 10)
                                 :width 800 :height 600
+                                :min-height 0 :max-height +fill+
                                 :end-of-line-action :allow
                                 :end-of-page-action :allow)
           (outputs :application :width 800 :height 600
+                                :min-height 0 :max-height +fill+
                                 :display-time nil
                                 :text-style (make-text-style :fix nil nil)
                                 :end-of-line-action :allow

@@ -22,12 +22,13 @@
   (:layouts
    (default
        (vertically ()
-         (with-tab-layout ('tab-page :name 'tabdemo-layout :height 200)
-           ("A" a :drawing-options `(:text-style ,(make-text-style nil :bold nil)))
-           ("B" b)
-           ("C" c)
-           ("Special Page" special-page :presentation-type 'special-page
-                           :drawing-options `(:text-style ,(make-text-style nil nil :small))))
+         (+fill+
+          (with-tab-layout ('tab-page :name 'tabdemo-layout :height 200)
+            ("A" a :drawing-options `(:text-style ,(make-text-style nil :bold nil)))
+            ("B" b)
+            ("C" c)
+            ("Special Page" special-page :presentation-type 'special-page
+                            :drawing-options `(:text-style ,(make-text-style nil nil :small)))))
          io
          pointer-doc))))
 

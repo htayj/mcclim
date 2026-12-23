@@ -1,0 +1,12 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (resize 600 500)
+  (snap "wide")
+  (wait-for-log " of 600")
+  (let* ((line (find " of 600" (uiop:split-string (app-log) :separator '(#\Newline))
+                     :test #'search :from-end t))
+         (width (parse-integer line :start (length "FIELD ") :junk-allowed t)))
+    (format t "~&The text field is ~D wide in a window of 600~%" width)
+    (assert (> width 550)))
+  (resize 333 222 0))

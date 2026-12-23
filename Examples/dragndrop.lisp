@@ -20,8 +20,8 @@
   (:layouts
    (default
     (vertically ()
-      (scrolling (:height 300)
-        scratchpad)
+      (+fill+ (scrolling (:height 300)
+                scratchpad))
       interactor))))
 
 (defclass circle ()

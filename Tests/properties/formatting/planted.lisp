@@ -76,3 +76,9 @@
   (lambda (stream continuation &rest options)
     (apply #'call-original stream continuation :padding 0
            (alexandria:remove-from-plist options :padding))))
+
+(define-planted-defect formatting.indentation-forgets-the-line-height
+    (:suite :mcclim.properties.formatting
+     :function climi::stream-split-text-output-record)
+  (lambda (stream)
+    (stream-close-text-output-record stream)))

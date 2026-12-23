@@ -112,6 +112,7 @@
    (outline :initform nil :accessor outline))
   (:panes
    (app :application :display-function 'display :width 1280 :height 720
+                     :min-height 0 :max-height +fill+
                      :scroll-bars nil))
   (:reinitialize-frames t))
 
