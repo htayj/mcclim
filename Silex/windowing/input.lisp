@@ -50,9 +50,11 @@
 (defmethod dispatch-event ((sheet standard-sheet-input-mixin) event)
   (queue-event sheet event))
 
-;;; Handling the configuration of a top-level sheet lays out its frame, which has
-;;; to happen in the process that runs the frame. All other sheets handle it
-;;; immediately, as the specification says.
+;;; The specification, Franz CLIM and CLIM 2 on Genera handle configuration events
+;;; immediately. Here that would happen in the process of the port, and for a
+;;; top-level sheet it lays out the frame, while the process of the frame may be
+;;; drawing in the same panes. So top-level sheets queue the event for the process
+;;; of the frame; all other sheets handle it immediately.
 (defmethod dispatch-event ((sheet standard-sheet-input-mixin)
                            (event window-configuration-event))
   (if (typep sheet 'top-level-sheet-mixin)
