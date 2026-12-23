@@ -346,20 +346,23 @@ LEVELS. Return the first table and the candidates."
 
 (defproperty presentations.translators.test-is-sound
     ((descriptor (gen-presentations-translator)) (from (gen-presentations-range))
-     (context (gen-presentations-range)) (presented (gen-presentations-range)))
+     (context (gen-presentations-range)) (other (gen-presentations-range))
+     (relatedp (gen-member t t t nil)))
     (:suite :mcclim.properties.presentations)
-  (let ((descriptor (presentations-replace-type descriptor 1
-                                                (presentations-typed-type from))))
+  (let* ((presented (if relatedp from other))
+         (from-type (presentations-typed-type from))
+         (context-type (presentations-typed-type context))
+         (type (presentations-typed-type presented))
+         (descriptor (presentations-replace-type descriptor 1 from-type))
+         (descriptor (if relatedp
+                         (presentations-replace-type descriptor 2 context-type)
+                         descriptor)))
     (dolist (object (presentations-typed-values presented))
       (when (presentations-test (realize descriptor)
-                                (presentations-make-presentation
-                                 object (presentations-typed-type presented))
-                                (presentations-typed-type context)
-                                :for-menu t)
+                                (presentations-make-presentation object type)
+                                context-type :for-menu t)
         (classify :applies)
-        (holds (presentations-expected-match-p
-                descriptor (presentations-typed-type presented) object
-                (presentations-typed-type context)))))))
+        (holds (presentations-expected-match-p descriptor type object context-type))))))
 
 ;;; Lookup through a frame
 
