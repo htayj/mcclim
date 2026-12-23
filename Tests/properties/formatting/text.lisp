@@ -335,8 +335,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.filling.default-width-is-80-characters
     ((words (gen-integer-in 1 60)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "fill-width defaults to the right edge of the page")
+    (:suite :mcclim.properties.formatting)
   (let ((string (formatting-join (loop repeat words collect "mmm"))))
     (flet ((fill-by-default (stream)
              (filling-output (stream :break-characters '(#\space))

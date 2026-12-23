@@ -23,7 +23,7 @@
                                         &key fill-width break-characters)
   (:method ((stream filling-output-mixin) continuation fresh-line-fn
             &key
-              (fill-width (bounding-rectangle-max-x (stream-page-region stream)))
+              (fill-width '(80 :character))
               (break-characters '(#\space)))
     (stream-close-text-output-record stream)
     (with-temporary-margins (stream :right `(:absolute ,fill-width))
