@@ -349,14 +349,17 @@ cell or, if EQUALIZE, of the widest cell of the table."
 
 (defproperty formatting.table.multiple-columns-accept-uneven-columns
     ((table (gen-formatting-table)) (count (gen-integer-in 1 5)))
-    (:suite :mcclim.properties.formatting :max-size 12
-     :known-failure "multiple-columns signals when formatting-column columns differ in length")
-  (let ((columns (formatting-table-lines
-                  (formatting-table-capture (stream)
-                    (formatting-draw-table stream table :by-columns t
-                                                        :multiple-columns count)))))
-    (holds (equal (mapcar #'length (formatting-table-rows table))
-                  (mapcar #'length columns)))))
+    (:suite :mcclim.properties.formatting :max-size 12)
+  (flet ((columns (count)
+           (loop for column in (formatting-table-lines
+                                (formatting-table-capture (stream)
+                                  (formatting-draw-table stream table :by-columns t
+                                                                      :multiple-columns count)))
+                 collect (mapcar #'formatting-edges column))))
+    (let ((columns (columns count)))
+      (holds (equal (mapcar #'length (formatting-table-rows table))
+                    (mapcar #'length columns)))
+      (holds (equalp columns (columns nil))))))
 
 (defproperty formatting.table.optimal-columns-fit-the-page
     ((table (gen-formatting-table)))

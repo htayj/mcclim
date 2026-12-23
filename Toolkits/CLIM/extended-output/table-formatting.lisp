@@ -352,9 +352,15 @@
                 (replay-output-record record stream region x-offset y-offset))
             (nreverse other-records)))))
 
+(defun row-table-p (table)
+  (map-over-table-elements (lambda (record)
+                             (return-from row-table-p (row-output-record-p record)))
+                           table :row-or-column)
+  nil)
+
 (defmethod format-output-record ((table standard-table-output-record) stream)
   (adjust-table-cells table stream)
-  (when (slot-value table 'multiple-columns)
+  (when (and (slot-value table 'multiple-columns) (row-table-p table))
     (adjust-multiple-columns table stream))
   (tree-recompute-extent table))
 
