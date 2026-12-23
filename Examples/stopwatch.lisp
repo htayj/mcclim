@@ -54,7 +54,7 @@
   (:layouts
    (default
      (vertically ()
-       clock
+       (+fill+ clock)
        commands))))
 
 (defmacro with-locking-bind (var-forms lock &body body)

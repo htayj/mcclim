@@ -29,7 +29,7 @@
                :text-margins '(:left 10 :top 5)
                :scroll-bars nil
                :width 480
-               :height 320
+               :height 320 :min-height 0 :max-height +fill+
                :display-time nil
                :display-function #'display)))
 

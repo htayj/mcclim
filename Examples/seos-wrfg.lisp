@@ -71,7 +71,7 @@
   ((data :initform (seed-data 100) :accessor data))
   (:panes (app :application
                :width 1920
-               :height 1080
+               :height 1080 :min-height 0 :max-height +fill+
                :background *tile*
                :display-function #'display
                :vertical-spacing 0

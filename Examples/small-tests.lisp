@@ -151,7 +151,7 @@
   ()
   (:menu-bar nil)
   (:panes
-   (substring :text-field :value "inter"
+   (substring :text-field :value "inter" :max-width +fill+
                           :value-changed-callback
               (lambda (pane value)
                 (alexandria:when-let*
@@ -169,9 +169,10 @@
   (:layouts
    (defaults
     (vertically ()
-      (labelling (:label "Matching symbols")
-        (scrolling (:height 200)
-          result-list))
+      (+fill+
+       (labelling (:label "Matching symbols")
+         (scrolling (:height 200)
+           result-list)))
       (spacing (:thickness 4)
         substring)
       interactor))))

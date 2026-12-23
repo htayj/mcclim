@@ -67,7 +67,9 @@
         (vertically ()
           (spacing (:thickness 3)
             (clim-extensions:lowering ()
-              (scrolling (:width 600 :height 600) output)))
+              (scrolling (:width 600 :min-width 0 :max-width +fill+
+                          :height 600 :min-height 0 :max-height +fill+)
+                output)))
           (spacing (:thickness 3)
             (clim-extensions:lowering ()
               (scrolling (:scroll-bar :vertical :height 200) description)))))))))
