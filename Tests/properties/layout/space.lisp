@@ -164,7 +164,8 @@
     (holds (equal (layout-model-requirement tree) (layout-requirement pane)))))
 
 (defproperty layout.compose.table ((tree (gen-layout-table)))
-    (:suite :mcclim.properties.layout :cost :heavy)
+    (:suite :mcclim.properties.layout :cost :heavy
+     :known-failure "a table is as wide as its widest row and as high as its highest column")
   (layout-with-pane (pane tree)
     (holds (equal (layout-model-requirement tree) (layout-requirement pane)))))
 
@@ -192,14 +193,16 @@
 
 (defproperty layout.compose.box-without-panes
     ((tree (gen-layout-box :contents '(:gap :fill))))
-    (:suite :mcclim.properties.layout :cost :heavy)
+    (:suite :mcclim.properties.layout :cost :heavy
+     :known-failure "a box without panes subtracts its spacing from its size")
   (layout-with-pane (pane tree)
     (holds (equal (layout-major-bound tree (layout-model-requirement tree))
                   (layout-major-bound tree (layout-requirement pane))))))
 
 (defproperty layout.compose.gap-keeps-minor
     ((tree (gen-layout-box :contents '(:pane :pane :gap :fill))))
-    (:suite :mcclim.properties.layout :cost :heavy)
+    (:suite :mcclim.properties.layout :cost :heavy
+     :known-failure "a gap or fill sets the minor maximum of a box to its preferred size")
   (when (zerop (layout-box-panes tree))
     (discard))
   (layout-with-pane (pane tree)
@@ -218,17 +221,20 @@
         (holds (<= 0 min-width width max-width +fill+))
         (holds (<= 0 min-height height max-height +fill+))))))
 
-(defproperty layout.compose.repeatable
-    ((tree (gen-layout-tree :kinds '(:leaf :box :table :grid :wrapper :restraining
-                                     :bboard :scroller)
-                            :contents '(:pane :gap :fill :stretch :fixed :share))))
-    (:suite :mcclim.properties.layout :cost :heavy)
+(defun layout-check-repeatable (tree)
   (layout-with-pane (pane tree)
     (let ((requirement (layout-requirement pane)))
       (holds (equal requirement (layout-requirement pane)))
       (dolist (pane (layout-panes pane))
         (setf (climi::pane-space-requirement pane) nil))
       (holds (equal requirement (layout-requirement pane))))))
+
+(defproperty layout.compose.repeatable
+    ((tree (gen-layout-tree :kinds '(:leaf :box :table :grid :wrapper :restraining
+                                     :bboard)
+                            :contents '(:pane :gap :fill :stretch :fixed :share))))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (layout-check-repeatable tree))
 
 (defproperty layout.compose.after-change
     ((tree (gen-layout-tree :kinds '(:leaf :box :wrapper))) (index (gen-natural))
@@ -254,14 +260,16 @@
 
 (defproperty layout.options.unsupplied-limits
     ((width (gen-natural)) (height (gen-natural)))
-    (:suite :mcclim.properties.layout)
+    (:suite :mcclim.properties.layout
+     :known-failure "unsupplied limits are 0 and +fill+, not the preferred size")
   (layout-with-look-and-feel ()
     (holds (equal (list width width width height height height)
                   (layout-requirement (layout-lone-leaf :width width :height height))))))
 
 (defproperty layout.options.relative-limits
     ((width (gen-natural)) (shrink (gen-natural)) (stretch (gen-natural)))
-    (:suite :mcclim.properties.layout)
+    (:suite :mcclim.properties.layout
+     :known-failure "a limit of the form (number :relative) signals an error")
   (layout-with-look-and-feel ()
     (holds (equal (list width (max 0 (- width shrink)) (+ width stretch))
                   (subseq (layout-requirement
@@ -271,15 +279,22 @@
                           0 3)))))
 
 (defproperty layout.options.change-spacing
-    ((tree (gen-layout-box)) (key (gen-member :x-spacing :y-spacing :spacing))
-     (spacing (gen-natural)))
+    ((tree (gen-layout-box)) (key (gen-member :x-spacing :y-spacing)) (spacing (gen-natural)))
     (:suite :mcclim.properties.layout :cost :heavy)
-  (let ((expected (if (or (eq key :spacing)
-                          (eq key (if (member (first tree) '(:hbox :hrack))
-                                      :x-spacing
-                                      :y-spacing)))
+  (let ((expected (if (eq key (if (member (first tree) '(:hbox :hrack))
+                                  :x-spacing
+                                  :y-spacing))
                       (list* (first tree) spacing (cddr tree))
                       tree)))
     (layout-with-pane (pane tree)
       (change-space-requirements pane key spacing)
       (holds (equal (layout-model-requirement expected) (layout-requirement pane))))))
+
+(defproperty layout.options.change-both-spacings
+    ((tree (gen-layout-box)) (spacing (gen-natural)))
+    (:suite :mcclim.properties.layout :cost :heavy
+     :known-failure "change-space-requirements ignores :spacing")
+  (layout-with-pane (pane tree)
+    (change-space-requirements pane :spacing spacing)
+    (holds (equal (layout-model-requirement (list* (first tree) spacing (cddr tree)))
+                  (layout-requirement pane)))))

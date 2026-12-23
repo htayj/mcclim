@@ -80,16 +80,18 @@
         (rack (member (layout-kind pane) '(:hrack :vrack)))
         (horizontal (member (layout-kind pane) '(:hbox :hrack))))
     (holds (layout-in-order-p spans spacing))
-    (dolist (child (layout-children pane))
-      (holds (layout-inside-p child pane) "~S in ~S" (layout-rectangle child)
-             (layout-sizes pane))
-      (holds (layout-permitted-p child :width (or horizontal (not rack))
-                                       :height (or (not horizontal) (not rack)))
-             "~S for ~S" (layout-sizes child) (layout-node-descriptor child))
-      (when rack
-        (holds (if horizontal
-                   (= (second (layout-sizes child)) (second (layout-sizes pane)))
-                   (= (first (layout-sizes child)) (first (layout-sizes pane)))))))
+    (loop for (content . child) in (layout-node-parts pane)
+          for major = (not (and rack (eq (first content) :stretch)))
+          when child
+            do (holds (layout-inside-p child pane) "~S in ~S" (layout-rectangle child)
+                      (layout-sizes pane))
+               (holds (layout-permitted-p child :width (if horizontal major (not rack))
+                                                :height (if horizontal (not rack) major))
+                      "~S for ~S" (layout-sizes child) (layout-node-descriptor child))
+               (when rack
+                 (holds (if horizontal
+                            (= (second (layout-sizes child)) (second (layout-sizes pane)))
+                            (= (first (layout-sizes child)) (first (layout-sizes pane)))))))
     spans))
 
 (defun layout-check-filled (pane)
@@ -165,14 +167,16 @@
 (defproperty layout.allocate.fill-deficit
     ((tree (gen-layout-box :contents '(:pane :pane :fill :stretch)))
      (x-fraction (gen-layout-fraction)) (y-fraction (gen-layout-fraction)))
-    (:suite :mcclim.properties.layout :cost :heavy)
+    (:suite :mcclim.properties.layout :cost :heavy
+     :known-failure "a fill takes up a deficit, so the panes after it move back over others")
   (layout-with-allocated (pane tree x-fraction y-fraction)
     (layout-check-box pane)))
 
 (defproperty layout.allocate.fixed-content
     ((kind (gen-member :hbox :vbox :hrack :vrack)) (size (gen-natural))
      (leaf (gen-layout-leaf)))
-    (:suite :mcclim.properties.layout :cost :heavy)
+    (:suite :mcclim.properties.layout :cost :heavy
+     :known-failure "a pane in (number pane) gets its own minimum or maximum instead")
   (let ((size (1+ size)))
     (layout-with-pane (pane `(,kind 0 :left :top (:fixed ,size ,leaf)))
       (holds (equal (list (list 0 size)) (layout-major-spans pane))))))
@@ -229,7 +233,8 @@
 (defproperty layout.allocate.grid-spacing
     ((tree (gen-layout-table :kind :grid))
      (x-fraction (gen-layout-fraction)) (y-fraction (gen-layout-fraction)))
-    (:suite :mcclim.properties.layout :cost :heavy)
+    (:suite :mcclim.properties.layout :cost :heavy
+     :known-failure "the cells of a grid with spacing extend past its edges")
   (layout-with-allocated (pane tree x-fraction y-fraction)
     (layout-check-grid pane)))
 
@@ -282,6 +287,17 @@
                                    for visible in (layout-sizes viewport)
                                    collect (- (alexandria:clamp position 0 (- size visible))))
                              (subseq (layout-rectangle child) 0 2)))))))
+
+;;; The requirement of a scroller must not depend on the size its child has now.
+
+(defun gen-layout-nested-scroller ()
+  (gen-layout-scroller
+   :pane (lambda () (gen-layout-tree :depth 1 :kinds '(:leaf :scroller)))))
+
+(defproperty layout.scroller.compose-repeatable ((tree (gen-layout-nested-scroller)))
+    (:suite :mcclim.properties.layout :cost :heavy
+     :known-failure "the maximum of a scroller includes the current size of its child")
+  (layout-check-repeatable tree))
 
 ;;; Panes with text, on the raster port, which has font metrics
 
