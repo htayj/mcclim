@@ -181,8 +181,7 @@
 
 (defproperty presentations.round-trip.names-with-separators
     ((name (gen-member "a,b" "a,b c" ",")) (kind (gen-member :member-sequence :subset-sequence)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "names that contain the separator are printed without quotes")
+    (:suite :mcclim.properties.presentations)
   (let ((type `(:ptype-choice ,kind ,name "z")))
     (check-presentations-round-trip
      (if (eq kind :member-sequence)
