@@ -59,7 +59,8 @@
                          :eob :next-line :previous-line :delete :erase :delete-word
                          :erase-word :kill-line :clear :yank)))
    (1 (tuple :counted (gen-member :forward :backward :forward-word :backward-word
-                                  :next-line :previous-line :delete :erase)))
+                                  :next-line :previous-line :delete :erase
+                                  :delete-word :erase-word :kill-line)))
    (1 (tuple :counted-type (gen-member #\a #\b #\Space)))))
 
 (define-generator gen-input-editor-operation ()
@@ -87,11 +88,12 @@
        (setf (input-model-killing model) nil))
       (:command (input-model-command model argument))
       (:counted
+       (setf (input-model-killing model) nil)
        (case argument
          (:next-line (input-model-move-lines model 4))
          (:previous-line (input-model-move-lines model -4))
-         (t (loop repeat 4 do (input-model-command model argument))))
-       (setf (input-model-killing model) nil)))))
+         (:kill-line (input-model-command model :kill-line))
+         (t (loop repeat 4 do (input-model-command model argument))))))))
 
 (defun input-clear-kill-history (editor)
   (let ((history (climi::kill-history editor)))
@@ -253,8 +255,7 @@
 (defproperty input.editor.counted-kill-then-yank-restores
     ((text (gen-input-text)) (position (gen-natural))
      (kill (gen-member :kill-line :delete-word :erase-word)))
-    (:suite :mcclim.properties.input
-     :known-failure "a kill with a numeric argument leaves one kill ring entry per repetition")
+    (:suite :mcclim.properties.input)
   (holds (string= (input-kill-then-yank text position kill t) text)))
 
 (defun input-kill-entries (editor count &optional (start 0))
@@ -277,8 +278,7 @@
 
 (defproperty input.editor.kill-goes-to-the-front-of-the-ring
     ((entries (gen-integer-in 1 6)) (steps (gen-integer-in 0 5)))
-    (:suite :mcclim.properties.input
-     :known-failure "a kill after yank-next is added in the middle of the kill ring")
+    (:suite :mcclim.properties.input)
   (input-call-with-editor
    (lambda (editor)
      (input-kill-entries editor entries)
@@ -294,8 +294,7 @@
 
 (defproperty input.editor.transpose-permutes-the-text
     ((text (gen-input-text)) (position (gen-natural)))
-    (:suite :mcclim.properties.input
-     :known-failure "transposing after the first character inserts a newline")
+    (:suite :mcclim.properties.input)
   (input-call-with-editor
    (lambda (editor)
      (input-send-text editor text)
@@ -308,22 +307,20 @@
     ((text (gen-input-text)) (position (gen-natural)))
     (:suite :mcclim.properties.input)
   (let* ((position (mod position (1+ (length text))))
-         (middle (if (= position (input-line-end text position))
-                     (1- position)
-                     position)))
-    (when (and (plusp position) (zerop middle))
-      (discard))
+         (middle (min position (1- (length text))))
+         (expected (copy-seq text)))
+    (cond ((plusp middle)
+           (classify (if (find #\Newline text :start (1- middle) :end (1+ middle))
+                         :swapped-a-newline
+                         :swapped))
+           (rotatef (char expected (1- middle)) (char expected middle)))
+          (t
+           (classify :nothing-to-swap)))
     (input-call-with-editor
      (lambda (editor)
        (input-send-text editor text)
        (setf (stream-insertion-pointer editor) position)
        (input-send-command editor :transpose)
-       (cond ((zerop position)
-              (classify :at-the-start)
-              (holds (string= (input-editor-text editor) text)))
-             (t
-              (classify :swapped)
-              (let ((expected (copy-seq text)))
-                (rotatef (char expected (1- middle)) (char expected middle))
-                (holds (string= (input-editor-text editor) expected))
-                (holds (= (stream-insertion-pointer editor) (1+ middle))))))))))
+       (holds (string= (input-editor-text editor) expected))
+       (holds (= (stream-insertion-pointer editor)
+                 (if (plusp middle) (1+ middle) position)))))))
