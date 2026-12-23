@@ -160,10 +160,9 @@
         (multiple-value-bind (u2 v2) (line-end-point* b)
           (multiple-value-bind (r sx1 sy1 sx2 sy2)
               (line-intersection* x1 y1 x2 y2 u1 v1 u2 v2)
-            (case r
-              (:hit (make-point sx1 sy1))
-              (:coincident (make-line* sx1 sy1 sx2 sy2))
-              ((nil) +nowhere+))))))))
+            (if (eq r :coincident)
+                (make-line* sx1 sy1 sx2 sy2)
+                +nowhere+)))))))
 
 ;;; Paths/areas
 

@@ -485,8 +485,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.dimension.path-intersection-has-no-points
     ((a (gen-geometry-near-path)) (b (gen-geometry-near-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the intersection of crossing paths is a point, not +nowhere+")
+    (:suite :mcclim.properties.geometry)
   (holds (subsetp (geometry-dimensions (region-intersection (realize a) (realize b)))
                   '(nil 1))))
 
