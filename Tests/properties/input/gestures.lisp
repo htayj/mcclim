@@ -149,8 +149,7 @@ and linefeed are one character in SBCL."
 
 (defproperty input.gestures.wildcard-modifiers-match-any-state
     ((bits (gen-integer-in 0 31)))
-    (:suite :mcclim.properties.input
-     :known-failure "modifier-state-matches-gesture-name-p ignores wildcard modifiers")
+    (:suite :mcclim.properties.input)
   (with-input-gesture-name (name)
     (add-gesture-name name :pointer-button-press '(:left t))
     (holds (event-matches-gesture-name-p

@@ -358,7 +358,8 @@
              (destructuring-bind (type device-name mods) physical
                (if (eql type :indirect)
                    (some #'match-1 (find-gesture device-name))
-                   (eql modifier-state mods)))))
+                   (or (eql mods t)
+                       (eql modifier-state mods))))))
     (some #'match-1 (find-gesture gesture-name))))
 
 ;;; Wrapper around event-matches-gesture-name-p to match against characters and
