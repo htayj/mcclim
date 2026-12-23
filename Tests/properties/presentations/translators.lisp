@@ -1,1 +1,403 @@
 (cl:in-package #:clim-properties)
+
+;;; The specification's name lattice (23.8). Translator lookup ignores
+;;; parameters, so names are all it needs.
+
+(defparameter *presentations-parents*
+  '(:null :t :boolean :t :symbol :t :keyword :symbol :number :t :complex :number
+    :real :number :rational :real :integer :rational :ratio :rational :float :real
+    :character :t :string :t :pathname :t :expression :t :form :expression :t nil))
+
+(defun presentations-ancestors (name)
+  (loop for current = name then (getf *presentations-parents* current)
+        while current collect current))
+
+(defun presentations-name-subtype-p (name supername)
+  (and (or (eq name :nil) (member supername (presentations-ancestors name))) t))
+
+(defparameter *presentations-context-types*
+  (remove :nil *presentations-simple-types*))
+
+(defun presentations-gen-name ()
+  (apply #'gen-member :integer (remove :integer *presentations-context-types*)))
+
+(defun presentations-gen-numeric-name ()
+  (gen-member :integer :rational :ratio :real :number :t))
+
+;;; Translators
+
+(defparameter *presentations-gestures*
+  '((t) (nil) (:select (:pointer-button-press :left 0))
+    (:edit (:pointer-button-press :left :shift) (:keyboard nil 0))
+    (:menu (:pointer-button-press :right 0))))
+
+(define-descriptor :ptranslator (from to priority gesture tester definitive value)
+  :valid (and (presentations-types-p from to) (integerp priority)
+              (assoc gesture *presentations-gestures*)
+              (typep tester 'boolean) (typep definitive 'boolean)
+              (presentations-value-p value))
+  :realize (make-instance 'climi::presentation-translator
+                          :name (gensym "TRANSLATOR")
+                          :from-type (realize from) :to-type (realize to)
+                          :gesture gesture :priority priority
+                          :tester (lambda (object &key &allow-other-keys)
+                                    (declare (ignore object))
+                                    tester)
+                          :tester-definitive definitive
+                          :documentation nil :pointer-documentation nil :menu t
+                          :translator-function
+                          (lambda (object &key &allow-other-keys)
+                            (declare (ignore object))
+                            (realize value))))
+
+(define-generator gen-presentations-translator
+    (&key (from #'presentations-gen-numeric-name) (to #'presentations-gen-numeric-name)
+          (gestures '(:select :edit :menu nil)))
+    (lambda (value) (descriptor-kind-p value :ptranslator))
+  (tuple :ptranslator
+         (tuple :ptype (funcall from)) (tuple :ptype (funcall to))
+         (gen-integer-in -5 35)
+         (apply #'gen-member gestures)
+         (gen-member t t t nil) (gen-boolean) (integer)))
+
+(defun presentations-make-table (&rest superiors)
+  (make-command-table nil :inherit-from superiors :errorp nil))
+
+(defun presentations-add-translators (table translators)
+  (dolist (translator translators)
+    (climi::add-translator (climi::presentation-translators table) translator)))
+
+(defun presentations-find (from to table)
+  (coerce (find-presentation-translators (presentations-standard-name from)
+                                         (presentations-standard-name to)
+                                         table)
+          'list))
+
+(defstruct (presentations-candidate (:constructor make-presentations-candidate
+                                        (descriptor translator depth)))
+  descriptor translator depth)
+
+(defun presentations-candidate-applies-p (candidate from to)
+  (destructuring-bind (translator-from translator-to &rest rest)
+      (rest (presentations-candidate-descriptor candidate))
+    (declare (ignore rest))
+    (and (presentations-name-subtype-p from (second translator-from))
+         (presentations-name-subtype-p (second translator-to) to))))
+
+(defun presentations-candidate-key (candidate from)
+  "The four ordering rules of FIND-APPLICABLE-TRANSLATORS as ascending numbers."
+  (destructuring-bind (translator-from translator-to priority &rest rest)
+      (rest (presentations-candidate-descriptor candidate))
+    (declare (ignore translator-to rest))
+    (multiple-value-bind (high low) (floor priority 10)
+      (list (- high)
+            (position (second translator-from) (presentations-ancestors from))
+            (- low)
+            (presentations-candidate-depth candidate)))))
+
+(defun presentations-key<= (a b)
+  (loop for x in a for y in b
+        when (/= x y) return (< x y)
+        finally (return t)))
+
+(defun same-presentations-set-p (a b)
+  (and (= (length a) (length b)) (null (set-exclusive-or a b))))
+
+(defun check-presentations-order (found candidates from)
+  (loop for (a b) on (loop for translator in found
+                           collect (find translator candidates
+                                         :key #'presentations-candidate-translator))
+        while b
+        do (holds (presentations-key<= (presentations-candidate-key a from)
+                                       (presentations-candidate-key b from))
+                  "~S before ~S" (presentations-candidate-descriptor a)
+                  (presentations-candidate-descriptor b))))
+
+(defun presentations-table-chain (levels)
+  "Tables that inherit each from the next, filled with the translators of
+LEVELS. Return the first table and the candidates."
+  (let ((candidates '())
+        (table nil))
+    (loop for depth from (1- (length levels)) downto 0
+          for translators = (mapcar #'realize (elt levels depth))
+          do (setf table (if table
+                             (presentations-make-table table)
+                             (presentations-make-table)))
+             (presentations-add-translators table translators)
+             (loop for descriptor in (elt levels depth)
+                   for translator in translators
+                   do (push (make-presentations-candidate descriptor translator depth)
+                            candidates)))
+    (values table candidates)))
+
+(defproperty presentations.translators.find
+    ((near (list (gen-presentations-translator)))
+     (middle (list (gen-presentations-translator)))
+     (far (list (gen-presentations-translator)))
+     (from (presentations-gen-numeric-name)) (to (presentations-gen-numeric-name)))
+    (:suite :mcclim.properties.presentations)
+  (multiple-value-bind (table candidates)
+      (presentations-table-chain (list near middle far))
+    (let ((expected (loop for candidate in candidates
+                          when (presentations-candidate-applies-p candidate from to)
+                            collect (presentations-candidate-translator candidate)))
+          (found (presentations-find from to table)))
+      (classify (cond ((null expected) :none) ((rest expected) :several) (t :one)))
+      (holds (same-presentations-set-p expected found))
+      (check-presentations-order found candidates from)
+      (holds (equal found (presentations-find from to table))))))
+
+(defproperty presentations.translators.find-any-standard-type
+    ((translators (list (gen-presentations-translator :from #'presentations-gen-name
+                                                      :to #'presentations-gen-name)
+                        :min-length 1))
+     (from (presentations-gen-name)) (to (presentations-gen-name)))
+    (:suite :mcclim.properties.presentations)
+  (multiple-value-bind (table candidates) (presentations-table-chain (list translators))
+    (holds (same-presentations-set-p
+            (loop for candidate in candidates
+                  when (presentations-candidate-applies-p candidate from to)
+                    collect (presentations-candidate-translator candidate))
+            (presentations-find from to table)))))
+
+(defproperty presentations.translators.find-meta-types
+    ((typed-a (gen-presentations-typed)) (typed-b (gen-presentations-typed)))
+    (:suite :mcclim.properties.presentations)
+  (let ((types (mapcar #'first (presentations-related-types typed-a typed-b)))
+        (table (presentations-make-table)))
+    (dolist (from types)
+      (let ((translator (make-instance 'climi::presentation-translator
+                                       :name (gensym) :from-type from :to-type from
+                                       :gesture t :tester nil :tester-definitive t
+                                       :documentation nil)))
+        (presentations-add-translators table (list translator))
+        (dolist (type types)
+          (when (eq :yes (presentations-relation type from))
+            (holds (member translator
+                           (find-presentation-translators type from table))
+                   "~S ~S" type from)))))))
+
+;;; Changes to the tables must show in the next lookup.
+
+(defparameter *presentations-inheritance*
+  '((() () ()) ((1) () ()) ((1) (2) ()) ((1 2) () ()) ((2) (2) ())))
+
+(define-generator gen-presentations-table-operation () #'consp
+  (frequency
+   (3 (tuple :add (gen-integer-in 0 2) (gen-integer-in 0 4)
+             (gen-presentations-translator)))
+   (2 (tuple :remove (gen-integer-in 0 2) (gen-integer-in 0 4)))
+   (1 (tuple :inherit (gen-integer-in 0 4)))
+   (4 (tuple :find (gen-integer-in 0 2) (presentations-gen-numeric-name)
+             (presentations-gen-numeric-name)))))
+
+(defun presentations-reachable (index inheritance)
+  (remove-duplicates
+   (cons index (loop for superior in (elt inheritance index)
+                     append (presentations-reachable superior inheritance)))))
+
+(defproperty presentations.translators.cache-follows-changes
+    ((operations (list (gen-presentations-table-operation))))
+    (:suite :mcclim.properties.presentations :cost :stateful)
+  (let ((tables (vector (presentations-make-table) (presentations-make-table)
+                        (presentations-make-table)))
+        (names (vector 'translator-a 'translator-b 'translator-c 'translator-d
+                       'translator-e))
+        (model (vector '() '() '()))
+        (inheritance (first *presentations-inheritance*)))
+    (dolist (operation operations)
+      (ecase (first operation)
+        (:add
+         (destructuring-bind (index name descriptor) (rest operation)
+           (let ((translator (realize descriptor)))
+             (setf (slot-value translator 'climi::name) (aref names name))
+             (presentations-add-translators (aref tables index) (list translator))
+             (setf (aref model index)
+                   (cons (list name (make-presentations-candidate descriptor translator 0))
+                         (remove name (aref model index) :key #'first))))))
+        (:remove
+         (destructuring-bind (index name) (rest operation)
+           (climi::remove-translator
+            (climi::presentation-translators (aref tables index)) (aref names name))
+           (setf (aref model index) (remove name (aref model index) :key #'first))))
+        (:inherit
+         (setf inheritance (elt *presentations-inheritance* (second operation)))
+         (loop for table across tables
+               for superiors in inheritance
+               do (setf (command-table-inherit-from table)
+                        (loop for superior in superiors
+                              collect (aref tables superior)))))
+        (:find
+         (destructuring-bind (index from to) (rest operation)
+           (let ((expected
+                   (loop for reachable in (presentations-reachable index inheritance)
+                         append (loop for (nil candidate) in (aref model reachable)
+                                      when (presentations-candidate-applies-p
+                                            candidate from to)
+                                        collect (presentations-candidate-translator
+                                                 candidate)))))
+             (classify (if expected :found :none))
+             (holds (same-presentations-set-p
+                     expected (presentations-find from to (aref tables index)))))))))))
+
+;;; TEST-PRESENTATION-TRANSLATOR against the six steps of 23.7.4
+
+(defun presentations-button (button)
+  (ecase button
+    (:left +pointer-left-button+)
+    (:right +pointer-right-button+)))
+
+(defun presentations-modifiers (modifiers)
+  (ecase modifiers (0 0) (:shift +shift-key+)))
+
+(defun presentations-gesture-applies-p (gesture button modifiers)
+  "BUTTON is NIL when only the modifiers are to be matched."
+  (let ((physical (rest (assoc gesture *presentations-gestures*))))
+    (or (eq gesture t)
+        (loop for (nil gesture-button gesture-modifiers) in physical
+                thereis (and (eql modifiers gesture-modifiers)
+                             (or (null button) (eq button gesture-button)))))))
+
+(defun presentations-descriptor-parameters-p (type)
+  (not (eq (first type) :ptype)))
+
+(defun presentations-expected-match-p (descriptor type object context &rest criteria)
+  (destructuring-bind (from to priority gesture tester definitive value) (rest descriptor)
+    (declare (ignore priority))
+    (and (presentations-name-subtype-p (second type) (second from))
+         (presentations-name-subtype-p (second to) (second context))
+         (or (null criteria) (apply #'presentations-gesture-applies-p gesture criteria))
+         (or (not (presentations-descriptor-parameters-p from))
+             (presentation-typep object (realize from)))
+         tester
+         (or (not (presentations-descriptor-parameters-p context))
+             definitive
+             (presentation-typep (realize value) (realize context)))
+         t)))
+
+(defun presentations-make-presentation (object type)
+  (make-instance 'standard-presentation :object object :type (realize type)
+                                        :view +textual-view+))
+
+(defun presentations-test (translator presentation context &rest criteria)
+  (and (apply #'test-presentation-translator translator presentation (realize context)
+              nil nil 0 0 criteria)
+       t))
+
+(defun check-presentations-test (descriptor type object context button modifiers)
+  (let ((translator (realize descriptor))
+        (presentation (presentations-make-presentation object type)))
+    (flet ((expected (&rest criteria)
+             (apply #'presentations-expected-match-p descriptor type object context
+                    criteria)))
+      (classify (list :menu (expected) :button (expected button modifiers)))
+      (holds (eq (expected)
+                 (presentations-test translator presentation context :for-menu t)))
+      (holds (eq (expected nil modifiers)
+                 (presentations-test translator presentation context
+                                     :modifier-state (presentations-modifiers modifiers))))
+      (holds (eq (expected button modifiers)
+                 (presentations-test
+                  translator presentation context
+                  :event (make-instance 'pointer-button-press-event
+                                        :sheet nil :x 0 :y 0
+                                        :button (presentations-button button)
+                                        :modifier-state
+                                        (presentations-modifiers modifiers))))))))
+
+(defproperty presentations.translators.test
+    ((descriptor (gen-presentations-translator)) (object (integer))
+     (type (gen-member :integer :integer :rational :t))
+     (context (presentations-gen-numeric-name))
+     (button (gen-member :left :right)) (modifiers (gen-member 0 :shift)))
+    (:suite :mcclim.properties.presentations)
+  (check-presentations-test descriptor (list :ptype type) object (list :ptype context)
+                            button modifiers))
+
+(defun presentations-replace-type (descriptor index type)
+  (let ((copy (copy-list descriptor)))
+    (setf (elt copy index) type)
+    copy))
+
+(defproperty presentations.translators.test-any-gesture
+    ((descriptor (gen-presentations-translator :gestures '(t)))
+     (button (gen-member :left :right)) (modifiers (gen-member 0 :shift)))
+    (:suite :mcclim.properties.presentations
+     :known-failure "a translator with gesture T matches no event")
+  (check-presentations-test (presentations-replace-type descriptor 1 '(:ptype :t))
+                            '(:ptype :integer) 0 '(:ptype :t) button modifiers))
+
+(defproperty presentations.translators.test-from-parameters
+    ((descriptor (gen-presentations-translator)) (range (gen-presentations-range))
+     (object (integer)))
+    (:suite :mcclim.properties.presentations
+     :known-failure "an INTEGER presentation of 1 does not match a translator from (INTEGER 0 2)")
+  (check-presentations-test
+   (presentations-replace-type descriptor 1 (presentations-typed-type range))
+   '(:ptype :integer) object '(:ptype :t) :left 0))
+
+(defproperty presentations.translators.test-context-parameters
+    ((descriptor (gen-presentations-translator)) (range (gen-presentations-range))
+     (object (integer)))
+    (:suite :mcclim.properties.presentations
+     :known-failure "a translator to INTEGER does not match the context (INTEGER 0 2)")
+  (check-presentations-test descriptor '(:ptype :integer) object
+                            (presentations-typed-type range) :left 0))
+
+(defproperty presentations.translators.test-is-sound
+    ((descriptor (gen-presentations-translator)) (from (gen-presentations-range))
+     (context (gen-presentations-range)) (presented (gen-presentations-range)))
+    (:suite :mcclim.properties.presentations)
+  (let ((descriptor (presentations-replace-type descriptor 1
+                                                (presentations-typed-type from))))
+    (dolist (object (presentations-typed-values presented))
+      (when (presentations-test (realize descriptor)
+                                (presentations-make-presentation
+                                 object (presentations-typed-type presented))
+                                (presentations-typed-type context)
+                                :for-menu t)
+        (classify :applies)
+        (holds (presentations-expected-match-p
+                descriptor (presentations-typed-type presented) object
+                (presentations-typed-type context)))))))
+
+;;; Lookup through a frame
+
+(defclass presentations-frame ()
+  ((table :initarg :table :reader frame-command-table)))
+
+(defproperty presentations.translators.applicable
+    ((near (list (gen-presentations-translator)))
+     (far (list (gen-presentations-translator)))
+     (object (integer)) (type (gen-member :integer :rational :t))
+     (inner (presentations-gen-numeric-name)) (outer (presentations-gen-numeric-name)))
+    (:suite :mcclim.properties.presentations)
+  (multiple-value-bind (table candidates) (presentations-table-chain (list near far))
+    (let* ((frame (make-instance 'presentations-frame :table table))
+           (presentation (presentations-make-presentation object (list :ptype type)))
+           (contexts (list inner outer))
+           (found (find-applicable-translators
+                   presentation
+                   (loop for context in contexts
+                         collect (cons (presentations-standard-name context) #'identity))
+                   frame nil nil nil)))
+      (flet ((expected (context)
+               (loop for candidate in candidates
+                     when (presentations-expected-match-p
+                           (presentations-candidate-descriptor candidate)
+                           (list :ptype type) object (list :ptype context) nil 0)
+                       collect (presentations-candidate-translator candidate))))
+        (let* ((inner-count (length (expected inner)))
+               (inner-found (mapcar #'first (subseq found 0 (min inner-count
+                                                                 (length found)))))
+               (outer-found (mapcar #'first (nthcdr inner-count found))))
+          (holds (same-presentations-set-p (expected inner) inner-found))
+          (holds (same-presentations-set-p (expected outer) outer-found))
+          (check-presentations-order inner-found candidates type)
+          (check-presentations-order outer-found candidates type))
+        (dolist (context contexts)
+          (holds (eq (and (expected context) t)
+                     (and (presentation-matches-context-type
+                           presentation (presentations-standard-name context)
+                           frame nil 0 0 :modifier-state 0)
+                          t))))))))
