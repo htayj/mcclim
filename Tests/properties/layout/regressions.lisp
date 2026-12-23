@@ -106,3 +106,7 @@
    ((:table 0 0 :left :top ((:leaf 0 0 0 0 0 0)))
     (:hbox 0 :left :top (:share 1/2 (:leaf 0 0 0 0 0 0)) (:leaf 6 6 6 0 0 0))))
   ((:change 0 (:leaf 0 1 1 0 0 0))))
+
+(define-regression layout.scroller.shows-negative-contents.pin-1
+    layout.scroller.shows-negative-contents
+  1 0 1 1 nil)

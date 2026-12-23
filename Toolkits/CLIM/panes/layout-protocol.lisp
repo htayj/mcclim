@@ -255,10 +255,11 @@
     (let ((space (compose-space sheet)))
       (setq width (space-requirement-width space))
       (setq height (space-requirement-height space))))
-  (with-bounding-rectangle* (:width w :height h) sheet
-    (if (and (= width w) (= height h))
-        (allocate-space sheet width height)
-        (resize-sheet sheet width height))))
+  (let ((region (sheet-region sheet)))
+    (resize-sheet sheet width height)
+    ;; A change of the region has allocated the space already.
+    (when (region-equal region (sheet-region sheet))
+      (allocate-space sheet width height))))
 
 ;;; Composite panes call LAYOUT-CHILD and not MOVE-AND-RESIZE-SHEET or
 ;;; RESIZE-SHEET, which do not allocate space if the child keeps its region.
