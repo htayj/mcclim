@@ -31,9 +31,13 @@ jobs:
       run: nix develop -c sbcl --version
     - name: Run the GUI smoke case
       run: nix develop -c scripts/gui-replay --output gui-output Tests/gui/smoke
+    - name: Run the GUI replays
+      run: nix develop -c scripts/gui-replay-all --output gui-replays-output
     - name: Keep logs and screenshots
       if: always()
       uses: actions/upload-artifact@v4
       with:
         name: gui-smoke
-        path: gui-output
+        path: |
+          gui-output
+          gui-replays-output

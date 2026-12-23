@@ -37,6 +37,21 @@ Nothing here was run on Genera and McCLIM was not loaded. Paths: `MUSEUM` is
   matches what CLIM 72 on Genera 8.5 runs is **[U]**; treat Franz source as a
   reading aid for Genera behaviour, never as proof of it.
 
+### Corrections after the first catalogue and oracle runs (2026-12-23)
+
+- The Franz copy of the spec TeX is the original text; the fork's copy carries
+  later edits (51 recorded differences, see `reports/cart-spec.md`). Where they
+  differ the Franz copy is the authority. This reverses the third bullet above.
+- The 18 Silica names of section 2.2 lie in a `\comment{...}` block of
+  `silica.tex` and are not in the published specification. Live Genera exports
+  15 of them with no definition behind them. `gap-silica-input` and the Silica
+  part of `gap-exports` are dropped unless the ledger finds another reason.
+- The spec has 1,512 definition entries, not 1,496: `gap.py` misses 12
+  `\Callback` and 4 `\Defdp` entries, and drops keywords that the
+  `\DrawingOptions` family of macros expands to.
+- `guix shell` does not work on this host; the oracle uses a private store
+  (see `reports/genera-oracle.md`).
+
 ## 1. Genera oracle harness
 
 ### 1.1 What exists and is scriptable today

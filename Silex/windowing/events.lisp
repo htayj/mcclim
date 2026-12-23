@@ -262,6 +262,17 @@
   ((cursor-start :initarg :cursor-start :initform 0 :reader ime-cursor-start)
    (cursor-end :initarg :cursor-end :initform 0 :reader ime-cursor-end)))
 
+;;; Events that report what the display did to a sheet. Other events (timers,
+;;; thunks, commands, selections) are created by the client for its own use.
+(deftype display-event ()
+  '(or device-event
+       window-event
+       window-manager-delete-event
+       window-manager-focus-event
+       window-manager-iconify-event
+       window-manager-deiconify-event
+       window-ime-event))
+
 (define-event-class timer-event (standard-event)
   ((qualifier :initarg :qualifier :reader timer-event-qualifier))
   (:default-initargs :qualifier nil))

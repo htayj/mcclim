@@ -1,10 +1,7 @@
-(require :asdf)
-(asdf:load-system :mcclim-clx)
-
-(defpackage #:rplaca-mcclim-menu-boundary-probe
+(defpackage #:menu-boundary-probe
   (:use #:clim #:clim-lisp))
 
-(in-package #:rplaca-mcclim-menu-boundary-probe)
+(in-package #:menu-boundary-probe)
 
 (defun record-probe (name &rest fields)
   (format *trace-output* "~&MENU-BOUNDARY-PROBE ~S ~S~%" name fields)
@@ -38,10 +35,6 @@
 (define-menu-boundary-probe-command com-quit ()
   (record-probe :quit)
   (frame-exit *application-frame*))
-
-(record-probe :provenance
-              :mcclim (asdf:system-source-directory :mcclim)
-              :mcclim-clx (asdf:system-source-directory :mcclim-clx))
 
 (let ((frame (make-application-frame 'menu-boundary-probe
                                      :width 900
