@@ -326,6 +326,5 @@ contain it."
 
 (defproperty records.tree-delete-ignores-foreign-child
     ((rectangles (list (gen-rectangle))) (foreign (gen-rectangle)) (owned (gen-boolean)))
-    (:suite :mcclim.properties.records
-     :known-failure "deleting a record that is not a child signals in spite of ERRORP")
+    (:suite :mcclim.properties.records)
   (records-check-foreign-delete :tree rectangles foreign owned nil))

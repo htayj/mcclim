@@ -774,10 +774,7 @@ the associated sheet can be determined."
 
 (defmethod delete-output-record
     (child (record standard-tree-output-record) &optional (errorp t))
-  (if-let ((entry (find child (spatial-trees:search
-                               (%entry-in-children-cache record child)
-                               (%tree-record-children record))
-                        :key #'tree-output-record-entry-record)))
+  (if-let ((entry (%entry-in-children-cache record child)))
     (progn
       (decf (slot-value record 'child-count))
       (spatial-trees:delete entry (%tree-record-children record))
