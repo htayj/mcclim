@@ -244,8 +244,7 @@
 (defproperty layout.select.keeps-frame-size
     ((first-tree (gen-layout-tree :depth 2)) (second-tree (gen-layout-tree :depth 2))
      (width (gen-integer-in 1 200)) (height (gen-integer-in 1 200)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a layout change resizes a frame without :resize-frame")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-frame (frame first-tree second-tree)
     (layout-frame frame width height)
     (setf (frame-current-layout frame) :second)

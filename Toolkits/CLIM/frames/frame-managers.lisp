@@ -242,12 +242,11 @@
       (sheet-adopt-child tpl-sheet new-root)
       (setf (pane-space-requirement tpl-sheet) nil)
       (unless (sheet-parent tpl-sheet)
-        (sheet-adopt-child (find-graft :port (port fm)) tpl-sheet))
-      ;; Set the geometry for a new frame.
-      (multiple-value-bind (w h x y) (frame-geometry* frame)
-        (if (and x y)
-            (move-and-resize-sheet tpl-sheet x y w h)
-            (resize-sheet tpl-sheet w h))))))
+        (sheet-adopt-child (find-graft :port (port fm)) tpl-sheet)
+        (multiple-value-bind (w h x y) (frame-geometry* frame)
+          (if (and x y)
+              (move-and-resize-sheet tpl-sheet x y w h)
+              (resize-sheet tpl-sheet w h)))))))
 
 (defmethod generate-panes
     ((fm standard-frame-manager) (frame standard-application-frame))
