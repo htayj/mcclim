@@ -200,11 +200,11 @@
    (min-width  :initarg :min-width  :reader cell-min-width)
    (min-height :initarg :min-height :reader cell-min-height))
   (:default-initargs
-   :align-x :left :align-y :baseline :min-width 0 :min-height 0))
+   :align-x :left :align-y :top :min-width 0 :min-height 0))
 
 (define-formatting-macro (formatting-cell standard-cell-output-record)
     ((align-x :default :left)
-     (align-y :default :baseline)
+     (align-y :default :top)
      (min-width :default 0
                 :transform (parse-space stream (or min-width 0) :horizontal))
      (min-height :default 0
@@ -255,7 +255,7 @@
            (if (cell-output-record-p record)
                (replay-output-record record stream region x-offset y-offset)
                (push record other-records)))
-       bl region x-offset y-offset)
+       bl region (- x-offset) (- y-offset))
       (mapc #'(lambda (record)
                 (replay-output-record record stream region x-offset y-offset))
             (nreverse other-records)))))
@@ -349,7 +349,7 @@
                    (row-output-record-p record))
                (replay-output-record record stream region x-offset y-offset)
                (push record other-records)))
-       table region x-offset y-offset)
+       table region (- x-offset) (- y-offset))
       (mapc #'(lambda (record)
                 (replay-output-record record stream region x-offset y-offset))
             (nreverse other-records)))))
@@ -734,7 +734,7 @@ across the slices or along them."
 ;;; The distance from the top of CELL to the baseline it is aligned on or NIL if
 ;;; it is aligned otherwise. Cells without text are aligned at the bottom.
 (defun cell-baseline (cell)
-  (when (member (cell-align-y cell) '(nil :baseline))
+  (when (eq (cell-align-y cell) :baseline)
     (multiple-value-bind (x y textp) (output-record-offset cell)
       (declare (ignore x))
       (and textp y))))
@@ -747,10 +747,10 @@ across the slices or along them."
            (:center (+ x (/ (- w (bounding-rectangle-width cell)) 2)))
            (:right  (- (+ x w) (bounding-rectangle-width cell))))
          (case (cell-align-y cell)
-           (:top    y)
+           ((nil :top) y)
            (:bottom (- (+ y h) (bounding-rectangle-height cell)))
            (:center (+ y (/ (- h (bounding-rectangle-height cell)) 2)))
-           ((nil :baseline)
+           (:baseline
             (if-let ((baseline (cell-baseline cell)))
               (+ y (- ascent baseline))
               (- (+ y h) (bounding-rectangle-height cell))))))))

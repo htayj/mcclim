@@ -46,7 +46,7 @@
               (t standard-sequence-output-record t t)))
   (lambda (function record x y &optional (x-offset 0) (y-offset 0) &rest arguments)
     (call-original (lambda (child)
-                     (when (records-strictly-inside-p child (- x x-offset) (- y y-offset))
+                     (when (records-strictly-inside-p child (+ x x-offset) (+ y y-offset))
                        (apply function child arguments)))
                    record x y x-offset y-offset)))
 
@@ -56,7 +56,7 @@
               (t standard-tree-output-record t t)))
   (lambda (function record x y &optional (x-offset 0) (y-offset 0) &rest arguments)
     (call-original (lambda (child)
-                     (when (records-strictly-inside-p child (- x x-offset) (- y y-offset))
+                     (when (records-strictly-inside-p child (+ x x-offset) (+ y y-offset))
                        (apply function child arguments)))
                    record x y x-offset y-offset)))
 

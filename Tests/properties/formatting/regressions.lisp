@@ -94,6 +94,10 @@
   formatting.text-size.cursor-advances-by-the-width
   ".")
 
+(define-regression formatting.text-size.cursor-advances-by-the-width.pin-2
+  formatting.text-size.cursor-advances-by-the-width
+  "T")
+
 (define-regression formatting.line-breaks.always-ends.pin-1
   formatting.line-breaks.always-ends
   " a" 1 nil 0 :words nil)
@@ -105,3 +109,7 @@
 (define-regression formatting.line-breaks.always-ends.pin-3
   formatting.line-breaks.always-ends
   "aa" 1 -4 0 :words nil)
+
+(define-regression formatting.table.cells-default-to-the-top.pin-1
+    formatting.table.cells-default-to-the-top
+  ((:cell (:box 1 1) :default) (:cell (:box 1 2) :default)))

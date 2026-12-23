@@ -270,22 +270,21 @@
                (xmin (- cx vascent))
                (xmax (+ cx vdescent))
                origin-x origin-y advance-x advance-y)
-          (case direction
-            ;; 1) vascent and vdescent fallback values are too big (full-width/2)
-            ;; 2) usually when we align to :left and :right we expect baseline
-            ((:left-to-right :right-to-left)
-             (setf xmin (- x1) xmax (- hx xmin))))
           (ecase direction
             (:left-to-right
              (setf origin-x 0
                    origin-y 0
                    advance-x (+ hx kr)
-                   advance-y 0))
+                   advance-y 0
+                   xmin origin-x
+                   xmax (+ origin-x advance-x)))
             (:right-to-left
              (setf origin-x (ceiling x2)
                    origin-y 0
                    advance-x (- (+ hx kr))
-                   advance-y 0))
+                   advance-y 0
+                   xmin (+ origin-x advance-x)
+                   xmax origin-x))
             (:top-to-bottom
              (setf origin-x cx
                    origin-y (- (ceiling ascent))
@@ -380,7 +379,7 @@ of resulting sequence are equal."
   (origin-y 0 :type fixnum)
   (advance-dx 0 :type fixnum)
   (advance-dy 0 :type fixnum)
-  ;; Maximal bounding rectangle of the glyph.
+  ;; The space reserved for the glyph. The ink may stick out of it.
   (xmin 0 :type fixnum)
   (ymin 0 :type fixnum)
   (xmax 0 :type fixnum)
@@ -423,6 +422,7 @@ of resulting sequence are equal."
 (deftype index () `(integer 0 #.array-dimension-limit))
 
 (defun line-metrics (medium font string start end)
+  "The cursor motion, the space reserved for the line and the bounds of its ink."
   (let ((cursor-dx 0)
         (cursor-dy 0)
         (x1 0) (y1 0) (x2 0) (y2 0)
@@ -458,6 +458,18 @@ of resulting sequence are equal."
          (rotatef cursor-dx cursor-dy)))
       (values cursor-dx cursor-dy xmin ymin xmax ymax x1 y1 x2 y2))))
 
+(defun line-bounds (medium font string start end)
+  "The bounds of the reserved space and the ink together, then the cursor motion
+and the bounds of the ink."
+  (multiple-value-bind (cursor-dx cursor-dy xmin ymin xmax ymax x1 y1 x2 y2)
+      (line-metrics medium font string start end)
+    (multiple-value-bind (left top right bottom)
+        (ecase (medium-line-direction medium)
+          ((:left-to-right :right-to-left) (values x1 y1 x2 y2))
+          ((:top-to-bottom :bottom-to-top) (values y1 x1 y2 x2)))
+      (values (min xmin left) (min ymin top) (max xmax right) (max ymax bottom)
+              cursor-dx cursor-dy x1 y1 x2 y2))))
+
 (defun fill-glyph-indexes (medium font string start end glyph-ids)
   (let ((idx 0)
         (direction (medium-line-direction medium)))
@@ -473,8 +485,8 @@ of resulting sequence are equal."
            (type string string))
   (when (>= start end)
     (return-from font-prepare-glyphs (values 0 0 0 0 0 0)))
-  (multiple-value-bind (cursor-dx cursor-dy xmin ymin xmax ymax x1 y1 x2 y2)
-      (line-metrics medium font string start end)
+  (multiple-value-bind (xmin ymin xmax ymax cursor-dx cursor-dy x1 y1 x2 y2)
+      (line-bounds medium font string start end)
     (ecase (medium-line-direction medium)
       ((:left-to-right :right-to-left))
       ((:top-to-bottom :bottom-to-top)
@@ -724,8 +736,8 @@ a font implementing the protocol defined below."))
                                   (merge-text-styles
                                    text-style
                                    (medium-merged-text-style medium)))))
-    (multiple-value-bind (cursor-dx cursor-dy xmin ymin xmax ymax)
-        (line-metrics medium font string start end)
+    (multiple-value-bind (xmin ymin xmax ymax cursor-dx cursor-dy)
+        (line-bounds medium font string start end)
       (values xmin ymin xmax ymax
               cursor-dx cursor-dy))))
 
@@ -741,7 +753,8 @@ a font implementing the protocol defined below."))
                       (font-vascent font)))))
     (multiple-value-bind (cursor-dx cursor-dy xmin ymin xmax ymax)
         (line-metrics medium font string start end)
-      (values (- xmax xmin) (- ymax ymin)
+      (declare (ignore xmin xmax))
+      (values (abs cursor-dx) (- ymax ymin)
               cursor-dx cursor-dy
               baseline))))
 

@@ -106,13 +106,19 @@
                    (holds (equal rectangle (rest old)) "row ~D" id))
         (setf before after)))))
 
-(defproperty redisplay.fixed.records-match-full-display
+;;; CLIM on Genera returns to where the cursor was after a fixed body when it last
+;;; ran if the body is cached. A body that runs starts at the present cursor.
+;;; genera/fixed.lisp holds the forms.
+(defproperty redisplay.fixed.cursor-after-fixed-rows
     ((document (gen-redisplay-document :kinds '(:fixed :rectangle :text)))
      (script (gen-redisplay-script :kinds '(:fixed :rectangle :text))))
-    (:suite :mcclim.properties.redisplay :cost :heavy
-     :known-failure "a cached fixed row resets the cursor to its old start, so the rows after it move")
+    (:suite :mcclim.properties.redisplay :cost :heavy)
   (do-redisplay-steps (session ran document script)
-    (redisplay-check-records session)))
+    (loop for (id expected found) in (session-fixed-cursors session)
+          for cached = (not (member (list id) ran :test #'equal))
+          for old = (third (assoc id (session-previous-fixed-cursors session)))
+          do (classify (if cached :cached :ran))
+             (holds (equal found (if cached old expected)) "row ~D" id))))
 
 (defproperty redisplay.fixed-last.records-match-full-display
     ((document (gen-redisplay-document :kinds '(:fixed :rectangle :text)))
@@ -175,7 +181,7 @@ another string by redisplay."
 
 (defproperty redisplay.text.replaced-text-is-erased
     ((string (gen-string-of *redisplay-letters*)))
-    (:suite :mcclim.properties.redisplay :known-failure "a glyph paints outside the bounds of its record and stays when the text goes")
+    (:suite :mcclim.properties.redisplay)
   (call-with-redisplay-text
    (lambda (stream show)
      (funcall show "")
@@ -189,7 +195,7 @@ another string by redisplay."
 
 (defproperty redisplay.text.unchanged-text-looks-the-same
     ((string (gen-string-of *redisplay-letters*)))
-    (:suite :mcclim.properties.redisplay :known-failure "the clip includes one column that was not erased, so glyph edges blend twice")
+    (:suite :mcclim.properties.redisplay)
   (call-with-redisplay-text
    (lambda (stream show)
      (let ((image (redisplay-image stream)))
@@ -198,12 +204,81 @@ another string by redisplay."
          (holds (zerop changed)))))
    string))
 
+;;; The columns and rows that a repaint may touch
+
+(defun redisplay-inside-p (rectangle column row)
+  "The rule of the rendering conventions: the center decides, and an edge belongs
+to the right and lower side."
+  (destructuring-bind (x y width height) rectangle
+    (and (<= x (+ column 1/2)) (< (+ column 1/2) (+ x width))
+         (<= y (+ row 1/2)) (< (+ row 1/2) (+ y height)))))
+
+(defun redisplay-draw-sample (stream kind)
+  (ecase kind
+    (:rectangle (draw-rectangle* stream 3 3 60 60 :ink +red+))
+    (:ellipse (draw-ellipse* stream 32 32 27 5 -3 24 :ink +blue+))
+    (:outline (draw-circle* stream 32 32 20 :filled nil :line-thickness 9))
+    (:text (draw-text* stream "WMW" 4 44
+                       :text-style (make-text-style :sans-serif :bold 32)))))
+
+(defproperty redisplay.clip.paints-the-pixels-inside
+    ((kind (gen-member :rectangle :ellipse :outline :text))
+     (x (gen-integer-in 0 63)) (y (gen-integer-in 0 63))
+     (width (gen-integer-in 1 64)) (height (gen-integer-in 1 64))
+     (scale (gen-member 1 1/2 1/3)) (hole (gen-member nil t)))
+    (:suite :mcclim.properties.redisplay)
+  (let* ((outer (list (* scale x) (* scale y) width height))
+         (inner (list (+ (* scale x) 1) (+ (* scale y) 1)
+                      (max 0 (- width 2)) (max 0 (- height 2))))
+         (region (flet ((region (rectangle)
+                          (destructuring-bind (x y width height) rectangle
+                            (make-rectangle* x y (+ x width) (+ y height)))))
+                   (if hole
+                       (region-difference (region outer) (region inner))
+                       (region outer))))
+         (open (with-raster-image (stream) (redisplay-draw-sample stream kind)))
+         (blank (with-raster-image (stream) (finish-output stream)))
+         (clipped (with-raster-image (stream)
+                    (with-drawing-options (stream :clipping-region region)
+                      (redisplay-draw-sample stream kind)))))
+    (dotimes (row (image-height open))
+      (dotimes (column (image-width open))
+        (let ((inside (and (redisplay-inside-p outer column row)
+                           (not (and hole (redisplay-inside-p inner column row))))))
+          (holds (= (pixel clipped column row)
+                    (pixel (if inside open blank) column row))
+                 "column ~D, row ~D" column row))))))
+
+(defparameter *redisplay-overhanging-letters* (format nil "aWJfj~C" (code-char #x301))
+  "Some of these stick out of the space between the cursor positions around them.")
+
+(defproperty redisplay.text.ink-stays-in-its-record
+    ((string (gen-string-of *redisplay-overhanging-letters*))
+     (family (gen-member :fix :serif :sans-serif)) (face (gen-member :roman :italic))
+     (size (gen-integer-in 6 24)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(1000 80))))
+      (unwind-protect
+           (with-drawing-options (stream :text-style (make-text-style family face size))
+             (setf (stream-cursor-position stream) (values 40 20))
+             (write-string string stream)
+             (let* ((image (redisplay-image stream))
+                    (background (pixel image 999 79)))
+               (with-bounding-rectangle* (x1 y1 x2 y2) (stream-output-history stream)
+                 (dotimes (row (image-height image))
+                   (dotimes (column (image-width image))
+                     (unless (= background (pixel image column row))
+                       (holds (and (<= x1 column) (<= (1+ column) x2)
+                                   (<= y1 row) (<= (1+ row) y2))
+                              "column ~D, row ~D" column row)))))))
+        (destroy-redisplay-stream stream)))))
+
 ;;; Bodies without a unique id
 
 (defproperty redisplay.unnamed-bodies-are-cached
     ((values (list (gen-redisplay-value))))
-    (:suite :mcclim.properties.redisplay :cost :heavy
-     :known-failure "a body with a cache value and no unique id runs on every redisplay")
+    (:suite :mcclim.properties.redisplay :cost :heavy)
   (climi::with-port (port :raster :width 1 :height 1)
     (let* ((*redisplay-log* '())
            (stream (make-redisplay-stream port '(64 64)))
@@ -217,4 +292,29 @@ another string by redisplay."
              (setf *redisplay-log* '())
              (redisplay record stream)
              (holds (null *redisplay-log*)))
+        (destroy-redisplay-stream stream)))))
+
+(defproperty redisplay.unnamed-bodies-are-numbered
+    ((before (list (gen-redisplay-value))) (after (list (gen-redisplay-value))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((*redisplay-log* '())
+           (values before)
+           (stream (make-redisplay-stream port '(64 64)))
+           (record (updating-output (stream)
+                     (loop for value in values
+                           for position from 0
+                           do (updating-output (stream :cache-value value)
+                                (redisplay-ran position)
+                                (redisplay-draw-block stream value))))))
+      (unwind-protect
+           (progn
+             (setf *redisplay-log* '()
+                   values after)
+             (redisplay record stream)
+             (holds (equal (reverse *redisplay-log*)
+                           (loop for value in after
+                                 for position from 0
+                                 unless (eql value (nth position before))
+                                   collect (list position)))))
         (destroy-redisplay-stream stream)))))

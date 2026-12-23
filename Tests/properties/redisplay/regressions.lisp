@@ -1,9 +1,19 @@
 (cl:in-package #:clim-properties)
 
-(define-regression redisplay.fixed.records-match-full-display.pin-1
-    redisplay.fixed.records-match-full-display
+(define-regression redisplay.fixed.cursor-after-fixed-rows.pin-1
+    redisplay.fixed.cursor-after-fixed-rows
   (:document (:row 0 :rectangle 0) (:row 1 :fixed 0))
   (:script ((:insert 0 (:row 0 :fixed 0)) (:swap 0 2))))
+
+(define-regression redisplay.fixed.cursor-after-fixed-rows.pin-2
+    redisplay.fixed.cursor-after-fixed-rows
+  (:document (:row 0 :rectangle 0) (:row 1 :fixed 0))
+  (:script ((:set 0 1) (:set 1 2))))
+
+(define-regression redisplay.fixed.cursor-after-fixed-rows.pin-3
+    redisplay.fixed.cursor-after-fixed-rows
+  (:document (:row 0 :fixed 1))
+  (:script ()))
 
 (define-regression redisplay.text.replaced-text-is-erased.pin-1
     redisplay.text.replaced-text-is-erased
@@ -16,3 +26,27 @@
 (define-regression redisplay.unnamed-bodies-are-cached.pin-1
     redisplay.unnamed-bodies-are-cached
   (0))
+
+(define-regression redisplay.clip.paints-the-pixels-inside.pin-1
+    redisplay.clip.paints-the-pixels-inside
+  :rectangle 8 8 8 8 1 nil)
+
+(define-regression redisplay.clip.paints-the-pixels-inside.pin-2
+    redisplay.clip.paints-the-pixels-inside
+  :rectangle 9 9 8 8 1/2 t)
+
+(define-regression redisplay.text.ink-stays-in-its-record.pin-1
+    redisplay.text.ink-stays-in-its-record
+  "W" :fix :roman 8)
+
+(define-regression redisplay.text.ink-stays-in-its-record.pin-2
+    redisplay.text.ink-stays-in-its-record
+  "J" :sans-serif :italic 14)
+
+(define-regression redisplay.text.ink-stays-in-its-record.pin-3
+    redisplay.text.ink-stays-in-its-record
+  "́a" :sans-serif :roman 12)
+
+(define-regression redisplay.unnamed-bodies-are-numbered.pin-1
+    redisplay.unnamed-bodies-are-numbered
+  (0 1 2) (0 3 2))
