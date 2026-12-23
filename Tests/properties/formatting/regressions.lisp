@@ -93,3 +93,15 @@
 (define-regression formatting.text-size.cursor-advances-by-the-width.pin-1
   formatting.text-size.cursor-advances-by-the-width
   ".")
+
+(define-regression formatting.line-breaks.always-ends.pin-1
+  formatting.line-breaks.always-ends
+  " a" 1 nil 0 :words nil)
+
+(define-regression formatting.line-breaks.always-ends.pin-2
+  formatting.line-breaks.always-ends
+  "a" 0 -4 0 :words nil)
+
+(define-regression formatting.line-breaks.always-ends.pin-3
+  formatting.line-breaks.always-ends
+  "aa" 1 -4 0 :words nil)

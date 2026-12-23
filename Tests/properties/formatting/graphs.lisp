@@ -288,8 +288,7 @@ separation and the nodes of a generation by at least theirs."
 
 (defproperty formatting.graph.maximized-roots-may-be-inferiors
     ((graph (gen-formatting-graph :max-nodes 6)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "with :maximize-generations, a root listed before its parent is misplaced")
+    (:suite :mcclim.properties.formatting)
   (let* ((children (formatting-graph-children graph :dag))
          (nodes (alexandria:iota (length children)))
          (record (formatting-graph-capture graph children (reverse nodes)
@@ -317,8 +316,7 @@ separation and the nodes of a generation by at least theirs."
 
 (defproperty formatting.graph.cutoff-keeps-shallower-nodes
     ((graph (gen-formatting-graph :max-nodes 10)) (cutoff (gen-integer-in 1 6)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "a node first reached at the cutoff depth loses its inferiors")
+    (:suite :mcclim.properties.formatting)
   (let* ((children (formatting-graph-children graph :dag))
          (roots (formatting-graph-roots children))
          (depths (formatting-graph-depths children roots))
@@ -424,8 +422,7 @@ separation and the nodes of a generation by at least theirs."
 
 (defproperty formatting.border.underline-follows-the-baseline
     ((word (gen-formatting-word)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "the underline is drawn at the bottom of the text, below its descent")
+    (:suite :mcclim.properties.formatting)
   (multiple-value-bind (inner border) (formatting-border-parts :underline word)
     (let ((baseline (+ (formatting-top inner)
                        (nth-value 1 (formatting-capture (stream)

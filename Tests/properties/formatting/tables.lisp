@@ -349,14 +349,17 @@ cell or, if EQUALIZE, of the widest cell of the table."
 
 (defproperty formatting.table.multiple-columns-accept-uneven-columns
     ((table (gen-formatting-table)) (count (gen-integer-in 1 5)))
-    (:suite :mcclim.properties.formatting :max-size 12
-     :known-failure "multiple-columns signals when formatting-column columns differ in length")
-  (let ((columns (formatting-table-lines
-                  (formatting-table-capture (stream)
-                    (formatting-draw-table stream table :by-columns t
-                                                        :multiple-columns count)))))
-    (holds (equal (mapcar #'length (formatting-table-rows table))
-                  (mapcar #'length columns)))))
+    (:suite :mcclim.properties.formatting :max-size 12)
+  (flet ((columns (count)
+           (loop for column in (formatting-table-lines
+                                (formatting-table-capture (stream)
+                                  (formatting-draw-table stream table :by-columns t
+                                                                      :multiple-columns count)))
+                 collect (mapcar #'formatting-edges column))))
+    (let ((columns (columns count)))
+      (holds (equal (mapcar #'length (formatting-table-rows table))
+                    (mapcar #'length columns)))
+      (holds (equalp columns (columns nil))))))
 
 (defproperty formatting.table.optimal-columns-fit-the-page
     ((table (gen-formatting-table)))
@@ -410,8 +413,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 (defproperty formatting.table.graphics-start-at-the-cursor
     ((box (gen-formatting-box)) (lines (gen-integer-in 0 3))
      (indentation (gen-integer-in 0 50)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "a table that starts with graphics is placed below the cursor position")
+    (:suite :mcclim.properties.formatting)
   (formatting-check-placement
    (list :table '(:options 5 5 nil) (list :row (list :cell box :left :top)))
    lines indentation))
@@ -419,14 +421,12 @@ cell or, if EQUALIZE, of the widest cell of the table."
 (defproperty formatting.table.starts-at-the-cursor-it-does-not-move
     ((table (gen-formatting-table)) (lines (gen-integer-in 0 3))
      (indentation (gen-integer-in 0 50)))
-    (:suite :mcclim.properties.formatting :max-size 6
-     :known-failure "with :move-cursor nil a table is placed at the origin of the page")
+    (:suite :mcclim.properties.formatting :max-size 6)
   (formatting-check-placement table lines indentation :move-cursor nil))
 
 (defproperty formatting.table.graphics-align-at-the-bottom
     ((boxes (tuple (gen-formatting-box) (gen-formatting-box))))
-    (:suite :mcclim.properties.formatting
-     :known-failure "graphical cells aligned on the baseline hang from it by their origin")
+    (:suite :mcclim.properties.formatting)
   (let ((bottoms (mapcar #'formatting-bottom
                          (first (formatting-table-lines
                                  (formatting-table-capture (stream)
@@ -456,8 +456,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 
 (defproperty formatting.cell.accepts-nil-minimum
     ((option (gen-member :min-width :min-height)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "formatting-cell signals if :min-width or :min-height is nil")
+    (:suite :mcclim.properties.formatting)
   (formatting-capture (stream)
     (formatting-table (stream)
       (formatting-row (stream)
@@ -467,8 +466,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 
 (defproperty formatting.cell.fits-its-output
     ((x (gen-integer-in 0 30)) (y (gen-integer-in 0 30)) (box (gen-formatting-box)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "a cell also covers the space between its origin and its output")
+    (:suite :mcclim.properties.formatting)
   (destructuring-bind (width height) (rest box)
     (let ((cell (first (first (formatting-table-lines
                                (formatting-table-capture (stream)
@@ -514,36 +512,50 @@ cell or, if EQUALIZE, of the widest cell of the table."
                  (push cell (first slices))))
     (nreverse (mapcar #'nreverse slices))))
 
-(defun formatting-check-item-list (cells boxes &key row-wise (x-spacing 0) (y-spacing 0)
-                                                 (x0 (formatting-left (first cells)))
-                                                 (y0 (formatting-top (first cells))))
-  "Check the flow of CELLS and return their rows or, if not ROW-WISE, columns."
+(defun formatting-item-list-rows (items columns rows row-wise)
+  "The rows of a grid of COLUMNS and ROWS that ITEMS fill in order."
+  (loop for row from 0 below rows
+        collect (loop for column from 0 below columns
+                      for index = (if row-wise
+                                      (+ column (* row columns))
+                                      (+ row (* column rows)))
+                      when (< index (length items))
+                        collect (nth index items))))
+
+(defun formatting-item-list-width (boxes columns x-spacing row-wise)
+  (let ((widths (loop for column in (formatting-transpose
+                                     (formatting-item-list-rows
+                                      (rest boxes) columns
+                                      (ceiling (length (rest boxes)) columns) row-wise))
+                      collect (reduce #'max (remove nil column) :key #'second))))
+    (+ (reduce #'+ widths) (* x-spacing (1- (length widths))))))
+
+(defun formatting-item-list-height (boxes columns y-spacing row-wise)
+  (let ((heights (loop for row in (formatting-item-list-rows
+                                   (rest boxes) columns
+                                   (ceiling (length (rest boxes)) columns) row-wise)
+                       when row
+                         collect (reduce #'max row :key #'third))))
+    (+ (reduce #'+ heights) (* y-spacing (1- (length heights))))))
+
+(defun formatting-check-item-list (cells boxes columns rows &key row-wise x-spacing y-spacing)
+  "Check that CELLS fill a grid in which rows and columns line up."
   (holds (= (length (rest boxes)) (length cells)))
-  (loop for cell in cells
-        for (nil width height) in (rest boxes)
-        do (holds (formatting-close-p (bounding-rectangle-width cell) width))
-           (holds (formatting-close-p (bounding-rectangle-height cell) height)))
-  (formatting-check-disjoint cells)
-  (multiple-value-bind (start end side far-side along across along0 across0)
-      (if row-wise
-          (values #'formatting-left #'formatting-right #'formatting-top #'formatting-bottom
-                  x-spacing y-spacing x0 y0)
-          (values #'formatting-top #'formatting-bottom #'formatting-left #'formatting-right
-                  y-spacing x-spacing y0 x0))
-    (let ((slices (formatting-slices cells start end)))
-      (loop for slice in slices
-            for position = across0 then (+ far across)
-            for far = (reduce #'max slice :key far-side)
-            do (loop for cell in slice
-                     for expected = along0 then (+ (funcall end before) along)
-                     for before = cell
-                     do (holds (formatting-close-p (funcall start cell) expected))
-                        (holds (formatting-close-p (funcall side cell) position))))
-      slices)))
+  (flet ((rows (items)
+           (remove nil (formatting-item-list-rows items columns rows row-wise))))
+    (let ((records (rows cells))
+          (descriptors (rows (loop for box in (rest boxes)
+                                   collect (list :cell box :left :top)))))
+      (formatting-check-contents records descriptors)
+      (formatting-check-columns records descriptors 0 x-spacing
+                                (formatting-column-widths records nil))
+      (formatting-check-rows records descriptors y-spacing)
+      (formatting-check-disjoint cells))))
 
 (defproperty formatting.item-list.items-flow-in-order
     ((boxes (gen-formatting-boxes)) (row-wise (gen-boolean))
-     (limit (gen-member :n-columns :n-rows :max-size nil)) (count (gen-integer-in 1 6))
+     (limit (gen-member :n-columns :n-rows :max-width :max-height nil))
+     (count (gen-integer-in 1 6))
      (x-spacing (gen-integer-in 0 20)) (y-spacing (gen-integer-in 0 20)))
     (:suite :mcclim.properties.formatting)
   (let* ((size (+ 60 (* 40 count)))
@@ -552,63 +564,45 @@ cell or, if EQUALIZE, of the widest cell of the table."
                        :row-wise row-wise :x-spacing x-spacing :y-spacing y-spacing
                        (ecase limit
                          ((:n-columns :n-rows) (list limit count))
-                         (:max-size (list (if row-wise :max-width :max-height) size))
-                         ((nil) '()))))
-         (slices (formatting-check-item-list cells boxes :row-wise row-wise
-                                                         :x-spacing x-spacing
-                                                         :y-spacing y-spacing))
-         (origin (if row-wise
-                     (formatting-left (first cells))
-                     (formatting-top (first cells)))))
+                         ((:max-width :max-height) (list limit size))
+                         ((nil) '())))))
     (classify (list limit (if row-wise :row-wise :column-wise)))
-    (flet ((slice-length ()
-             (reduce #'max slices :key #'length)))
-      (ecase limit
-        (:n-columns
-         (holds (<= (if row-wise (slice-length) (length slices)) count))
-         (when row-wise
-           (holds (= (length slices) (ceiling items count)))))
-        (:n-rows
-         (holds (<= (if row-wise (length slices) (slice-length)) count))
-         (unless row-wise
-           (holds (= (length slices) (ceiling items count)))))
-        (:max-size
-         (dolist (cell cells)
-           (holds (<= (- (if row-wise (formatting-right cell) (formatting-bottom cell)) origin)
-                     size)))
-         (loop for (slice next) on slices
-               while next
-               for last = (alexandria:lastcar slice)
-               do (holds (> (if row-wise
-                                (+ (- (formatting-right last) origin) x-spacing
-                                   (bounding-rectangle-width (first next)))
-                                (+ (- (formatting-bottom last) origin) y-spacing
-                                   (bounding-rectangle-height (first next))))
-                            size)
-                         "the next item fits")))
-        ((nil)
-         (if row-wise
-             (dolist (cell cells)
-               (holds (<= (formatting-right cell) *formatting-page-width*)))
-             (holds (= 1 (length slices)))))))))
+    (flet ((fits-p (columns)
+             (if (eq limit :max-height)
+                 (<= (formatting-item-list-height boxes columns y-spacing row-wise) size)
+                 (<= (formatting-item-list-width boxes columns x-spacing row-wise)
+                     (if limit size *formatting-page-width*)))))
+      (let ((columns (cond ((eq limit :n-columns) count)
+                           ((eq limit :n-rows) (ceiling items count))
+                           ((eq limit :max-height)
+                            (or (loop for columns from 1 to items
+                                      when (fits-p columns) return columns)
+                                items))
+                           ((or limit row-wise)
+                            (or (loop for columns from items downto 1
+                                      when (fits-p columns) return columns)
+                                1))
+                           (t 1))))
+        (formatting-check-item-list cells boxes columns
+                                    (if (eq limit :n-rows) count (ceiling items columns))
+                                    :row-wise row-wise :x-spacing x-spacing
+                                    :y-spacing y-spacing)))))
 
 (defproperty formatting.item-list.initial-spacing
     ((boxes (gen-formatting-boxes)) (columns (gen-integer-in 1 6))
      (x-spacing (gen-integer-in 0 20)) (y-spacing (gen-integer-in 0 20)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "initial-spacing has no effect unless :move-cursor is nil")
+    (:suite :mcclim.properties.formatting)
   (dolist (cells (formatting-slices
                   (formatting-item-list-cells boxes :n-columns columns :initial-spacing t
                                                     :x-spacing x-spacing
                                                     :y-spacing y-spacing)
                   #'formatting-left #'formatting-right))
-    (holds (formatting-close-p (formatting-left (first cells)) (/ x-spacing 2) 1))))
+    (holds (formatting-close-p (formatting-left (first cells)) x-spacing))))
 
 (defproperty formatting.item-list.too-many-items-ignore-n-rows
     ((boxes (gen-formatting-boxes)) (columns (gen-integer-in 1 4))
      (rows (gen-integer-in 1 4)) (row-wise (gen-boolean)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "with :row-wise nil, :n-rows wins over :n-columns when both are exceeded")
+    (:suite :mcclim.properties.formatting)
   (let ((slices (formatting-slices
                  (formatting-item-list-cells boxes :n-columns columns :n-rows rows
                                                    :row-wise row-wise)
@@ -620,8 +614,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 
 (defproperty formatting.item-list.columns-align
     ((boxes (gen-formatting-boxes)) (columns (gen-integer-in 1 4)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "items of one column do not line up in a row-wise item list")
+    (:suite :mcclim.properties.formatting)
   (let ((cells (formatting-item-list-cells boxes :n-columns columns)))
     (loop for cell in cells
           for below in (nthcdr columns cells)
@@ -629,8 +622,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 
 (defproperty formatting.item-list.skips-intervening-records
     ((boxes (gen-formatting-boxes)) (rows (gen-integer-in 1 5)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "n-rows counts the children of the item list instead of its cells")
+    (:suite :mcclim.properties.formatting)
   (flet ((edges (record)
            (mapcar #'formatting-edges
                    (formatting-find-records #'cell-output-record-p record)))

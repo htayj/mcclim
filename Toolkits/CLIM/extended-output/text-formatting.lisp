@@ -23,15 +23,15 @@
                                         &key fill-width break-characters)
   (:method ((stream filling-output-mixin) continuation fresh-line-fn
             &key
-              (fill-width (bounding-rectangle-max-x (stream-page-region stream)))
-              break-characters)
+              (fill-width '(80 :character))
+              (break-characters '(#\space)))
+    (stream-close-text-output-record stream)
     (with-temporary-margins (stream :right `(:absolute ,fill-width))
       (letf (((stream-end-of-line-action stream) :wrap*)
              ((line-break-strategy stream) break-characters)
              ((after-line-break stream) fresh-line-fn))
-        (when (stream-start-line-p stream)
-          (funcall fresh-line-fn stream nil))
-        (funcall continuation stream)))))
+        (multiple-value-prog1 (funcall continuation stream)
+          (stream-close-text-output-record stream))))))
 
 (defmacro filling-output ((stream &rest args
                                   &key
@@ -48,7 +48,7 @@
                                   :after-line-break-composed
                                   :after-line-break-initially
                                   :after-line-break-subsequent))
-      (with-gensyms (continuation old-fresh-line-fn fresh-line-fn ink text-style)
+      (with-gensyms (continuation old-fresh-line-fn fresh-line-fn write-prefix ink text-style)
         (once-only (after-line-break
                     after-line-break-composed
                     after-line-break-initially
@@ -56,26 +56,31 @@
           `(let ((,old-fresh-line-fn (after-line-break ,stream))
                  (,ink (medium-ink ,stream))
                  (,text-style (medium-text-style ,stream)))
-             (flet ((,continuation (,stream)
-                      ,@body)
-                    (,fresh-line-fn (,stream soft-newline-p)
-                      (when (and ,after-line-break-composed ,old-fresh-line-fn)
-                        (funcall ,old-fresh-line-fn ,stream soft-newline-p))
-                      (when (null ,after-line-break)
-                        (return-from ,fresh-line-fn))
-                      (when (or (and ,after-line-break-initially (null soft-newline-p))
-                                (and ,after-line-break-subsequent soft-newline-p))
+             (labels ((,write-prefix (,stream soft-newline-p)
                         (with-end-of-line-action (,stream :allow) ; prevent infinite recursion
                           (with-drawing-options (,stream :ink ,ink :text-style ,text-style)
                             (etypecase ,after-line-break
+                              (null)
                               (string   (write-string ,after-line-break ,stream))
-                              (function (funcall ,after-line-break ,stream soft-newline-p))))))))
+                              (function (funcall ,after-line-break ,stream soft-newline-p))))))
+                      (,continuation (,stream)
+                        (when ,after-line-break-initially
+                          (,write-prefix ,stream nil))
+                        (let ((,stream ,stream))
+                          ,@body))
+                      (,fresh-line-fn (,stream soft-newline-p)
+                        (when (and ,after-line-break-composed ,old-fresh-line-fn)
+                          (funcall ,old-fresh-line-fn ,stream soft-newline-p))
+                        (when (or ,after-line-break-subsequent
+                                  (and ,after-line-break-initially (null soft-newline-p)))
+                          (,write-prefix ,stream soft-newline-p))))
                (declare (dynamic-extent #',continuation #',fresh-line-fn))
                (invoke-with-filling-output ,stream #',continuation #',fresh-line-fn ,@args))))))))
 
 (defgeneric invoke-with-indenting-output
     (stream continuation &key indent move-cursor)
   (:method (stream continuation &key indent (move-cursor t))
+    (stream-close-text-output-record stream)
     (let ((left-margin (copy-list (getf (stream-text-margins stream) :left)))
           (line-beginning (stream-cursor-initial-position stream)))
       (setf (second left-margin)
@@ -89,7 +94,8 @@
                  (when (= (stream-cursor-position stream) from-value)
                    (setf (slot-value (stream-text-cursor stream) 'x) to-value))))
           (fix-cursor-position line-beginning (second left-margin))
-          (unwind-protect (funcall continuation stream)
+          (unwind-protect (multiple-value-prog1 (funcall continuation stream)
+                            (stream-close-text-output-record stream))
             (fix-cursor-position (second left-margin) line-beginning)))))))
 
 (defmacro indenting-output ((stream indentation &rest args &key move-cursor) &body body)

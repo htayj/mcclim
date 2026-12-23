@@ -171,13 +171,36 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.line-breaks.no-margin-breaks-at-newlines
     ((string (gen-string-of '(#\a #\space #\newline))) (words (gen-boolean)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "with :margin nil one break repeats, without end unless :count is given")
+    (:suite :mcclim.properties.formatting)
   (holds (equal (loop for index from 0 below (length string)
                       when (char= #\newline (char string index))
                         collect (1+ index))
-                (formatting-line-breaks string :margin nil :break-strategy words
-                                               :count (1+ (length string))))))
+                (formatting-line-breaks string :margin nil :break-strategy words))))
+
+(defproperty formatting.line-breaks.always-ends
+    ((string (gen-string-of '(#\a #\m #\space #\- #\newline)))
+     (width (gen-member 0 1 3 :font)) (margin (gen-member nil -4 0 1 2 5 20))
+     (offset (gen-integer-in -10 24)) (strategy (gen-member :words :characters :dashes))
+     (count (gen-member nil 1 3)))
+    (:suite :mcclim.properties.formatting :cost :stateful)
+  (classify (cond ((null margin) :no-margin) ((plusp margin) :margin) (t :no-room)))
+  (let* ((end (length string))
+         (width (if (eq width :font) #'formatting-string-width width))
+         (steps 0)
+         (limit (* 4 (expt (+ end 2) 2)))
+         (break-fn (climi::make-break-function (formatting-strategy strategy)))
+         (breaks (climi::line-breaks
+                  string width
+                  :margin margin :initial-offset offset :count count
+                  :break-strategy (lambda (string start index)
+                                    (when (> (incf steps) limit)
+                                      (error "LINE-BREAKS does not end."))
+                                    (funcall break-fn string start index)))))
+    (holds (apply #'< -1 (append breaks (list (1+ end)))) "the breaks are ~S" breaks)
+    (when count
+      (holds (<= (length breaks) (1+ count))))
+    (when (and margin (null count) (plusp end))
+      (holds (eql end (alexandria:lastcar breaks))))))
 
 (defproperty formatting.line-breaks.bounds-and-count
     ((prefix (gen-string-of "am ")) (string (gen-string-of "am " :max-length 40))
@@ -263,16 +286,14 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.filling.prefix-follows-newlines
     ((before (gen-formatting-word)) (after (gen-formatting-word)))
-    (:suite :mcclim.properties.formatting :max-size 6
-     :known-failure "after-line-break is not written after an explicit newline")
+    (:suite :mcclim.properties.formatting :max-size 6)
   (let ((lines (formatting-fill (format nil "~A~%~A" before after) 200 :prefix "> ")))
     (holds (equal (list before (concatenate 'string "> " after))
                   (mapcar #'first lines)))))
 
 (defproperty formatting.filling.obeys-break-characters
     ((words (gen-formatting-words)) (width (gen-integer-in 80 200)))
-    (:suite :mcclim.properties.formatting :max-size 12
-     :known-failure "break-characters are ignored; lines break at spaces or inside words")
+    (:suite :mcclim.properties.formatting :max-size 12)
   (let* ((words (rest words))
          (lines (formatting-fill (formatting-join words "-") width
                                  :break-characters '(#\-))))
@@ -282,15 +303,13 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.filling.keeps-long-words-whole
     ((length (gen-integer-in 1 40)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "a word wider than fill-width is split")
+    (:suite :mcclim.properties.formatting)
   (let ((word (make-string length :initial-element #\a)))
     (holds (equal (list word) (mapcar #'first (formatting-fill word 100))))))
 
 (defproperty formatting.filling.needs-no-flush
     ((words (gen-formatting-words)) (width (gen-integer-in 80 200)))
-    (:suite :mcclim.properties.formatting :max-size 12
-     :known-failure "output still buffered when the body returns is not filled")
+    (:suite :mcclim.properties.formatting :max-size 12)
   (let ((string (formatting-join (rest words))))
     (holds (equal (formatting-fill string width)
                   (formatting-lines
@@ -301,8 +320,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.filling.flushing-does-not-split-words
     ((words (gen-formatting-words)) (width (gen-integer-in 80 200)))
-    (:suite :mcclim.properties.formatting :max-size 12
-     :known-failure "a word that starts a text record in mid-line is split at the margin")
+    (:suite :mcclim.properties.formatting :max-size 12)
   (let* ((words (rest words))
          (lines (formatting-lines
                  (formatting-capture (stream)
@@ -317,8 +335,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.filling.default-width-is-80-characters
     ((words (gen-integer-in 1 60)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "fill-width defaults to the right edge of the page")
+    (:suite :mcclim.properties.formatting)
   (let ((string (formatting-join (loop repeat words collect "mmm"))))
     (flet ((fill-by-default (stream)
              (filling-output (stream :break-characters '(#\space))
@@ -384,8 +401,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.indenting.needs-no-final-newline
     ((indentation (gen-integer-in 0 60)) (words (gen-formatting-words)))
-    (:suite :mcclim.properties.formatting :max-size 6
-     :known-failure "a last line without a newline is not indented")
+    (:suite :mcclim.properties.formatting :max-size 6)
   (let ((lines (formatting-lines
                 (formatting-capture (stream)
                   (indenting-output (stream indentation)
@@ -398,8 +414,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.indenting.leaves-earlier-output-alone
     ((indentation (gen-integer-in 0 60)) (before (gen-formatting-word)))
-    (:suite :mcclim.properties.formatting :max-size 6
-     :known-failure "text written on the line before the form moves with it")
+    (:suite :mcclim.properties.formatting :max-size 6)
   (let ((lines (formatting-lines
                 (formatting-capture (stream)
                   (write-string before stream)

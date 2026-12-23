@@ -147,6 +147,21 @@
            (gen-invoke-trampoline
             ',invoke-name (list stream) args body))))))
 
+;;; Tables and item lists have their upper left corner at the cursor.
+(defun format-insert-table (record stream move-cursor)
+  (cond ((null move-cursor)
+         (stream-close-text-output-record stream)
+         (setf (output-record-position record) (stream-cursor-position stream)))
+        ((eq (stream-page-direction stream) :top-to-bottom)
+         (multiple-value-bind (width height after below) (text-metrics stream " ")
+           (declare (ignore width after))
+           (let ((line-baseline (- height below))
+                 (baseline (output-record-offset-y record)))
+             (setf (output-record-position record)
+                   (values (bounding-rectangle-min-x record)
+                           (- baseline (max line-baseline baseline))))))))
+  (format-insert-record record stream move-cursor))
+
 (defun format-insert-record (record stream move-cursor)
   (if (null move-cursor)
       (cond
@@ -162,6 +177,21 @@
 
 ;;; Cell formatting
 
+;;; Text occupies its line from the cursor on, even where it leaves no ink.
+(defun cell-content-position (cell)
+  (if (zerop (output-record-count cell))
+      (values 0 0)
+      (multiple-value-bind (left top) (bounding-rectangle-position cell)
+        (labels ((visit (record)
+                   (if (text-displayed-output-record-p record)
+                       (multiple-value-bind (x y)
+                           (output-record-start-cursor-position record)
+                         (minf left x)
+                         (minf top y))
+                       (map-over-output-records #'visit record))))
+          (map-over-output-records #'visit cell))
+        (values left top))))
+
 ;;; STANDARD-CELL-OUTPUT-RECORD class
 (defclass standard-cell-output-record (cell-output-record
                                        standard-sequence-output-record)
@@ -176,14 +206,15 @@
     ((align-x :default :left)
      (align-y :default :baseline)
      (min-width :default 0
-                :transform (parse-space stream min-width :horizontal))
+                :transform (parse-space stream (or min-width 0) :horizontal))
      (min-height :default 0
-                 :transform (parse-space stream min-height :vertical)))
+                 :transform (parse-space stream (or min-height 0) :vertical)))
   ((stream record)
-   (with-output-to-output-record (stream nil nil :parent record)
-     (ensure-gutter stream 0 0
-                    (cell-min-width record)
-                    (cell-min-height record)))
+   (multiple-value-bind (left top) (cell-content-position record)
+     (with-output-to-output-record (stream nil nil :parent record)
+       (ensure-gutter stream left top
+                      (cell-min-width record)
+                      (cell-min-height record))))
    (stream-add-output-record stream record)
    record))
 
@@ -323,9 +354,15 @@
                 (replay-output-record record stream region x-offset y-offset))
             (nreverse other-records)))))
 
+(defun row-table-p (table)
+  (map-over-table-elements (lambda (record)
+                             (return-from row-table-p (row-output-record-p record)))
+                           table :row-or-column)
+  nil)
+
 (defmethod format-output-record ((table standard-table-output-record) stream)
   (adjust-table-cells table stream)
-  (when (slot-value table 'multiple-columns)
+  (when (and (slot-value table 'multiple-columns) (row-table-p table))
     (adjust-multiple-columns table stream))
   (tree-recompute-extent table))
 
@@ -342,7 +379,7 @@
      (equalize-column-widths))
   ((stream record)
    (format-output-record record stream)
-   (format-insert-record record stream move-cursor)
+   (format-insert-table record stream move-cursor)
    record))
 
 ;;; Think about rewriting this using a common superclass for row and
@@ -422,8 +459,15 @@
      (row-wise :default t))
     ((stream record)
      (format-output-record record stream)
-     (format-insert-record record stream move-cursor)
+     (format-insert-table record stream move-cursor)
      record))
+
+;;; The blank space before the first column is part of the item list.
+(defmethod tree-recompute-extent :after ((record standard-item-list-output-record))
+  (unless (null-bounding-rectangle-p record)
+    (with-bounding-rectangle* (x1 y1 x2 y2) record
+      (setf (rectangle-edges* record)
+            (values (- x1 (item-list-initial-spacing record)) y1 x2 y2)))))
 
 (defmethod format-output-record ((item-list standard-item-list-output-record) stream)
   (adjust-item-list-cells item-list stream)
@@ -512,64 +556,55 @@
           (setq number-of-columns col-index)))
     (values rows (length rows) number-of-columns)))
 
+;;; ROWS is a vector of vectors of cells, where NIL stands for a missing cell.
+;;; Returns the widths of the columns and the heights of the rows.
+(defun layout-cell-grid (rows ncols x-spacing y-spacing &key (x0 0) equalize)
+  (let* ((nrows    (length rows))
+         (widths   (make-array ncols :initial-element 0))
+         (heights  (make-array nrows :initial-element 0))
+         (ascents  (make-array nrows :initial-element 0))
+         (descents (make-array nrows :initial-element 0)))
+    (loop for row across rows
+          for i from 0 do
+            (loop for cell across row
+                  for j from 0
+                  when cell do
+                    (with-bounding-rectangle* (:width width :height height) cell
+                      (maxf (aref widths j) width)
+                      (maxf (aref heights i) height)
+                      (when-let ((baseline (cell-baseline cell)))
+                        (maxf (aref ascents i) baseline)
+                        (maxf (aref descents i) (- height baseline))))))
+    ;; Baseline aligned cells can force the row to be taller.
+    (loop for i from 0 below nrows do
+      (maxf (aref heights i) (+ (aref ascents i) (aref descents i))))
+    (when equalize
+      (fill widths (reduce #'max widths :initial-value 0)))
+    (loop for row across rows
+          for y = 0 then (+ y h y-spacing)
+          for h across heights
+          for ascent across ascents do
+            (loop for cell across row
+                  for x = x0 then (+ x w x-spacing)
+                  for w across widths
+                  when cell do
+                    (adjust-cell* cell x y w h ascent)))
+    (values widths heights)))
+
 (defmethod adjust-table-cells ((table-record standard-table-output-record)
                                stream)
   (declare (ignore stream))
-  (with-slots (x-spacing y-spacing equalize-column-widths) table-record
-    ;; Note: for the purpose of layout it is pretty much irrelevant if
-    ;;       this is a table by rows or a table by columns
-    ;;
-    ;; Since we have :baseline vertical alignment (and no :char horizontal
-    ;; alignment like in HTML), we always work from rows.
-    (multiple-value-bind (rows nrows ncols)
+  (with-slots (x-spacing y-spacing equalize-column-widths widths heights rows)
+      table-record
+    ;; Tables by columns are laid out by rows as well.
+    (multiple-value-bind (table-rows nrows ncols)
         (make-table-array table-record)
-      (unless rows
-        (return-from adjust-table-cells nil))
-
-      (let ((widthen  (make-array ncols :initial-element 0))
-            (heights  (make-array nrows :initial-element 0))
-            (ascents  (make-array nrows :initial-element 0))
-            (descents (make-array nrows :initial-element 0)))
-        ;; collect widthen, heights
-        (loop for row across rows
-              for i from 0 do
-                (loop for cell across row
-                      for j from 0 do
-                        ;; we have cell at row i col j at hand.
-                        ;; width:
-                        (when cell
-                          (with-bounding-rectangle* (:width width :height height) cell
-                            (maxf (aref widthen j) width)
-                            (maxf (aref heights i) height)
-                            (when (eq (cell-align-y cell) :baseline)
-                              (multiple-value-bind (bx by) (output-record-offset cell)
-                                (declare (ignore bx))
-                                (maxf (aref ascents i) by)
-                                (maxf (aref descents i) (- height by))))))))
-
-        ;; baseline aligned cells can force the row to be taller.
-        (loop for i from 0 below nrows do
-          (maxf (aref heights i) (+ (aref ascents i) (aref descents i))))
-
-        (when (slot-value table-record 'equalize-column-widths)
-          (setf widthen (make-array ncols :initial-element (reduce #'max widthen :initial-value 0))))
-
-        (setf (slot-value table-record 'widths) widthen
-              (slot-value table-record 'heights) heights
-              (slot-value table-record 'rows) rows)
-
-        ;; Finally just put the cells where they belong.
-
-        (loop for row across rows
-              for y = 0 then (+ y h y-spacing)
-              for h across heights
-              for ascent across ascents
-              do
-                 (loop for cell across row
-                       for x = 0 then (+ x w x-spacing)
-                       for w across widthen do
-                         (when cell
-                           (adjust-cell* cell x y w h ascent))))))))
+      (declare (ignore nrows))
+      (when table-rows
+        (setf rows table-rows
+              (values widths heights)
+              (layout-cell-grid table-rows ncols x-spacing y-spacing
+                                :equalize equalize-column-widths))))))
 
 (defmethod adjust-multiple-columns ((table standard-table-output-record) stream)
   (with-slots (widths heights rows
@@ -604,101 +639,105 @@
                  (incf y h)
                  (incf y y-spacing))) )))
 
-;;; The adjust of the item list is different from the table:
-;;;
-;;; - row-wise -- cols in different rows are not aligned horizontally
-;;; - col-wise -- rows in different cols are not aligned vertically
-;;;
-;;; In other words they are flowing from left to right or from top to bottom and
-;;; wrap over the appropriate edge. That also means that unless n-columns/n-rows
-;;; is specified, individual columns/rows may have variable number of cells.
+;;; An item list is a grid with aligned rows and columns like a table, but its
+;;; cells flow from left to right or from top to bottom.
 
-(defun adjust-item-list-1 (record n-elements max-size row-wise-p)
-  (with-slots (initial-spacing x-spacing y-spacing) record
-    (let* ((x0 (if initial-spacing (floor x-spacing 2) 0))
-           (y0 (if initial-spacing (floor y-spacing 2) 0))
-           (current-n 0)
-           (current-x x0)
-           (current-y y0)
-           (current-max-h 0)
-           (current-max-w 0)
-           (current-max-b 0)
-           (limit-s (if n-elements nil (and max-size (- max-size x0))))
-           (limit-n (or n-elements nil))
-           (this-slice (make-array 0 :adjustable t :fill-pointer t)))
-      (labels ((finish-slice ()
-                 (if row-wise-p
-                     (loop for (item cell-x cell-w) across this-slice
-                           do (adjust-cell* item
-                                            cell-x current-y
-                                            cell-w
-                                            current-max-h
-                                            current-max-b))
-                     (loop for (item cell-y cell-h) across this-slice
-                           do (adjust-cell* item
-                                            current-x cell-y
-                                            current-max-w
-                                            cell-h
-                                            (output-record-offset-y item))))
-                 (setf current-n 0)
-                 (if row-wise-p
-                     (setf current-x x0
-                           current-y (+ current-y (+ current-max-h y-spacing)))
-                     (setf current-x (+ current-x (+ current-max-w x-spacing))
-                           current-y y0))
-                 (setf current-max-w 0)
-                 (setf current-max-h 0)
-                 (setf current-max-b 0)
-                 (setf (fill-pointer this-slice) 0))
-               (end-slice-p (cell-w cell-h)
-                 (or (and limit-n (>= current-n limit-n))
-                     (and limit-s (if row-wise-p
-                                      (> (+ current-x cell-w) limit-s)
-                                      (> (+ current-y cell-h) limit-s)))))
-               (parse-cell (item)
-                 (with-bounding-rectangle* (:width cell-w :height cell-h) item
-                   (when (end-slice-p cell-w cell-h)
-                     (finish-slice))
-                   (maxf current-max-w cell-w)
-                   (maxf current-max-h cell-h)
-                   (maxf current-max-b (output-record-offset-y item))
-                   (incf current-n)
-                   (if row-wise-p
-                       (progn
-                         (vector-push-extend (list item current-x cell-w) this-slice)
-                         (incf current-x (+ cell-w x-spacing)))
-                       (progn
-                         (vector-push-extend (list item current-y cell-h) this-slice)
-                         (incf current-y (+ cell-h y-spacing)))))))
-        (map-over-item-list-cells #'parse-cell record)
-        (finish-slice)))))
+(defun item-list-cells (record)
+  (let ((cells (make-array 0 :adjustable t :fill-pointer t)))
+    (map-over-item-list-cells (lambda (cell) (vector-push-extend cell cells)) record)
+    cells))
+
+(defun item-list-initial-spacing (record)
+  (with-slots (initial-spacing x-spacing) record
+    (if initial-spacing x-spacing 0)))
+
+(defun item-list-extent (sizes slice-length spacing across-slices-p)
+  "The extent of a grid that is filled in slices of SLICE-LENGTH cells, either
+across the slices or along them."
+  (let* ((count (length sizes))
+         (slices (ceiling count slice-length))
+         (maxima (make-array (if across-slices-p slices (min count slice-length))
+                             :initial-element 0)))
+    (loop for size across sizes
+          for index from 0
+          do (multiple-value-bind (slice position) (floor index slice-length)
+               (maxf (aref maxima (if across-slices-p slice position)) size)))
+    (+ (reduce #'+ maxima) (* spacing (1- (length maxima))))))
+
+(defun item-list-dimensions (record cells stream)
+  "The number of columns and the number of rows of an item list."
+  (with-slots (x-spacing y-spacing n-columns n-rows max-width max-height row-wise)
+      record
+    (let ((count (length cells))
+          (x0 (item-list-initial-spacing record))
+          (widths (map 'vector #'bounding-rectangle-width cells))
+          (heights (map 'vector #'bounding-rectangle-height cells)))
+      (labels ((rows (columns)
+                 (ceiling count columns))
+               (width (columns)
+                 (+ x0 (item-list-extent widths
+                                         (if row-wise columns (rows columns))
+                                         x-spacing (not row-wise))))
+               (height (columns)
+                 (item-list-extent heights
+                                   (if row-wise columns (rows columns))
+                                   y-spacing row-wise))
+               (most-columns (max-width)
+                 (let* ((step (+ (reduce #'min widths) x-spacing))
+                        (limit (if (plusp step)
+                                   (floor (+ max-width x-spacing) step)
+                                   count)))
+                   (loop for columns from (min count limit) above 1
+                         when (<= (width columns) max-width)
+                           return columns
+                         finally (return 1))))
+               (fewest-columns (max-height)
+                 (loop for columns from 1 below count
+                       when (<= (height columns) max-height)
+                         return columns
+                       finally (return count))))
+        (if (and n-rows (not n-columns))
+            (values (ceiling count n-rows) n-rows)
+            (let ((columns
+                    (cond (n-columns)
+                          ((and max-width (or row-wise (not max-height)))
+                           (most-columns max-width))
+                          (max-height
+                           (fewest-columns max-height))
+                          (row-wise
+                           (most-columns (- (stream-text-margin stream)
+                                            (stream-cursor-position stream))))
+                          (t 1))))
+              (values columns (rows columns))))))))
+
+(defun adjust-item-list-1 (record cells n-columns n-rows)
+  (with-slots (x-spacing y-spacing row-wise) record
+    (let ((rows (make-array n-rows)))
+      (map-into rows (lambda () (make-array n-columns :initial-element nil)))
+      (loop for cell across cells
+            for index from 0
+            do (multiple-value-bind (slice position)
+                   (floor index (if row-wise n-columns n-rows))
+                 (if row-wise
+                     (setf (aref (aref rows slice) position) cell)
+                     (setf (aref (aref rows position) slice) cell))))
+      (layout-cell-grid rows n-columns x-spacing y-spacing
+                        :x0 (item-list-initial-spacing record)))))
 
 (defmethod adjust-item-list-cells ((record standard-item-list-output-record) stream)
-  (with-slots (x-spacing y-spacing initial-spacing row-wise
-               n-columns n-rows max-width max-height)
-      record
-    ;; The limit applies to each slice (a row or a column). If we can determine
-    ;; the number of elements in each slice, then the maximal size is ignored.
-    ;; When there are no limits, then:
-    ;; - row-wise: determine the maximal width based on the stream width
-    ;; - col-wise: all elements are put in a single column without wrapping
-    (flet ((compute-limits-for-rows ()
-             (cond (n-columns)
-                   (n-rows     (ceiling (output-record-count record) n-rows))
-                   (max-width  (values nil max-width))
-                   (t          (values nil (- (stream-text-margin stream)
-                                              (stream-cursor-position stream)
-                                              (if initial-spacing x-spacing 0))))))
-           (compute-limits-for-cols ()
-             (cond (n-rows)
-                   (n-columns  (ceiling (output-record-count record) n-columns))
-                   (max-height (values nil max-height))
-                   (t          (values nil nil)))))
-      (multiple-value-bind (n-elements max-size)
-          (if row-wise
-              (compute-limits-for-rows)
-              (compute-limits-for-cols))
-        (adjust-item-list-1 record n-elements max-size row-wise)))))
+  (let ((cells (item-list-cells record)))
+    (unless (emptyp cells)
+      (multiple-value-bind (n-columns n-rows)
+          (item-list-dimensions record cells stream)
+        (adjust-item-list-1 record cells n-columns n-rows)))))
+
+;;; The distance from the top of CELL to the baseline it is aligned on or NIL if
+;;; it is aligned otherwise. Cells without text are aligned at the bottom.
+(defun cell-baseline (cell)
+  (when (member (cell-align-y cell) '(nil :baseline))
+    (multiple-value-bind (x y textp) (output-record-offset cell)
+      (declare (ignore x))
+      (and textp y))))
 
 (defun adjust-cell* (cell x y w h ascent)
   (setf (output-record-position cell)
@@ -712,6 +751,6 @@
            (:bottom (- (+ y h) (bounding-rectangle-height cell)))
            (:center (+ y (/ (- h (bounding-rectangle-height cell)) 2)))
            ((nil :baseline)
-            ;; make (+ y ascents) line up with (+ y1 b)
-            ;; that is y+a = y1+b -> y1= y+a-b
-            (+ y (- ascent (output-record-offset-y cell))))))))
+            (if-let ((baseline (cell-baseline cell)))
+              (+ y (- ascent baseline))
+              (- (+ y h) (bounding-rectangle-height cell))))))))

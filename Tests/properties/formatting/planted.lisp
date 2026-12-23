@@ -37,8 +37,8 @@
 
 (define-planted-defect formatting.fills-one-word-too-many
     (:suite :mcclim.properties.formatting :function climi::stream-text-break)
-  (lambda (stream cursor record start)
-    (let* ((break (call-original stream cursor record start))
+  (lambda (stream cursor record start fresh-line-p)
+    (let* ((break (call-original stream cursor record start fresh-line-p))
            (length (climi::text-output-record-length record))
            (next (1+ break)))
       (block nil
@@ -50,8 +50,8 @@
 
 (define-planted-defect formatting.fills-one-word-too-few
     (:suite :mcclim.properties.formatting :function climi::stream-text-break)
-  (lambda (stream cursor record start)
-    (let ((break (call-original stream cursor record start))
+  (lambda (stream cursor record start fresh-line-p)
+    (let ((break (call-original stream cursor record start fresh-line-p))
           (earlier nil))
       (climi::map-over-text-items (lambda (item index)
                                     (when (and (eql item #\space) (< (1+ index) break))
@@ -67,8 +67,8 @@
 
 (define-planted-defect formatting.item-list-slices-too-long
     (:suite :mcclim.properties.formatting :function climi::adjust-item-list-1)
-  (lambda (record elements size row-wise)
-    (call-original record (and elements (1+ elements)) size row-wise)))
+  (lambda (record cells columns rows)
+    (call-original record cells (1+ columns) rows)))
 
 (define-planted-defect formatting.border-padding-dropped
     (:suite :mcclim.properties.formatting
