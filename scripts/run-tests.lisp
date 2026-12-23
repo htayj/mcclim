@@ -1,0 +1,57 @@
+(load (merge-pathnames "setup.lisp" *load-truename*))
+(in-package "FORK-SCRIPTS")
+
+(defvar *this-file* *load-truename*)
+(defvar *seen* '())
+(defvar *warnings* '())
+
+(deftype excluded-warning ()
+  '(or sb-kernel:redefinition-warning uiop:compile-condition))
+
+(defun source-file ()
+  (let ((file (or *compile-file-truename* *load-truename*)))
+    (if (and file (uiop:subpathp file *root*) (not (equal file *this-file*)))
+        (uiop:native-namestring (uiop:enough-pathname file *root*))
+        "-")))
+
+(defun one-line (string)
+  (let ((words (uiop:split-string string :separator '(#\Space #\Tab #\Newline #\Return))))
+    (format nil "~{~A~^ ~}" (remove "" words :test #'string=))))
+
+(defun record-warning (condition)
+  (unless (or (typep condition 'excluded-warning)
+              (member condition *seen* :test #'eq))
+    (push condition *seen*)
+    (push (format nil "~A ~A ~A"
+                  (source-file)
+                  (if (typep condition 'style-warning) "STYLE-WARNING" "WARNING")
+                  (one-line (let ((*package* (find-package "KEYWORD")))
+                              (princ-to-string condition))))
+          *warnings*)))
+
+(defun seconds-since (start)
+  (/ (- (get-internal-real-time) start) internal-time-units-per-second 1.0))
+
+(defun peak-memory ()
+  (with-open-file (stream "/proc/self/status")
+    (loop for line = (read-line stream nil)
+          while line
+          when (uiop:string-prefix-p "VmHWM:" line)
+            return (one-line (subseq line 6)))))
+
+(let ((start (get-internal-real-time)))
+  (handler-bind ((warning #'record-warning))
+    (asdf:load-system "mcclim/test"))
+  (assert-loaded-from-checkout)
+  (format t "~&Build: ~,1F s~%" (seconds-since start)))
+
+(with-open-file (stream (uiop:getenv "MCCLIM_WARNINGS")
+                        :direction :output :if-exists :supersede)
+  (format stream "~{~A~%~}" *warnings*))
+
+(let* ((start (get-internal-real-time))
+       (passed (uiop:symbol-call "CLIM-TESTS" "RUN-TESTS")))
+  (format t "~&Tests: ~,1F s~%Peak memory of the SBCL process: ~A~%"
+          (seconds-since start) (peak-memory))
+  (finish-output)
+  (uiop:quit (if passed 0 1)))

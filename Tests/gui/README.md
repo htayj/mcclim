@@ -1,0 +1,94 @@
+# GUI replays
+
+A replay starts an application on a private Xvfb, sends it XTest input with
+`xdotool`, takes screenshots, and exits with the application's exit status.
+
+    nix develop -c scripts/gui-replay Tests/gui/smoke   # path, contains a slash
+    nix develop -c scripts/gui-replay CASE              # Tests/gui/replays/CASE
+    nix develop -c scripts/gui-replay CASE 40 0         # arguments for input.lisp
+
+On the shared machine, prefix the command with `agent-job --memory-max 4G --`.
+`--output DIR` chooses the output directory and `--timeout SECONDS` the limit
+for the whole replay (default 120).
+
+## Adding a case
+
+Create `Tests/gui/replays/CASE/` with these files:
+
+| File         | Required | Contents                                                      |
+|--------------|----------|---------------------------------------------------------------|
+| `app.lisp`   | yes      | Loaded in the application process. Defines and runs the frame |
+| `input.lisp` | yes      | Loaded in the driver process. Defines `exercise`              |
+| `systems`    | no       | ASDF systems to load first, one per line. Default: `mcclim`   |
+
+`app.lisp` must run the frame in the main thread and return when the frame
+exits; SBCL then exits 0. An unhandled condition makes it exit 1. Log with
+`*trace-output*` and `finish-output`: inside a command, `*standard-output*` is
+a CLIM pane and does not reach `app.log`.
+
+`input.lisp` starts with `(in-package "GUI-DRIVER")` and defines a function
+`exercise` of no arguments. It should end by making the application quit.
+Signal an error, for example with `assert`, to fail the replay.
+
+`smoke/` is a complete small example. The application sees no window manager,
+no user configuration and no Quicklisp. The screen is 1280x900x24.
+
+## Driver functions
+
+Coordinates are relative to the application window. An optional last argument
+`wait` is the pause in seconds after the action.
+
+| Function                         | Effect                                                    |
+|----------------------------------|-----------------------------------------------------------|
+| `(click x y [wait])`             | Move, then press and release the left button              |
+| `(move x y [wait])`              | Move the pointer                                          |
+| `(away)`                         | Move the pointer off the window                           |
+| `(enter string [wait])`          | Type a string and Return                                  |
+| `(key keysym...)`                | Press keys, for example `(key "ctrl+q")`                  |
+| `(resize width height [wait])`   | Resize the window                                         |
+| `(snap name [root])`             | Save `name.png`; with `root`, the whole screen with menus |
+| `(diff name-1 name-2)`           | Print and return the number of differing pixels           |
+| `(wait-for-log text)`            | Wait up to 10 s for `text` in `app.log`, else signal      |
+| `(wait-until function)`          | Poll up to 10 s until `function` returns true             |
+| `(visible-windows)`              | X ids of the visible top-level windows                    |
+| `(app-alive-p)`                  | Whether the application is still running                  |
+| `(xd argument...)`               | Run `xdotool` and return its output lines                 |
+
+`*win*` is the X id of the application window, `*proc*` the application
+process and `*arguments*` the list of extra command line arguments (strings).
+One `xd` call with several chained `mousemove` commands moves the pointer
+without pauses. `xmessage` is available for covering and exposing a window.
+
+Prefer `wait-for-log` or `wait-until` to a fixed pause when the test depends on
+the application having finished something.
+
+## Output
+
+Each run writes to its own directory, `Tests/gui/output/CASE-TIME-XXXX` unless
+`--output` is given:
+
+- `build.log`: compilation of the systems
+- `app.log`: output of the application, including the path McCLIM came from
+- `run.log`: output of the driver and the application's exit status
+- `start.png` and one file per `snap`
+
+## Exit status
+
+| Status | Meaning                                                               |
+|--------|-----------------------------------------------------------------------|
+| 0      | The application exited 0 and `exercise` signalled nothing             |
+| 1      | Unhandled condition in the application, or the build failed           |
+| 2      | Bad command line or missing case file                                 |
+| 124    | The application was still running 10 s after `exercise` returned      |
+| 125    | `exercise` failed or timed out, and the application did not fail      |
+| other  | The application's own status; 128 + N if signal N killed it           |
+
+If the application exits nonzero, its status wins over a driver error.
+
+## Porting scripts written for the earlier driver
+
+`click`, `away`, `snap`, `diff`, `resize`, `xd`, `path`, `*win*` and `*proc*`
+behave as before, except that `away` parks the pointer lower on the screen.
+Put `(in-package "GUI-DRIVER")` first, move the
+application setup to `app.lisp`, and read `(first *arguments*)` where the
+script read `(fourth *opts*)`. `*tag*` and `*target*` are gone.

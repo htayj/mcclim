@@ -1,0 +1,11 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (click 60 60)
+  (wait-for-log "SMOKE painted")
+  (away)
+  (sleep .3)
+  (snap "painted")
+  (assert (<= 10000 (diff "start" "painted")))
+  (enter "Quit")
+  (wait-for-log "SMOKE stopped"))

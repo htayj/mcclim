@@ -1,0 +1,78 @@
+{
+  description = "McCLIM fork development environment";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/3ec636362e1816bc2f0888fa0fa2c69f1bc9e504";
+
+  outputs =
+    { nixpkgs, ... }:
+    let
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+      lispDependencies =
+        ps: with ps; [
+          alexandria
+          babel
+          bordeaux-threads
+          cffi
+          cffi-grovel
+          check-it
+          cl-aa
+          cl-base64
+          cl-dejavu
+          cl-dot
+          cl-fad
+          cl-freetype2
+          cl-opengl
+          cl-paths-ttf
+          cl-pdf
+          cl-pdf-parser
+          cl-unicode
+          cl-vectors
+          cl-who
+          closer-mop
+          cluffer
+          clx
+          fiveam
+          flexi-streams
+          flexichain
+          float-features
+          log4cl
+          lorem-ipsum
+          lparallel
+          opticl
+          parse-number
+          sdl2
+          shasht
+          spatial-trees
+          split-sequence
+          swank
+          trivial-features
+          trivial-garbage
+          trivial-gray-streams
+          zpb-ttf
+        ];
+    in
+    {
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.mkShellNoCC {
+          packages = [
+            (pkgs.sbcl.withPackages lispDependencies)
+            pkgs.coreutils
+            pkgs.diffutils
+            pkgs.git
+            pkgs.util-linux
+            pkgs.imagemagick
+            pkgs.xdotool
+            pkgs.xmessage
+            pkgs.xvfb
+            pkgs.xvfb-run
+          ];
+          LANG = "C.UTF-8";
+          MCCLIM_DEVSHELL = "1";
+        };
+      });
+    };
+}

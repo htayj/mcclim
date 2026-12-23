@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/gui-replay [--output DIR] [--timeout SECONDS] CASE [ARGUMENT...]
+
+Runs a GUI case on a private Xvfb and exits with the application's status.
+CASE is the name of a directory in Tests/gui/replays, or any path
+containing a slash, such as Tests/gui/smoke. ARGUMENTs are available to
+the input script as *ARGUMENTS*. See Tests/gui/README.md.
+
+  --output DIR       write logs and screenshots to DIR, which must not exist
+                     or must be empty
+  --timeout SECONDS  limit for the whole replay, default 120
+USAGE
+}
+
+output= limit=120
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --output) output=${2:?--output needs a directory}; shift 2 ;;
+    --timeout) limit=${2:?--timeout needs a number}; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    -*) usage >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+[ $# -gt 0 ] || { usage >&2; exit 2; }
+name=$1
+shift
+
+source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
+trap 'rm -rf "$scratch"' EXIT
+
+case "$name" in
+  */*) case_directory=$name ;;
+  *) case_directory="$MCCLIM_ROOT/Tests/gui/replays/$name" ;;
+esac
+for file in app.lisp input.lisp; do
+  [ -f "$case_directory/$file" ] || { echo "Missing $case_directory/$file" >&2; exit 2; }
+done
+case_directory=$(cd "$case_directory" && pwd -P)
+
+if [ -z "$output" ]; then
+  mkdir -p "$MCCLIM_ROOT/Tests/gui/output"
+  output=$(mktemp -d "$MCCLIM_ROOT/Tests/gui/output/$(basename "$case_directory")-$(date +%Y%m%dT%H%M%S)-XXXX")
+fi
+mkdir -p "$output"
+[ -z "$(ls -A "$output")" ] || { echo "$output is not empty" >&2; exit 2; }
+export GUI_OUTPUT=$(cd "$output" && pwd -P)
+export GUI_CASE=$case_directory GUI_TIMEOUT=$limit
+echo "Output: $GUI_OUTPUT"
+
+checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
+use_build_directory "$build_cache/$checkout_id"
+
+lisp=(sbcl --noinform --no-sysinit --no-userinit --non-interactive)
+flock "$build_cache/$checkout_id.lock" \
+  "${lisp[@]}" --load "$MCCLIM_ROOT/Tests/gui/load-case.lisp" > "$GUI_OUTPUT/build.log" 2>&1 || {
+  tail -n 40 "$GUI_OUTPUT/build.log"
+  echo "Build failed, see $GUI_OUTPUT/build.log"
+  exit 1
+}
+
+status=0
+timeout --kill-after=10 $((limit + 30)) \
+  xvfb-run -a -s '-noreset -nolisten tcp -screen 0 1280x900x24' \
+  "${lisp[@]}" --load "$MCCLIM_ROOT/Tests/gui/driver.lisp" --end-toplevel-options "$@" || status=$?
+if [ "$status" -ne 0 ] && [ -f "$GUI_OUTPUT/app.log" ]; then
+  echo "--- last lines of app.log"
+  tail -n 30 "$GUI_OUTPUT/app.log"
+fi
+exit "$status"

@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/test [--update-baseline]
+
+Compiles McCLIM from this checkout into an empty directory, runs
+clim-tests:run-tests and exits nonzero on a load error, a test failure
+or more warnings than scripts/warning-baseline.txt records.
+
+  --update-baseline  rewrite scripts/warning-baseline.txt from this run
+USAGE
+}
+
+update=
+case "${1:-}" in
+  '') ;;
+  --update-baseline) update=1 ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
+trap 'rm -rf "$scratch"' EXIT
+use_build_directory "$scratch/fasl"
+
+export MCCLIM_WARNINGS="$scratch/warnings.txt"
+status=0
+sbcl --noinform --non-interactive --no-sysinit --no-userinit \
+  --load "$MCCLIM_ROOT/scripts/run-tests.lisp" || status=$?
+
+if [ ! -f "$MCCLIM_WARNINGS" ]; then
+  echo "FAIL: McCLIM did not load (sbcl exit $status)"
+  exit 1
+fi
+
+baseline="$MCCLIM_ROOT/scripts/warning-baseline.txt"
+LC_ALL=C sort -o "$MCCLIM_WARNINGS" "$MCCLIM_WARNINGS"
+if [ -n "$update" ]; then
+  cp "$MCCLIM_WARNINGS" "$baseline"
+fi
+
+count=$(wc -l < "$MCCLIM_WARNINGS")
+allowed=$(wc -l < "$baseline")
+echo "Warnings: $count (baseline $allowed)"
+if ! diff --unchanged-line-format= --old-line-format='- %L' --new-line-format='+ %L' \
+     "$baseline" "$MCCLIM_WARNINGS"; then
+  echo "Lines marked + are not in the baseline; lines marked - are gone from it."
+fi
+if [ "$count" -gt "$allowed" ]; then
+  echo "FAIL: warning count grew from $allowed to $count"
+  exit 1
+fi
+if [ "$status" -ne 0 ]; then
+  echo "FAIL: tests failed (sbcl exit $status)"
+  exit 1
+fi
+echo "PASS"
