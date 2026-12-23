@@ -50,6 +50,15 @@
 (defmethod dispatch-event ((sheet standard-sheet-input-mixin) event)
   (queue-event sheet event))
 
+;;; Handling the configuration of a top-level sheet lays out its frame, which has
+;;; to happen in the process that runs the frame. All other sheets handle it
+;;; immediately, as the specification says.
+(defmethod dispatch-event ((sheet standard-sheet-input-mixin)
+                           (event window-configuration-event))
+  (if (typep sheet 'top-level-sheet-mixin)
+      (queue-event sheet event)
+      (handle-event sheet event)))
+
 (defmethod queue-event ((sheet standard-sheet-input-mixin) event)
   (queue-append (sheet-event-queue sheet) event))
 

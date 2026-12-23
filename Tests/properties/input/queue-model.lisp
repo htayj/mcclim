@@ -38,7 +38,6 @@
 (define-input-descriptor :event (kind sheet x y)
   (and (assoc kind *input-event-classes*)
        (typep sheet '(integer 0 2))
-       (not (and (eq kind :configure) (= sheet 2)))
        (typep x '(integer 0 8))
        (typep y '(integer 0 8))))
 
@@ -48,7 +47,7 @@
              (gen-integer-in 0 8) (gen-integer-in 0 8)))
    (4 (tuple :event (gen-member :motion :repaint) (gen-integer-in 0 2)
              (gen-integer-in 0 8) (gen-integer-in 0 8)))
-   (1 (tuple :event :configure (gen-integer-in 0 1)
+   (1 (tuple :event :configure (gen-integer-in 0 2)
              (gen-integer-in 0 8) (gen-integer-in 0 8)))))
 
 (define-input-descriptor :append (event) (descriptor-kind-p event :event))
@@ -243,8 +242,7 @@
 
 (defproperty input.queue.child-configuration-events-are-kept
     ((kind (gen-input-queue-kind)))
-    (:suite :mcclim.properties.input
-     :known-failure "configuration events for sheets below the top level are dropped")
+    (:suite :mcclim.properties.input)
   (let ((queue (input-make-queue kind))
         (event (input-make-event :configure (make-instance 'input-child-sheet) 0 0)))
     (climi::queue-append queue event)

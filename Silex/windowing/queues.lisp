@@ -254,13 +254,12 @@ sheet is not grafted: then only a scheduled event can still arrive."
       ;; repaint queue is introduced, then do append again. -- jd 2022-06-01
       ;;
       (window-configuration-event
-       (when (typep (event-sheet item) 'top-level-sheet-mixin)
-         (let ((sheet (event-sheet item)))
-           (event-delete-if
-            #'(lambda (ev)
-                (and (typep ev 'window-configuration-event)
-                     (eq (event-sheet ev) sheet)))))
-         (%queue-push-head queue item)))
+       (let ((sheet (event-sheet item)))
+         (event-delete-if
+          #'(lambda (ev)
+              (and (typep ev 'window-configuration-event)
+                   (eq (event-sheet ev) sheet)))))
+       (%queue-push-head queue item))
       ;;
       ;; Repaint event compression
       ;;

@@ -439,8 +439,7 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
 
 (defproperty sheets.queues.configuration
     ((kind (gen-member :child :top)) (width (gen-sheets-even 1 25)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "the queue drops configuration events of mirrored children")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let* ((node (sheets-node-in world (if (eq kind :top) t (sheets-node-in world t :top)) kind))
            (sheet (sheets-node-sheet node)))
