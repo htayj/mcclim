@@ -534,8 +534,7 @@ before this one, which keeps the menus acyclic."
 (defproperty commands.keystrokes.replace-inherited
     ((key (gen-commands-key))
      (inherit-menu (gen-member nil t :menu :keystrokes)))
-    (:suite :mcclim.properties.commands
-     :known-failure "an inherited keystroke makes :errorp nil signal")
+    (:suite :mcclim.properties.commands)
   (commands-with-package ()
     (commands-with-gestures ()
       (multiple-value-bind (parent child) (commands-inheriting-tables inherit-menu)
