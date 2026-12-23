@@ -403,7 +403,8 @@
         (length (text-output-record-length record))
         (direction (stream-line-direction sheet))
         (end-of-line (stream-end-of-line-action sheet)))
-    (flet ((process (index)
+    (labels
+          ((process (index)
              (multiple-value-bind (ws hs after below dx dy)
                  (text-metrics sheet record :start start :end index)
                (declare (ignore ws hs after below))
@@ -411,7 +412,12 @@
                  ((:left-to-right :right-to-left)
                   (<= (+ offset dx) margin))
                  ((:top-to-bottom :bottom-to-top)
-                  (<= (+ offset dy) margin))))))
+                  (<= (+ offset dy) margin)))))
+           (break-after-p (elt)
+             (let ((strategy (line-break-strategy sheet)))
+               (if (listp strategy)
+                   (member elt strategy)
+                   (eql elt #\space)))))
       (let ((char-end (bisect start length #'process)))
         (when (and (zerop offset) (= char-end start))
           ;; Emergency break.
@@ -419,7 +425,7 @@
         (when (eql end-of-line :wrap*)
           (map-over-text-items
            (lambda (elt index)
-             (when (eql elt #\space)
+             (when (break-after-p elt)
                (setf char-end (1+ index))))
            record :start start :end char-end))
         char-end))))

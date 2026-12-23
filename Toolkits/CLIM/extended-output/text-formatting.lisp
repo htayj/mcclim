@@ -24,7 +24,7 @@
   (:method ((stream filling-output-mixin) continuation fresh-line-fn
             &key
               (fill-width (bounding-rectangle-max-x (stream-page-region stream)))
-              break-characters)
+              (break-characters '(#\space)))
     (stream-close-text-output-record stream)
     (with-temporary-margins (stream :right `(:absolute ,fill-width))
       (letf (((stream-end-of-line-action stream) :wrap*)

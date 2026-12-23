@@ -294,8 +294,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.filling.obeys-break-characters
     ((words (gen-formatting-words)) (width (gen-integer-in 80 200)))
-    (:suite :mcclim.properties.formatting :max-size 12
-     :known-failure "break-characters are ignored; lines break at spaces or inside words")
+    (:suite :mcclim.properties.formatting :max-size 12)
   (let* ((words (rest words))
          (lines (formatting-fill (formatting-join words "-") width
                                  :break-characters '(#\-))))
