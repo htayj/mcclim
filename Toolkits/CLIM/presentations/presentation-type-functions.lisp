@@ -220,31 +220,19 @@ otherwise return false."
                           (setq result nil)))))))))
         ((eq maybe-supertype-name 'or)
          (assert (not (eq maybe-subtype-name 'or)))
-         ;; The subtype can be a union in disguise if it is related to more
-         ;; than one of the types, and then the answer is not known; examples:
+         ;; The answer is never a definite no, because the subtype can be a
+         ;; union in disguise; examples:
          ;;
          ;;   (PRESENTATION-SUBTYPEP 'NUMBER '(OR REAL COMPLEX))
          ;;   (PRESENTATION-SUBTYPEP '(INTEGER 3 6)
          ;;                          '(OR (INTEGER 2 5) (INTEGER 4 7)))
          ;;
-         ;; Otherwise a definite no matters: the default translator tests the
-         ;; object when the answer is not known, and in the context
-         ;; (OR COMMAND FORM) every object is a FORM.
-         (let ((surep t)
-               (related 0))
-           (dolist (or-type maybe-supertype-parameters)
-             (multiple-value-bind (yp sp)
-                 (presentation-subtypep maybe-subtype or-type)
-               (when yp
-                 (return-from presentation-subtypep (values t t)))
-               (unless sp
-                 (setq surep nil)))
-             (when (or (nominal-subtypep maybe-subtype or-type)
-                       (nominal-subtypep or-type maybe-subtype))
-               (incf related)))
+         ;; The exception is T, as on Genera.
+         (let ((yesp (some (lambda (or-type)
+                             (values (presentation-subtypep maybe-subtype or-type)))
+                           maybe-supertype-parameters)))
            (return-from presentation-subtypep
-             (values nil (and surep
-                              (or (eq maybe-subtype-name t) (< related 2)))))))
+             (values yesp (or yesp (eq maybe-subtype-name t))))))
         ((eq maybe-subtype-name 'and)
          (assert (not (eq maybe-supertype-name 'and)))
          (let ((yesp (some (lambda (and-type)
