@@ -456,3 +456,57 @@
     (remove-presentation-translator-from-command-table 'test 'dummy-translator)
     (is-false (find-presentation-translator
                'dummy-translator 'test :errorp nil))))
+
+;;; Reading commands from strings. The expected values are those of CLIM 2 on
+;;; Genera.
+
+(define-command-table string-command-table :inherit-from ())
+
+(define-command (com-string-none :command-table string-command-table
+                                 :name "Do Nothing")
+    ())
+
+(define-command (com-string-two :command-table string-command-table
+                                :name "Do Two")
+    ((first 'integer) (second 'integer))
+  (list first second))
+
+(define-command (com-string-keys :command-table string-command-table
+                                 :name "Do Keys")
+    (&key (color '(member :red :green) :default :red)
+          (count 'integer :default 1))
+  (list color count))
+
+(define-command (com-string-mixed :command-table string-command-table
+                                  :name "Do Mixed")
+    ((first 'integer) &key (color '(member :red :green) :default :red))
+  (list first color))
+
+(defun command-from-string (string)
+  (multiple-value-bind (command type position)
+      (accept-from-string '(command :command-table string-command-table) string)
+    (declare (ignore type))
+    (list command position)))
+
+(test commands.accept-from-string.accepted
+  (loop for (string command position)
+          in '(("Do Nothing" (com-string-none) 10)
+               ("do nothing" (com-string-none) 10)
+               ("Do Nothing " (com-string-none) 11)
+               ("Do Two 1 2" (com-string-two 1 2) 10)
+               ("Do Two 1 2 " (com-string-two 1 2) 11)
+               ("Do Keys" (com-string-keys) 7)
+               ("Do Keys :Color Red" (com-string-keys :color :red) 18)
+               ("Do Keys :Color Red :Count 3"
+                (com-string-keys :color :red :count 3) 27)
+               ("Do Keys :Count 3 :Color Green"
+                (com-string-keys :count 3 :color :green) 29)
+               ("Do Mixed 1" (com-string-mixed 1) 10)
+               ("Do Mixed 1 :Color Green" (com-string-mixed 1 :color :green) 23))
+        do (is (equal (list command position) (command-from-string string))
+               "~S gives ~S" string (command-from-string string))))
+
+(test commands.accept-from-string.rejected
+  (dolist (string '("Absent" "Do Two" "Do Two " "Do Two 1" "Do Two 1 "
+                    "Do Two 1 2 3"))
+    (signals parse-error (command-from-string string))))

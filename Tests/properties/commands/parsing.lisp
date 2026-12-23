@@ -69,8 +69,7 @@ user to correct the line."
 
 (defproperty commands.parser.string-round-trip
     ((call (gen-commands-call)))
-    (:suite :mcclim.properties.commands :cost :heavy
-     :known-failure "a command cannot be read from a string")
+    (:suite :mcclim.properties.commands :cost :heavy)
   (commands-with-call (table command call)
     (commands-classify-call call)
     (let* ((type `(command :command-table ,table))

@@ -31,7 +31,31 @@
              result)))
      ,@body))
 
+(defun command-input-finished-p (stream)
+  (if (input-editing-stream-p stream)
+      (stream-activated-p stream)
+      (let ((gesture (read-gesture :stream stream :peek-p t)))
+        (or (null gesture) (activation-gesture-p gesture)))))
+
+(defun complete-command-from-string (command stream)
+  (loop (when (command-input-finished-p stream)
+          (return))
+        (let ((gesture (read-gesture :stream stream)))
+          (unless (member gesture '(#\Space #\Tab #\Newline))
+            (simple-parse-error "Extra input after the command: ~S." gesture))))
+  (minf (stream-scan-pointer stream) (length (stream-input-buffer stream)))
+  (let ((complete-command (expand-partial-command command)))
+    (when (partial-command-p complete-command)
+      (simple-parse-error "Not all arguments of the command were supplied."))
+    complete-command))
+
 (defun command-line-command-parser (command-table stream)
+  (let ((command (command-line-parse-command command-table stream)))
+    (if (typep stream 'string-input-stream)
+        (complete-command-from-string command stream)
+        command)))
+
+(defun command-line-parse-command (command-table stream)
   (let ((command-name nil))
     (with-delimiter-gestures (*command-name-delimiters* :override t)
       ;; While reading the command name we want use the history of the
@@ -40,7 +64,7 @@
                                  :stream stream :prompt nil :history nil))
       (let ((gesture (read-gesture :stream stream)))
         (if (activation-gesture-p gesture)
-            (return-from command-line-command-parser `(,command-name))
+            (return-from command-line-parse-command `(,command-name))
             (unless (delimiter-gesture-p gesture)
               (simple-parse-error "Unexpected gesture ~a." gesture)))))
     (collect (command-args)
@@ -64,13 +88,13 @@
                       (when (or (null gesture)
                                 (activation-gesture-p gesture))
                         (read-gesture :stream stream)
-                        (return-from command-line-command-parser
+                        (return-from command-line-parse-command
                           (cons command-name (command-args))))
                       (when (delimiter-gesture-p gesture)
                         (read-gesture :stream stream))))
                    (:opt
-                    (when (stream-activated-p stream)
-                      (return-from command-line-command-parser
+                    (when (command-input-finished-p stream)
+                      (return-from command-line-parse-command
                         (cons command-name (command-args))))
                     (input-editor-format stream "(keywords) "))
                    ((:pos :end)))))
