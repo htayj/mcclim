@@ -59,7 +59,8 @@
                          :eob :next-line :previous-line :delete :erase :delete-word
                          :erase-word :kill-line :clear :yank)))
    (1 (tuple :counted (gen-member :forward :backward :forward-word :backward-word
-                                  :next-line :previous-line :delete :erase)))
+                                  :next-line :previous-line :delete :erase
+                                  :delete-word :erase-word :kill-line)))
    (1 (tuple :counted-type (gen-member #\a #\b #\Space)))))
 
 (define-generator gen-input-editor-operation ()
@@ -87,11 +88,12 @@
        (setf (input-model-killing model) nil))
       (:command (input-model-command model argument))
       (:counted
+       (setf (input-model-killing model) nil)
        (case argument
          (:next-line (input-model-move-lines model 4))
          (:previous-line (input-model-move-lines model -4))
-         (t (loop repeat 4 do (input-model-command model argument))))
-       (setf (input-model-killing model) nil)))))
+         (:kill-line (input-model-command model :kill-line))
+         (t (loop repeat 4 do (input-model-command model argument))))))))
 
 (defun input-clear-kill-history (editor)
   (let ((history (climi::kill-history editor)))
@@ -253,8 +255,7 @@
 (defproperty input.editor.counted-kill-then-yank-restores
     ((text (gen-input-text)) (position (gen-natural))
      (kill (gen-member :kill-line :delete-word :erase-word)))
-    (:suite :mcclim.properties.input
-     :known-failure "a kill with a numeric argument leaves one kill ring entry per repetition")
+    (:suite :mcclim.properties.input)
   (holds (string= (input-kill-then-yank text position kill t) text)))
 
 (defun input-kill-entries (editor count &optional (start 0))
