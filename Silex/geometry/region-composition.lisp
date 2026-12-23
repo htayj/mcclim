@@ -70,9 +70,9 @@
                  (polyline-closed b))
              (make-instance 'standard-region-union :regions (list a b)))
             ((region-equal (car (last a-points)) (car b-points))
-             (make-polyline (append b-points (rest a-points))))
-            ((region-equal (car (last b-points)) (car a-points))
              (make-polyline (append a-points (rest b-points))))
+            ((region-equal (car (last b-points)) (car a-points))
+             (make-polyline (append b-points (rest a-points))))
             (t
              (make-instance 'standard-region-union :regions (list a b)))))))
 

@@ -249,8 +249,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.composition.joined-polylines
     ((a (gen-geometry-steps)) (b (gen-geometry-steps)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union joins the end of the second polyline to the inside of the first")
+    (:suite :mcclim.properties.geometry)
   (let* ((a (geometry-walk 0 0 a))
          (b (destructuring-bind (x y) (alexandria:lastcar a) (geometry-walk x y b)))
          (a (list* :polyline nil a))
@@ -546,8 +545,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.algebra.polylines
     ((a (gen-geometry-grid-polyline)) (b (gen-geometry-grid-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of polylines that share an end point depends on their order")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-algebra a b))
 
 (defproperty geometry.algebra.polygons
