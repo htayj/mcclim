@@ -361,12 +361,14 @@
         ;; position (like for enter events). However, do not dispatch
         ;; EVENT (will be done elsewhere).
         (otherwise
-         ;; Only update the pointer sheet if the current pointer sheet
-         ;; is non-NIL since we can get such events with the current
-         ;; pointer sheet being NIL and the pointer position being
-         ;; outside of the top-level sheet's region due to grabbing.
-         (when-let ((new-sheet (compute-pointer-event-sheet event)))
-           (update-pointer-sheet new-sheet)))))
+         ;; While a button is down, a window gets events for positions
+         ;; outside of it. Such an event does not enter a sheet again
+         ;; after the pointer has left all sheets.
+         (when (or old-pointer-sheet
+                   (region-contains-position-p (sheet-region event-sheet)
+                                               (pointer-event-x event)
+                                               (pointer-event-y event)))
+           (update-pointer-sheet (compute-pointer-event-sheet event))))))
 
     ;; Second phase: synthesize and dispatch boundary events.
     (flet ((should-synthesize-for-sheet-p (sheet)

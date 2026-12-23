@@ -240,8 +240,7 @@ SHEETS.HYGIENE.TOP-LEVEL-FOCUS."
 
 (defproperty sheets.events.drag-outside
     ((positions (gen-sheets-positions)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "dragging out of a window and back loses its enter event")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((port (sheets-world-port world)))
       (sheets-standard-tree world)
