@@ -627,8 +627,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 
 (defproperty formatting.item-list.skips-intervening-records
     ((boxes (gen-formatting-boxes)) (rows (gen-integer-in 1 5)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "n-rows counts the children of the item list instead of its cells")
+    (:suite :mcclim.properties.formatting)
   (flet ((edges (record)
            (mapcar #'formatting-edges
                    (formatting-find-records #'cell-output-record-p record)))
