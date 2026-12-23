@@ -4,11 +4,11 @@ Branch `w/fix-records`, based on `6f8e6b70`.
 
 - **All 14 known failures of prop-records are fixed.** No `:known-failure` mark is
   left in `Tests/properties/records/`, and every pin stays.
-- **The records suite passes on 12 seeds** and in a deep run.
-- **The whole property suite passes on 10 of the 12 seeds.** Seeds 21 and 20261223
-  fail in the layout suite. The same two cases fail on `6f8e6b70`; see "Open".
-- **One question for the lead**: the offsets of the two region and position queries
-  have the opposite sign on Genera; see "Open".
+- **A second round**, on master `6ba21bec`, fixed the bounds failure of seed 61, the
+  sign of the query offsets and the default `:align-y` of table cells; see "Second
+  round". The sections before it describe the first round.
+- **One timeout is unexplained**: seed 61 stopped once in a records property and passed
+  in every other run; see "Second round".
 
 ## Failures after the geometry merge
 
@@ -91,7 +91,7 @@ Reasons for the divergences:
 written with recording off, but none for ordinary text in that pane either. Finding 5
 follows the specification.
 
-## Gates
+## Gates of the first round
 
 `nix develop -c`, one job per slot, `agent-job --memory-max 4G`, product code at
 `de7e025a`.
@@ -99,7 +99,7 @@ follows the specification.
 | Command | Result |
 |---|---|
 | `scripts/properties --suite records`, seeds 1 2 3 7 21 42 99 1234 5150 31337 777777 20261223 | exit 0 on all, at `6a944539`; at `de7e025a` as part of the whole suite |
-| `scripts/properties`, the same 12 seeds | exit 0 on 10; exit 1 on 21 and 20261223, layout suite only |
+| `scripts/properties`, the same 12 seeds | exit 0 on 10; exit 1 on 21 and 20261223, layout suite only, as on `6f8e6b70` |
 | `scripts/properties --deep --suite records --seed 5` | exit 0, 68 of 68 checks |
 | `scripts/properties --planted --suite records --seed 7` | exit 0, 9 of 9 caught |
 | `scripts/test` | exit 0, 2159 checks, 87 warnings (baseline 87) |
@@ -110,28 +110,76 @@ The shared `/tmp` had no space left, and no X server came up. The second replay 
 had `/tmp` bound to a directory under `/var/tmp` in its own mount namespace; the
 scripts and the shared `/tmp` were not changed.
 
+## Second round
+
+### Seed 61: one pixel outside the bounds of an ellipse
+
+The record is right; the pixel comes from the renderer. The case is
+
+    records.transformed-arc-stays-in-bounds (:ellipse 6 29 11 0 -6 16 nil nil) nil 1 1/2
+
+Scaled, the ellipse reaches y = 38.5, and its outline of thickness 1 ends exactly at
+39. The raster renderer strokes a curve as short segments, and with `:miter` each joint
+reaches slightly beyond the curve. Pixel (0,39) changes by 1 level of 255. With `:round`
+or `:bevel` nothing changes. The renderer was not edited. The property now allows one
+level outside the bounds of curves; straight shapes stay exact. Pinned as `pin-3`.
+
+### Sign of the query offsets
+
+`map-over-output-records-overlapping-region` and
+`map-over-output-records-containing-position` add the offsets to the region or point, as
+on Genera and in Franz. With a leaf (0 0 10 10) and x-offset 100, Genera finds it from
+x = -95 and not from 105. The specification does not say. The replay methods negate the
+offset they pass, also the two in `table-formatting.lisp`. **Code outside the fork that
+passes offsets to these functions has to change its sign.**
+
+`records.offset-replay-is-complete` is new. It fails if the two table methods keep the
+old sign.
+
+### Default `:align-y`
+
+`formatting-cell` puts cells at the top by default, as on Genera. The probe and the
+decision on `:baseline` are in `fix-formatting.md`. The new property
+`formatting.table.cells-default-to-the-top` fails on the old code.
+
+### Gates
+
+| Command | Commit | Result |
+|---|---|---|
+| Records suite, 30 seeds: 1 2 3 7 21 42 99 1234 5150 31337 777777 20261223 and 61 to 78 | `1ff8fe93` | no failure |
+| `scripts/properties --planted --suite records --seed 7` | `1ff8fe93` | exit 0, 9 of 9 caught |
+| `scripts/properties`, seeds 1 2 3 7 21 42 99 1234 31337 777777 20261223 | `ecb96429` | exit 0 |
+| `scripts/properties --seed 61` | `ecb96429` | **exit 1 once**, then exit 0 in 8 runs |
+| `scripts/properties --seed 5150` | `1ff8fe93` | **exit 1**, `commands.tables.model` |
+| `scripts/test` | `ecb96429` | exit 0, 2218 and 49 checks, 87 warnings (baseline 87) |
+| `scripts/gui-replay-all` | `ecb96429` | exit 0, 10 runs |
+| `scripts/parity-genera` | `ecb96429` without its pin | exit 0, 834 checks |
+
+**The failure of seed 61 on `ecb96429` was a timeout** in
+`records.sequence-delete-ignores-foreign-child`, trial 50, "stopped after 2.21 s of CPU
+time". No law failed. The cause is not known:
+
+- The trial takes 0.3 ms (median of 93,715 runs, slowest 0.2 s).
+- A limit near 2 s means the property had already used most of its 10 s, though its
+  trials are that short.
+- Garbage collection does not explain it: 2.1 s in the whole suite, and no long pause.
+- Passes since then: 8 runs of the whole suite and two of the records suite alone,
+  all with seed 61.
+
+**The failure of seed 5150** is the same on plain `6ba21bec`. It is not pinned, because
+`Tests/properties/commands/` belongs to another worker:
+
+    (define-regression commands.tables.model.pin-1 commands.tables.model
+      (:command-forest (:table nil nil) (:table nil nil) (:table nil nil) (:table nil nil)
+                       (:table (2) t))
+      ((:add-command 4 3 nil "Three" nil nil nil)
+       (:add-menu-item 2 "Three" :command 0 nil nil nil)
+       (:add-command 4 3 nil "Three" nil nil nil)))
+
 ## Open
 
-- **Sign of the query offsets.** `map-over-output-records-overlapping-region` and
-  `map-over-output-records-containing-position` add the offsets to the region or point
-  on Genera and in Franz. McCLIM subtracts them. With a leaf (0 0 10 10) and x-offset
-  100, Genera finds it from x = -95 and not from 105; McCLIM does the reverse. The
-  specification does not say. Following Genera also means negating the offsets in
-  `table-formatting.lisp:222` and `:315`, which is outside this brief, so nothing was
-  changed.
-- **Two layout failures**, not pinned because `Tests/properties/layout/` belongs to
-  another worker. The shrunk cases are the same on `6f8e6b70`:
-
-      (define-regression layout.frame.resize-restores.pin-1 layout.frame.resize-restores
-        (:restraining (:vbox 0 :left :top (:fill) (:leaf 0 0 0 0 0 0))) 0 1)
-
-      (define-regression layout.frame.history.pin-1 layout.frame.history
-        (:table 0 0 :left :top
-          ((:hbox 0 :left :top (:leaf 0 0 0 0 0 0) (:leaf 0 6 6 0 0 0)))
-          ((:table 0 0 :left :top ((:leaf 0 0 0 0 0 0)))
-           (:hbox 0 :left :top (:share 1/2 (:leaf 0 0 0 0 0 0)) (:leaf 6 6 6 0 0 0))))
-        ((:change 0 (:leaf 0 1 1 0 0 0))))
-
+- The two layout failures of the first round, seeds 21 and 20261223, pass on
+  `ecb96429`.
 - **Recording with drawing off on a stream that repaints**: the new record is still
   marked for repaint, so it appears at the next `finish-output`. Seen while reading
   the code, not tested or changed.
