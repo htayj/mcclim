@@ -715,8 +715,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.equality.equal-slices
     ((slice (gen-geometry-slice)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "pie slices with equal angles are not region-equal")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-equal-copies slice))
 
 (defproperty geometry.equality.ellipse-representation

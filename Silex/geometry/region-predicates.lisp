@@ -207,8 +207,7 @@
                      (ellipse-conjugate-diameter-1 b))
        (region-equal (ellipse-conjugate-diameter-2 a)
                      (ellipse-conjugate-diameter-2 b))
-       (and (eq (ellipse-start-angle a) (ellipse-start-angle b))
-            (eq (ellipse-end-angle a) (ellipse-end-angle b)))))
+       (ellipse-angles-equal a b)))
 
 (defmethod region-equal ((a standard-ellipse) (b standard-ellipse))
   (and (region-equal (ellipse-center-point a)
@@ -217,5 +216,4 @@
                      (ellipse-conjugate-diameter-1 b))
        (region-equal (ellipse-conjugate-diameter-2 a)
                      (ellipse-conjugate-diameter-2 b))
-       (and (eq (ellipse-start-angle a) (ellipse-start-angle b))
-            (eq (ellipse-end-angle a) (ellipse-end-angle b)))))
+       (ellipse-angles-equal a b)))

@@ -989,6 +989,14 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
                                 (+ cx rdx1) (+ cy rdy1)
                                 (+ cx rdx2) (+ cy rdy2)))
 
+(defun ellipse-angles-equal (a b)
+  (flet ((angles (ellipse)
+           (if-let ((start (ellipse-start-angle ellipse)))
+             (multiple-value-list
+              (normalize-angle* start (ellipse-end-angle ellipse)))
+             (list 0 (* 2 pi)))))
+    (every #'= (angles a) (angles b))))
+
 (defun transform-ellipse-angles (tr eta1 eta2)
   (multiple-value-bind (eta1 eta2) (normalize-angle* eta1 eta2)
     (when (or (= eta1 eta2) (= (- eta2 eta1) (* 2 pi)))
