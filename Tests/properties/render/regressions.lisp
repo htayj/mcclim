@@ -1,5 +1,21 @@
 (cl:in-package #:clim-properties)
 
+(define-regression render.outline-covers-its-segments.pin-1
+    render.outline-covers-its-segments
+  (2 0) (3 0) (0 0) ((0 1)) 5 :miter :butt nil)
+
+(define-regression render.outline-covers-its-segments.pin-2
+    render.outline-covers-its-segments
+  (0 0) (3 0) (3 3) ((0 3)) 5 :miter :butt t)
+
+(define-regression render.ellipse-outline-is-an-even-band.pin-1
+    render.ellipse-outline-is-an-even-band
+  24 1 0 0 0 6 :bevel :butt)
+
+(define-regression render.ellipse-outline-is-an-even-band.pin-2
+    render.ellipse-outline-is-an-even-band
+  2 9 0 1/3 1/2 9 :miter :square)
+
 (define-regression render.ellipse-outline-moves-by-whole-pixels.pin-1
     render.ellipse-outline-moves-by-whole-pixels
   2 9 1 0 1 1 :miter)
