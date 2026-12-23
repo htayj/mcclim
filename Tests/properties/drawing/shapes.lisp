@@ -1,1 +1,344 @@
 (cl:in-package #:clim-properties)
+
+;;; Shapes
+
+(defun drawing-check-alone (operation)
+  (drawing-check-operations (drawing-image-of operation) (list operation)))
+
+(defproperty drawing.shape.integer-rectangle-is-exact
+    ((rectangle (gen-canvas-rectangle)) (ink (gen-ink)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (let ((operation (list :draw-rectangle rectangle t ink '(:line-style 1 :butt :miter nil))))
+    (drawing-check-operations (drawing-image-of operation) (list operation) :band 0)))
+
+(defproperty drawing.shape.filled-polygon
+    ((operation (tuple :draw-polygon (gen-canvas-polygon) t (gen-ink) (gen-line-style))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-alone operation))
+
+(defproperty drawing.shape.filled-ellipse
+    ((operation (tuple :draw-ellipse (gen-drawing-full-ellipse) t (gen-ink) (gen-line-style))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-alone operation))
+
+(defproperty drawing.shape.filled-slice
+    ((operation (tuple :draw-ellipse (gen-drawing-slice) t (gen-ink) (gen-line-style))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-alone operation))
+
+(defproperty drawing.shape.outlined-rectangle
+    ((operation (tuple :draw-rectangle (gen-canvas-rectangle) nil (gen-ink) (gen-line-style))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-alone operation))
+
+(defproperty drawing.shape.outline-thicker-than-the-rectangle
+    ((x (gen-integer-in 8 48)) (y (gen-integer-in 8 48))
+     (width (gen-integer-in 1 5)) (height (gen-integer-in 1 5)) (ink (gen-ink))
+     (thickness (gen-integer-in 5 6)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "parts of the outline are only half covered"
+     :cost :heavy)
+  (let ((*drawing-check-known-failures* t))
+    (drawing-check-alone (list :draw-rectangle (list :rect x y width height) nil ink
+                               (list :line-style thickness :butt :miter nil)))))
+
+(defproperty drawing.shape.outlined-polygon
+    ((operation (tuple :draw-polygon (gen-canvas-polygon) nil (gen-ink) (gen-line-style))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-alone operation))
+
+(defproperty drawing.shape.outlined-ellipse
+    ((operation (tuple :draw-ellipse (gen-drawing-full-ellipse) nil (gen-ink)
+                       (gen-line-style))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-alone operation))
+
+(defproperty drawing.shape.arc
+    ((operation (tuple :draw-ellipse (gen-drawing-slice) nil (gen-ink) (gen-line-style))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-alone operation))
+
+(defproperty drawing.shape.solid-line
+    ((operation (tuple :draw-line (gen-line :coordinate #'gen-canvas-coordinate) (gen-ink)
+                       (gen-drawing-solid-line-style))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-alone operation))
+
+(defproperty drawing.shape.dashed-line
+    ((operation (map (lambda (line ink style dashes)
+                       (list :draw-line line ink (append (butlast style) (list dashes))))
+                     (gen-line :coordinate #'gen-canvas-coordinate) (gen-ink)
+                     (gen-line-style) (gen-integer-in 0 8))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-alone operation))
+
+(defproperty drawing.shape.dashes-stop-with-the-line
+    ((x (gen-integer-in 4 16)) (y (gen-integer-in 4 60)) (ink (gen-ink))
+     (thickness (gen-integer-in 1 6)) (cap (gen-member :square :round))
+     (dashes (gen-integer-in 0 8)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "a dash of no length is drawn if a gap ends where the line ends"
+     :cost :heavy)
+  (let* ((line-style (list :line-style thickness cap :miter dashes))
+         (length (reduce #'+ (drawing-dash-pattern line-style)))
+         (*drawing-check-known-failures* t))
+    (drawing-check-alone (list :draw-line (list :line x y (+ x length) y) ink line-style))))
+
+(defproperty drawing.shape.point
+    ((operation (tuple :draw-point (gen-point :coordinate #'gen-canvas-coordinate) (gen-ink)
+                       (gen-line-style))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-alone operation))
+
+(defun drawing-path-points (shape)
+  "Points at most half a unit apart along the outline of SHAPE."
+  (destructuring-bind (kind &rest arguments) shape
+    (loop for (a b) in (ecase kind
+                         (:line (list (list (subseq arguments 0 2) (subseq arguments 2))))
+                         (:rect (geometry-edges (drawing-rectangle-vertices shape) t))
+                         (:polygon (geometry-edges arguments t))
+                         (:ellipse (geometry-edges (drawing-arc-points arguments) nil)))
+          for steps = (max 1 (ceiling (* 2 (drawing-distance a b))))
+          nconc (loop for step from 0 to steps
+                      collect (loop for p in a
+                                    for q in b
+                                    collect (+ p (* (/ step steps) (- q p))))))))
+
+(defproperty drawing.shape.solid-strokes-have-no-gaps
+    ((operation (frequency
+                 (2 (map (lambda (line ink style)
+                           (if (equal (subseq line 1 3) (subseq line 3))
+                               (list :draw-line (append (butlast line)
+                                                        (list (1+ (fifth line))))
+                                     ink style)
+                               (list :draw-line line ink style)))
+                         (gen-line :coordinate #'gen-canvas-coordinate) (gen-ink)
+                         (gen-drawing-solid-line-style)))
+                 (1 (tuple :draw-rectangle (gen-canvas-rectangle) nil (gen-ink)
+                           (gen-drawing-solid-line-style)))
+                 (1 (tuple :draw-polygon (gen-canvas-polygon) nil (gen-ink)
+                           (gen-drawing-solid-line-style)))
+                 (1 (tuple :draw-ellipse (gen-drawing-full-ellipse) nil (gen-ink)
+                           (gen-drawing-solid-line-style))))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (let ((image (drawing-image-of operation)))
+    (flet ((inked-near-p (x y)
+             (loop for column from (- (floor x) 1) to (+ (floor x) 1)
+                     thereis (loop for row from (- (floor y) 1) to (+ (floor y) 1)
+                                     thereis (/= *drawing-background*
+                                                 (pixel image column row))))))
+      (loop for (x y) in (drawing-path-points (second operation))
+            when (and (<= 1 x (- +canvas-size+ 2)) (<= 1 y (- +canvas-size+ 2)))
+              do (classify :sampled)
+                 (holds (inked-near-p x y))))))
+
+;;; Scenes
+
+(defproperty drawing.scene.last-shape-wins
+    ((operations (gen-drawing-operations #'gen-drawing-filled-operation 11)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-operations (render-scene (list :scene operations nil nil)) operations))
+
+(defproperty drawing.scene.translated-scene
+    ((operations (gen-drawing-operations #'gen-drawing-filled-operation 5))
+     (dx (gen-drawing-offset)) (dy (gen-drawing-offset)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-operations
+   (render-scene (list :scene operations (list :tr 1 0 0 1 dx dy) nil))
+   operations :dx dx :dy dy))
+
+(defproperty drawing.scene.rendering-is-deterministic ((scene (gen-scene)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (holds (images-equal (render-scene scene) (render-scene scene))))
+
+(defun drawing-check-shifted (image shifted dx dy tolerance)
+  (do-drawing-pixels (x y image)
+    (let ((u (+ x dx)) (v (+ y dy)))
+      (when (and (< -1 u (image-width shifted)) (< -1 v (image-height shifted)))
+        (holds (<= (pixel-distance (pixel image x y) (pixel shifted u v)) tolerance)
+               "pixel (~D ~D) is #x~X, moved it is #x~X" x y
+               (pixel image x y) (pixel shifted u v))))))
+
+(defun drawing-check-translated (scene dx dy tolerance)
+  (drawing-check-shifted
+   (render-scene scene)
+   (with-raster-image (stream)
+     (with-drawing-options (stream :transformation (make-translation-transformation dx dy))
+       (draw-scene stream scene)))
+   dx dy tolerance))
+
+(defproperty drawing.scene.translation-moves-the-image
+    ((scene (map (lambda (scene) (append (butlast scene) (list nil)))
+                 (gen-scene :operation #'gen-drawing-straight-operation)))
+     (dx (gen-drawing-offset)) (dy (gen-drawing-offset)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-translated scene dx dy *drawing-rounding-tolerance*))
+
+(defproperty drawing.scene.translation-moves-curves
+    ((operation (tuple :draw-ellipse (gen-canvas-ellipse) t (gen-ink) (gen-line-style)))
+     (dx (gen-drawing-offset)) (dy (gen-drawing-offset)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-translated (list :scene (list operation) nil nil) dx dy
+                            *drawing-rounding-tolerance*))
+
+(defproperty drawing.scene.translation-moves-curved-outlines
+    ((operation (tuple :draw-ellipse (gen-canvas-ellipse) nil (gen-ink)
+                       (gen-drawing-solid-line-style)))
+     (dx (gen-drawing-offset)) (dy (gen-drawing-offset)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "a joint is drawn where the outline starts"
+     :cost :heavy)
+  (drawing-check-translated (list :scene (list operation) nil nil) dx dy
+                            *drawing-rounding-tolerance*))
+
+(defun drawing-check-computed-size (scene size)
+  (let* ((fixed (render-scene scene :width size :height size))
+         (computed (with-raster-image (stream :width :compute :height :compute)
+                     (draw-scene stream scene)))
+         (width (min size (image-width computed)))
+         (height (min size (image-height computed))))
+    (classify (if (plusp (* width height)) :picture :empty))
+    (do-drawing-pixels (x y fixed)
+      (if (and (< x width) (< y height))
+          (holds (= (pixel fixed x y) (pixel computed x y)) "at pixel (~D ~D)" x y)
+          (holds (= *drawing-background* (pixel fixed x y))
+                 "pixel (~D ~D) was cut off" x y)))))
+
+(defproperty drawing.scene.computed-size-keeps-the-picture
+    ((operations (gen-drawing-operations
+                  (lambda ()
+                    (generator (frequency
+                                (1 (tuple :draw-rectangle (gen-canvas-rectangle) t (gen-ink)
+                                          (gen-line-style)))
+                                (1 (tuple :draw-polygon (gen-canvas-polygon) t (gen-ink)
+                                          (gen-line-style))))))
+                  5)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-computed-size
+   (list :scene operations (list :tr 1 0 0 1 *canvas-margin* *canvas-margin*) nil)
+   (+ +canvas-size+ (* 2 *canvas-margin*))))
+
+(defproperty drawing.scene.computed-size-with-negative-coordinates
+    ((operations (gen-drawing-operations #'gen-draw-op 5)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "rows and columns past the computed size are not cleared"
+     :cost :heavy)
+  (drawing-check-computed-size (list :scene operations nil nil) +canvas-size+))
+
+(defproperty drawing.scene.translucent-rectangles-blend
+    ((rectangles (gen-drawing-operations #'gen-canvas-rectangle 4))
+     (inks (gen-drawing-operations #'gen-translucent-ink 4)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (let ((image (with-raster-image (stream)
+                 (loop for rectangle in rectangles
+                       for ink in inks
+                       do (draw-design stream (realize rectangle) :ink (realize ink)))))
+        (layers (loop for rectangle in rectangles
+                      for (nil color opacity) in inks
+                      collect (list (drawing-region-classifier rectangle)
+                                    (rest color) opacity))))
+    (do-drawing-pixels (x y image)
+      (let ((channels (list 1 1 1)))
+        (loop for (classifier color opacity) in layers
+              when (eq :in (drawing-pixel-class classifier x y 0))
+                do (setf channels
+                         (loop for foreground in color
+                               for background in channels
+                               collect (+ (* opacity foreground)
+                                          (* (- 1 opacity) background)))))
+        (holds (<= (pixel-distance (pixel image x y)
+                                   (ink-pixel (apply #'make-rgb-color channels)))
+                   4)
+               "at pixel (~D ~D)" x y)))))
+
+;;; Transformations
+
+(defun drawing-check-transformed (transformation shape filled ink line-style)
+  "Check drawing SHAPE under TRANSFORMATION and drawing the transformed region."
+  (let* ((operation (append (list (ecase (first shape)
+                                    (:rect :draw-rectangle) (:polygon :draw-polygon)
+                                    (:ellipse :draw-ellipse) (:line :draw-line)
+                                    (:point :draw-point))
+                                  shape)
+                            (unless (member (first shape) '(:line :point)) (list filled))
+                            (list ink line-style)))
+         (image (drawing-transformed-operation (geometry-model-matrix transformation)
+                                               operation)))
+    (drawing-check-operations
+     (drawing-image-of operation :transformation (realize transformation)) (list image))
+    (let ((region (transform-region (realize transformation) (realize shape))))
+      (drawing-check-operations
+       (with-raster-image (stream)
+         (draw-design stream region :filled filled :ink (realize ink)
+                                    :line-style (realize line-style)))
+       (list image)))))
+
+(defun gen-drawing-shape (&key (lines t))
+  (if lines
+      (generator (frequency (2 (gen-canvas-rectangle)) (2 (gen-canvas-polygon))
+                            (2 (gen-drawing-full-ellipse))
+                            (1 (gen-line :coordinate #'gen-canvas-coordinate))
+                            (1 (gen-point :coordinate #'gen-canvas-coordinate))))
+      (generator (frequency (1 (gen-canvas-rectangle)) (1 (gen-canvas-polygon))
+                            (1 (gen-drawing-full-ellipse))))))
+
+(defproperty drawing.transform.rectilinear-agrees-with-geometry
+    ((transformation (gen-drawing-rectilinear-transformation))
+     (shape (gen-drawing-shape)) (filled (gen-boolean)) (ink (gen-ink))
+     (line-style (gen-drawing-solid-line-style)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-transformed transformation shape filled ink line-style))
+
+(defproperty drawing.transform.curved-outlines-have-no-holes
+    ((transformation (gen-drawing-rectilinear-transformation))
+     (ellipse (gen-drawing-full-ellipse)) (ink (gen-ink))
+     (line-style (gen-drawing-solid-line-style)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "ink is missing where the pieces of the outline join"
+     :cost :heavy)
+  (let ((*drawing-check-known-failures* t))
+    (drawing-check-transformed transformation ellipse nil ink line-style)))
+
+(defproperty drawing.transform.affine-agrees-with-geometry
+    ((transformation (map (lambda (shear-x sx sy shear-y tx ty)
+                            (shear-product shear-x sx sy shear-y tx ty))
+                          (gen-member 0 1 -1 1/2) (gen-member 1 -1 1/2 3/2)
+                          (gen-member 1 -1 1/2 3/2) (gen-member 0 1 -1 1/2)
+                          (gen-integer-in 0 64) (gen-integer-in 0 64)))
+     (shape (gen-drawing-shape)) (filled (gen-boolean)) (ink (gen-ink))
+     (line-style (gen-drawing-solid-line-style)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-transformed transformation shape filled ink line-style))
+
+(defproperty drawing.transform.slice-agrees-with-geometry
+    ((transformation (gen-drawing-rectilinear-transformation))
+     (slice (gen-drawing-slice)) (ink (gen-ink)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (let ((operation (list :draw-ellipse slice t ink '(:line-style 1 :butt :miter nil))))
+    (drawing-check-operations
+     (drawing-image-of operation :transformation (realize transformation))
+     (list (drawing-transformed-operation (geometry-model-matrix transformation)
+                                          operation)))))
+
+(defproperty drawing.transform.coordinate-unit-scales-lines
+    ((line (gen-line :coordinate (lambda () (gen-integer-in 0 20)))) (ink (gen-ink))
+     (thickness (gen-integer-in 1 4)) (scale (gen-member 1 2 3)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (when (equal (subseq line 1 3) (subseq line 3))
+    (discard))
+  (let ((classifier (drawing-shape-classifier
+                     (cons :line (loop for value in (rest line) collect (* scale value)))
+                     nil (list :line-style (* scale thickness) :butt :miter nil)))
+        (image (with-raster-image (stream)
+                 (with-drawing-options (stream :transformation
+                                               (make-scaling-transformation scale scale))
+                   (destructuring-bind (x1 y1 x2 y2) (rest line)
+                     (draw-line* stream x1 y1 x2 y2 :ink (realize ink)
+                                                    :line-unit :coordinate
+                                                    :line-thickness thickness))))))
+    (do-drawing-pixels (x y image)
+      (ecase (drawing-pixel-class classifier x y 1)
+        (:in (holds (drawing-same-color-p (ink-pixel (realize ink)) (pixel image x y))
+                    "at (~D ~D)" x y))
+        (:out (holds (= *drawing-background* (pixel image x y)) "at (~D ~D)" x y))
+        (:edge)))))

@@ -1,1 +1,108 @@
 (cl:in-package #:clim-properties)
+
+(define-regression drawing.clip.integer-edges-are-exact.pin-1
+  drawing.clip.integer-edges-are-exact
+  (:scene ((:draw-rectangle (:rect 0 0 2 2) t (:rgb 1 0 0) (:line-style 1 :butt :miter nil)))
+          nil nil)
+  (:rect 0 0 1 1))
+
+(define-regression drawing.clip.polygons-signal-nothing.pin-1
+  drawing.clip.polygons-signal-nothing (:polygon (20 17) (-2 20) (0 0)))
+
+(define-regression drawing.options.text-style-merges-with-the-current-one.pin-1
+  drawing.options.text-style-merges-with-the-current-one nil nil 8 nil)
+
+(define-regression drawing.options.assigned-ink-is-undone.pin-1
+  drawing.options.assigned-ink-is-undone (:rgb 0 0 0) (:rgb 1 0 0))
+
+(define-regression drawing.options.assigned-line-style-is-undone.pin-1
+  drawing.options.assigned-line-style-is-undone
+  (:line-style 1 :butt :miter nil) (:line-style 1 :butt :miter 0))
+
+(define-regression drawing.options.assigned-text-style-is-undone.pin-1
+  drawing.options.assigned-text-style-is-undone nil (:text-style :fix :roman 8))
+
+(define-regression drawing.options.assigned-transformation-is-undone.pin-1
+  drawing.options.assigned-transformation-is-undone (:tr 1 0 0 1 0 0) (:tr 1 0 0 1 0 1))
+
+(define-regression drawing.options.assigned-clip-is-undone.pin-1
+  drawing.options.assigned-clip-is-undone (:rect 0 0 1 2) (:rect 0 0 1 2) (:rect 0 0 1 1))
+
+(define-regression drawing.scene.computed-size-with-negative-coordinates.pin-1
+  drawing.scene.computed-size-with-negative-coordinates
+  ((:draw-rectangle (:rect 0 0 1 1) nil (:rgb 0 0 0) (:line-style 1 :butt :miter nil))
+   (:draw-text "" 0 0 (:rgb 0 0 0) (:text-style :fix :roman 8))))
+
+(define-regression drawing.scene.translation-moves-curved-outlines.pin-1
+  drawing.scene.translation-moves-curved-outlines
+  (:draw-ellipse (:ellipse 0 0 14 0 2 15 nil nil) nil (:rgb 0 0 0)
+   (:line-style 3 :butt :miter nil))
+  0 1)
+
+(define-regression drawing.shape.outline-thicker-than-the-rectangle.pin-1
+  drawing.shape.outline-thicker-than-the-rectangle 8 33 1 3 (:rgb 0 0 0) 5)
+
+(define-regression drawing.shape.dashes-stop-with-the-line.pin-1
+  drawing.shape.dashes-stop-with-the-line 3 44 (:rgb 0 0 0) 1 :square 2)
+
+(define-regression drawing.transform.rectilinear-agrees-with-geometry.pin-1
+  drawing.transform.rectilinear-agrees-with-geometry
+  (:tr 0 -2 -1 0 64 64) (:ellipse 25 0 24 0 -4 26 nil nil) nil (:rgb 0 0 0)
+  (:line-style 5 :butt :bevel nil))
+
+(define-regression drawing.transform.curved-outlines-have-no-holes.pin-2
+  drawing.transform.curved-outlines-have-no-holes
+  (:tr 0 -2 -1 0 48 48) (:ellipse 9 4 24 0 -4 26 nil nil) (:rgb 0 0 0)
+  (:line-style 5 :butt :bevel nil))
+
+(define-regression drawing.transform.curved-outlines-have-no-holes.pin-1
+  drawing.transform.curved-outlines-have-no-holes
+  (:tr 1 0 0 1 0 0) (:ellipse 50 50 47 2 0 32 nil nil) (:rgb 0 0 0)
+  (:line-style 6 :butt :bevel nil))
+
+(define-regression drawing.transform.slice-agrees-with-geometry.pin-1
+  drawing.transform.slice-agrees-with-geometry
+  (:tr 1 0 0 2 0 0)
+  (:ellipse 0 0 3 0 0 2 4.974188368183839d0 5.105088062083413d0) (:rgb 0 0 0))
+
+(define-regression drawing.design.union-of-opaque-areas.pin-1
+  drawing.design.union-of-opaque-areas
+  (:union (:polygon (0 0) (8 0) (0 8)) (:polygon (1 11) (0 0) (18 0))) (:rgb 0 0 0))
+
+(define-regression drawing.design.union-is-painted-once.pin-1
+  drawing.design.union-is-painted-once
+  (:union (:ellipse 0 0 4 0 0 4 nil nil) (:polygon (0 0) (8 0) (0 8))) (:rgb 0 0 0) 1/2)
+
+(define-regression drawing.design.intersection-without-a-clip.pin-1
+  drawing.design.intersection-without-a-clip
+  (:intersection (:ellipse 0 0 4 0 0 4 nil nil) (:polygon (0 0) (8 0) (0 8))) (:rgb 0 0 0))
+
+(define-regression drawing.design.unbounded-designs-paint-the-plane.pin-1
+  drawing.design.unbounded-designs-paint-the-plane :color (:rgb 0 0 0) 1/2)
+
+(define-regression drawing.color.components-are-kept.pin-1
+  drawing.color.components-are-kept 100 0 4)
+
+(define-regression drawing.color.colorless-in-mask.pin-1
+  drawing.color.colorless-in-mask
+  (:drawing-uniform nil 0) (:drawing-uniform (:rgb 0 0 0) 1/8))
+
+(define-regression drawing.color.colorless-over-colored.pin-1
+  drawing.color.colorless-over-colored
+  (:drawing-uniform nil 0) (:drawing-uniform (:rgb 0 0 0) 0))
+
+(define-regression drawing.color.transparent-over-transparent.pin-1
+  drawing.color.transparent-over-transparent (:rgb 0 0 0) nil)
+
+(define-regression drawing.text.width-is-additive.pin-1
+  drawing.text.width-is-additive "a" "!" (:text-style :fix :roman 8))
+
+(define-regression drawing.text.width-is-the-cursor-motion.pin-1
+  drawing.text.width-is-the-cursor-motion "!" (:text-style :fix :roman 8))
+
+(define-regression drawing.text.glyphs-stay-in-their-rectangle.pin-1
+  drawing.text.glyphs-stay-in-their-rectangle "J" (:text-style :fix :italic 8) 1 1)
+
+(define-regression drawing.backend.pdf-fills-without-stroking.pin-1
+  drawing.backend.pdf-fills-without-stroking
+  (:ellipse 20 20 11 0 0 6 nil nil) (:rgb 1 0 1) (:line-style 6 :butt :round nil))

@@ -1,1 +1,534 @@
 (cl:in-package #:clim-properties)
+
+;;; DRAW-DESIGN of regions
+
+(defun drawing-design-image (design &rest options)
+  (with-raster-image (stream)
+    (apply #'draw-design stream design options)))
+
+(defun drawing-check-region (image region ink &key (band 1))
+  "Check IMAGE, on which only the region descriptor was painted once with INK."
+  (let ((classifier (drawing-region-classifier region))
+        (pixel (ink-pixel ink)))
+    (do-drawing-pixels (x y image)
+      (ecase (drawing-pixel-class classifier x y band)
+        (:in (classify :inside)
+         (holds (drawing-same-color-p pixel (pixel image x y)) "at pixel (~D ~D)" x y))
+        (:out (holds (= *drawing-background* (pixel image x y)) "at pixel (~D ~D)" x y))
+        (:edge)))))
+
+(defproperty drawing.design.region-equals-drawing-function
+    ((operation (frequency
+                 (2 (tuple :draw-rectangle (gen-canvas-rectangle) (gen-boolean) (gen-ink)
+                           (gen-line-style)))
+                 (2 (tuple :draw-polygon (gen-canvas-polygon) (gen-boolean) (gen-ink)
+                           (gen-line-style)))
+                 (2 (tuple :draw-ellipse (gen-drawing-full-ellipse) t (gen-ink)
+                           (gen-line-style)))
+                 (1 (tuple :draw-ellipse (gen-drawing-slice) t (gen-ink)
+                           (gen-line-style)))
+                 (1 (tuple :draw-line (gen-line :coordinate #'gen-canvas-coordinate) (gen-ink)
+                           (gen-line-style)))
+                 (1 (tuple :draw-point (gen-point :coordinate #'gen-canvas-coordinate)
+                           (gen-ink) (gen-line-style))))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (let ((shape (second operation)))
+    (when (and (eq (first shape) :line) (equal (subseq shape 1 3) (subseq shape 3)))
+      (discard))
+    (let ((image (drawing-image-of operation)))
+      (destructuring-bind (filled ink line-style)
+          (if (= 3 (length (cddr operation)))
+              (cddr operation)
+              (cons nil (cddr operation)))
+        (let ((design (drawing-design-image (realize shape)
+                                            :filled filled :ink (realize ink)
+                                            :line-style (realize line-style))))
+          (holds (zerop (image-diff-count image design
+                                          :tolerance *drawing-rounding-tolerance*))))))))
+
+(defproperty drawing.design.rectangle-set
+    ((region (map (lambda (first others) (list* :rectangle-set first others))
+                  (gen-canvas-rectangle) (list (gen-canvas-rectangle) :max-length 4)))
+     (color (gen-ink)) (opacity (gen-member 1/2 1/4 3/4)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (let ((ink (compose-over (realize (list :translucent color opacity)) +white+)))
+    (drawing-check-region (drawing-design-image (realize region) :ink (realize color))
+                          region (realize color) :band 0)
+    (let ((image (drawing-design-image (realize region)
+                                       :ink (realize (list :translucent color opacity))))
+          (classifier (drawing-region-classifier region)))
+      (do-drawing-pixels (x y image)
+        (when (eq :in (drawing-pixel-class classifier x y 0))
+          (holds (<= (pixel-distance (ink-pixel ink) (pixel image x y)) 2)
+                 "at pixel (~D ~D)" x y))))))
+
+(defproperty drawing.design.union-of-opaque-areas
+    ((region (tuple :union (gen-drawing-area) (gen-drawing-area))) (color (gen-ink)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "the seam between members of a union is lighter"
+     :cost :heavy)
+  (drawing-check-region (drawing-design-image (realize region) :ink (realize color))
+                        region (realize color)))
+
+(defproperty drawing.design.union-is-painted-once
+    ((region (gen-drawing-composed-region :union))
+     (color (gen-ink)) (opacity (gen-member 1/2 1/4 3/4)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "a translucent ink blends twice where members of a union overlap"
+     :cost :heavy)
+  (let* ((ink (compose-over (realize (list :translucent color opacity)) +white+))
+         (image (drawing-design-image (realize region)
+                                      :ink (realize (list :translucent color opacity))))
+         (classifier (drawing-region-classifier region)))
+    (do-drawing-pixels (x y image)
+      (when (eq :in (drawing-pixel-class classifier x y 1))
+        (holds (<= (pixel-distance (ink-pixel ink) (pixel image x y)) 2)
+               "at pixel (~D ~D)" x y)))))
+
+(defun gen-drawing-composed-region (operation)
+  "Compositions with an ellipse, which McCLIM does not reduce to polygons."
+  (generator (tuple operation (gen-drawing-upright-ellipse) (gen-canvas-polygon))))
+
+(defun drawing-check-composed-inside-a-clip (region color)
+  (drawing-discarding-divisions
+    (drawing-check-region
+     (with-raster-image (stream)
+       (with-drawing-options (stream :clipping-region (make-rectangle* 0 0 64 64))
+         (draw-design stream (realize region) :ink (realize color))))
+     region (realize color) :band 2)))
+
+(defproperty drawing.design.intersection-inside-a-clip
+    ((region (gen-drawing-composed-region :intersection)) (color (gen-ink)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-composed-inside-a-clip region color))
+
+(defproperty drawing.design.difference-inside-a-clip
+    ((region (gen-drawing-composed-region :difference)) (color (gen-ink)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-composed-inside-a-clip region color))
+
+(defproperty drawing.design.intersection-without-a-clip
+    ((region (gen-drawing-composed-region :intersection)) (color (gen-ink)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "signals no applicable method unless the medium has a clip"
+     :cost :heavy)
+  (drawing-check-region (drawing-design-image (realize region) :ink (realize color))
+                        region (realize color) :band 2))
+
+(defun drawing-check-uniform (image ink &optional (tolerance 0))
+  (do-drawing-pixels (x y image)
+    (holds (<= (pixel-distance (ink-pixel ink) (pixel image x y)) tolerance)
+           "at pixel (~D ~D)" x y)))
+
+(defproperty drawing.design.unbounded-designs-paint-the-plane
+    ((kind (gen-member :color :opacity :everywhere :foreground :transparent :complement))
+     (color (gen-ink)) (opacity (gen-member 1/2 1/4 3/4)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "signals no applicable method unless the medium has a clip"
+     :cost :heavy)
+  (classify kind)
+  (ecase kind
+    (:color (drawing-check-uniform (drawing-design-image (realize color)) (realize color)))
+    (:opacity (drawing-check-uniform (drawing-design-image (make-opacity opacity))
+                                     (make-gray-color (- 1 opacity)) 2))
+    (:everywhere (drawing-check-uniform
+                  (drawing-design-image +everywhere+ :ink (realize color)) (realize color)))
+    (:foreground (drawing-check-uniform (drawing-design-image +foreground-ink+) +black+))
+    (:transparent
+     (drawing-check-uniform (drawing-design-image +transparent-ink+) +white+))
+    (:complement
+     (let ((image (drawing-design-image
+                   (region-complement (make-rectangle* 100 100 120 120))
+                   :ink (realize color))))
+       (drawing-check-uniform image (realize color))))))
+
+(defproperty drawing.design.unbounded-designs-fill-the-clip
+    ((kind (gen-member :color :everywhere)) (color (gen-ink)) (clip (gen-canvas-rectangle)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-region
+   (with-raster-image (stream)
+     (with-drawing-options (stream :clipping-region (realize clip))
+       (if (eq kind :color)
+           (draw-design stream (realize color))
+           (draw-design stream +everywhere+ :ink (realize color)))))
+   clip (realize color)))
+
+(defproperty drawing.design.nowhere-paints-nothing ((color (gen-ink)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-uniform (drawing-design-image +nowhere+ :ink (realize color)) +white+))
+
+;;; Composite designs the specification requires
+
+(defun gen-drawing-region-shape ()
+  (gen-drawing-shape :lines nil))
+
+(defproperty drawing.design.ink-in-region-paints-the-region
+    ((shape (gen-drawing-shape)) (color (gen-ink)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (when (and (eq (first shape) :line) (equal (subseq shape 1 3) (subseq shape 3)))
+    (discard))
+  (let ((region (realize shape)))
+    (holds (images-equal (drawing-design-image region :ink (realize color))
+                         (drawing-design-image (compose-in (realize color) region))))))
+
+(defproperty drawing.design.over-paints-the-background-first
+    ((a (gen-drawing-region-shape)) (b (gen-drawing-region-shape))
+     (ink-a (gen-ink)) (ink-b (gen-ink)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (let ((top (compose-in (realize ink-a) (realize a)))
+        (bottom (compose-in (realize ink-b) (realize b))))
+    (holds (images-equal (with-raster-image (stream)
+                           (draw-design stream bottom)
+                           (draw-design stream top))
+                         (drawing-design-image (compose-over top bottom))))))
+
+(defproperty drawing.design.region-as-ink-clips
+    ((rectangle (gen-canvas-rectangle)) (shape (gen-drawing-area)) (color (gen-ink)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-region
+   (drawing-design-image (realize rectangle)
+                         :ink (compose-in (realize color) (realize shape)))
+   (list :intersection rectangle shape) (realize color)))
+
+(defproperty drawing.design.ink-out-of-region-clips
+    ((rectangle (gen-canvas-rectangle)) (shape (gen-drawing-area)) (color (gen-ink)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-check-region
+   (drawing-design-image (realize rectangle)
+                         :ink (compose-out (realize color) (realize shape)))
+   (list :difference rectangle shape) (realize color)))
+
+;;; Colors
+
+(defun gen-drawing-component ()
+  (generator (map (lambda (n) (/ n 1000)) (gen-integer-in 0 1000))))
+
+(defun gen-drawing-rgb ()
+  (generator (tuple :rgb (gen-drawing-component) (gen-drawing-component)
+                    (gen-drawing-component))))
+
+(defun drawing-near-p (a b tolerance)
+  (every (lambda (x y) (<= (abs (- x y)) tolerance)) a b))
+
+(defproperty drawing.color.rgb-round-trip ((color (gen-drawing-rgb)))
+    (:suite :mcclim.properties.drawing)
+  (holds (drawing-near-p (rest color)
+                         (multiple-value-list (color-rgb (realize color)))
+                         1/255)))
+
+(defproperty drawing.color.components-are-kept
+    ((level (gen-integer-in 1 254)) (a (gen-integer-in -4 4)) (b (gen-integer-in -4 4)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "the color made first is returned for one that differs slightly")
+  (flet ((gray (offset) (/ (+ level (/ offset 10)) 255)))
+    (let ((first (make-gray-color (gray a))) (second (make-gray-color (gray b))))
+      (holds (drawing-near-p (list (gray a) (gray b))
+                             (list (color-rgb first) (color-rgb second))
+                             1/10000)))))
+
+(defproperty drawing.color.ihs-round-trip ((color (gen-drawing-rgb)))
+    (:suite :mcclim.properties.drawing)
+  (let ((rgb (multiple-value-list (color-rgb (realize color)))))
+    (destructuring-bind (intensity hue saturation)
+        (multiple-value-list (color-ihs (realize color)))
+      (holds (<= 0 intensity (+ (sqrt 3d0) 1d-6)))
+      (holds (<= 0 hue 1))
+      (holds (<= 0 saturation 1))
+      (holds (drawing-near-p rgb
+                             (multiple-value-list
+                              (color-rgb (make-ihs-color intensity hue saturation)))
+                             1/100)))))
+
+(defun gen-drawing-opacity ()
+  (generator (map (lambda (n) (/ n 16)) (gen-integer-in 0 16))))
+
+(define-descriptor :drawing-uniform (color opacity)
+  :valid (and (or (null color) (descriptor-kind-p color :rgb)) (typep opacity '(real 0 1)))
+  :realize (if color
+               (compose-in (realize color) (make-opacity opacity))
+               (make-opacity opacity)))
+
+(defun gen-drawing-uniform (&key (color (gen-ink)))
+  "A color with an opacity."
+  (generator (tuple :drawing-uniform color (gen-drawing-opacity))))
+
+(defun gen-drawing-colorless ()
+  (generator (map (lambda (opacity) (list :drawing-uniform nil opacity))
+                  (gen-drawing-opacity))))
+
+(defun drawing-uniform-components (design)
+  "Red, green, blue and opacity of a uniform design; the foreground is black."
+  (let ((ink (climi::design-ink* design 0 0)))
+    (multiple-value-list (climi::color-rgba ink))))
+
+(defun drawing-model-components (descriptor)
+  (destructuring-bind (color opacity) (rest descriptor)
+    (append (if color (rest color) '(0 0 0)) (list opacity))))
+
+(defun drawing-check-uniform-design (expected design)
+  "Compare a design with components, whose color does not matter at opacity 0."
+  (let ((actual (drawing-uniform-components design)))
+    (holds (drawing-near-p (last expected) (last actual) 1/100))
+    (when (plusp (fourth expected))
+      (holds (drawing-near-p expected actual 1/100)))))
+
+(defproperty drawing.color.opacity-round-trip ((opacity (gen-drawing-opacity)))
+    (:suite :mcclim.properties.drawing)
+  (holds (= opacity (opacity-value (make-opacity opacity)))))
+
+(defproperty drawing.color.in-multiplies-opacities
+    ((a (gen-drawing-opacity)) (b (gen-drawing-opacity)))
+    (:suite :mcclim.properties.drawing)
+  (flet ((opacity (design) (fourth (drawing-uniform-components design))))
+    (holds (= (* a b) (opacity (compose-in (make-opacity a) (make-opacity b)))))
+    (holds (= (* a (- 1 b)) (opacity (compose-out (make-opacity a) (make-opacity b)))))))
+
+(defproperty drawing.color.in-everywhere-is-identity
+    ((ink (frequency (1 (gen-ink)) (1 (gen-drawing-uniform)) (1 (gen-drawing-colorless)))))
+    (:suite :mcclim.properties.drawing)
+  (let ((ink (realize ink)))
+    (holds (equalp (drawing-uniform-components ink)
+                   (drawing-uniform-components (compose-in ink +everywhere+))))))
+
+(defproperty drawing.color.opaque-over-is-foreground
+    ((color (gen-ink))
+     (background (frequency (1 (gen-ink)) (1 (gen-drawing-uniform))
+                            (1 (gen-drawing-colorless)))))
+    (:suite :mcclim.properties.drawing)
+  (holds (eq (realize color) (compose-over (realize color) (realize background)))))
+
+(defun drawing-check-in (ink mask)
+  (drawing-check-uniform-design
+   (append (subseq (drawing-model-components ink) 0 3)
+           (list (* (third ink) (third mask))))
+   (compose-in (realize ink) (realize mask))))
+
+(defun drawing-check-out (ink mask)
+  (drawing-check-uniform-design
+   (append (subseq (drawing-model-components ink) 0 3)
+           (list (* (third ink) (- 1 (third mask)))))
+   (compose-out (realize ink) (realize mask))))
+
+(defun drawing-check-over (foreground background)
+  (drawing-check-uniform-design
+   (destructuring-bind ((r1 g1 b1 o1) (r2 g2 b2 o2))
+       (list (drawing-model-components foreground) (drawing-model-components background))
+     (let ((opacity (+ o1 (* (- 1 o1) o2))))
+       (flet ((blend (a b)
+                (if (zerop opacity) 0 (/ (+ (* o1 a) (* (- 1 o1) o2 b)) opacity))))
+         (list (blend r1 r2) (blend g1 g2) (blend b1 b2) opacity))))
+   (compose-over (realize foreground) (realize background))))
+
+(defproperty drawing.color.colored-in-mask
+    ((ink (gen-drawing-uniform))
+     (mask (frequency (1 (gen-drawing-uniform)) (1 (gen-drawing-colorless)))))
+    (:suite :mcclim.properties.drawing)
+  (drawing-check-in ink mask))
+
+(defproperty drawing.color.colorless-in-mask
+    ((ink (gen-drawing-colorless)) (mask (gen-drawing-uniform)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "the opacity of the mask is squared and that of the ink ignored")
+  (drawing-check-in ink mask))
+
+(defproperty drawing.color.out-of-mask
+    ((ink (frequency (2 (gen-drawing-uniform)) (1 (gen-drawing-colorless))))
+     (mask (frequency (1 (gen-drawing-uniform)) (1 (gen-drawing-colorless)))))
+    (:suite :mcclim.properties.drawing)
+  (drawing-check-out ink mask))
+
+(defproperty drawing.color.colored-over-any
+    ((foreground (gen-drawing-uniform))
+     (background (frequency (1 (gen-drawing-uniform)) (1 (gen-drawing-colorless)))))
+    (:suite :mcclim.properties.drawing)
+  (when (= 0 (third foreground) (third background))
+    (discard))
+  (drawing-check-over foreground background))
+
+(defproperty drawing.color.transparent-over-transparent
+    ((foreground (gen-ink))
+     (background (frequency (1 (gen-ink)) (1 (map (constantly nil) (gen-boolean))))))
+    (:suite :mcclim.properties.drawing
+     :known-failure "divides zero by zero")
+  (drawing-check-over (list :drawing-uniform foreground 0)
+                      (list :drawing-uniform background 0)))
+
+(defproperty drawing.color.colorless-over-colored
+    ((foreground (gen-drawing-colorless)) (background (gen-drawing-uniform)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "signals no applicable method")
+  (drawing-check-over foreground background))
+
+;;; Text
+
+(defun gen-drawing-words ()
+  (gen-ascii-string))
+
+(defproperty drawing.text.width-is-additive
+    ((a (gen-drawing-words)) (b (gen-drawing-words)) (style (gen-text-style)))
+    (:suite :mcclim.properties.drawing)
+  (with-raster-image (stream :width 8 :height 8)
+    (flet ((width (string)
+             (values (text-size stream string :text-style (realize style)))))
+      (holds (<= (abs (- (width (concatenate 'string a b)) (width a) (width b))) 1)
+             "widths ~D ~D ~D" (width a) (width b) (width (concatenate 'string a b))))))
+
+(defproperty drawing.text.cursor-motion-is-additive
+    ((a (gen-drawing-words)) (b (gen-drawing-words)) (style (gen-text-style)))
+    (:suite :mcclim.properties.drawing)
+  (with-raster-image (stream :width 8 :height 8)
+    (flet ((motion (string)
+             (nth-value 2 (text-size stream string :text-style (realize style)))))
+      (holds (<= (abs (- (motion (concatenate 'string a b)) (motion a) (motion b))) 1)
+             "motions ~D ~D ~D" (motion a) (motion b)
+             (motion (concatenate 'string a b))))))
+
+(defproperty drawing.text.width-grows-with-the-string
+    ((string (gen-drawing-words)) (style (gen-text-style)))
+    (:suite :mcclim.properties.drawing)
+  (with-raster-image (stream :width 8 :height 8)
+    (loop for end from 0 to (length string)
+          for previous = 0 then width
+          for width = (text-size stream string :text-style (realize style) :end end)
+          do (holds (<= previous width) "at length ~D" end))))
+
+(defproperty drawing.text.width-is-the-cursor-motion
+    ((string (gen-drawing-words)) (style (gen-text-style)))
+    (:suite :mcclim.properties.drawing)
+  (with-raster-image (stream :width 8 :height 8)
+    (multiple-value-bind (width height x y)
+        (text-size stream string :text-style (realize style))
+      (declare (ignore height))
+      (holds (= width x))
+      (holds (= 0 y)))))
+
+(defproperty drawing.text.glyphs-stay-in-their-rectangle
+    ((string (gen-drawing-words)) (style (gen-text-style))
+     (x (gen-canvas-coordinate)) (y (gen-canvas-coordinate)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (let* ((rectangle '())
+         (image (with-raster-image (stream)
+                  (setf rectangle (multiple-value-list
+                                   (climb:text-bounding-rectangle*
+                                    stream string :text-style (realize style))))
+                  (draw-text* stream string x y :text-style (realize style)
+                                                :align-x :baseline))))
+    (destructuring-bind (left top right bottom &rest cursor) rectangle
+      (declare (ignore cursor))
+      (do-drawing-pixels (column row image)
+        (unless (= *drawing-background* (pixel image column row))
+          (classify :inked)
+          (holds (and (<= (+ x left) column) (<= (+ column 1) (+ x right))
+                      (<= (+ y top) row) (<= (+ row 1) (+ y bottom)))
+                 "pixel (~D ~D) is outside ~S at (~D ~D)" column row rectangle x y))))))
+
+;;; Comparison with the vector backends
+
+(defun drawing-program-missing (program)
+  (unless (ignore-errors
+           (zerop (nth-value 2 (uiop:run-program (list program "--version")
+                                                 :ignore-error-status t))))
+    (format nil "~A is not on PATH" program)))
+
+(defun drawing-rasterized (type write command)
+  "Call WRITE to make a file of TYPE and return what COMMAND, a function of the
+file and the PNG file to make, draws from it."
+  (uiop:with-temporary-file (:pathname source :type type)
+    (uiop:with-temporary-file (:pathname target :type "png")
+      (funcall write source)
+      (uiop:run-program (funcall command (uiop:native-namestring source)
+                                 (uiop:native-namestring target)))
+      (make-pattern-from-bitmap-file target :format :png))))
+
+(defun drawing-svg-image (scene)
+  "SVG is not among the dependencies of this system, so it is loaded on demand."
+  (let ((*standard-output* (make-broadcast-stream))
+        (*error-output* (make-broadcast-stream)))
+    (asdf:load-system "mcclim-svg"))
+  (drawing-rasterized
+   "svg"
+   (lambda (file)
+     (with-output-to-drawing-stream (stream :svg file :width +canvas-size+
+                                                      :height +canvas-size+)
+       (draw-scene stream scene)))
+   (lambda (source target)
+     (let ((size (princ-to-string +canvas-size+)))
+       (list "rsvg-convert" "-b" "white" "-w" size "-h" size "-o" target source)))))
+
+(defun drawing-pdf-image (scene)
+  (drawing-rasterized
+   "pdf"
+   (lambda (file)
+     (with-output-to-drawing-stream (stream :pdf file :device-type (list +canvas-size+
+                                                                         +canvas-size+))
+       (draw-scene stream scene)))
+   (lambda (source target)
+     (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r72"
+           (format nil "-g~Dx~:*~D" +canvas-size+)
+           (format nil "-sOutputFile=~A" target) source))))
+
+(defun gen-drawing-portable-scene ()
+  "Opaque scenes with an optional rectangular clip, which every backend can draw."
+  (generator
+   (map (lambda (operations clip) (list :scene operations nil clip))
+        (gen-drawing-operations
+         (lambda ()
+           (generator
+            (frequency
+             (3 (gen-drawing-filled-operation))
+             (1 (tuple :draw-rectangle (gen-canvas-rectangle) nil (gen-ink)
+                       (gen-drawing-solid-line-style)))
+             (1 (tuple :draw-polygon (gen-canvas-polygon) nil (gen-ink)
+                       (gen-drawing-solid-line-style)))
+             (1 (tuple :draw-line (gen-line :coordinate #'gen-canvas-coordinate) (gen-ink)
+                       (gen-drawing-solid-line-style))))))
+         5)
+        (frequency (2 nil) (1 (gen-canvas-rectangle))))))
+
+(defun drawing-check-scene (image scene band)
+  (destructuring-bind (operations transformation clip) (rest scene)
+    (declare (ignore transformation))
+    (drawing-check-operations image operations :band band :clip clip)))
+
+(defproperty drawing.backend.svg-agrees-with-raster
+    ((scene (gen-drawing-portable-scene)))
+    (:suite :mcclim.properties.drawing :cost :heavy
+     :skip-when (if (deep-budget-p)
+                    (drawing-program-missing "rsvg-convert")
+                    "deep budget only"))
+  (drawing-check-scene (render-scene scene) scene 2)
+  (drawing-check-scene (drawing-svg-image scene) scene 2))
+
+(defun drawing-with-thin-fills (scene)
+  "SCENE with the thinnest line style on filled shapes, which PDF also strokes."
+  (destructuring-bind (operations &rest others) (rest scene)
+    (list* :scene
+           (loop for operation in operations
+                 collect (if (eq t (third operation))
+                             (append (butlast operation)
+                                     '((:line-style 1 :butt :round nil)))
+                             operation))
+           others)))
+
+(defproperty drawing.backend.pdf-agrees-with-raster
+    ((scene (map #'drawing-with-thin-fills (gen-drawing-portable-scene))))
+    (:suite :mcclim.properties.drawing :cost :heavy
+     :skip-when (if (deep-budget-p)
+                    (drawing-program-missing "gs")
+                    "deep budget only"))
+  (drawing-check-scene (render-scene scene) scene 2)
+  (drawing-check-scene (drawing-pdf-image scene) scene 2))
+
+(defproperty drawing.backend.pdf-fills-without-stroking
+    ((shape (gen-drawing-area)) (ink (gen-ink)) (line-style (gen-drawing-solid-line-style)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "filled polygons and ellipses are also stroked"
+     :cost :heavy
+     :skip-when (if (deep-budget-p)
+                    (drawing-program-missing "gs")
+                    "deep budget only"))
+  (let ((scene (list :scene
+                     (list (list (if (eq (first shape) :polygon) :draw-polygon :draw-ellipse)
+                                 shape t ink line-style))
+                     nil nil)))
+    (drawing-check-scene (drawing-pdf-image scene) scene 1)))

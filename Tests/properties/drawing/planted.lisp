@@ -1,1 +1,51 @@
 (cl:in-package #:clim-properties)
+
+(define-planted-defect drawing.rectangle-shifted
+    (:suite :mcclim.properties.drawing
+     :method (medium-draw-rectangle* (mcclim-render:render-medium-mixin t t t t t)))
+  (lambda (medium x1 y1 x2 y2 filled)
+    (call-original medium (+ x1 3) y1 (+ x2 3) y2 filled)))
+
+(define-planted-defect drawing.clip-ignored
+    (:suite :mcclim.properties.drawing
+     :method (climi::invoke-with-clipping-region (medium t t)))
+  (lambda (medium continuation region)
+    (declare (ignore region))
+    (funcall continuation medium)))
+
+(define-planted-defect drawing.ink-not-restored
+    (:suite :mcclim.properties.drawing :function climi::do-graphics-with-options-internal)
+  (lambda (medium function &rest options &key ink &allow-other-keys)
+    (multiple-value-prog1 (apply #'call-original medium function options)
+      (when ink
+        (setf (medium-ink medium) ink)))))
+
+(define-planted-defect drawing.painters-order-reversed
+    (:suite :mcclim.properties.drawing :function draw-scene)
+  (lambda (stream scene)
+    (destructuring-bind (operations &rest others) (rest scene)
+      (call-original stream (list* :scene (reverse operations) others)))))
+
+(define-planted-defect drawing.stroke-too-thick
+    (:suite :mcclim.properties.drawing :function mcclim-render::stroke-path)
+  (lambda (path line-style medium)
+    (call-original path
+                   (make-line-style :thickness (+ 4 (line-style-thickness line-style))
+                                    :cap-shape (line-style-cap-shape line-style)
+                                    :joint-shape (line-style-joint-shape line-style)
+                                    :dashes (line-style-dashes line-style))
+                   medium)))
+
+(define-planted-defect drawing.over-swaps-colors
+    (:suite :mcclim.properties.drawing
+     :method (compose-over (climi::uniform-compositum climi::uniform-compositum)))
+  (lambda (foreground background)
+    (call-original background foreground)))
+
+(define-planted-defect drawing.text-measured-short
+    (:suite :mcclim.properties.drawing
+     :method (climb:text-size (mcclim-truetype:ttf-medium-mixin t)))
+  (lambda (medium string &rest options)
+    (destructuring-bind (width height x y baseline)
+        (multiple-value-list (apply #'call-original medium string options))
+      (values width height (if (> (length string) 2) (- x 4) x) y baseline))))
