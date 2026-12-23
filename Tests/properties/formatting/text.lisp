@@ -424,6 +424,83 @@ look inside a match unless INSIDE-MATCHES."
     (holds (string= before (first (first lines))))
     (holds (<= 0 (second (first lines)) *formatting-bearing*))))
 
+;;; Indentation moves output sideways and leaves the height of every line alone.
+
+(defun formatting-write-item (stream item)
+  (ecase (first item)
+    (:text (write-string (second item) stream))
+    (:newline (terpri stream))
+    (:table (formatting-table (stream)
+              (loop repeat (second item)
+                    do (formatting-row (stream)
+                         (formatting-cell (stream)
+                           (write-string "t" stream))))))))
+
+(defun formatting-items-p (items)
+  (every (lambda (item)
+           (and (consp item) (member (first item) '(:text :newline :table))))
+         items))
+
+(define-generator gen-formatting-items () #'formatting-items-p
+  (list (chain ((kind (gen-member :text :newline :table :table)))
+          (ecase kind
+            (:text (generator (tuple :text (gen-formatting-word))))
+            (:newline (generator (tuple :newline)))
+            (:table (generator (tuple :table (gen-integer-in 1 4))))))
+        :max-length 4))
+
+(defproperty formatting.indenting.keeps-line-heights
+    ((outer (gen-integer-in 0 60)) (inner (gen-member nil 0 16))
+     (before (gen-formatting-items)) (inside (gen-formatting-items))
+     (after (gen-formatting-items)))
+    (:suite :mcclim.properties.formatting :max-size 12)
+  (labels ((write-items (stream items)
+             (dolist (item items)
+               (formatting-write-item stream item)))
+           (tops (indented)
+             (let ((record
+                     (formatting-capture (stream)
+                       (write-items stream before)
+                       (cond ((not indented) (write-items stream inside))
+                             (inner
+                              (indenting-output (stream outer)
+                                (indenting-output (stream inner)
+                                  (write-items stream inside))))
+                             (t
+                              (indenting-output (stream outer)
+                                (write-items stream inside))))
+                       (write-items stream after)
+                       (terpri stream)
+                       (write-string "end" stream))))
+               (loop for text in (formatting-find-records #'formatting-text-record-p record)
+                     for top = (round (formatting-top text))
+                     append (loop for character across (formatting-text-string text)
+                                  collect (list character top))))))
+    (let ((expected (tops nil)) (tops (tops t)))
+      (holds (equal expected tops)))))
+
+(defproperty formatting.indenting.indents-tables
+    ((indentation (gen-integer-in 0 60)) (rows (gen-integer-in 1 4))
+     (newline-inside (gen-boolean)))
+    (:suite :mcclim.properties.formatting :max-size 6)
+  (let* ((record (formatting-capture (stream)
+                   (indenting-output (stream indentation)
+                     (formatting-write-item stream (list :table rows))
+                     (when newline-inside
+                       (terpri stream)))
+                   (unless newline-inside
+                     (terpri stream))
+                   (write-string "end" stream)))
+         (lines (formatting-lines record)))
+    (holds (= (1+ rows) (length lines)))
+    (loop for (string left) in (butlast lines)
+          do (holds (string= "t" string))
+             (holds (<= indentation left (+ indentation *formatting-bearing*))))
+    (destructuring-bind (string left right) (alexandria:lastcar lines)
+      (declare (ignore right))
+      (holds (string= "end" string))
+      (holds (<= 0 left *formatting-bearing*)))))
+
 ;;; Textual lists
 
 (defun formatting-textual-list-model (items separator conjunction)
