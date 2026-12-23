@@ -391,6 +391,15 @@
               )
             all-ellipses)))
 
+(test regions.ellipse.default-angles
+  (loop for make in (list #'make-ellipse* #'make-elliptical-arc*)
+        for from-1 = (funcall make 0 0 2 0 0 2 :start-angle 1)
+        for to-1 = (funcall make 0 0 2 0 0 2 :end-angle 1)
+        do (is (= 1 (ellipse-start-angle from-1)))
+           (is (= (* 2 pi) (ellipse-end-angle from-1)))
+           (is (= 0 (ellipse-start-angle to-1)))
+           (is (= 1 (ellipse-end-angle to-1)))))
+
 (test regions.ellipse.regressions
   (let ((e1 (make-ellipse* 0 0 20 0 0 5))
         (e1-equal (make-ellipse* 0 0 20 0 0 5))

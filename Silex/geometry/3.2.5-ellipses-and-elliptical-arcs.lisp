@@ -77,6 +77,9 @@
 ;;; 2.5.6.1 Constructor Functions for Ellipses and Elliptical Arcs in CLIM
 
 (defun make-elliptical-thing (class cx cy rdx1 rdy1 rdx2 rdy2 start end)
+  (when (or start end)
+    (setf start (or start 0)
+          end (or end (* 2 pi))))
   (multiple-value-bind (rx ry theta cdx1 cdy1 cdx2 cdy2)
       (ellipse-normalized-representation* rdx1 rdy1 rdx2 rdy2)
     (if (null rx)
