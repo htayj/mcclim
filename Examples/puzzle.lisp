@@ -13,7 +13,6 @@
              :text-style (make-text-style :fix :bold :very-large)
              :incremental-redisplay t
              :text-cursor nil
-             :width :compute :height :compute
              :end-of-page-action :allow
              :end-of-line-action :allow))
   (:layouts

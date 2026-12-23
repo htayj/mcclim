@@ -206,8 +206,8 @@ specialized on, removing duplicates"
            gf-name-input)
          (labelling (:label "Specializers")
            (spacing (:thickness 6)  arg-pane))
-         (scrolling (:width 800 :height 600)
-           output-pane)))))
+         (+fill+ (scrolling (:width 800 :height 600)
+                   output-pane))))))
 
 ;;; When the user types a method name and hits enter, the callback function
 ;;; below will be called, setting in motion the process of updating the

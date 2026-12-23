@@ -306,6 +306,65 @@
     (:suite :mcclim.properties.layout :cost :heavy)
   (layout-check-repeatable tree))
 
+;;; Panes that CLIM wraps in a scroller of their own
+
+(define-application-frame layout-wrapped-frame ()
+  ((options :initarg :options :reader layout-wrapped-options))
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (wrapped (destructuring-bind (type &rest options)
+                       (layout-wrapped-options *application-frame*)
+                     (if (eq type :application)
+                         (apply #'make-clim-stream-pane options)
+                         (apply #'make-pane type options)))))
+  (:layouts (default wrapped)))
+
+(defmacro layout-with-wrapped ((frame &rest options) &body body)
+  `(layout-call-with-frame
+    (make-application-frame 'layout-wrapped-frame :options (list ,@options))
+    (lambda (,frame) ,@body)))
+
+(defun layout-wrapped-pane (frame type)
+  (climi::map-over-sheets (lambda (sheet)
+                            (when (typep sheet type)
+                              (return-from layout-wrapped-pane sheet)))
+                          (frame-top-level-sheet frame)))
+
+(defproperty layout.scroller.shows-negative-contents
+    ((left (gen-integer-in 0 100)) (top (gen-integer-in 0 100))
+     (right (gen-integer-in 1 60)) (bottom (gen-integer-in 1 60))
+     (resize (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (layout-with-wrapped (frame :application :width 200 :height 200 :scroll-bars t)
+    (layout-frame frame 240 240)
+    (let ((pane (layout-wrapped-pane frame 'clim-stream-pane)))
+      (draw-rectangle* pane (- left) (- top) right bottom)
+      (if resize
+          (layout-frame frame 250 250)
+          (change-space-requirements pane))
+      (with-bounding-rectangle* (x y) (sheet-region pane)
+        (holds (= (- left) x))
+        (holds (= (- top) y)))
+      (with-bounding-rectangle* (x y) (climi::sheet-visible-region pane)
+        (holds (<= x (- left)))
+        (holds (<= y (- top)))))))
+
+(defproperty layout.text-gadget.follows-the-frame
+    ((type (gen-member :text-field :text-editor))
+     (extra-width (gen-integer-in 0 300)) (extra-height (gen-integer-in 0 300))
+     (max-width (gen-member nil 0 500)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (layout-with-wrapped (frame type :max-width (or max-width +fill+))
+    (let ((pane (layout-wrapped-pane frame 'climi::text-editing-gadget))
+          (scroller (frame-panes frame)))
+      (destructuring-bind (width min-width scroller-max height &rest heights)
+          (layout-requirement scroller)
+        (declare (ignore heights))
+        (holds (= scroller-max (if max-width (max min-width max-width) +fill+)))
+        (layout-frame frame (+ width extra-width) (+ height extra-height))
+        (holds (equal (list (+ width extra-width) (+ height extra-height))
+                      (layout-sizes pane)))))))
+
 ;;; Panes with text, on the raster port, which has font metrics
 
 (defproperty layout.label.holds-text

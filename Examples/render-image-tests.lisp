@@ -70,7 +70,9 @@
         (vertically ()
           (spacing (:thickness 3)
             (clim-extensions:lowering ()
-              (scrolling (:scroll-bar :vertical :height *render-image-height*) selector)))
+              (scrolling (:scroll-bar :vertical
+                          :height *render-image-height* :min-height 0 :max-height +fill+)
+                selector)))
           (labelling (:label "Condition")
             condition-option))
         (vertically ()
@@ -82,7 +84,9 @@
                     output)))))
           (spacing (:thickness 3)
             (clim-extensions:lowering ()
-              (scrolling (:scroll-bar :vertical :height 200) description)))))))))
+              (scrolling (:scroll-bar :vertical
+                          :height 200 :min-height 0 :max-height +fill+)
+                description)))))))))
 
 (defun render-image-update-condition-option (this-gadget selected-gadget)
   (declare (ignore this-gadget))

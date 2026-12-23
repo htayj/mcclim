@@ -296,7 +296,9 @@
                       `(nil :min-width ,(space-requirement-min-width space)
                             :min-height ,(space-requirement-min-height space)
                             :width ,(space-requirement-min-width space)
-                            :height ,(space-requirement-min-height space))))))
+                            :height ,(space-requirement-min-height space)
+                            :max-width ,(space-requirement-max-width space)
+                            :max-height ,(space-requirement-max-height space))))))
 
 (defmethod make-pane-1 :around
     (realizer frame (type (eql :text-field)) &rest initargs)

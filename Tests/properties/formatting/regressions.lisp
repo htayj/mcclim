@@ -44,6 +44,22 @@
   formatting.graph.maximized-roots-may-be-inferiors
   (:graph (:node 1 1 0) (:node 1 1)))
 
+(define-regression formatting.indenting.indents-tables.pin-1
+  formatting.indenting.indents-tables
+  0 2 nil)
+
+(define-regression formatting.indenting.keeps-line-heights.pin-1
+  formatting.indenting.keeps-line-heights
+  0 nil () ((:table 2)) ())
+
+(define-regression formatting.indenting.keeps-line-heights.pin-2
+  formatting.indenting.keeps-line-heights
+  0 nil ((:table 2)) () ())
+
+(define-regression formatting.indenting.keeps-line-heights.pin-3
+  formatting.indenting.keeps-line-heights
+  0 0 () ((:table 2)) ())
+
 (define-regression formatting.indenting.leaves-earlier-output-alone.pin-1
   formatting.indenting.leaves-earlier-output-alone
   2 "a")

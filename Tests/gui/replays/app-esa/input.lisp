@@ -1,0 +1,12 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (key "alt+x")
+  (snap "extended-command")
+  (key "ctrl+g")
+  (wait-for-log "MESSAGE T")
+  (snap "aborted")
+  (assert (app-alive-p))
+  (xd "keydown" "ctrl")
+  (key "x" "c")
+  (xd "keyup" "ctrl"))

@@ -46,3 +46,11 @@
      :method (change-space-requirements :before (climi::layout-protocol-mixin)))
   (lambda (pane &rest options)
     (declare (ignore pane options))))
+
+(define-planted-defect layout.same-size-keeps-the-origin
+    (:suite :mcclim.properties.layout :function climi::%layout-sheet)
+  (lambda (sheet &optional width height)
+    (if (and width (every #'= (list width height)
+                          (multiple-value-list (bounding-rectangle-size sheet))))
+        (allocate-space sheet width height)
+        (call-original sheet width height))))

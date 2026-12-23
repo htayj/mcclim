@@ -109,7 +109,7 @@
   (:menu-bar nil)
   (:panes
    (light light-pane
-          :width 30)
+          :width 30 :max-width +fill+)
    (radio-box (with-radio-box ()
                 (radio-box-current-selection
                  (make-color-chooser-toggle-button 'red "R" 'callback-red))

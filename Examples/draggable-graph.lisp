@@ -16,7 +16,7 @@
   (:resize-frame t)
   (:panes (app (make-pane 'application-pane
                           :width :compute
-                          :height :compute
+                          :height :compute :max-height +fill+
                           :display-function 'generate-graph
                           :display-time t))))
 
