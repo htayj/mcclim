@@ -737,7 +737,8 @@ that its mirror was mapped or unmapped.")
     (set-mirror-name port sheet new-name)))
 
 (defmethod (setf sheet-icon) :after (new-value (sheet mirrored-sheet-mixin))
-  (set-mirror-icon (port sheet) sheet new-value))
+  (when-let ((port (port sheet)))
+    (set-mirror-icon port sheet new-value)))
 
 (defmethod invalidate-cached-transformations ((sheet mirrored-sheet-mixin))
   (with-slots (native-transformation device-transformation) sheet

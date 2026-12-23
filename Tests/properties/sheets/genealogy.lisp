@@ -300,8 +300,7 @@ one on top."
 
 (defproperty sheets.mirrors.icon-ungrafted
     ()
-    (:suite :mcclim.properties.sheets
-     :known-failure "(SETF SHEET-ICON) signals on an ungrafted sheet")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((sheet (sheets-node-sheet (sheets-node-in world nil :top))))
       (setf (sheet-icon sheet) '())
