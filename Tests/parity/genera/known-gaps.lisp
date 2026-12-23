@@ -34,12 +34,9 @@
  "items.max-width"
  "items.no-initial-spacing")
 
-("Item list columns have equal widths in Genera and their own widths in the fork"
- "items-full.three-columns"
- "items-full.two-rows"
+("Column-wise item lists and :max-width give other column widths or counts in Genera"
  "items-full.column-wise"
- "items-full.max-width"
- "items-full.no-initial-spacing")
+ "items-full.max-width")
 
 ("Genera separates the subtrees of a graph by one more within-generation separation"
  "graph.nodes.tree"
@@ -75,8 +72,7 @@
  "present.enumerated"
  "present-acceptably.enumerated")
 
-("Round trips of characters, subsets and enumerated sequences"
- "round-trip.character"
+("Round trips of subsets and enumerated sequences"
  "round-trip.subset"
  "round-trip.enumerated")
 
@@ -121,34 +117,12 @@
  "command.present.unnamed"
  "command.present.unknown")
 
-("Command names are found without regard to case only in Genera"
- "command.find.lower")
+("Abbreviated words of a command name are not accepted in the fork"
+ "command.parse.abbreviated")
 
-("Commands and command names cannot be accepted from a string in the fork"
- "command.parse.plain"
- "command.parse.lower"
- "command.parse.abbreviated"
- "command.parse.inherited"
- "command.parse.two"
- "command.parse.quoted"
- "command.parse.member"
- "command.parse.keyword"
- "command.parse.missing"
- "command.parse.wrong-type"
- "command.parse.unknown"
- "command-name.accept.exact"
- "command-name.accept.prefix"
- "command-name.accept.unknown")
-
-("Unparsed commands have a trailing space or lower-case keyword names in the fork"
- "command.unparse.colour"
- "command.unparse-acceptably.colour"
+("Unparsed commands have lower-case keyword names in the fork"
  "command.unparse.keyword"
- "command.unparse-acceptably.keyword"
- "command.unparse.base"
- "command.unparse-acceptably.base"
- "command.unparse.partial"
- "command.unparse-acceptably.partial")
+ "command.unparse-acceptably.keyword")
 
 ("S-expression commands and parenthesis insertion are missing from the input editor"
  "editor.forward-sexp"
@@ -224,8 +198,6 @@
  "accept-type.keyword"
  "accept-type.and"
  "accept-type.null-or-none"
- "accept.character"
- "accept-type.character"
  "accept.default.empty"
  "accept.bounds"
  "accept.member-ambiguous")

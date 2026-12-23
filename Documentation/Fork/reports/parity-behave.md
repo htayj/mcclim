@@ -1,8 +1,47 @@
 # Report: `parity-behave`
 
 2026-12-23, branch `w/parity-behave`. 677 probes run unchanged on CLIM 72.0
-(Genera 8.5) and on the fork. 495 agree and 182 disagree. The disagreements are
-listed as known gaps in 25 groups. No product code was edited.
+(Genera 8.5) and on the fork. With master `6ba21bec` merged, 520 agree, 156 are
+known gaps in 24 groups, and one, `table.columns`, disagrees and is not listed,
+so **the suite currently exits 1**. No product code was edited.
+
+## After merging master `6ba21bec`
+
+Before the merge 495 probes agreed and 182 were gaps. No Genera value changed.
+
+**One regression, not listed as a gap.** `table.columns` draws a table by
+columns without `:align-y`, giving the upper left corners of its cells as
+
+- Genera: `((0 0) (50 18) (0 18) (50 0))`
+- fork before: the same
+- fork now: `((0 2) (50 26) (0 18) (50 0))`
+
+It agrees on the parent of `ab905ae0` and disagrees on `ab905ae0`, "Align
+graphical cells at the bottom under :baseline"; both commits were run. The
+commit makes baseline alignment work for graphics, which exposes a difference in
+defaults: `:align-y` of `formatting-cell` defaults to `:top` in the live Genera
+argument list and to `:baseline` in the fork. The probes that pass `:align-y`
+agree. Changing the default to `:top` should close it; that is not tested.
+
+**26 gaps closed.**
+
+- Commands (20): all `command.parse` probes except the abbreviated one, the
+  three `command-name.accept` probes, `command.find.lower`, and the trailing
+  space of `command.unparse` for `colour`, `base` and `partial`.
+- Characters (3): `accept.character`, `accept-type.character`,
+  `round-trip.character`.
+- Item lists (3): `items-full.three-columns`, `items-full.two-rows`,
+  `items-full.no-initial-spacing`.
+
+`accept.default.empty` is still a gap but fails differently: it was a parse
+error and is now a missing `presentation-replace-input` method for the string
+stream, called with the default 9.
+
+**Gate.** The suite is its own job, `parity-genera`, in
+`.github/workflows/CI.yml`. It loads two more backends than `scripts/test`, so
+putting it there would lengthen that script, which is unchanged and took 17.7 s.
+The suite took 13.7 s compiling after the merge and 3.8 s from the cache.
+The workflow has not been run on GitHub.
 
 ```bash
 nix develop -c scripts/parity-genera         # suite; Genera is not needed
@@ -17,13 +56,13 @@ its verdict, Genera value and fork value.
 | --- | --- | --- |
 | regions | 117 | 17 |
 | transformations | 57 | 2 |
-| layout | 61 | 28 |
-| presentations | 108 | 13 |
+| layout | 61 | 25 |
+| presentations | 108 | 12 |
 | types | 83 | 28 |
-| commands | 59 | 28 |
+| commands | 59 | 8 |
 | editor | 45 | 17 |
-| accept | 147 | 49 |
-| total | 677 | 182 |
+| accept | 147 | 47 |
+| total | 677 | 156 |
 
 ## Findings, most useful first
 
@@ -42,13 +81,10 @@ parentheses, and upcase, downcase and capitalize word.
 - Live Genera has Delete sexp on `C-M-k` and Insert parentheses on `M-(`. The
   museum document's `C-M-d` and `C-(` do neither.
 
-**Commands.** `accept-from-string` with type `command` or `command-name`
-always signals an error in the fork, because the string stream has no method
-for `presentation-replace-input` or `(setf stream-activator)`. `"Show Page 3"`
-gives `(com-show-page 3)` / no applicable method. Also:
-- `find-command-from-command-line-name` ignores case in Genera only.
-- Unparsing leaves a trailing space (`"Parity Base"` / `"Parity Base "`) and
-  prints keywords in lower case (`:Loud Yes` / `:loud Yes`).
+**Commands.**
+- Abbreviated words are not accepted: `"sh p 3"` gives `(com-show-page 3)` /
+  parse error.
+- Unparsing prints keywords in lower case (`:Loud Yes` / `:loud Yes`).
 - `command-present-in-command-table-p` accepts a table name in the fork and
   signals an error for one in Genera.
 
@@ -58,10 +94,9 @@ gives `(com-show-page 3)` / no applicable method. Also:
   detail: `an integer between 0 and 10` / `an integer`,
   `an integer or a string` / `an or`, `a sequence of integers` / `a sequence`.
   Plurals are `three integers` / `3 integers`.
-- `accept-from-string` with `:default 9` on an empty string: 9 / parse error.
+- `accept-from-string` with `:default 9` on an empty string: 9 / missing method.
 - `accept-from-string` with `:start 2 :end 4` on `xx42yy`: 42 / parse error.
 - `float` from `2`: 2.0 / parse error. `keyword` from `foo`: `:foo` / parse error.
-- `character` from `a`: a character / the string `"a"`.
 - The end position returned by `accept-from-string` is one larger in the fork.
 - Separators: `1, 2, 3` / `1,2,3`. A subset presented without `:acceptably`
   has a line break between its elements in the fork.
@@ -69,8 +104,10 @@ gives `(com-show-page 3)` / no applicable method. Also:
   `null` / `symbol`, a list is `expression` / `(sequence t)`.
 - `(presentation-subtypep '(or integer string) 'integer)`: `nil nil` / `nil t`.
 
-**Layout.** All 10 table probes agree exactly.
-- Item lists: columns have equal widths in Genera, their own widths in the fork.
+**Layout.** Nine of the 10 table probes agree exactly; `table.columns` is above.
+- Item lists filled by columns, or limited by `:max-width`, still differ:
+  `items-full.column-wise` starts its columns at 0, 34, 70 / 0, 30, 64, and
+  `:max-width 110` gives two columns / three.
 - Graphs drawn as trees: Genera separates the subtrees by one more
   within-generation separation. All merged graphs agree.
 - `draw-oval*` centred on (50, 50) with radii 30 and 10: x from 20 to 82 / 10
@@ -110,7 +147,7 @@ it; the decision is the lead's.
   not run. `mouse move`, `mouse down 1`, one second, `mouse up 1` ran it once.
   Use the separate form for gadgets.
 
-## Checks
+## Checks before the merge
 
 | Run | Result |
 | --- | --- |
