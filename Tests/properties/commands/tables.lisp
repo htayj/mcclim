@@ -482,18 +482,17 @@ before this one, which keeps the menus acyclic."
 
 ;;; Traversal
 
-(defproperty commands.tables.visit-commands-once
+(defproperty commands.tables.visit-order
     ((forest (gen-commands-forest)))
-    (:suite :mcclim.properties.commands
-     :known-failure "commands inherited along two paths are visited twice")
+    (:suite :mcclim.properties.commands)
   (commands-with-forest (models forest)
-    (loop for model in models
-          for index from 0
-          do (add-command-to-command-table (commands-symbol (format nil "COM-~D" index))
-                                           (commands-model-table model)))
     (dolist (model models)
-      (let ((commands (commands-collect-commands (commands-model-table model) t)))
-        (holds (= (length commands) (length (remove-duplicates commands))))))))
+      (let ((visited '()))
+        (do-command-table-inheritance (table (commands-model-table model))
+          (push table visited))
+        (holds (equal (reverse visited)
+                      (mapcar #'commands-model-table
+                              (commands-model-preorder model))))))))
 
 ;;; An entry of a table shadows an inherited one with the same name
 
