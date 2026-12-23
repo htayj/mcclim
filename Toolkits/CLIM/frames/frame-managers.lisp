@@ -150,7 +150,6 @@
     (sheet-disown-child (sheet-parent tpl-sheet) tpl-sheet))
   (setf (frame-panes frame) nil)
   (setf (frame-panes-for-layout frame) nil)
-  (setf (slot-value frame 'layouts) nil)
   (setf (%frame-manager frame) nil)
   (setf (slot-value frame 'state) :disowned)
   frame)

@@ -249,8 +249,7 @@
     (holds (equal (list width height) (first (layout-frame-geometry frame))))))
 
 (defproperty layout.select.layouts-survive-disown ((tree (gen-layout-leaf)))
-    (:suite :mcclim.properties.layout
-     :known-failure "a disowned frame has no layouts")
+    (:suite :mcclim.properties.layout)
   (let* ((frame (layout-make-frame tree))
          (layouts (frame-all-layouts frame)))
     (layout-call-with-frame frame
