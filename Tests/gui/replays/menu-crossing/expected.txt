@@ -1,0 +1,5 @@
+arguments: 1 0
+arguments: 40 0
+exit: 0
+log: MENU-BOUNDARY-PROBE :QUIT NIL
+log: MENU-BOUNDARY-PROBE :STOPPED NIL

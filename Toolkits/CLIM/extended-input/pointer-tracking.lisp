@@ -185,6 +185,11 @@
                        ;; for TRACKED-SHEET (unless MULTIPLE-WINDOW is true). On
                        ;; the other hand, we pass events for TRACKED-SHEET (or
                        ;; all events if MULTIPLE-WINDOW is true) to TRACK-EVENT.
+                       ;;
+                       ;; Handling an event may degraft sheets (i.e. dismiss a
+                       ;; menu) that already have events in the shared queue.
+                       ;; Events for degrafted sheets are ignored.
+                       when (sheet-grafted-p sheet)
                        do (with-output-buffered (tracked-sheet)
                             (with-output-buffered (sheet)
                               (cond ((not (or multiple-window
