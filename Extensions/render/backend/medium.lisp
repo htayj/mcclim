@@ -107,16 +107,9 @@
 (defmethod medium-draw-point* ((medium render-medium-mixin) x y)
   (let* ((line-style (medium-line-style medium))
          (thickness (line-style-effective-thickness line-style medium))
-         (path (arc x y (max 1 (/ thickness 2)) pi (+ pi (* 2 pi)))))
+         (radius (max 1 (/ thickness 2)))
+         (path (ellipse-path x y radius radius 0 0 (* 2 pi))))
     (%medium-fill-paths medium (list path))))
-
-#+ (or)
-(defun render-draw-circle*
-    (medium center-x center-y radius start-angle end-angle filled)
-  (let ((path (arc center-x center-y radius (+ pi start-angle) (+ pi end-angle))))
-    (if filled
-        (%medium-fill-paths medium (list path))
-        (%medium-stroke-paths medium (list path)))))
 
 (defmethod medium-draw-ellipse* ((medium render-medium-mixin) center-x center-y
                                  radius-1-dx radius-1-dy
@@ -137,7 +130,7 @@
            (dalpha (- end-angle start-angle))
            (path (ellipse-arc center-x center-y hx hy theta
                               sa (+ sa dalpha))))
-      (when filled
+      (when (and filled (not (path-closed path)))
         (line-to path center-x center-y))
       (if filled
           (%medium-fill-paths medium (list path))

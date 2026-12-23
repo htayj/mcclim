@@ -1,36 +1,5 @@
 (in-package #:mcclim-render)
 
-;;; path utility
-
-(defun make-path (x y)
-  (let ((path (paths:create-path :open-polyline)))
-    (paths:path-reset path (paths:make-point x y))
-    path))
-
-(defun line-to (path x y)
-  (paths:path-extend path (paths:make-straight-line)
-                     (paths:make-point x y)))
-
-(defun close-path (path )
-  (setf (paths::path-type path) :closed-polyline))
-
-(defun stroke-path (path line-style medium)
-  (let* ((effective-thickness (line-style-effective-thickness line-style medium))
-         (effective-dashes (line-style-effective-dashes line-style medium))
-         (dashes-vector (etypecase effective-dashes
-                          (null nil)
-                          (sequence (coerce effective-dashes 'vector))))
-         (joint-shape (line-style-joint-shape line-style))
-         (cap-shape (line-style-cap-shape line-style)))
-    (when (eq joint-shape :bevel)
-      (setf joint-shape :none))
-    (when (eq cap-shape :no-end-point)
-      (setf cap-shape :butt))
-    (when dashes-vector
-      (setf path (paths:dash-path path dashes-vector)))
-    (paths:stroke-path path (max 1 effective-thickness)
-                       :joint joint-shape :caps cap-shape)))
-
 (defun aa-cells-sweep/rectangle (image-array design state clipping-region)
   (let ((x1 0)
         (y1 0)
@@ -45,19 +14,39 @@
         (declare (dynamic-extent #'draw))
         (%aa-cells-sweep/rectangle state x1 y1 x2 y2 #'draw)))))
 
+(declaim (inline aa-line-f))
+(defun aa-line-f (state mxx mxy myx myy tx ty x1 y1 x2 y2)
+  (declare (type coordinate mxx mxy myx myy tx ty))
+  (let ((x1 (+ (* mxx x1) (* mxy y1) tx))
+        (y1 (+ (* myx x1) (* myy y1) ty))
+        (x2 (+ (* mxx x2) (* mxy y2) tx))
+        (y2 (+ (* myx x2) (* myy y2) ty)))
+    (aa::line-f state x1 y1 x2 y2)))
+
 (defun aa-stroke-paths (medium image design paths line-style state transformation clip-region)
-  (vectors::state-reset state)
-  (let ((paths (car (mapcar (lambda (path)
-                              (stroke-path path line-style medium))
-                            paths))))
-    (aa-update-state state paths transformation)
-    (aa-cells-sweep/rectangle (pattern-array image) design state clip-region)))
+  (aa-fill-contours image design
+                    (loop with thickness = (max 1 (line-style-effective-thickness
+                                                   line-style medium))
+                          for path in (dash-paths paths line-style medium)
+                          nconc (stroke-contours path thickness
+                                                 (line-style-joint-shape line-style)
+                                                 (line-style-cap-shape line-style)))
+                    state transformation clip-region))
 
 (defun aa-fill-paths (image design paths state transformation clip-region)
+  (aa-fill-contours image design (mapcar #'path-reversed-points paths)
+                    state transformation clip-region))
+
+(defun aa-fill-contours (image design contours state transformation clip-region)
   (vectors::state-reset state)
-  (dolist (path paths)
-    (setf (paths::path-type path) :closed-polyline))
-  (aa-update-state state paths transformation)
+  (multiple-value-bind (mxx mxy myx myy tx ty)
+      (climi::get-transformation transformation)
+    (dolist (contour contours)
+      (loop with first = (first contour)
+            for (from to) on contour
+            for (x1 . y1) = from
+            for (x2 . y2) = (or to first)
+            do (aa-line-f state mxx mxy myx myy tx ty x1 y1 x2 y2))))
   (aa-cells-sweep/rectangle (pattern-array image) design state clip-region))
 
 (defun %aa-scanline-sweep (scanline function start end)
@@ -121,41 +110,3 @@ non-empty region.)"
             (minf x-min xa)
             (maxf x-max xb)))))
     (make-rectangle* x-min y-min x-max y-max)))
-
-(declaim (inline aa-line-f))
-(defun aa-line-f (state mxx mxy myx myy tx ty x1 y1 x2 y2)
-  (declare (type coordinate mxx mxy myx myy tx ty))
-  (let ((x1 (+ (* mxx x1) (* mxy y1) tx))
-        (y1 (+ (* myx x1) (* myy y1) ty))
-        (x2 (+ (* mxx x2) (* mxy y2) tx))
-        (y2 (+ (* myx x2) (* myy y2) ty)))
-    (aa::line-f state x1 y1 x2 y2)))
-
-(defun aa-update-state (state paths transformation)
-  (multiple-value-bind (mxx mxy myx myy tx ty)
-      (climi::get-transformation transformation)
-    (if (listp paths)
-        (dolist (path paths)
-          (%aa-update-state state path mxx mxy myx myy tx ty))
-        (%aa-update-state state paths mxx mxy myx myy tx ty))))
-
-(defun %aa-update-state (state paths mxx mxy myx myy tx ty)
-  (let ((iterator (vectors::path-iterator-segmented paths)))
-    (multiple-value-bind (i1 k1 e1) (vectors::path-iterator-next iterator)
-      (declare (ignore i1))
-      (when (and k1 (not e1))
-        ;; at least 2 knots
-        (let ((first-knot k1))
-          (loop
-            (multiple-value-bind (i2 k2 e2) (vectors::path-iterator-next iterator)
-              (declare (ignore i2))
-              (aa-line-f state mxx mxy myx myy tx ty
-                         (vectors::point-x k1) (vectors::point-y k1)
-                         (vectors::point-x k2) (vectors::point-y k2))
-              (setf k1 k2)
-              (when e2
-                (return))))
-          (aa-line-f state mxx mxy myx myy tx ty
-                     (vectors::point-x k1) (vectors::point-y k1)
-                     (vectors::point-x first-knot) (vectors::point-y first-knot)))))
-    state))

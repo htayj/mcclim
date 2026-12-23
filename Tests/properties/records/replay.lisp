@@ -144,10 +144,9 @@ beyond it."
                        (and (<= left x (+ left width -1))
                             (<= top y (+ top height -1))))))))))
 
-(defun records-check-bounds (operation &key (transformation +identity-transformation+)
-                                         (tolerance 0))
+(defun records-check-bounds (operation &key (transformation +identity-transformation+))
   "OPERATION, a descriptor or a function of a stream, leaves the pixels alone that
-its record's rectangle does not touch, except for changes of up to TOLERANCE levels."
+its record's rectangle does not touch."
   (let ((edges nil))
     (labels ((draw (stream)
                (with-drawing-options (stream :transformation transformation)
@@ -167,13 +166,7 @@ its record's rectangle does not touch, except for changes of up to TOLERANCE lev
           (holds (zerop (records-count-differences
                          blank drawn
                          (lambda (x y)
-                           (and (or (<= (1+ x) x1) (<= x2 x) (<= (1+ y) y1) (<= y2 y))
-                                (> (pixel-distance (pixel blank x y) (pixel drawn x y))
-                                   tolerance)))))))))))
-
-(defparameter *records-curve-tolerance* 1
-  "The renderer strokes a curve as short segments with mitered joints, which reach
-slightly beyond the outline of the curve.")
+                           (or (<= (1+ x) x1) (<= x2 x) (<= (1+ y) y1) (<= y2 y)))))))))))
 
 (defun records-check-line-bounds (line thickness cap)
   (records-check-bounds
@@ -183,8 +176,7 @@ slightly beyond the outline of the curve.")
     ((ellipse (gen-canvas-ellipse)) (filled (gen-boolean)))
     (:suite :mcclim.properties.records :cost :heavy)
   (records-check-bounds
-   `(:draw-ellipse ,ellipse ,filled (:rgb 0 0 0) (:line-style 1 :butt :miter nil))
-   :tolerance *records-curve-tolerance*))
+   `(:draw-ellipse ,ellipse ,filled (:rgb 0 0 0) (:line-style 1 :butt :miter nil))))
 
 (defproperty records.transformed-arc-stays-in-bounds
     ((ellipse (gen-canvas-ellipse)) (filled (gen-boolean))
@@ -193,8 +185,7 @@ slightly beyond the outline of the curve.")
   (records-check-bounds
    `(:draw-ellipse ,ellipse ,filled (:rgb 0 0 0) (:line-style 1 :butt :miter nil))
    :transformation (make-scaling-transformation* sx sy (/ +canvas-size+ 2)
-                                                 (/ +canvas-size+ 2))
-   :tolerance *records-curve-tolerance*))
+                                                 (/ +canvas-size+ 2))))
 
 (defproperty records.line-stays-in-bounds
     ((line (gen-line :coordinate #'gen-canvas-coordinate)) (thickness (gen-integer-in 1 6))
@@ -233,8 +224,7 @@ slightly beyond the outline of the curve.")
             (draw-ellipse* stream cx cy (1+ (abs rx)) 0 0 (1+ (abs ry))
                            :start-angle (/ (abs start) 12)
                            :end-angle (/ (+ (abs start) 1 (abs extent)) 12)
-                           :filled nil :line-style line-style)))))
-     :tolerance (if (eq shape :arc) *records-curve-tolerance* 0))))
+                           :filled nil :line-style line-style))))))))
 
 (defproperty records.clipped-output-keeps-bounds
     ((shape (tuple :rect (gen-integer-in -96 96) (gen-integer-in -96 96)
