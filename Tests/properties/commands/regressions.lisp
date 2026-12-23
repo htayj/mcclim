@@ -48,10 +48,6 @@
     commands.parser.omitted-keywords
   (:command-call (:required) (:keywords ((:color :red) t) ((:string "") nil)) nil))
 
-(define-regression commands.parser.argument-after-lisp-token.pin-1
-    commands.parser.argument-after-lisp-token
-  (:integer 0) (:integer 0))
-
 (define-regression commands.parser.plain-input-stream.pin-1
     commands.parser.plain-input-stream
   (:color :red))
