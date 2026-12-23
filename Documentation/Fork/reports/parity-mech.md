@@ -136,7 +136,7 @@ All builds went through `agent-job --memory-max 4G`, one at a time.
   franz {'conforms': 1234, 'class-structure': 2, 'operator-kind': 28, 'extended': 51, 'lambda-list': 40, 'keywords-unnamed': 20, 'missing-symbol': 9, 'exported-elsewhere': 10, 'exported-undefined': 40, 'missing-option': 47, 'unexported': 7, 'not-in-published-text': 24}
   ```
 
-- SHA-256 of both runs: `ledger.json` `1a6bc7d3924d...`, `summary.md`
+- SHA-256 of both runs: `ledger.json` `a5e20ae631ac...`, `summary.md`
   `ae8514fa6983...`.
 - `Tools/parity/selftest.py ~/projects/lisp-machine/evidence/clim/clim2`:
   `Ran 16 tests`, `OK`. It covers the argument-list
@@ -149,6 +149,10 @@ All builds went through `agent-job --memory-max 4G`, one at a time.
 - Instances made and forms called in the image confirmed the dropped and rejected
   initargs, `no-applicable-method` for `gadget-label-align-x` and
   `pointer-boundary-event-kind`, and the `accept-values-command-button` error.
+
+The ledger records the git hashes of `mcclim.asd` and the source directories, so a
+later change to any of them changes its `source` section even if no status moves.
+Rerun `Tools/parity/run` after such a merge.
 
 ## Not run
 
