@@ -174,8 +174,7 @@
 (defproperty layout.allocate.fixed-content
     ((kind (gen-member :hbox :vbox :hrack :vrack)) (size (gen-natural))
      (leaf (gen-layout-leaf)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a pane in (number pane) gets its own minimum or maximum instead")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (let ((size (1+ size)))
     (layout-with-pane (pane `(,kind 0 :left :top (:fixed ,size ,leaf)))
       (holds (equal (list (list 0 size)) (layout-major-spans pane))))))

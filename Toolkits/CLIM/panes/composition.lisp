@@ -420,7 +420,8 @@ application since the last such change that a map or unmap event confirmed."))
      (xrack   hrack        vrack)
      (xically horizontally vertically)
      (major-spacing x-spacing y-spacing)
-     (minor-spacing x-spacing y-spacing)  )
+     (minor-spacing x-spacing y-spacing)
+     (major-align align-x align-y))
 
   (defgeneric xically-content-sr** (pane client))
 
@@ -597,11 +598,15 @@ application since the last such change that a map or unmap event confirmed."))
             for major in majors
             for minor in minors
             do (when-let ((pane (box-client-pane child)))
-                 (layout-child pane align-x align-y
-                               ((lambda (major minor) height width) x 0)
-                               ((lambda (major minor) width height) x 0)
-                               ((lambda (major minor) height width) width real-width)
-                               ((lambda (major minor) height width) real-height height))
+                 (let ((align-x align-x)
+                       (align-y align-y))
+                   (when (box-client-fixed-size child)
+                     (setf major-align :expand))
+                   (layout-child pane align-x align-y
+                                 ((lambda (major minor) height width) x 0)
+                                 ((lambda (major minor) width height) x 0)
+                                 ((lambda (major minor) height width) width real-width)
+                                 ((lambda (major minor) height width) real-height height)))
                  (incf x spacing))
                (incf x major))))
 
