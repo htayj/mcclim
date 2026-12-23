@@ -20,6 +20,7 @@ Create `Tests/gui/replays/CASE/` with these files:
 | `app.lisp`   | yes      | Loaded in the application process. Defines and runs the frame |
 | `input.lisp` | yes      | Loaded in the driver process. Defines `exercise`              |
 | `systems`    | no       | ASDF systems to load first, one per line. Default: `mcclim`   |
+| `runs`       | no       | Argument sets for `scripts/gui-replay-all`, one per line      |
 
 `app.lisp` must run the frame in the main thread and return when the frame
 exits; SBCL then exits 0. An unhandled condition makes it exit 1. Log with
@@ -32,6 +33,17 @@ Signal an error, for example with `assert`, to fail the replay.
 
 `smoke/` is a complete small example. The application sees no window manager,
 no user configuration and no Quicklisp. The screen is 1280x900x24.
+
+## Running every case
+
+    nix develop -c scripts/gui-replay-all
+
+This runs each case in `Tests/gui/replays/`, prints the exit status of each
+run and exits 1 if any is nonzero. A case with a `runs` file is run once for
+each nonblank line, with the words of that line as arguments. Words are split
+at whitespace; quoting is not supported. Other cases are run once without
+arguments. `--output DIR` writes each run to `DIR/CASE-N`, and
+`--timeout SECONDS` applies to each run.
 
 ## Driver functions
 

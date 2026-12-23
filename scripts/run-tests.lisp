@@ -41,7 +41,8 @@
 
 (let ((start (get-internal-real-time)))
   (handler-bind ((warning #'record-warning))
-    (asdf:load-system "mcclim/test"))
+    (asdf:load-system "mcclim/test")
+    (asdf:load-system "silex/tests"))
   (assert-loaded-from-checkout)
   (format t "~&Build: ~,1F s~%" (seconds-since start)))
 
@@ -50,7 +51,8 @@
   (format stream "~{~A~%~}" *warnings*))
 
 (let* ((start (get-internal-real-time))
-       (passed (uiop:symbol-call "CLIM-TESTS" "RUN-TESTS")))
+       (silex-passed (uiop:symbol-call "SILEX/TESTS" "RUN-TESTS"))
+       (passed (and (uiop:symbol-call "CLIM-TESTS" "RUN-TESTS") silex-passed)))
   (format t "~&Tests: ~,1F s~%Peak memory of the SBCL process: ~A~%"
           (seconds-since start) (peak-memory))
   (finish-output)
