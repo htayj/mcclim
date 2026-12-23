@@ -44,6 +44,11 @@
    (end-angle
     :initarg :end-angle
     :reader ellipse-end-angle)
+   ;; The conjugate diameters above are rounded axes. These are the radii given
+   ;; to the constructor; exact membership needs them.
+   (radii
+    :initarg :radii
+    :reader ellipse-given-radii)
    ;; Redundant user-friendly representation.
    (theta
     :initarg :theta
@@ -86,6 +91,7 @@
         +nowhere+
         (make-instance class
          :center-point (make-point cx cy)
+         :radii (list rdx1 rdy1 rdx2 rdy2)
          :conjugate-diameter-1 (make-point cdx1 cdy1)
          :conjugate-diameter-2 (make-point cdx2 cdy2)
          :start-angle start :end-angle end
@@ -164,21 +170,16 @@
       (position-contains-p (polar->screen region)))))
 
 (defmethod region-contains-position-p ((region ellipse) x y)
-  (flet ((position-contains-p (polar->screen)
-           (multiple-value-bind (polar-x polar-y)
-               (untransform-position polar->screen x y)
-             ;; FIXME we don't need to factor the additonal epsilon
-             ;; but rotated elliptoids are naively rendered in clx.
-             (multiple-value-bind (polar-dx polar-dy)
-                 (untransform-distance polar->screen 1 1)
-               (coordinate<= (+ (square polar-x) (square polar-y))
-                             (+ 1 (square polar-dx) (square polar-dy)))))))
-    (if-let ((alpha (ellipse-start-angle region)))
-      (and (multiple-value-bind (cx cy) (ellipse-center-point* region)
-             (arc-contains-point-p alpha (ellipse-end-angle region)
-                                   (- x cx) (- y cy)))
-           (position-contains-p (polar->screen region)))
-      (position-contains-p (polar->screen region)))))
+  (multiple-value-bind (cx cy) (ellipse-center-point* region)
+    (let ((dx (- x cx))
+          (dy (- y cy))
+          (alpha (ellipse-start-angle region)))
+      (destructuring-bind (rdx1 rdy1 rdx2 rdy2) (ellipse-given-radii region)
+        (and (coordinate<= (+ (square (- (* dx rdy2) (* dy rdx2)))
+                              (square (- (* dy rdx1) (* dx rdy1))))
+                           (square (- (* rdx1 rdy2) (* rdx2 rdy1))))
+             (or (null alpha)
+                 (arc-contains-point-p alpha (ellipse-end-angle region) dx dy)))))))
 
 (defmethod bounding-rectangle* ((region ellipse))
   (multiple-value-call #'ellipse-bounding-rectangle*
@@ -198,8 +199,8 @@
 
 (defmethod transform-region (tr (region elliptical-thing))
   (multiple-value-bind (cx cy) (ellipse-center-point* region)
-    (multiple-value-bind (rdx1 rdy1 rdx2 rdy2)
-        (ellipse-radii region)
+    (destructuring-bind (rdx1 rdy1 rdx2 rdy2)
+        (ellipse-given-radii region)
       (multiple-value-bind (cx cy rdx1 rdy1 rdx2 rdy2 eta1 eta2)
           (transform-ellipse tr cx cy rdx1 rdy1 rdx2 rdy2
                              (ellipse-start-angle region)

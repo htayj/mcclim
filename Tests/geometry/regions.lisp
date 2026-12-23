@@ -340,9 +340,7 @@
       ;; trivial cases which may be judged based on distance from the center
       (rcpt xc yc             all-el)
       (rcpt (+ xc 100) yc     all-el)
-      ;; FIXME this test may fail because we add an additional epsilon
-      ;; for sake of CLX rendering of rotated ellipses. -- jd 2019-11-19
-      (fails (rcpn (+ xc 1) (- yc 50) all-el))
+      (rcpn (+ xc 1) (- yc 50) all-el)
       (rcpn (+ xc 3) (- yc 50) all-el)
       ;; less trivial cases (we accept only 1st quadrent in el1-el4)
       ;; point between 4th and 1st quadrent (on the start-angle)

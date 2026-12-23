@@ -166,8 +166,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.membership.ellipse-is-exact
     ((ellipse (gen-ellipse)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "an ellipse contains positions up to one unit outside it")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-lattice ellipse (realize ellipse) :pads '()))
 
 (defproperty geometry.membership.transformed-ellipse
