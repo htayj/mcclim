@@ -313,45 +313,38 @@
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
+        with killed = '()
         repeat numeric-argument
-        do (loop for item = (smooth-erase-item cursor)
-                 when item
-                   collect item into result
+        until (cluffer:beginning-of-buffer-p cursor)
+        do (loop do (push (smooth-erase-item cursor) killed)
                  until (or (cluffer:beginning-of-line-p cursor)
                            (cluffer:beginning-of-buffer-p cursor)
                            (not (characterp (cluffer:item-before-cursor cursor)))
-                           (eql (cluffer:item-before-cursor cursor) #\space))
-                 finally (edward-kill-object sheet
-                                             (make-vector (nreverse result))
-                                             :front))))
+                           (eql (cluffer:item-before-cursor cursor) #\space)))
+        finally (edward-kill-object sheet (make-vector killed) :front)))
 
 (defmethod ie-delete-word
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
+        with killed = '()
         repeat numeric-argument
-        do (loop for item = (smooth-delete-item cursor)
-                 when item
-                   collect item into result
+        until (cluffer:end-of-buffer-p cursor)
+        do (loop do (push (smooth-delete-item cursor) killed)
                  until (or (cluffer:end-of-line-p cursor)
                            (cluffer:end-of-buffer-p cursor)
                            (not (characterp (cluffer:item-after-cursor cursor)))
-                           (eql (cluffer:item-after-cursor cursor) #\space))
-                 finally (edward-kill-object sheet
-                                             (make-vector result)
-                                             :back))))
+                           (eql (cluffer:item-after-cursor cursor) #\space)))
+        finally (edward-kill-object sheet (make-vector (nreverse killed)) :back)))
 
 (defmethod ie-kill-line
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
-  (declare (ignore event))
+  (declare (ignore event numeric-argument))
   (handler-bind ((cluffer:end-of-buffer
                    (lambda (condition)
                      (declare (ignore condition))
                      (return-from ie-kill-line))))
-    (let ((cursor (edit-cursor sheet)))
-      (loop repeat numeric-argument do
-        (let ((line (smooth-kill-line cursor)))
-          (edward-kill-object sheet line :back))))))
+    (edward-kill-object sheet (smooth-kill-line (edit-cursor sheet)) :back)))
 
 (defmethod ie-kill-slide
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
@@ -446,16 +439,17 @@
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
   (let ((cursor (edit-cursor sheet)))
-    (when (cluffer:beginning-of-buffer-p cursor)
+    (when (or (cluffer:beginning-of-buffer-p cursor)
+              (and (cluffer:end-of-buffer-p cursor)
+                   (= (cursor-linear-position cursor) 1)))
+      (beep sheet)
       (return-from ie-transpose-objects))
-    (when (cluffer:end-of-line-p cursor)
-      (smooth-backward-item cursor))
-    (let ((elt (if (cluffer:beginning-of-line-p cursor)
-                   #\newline
-                   (cluffer:item-before-cursor cursor))))
-      (smooth-erase-item cursor)
-      (smooth-forward-item cursor)
-      (smooth-insert-item cursor elt))))
+    (unless (cluffer:end-of-buffer-p cursor)
+      (smooth-forward-item cursor))
+    (let* ((next (smooth-erase-item cursor))
+           (previous (smooth-erase-item cursor)))
+      (smooth-insert-item cursor next)
+      (smooth-insert-item cursor previous))))
 
 #+ (or)                                 ; requires more work
 (defmethod ie-transpose-words

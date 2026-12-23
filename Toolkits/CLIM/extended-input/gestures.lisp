@@ -311,7 +311,11 @@
      (event-modifier-state event)
      physical-gestures))
   (:method ((event pointer-button-event) physical-gestures)
-    (event-data-matches-gesture-p (event-type event)
+    ;; Clicks and holds have no gesture type of their own.
+    (event-data-matches-gesture-p (let ((type (event-type event)))
+                                    (if (typep type 'pointer-button-gesture-type)
+                                        type
+                                        :pointer-button))
                                   (pointer-event-button event)
                                   (event-modifier-state event)
                                   physical-gestures))
@@ -354,7 +358,8 @@
              (destructuring-bind (type device-name mods) physical
                (if (eql type :indirect)
                    (some #'match-1 (find-gesture device-name))
-                   (eql modifier-state mods)))))
+                   (or (eql mods t)
+                       (eql modifier-state mods))))))
     (some #'match-1 (find-gesture gesture-name))))
 
 ;;; Wrapper around event-matches-gesture-name-p to match against characters and
