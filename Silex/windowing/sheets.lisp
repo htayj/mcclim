@@ -95,7 +95,12 @@
   (dolist (child (reverse (sheet-children sheet)))
     (%graft-sheet-tree port child)))
 
+(defun %invalidate-cached-geometry (sheet)
+  (invalidate-cached-transformations sheet)
+  (invalidate-cached-regions sheet))
+
 (defmethod sheet-adopt-child :after ((sheet basic-sheet) (child sheet))
+  (%invalidate-cached-geometry child)
   (note-sheet-adopted child)
   (when (sheet-grafted-p sheet)
     (%graft-sheet-tree (port sheet) child)
@@ -111,6 +116,7 @@
 (defmethod sheet-disown-child :after
     ((sheet basic-sheet) (child sheet) &key (errorp t))
   (declare (ignore errorp))
+  (%invalidate-cached-geometry child)
   (note-sheet-disowned child)
   (when (sheet-grafted-p sheet)
     (map-over-sheets (curry #'note-sheet-degrafted-internal (port sheet)) child)

@@ -261,8 +261,7 @@ one on top."
 
 (defproperty sheets.geometry.reparented-native-position
     ((from (gen-sheets-even -10 10)) (to (gen-sheets-even -10 10)) (between (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "adopting a sheet keeps the native transformation of its last parent")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let* ((top (sheets-node-in world t :top :region (list 0 0 200 200)))
            (first (sheets-node-in world top :multi :dx from))

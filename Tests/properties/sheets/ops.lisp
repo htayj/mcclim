@@ -102,15 +102,6 @@ there are none. Return true if it returned."
      (:single (when (sheets-node-children parent)
                 '(climi::sheet-supports-only-one-child))))))
 
-(defun sheets-refresh-geometry (node)
-  "Do what a layout does after it adopts a sheet.
-SHEETS.GEOMETRY.REPARENTED-NATIVE-POSITION tests what happens without this."
-  (climi::invalidate-cached-transformations (sheets-node-sheet node))
-  (climi::invalidate-cached-regions (sheets-node-sheet node))
-  (dolist (node (sheets-subtree node))
-    (when (sheets-mirrored-p node)
-      (climi::update-mirror-geometry (sheets-node-sheet node)))))
-
 (defun sheets-adopt (world parent child)
   "Unmirrored children of a graft are left out, since no port supports them."
   (declare (ignore world))
@@ -119,9 +110,7 @@ SHEETS.GEOMETRY.REPARENTED-NATIVE-POSITION tests what happens without this."
                           (lambda ()
                             (sheet-adopt-child (sheets-node-sheet parent)
                                                (sheets-node-sheet child))))
-      (sheets-model-adopt parent child)
-      (when (sheets-live-p child)
-        (sheets-refresh-geometry child)))))
+      (sheets-model-adopt parent child))))
 
 (defmethod sheets-perform ((kind (eql :make)) world &rest arguments)
   "The first sheet of a world is a top-level sheet."
