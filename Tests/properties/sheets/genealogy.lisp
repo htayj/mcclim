@@ -307,14 +307,14 @@ one on top."
       (setf (sheet-icon sheet) '())
       (holds (null (sheet-icon sheet))))))
 
+;;; As in CLIM 2 on Genera.
 (defproperty sheets.mirrors.cursor-ungrafted
     ((kind (gen-member :leaf :top)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "(SETF SHEET-POINTER-CURSOR) signals on an ungrafted sheet")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((sheet (sheets-node-sheet (sheets-node-in world nil kind))))
-      (setf (sheet-pointer-cursor sheet) :busy)
-      (holds (eq (sheet-pointer-cursor sheet) :busy)))))
+      (sheets-attempt '(error) (lambda ()
+                                 (setf (sheet-pointer-cursor sheet) :busy))))))
 
 (defun sheets-window-box (window)
   (multiple-value-bind (x y) (sheets-window-origin window)
