@@ -67,8 +67,8 @@
 
 (define-planted-defect formatting.item-list-slices-too-long
     (:suite :mcclim.properties.formatting :function climi::adjust-item-list-1)
-  (lambda (record elements size row-wise)
-    (call-original record (and elements (1+ elements)) size row-wise)))
+  (lambda (record cells columns rows)
+    (call-original record cells (1+ columns) rows)))
 
 (define-planted-defect formatting.border-padding-dropped
     (:suite :mcclim.properties.formatting
