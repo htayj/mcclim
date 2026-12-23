@@ -1,0 +1,5 @@
+exit: 0
+log: Fig stopped
+run: every DIFF is 0 pixels except "drawn vs undo-button-exposed" (43920)
+run: every BYTES line says identical
+exit without the fix: 125, 42500 stale pixels after undo-button, redo-button, undo-menu, redo-menu and undo-clear
