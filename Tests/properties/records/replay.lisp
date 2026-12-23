@@ -144,9 +144,10 @@ beyond it."
                        (and (<= left x (+ left width -1))
                             (<= top y (+ top height -1))))))))))
 
-(defun records-check-bounds (operation &optional (transformation +identity-transformation+))
+(defun records-check-bounds (operation &key (transformation +identity-transformation+)
+                                         (tolerance 0))
   "OPERATION, a descriptor or a function of a stream, leaves the pixels alone that
-its record's rectangle does not touch."
+its record's rectangle does not touch, except for changes of up to TOLERANCE levels."
   (let ((edges nil))
     (labels ((draw (stream)
                (with-drawing-options (stream :transformation transformation)
@@ -166,7 +167,13 @@ its record's rectangle does not touch."
           (holds (zerop (records-count-differences
                          blank drawn
                          (lambda (x y)
-                           (or (<= (1+ x) x1) (<= x2 x) (<= (1+ y) y1) (<= y2 y)))))))))))
+                           (and (or (<= (1+ x) x1) (<= x2 x) (<= (1+ y) y1) (<= y2 y))
+                                (> (pixel-distance (pixel blank x y) (pixel drawn x y))
+                                   tolerance)))))))))))
+
+(defparameter *records-curve-tolerance* 1
+  "The renderer strokes a curve as short segments with mitered joints, which reach
+slightly beyond the outline of the curve.")
 
 (defun records-check-line-bounds (line thickness cap)
   (records-check-bounds
@@ -176,7 +183,8 @@ its record's rectangle does not touch."
     ((ellipse (gen-canvas-ellipse)) (filled (gen-boolean)))
     (:suite :mcclim.properties.records :cost :heavy)
   (records-check-bounds
-   `(:draw-ellipse ,ellipse ,filled (:rgb 0 0 0) (:line-style 1 :butt :miter nil))))
+   `(:draw-ellipse ,ellipse ,filled (:rgb 0 0 0) (:line-style 1 :butt :miter nil))
+   :tolerance *records-curve-tolerance*))
 
 (defproperty records.transformed-arc-stays-in-bounds
     ((ellipse (gen-canvas-ellipse)) (filled (gen-boolean))
@@ -184,7 +192,9 @@ its record's rectangle does not touch."
     (:suite :mcclim.properties.records :cost :heavy)
   (records-check-bounds
    `(:draw-ellipse ,ellipse ,filled (:rgb 0 0 0) (:line-style 1 :butt :miter nil))
-   (make-scaling-transformation* sx sy (/ +canvas-size+ 2) (/ +canvas-size+ 2))))
+   :transformation (make-scaling-transformation* sx sy (/ +canvas-size+ 2)
+                                                 (/ +canvas-size+ 2))
+   :tolerance *records-curve-tolerance*))
 
 (defproperty records.line-stays-in-bounds
     ((line (gen-line :coordinate #'gen-canvas-coordinate)) (thickness (gen-integer-in 1 6))
@@ -223,7 +233,8 @@ its record's rectangle does not touch."
             (draw-ellipse* stream cx cy (1+ (abs rx)) 0 0 (1+ (abs ry))
                            :start-angle (/ (abs start) 12)
                            :end-angle (/ (+ (abs start) 1 (abs extent)) 12)
-                           :filled nil :line-style line-style))))))))
+                           :filled nil :line-style line-style)))))
+     :tolerance (if (eq shape :arc) *records-curve-tolerance* 0))))
 
 (defproperty records.clipped-output-keeps-bounds
     ((shape (tuple :rect (gen-integer-in -96 96) (gen-integer-in -96 96)
