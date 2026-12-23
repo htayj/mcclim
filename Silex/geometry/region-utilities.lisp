@@ -635,7 +635,9 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
                (setf pts (rest pts)))))
          pts)
       (destructuring-bind (p1 p2 &rest tail) points
-        (if (exclude-point-p p1 p2 (or (first tail) p0))
+        (if (cond (tail   (exclude-point-p p1 p2 (first tail)))
+                  (closed (exclude-point-p p1 p2 p0))
+                  (t      (region-equal p1 p2)))
             (setf pn p1
                   (cdr points) tail)
             (setf pn p2
@@ -987,14 +989,32 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
                                 (+ cx rdx1) (+ cy rdy1)
                                 (+ cx rdx2) (+ cy rdy2)))
 
+(defun ellipse-angles (ellipse)
+  (if-let ((start (ellipse-start-angle ellipse)))
+    (normalize-angle* start (ellipse-end-angle ellipse))
+    (values 0 (* 2 pi))))
+
+(defun ellipse-angles-equal (a b)
+  (every #'= (multiple-value-list (ellipse-angles a))
+         (multiple-value-list (ellipse-angles b))))
+
+(defun transform-ellipse-angles (tr eta1 eta2)
+  (multiple-value-bind (eta1 eta2) (normalize-angle* eta1 eta2)
+    (when (or (= eta1 eta2) (= (- eta2 eta1) (* 2 pi)))
+      (return-from transform-ellipse-angles (values eta1 eta2)))
+    ;; Ellipse angles grow toward negative y, TRANSFORM-ANGLE's toward positive.
+    (flet ((image (eta)
+             (- (transform-angle tr (- eta)))))
+      (let ((eta1 (image eta1))
+            (eta2 (image eta2)))
+        (if (reflection-transformation-p tr)
+            (normalize-angle* eta2 eta1)
+            (normalize-angle* eta1 eta2))))))
+
 (defun transform-ellipse (tr cx cy rdx1 rdy1 rdx2 rdy2 eta1 eta2)
   (when eta1
-    (setf eta1 (untransform-angle tr eta1))
-    (setf eta2 (untransform-angle tr eta2))
-    (when (reflection-transformation-p tr)
-      (rotatef eta1 eta2))
     (multiple-value-setq (eta1 eta2)
-      (normalize-angle* eta1 eta2)))
+      (transform-ellipse-angles tr eta1 eta2)))
   (multiple-value-bind (cx cy) (transform-position tr cx cy)
     (multiple-value-bind (rdx1 rdy1) (transform-distance tr rdx1 rdy1)
       (multiple-value-bind (rdx2 rdy2) (transform-distance tr rdx2 rdy2)
@@ -1038,14 +1058,18 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
           (multiple-value-bind (end-x end-y)
               (ellipse-point* (- start-angle) cx cy rdx1 rdy1 rdx2 rdy2)
             (coords end-x end-y))
-          (when (arc-contains-angle-p start-angle end-angle 0)
-            (coords (+ cx max-x) cy))
-          (when (arc-contains-angle-p start-angle end-angle (/ pi 2))
-            (coords cx (+ cy min-y)))
-          (when (arc-contains-angle-p start-angle end-angle pi)
-            (coords (+ cx min-x) cy))
-          (when (arc-contains-angle-p start-angle end-angle (* 3 (/ pi 2)))
-            (coords cx (+ cy max-y)))
+          ;; The extremes of a slanted ellipse are not on its axes: the one at
+          ;; MAX-X has y = SLANT / MAX-X and the one at MAX-Y has x = SLANT / MAX-Y.
+          (let ((slant (+ (* rdx1 rdy1) (* rdx2 rdy2))))
+            (flet ((extreme (dx dy)
+                     (when (arc-contains-point-p start-angle end-angle dx dy)
+                       (coords (+ cx dx) (+ cy dy)))))
+              (unless (zerop max-x)
+                (extreme max-x (/ slant max-x))
+                (extreme min-x (/ slant min-x)))
+              (unless (zerop max-y)
+                (extreme (/ slant max-y) max-y)
+                (extreme (/ slant min-y) min-y))))
           (loop for (x y) on (coords) by #'cddr
                 minimizing x into xmin
                 minimizing y into ymin
@@ -1065,32 +1089,6 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
              (x2 (sqrt (/ (- f) denom+)))
              (y2 (* slope+ x2)))
         (values x1 y1 x2 y2)))))
-
-;;; This is similar to the ellipse-implicit-equation but it doesn't assume that
-;;; the ellipse is positioned at the center.
-(defun ellipse-coefficients (ell)
-  ;; Returns the coefficients of the equation specifying the ellipse
-  ;; as in ax^2 + by^2 + cxy + dx + dy - f = 0
-  ;;
-  ;; Note 1:
-  ;;   The `f' here may seem to be superfluous, since you
-  ;;   could simply multiply the whole equation by 1/f. But this is
-  ;;   not the case, since `f' may as well be 0.
-  ;; Note 2:
-  ;;   In the literature you often find something like
-  ;;   (x^2)/a + (y^2)/b - 1 = 0 for an axis aligned ellipse, but
-  ;;   I rather choose to treat all coefficients as simple factors instead
-  ;;   of denominators.
-  (let ((tr (polar->screen ell)))
-    (multiple-value-bind (a b d e c f)
-        (get-transformation (invert-transformation tr))
-      (values
-       (+ (* a a) (* d d))              ; x**2
-       (+ (* b b) (* e e))              ; y**2
-       (+ (* 2 a b) (* 2 d e))          ; xy
-       (+ (* 2 a c) (* 2 d f))          ; x
-       (+ (* 2 b c) (* 2 e f))          ; y
-       (+ (* c c) (* f f) -1)))))
 
 (defun ellipse-simplified-representation (el)
   (multiple-value-bind (center-x center-y) (ellipse-center-point* el)
@@ -1197,202 +1195,206 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
            (y2 (+ (* m-slope x2) b-slope)))
       (values (+ cx x1) (+ cy y1) (+ cx x2) (+ cy y2)))))
 
-;;; Intersection of Ellipse vs. Ellipse
+;;; Intersection of Line vs. the sector between two angles
+
+(defun intersection-line/sector (line cx cy start-angle end-angle)
+  "Returns the parts of LINE seen from CX,CY between START-ANGLE and END-ANGLE."
+  (multiple-value-bind (x1 y1) (line-start-point* line)
+    (multiple-value-bind (x2 y2) (line-end-point* line)
+      (let* ((dx (- x2 x1))
+             (dy (- y2 y1))
+             (px (- cx x1))
+             (py (- cy y1))
+             ;; A line through the center changes sides there.
+             (cuts (list (/ (+ (* px dx) (* py dy))
+                            (+ (* dx dx) (* dy dy))))))
+        (loop for angle in (list start-angle end-angle)
+              for ray-dx = (cos angle)
+              for ray-dy = (- (sin angle))
+              for cross = (- (* dx ray-dy) (* dy ray-dx))
+              unless (zerop cross)
+                do (push (/ (- (* px ray-dy) (* py ray-dx)) cross) cuts))
+        (setf cuts (append '(0)
+                           (sort (remove-if-not (lambda (k) (< 0 k 1)) cuts) #'<)
+                           '(1)))
+        (flet ((visible-p (k)
+                 (arc-contains-point-p start-angle end-angle
+                                       (- (* k dx) px) (- (* k dy) py)))
+               (part (k1 k2)
+                 (if (and (= k1 0) (= k2 1))
+                     line
+                     (make-line* (+ x1 (* k1 dx)) (+ y1 (* k1 dy))
+                                 (+ x1 (* k2 dx)) (+ y1 (* k2 dy))))))
+          (collect (parts)
+            (loop with from = nil
+                  for (k1 k2) on cuts
+                  while k2
+                  do (if (visible-p (/ (+ k1 k2) 2))
+                         (unless from
+                           (setf from k1))
+                         (when from
+                           (parts (part from k1))
+                           (setf from nil)))
+                  finally (when from
+                            (parts (part from 1))))
+            (let ((parts (remove +nowhere+ (parts))))
+              (cond ((null parts) +nowhere+)
+                    ((null (rest parts)) (first parts))
+                    (t (make-instance 'standard-region-union :regions parts))))))))))
+
+;;; Position of an outline relative to an ellipse
 ;;;
-;;; This entire thing is so incomprehensible, that I have to look for
-;;; my notes, to present the derivation for the solution of the
-;;; conic section problem.
+;;; A linear map takes an ellipse with the center C to a circle around the
+;;; origin with the radius ELLIPSE-DETERMINANT; ELLIPSE-IMAGE applies it to
+;;; P-C. No division is involved, so rational coordinates stay exact, and
+;;; RATIONAL makes the comparison of floats exact too.
 
-(defun containment-ellipse/ellipse (e1 e2)
-  ;; We reduce one of the two ellipses to the unit circle.
-  (let* ((e1-tr (polar->screen e1))
-         (a (invert-transformation e1-tr)))
-    (containment-ellipse/unit-circle (transform-region a e2))))
+(defun ellipse-image (ellipse dx dy)
+  (destructuring-bind (rdx1 rdy1 rdx2 rdy2)
+      (mapcar #'rational (ellipse-given-radii ellipse))
+    (let ((dx (rational dx))
+          (dy (rational dy)))
+      (values (- (* dx rdy2) (* dy rdx2))
+              (- (* rdx1 dy) (* rdy1 dx))))))
 
-(defun containment-ellipse/unit-circle (ell)
-  (multiple-value-bind (a b c d e f) (ellipse-coefficients ell)
-    (flet ((ellipse-polynom ()
-             ;; It is rather funny that for two circles we always get a
-             ;; polynomial of degree two.
-             (canonize-polynom
-              (vector (+ (* (- b a) (- b a)) (* c c))
-                      (+ (* 2 b e) (* -2 a e) (* 2 c d))
-                      (+ (* e e) (* 2 (- b a) (+ a f)) (* -1 c c) (* d d))
-                      (+ (* 2 e a) (* 2 e f) (* -2 c d))
-                      (+ (* (+ a f) (+ a f)) (* -1 d d))))))
-      (let ((pn (ellipse-polynom)))
-        (when (= (length pn) 0)
-          (return-from containment-ellipse/unit-circle :coincident))
-        (dolist (y (newton-iteration pn 0d0) t)
-          (when (realp (sqrt (- 1 (* y y))))
-            ;; INV there are intersection points so ell is not a subset.
-            (return-from containment-ellipse/unit-circle nil)))))))
+(defun ellipse-determinant (ellipse)
+  (destructuring-bind (rdx1 rdy1 rdx2 rdy2)
+      (mapcar #'rational (ellipse-given-radii ellipse))
+    (- (* rdx1 rdy2) (* rdx2 rdy1))))
 
-(defun intersection-ellipse/ellipse (e1 e2)
-  ;; We reduce one of the two ellipses to the unit circle.
-  (let* ((e1-tr (polar->screen e1))
-         (a (invert-transformation e1-tr))
-         (r (intersection-ellipse/unit-circle (transform-region a e2))))
-    (if (atom r)
-        r
-        (mapcar (lambda (p)
-                  (multiple-value-bind (x y)
-                      (transform-position e1-tr (car p) (cdr p))
-                    (make-point x y)))
-                r))))
+;;; Polynomials are lists of rational coefficients, highest degree first,
+;;; without leading zeros.
 
-(defun intersection-ellipse/unit-circle (ell)
-  (multiple-value-bind (a b c d e f) (ellipse-coefficients ell)
-    (flet (#+ (or)
-           (ellipse-equation (x y)
-             (+ (* a x x) (* b y y) (* c x y) (* d x) (* e y) f))
-           (ellipse-polynom ()
-             ;; It is rather funny that for two circles we always get a
-             ;; polynomial of degree two.
-             (canonize-polynom
-              (vector (+ (* (- b a) (- b a)) (* c c))
-                      (+ (* 2 b e) (* -2 a e) (* 2 c d))
-                      (+ (* e e) (* 2 (- b a) (+ a f)) (* -1 c c) (* d d))
-                      (+ (* 2 e a) (* 2 e f) (* -2 c d))
-                      (+ (* (+ a f) (+ a f)) (* -1 d d))))))
-      (let ((pn (ellipse-polynom)))
-        (when (= (length pn) 0)
-          (return-from intersection-ellipse/unit-circle :coincident))
-        (let ((ys (newton-iteration pn 0d0))
-              (res nil))
-          (dolist (y ys)
-            (let ((x (sqrt (- 1 (* y y)))))
-              (when (realp x)
-                ;; Beware of the approximation errors. The newton iteration will
-                ;; return correct results (if any), but the equation:
-                ;;
-                ;;   (COORDINATE= 0 (ELLIPSE-EQUATION X Y))
-                ;;
-                ;; may not hold. That would be a problem if we had called this
-                ;; function to compute exact points, but the main client of this
-                ;; interface is REGION-CONTAINS-REGION-P. -- jd 2023-08-04
-                (pushnew (cons x y) res :test #'equal)
-                (pushnew (cons (- x) y) res :test #'equal))))
-          res)))))
+(defun canonize-polynomial (coefficients)
+  (member-if-not #'zerop coefficients))
 
-;;; We just build ourselves a simple newton iteration. Sometimes we fail
-;;; desperately at local minima. But apart from that convergence behaviour for
-;;; our problem is quite good. But we partly still obtain sizable errors by
-;;; dividing at the function roots; I'm trying to alleviate this by executing a
-;;; few newton steps (newton-ziel-gerade, meaning "newton home stretch") with
-;;; the original polynomial after finding a root.
+(defun polynomial-square (p)
+  (let ((result (make-list (1- (* 2 (length p))) :initial-element 0)))
+    (loop for a in p
+          for i from 0
+          do (loop for b in p
+                   for j from 0
+                   do (incf (nth (+ i j) result) (* a b))))
+    result))
 
-;;; I shouldn't be so lazy and consult the comprehensive literature; there must
-;;; be something better than newton iteration. I vaguely remember a numerics
-;;; lecture ...
+(defun polynomial-remainder (a b)
+  (loop while (>= (length a) (length b))
+        do (let ((quotient (/ (first a) (first b))))
+             (setf a (rest (loop for x in a
+                                 for i from 0
+                                 collect (- x (* quotient (or (nth i b) 0)))))))
+        finally (return (canonize-polynomial a))))
 
-(defun maybe-solve-polynom-trivially (pn)
-  (labels ((solve-p1 (b c)
-             (if (= b 0)
-                 nil
-                 (list (- (/ c b)))))
-           (solve-p2 (a b c)
-             (cond ((= a 0)
-                    (solve-p1 b c))
-                   (t
-                    (let* ((p (/ b a))
-                           (q (/ c a))
-                           (d (- (/ (* p p) 4) q)))
-                      (cond ((< d 0)
-                             nil)
-                            ((= d 0)
-                             (list (/ p 2)))
-                            (t
-                             (list (+ (/ p 2) (sqrt d))
-                                   (- (/ p 2) (sqrt d))))))))))
-   (case (length pn)
-     (0 (values nil t))
-     (1 (values nil t))
-     (2 (values (solve-p1 (aref pn 0) (aref pn 1)) t))
-     (3 (values (solve-p2 (aref pn 0) (aref pn 1) (aref pn 2)) t))
-     (t (values nil nil)))))
+(defun sturm-chain (polynomial)
+  "Returns the Sturm chain of POLYNOMIAL, last element first. That element is
+the greatest common divisor of POLYNOMIAL and its derivative."
+  (let ((derivative (loop for (coefficient . more) on polynomial
+                          for degree downfrom (1- (length polynomial))
+                          while more
+                          collect (* degree coefficient)))
+        (chain (list polynomial)))
+    (when derivative
+      (push derivative chain)
+      (loop for remainder = (polynomial-remainder (second chain) (first chain))
+            while remainder
+            do (push (mapcar #'- remainder) chain)))
+    chain))
 
-(defun canonize-polynom (pn)
-  (cond ((= (length pn) 0) pn)
-        ((coordinate= (aref pn 0) 0)
-         (canonize-polynom (subseq pn 1)))
-        (t pn)))
+(defun count-real-roots (chain)
+  "Counts the distinct real roots of the polynomial with the Sturm CHAIN."
+  (flet ((variations (signs)
+           (loop for (a b) on signs
+                 while b
+                 count (/= a b))))
+    (- (variations (loop for p in chain
+                         collect (* (signum (first p)) (if (oddp (length p)) 1 -1))))
+       (variations (loop for p in chain
+                         collect (signum (first p)))))))
 
-(defun newton-iteration (polynom x-start)
-  ;; ATTENTION: Adapted specifically to our problem, do not use this without
-  ;; reading!
-  (labels ((horner-schema (polynomial x)
-             ;; Evaluate POLYNOMIAL by means of horner's method at the
-             ;; place `x'; returns two values:
-             ;; - the value of the function
-             ;; - the last line of horner's method (result of division)
-             (let ((n (length polynomial)))
-               (cond ((= n 0) (values 0))
-                     ((= n 1) (values (aref polynomial 0) '#()))
-                     (t
-                      (let ((b (make-array (1- n))))
-                        (setf (aref b 0) (aref polynomial 0))
-                        (do ((i 1 (+ i 1)))
-                            ((= i (- n 1))
-                             (values
-                              (+ (* (aref b (- i 1)) x) (aref polynomial i))
-                              b))
-                          (setf (aref b i) (+ (* (aref b (- i 1)) x)
-                                              (aref polynomial i)))))))))
-           (newton-ziel-gerade (pn x &optional (n 4))
-             (cond ((= n 0) x)
-                   ((multiple-value-bind (f p2) (horner-schema pn x)
-                      (multiple-value-bind (f*) (horner-schema p2 x)
-                        (newton-ziel-gerade pn (- x (if (zerop f*) f* (/ f f*))) (- n 1))))))))
-    (multiple-value-bind (sol done?) (maybe-solve-polynom-trivially polynom)
-      (when done? (return-from newton-iteration sol))
-      (let ((x x-start)
-            x1
-            (n 0)
-            (pn polynom)
-            (eps-f 0d0)
-            (eps-f* 0d-16)
-            (eps-x 1d-20)
-            (m 100)               ; maximum number of steps
-            (res nil))
-        (loop
-          (when (> n m)
-            (return))
-          (multiple-value-bind (f p2) (horner-schema pn x)
-            (multiple-value-bind (f*) (horner-schema p2 x)
-              (cond ((<= (abs f*) eps-f*)
-                     ;; We are stuck at an extremum -- continue with random
-                     ;; starting value
-                     (setf x1 (+ 1d0 (random 2d0))))
-                    (t
-                     (setf x1 (- x (/ f f*)))
-                     (cond ((or (<= (abs f) eps-f)
-                                (<= (abs (- x1 x)) eps-x))
-                            ;; a few more steps of newton, to improve
-                            ;; the result
-                            (setf x1 (newton-ziel-gerade polynom x1))
-                            (push x1 res)
-                            ;; divide (roots)
-                            (multiple-value-bind (f p2) (horner-schema pn x1)
-                              f
-                              (setq pn (canonize-polynom p2))
-                              (multiple-value-bind (sol done?)
-                                  (maybe-solve-polynom-trivially pn)
-                                (when done?
-                                  ;; iterate more nonetheless here -- is
-                                  ;; this a good idea?
-                                  (setf sol
-                                        (mapcar (lambda (x)
-                                                  (newton-ziel-gerade
-                                                   polynom x))
-                                                sol))
-                                  (setf res (nconc sol res))
-                                  (return))))
-                            (setf x1 x-start)
-                            (setq n 0))))))
-            (setf x (min 1d0 (max -1d0 x1))) ; Is this allowed?
-            (incf n)))
-        res))))
+(defun polynomial-changes-sign-p (polynomial)
+  ;; The divisor at the end of a chain has every root with one multiplicity
+  ;; less, so the alternating sum counts the roots of odd multiplicity.
+  (loop with odd-roots = 0
+        for sign = 1 then (- sign)
+        while (rest polynomial)
+        do (let ((chain (sturm-chain polynomial)))
+             (incf odd-roots (* sign (count-real-roots chain)))
+             (setf polynomial (first chain)))
+        finally (return (plusp odd-roots))))
+
+(defun ellipse-outline-side (a b)
+  "Returns where the outline of the ellipse B, disregarding angles, lies relative
+to the ellipse A: :COINCIDENT, :INSIDE, :OUTSIDE or :CROSSING. An outline that
+only touches the other does not cross it."
+  (multiple-value-bind (acx acy) (ellipse-center-point* a)
+    (multiple-value-bind (bcx bcy) (ellipse-center-point* b)
+      (destructuring-bind (rdx1 rdy1 rdx2 rdy2) (ellipse-given-radii b)
+        (multiple-value-bind (u0 v0)
+            (ellipse-image a (- (rational bcx) (rational acx))
+                           (- (rational bcy) (rational acy)))
+          (multiple-value-bind (u1 v1) (ellipse-image a rdx1 rdy1)
+            (multiple-value-bind (u2 v2) (ellipse-image a rdx2 rdy2)
+              ;; The outline of B is C + R1 (1-t^2)/(1+t^2) + R2 2t/(1+t^2).
+              ;; Multiplying its image by 1+t^2 leaves polynomials in t.
+              (let ((excess (canonize-polynomial
+                             (mapcar (lambda (u v d) (- (+ u v) d))
+                                     (polynomial-square
+                                      (list (- u0 u1) (* 2 u2) (+ u0 u1)))
+                                     (polynomial-square
+                                      (list (- v0 v1) (* 2 v2) (+ v0 v1)))
+                                     (let ((d (square (ellipse-determinant a))))
+                                       (list d 0 (* 2 d) 0 d))))))
+                (cond ((null excess) :coincident)
+                      ((polynomial-changes-sign-p excess) :crossing)
+                      ((minusp (first excess)) :inside)
+                      (t :outside))))))))))
+
+(defun ellipse-outline-contains-position-p (ellipse x y)
+  "Like REGION-CONTAINS-POSITION-P for the full ellipse, disregarding angles."
+  (multiple-value-bind (cx cy) (ellipse-center-point* ellipse)
+    (multiple-value-bind (u v)
+        (ellipse-image ellipse
+                       (- (rational x) (rational cx))
+                       (- (rational y) (rational cy)))
+      (<= (+ (square u) (square v))
+          (square (ellipse-determinant ellipse))))))
+
+(defun ellipses-disjoint-p (a b)
+  "Returns true if the ellipses share at most points, disregarding angles."
+  (and (eq :outside (ellipse-outline-side a b))
+       (not (multiple-value-call #'ellipse-outline-contains-position-p b
+              (ellipse-center-point* a)))))
+
+(defun ellipse-meets-segment-p (ellipse x1 y1 x2 y2)
+  "Returns true if the segment enters the ellipse, disregarding angles."
+  (multiple-value-bind (cx cy) (ellipse-center-point* ellipse)
+    (multiple-value-bind (u v)
+        (ellipse-image ellipse
+                       (- (rational x1) (rational cx))
+                       (- (rational y1) (rational cy)))
+      (multiple-value-bind (du dv)
+          (ellipse-image ellipse
+                         (- (rational x2) (rational x1))
+                         (- (rational y2) (rational y1)))
+        (let ((nearest (clamp (/ (- (+ (* u du) (* v dv)))
+                                 (+ (square du) (square dv)))
+                              0 1)))
+          (< (+ (square (+ u (* nearest du)))
+                (square (+ v (* nearest dv))))
+             (square (ellipse-determinant ellipse))))))))
+
+(defun ellipse-polygon-side (ellipse polygon)
+  "Returns where ELLIPSE, disregarding its angles, lies relative to POLYGON:
+:INSIDE, :OUTSIDE or :CROSSING."
+  (map-over-polygon-segments
+   (lambda (x1 y1 x2 y2)
+     (when (ellipse-meets-segment-p ellipse x1 y1 x2 y2)
+       (return-from ellipse-polygon-side :crossing)))
+   polygon)
+  (if (multiple-value-call #'region-contains-position-p polygon
+        (ellipse-center-point* ellipse))
+      :inside
+      :outside))
 
 (defvar *polygonalize-precision* 10)
 
