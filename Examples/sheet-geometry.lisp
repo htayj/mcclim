@@ -338,8 +338,8 @@
 (defun make-wrapper (panes)
   (let ((bboard (make-pane 'my-bbrd
                            :contents panes
-                           :width 1280
-                           :height 300
+                           :width 1280 :min-width 0 :max-width +fill+
+                           :height 300 :min-height 0 :max-height +fill+
                            :name 'bboard)))
     (loop for pane in panes
           for x from 50 by 250

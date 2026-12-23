@@ -45,7 +45,7 @@
         (labelling (:label "Align Prompts")
           align-prompts-option)
         +fill+)
-      interactor))))
+      (+fill+ interactor)))))
 
 (defparameter *av-test-cases*
   '(com-accepting-interval com-accepting-square
@@ -378,7 +378,7 @@
           (formatting-cell (stream)
             (format stream "VICE PRESIDENT")))
         (formatting-row (stream)
-          (formatting-cell (stream)
+          (formatting-cell (stream :align-y :top)
             (setq abbrev (accept `((completion ,+states+ :value-key cadr)
                                    :name-key car)
                                  :view `(list-pane-view :visible-items 10)
@@ -390,7 +390,7 @@
                 (stream)
                 "cheer"
               (notify-user *application-frame* "Go USA!")))
-          (formatting-cell (stream)
+          (formatting-cell (stream :align-y :top)
             (setq prez (accept `((completion ,+presidential-candidates+
                                              :value-key cadr)
                                  :name-key car)
@@ -398,7 +398,7 @@
                                :stream stream
                                :prompt nil
                                :query-identifier 'prez)))
-          (formatting-cell (stream)
+          (formatting-cell (stream :align-y :top)
             (setq vp (accept `((completion ,+vp-candidates+ :value-key cadr)
                                :name-key car)
                              :view 'list-pane-view

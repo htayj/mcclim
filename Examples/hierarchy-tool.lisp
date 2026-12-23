@@ -335,9 +335,9 @@ new application."
           (interactor :interactor))
   (:layouts (default
                 (vertically ()
-                  (horizontally ()
-                    (200 buttons)
-                    app)
+                  (+fill+ (horizontally ()
+                            (200 buttons)
+                            (+fill+ app)))
                   (150 interactor))))
   (:menu-bar nil))
 

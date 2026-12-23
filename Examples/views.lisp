@@ -89,7 +89,7 @@
    (interactor :interactor :height 100 :width 500))
   (:layouts
    (default (vertically ()
-              main-pane
+              (+fill+ main-pane)
               interactor))))
 
 ;;; the trick here is to define a generic display function

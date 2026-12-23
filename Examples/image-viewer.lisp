@@ -37,7 +37,9 @@ value of the gadget is the image being displayed."))
     (let ((image-height (pattern-height (gadget-value pane)))
           (image-width (pattern-width (gadget-value pane))))
       ;; Try to ensure there is room for the new image.
-      (change-space-requirements pane :height image-height :width image-width)
+      (change-space-requirements pane
+                                 :height image-height :min-height 0 :max-height +fill+
+                                 :width image-width :min-width 0 :max-width +fill+)
       ;; Draw it in the center.
       (handler-case (draw-pattern*
                      pane (gadget-value pane)

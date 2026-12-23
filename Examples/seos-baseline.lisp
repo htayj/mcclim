@@ -7,7 +7,7 @@
   ()
   (:panes (app :application
                :width 400
-               :height 400
+               :height 400 :min-height 0 :max-height +fill+
                :display-function #'display
                :end-of-line-action :wrap*
                :end-of-page-action :allow

@@ -169,9 +169,10 @@
   (:layouts
    (defaults
     (vertically ()
-      (labelling (:label "Matching symbols")
-        (scrolling (:height 200)
-          result-list))
+      (+fill+
+       (labelling (:label "Matching symbols")
+         (scrolling (:height 200)
+           result-list)))
       (spacing (:thickness 4)
         substring)
       interactor))))

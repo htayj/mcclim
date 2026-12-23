@@ -58,7 +58,7 @@
          :display-function 'display-main
          :width 600)
    (interactor :interactor
-               :height 50))
+               :height 50 :max-height +fill+))
   (:layouts (default (vertically ()
                        (1/4 explanation)
                        main
