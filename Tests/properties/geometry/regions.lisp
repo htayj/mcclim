@@ -660,8 +660,7 @@ may bound no area, in which case the region need not hold it."
     ((a (gen-geometry-full-ellipse))
      (b (frequency (2 (gen-geometry-full-ellipse)) (1 (gen-geometry-near-rectangle))
                    (1 (gen-simple-polygon)))))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the intersection of disjoint ellipses is not +nowhere+")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-predicates a b))
 
 (defproperty geometry.predicates.ellipse-contains-ellipse

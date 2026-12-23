@@ -1349,6 +1349,53 @@ only touches the other does not cross it."
                       ((minusp (first excess)) :inside)
                       (t :outside))))))))))
 
+(defun ellipse-outline-contains-position-p (ellipse x y)
+  "Like REGION-CONTAINS-POSITION-P for the full ellipse, disregarding angles."
+  (multiple-value-bind (cx cy) (ellipse-center-point* ellipse)
+    (multiple-value-bind (u v)
+        (ellipse-image ellipse
+                       (- (rational x) (rational cx))
+                       (- (rational y) (rational cy)))
+      (<= (+ (square u) (square v))
+          (square (ellipse-determinant ellipse))))))
+
+(defun ellipses-disjoint-p (a b)
+  "Returns true if the ellipses share at most points, disregarding angles."
+  (and (eq :outside (ellipse-outline-side a b))
+       (not (multiple-value-call #'ellipse-outline-contains-position-p b
+              (ellipse-center-point* a)))))
+
+(defun ellipse-meets-segment-p (ellipse x1 y1 x2 y2)
+  "Returns true if the segment enters the ellipse, disregarding angles."
+  (multiple-value-bind (cx cy) (ellipse-center-point* ellipse)
+    (multiple-value-bind (u v)
+        (ellipse-image ellipse
+                       (- (rational x1) (rational cx))
+                       (- (rational y1) (rational cy)))
+      (multiple-value-bind (du dv)
+          (ellipse-image ellipse
+                         (- (rational x2) (rational x1))
+                         (- (rational y2) (rational y1)))
+        (let ((nearest (clamp (/ (- (+ (* u du) (* v dv)))
+                                 (+ (square du) (square dv)))
+                              0 1)))
+          (< (+ (square (+ u (* nearest du)))
+                (square (+ v (* nearest dv))))
+             (square (ellipse-determinant ellipse))))))))
+
+(defun ellipse-polygon-side (ellipse polygon)
+  "Returns where ELLIPSE, disregarding its angles, lies relative to POLYGON:
+:INSIDE, :OUTSIDE or :CROSSING."
+  (map-over-polygon-segments
+   (lambda (x1 y1 x2 y2)
+     (when (ellipse-meets-segment-p ellipse x1 y1 x2 y2)
+       (return-from ellipse-polygon-side :crossing)))
+   polygon)
+  (if (multiple-value-call #'region-contains-position-p polygon
+        (ellipse-center-point* ellipse))
+      :inside
+      :outside))
+
 (defvar *polygonalize-precision* 10)
 
 (defun polygonalize-ellipse (cx cy rdx1 rdy1 rdx2 rdy2

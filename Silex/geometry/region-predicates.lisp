@@ -158,6 +158,9 @@ is also between its sides. False may mean that this could not be decided."
        polygon))
   T)
 
+(defmethod region-contains-region-p ((a polygon) (b standard-ellipse))
+  (eq :inside (ellipse-polygon-side b a)))
+
 (defmethod region-contains-region-p ((a bounding-rectangle) (b point))
   (region-contains-position-p a (point-x b) (point-y b)))
 

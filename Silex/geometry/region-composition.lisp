@@ -212,6 +212,16 @@
     ((a standard-polygon) (b standard-rectangle))
   (polygon-op a b #'logand))
 
+(defmethod region-intersection ((a standard-ellipse) (b standard-ellipse))
+  (if (ellipses-disjoint-p a b)
+      +nowhere+
+      (call-next-method)))
+
+(define-commutative-method region-intersection ((a standard-ellipse) (b polygon))
+  (if (eq :outside (ellipse-polygon-side a b))
+      +nowhere+
+      (call-next-method)))
+
 (defmethod region-difference ((x bounding-rectangle) (y bounding-rectangle))
   (if (and (subtypep (type-of x) (type-of y))
            (region-equal x y))
@@ -314,3 +324,18 @@
 
 (defmethod region-difference ((a standard-rectangle) (b standard-polygon))
   (polygon-op a b #'logandc2))
+
+(defmethod region-difference ((x standard-ellipse) (y standard-ellipse))
+  (cond ((region-contains-region-p y x) +nowhere+)
+        ((ellipses-disjoint-p x y) x)
+        (t (call-next-method))))
+
+(defmethod region-difference ((x standard-ellipse) (y polygon))
+  (cond ((region-contains-region-p y x) +nowhere+)
+        ((eq :outside (ellipse-polygon-side x y)) x)
+        (t (call-next-method))))
+
+(defmethod region-difference ((x polygon) (y standard-ellipse))
+  (cond ((region-contains-region-p y x) +nowhere+)
+        ((eq :outside (ellipse-polygon-side y x)) x)
+        (t (call-next-method))))
