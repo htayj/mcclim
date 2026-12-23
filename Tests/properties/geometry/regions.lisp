@@ -125,8 +125,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.constructor.polygon-keeps-its-argument
     ((polygon (gen-polygon :coordinate #'gen-geometry-grid-coordinate)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "make-polygon removes points from the list it is given")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-argument-kept #'make-polygon (rest polygon)))
 
 (defproperty geometry.constructor.polyline-keeps-its-argument

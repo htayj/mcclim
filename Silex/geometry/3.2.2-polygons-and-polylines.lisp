@@ -54,7 +54,7 @@
 
 (defun make-polygon (point-seq)
   (assert (every #'pointp point-seq))
-  (setf point-seq (clean-up-polygon-points point-seq))
+  (setf point-seq (clean-up-polygon-points (coerce (copy-seq point-seq) 'list)))
   (if (< (length point-seq) 3)
       +nowhere+
       (make-instance 'standard-polygon :points point-seq)))
