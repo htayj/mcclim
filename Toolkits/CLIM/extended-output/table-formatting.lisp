@@ -149,9 +149,15 @@
 
 ;;; Tables and item lists have their upper left corner at the cursor.
 (defun format-insert-table (record stream move-cursor)
-  (stream-close-text-output-record stream)
-  (unless move-cursor
-    (setf (output-record-position record) (stream-cursor-position stream)))
+  (cond ((null move-cursor)
+         (stream-close-text-output-record stream)
+         (setf (output-record-position record) (stream-cursor-position stream)))
+        ((eq (stream-page-direction stream) :top-to-bottom)
+         (let ((ascent (text-style-ascent (medium-text-style stream) stream))
+               (baseline (output-record-offset-y record)))
+           (setf (output-record-position record)
+                 (values (bounding-rectangle-min-x record)
+                         (- baseline (max ascent baseline)))))))
   (format-insert-record record stream move-cursor))
 
 (defun format-insert-record (record stream move-cursor)

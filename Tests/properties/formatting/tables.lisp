@@ -410,8 +410,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 (defproperty formatting.table.graphics-start-at-the-cursor
     ((box (gen-formatting-box)) (lines (gen-integer-in 0 3))
      (indentation (gen-integer-in 0 50)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "a table that starts with graphics is placed below the cursor position")
+    (:suite :mcclim.properties.formatting)
   (formatting-check-placement
    (list :table '(:options 5 5 nil) (list :row (list :cell box :left :top)))
    lines indentation))
