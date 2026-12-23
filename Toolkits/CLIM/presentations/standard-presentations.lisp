@@ -620,17 +620,6 @@
   (funcall printer (choice-name object sequence test value-key name-key type)
            stream :acceptably acceptably))
 
-(defun quoted-name-follows-p (stream sequence name-key)
-  "Return true if text that is already in the input buffer of STREAM starts with a
-name quoted by WRITE-TOKEN. New input is left to COMPLETE-INPUT, which must see
-its first gesture to offer completion."
-  (and (or (not (input-editing-stream-p stream))
-           (stream-rescanning-p stream))
-       (eql #\" (read-gesture :stream stream :peek-p t :timeout 0))
-       (notany (lambda (element)
-                 (alexandria:starts-with #\" (funcall name-key element)))
-               sequence)))
-
 (define-presentation-method accept ((type completion)
                                     stream
                                     (view textual-view)
@@ -638,20 +627,12 @@ its first gesture to offer completion."
   (let ((type (apply #'make-presentation-type-specifier
                      `(completion ,@parameters)
                      options)))
-    (flet ((complete (input-string mode)
-             (complete-from-possibilities
-              input-string sequence partial-completers
-              :action mode :name-key name-key :value-key value-key)))
-      (if (quoted-name-follows-p stream sequence name-key)
-          (let ((name (read-token stream)))
-            (multiple-value-bind (completed success object) (complete name :complete)
-              (declare (ignore completed))
-              (if success
-                  (values object type)
-                  (simple-parse-error "Error parsing ~S for presentation type ~S"
-                                      name type))))
-          (accept-using-completion type stream #'complete
-                                   :partial-completers partial-completers)))))
+    (accept-using-completion
+     type stream (lambda (input-string mode)
+                   (complete-from-possibilities
+                    input-string sequence partial-completers
+                    :action mode :name-key name-key :value-key value-key))
+     :partial-completers partial-completers)))
 
 (define-presentation-type-abbreviation member (&rest elements)
   (make-presentation-type-specifier `(completion ,elements)
@@ -744,16 +725,15 @@ its first gesture to offer completion."
   (declare (ignore for-context-type))
   (let ((length (length object))
         (index  0))
-    (with-delimiter-gestures ((list separator))
-      (do-sequence (element object)
-        (let ((name (choice-name element sequence test value-key name-key type)))
-          (with-output-as-presentation
-              (stream element (presentation-type-of element) :view view)
-            (funcall printer name stream :acceptably acceptably)))
-        (when (< (incf index) length)
-          (if acceptably
-              (princ separator stream)
-              (terpri stream)))))))
+    (do-sequence (element object)
+      (let ((name (choice-name element sequence test value-key name-key type)))
+        (with-output-as-presentation
+            (stream element (presentation-type-of element) :view view)
+          (funcall printer name stream :acceptably acceptably)))
+      (when (< (incf index) length)
+        (if acceptably
+            (princ separator stream)
+            (terpri stream))))))
 
 (define-presentation-method accept ((type subset-completion) stream (view textual-view)
                                     &key default default-type)
@@ -851,12 +831,11 @@ its first gesture to offer completion."
   (declare (ignore for-context-type))
   (let ((length (length object))
         (index  0))
-    (with-delimiter-gestures ((list separator))
-      (do-sequence (element object)
-        (present element element-type :stream stream :view view
-                                      :acceptably acceptably)
-        (when (< (incf index) length)
-          (write-char separator stream))))))
+    (do-sequence (element object)
+      (present element element-type :stream stream :view view
+                                    :acceptably acceptably)
+      (when (< (incf index) length)
+        (write-char separator stream)))))
 
 (define-presentation-method accept ((type sequence) stream (view textual-view)
                                     &key &allow-other-keys)
@@ -922,15 +901,14 @@ its first gesture to offer completion."
   (let ((remaining-types types)
         (length          (length object))
         (index           0))
-    (with-delimiter-gestures ((list separator))
-      (do-sequence (element object)
-        (let ((type (pop remaining-types)))
-          (present element type :stream stream :view view
-                                :acceptably acceptably :sensitive nil))
-        (when (< (incf index) length)
-          (if acceptably
-              (princ separator stream)
-              (terpri stream)))))))
+    (do-sequence (element object)
+      (let ((type (pop remaining-types)))
+        (present element type :stream stream :view view
+                              :acceptably acceptably :sensitive nil))
+      (when (< (incf index) length)
+        (if acceptably
+            (princ separator stream)
+            (terpri stream))))))
 
 (define-presentation-method accept ((type sequence-enumerated)
                                     stream
