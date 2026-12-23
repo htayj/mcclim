@@ -105,3 +105,7 @@
 (define-regression formatting.line-breaks.always-ends.pin-3
   formatting.line-breaks.always-ends
   "aa" 1 -4 0 :words nil)
+
+(define-regression formatting.table.cells-default-to-the-top.pin-1
+    formatting.table.cells-default-to-the-top
+  ((:cell (:box 1 1) :default) (:cell (:box 1 2) :default)))

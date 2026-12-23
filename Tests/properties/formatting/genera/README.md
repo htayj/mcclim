@@ -5,7 +5,7 @@ The forms behind `Documentation/Fork/reports/fix-formatting.md`, and what CLIM
 
     cd Tools/genera-oracle
     ./oracle.sh up
-    for f in start text tables items graphs stop; do
+    for f in start text tables items graphs align-y stop; do
       ./oracle.sh eval ../../Tests/properties/formatting/genera/$f.lisp
     done
     ./oracle.sh down
