@@ -223,8 +223,7 @@ one on top."
 (defproperty sheets.geometry.delta-transformation
     ((outer (gen-invertible-transformation)) (inner (gen-invertible-transformation))
      (point (gen-point :coordinate #'gen-rational-coordinate)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "SHEET-DELTA-TRANSFORMATION composes in the wrong order")
+    (:suite :mcclim.properties.sheets)
   (let ((root (make-instance 'sheets-affine))
         (middle (make-instance 'sheets-affine :transformation (realize outer)))
         (leaf (make-instance 'sheets-affine :transformation (realize inner))))

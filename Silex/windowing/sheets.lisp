@@ -323,17 +323,17 @@
 
 (defmethod sheet-delta-transformation ((sheet basic-sheet) (ancestor (eql nil)))
   (cond ((sheet-parent sheet)
-         (compose-transformations (sheet-transformation sheet)
-                                  (sheet-delta-transformation
-                                   (sheet-parent sheet) ancestor)))
+         (compose-transformations (sheet-delta-transformation
+                                   (sheet-parent sheet) ancestor)
+                                  (sheet-transformation sheet)))
         (t +identity-transformation+)))
 
 (defmethod sheet-delta-transformation ((sheet basic-sheet) (ancestor sheet))
   (cond ((eq sheet ancestor) +identity-transformation+)
         ((sheet-parent sheet)
-         (compose-transformations (sheet-transformation sheet)
-                                  (sheet-delta-transformation
-                                   (sheet-parent sheet) ancestor)))
+         (compose-transformations (sheet-delta-transformation
+                                   (sheet-parent sheet) ancestor)
+                                  (sheet-transformation sheet)))
         (t (error 'sheet-is-not-ancestor))))
 
 (defmethod sheet-allocated-region ((sheet basic-sheet) (child sheet))
