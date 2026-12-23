@@ -80,6 +80,7 @@
 (defgeneric invoke-with-indenting-output
     (stream continuation &key indent move-cursor)
   (:method (stream continuation &key indent (move-cursor t))
+    (stream-close-text-output-record stream)
     (let ((left-margin (copy-list (getf (stream-text-margins stream) :left)))
           (line-beginning (stream-cursor-initial-position stream)))
       (setf (second left-margin)

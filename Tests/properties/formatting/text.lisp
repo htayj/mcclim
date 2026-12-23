@@ -415,8 +415,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.indenting.leaves-earlier-output-alone
     ((indentation (gen-integer-in 0 60)) (before (gen-formatting-word)))
-    (:suite :mcclim.properties.formatting :max-size 6
-     :known-failure "text written on the line before the form moves with it")
+    (:suite :mcclim.properties.formatting :max-size 6)
   (let ((lines (formatting-lines
                 (formatting-capture (stream)
                   (write-string before stream)
