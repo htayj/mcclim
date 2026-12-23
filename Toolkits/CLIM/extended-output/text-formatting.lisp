@@ -94,7 +94,8 @@
                  (when (= (stream-cursor-position stream) from-value)
                    (setf (slot-value (stream-text-cursor stream) 'x) to-value))))
           (fix-cursor-position line-beginning (second left-margin))
-          (unwind-protect (funcall continuation stream)
+          (unwind-protect (multiple-value-prog1 (funcall continuation stream)
+                            (stream-close-text-output-record stream))
             (fix-cursor-position (second left-margin) line-beginning)))))))
 
 (defmacro indenting-output ((stream indentation &rest args &key move-cursor) &body body)

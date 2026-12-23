@@ -401,8 +401,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.indenting.needs-no-final-newline
     ((indentation (gen-integer-in 0 60)) (words (gen-formatting-words)))
-    (:suite :mcclim.properties.formatting :max-size 6
-     :known-failure "a last line without a newline is not indented")
+    (:suite :mcclim.properties.formatting :max-size 6)
   (let ((lines (formatting-lines
                 (formatting-capture (stream)
                   (indenting-output (stream indentation)
