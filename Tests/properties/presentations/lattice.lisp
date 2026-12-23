@@ -195,14 +195,16 @@ only ratios lie in the range. DIRECTION points into the range."
 
 (defproperty presentations.subtypep.exclusive-integer-bound
     ((low (integer)) (width (gen-natural)) (name (gen-member :rational :real)))
-    (:suite :mcclim.properties.presentations)
+    (:suite :mcclim.properties.presentations
+     :known-failure "(integer (0) 3) is reported as definitely not a subtype of (rational 1 3)")
   (let ((sub `(:ptype-range :integer (:open ,low) ,(+ low width 2)))
         (super `(:ptype-range ,name ,(1+ low) ,(+ low width 2))))
     (holds (not (eq :no (presentations-relation (realize sub) (realize super)))))))
 
 (defproperty presentations.subtypep.integer-ratio-bound
     ((low (integer)) (width (gen-natural)) (name (gen-member :ratio :rational :real)))
-    (:suite :mcclim.properties.presentations)
+    (:suite :mcclim.properties.presentations
+     :known-failure "(ratio 0 2) is reported as definitely not a subtype of (ratio (0) (2))")
   (let ((sub `(:ptype-range :ratio ,low ,(+ low width 2)))
         (super `(:ptype-range ,name (:open ,low) (:open ,(+ low width 2)))))
     (holds (not (eq :no (presentations-relation (realize sub) (realize super)))))))

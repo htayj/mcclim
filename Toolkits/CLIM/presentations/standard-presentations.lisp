@@ -303,22 +303,6 @@
             (return-from number-subtypep nil)))))
   t)
 
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  (defun effective-bound (type bound direction)
-    "Return the tightest equivalent of BOUND, given that TYPE contains only integers
-or only ratios. DIRECTION is 1 for a lower and -1 for an upper bound."
-    (let ((number (alexandria:ensure-car bound)))
-      (cond ((not (realp number))
-             bound)
-            ((eq type 'integer)
-             (cond ((/= number (floor number))
-                    (if (plusp direction) (ceiling number) (floor number)))
-                   ((consp bound) (+ (floor number) direction))
-                   (t bound)))
-            ((and (eq type 'ratio) (= number (floor number)))
-             (list number))
-            (t bound)))))
-
 (macrolet
     ((define (type predicate supertype)
        `(progn
@@ -326,9 +310,7 @@ or only ratios. DIRECTION is 1 for a lower and -1 for an upper bound."
             :options ((base 10) radix)
             :inherit-from ,(if (eq supertype 'number)
                                `',supertype
-                               ``((,',supertype ,(effective-bound ',type low 1)
-                                                ,(effective-bound ',type high -1))
-                                  :base ,base :radix ,radix)))
+                               ``((,',supertype ,low ,high) :base ,base :radix ,radix)))
 
           (define-presentation-method presentation-typep (object (type ,type))
             (and ,(if (eq type 'ratio)
@@ -345,12 +327,10 @@ or only ratios. DIRECTION is 1 for a lower and -1 for an upper bound."
           (define-presentation-method presentation-subtypep
               ((type ,type) maybe-supertype)
             (with-presentation-type-parameters (,type maybe-supertype)
-              (let ((super-low (effective-bound ',type low 1))
-                    (super-high (effective-bound ',type high -1)))
+              (let ((super-low low)
+                    (super-high high))
                 (with-presentation-type-parameters (,type type)
-                  (values (number-subtypep (effective-bound ',type low 1)
-                                           (effective-bound ',type high -1)
-                                           super-low super-high
+                  (values (number-subtypep low high super-low super-high
                                            ,(eq type 'integer))
                           t))))))))
   (define real     realp     number)
