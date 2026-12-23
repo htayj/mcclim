@@ -310,7 +310,8 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
 (defmacro define-sheets-hygiene-property (name known-failure (port sheet) prepare kept)
   `(defproperty ,name
        ((depth (gen-integer-in 0 2)))
-       (:suite :mcclim.properties.sheets :known-failure ,known-failure)
+       (:suite :mcclim.properties.sheets
+        ,@(when known-failure `(:known-failure ,known-failure)))
      (sheets-call-with-degrafted
       (lambda (,port world)
         (declare (ignorable world))
@@ -327,7 +328,7 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
   (pointer-sheet (port-pointer port)))
 
 (define-sheets-hygiene-property sheets.hygiene.pressed-sheet
-    "the port keeps a degrafted pressed sheet"
+    nil
     (port sheet)
   (sheets-server-press port +pointer-left-button+)
   (climi::port-pressed-sheet port))

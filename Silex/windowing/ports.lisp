@@ -633,6 +633,10 @@
     (unless (eql old-cursor new-cursor)
       (set-sheet-pointer-cursor port msheet new-cursor))))
 
+(defmethod note-sheet-degrafted-internal :after ((port basic-port) (sheet basic-sheet))
+  (when (eq sheet (port-pressed-sheet port))
+    (setf (port-pressed-sheet port) nil)))
+
 (defmethod destroy-mirror :after ((port basic-port) sheet)
   (remhash sheet (port-cursors port)))
 
