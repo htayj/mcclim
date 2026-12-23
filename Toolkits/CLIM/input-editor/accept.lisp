@@ -195,6 +195,13 @@
           (values accepted-object accepted-type)))))
     (values accepted-object accepted-type)))
 
+;;; A stream without an input editor has no buffer to change or to activate.
+(defmethod presentation-replace-input ((stream t) object type view &key &allow-other-keys)
+  (declare (ignore object type view)))
+
+(defmethod (setf stream-activator) (gesture (stream t))
+  gesture)
+
 (defun accept-from-string (type string
                            &rest args
                            &key view

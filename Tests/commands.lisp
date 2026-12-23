@@ -564,6 +564,15 @@
             (accept-from-string '(command-name :command-table abbreviation-command-table)
                                 "set ")))))
 
+(test commands.accept-from-string.default
+  (is (equal '(com-string-two 1 2)
+             (accept-from-string '(command :command-table string-command-table) ""
+                                 :default '(com-string-two 1 2))))
+  (is (eq 'com-string-none
+          (accept-from-string '(command-name :command-table string-command-table) ""
+                              :default 'com-string-none)))
+  (signals parse-error (command-from-string "")))
+
 (test commands.present-command.delimiters
   (loop for (command text) in '(((com-string-none) "Do Nothing")
                                 ((com-string-two 1 2) "Do Two 1 2")

@@ -156,7 +156,9 @@ the end of the input. Return the same values as COMPLETE-INPUT."
               (complete-input stream #'completer
                               :partial-completers '(#\space))))
       (unless success
-        (simple-parse-error "No command named ~S" string))
+        (if (emptyp string)
+            (empty-input-for-type type)
+            (simple-parse-error "No command named ~S" string)))
       (when (input-editing-stream-p stream)
         (throw-object-ptype* object type))
       (values object type))))
@@ -191,6 +193,9 @@ the end of the input. Return the same values as COMPLETE-INPUT."
 (define-presentation-method accept
     ((type command) stream (view textual-view) &key default default-type)
   (declare (ignore default default-type))
+  (when (and (typep stream 'string-input-stream)
+             (command-input-finished-p stream))
+    (empty-input-for-type type))
   (let ((command-table (find-command-table command-table)))
     (if-let ((command (funcall *command-parser* command-table stream)))
       (values command type)
