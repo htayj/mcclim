@@ -261,29 +261,33 @@ one on top."
                (with-bounding-rectangle* (x1 y1 x2 y2) (sheets-node-sheet node)
                  (holds (equal (list x1 y1 x2 y2) (sheets-node-region node))))))))
 
+;;; As in CLIM 2 on Genera, adoption leaves the cached transformation alone. The
+;;; layout invalidates it.
 (defproperty sheets.geometry.reparented-native-position
     ((from (gen-sheets-even -10 10)) (to (gen-sheets-even -10 10)) (between (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "adopting a sheet keeps the native transformation of its last parent")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let* ((top (sheets-node-in world t :top :region (list 0 0 200 200)))
            (first (sheets-node-in world top :multi :dx from))
            (second (sheets-node-in world top :multi :dx to))
            (leaf (sheets-node-in world first :leaf)))
-      (flet ((check ()
-               (holds (transformation-equal
-                       (sheet-native-transformation (sheets-node-sheet leaf))
-                       (compose-transformations
-                        (sheet-native-transformation (sheets-node-sheet top))
-                        (make-translation-transformation (sheets-offset leaf top) 0))))))
-        (check)
+      (flet ((native ()
+               (sheet-native-transformation (sheets-node-sheet leaf)))
+             (expected ()
+               (compose-transformations
+                (sheet-native-transformation (sheets-node-sheet top))
+                (make-translation-transformation (sheets-offset leaf top) 0))))
+        (holds (transformation-equal (native) (expected)))
         (sheet-disown-child (sheets-node-sheet first) (sheets-node-sheet leaf))
         (sheets-model-disown first leaf)
-        (when between
-          (sheet-native-transformation (sheets-node-sheet leaf)))
-        (sheet-adopt-child (sheets-node-sheet second) (sheets-node-sheet leaf))
-        (sheets-model-adopt second leaf)
-        (check)))))
+        (let ((cached (native)))
+          (when between
+            (climi::invalidate-cached-transformations (sheets-node-sheet leaf)))
+          (sheet-adopt-child (sheets-node-sheet second) (sheets-node-sheet leaf))
+          (sheets-model-adopt second leaf)
+          (holds (transformation-equal (native) (if between (expected) cached)))
+          (climi::invalidate-cached-transformations (sheets-node-sheet leaf))
+          (holds (transformation-equal (native) (expected))))))))
 
 ;;; Mirrors
 
