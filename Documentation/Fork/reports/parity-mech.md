@@ -79,9 +79,15 @@ Two defects in this tool caused wrong or unstable output:
 The first determinism check missed both: it used one checkout and never let one
 checkout read another's fasls.
 
+Checked on two fresh clones of `58d23a72` in different directories, both with
+`MCCLIM_BUILD_DIR` set to one new cache: the first found it empty; the second had
+its files dated two days back, which with the old code reproduced the 1,255. Both
+wrote the committed ledger and summary byte for byte.
+
 `ledger.py` now stops with an error, before writing anything, if a public McCLIM
 package or `clim-internals` was not found in the checkout, or if under 80% of a
-public package's exports are defined. A correct image has at least 94% for each.
+public package's exports are defined. A correct image has at least 94% for each. Given the facts from the
+failing configuration it exits 1 and creates no output directory.
 
 `run` no longer prints `gap.py`'s own counts. They describe the planner's 1,496
 entry pass, are kept in `text_pass`, and are not the ledger's.
