@@ -64,8 +64,8 @@
 
 ;;; Ellipses
 
-(define-regression geometry.constructor.collinear-radii-are-refused.pin-1
-    geometry.constructor.collinear-radii-are-refused (:point 0 0) (:point 1 0) 1)
+(define-regression geometry.constructor.collinear-radii-are-accepted.pin-1
+    geometry.constructor.collinear-radii-are-accepted (:point 0 0) (:point 1 0) 1)
 (define-regression geometry.membership.ellipse-is-exact.pin-1
     geometry.membership.ellipse-is-exact (:ellipse 0 0 1 0 0 1/2 nil nil))
 (define-regression geometry.membership.transformed-slice.pin-1

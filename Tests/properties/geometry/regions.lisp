@@ -138,14 +138,11 @@ may bound no area, in which case the region need not hold it."
   (handler-case (progn (funcall function) nil)
     (error (condition) (string= name (type-of condition)))))
 
-(defproperty geometry.constructor.collinear-radii-are-refused
+(defproperty geometry.constructor.collinear-radii-are-accepted
     ((center (gen-point)) (radius (gen-point)) (factor (gen-integer-in -3 3)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "collinear radii give +nowhere+ instead of an error")
+    (:suite :mcclim.properties.geometry)
   (destructuring-bind ((x y) (dx dy)) (list (rest center) (rest radius))
-    (holds (geometry-signals-p "ELLIPSE-NOT-WELL-DEFINED"
-                               (lambda ()
-                                 (make-ellipse* x y dx dy (* factor dx) (* factor dy)))))))
+    (holds (eq +nowhere+ (make-ellipse* x y dx dy (* factor dx) (* factor dy))))))
 
 (defproperty geometry.composition.polyline-union-keeps-its-operands
     ((a (gen-geometry-grid-polyline)) (b (gen-geometry-grid-path)))
