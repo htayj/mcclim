@@ -33,8 +33,7 @@ PRESENTATION-SUBTYPEP on the way."
 
 (defproperty presentations.subtypep.and-reflexive
     ((typed (gen-presentations-and)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "(and a b) is not a subtype of an equal (and a b)")
+    (:suite :mcclim.properties.presentations)
   (let ((type (presentations-expand (first (realize typed))))
         (copy (presentations-expand (first (realize typed)))))
     (holds (eq :yes (presentations-relation type copy)) "~S" type)))
@@ -105,8 +104,7 @@ PRESENTATION-SUBTYPEP on the way."
 
 (defproperty presentations.subtypep.and-below-second
     ((typed-a (gen-presentations-leaf)) (typed-b (gen-presentations-leaf)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "(and a b) is not known to be a subtype of b")
+    (:suite :mcclim.properties.presentations)
   (let* ((a (presentations-expand (first (realize typed-a))))
          (b (presentations-expand (first (realize typed-b))))
          (both `(and ,a ,b)))
