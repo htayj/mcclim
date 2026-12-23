@@ -52,17 +52,12 @@
 
 ;;; Handling the configuration of a top-level sheet lays out its frame, which has
 ;;; to happen in the process that runs the frame. All other sheets handle it
-;;; immediately, as the specification says. An event that reports the geometry
-;;; that the port was asked for is no news; the mirror may show only the part of
-;;; the sheet that is inside its parent.
+;;; immediately, as the specification says.
 (defmethod dispatch-event ((sheet standard-sheet-input-mixin)
                            (event window-configuration-event))
-  (cond ((typep sheet 'top-level-sheet-mixin)
-         (queue-event sheet event))
-        ((not (and (typep sheet 'mirrored-sheet-mixin)
-                   (region-equal (sheet-mirror-geometry sheet)
-                                 (window-event-native-region event))))
-         (handle-event sheet event))))
+  (if (typep sheet 'top-level-sheet-mixin)
+      (queue-event sheet event)
+      (handle-event sheet event)))
 
 (defmethod queue-event ((sheet standard-sheet-input-mixin) event)
   (queue-append (sheet-event-queue sheet) event))

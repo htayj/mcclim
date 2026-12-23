@@ -813,11 +813,6 @@ that its mirror was mapped or unmapped.")
 (defmethod sheet-native-transformation ((sheet mirrored-sheet-mixin))
   (or (%sheet-native-transformation sheet) +identity-transformation+))
 
-(defmethod handle-event :before
-    ((sheet mirrored-sheet-mixin) (event window-configuration-event))
-  (setf (rectangle-edges* (sheet-mirror-geometry sheet))
-        (bounding-rectangle* (window-event-native-region event))))
-
 ;;; FIXME we should split the request and update parts of the geometry change
 ;;; protocol. That will eliminate the need for this kludge. -- jd 2026-09-15
 
@@ -825,17 +820,52 @@ that its mirror was mapped or unmapped.")
   "Flag used to inhibit setting mirror region and transformation to prevent
 infinite recursion on (setf sheet-*).")
 
+(defun %set-mirror-geometry-from-event (sheet event)
+  (setf (rectangle-edges* (sheet-mirror-geometry sheet))
+        (bounding-rectangle* (window-event-native-region event))))
+
+(defun %configure-top-level-sheet (sheet event)
+  (with-bounding-rectangle* (x y :width width :height height)
+                            (window-event-native-region event)
+    (%set-mirror-geometry-from-event sheet event)
+    (let ((*configuration-event-p* sheet))
+      (%set-sheet-region-and-transformation
+       sheet
+       (make-bounding-rectangle 0 0 width height)
+       (make-translation-transformation x y)))))
+
+;;; The mirror may show only the part of the sheet that is inside its parent, and
+;;; an event may be older than the last request. So the sheet is changed by the
+;;; difference from the geometry known before: the differences of a series of old
+;;; events cancel out when the last one arrives.
+(defun %configure-inner-sheet (sheet event)
+  (let ((parent-transformation (if-let ((parent (sheet-parent sheet)))
+                                 (sheet-native-transformation parent)
+                                 +identity-transformation+))
+        (transformation (sheet-transformation sheet))
+        (*configuration-event-p* sheet))
+    (with-bounding-rectangle* (old-x old-y :width old-width :height old-height)
+        (sheet-mirror-geometry sheet)
+      (with-bounding-rectangle* (x y :width width :height height)
+          (window-event-native-region event)
+        (with-bounding-rectangle* (x1 y1 x2 y2) sheet
+          (multiple-value-bind (dx dy)
+              (untransform-distance parent-transformation (- x old-x) (- y old-y))
+            (multiple-value-bind (dw dh)
+                (untransform-distance (compose-transformations parent-transformation
+                                                               transformation)
+                                      (- width old-width) (- height old-height))
+              (%set-sheet-region-and-transformation
+               sheet
+               (make-bounding-rectangle x1 y1 (+ x2 dw) (+ y2 dh))
+               (compose-transformation-with-translation transformation dx dy)))))))
+    (%set-mirror-geometry-from-event sheet event)))
+
 (defmethod handle-event
     ((sheet mirrored-sheet-mixin) (event window-configuration-event))
-  (with-bounding-rectangle* (x y :width width :height height)
-      (if-let ((parent (sheet-parent sheet)))
-        (untransform-region (sheet-native-transformation parent)
-                            (window-event-native-region event))
-        (window-event-native-region event))
-    (let ((*configuration-event-p* sheet))
-      (let ((new-transformation (make-translation-transformation x y))
-            (new-region (make-bounding-rectangle 0 0 width height)))
-        (%set-sheet-region-and-transformation sheet new-region new-transformation)))))
+  (if (typep sheet 'top-level-sheet-mixin)
+      (%configure-top-level-sheet sheet event)
+      (%configure-inner-sheet sheet event)))
 
 ;;; Top-level sheets
 

@@ -35,6 +35,8 @@
 
 (define-regression sheets.events.distribution.pin-1 sheets.events.distribution
   ((:motion 1 1) (:motion-into 3)))
+(define-regression sheets.events.distribution.pin-2 sheets.events.distribution
+  ((:move-and-resize 13 0 -2 2 4) (:motion-into 1)))
 (define-regression sheets.events.drag-outside.pin-1 sheets.events.drag-outside
   ((1 41) (1 1)))
 (define-regression sheets.events.native-coordinates.pin-1 sheets.events.native-coordinates
