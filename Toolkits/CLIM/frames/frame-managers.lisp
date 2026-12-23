@@ -177,7 +177,11 @@
       (return-from make-pane-1
         (apply #'call-next-method fm frame type
                :%event-queue queue
-               :%event-queue-owner-p nil
+               ;; The top-level sheet of a frame that is adopted again takes
+               ;; over the queue, which an event loop may be reading.
+               :%event-queue-owner-p (and (eq top-frame frame)
+                                          (not (sheet-grafted-p top-sheet))
+                                          (subtypep type 'top-level-sheet-mixin))
                args)))
     (call-next-method)))
 

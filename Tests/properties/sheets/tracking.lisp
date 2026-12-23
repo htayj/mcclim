@@ -221,8 +221,7 @@ disowned: see SHEETS.FRAMES.ADOPT-AGAIN."
 
 (defproperty sheets.frames.adopt-again
     ((enabled (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "the queue of a frame that is adopted again has no port")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-port (port)
     (let ((manager (find-frame-manager :port port))
           (frame (sheets-make-frame port)))
