@@ -507,16 +507,21 @@ before this one, which keeps the menus acyclic."
 (defproperty commands.menu.shadow-inherited-item
     ((text (gen-commands-text))
      (inherit-menu (gen-member nil t :menu :keystrokes)))
-    (:suite :mcclim.properties.commands
-     :known-failure "an inherited menu item blocks one with the same name")
+    (:suite :mcclim.properties.commands)
   (commands-with-package ()
     (multiple-value-bind (parent child) (commands-inheriting-tables inherit-menu)
       (add-menu-item-to-command-table parent text :divider nil)
-      (commands-check-signalled
-       nil (lambda ()
-             (add-menu-item-to-command-table child text :command
-                                             (list (commands-command 0)))))
-      (holds (eq (nth-value 1 (find-menu-item text child)) child)))))
+      (flet ((add (errorp)
+               (add-menu-item-to-command-table child text :command
+                                               (list (commands-command 0))
+                                               :errorp errorp)))
+        (commands-check-signalled
+         (if (member inherit-menu '(t :menu)) 'command-already-present nil)
+         (lambda () (add t)))
+        (commands-check-signalled nil (lambda () (add nil))))
+      (holds (eq (nth-value 1 (find-menu-item text child)) child))
+      (holds (= (length (commands-collect-menu child)) 1))
+      (holds (eq (nth-value 1 (find-menu-item text parent)) parent)))))
 
 (defproperty commands.menu.remove-inherited-item
     ((text (gen-commands-text))
