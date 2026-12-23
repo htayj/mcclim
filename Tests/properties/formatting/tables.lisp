@@ -605,8 +605,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 (defproperty formatting.item-list.too-many-items-ignore-n-rows
     ((boxes (gen-formatting-boxes)) (columns (gen-integer-in 1 4))
      (rows (gen-integer-in 1 4)) (row-wise (gen-boolean)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "with :row-wise nil, :n-rows wins over :n-columns when both are exceeded")
+    (:suite :mcclim.properties.formatting)
   (let ((slices (formatting-slices
                  (formatting-item-list-cells boxes :n-columns columns :n-rows rows
                                                    :row-wise row-wise)
