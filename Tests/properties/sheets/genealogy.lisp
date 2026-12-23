@@ -167,8 +167,7 @@ a mirrored child."
 
 (defproperty sheets.genealogy.reorder-only-child
     ((occupied (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "REORDER-SHEETS has no writer for a single-child parent")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let* ((top (sheets-node-in world t :top))
            (parent (sheets-node-in world top :single)))

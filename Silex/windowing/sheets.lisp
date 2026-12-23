@@ -137,7 +137,8 @@
     (error 'sheet-ordering-underspecified))
   (when (set-difference new-ordering (sheet-children sheet))
     (error 'sheet-is-not-child))
-  (setf (sheet-children sheet) new-ordering)
+  (when (rest new-ordering)
+    (setf (sheet-children sheet) new-ordering))
   sheet)
 
 (defmethod sheet-viewable-p ((sheet basic-sheet))

@@ -204,7 +204,6 @@ SHEETS.MIRRORS.ENABLE-UNGRAFTED."
           (cons element (sheets-permute (remove element list :count 1) quotient))))))
 
 (defmethod sheets-perform ((kind (eql :reorder)) world &rest arguments)
-  "Only for parents of several children: see SHEETS.GENEALOGY.REORDER-ONLY-CHILD."
   (destructuring-bind (parent index how) arguments
     (let* ((parent (sheets-any-node world parent))
            (children (sheets-node-children parent))
@@ -217,12 +216,11 @@ SHEETS.MIRRORS.ENABLE-UNGRAFTED."
                 ((and (eq how :foreign) stranger)
                  (values (append permuted (list stranger)) '(climi::sheet-is-not-child)))
                 (t (values permuted '())))
-        (unless (member (sheets-node-kind parent) '(:leaf :single))
-          (when (sheets-attempt violated
-                                (lambda ()
-                                  (reorder-sheets (sheets-node-sheet parent)
-                                                  (mapcar #'sheets-node-sheet ordering))))
-            (setf (sheets-node-children parent) ordering)))))))
+        (when (sheets-attempt violated
+                              (lambda ()
+                                (reorder-sheets (sheets-node-sheet parent)
+                                                (mapcar #'sheets-node-sheet ordering))))
+          (setf (sheets-node-children parent) ordering))))))
 
 (defmethod sheets-perform ((kind (eql :move)) world &rest arguments)
   (destructuring-bind (index x y) arguments
