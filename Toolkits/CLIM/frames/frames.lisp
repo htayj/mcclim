@@ -690,6 +690,8 @@
 
 (defmethod enable-frame ((frame application-frame))
   (let ((old-value (slot-value frame 'state)))
+    (when (eq old-value :disowned)
+      (error "Cannot enable the disowned frame ~S." frame))
     (setf (slot-value frame 'state) :enabled)
     (ecase old-value
       (:disabled
@@ -700,8 +702,9 @@
     (frame-state frame)))
 
 (defmethod disable-frame ((frame application-frame))
-  (setf (slot-value frame 'state) :disabled)
-  (note-frame-disabled (frame-manager frame) frame)
+  (unless (eq (slot-value frame 'state) :disowned)
+    (setf (slot-value frame 'state) :disabled)
+    (note-frame-disabled (frame-manager frame) frame))
   (frame-state frame))
 
 (defmethod shrink-frame ((frame application-frame))

@@ -342,8 +342,7 @@
 
 (defproperty layout.state.disowned-not-enabled
     ((operation (gen-member :enable :disable)) (used (gen-boolean)))
-    (:suite :mcclim.properties.layout
-     :known-failure "a disowned frame becomes enabled or disabled")
+    (:suite :mcclim.properties.layout)
   (layout-check-stays-disowned operation used))
 
 (defproperty layout.state.adopt-twice ((state (gen-member :disabled :enabled :shrunk)))
