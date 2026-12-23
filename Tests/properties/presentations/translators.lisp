@@ -322,8 +322,7 @@ LEVELS. Return the first table and the candidates."
 (defproperty presentations.translators.test-any-gesture
     ((descriptor (gen-presentations-translator :gestures '(t)))
      (button (gen-member :left :right)) (modifiers (gen-member 0 :shift)))
-    (:suite :mcclim.properties.presentations
-     :known-failure "a translator with gesture T matches no event")
+    (:suite :mcclim.properties.presentations)
   (check-presentations-test (presentations-replace-type descriptor 1 '(:ptype :t))
                             '(:ptype :integer) 0 '(:ptype :t) button modifiers))
 

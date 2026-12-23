@@ -403,11 +403,12 @@ and used to ensure that presentation-translators-caches are up to date.")
                      (otherwise
                       :ignore))
             gesture-type (event-type event)))
-  (when (event-data-matches-gesture-p
-         (if for-menu :ignore gesture-type)
-         (if for-menu :ignore button)
-         (if for-menu :ignore modifier-state)
-         `((:indirect ,(gesture translator) t)))
+  (when (or (eq (gesture translator) t)
+            (event-data-matches-gesture-p
+             (if for-menu :ignore gesture-type)
+             (if for-menu :ignore button)
+             (if for-menu :ignore modifier-state)
+             `((:indirect ,(gesture translator) t))))
     (let ((from-type (from-type translator))
           (to-type (to-type translator))
           (ptype (presentation-type presentation))
