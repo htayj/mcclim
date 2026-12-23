@@ -311,7 +311,11 @@
      (event-modifier-state event)
      physical-gestures))
   (:method ((event pointer-button-event) physical-gestures)
-    (event-data-matches-gesture-p (event-type event)
+    ;; Clicks and holds have no gesture type of their own.
+    (event-data-matches-gesture-p (let ((type (event-type event)))
+                                    (if (typep type 'pointer-button-gesture-type)
+                                        type
+                                        :pointer-button))
                                   (pointer-event-button event)
                                   (event-modifier-state event)
                                   physical-gestures))
