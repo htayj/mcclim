@@ -392,7 +392,7 @@ designator) inherits menu items."
            (values menu-item table))))
    command-table :inherited inherited)
   (if errorp
-      (error 'command-not-accessible
+      (error 'command-not-present
              :command-table-name (command-table-designator-as-name command-table))
       (values nil nil)))
 

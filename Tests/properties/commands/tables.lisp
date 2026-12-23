@@ -257,7 +257,7 @@ that have no keystroke of their own."
               (find-menu-item text table :errorp nil)
             (agrees item holder found found-table))
           (holds (eq (commands-condition-type (lambda () (find-menu-item text table)))
-                     (if item nil 'command-not-accessible)))))
+                     (if item nil 'command-not-present)))))
       (dolist (key *commands-gesture-names*)
         (multiple-value-bind (item holder)
             (commands-find-in-scope #'commands-model-find-key
@@ -631,8 +631,7 @@ before this one, which keeps the menus acyclic."
 
 (defproperty commands.keystrokes.missing-condition
     ((key (gen-commands-key)))
-    (:suite :mcclim.properties.commands
-     :known-failure "command-not-accessible instead of command-not-present")
+    (:suite :mcclim.properties.commands)
   (commands-with-package ()
     (commands-with-gestures ()
       (let ((table (make-command-table (commands-symbol "TABLE"))))
