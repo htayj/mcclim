@@ -286,8 +286,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.filling.prefix-follows-newlines
     ((before (gen-formatting-word)) (after (gen-formatting-word)))
-    (:suite :mcclim.properties.formatting :max-size 6
-     :known-failure "after-line-break is not written after an explicit newline")
+    (:suite :mcclim.properties.formatting :max-size 6)
   (let ((lines (formatting-fill (format nil "~A~%~A" before after) 200 :prefix "> ")))
     (holds (equal (list before (concatenate 'string "> " after))
                   (mapcar #'first lines)))))
