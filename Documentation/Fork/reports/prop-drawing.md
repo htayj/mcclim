@@ -1,15 +1,15 @@
 # prop-drawing: property suite for drawing, clipping and designs
 
 Branch `w/prop-drawing`, started at `778db5ee` and since merged with master at
-`6ba21bec`, which has the geometry fixes. Brief 5.2 of
+`7584de27`, which has the geometry, render and records fixes. Brief 5.2 of
 `Documentation/Fork/plans/properties.md`. Product code was not edited.
 
-- **78 properties** cover the laws of section 2.2: 53 hold on this master
-  and 25 are known failures, each with a pinned descriptor.
-- **The 25 known failures come down to 18 open findings**, listed below. Finding 14
-  is fixed by the geometry work. The most
-  damaging are values that leak out of `with-drawing-options` (finding 4) and
-  clips that paint one extra column and row (finding 1).
+- **78 properties** cover the laws of section 2.2: 57 hold on this master
+  and 21 are known failures, each with a pinned descriptor.
+- **The 21 known failures come down to 15 open findings.** Findings 1, 14, 15 and
+  16 are fixed. The most damaging of the open ones are values that leak out of
+  `with-drawing-options` (finding 4).
+- **The miter joint defect in `fix-records.md` is finding 13**, not a second one.
 - **All 7 planted defects are caught**, the four of the brief and three more.
 - **Suspicions 20 and 21 are confirmed.** 22 is right about the code, but it
   causes no failure.
@@ -17,6 +17,33 @@ Branch `w/prop-drawing`, started at `778db5ee` and since merged with master at
   (Ghostscript 10.08.0) for PDF.
 
 ## Results
+
+### On master `7584de27`
+
+Runs of all suites on the committed sources of `fa7c6979`, made as described below.
+The product code is that of master:
+
+| Options | Result |
+|---|---|
+| `--seed 20261223`, `--seed 1` and `--seed 2` (quick) | exit 0 each, 1058 of 1061 checks pass, 3 skipped, 0 fail |
+| `--planted --seed 7` | exit 0, 76 of 76 caught, among them the 7 of this suite |
+
+    PROPERTY-RUN seed=20261223 budget=quick sbcl=2.6.8
+    PROPERTY-RUN seed=1 budget=quick sbcl=2.6.8
+    PROPERTY-RUN seed=2 budget=quick sbcl=2.6.8
+    each: Did 1061 checks.
+       Pass: 1058 (99%)
+       Skip: 3 ( 0%)
+       Fail: 0 ( 0%)
+
+    PROPERTY-RUN seed=7 budget=quick sbcl=2.6.8
+    PLANTED-SUMMARY defects=76 caught=76 survived=0
+
+The render fixes cured four known failures, by their pins and by random trials with
+12 seeds: `clip.integer-edges-are-exact`, `text.glyphs-stay-in-their-rectangle`,
+`text.width-is-additive` and `text.width-is-the-cursor-motion`. Their marks are removed
+and their pins kept. All pins of the other 21 still fail. The 53 properties that were
+sound before passed for the same 12 seeds.
 
 ### On master `6ba21bec`
 
@@ -117,6 +144,7 @@ Property names omit the prefix `drawing.`.
      against a region that includes its boundary. Patched, with the center.
    - Required: the center of the pixel decides (graphics.tex:220 and 272).
    - Property `clip.integer-edges-are-exact`, which has no tolerance.
+   - **Fixed** on master (`dc50b900`).
 2. **A polygonal clip nested in a rectangular one can divide by zero.**
    - Cause: `Silex/geometry/region-utilities.lisp:572-573` divides by the height of
      an edge that is almost or exactly horizontal. The renderer gets there from
@@ -204,6 +232,7 @@ Property names omit the prefix `drawing.`.
     - **Not cured by the geometry fixes.** They only move the rounding. The
       descriptor of the deep run now passes, but the same ellipse a few pixels
       away fails, and so does the one above.
+    - **The same defect as the miter joint in `fix-records.md`.** See below.
     - Required: as in finding 12.
     - Properties `scene.translation-moves-curved-outlines` and
       `transform.curved-outlines-have-no-holes`.
@@ -220,13 +249,14 @@ Property names omit the prefix `drawing.`.
     - Required: without newlines, the final x "is the same as the width"
       (text-styles.tex:185).
     - Properties `text.width-is-the-cursor-motion` and `text.width-is-additive`.
-      Layout code may rely on the present value, so check callers.
+    - **Fixed** on master (`96590851`).
 16. **Glyphs that start left of the origin leave their bounding rectangle**, for
     example an italic "J".
     - Cause: `mcclim-native-ttf.lisp:277` has the wrong sign for `x1`. Patched.
     - Required: `text-bounding-rectangle*` is McCLIM's own function. Too small a
       rectangle can leave stale pixels on repaint.
     - Property `text.glyphs-stay-in-their-rectangle`.
+    - **Fixed** on master (`a9e9b87c`).
 
 ### Backends and dashes
 
@@ -253,6 +283,42 @@ Property names omit the prefix `drawing.`.
       (drawing-options.tex:521-526) but does not mention this case. Whether to
       change it is a decision, not a clear violation.
     - Property `shape.dashes-stop-with-the-line`.
+
+## The miter joint defect of the records suite
+
+`fix-records.md` reports that the outline of `(:ellipse 6 29 11 0 -6 16 nil nil)`,
+scaled by 1/2 in y, changes pixel (0, 39) outside its bounds, and explains it by the
+joints between the segments of a curve. It is finding 13:
+
+- The renderer splits a full ellipse into 10 pieces, of which the shortest are about
+  1e-15 long. Their direction is rounding noise, so a miter there points anywhere.
+- Without those pieces (the patch of finding 13, 8 pieces) the pixel stays blank.
+- In a scan of 3000 outlines with miter joints and thickness 1 to 6, 233 had ink
+  outside their exact bounds, up to 32 levels. With the patch none had. So the ordinary
+  joints of a curve do not reach outside.
+- Round and bevel joints never left ink outside, with or without the patch.
+
+A fix is to ignore a remainder of less than, for example, 1e-9 in `approximate-arc`,
+where `long-float-epsilon` is too small to absorb rounding. After it,
+`*records-curve-tolerance*` can go back to 0, subject to a run of that suite.
+
+How far the tolerance of one level in the records suite reaches, from 800 full
+ellipses with miter joints for each thickness and kind:
+
+| Outline | With ink outside the bounds | Most levels |
+|---|---|---|
+| Slanted, thickness 1 | 0 | 0 (1 in the records case, at half coordinates) |
+| Slanted, thickness 2 | 125 | 7 |
+| Slanted, thickness 3 | 0 | 0 |
+| Slanted, thickness 4 | 149 | 20 |
+| Slanted, thickness 5 | 2 | 34 |
+| Slanted, thickness 6 | 145 | 33 |
+| Upright, thickness 1 to 6 | 0 | 0 |
+
+The records properties draw slanted ellipses with thickness 1 and thicker ones only
+upright, so the tolerance suffices for the cases scanned here. Partial arcs were
+not scanned. The records suite does not cover thick slanted outlines, which can
+leave visible pixels when their record is erased.
 
 ## Suspicions 20 to 22
 
@@ -302,8 +368,8 @@ reported as skipped.
 
 ## Not run
 
-- A deep run on the final sources or on the merged master. The one deep run allowed was made on `911d0e1e`,
-  before finding 19 and the second part of finding 13 were pinned.
+- A deep run on the final sources or on any merged master. The one deep run allowed was
+  made on `911d0e1e`, before finding 19 and the second part of finding 13 were pinned.
 - `scripts/test`: no file it loads was changed.
 - Anything on Genera or Franz CLIM.
 
