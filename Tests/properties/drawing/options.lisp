@@ -45,7 +45,7 @@
     ((scene (gen-drawing-plain-scene)) (clip (gen-drawing-area)))
     (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-discarding-divisions
-    (drawing-check-clip scene clip (drawing-membership-band clip))))
+    (drawing-check-clip scene clip 1)))
 
 (defproperty drawing.clip.polygons-signal-nothing ((clip (gen-canvas-polygon)))
     (:suite :mcclim.properties.drawing

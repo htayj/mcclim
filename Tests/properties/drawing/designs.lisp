@@ -188,8 +188,7 @@
   (drawing-check-region
    (drawing-design-image (realize rectangle)
                          :ink (compose-in (realize color) (realize shape)))
-   (list :intersection rectangle shape) (realize color)
-   :band (drawing-membership-band shape)))
+   (list :intersection rectangle shape) (realize color)))
 
 (defproperty drawing.design.ink-out-of-region-clips
     ((rectangle (gen-canvas-rectangle)) (shape (gen-drawing-area)) (color (gen-ink)))
@@ -197,8 +196,7 @@
   (drawing-check-region
    (drawing-design-image (realize rectangle)
                          :ink (compose-out (realize color) (realize shape)))
-   (list :difference rectangle shape) (realize color)
-   :band (drawing-membership-band shape)))
+   (list :difference rectangle shape) (realize color)))
 
 ;;; Colors
 

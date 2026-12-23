@@ -313,9 +313,7 @@
 (defproperty drawing.transform.slice-agrees-with-geometry
     ((transformation (gen-drawing-rectilinear-transformation))
      (slice (gen-drawing-slice)) (ink (gen-ink)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "a transformed slice has the wrong angles"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (let ((operation (list :draw-ellipse slice t ink '(:line-style 1 :butt :miter nil))))
     (drawing-check-operations
      (drawing-image-of operation :transformation (realize transformation))

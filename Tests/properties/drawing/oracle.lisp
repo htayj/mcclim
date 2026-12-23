@@ -572,11 +572,6 @@ polygon against the image, which DRAWING.CLIP.POLYGONS-SIGNAL-NOTHING covers."
                   (gen-canvas-coordinate) (gen-canvas-coordinate)
                   (gen-integer-in 4 32) (gen-integer-in 4 32))))
 
-(defun drawing-membership-band (region)
-  "The band for pixels chosen by REGION-CONTAINS-POSITION-P, which counts points
-up to a unit outside an ellipse as members."
-  (if (eq (first region) :ellipse) 2 1))
-
 (defun gen-drawing-offset ()
   (gen-integer-in -16 16))
 
