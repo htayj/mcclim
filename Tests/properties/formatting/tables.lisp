@@ -454,8 +454,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 
 (defproperty formatting.cell.accepts-nil-minimum
     ((option (gen-member :min-width :min-height)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "formatting-cell signals if :min-width or :min-height is nil")
+    (:suite :mcclim.properties.formatting)
   (formatting-capture (stream)
     (formatting-table (stream)
       (formatting-row (stream)

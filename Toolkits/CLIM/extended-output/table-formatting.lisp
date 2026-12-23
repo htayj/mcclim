@@ -189,9 +189,9 @@
     ((align-x :default :left)
      (align-y :default :baseline)
      (min-width :default 0
-                :transform (parse-space stream min-width :horizontal))
+                :transform (parse-space stream (or min-width 0) :horizontal))
      (min-height :default 0
-                 :transform (parse-space stream min-height :vertical)))
+                 :transform (parse-space stream (or min-height 0) :vertical)))
   ((stream record)
    (with-output-to-output-record (stream nil nil :parent record)
      (ensure-gutter stream 0 0
