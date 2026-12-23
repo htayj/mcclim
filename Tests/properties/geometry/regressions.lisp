@@ -1,1 +1,104 @@
 (cl:in-package #:clim-properties)
+
+;;; Transformations
+
+(define-regression geometry.transform.quarter-turn-is-rectilinear.pin-1
+    geometry.transform.quarter-turn-is-rectilinear 1)
+(define-regression geometry.transform.rotation-is-rigid.pin-1
+    geometry.transform.rotation-is-rigid (:rotation 2.0943951023931953d0))
+(define-regression geometry.transform.rotation-inverse-is-identity.pin-1
+    geometry.transform.rotation-inverse-is-identity (:rotation 8.770279491271506d0))
+(define-regression geometry.transform.rectangle-error-names-rectangle.pin-1
+    geometry.transform.rectangle-error-names-rectangle
+  (:tr 0 0 0 0 0 0) (:point 0 -1) (:point 0 0))
+
+;;; Lines and polylines
+
+(define-regression geometry.composition.collinear-difference.pin-1
+    geometry.composition.collinear-difference ((:line 2 0 3 0) (:line 0 0 1 0)))
+(define-regression geometry.composition.joined-polylines.pin-1
+    geometry.composition.joined-polylines ((1 0) (1 1)) ((1 0) (1 1)))
+(define-regression geometry.membership.open-polyline.pin-1
+    geometry.membership.open-polyline (:polyline nil (0 0) (1 0) (0 1) (0 0)))
+(define-regression geometry.constructor.polygon-keeps-its-argument.pin-1
+    geometry.constructor.polygon-keeps-its-argument (:polygon (0 0) (0 0) (0 0)))
+(define-regression geometry.constructor.polyline-keeps-its-argument.pin-1
+    geometry.constructor.polyline-keeps-its-argument (:polyline nil (0 0) (1 0) (0 0)))
+(define-regression geometry.composition.polyline-union-keeps-its-operands.pin-1
+    geometry.composition.polyline-union-keeps-its-operands
+  (:polyline nil (0 1) (1 1) (0 0)) (:polyline nil (0 0) (1 0)))
+(define-regression geometry.composition.polyline-union.pin-1
+    geometry.composition.polyline-union
+  (:polyline nil (2 1) (3 1) (2 0)) (:line 2 0 2 1))
+(define-regression geometry.composition.polyline-intersection.pin-1
+    geometry.composition.polyline-intersection
+  (:polyline nil (1 1) (2 1) (1 0) (1 1)) (:polyline nil (0 0) (1 0) (1 1)))
+(define-regression geometry.composition.polyline-difference.pin-1
+    geometry.composition.polyline-difference
+  (:polyline t (0 0) (1 0) (0 1)) (:polyline nil (0 0) (1 -1)))
+(define-regression geometry.composition.path-and-rectangle-set.pin-1
+    geometry.composition.path-and-rectangle-set
+  :intersection (:polyline t (0 0) (1 0) (0 -1)) (:rectangle-set (:rect 0 -1 1 1)))
+(define-regression geometry.composition.polyline-and-polygon.pin-1
+    geometry.composition.polyline-and-polygon
+  :difference (:polyline t (0 0) (1 0) (0 -1)) (:polygon (2 0) (0 -1) (1 -1)))
+(define-regression geometry.expression.paths.pin-1
+    geometry.expression.paths
+  (:difference (:polyline t (0 0) (1 0) (0 1)) (:line 0 0 -1 0)))
+(define-regression geometry.algebra.polylines.pin-1
+    geometry.algebra.polylines
+  (:polyline nil (1 2) (2 2)) (:polyline nil (0 0) (1 0) (1 2)))
+(define-regression geometry.equality.equal-polylines.pin-1
+    geometry.equality.equal-polylines
+  (:polyline nil (0 0) (1 0) (-4 1) (-4 2) (0 0) (-4 0) (-4 -1)))
+(define-regression geometry.equality.reversed-paths.pin-1
+    geometry.equality.reversed-paths (:polyline nil (0 1) (1 1) (0 0) (0 1)))
+(define-regression geometry.dimension.polyline-loses-no-points.pin-1
+    geometry.dimension.polyline-loses-no-points (:polyline t (0 0) (1 0) (0 1)) 0)
+(define-regression geometry.dimension.path-intersection-has-no-points.pin-1
+    geometry.dimension.path-intersection-has-no-points
+  (:line 0 0 1 0) (:polyline nil (0 0) (1 -1)))
+
+;;; Ellipses
+
+(define-regression geometry.constructor.collinear-radii-are-refused.pin-1
+    geometry.constructor.collinear-radii-are-refused (:point 0 0) (:point 1 0) 1)
+(define-regression geometry.membership.ellipse-is-exact.pin-1
+    geometry.membership.ellipse-is-exact (:ellipse 0 0 1 0 0 1/2 nil nil))
+(define-regression geometry.membership.transformed-slice.pin-1
+    geometry.membership.transformed-slice
+  (:tr 1 0 0 2 0 0) (:ellipse 0 0 1 0 0 1/2 0.0d0 0.1308996938995747d0))
+(define-regression geometry.expression.mixed.pin-1
+    geometry.expression.mixed
+  (:transform (:tr 1 0 0 2 0 0) (:ellipse 0 0 1 0 0 1/2 0.0d0 0.1308996938995747d0)))
+(define-regression geometry.bounds.slice.pin-1
+    geometry.bounds.slice
+  (:ellipse 0 0 1 2 -7/2 3 1.1780972450961724d0 1.5707963267948966d0))
+(define-regression geometry.equality.equal-slices.pin-1
+    geometry.equality.equal-slices (:ellipse 0 0 1 0 0 1/2 0.0d0 0.1308996938995747d0))
+(define-regression geometry.composition.line-and-slice.pin-1
+    geometry.composition.line-and-slice
+  :intersection (:line -3 -1 3 -1)
+  (:ellipse 0 0 4 0 0 4 0.7853981633974483d0 2.356194490192345d0))
+(define-regression geometry.composition.ellipses.pin-1
+    geometry.composition.ellipses
+  :intersection (:ellipse -1 0 2 -2 -2 4 nil nil) (:ellipse 1 -1 10 10 -20 -10 nil nil))
+(define-regression geometry.predicates.ellipse-contains-ellipse.pin-1
+    geometry.predicates.ellipse-contains-ellipse
+  (:ellipse 0 0 7 0 0 7/2 nil nil) (:ellipse 0 -1 -4 1 -5/2 7 nil nil))
+(define-regression geometry.expression.areas.pin-1
+    geometry.expression.areas
+  (:intersection (:ellipse -1 0 2 -2 -2 4 nil nil) (:ellipse 1 -1 10 10 -20 -10 nil nil)))
+(define-regression geometry.algebra.ellipses.pin-1
+    geometry.algebra.ellipses
+  (:ellipse 0 0 1 0 0 1/2 nil nil) (:ellipse 0 0 1 0 0 1 nil nil))
+(define-regression geometry.predicates.ellipses.pin-1
+    geometry.predicates.ellipses
+  (:ellipse 1 0 0 1 -1/2 0 nil nil) (:polygon (-1 1) (-1 0) (0 0)))
+
+;;; Predicates and region sets
+
+(define-regression geometry.predicates.rectangles-intersect.pin-1
+    geometry.predicates.rectangles-intersect (:rect 1 0 1 1) (:rect 0 0 1 1))
+(define-regression geometry.region-set.non-rectangular-is-refused.pin-1
+    geometry.region-set.non-rectangular-is-refused (:line 0 0 1 0) 1 :x-banding)
