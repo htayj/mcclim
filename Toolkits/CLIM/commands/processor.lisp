@@ -43,7 +43,6 @@
         (let ((gesture (read-gesture :stream stream)))
           (unless (member gesture '(#\Space #\Tab #\Newline))
             (simple-parse-error "Extra input after the command: ~S." gesture))))
-  (minf (stream-scan-pointer stream) (length (stream-input-buffer stream)))
   (let ((complete-command (expand-partial-command command)))
     (when (partial-command-p complete-command)
       (simple-parse-error "Not all arguments of the command were supplied."))
