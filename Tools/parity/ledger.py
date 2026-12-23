@@ -323,8 +323,8 @@ def text_pass(gap_result, rows):
         by_name[re.sub(r"^\(setf (.*)\)$", r"setf \1", row["name"])].append(row)
 
     def landed(names):
-        return dict(sorted(Counter(by_name[name][0]["mcclim"]["status"]
-                                   for name in names if by_name[name]).items()))
+        keys = [re.sub(r"^\(setf\*? (.*)\)$", r"setf \1", name) for name in names]
+        return dict(sorted(Counter(by_name[key][0]["mcclim"]["status"] for key in keys).items()))
     counts = {key: len(value) if isinstance(value, (list, dict)) else value
               for key, value in gap_result.items() if not key.endswith(("counts", "stats"))}
     counts.update({key: gap_result[key] for key in ("mcclim_lambda_stats", "franz_lambda_stats")})
