@@ -69,8 +69,7 @@ user to correct the line."
 
 (defproperty commands.parser.string-round-trip
     ((call (gen-commands-call)))
-    (:suite :mcclim.properties.commands :cost :heavy
-     :known-failure "a command cannot be read from a string")
+    (:suite :mcclim.properties.commands :cost :heavy)
   (commands-with-call (table command call)
     (commands-classify-call call)
     (let* ((type `(command :command-table ,table))
@@ -99,9 +98,27 @@ user to correct the line."
 
 (defproperty commands.parser.omitted-keywords
     ((call (gen-commands-call :value #'gen-commands-token-value)))
-    (:suite :mcclim.properties.commands :cost :heavy
-     :known-failure "a trailing delimiter adds a keyword without a value")
+    (:suite :mcclim.properties.commands :cost :heavy)
   (commands-check-round-trip call))
+
+(defproperty commands.parser.trailing-delimiter
+    ((call (gen-commands-call :value #'gen-commands-token-value)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-with-call (table command call)
+    (commands-classify-call call)
+    (let ((type `(command :command-table ,table))
+          (text (format nil "~A " (commands-unparse table command))))
+      (holds (equal (commands-line-result type text) command) "text ~S" text)
+      (holds (equal (values (accept-from-string type text)) command) "text ~S" text))))
+
+(defproperty commands.parser.unparser-delimiters
+    ((call (gen-commands-call)))
+    (:suite :mcclim.properties.commands :cost :stateful)
+  (commands-with-call (table command call)
+    (let ((text (commands-unparse table command)))
+      (holds (alexandria:starts-with-subseq
+              (if (rest command) "Do Thing " "Do Thing") text))
+      (holds (string= text (string-right-trim " " text)) "text ~S" text))))
 
 (defproperty commands.parser.single-argument
     ((value (gen-commands-value)) (keyword (gen-boolean)))

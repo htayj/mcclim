@@ -1,7 +1,7 @@
 (cl:in-package #:clim-properties)
 
-(define-regression commands.tables.visit-commands-once.pin-1
-    commands.tables.visit-commands-once
+(define-regression commands.tables.visit-order.pin-1
+    commands.tables.visit-order
   (:command-forest (:table nil nil) (:table (0) nil) (:table (0 1) nil)))
 
 (define-regression commands.menu.shadow-inherited-item.pin-1
