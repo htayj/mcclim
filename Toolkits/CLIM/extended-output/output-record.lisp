@@ -436,7 +436,7 @@ the associated sheet can be determined."
     (setf region (sheet-visible-region stream)))
   (with-drawing-options (stream :clipping-region region)
     (map-over-output-records-overlapping-region
-     #'replay-output-record record region x-offset y-offset
+     #'replay-output-record record region (- x-offset) (- y-offset)
      stream region x-offset y-offset)))
 
 (defmethod note-output-record-lost-sheet :after ((record compound-output-record) sheet)
@@ -670,8 +670,8 @@ the associated sheet can be determined."
 (defmethod map-over-output-records-containing-position
     (function (record standard-sequence-output-record) x y
      &optional (x-offset 0) (y-offset 0) &rest function-args)
-  (decf x x-offset)
-  (decf y y-offset)
+  (incf x x-offset)
+  (incf y y-offset)
   (let ((function (alexandria:ensure-function function)))
     (loop with children = (output-record-children record)
           for i from (1- (length children)) downto 0
@@ -687,7 +687,7 @@ the associated sheet can be determined."
      &optional (x-offset 0) (y-offset 0) &rest function-args)
   (loop with function = (alexandria:ensure-function function)
         with transf = (make-translation-transformation x-offset y-offset)
-        with region = (untransform-region transf region)
+        with region = (transform-region transf region)
         for child across (output-record-children record)
         when (and child (region-intersects-region-p region child))
           do (apply function child function-args)))
@@ -810,8 +810,8 @@ the associated sheet can be determined."
 (defmethod map-over-output-records-containing-position
     (function (record standard-tree-output-record) x y
      &optional (x-offset 0) (y-offset 0) &rest function-args)
-  (decf x x-offset)
-  (decf y y-offset)
+  (incf x x-offset)
+  (incf y y-offset)
   (flet ((refined-test-function (record)
            (when (output-record-refined-position-test record x y)
              (apply function record function-args))))
@@ -829,7 +829,7 @@ the associated sheet can be determined."
     (otherwise
      (let* ((function (alexandria:ensure-function function))
             (offset (make-translation-transformation x-offset y-offset))
-            (region (untransform-region offset region)))
+            (region (transform-region offset region)))
        (map-over-tree-output-records
         (lambda (child)
           (when (region-intersects-region-p region child)
@@ -2468,7 +2468,7 @@ the associated sheet can be determined."
     (setf region (sheet-visible-region stream)))
   (with-drawing-options (stream :clipping-region region)
     (map-over-output-records-overlapping-region
-     #'replay-output-record record region x-offset y-offset
+     #'replay-output-record record region (- x-offset) (- y-offset)
      stream region x-offset y-offset)))
 
 

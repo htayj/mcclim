@@ -138,3 +138,8 @@
 (define-regression records.transformed-arc-stays-in-bounds.pin-3
     records.transformed-arc-stays-in-bounds
   (:ellipse 6 29 11 0 -6 16 nil nil) nil 1 1/2)
+
+(define-regression records.offset-replay-is-complete.pin-1
+    records.offset-replay-is-complete
+  :table ((:draw-rectangle (:rect 2 2 1 1) t (:rgb 0 0 0) (:line-style 1 :butt :miter nil)))
+  0 2)

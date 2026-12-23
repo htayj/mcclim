@@ -481,3 +481,29 @@ the run that records everything closes its records at the same places."
                                      (loop for (nil recordp string) in pieces
                                            when recordp collect string)))))
       (holds (equal cursor all-cursor)))))
+
+(defproperty records.offset-replay-is-complete
+    ((kind (gen-member :sequence :tree :table))
+     (cells (list (gen-records-cell-operation) :min-length 1 :max-length 16))
+     (dx (gen-integer-in -48 48)) (dy (gen-integer-in -48 48)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  "A replay with offsets that is limited to the canvas draws all that is on it."
+  (flet ((replayed (region)
+           (with-raster-image (stream)
+             (let ((record
+                     (with-output-to-output-record
+                         (stream (if (eq kind :tree)
+                                     'standard-tree-output-record
+                                     'standard-sequence-output-record))
+                       (if (eq kind :table)
+                           (formatting-table (stream)
+                             (loop for row on cells by (lambda (cells) (nthcdr 4 cells))
+                                   do (formatting-row (stream)
+                                        (loop for operation in row
+                                              repeat 4
+                                              do (formatting-cell (stream)
+                                                   (draw-op stream operation))))))
+                           (records-draw-cells stream cells)))))
+               (replay-output-record record stream region dx dy)))))
+    (holds (images-equal (replayed (make-rectangle* 0 0 +canvas-size+ +canvas-size+))
+                         (replayed +everywhere+)))))
