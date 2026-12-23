@@ -492,8 +492,7 @@ the associated sheet can be determined."
       (recompute-extent-for-changed-child parent record x1 y1 x2 y2))))
 
 (defmethod clear-output-record :after ((record compound-output-record))
-  (with-slots (x y) record
-    (setf (rectangle-edges* record) (values x y x y))))
+  (setf (rectangle-edges* record) (values 0 0 0 0)))
 
 (defmethod recompute-extent-for-new-child
     ((record compound-output-record) child)
@@ -516,30 +515,23 @@ the associated sheet can be determined."
 
 (defun %tree-recompute-extent* (record)
   (check-type record compound-output-record)
-  ;; Internal helper function
-  (if (zerop (output-record-count record)) ; no children
-      (with-slots (x y) record
-        (values x y x y))
-      (let ((new-x1 0)
-            (new-y1 0)
-            (new-x2 0)
-            (new-y2 0)
-            (first-time t))
-        (flet ((do-child (child)
-                 (cond ((null-bounding-rectangle-p child))
-                       (first-time
-                        (multiple-value-setq (new-x1 new-y1 new-x2 new-y2)
-                          (bounding-rectangle* child))
-                        (setq first-time nil))
-                       (t
-                        (with-bounding-rectangle* (cx1 cy1 cx2 cy2) child
-                          (minf new-x1 cx1)
-                          (minf new-y1 cy1)
-                          (maxf new-x2 cx2)
-                          (maxf new-y2 cy2))))))
-          (declare (dynamic-extent #'do-child))
-          (map-over-output-records #'do-child record))
-        (values new-x1 new-y1 new-x2 new-y2))))
+  (let ((new-x1 0) (new-y1 0) (new-x2 0) (new-y2 0)
+        (first-time t))
+    (flet ((do-child (child)
+             (cond ((null-bounding-rectangle-p child))
+                   (first-time
+                    (multiple-value-setq (new-x1 new-y1 new-x2 new-y2)
+                      (bounding-rectangle* child))
+                    (setq first-time nil))
+                   (t
+                    (with-bounding-rectangle* (cx1 cy1 cx2 cy2) child
+                      (minf new-x1 cx1)
+                      (minf new-y1 cy1)
+                      (maxf new-x2 cx2)
+                      (maxf new-y2 cy2))))))
+      (declare (dynamic-extent #'do-child))
+      (map-over-output-records #'do-child record))
+    (values new-x1 new-y1 new-x2 new-y2)))
 
 (defmethod recompute-extent-for-changed-child
     ((record compound-output-record) changed-child

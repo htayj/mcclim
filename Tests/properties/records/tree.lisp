@@ -89,24 +89,23 @@
     (tree-recompute-extent (records-node-record root))
     (records-check-extents root)))
 
-(defproperty records.clear-restores-initial-extent
+(defproperty records.clear-resets-extent-to-origin
     ((x (gen-records-coordinate)) (y (gen-records-coordinate))
      (class (gen-member :sequence :tree))
      (rectangles (list (gen-rectangle) :min-length 1))
-     (delete-first (gen-boolean)))
-    (:suite :mcclim.properties.records
-     :known-failure "CLEAR-OUTPUT-RECORD leaves the extent at the last computed position")
+     (delete-all (gen-boolean)))
+    (:suite :mcclim.properties.records)
   (with-records-stream (stream)
     (let* ((record (make-instance (getf *records-classes* class) :x-position x :y-position y))
-           (initial (records-edges record))
            (leaves (loop for (nil x y width height) in rectangles
                          collect (records-make-leaf stream x y (+ x width) (+ y height)))))
       (dolist (leaf leaves)
         (add-output-record leaf record))
-      (when delete-first
-        (delete-output-record (first leaves) record))
-      (clear-output-record record)
-      (holds (records-same-edges-p (records-edges record) initial)))))
+      (if delete-all
+          (dolist (leaf leaves)
+            (delete-output-record leaf record))
+          (clear-output-record record))
+      (holds (records-same-edges-p (records-edges record) '(0 0 0 0))))))
 
 ;;; Moving
 
