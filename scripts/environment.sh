@@ -5,7 +5,7 @@ fi
 
 MCCLIM_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 build_cache=${MCCLIM_BUILD_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/mcclim-fork}
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/mcclim-run.XXXXXX")
+scratch=$(mktemp -d "${TMPDIR:-/var/tmp}/mcclim-run.XXXXXX")
 
 use_build_directory() {
   mkdir -p "$1"
