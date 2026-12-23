@@ -42,7 +42,7 @@
             (if children
                 (layout-model-overlay
                  (loop for child in children collect (funcall minor (layout-model child))))
-                (list 0 0 0)))))
+                (list 0 0 +fill+)))))
 
 (defun layout-model-lines (rows key across)
   "One bound for each column of ROWS if ACROSS, else for each row."
@@ -200,8 +200,7 @@
 
 (defproperty layout.compose.gap-keeps-minor
     ((tree (gen-layout-box :contents '(:pane :pane :gap :fill))))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a gap or fill sets the minor maximum of a box to its preferred size")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (when (zerop (layout-box-panes tree))
     (discard))
   (layout-with-pane (pane tree)

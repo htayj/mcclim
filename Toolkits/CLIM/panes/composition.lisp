@@ -429,8 +429,9 @@ application since the last such change that a map or unmap event confirmed."))
     (let (p
           (sr (if-let ((pane (box-client-pane client)))
                 (compose-space pane)
-                (make-space-requirement :width 0 :min-width 0 :max-width 0
-                                        :height 0 :min-height 0 :max-height 0))))
+                (make-space-requirement
+                 :major 0 :min-major 0 :max-major 0
+                 :minor 0 :min-minor 0 :max-minor +fill+))))
       (cond ((box-client-fillp client)
              (make-space-requirement
               :major     (space-requirement-major sr)
@@ -456,8 +457,9 @@ application since the last such change that a map or unmap event confirmed."))
     (let (p
           (sr (if-let ((pane (box-client-pane client)))
                 (compose-space pane)
-                (make-space-requirement :width 0 :min-width 0 :max-width 0
-                                        :height 0 :min-height 0 :max-height 0))))
+                (make-space-requirement
+                 :major 0 :min-major 0 :max-major 0
+                 :minor 0 :min-minor 0 :max-minor +fill+))))
       (cond ((box-client-fillp client)
              (make-space-requirement
               :major     (space-requirement-major sr)
