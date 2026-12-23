@@ -1049,14 +1049,18 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
           (multiple-value-bind (end-x end-y)
               (ellipse-point* (- start-angle) cx cy rdx1 rdy1 rdx2 rdy2)
             (coords end-x end-y))
-          (when (arc-contains-angle-p start-angle end-angle 0)
-            (coords (+ cx max-x) cy))
-          (when (arc-contains-angle-p start-angle end-angle (/ pi 2))
-            (coords cx (+ cy min-y)))
-          (when (arc-contains-angle-p start-angle end-angle pi)
-            (coords (+ cx min-x) cy))
-          (when (arc-contains-angle-p start-angle end-angle (* 3 (/ pi 2)))
-            (coords cx (+ cy max-y)))
+          ;; The extremes of a slanted ellipse are not on its axes: the one at
+          ;; MAX-X has y = SLANT / MAX-X and the one at MAX-Y has x = SLANT / MAX-Y.
+          (let ((slant (+ (* rdx1 rdy1) (* rdx2 rdy2))))
+            (flet ((extreme (dx dy)
+                     (when (arc-contains-point-p start-angle end-angle dx dy)
+                       (coords (+ cx dx) (+ cy dy)))))
+              (unless (zerop max-x)
+                (extreme max-x (/ slant max-x))
+                (extreme min-x (/ slant min-x)))
+              (unless (zerop max-y)
+                (extreme (/ slant max-y) max-y)
+                (extreme (/ slant min-y) min-y))))
           (loop for (x y) on (coords) by #'cddr
                 minimizing x into xmin
                 minimizing y into ymin
