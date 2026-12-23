@@ -160,7 +160,13 @@
 
 (defmethod sheet-occluding-sheets ((sheet basic-sheet) (child sheet))
   (flet ((region-in-parent (sheet)
-           (transform-region (sheet-transformation sheet) (sheet-region sheet))))
+           (transform-region (sheet-transformation sheet) (sheet-region sheet)))
+         (occludes-p (region other)
+           (with-bounding-rectangle* (x1 y1 x2 y2) region
+             (with-bounding-rectangle* (u1 v1 u2 v2) other
+               (and (< (max x1 u1) (min x2 u2))
+                    (< (max y1 v1) (min y2 v2))
+                    (region-intersects-region-p region other))))))
     (loop with children = (sheet-children sheet)
           with region = (if (member child children)
                             (region-in-parent child)
@@ -168,7 +174,7 @@
           for sibling in children
           until (eq sibling child)
           when (and (sheet-enabled-p sibling)
-                    (region-intersects-region-p (region-in-parent sibling) region))
+                    (occludes-p (region-in-parent sibling) region))
             collect sibling)))
 
 (defmethod map-over-sheets (function (sheet basic-sheet))
@@ -822,7 +828,10 @@ infinite recursion on (setf sheet-*).")
 (defmethod handle-event
     ((sheet mirrored-sheet-mixin) (event window-configuration-event))
   (with-bounding-rectangle* (x y :width width :height height)
-                            (window-event-native-region event)
+      (if-let ((parent (sheet-parent sheet)))
+        (untransform-region (sheet-native-transformation parent)
+                            (window-event-native-region event))
+        (window-event-native-region event))
     (let ((*configuration-event-p* sheet))
       (let ((new-transformation (make-translation-transformation x y))
             (new-region (make-bounding-rectangle 0 0 width height)))
