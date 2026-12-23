@@ -213,11 +213,56 @@
 (deftype trapped-condition ()
   '(and serious-condition (not sb-sys:interactive-interrupt)))
 
-(defmacro with-time-limit ((seconds) &body body)
-  `(sb-ext:with-timeout (max 1/1000 ,seconds) ,@body))
+(defparameter *minimum-seconds* 2
+  "No call of a body or generator is limited to less CPU time than this.")
 
-(defun now ()
+(defparameter *wall-seconds* 300
+  "Elapsed time after which a call that uses no CPU time counts as stuck.")
+
+(define-condition time-limit-exceeded (sb-ext:timeout)
+  ((cpu :initarg :cpu :reader time-limit-exceeded-cpu)
+   (wall :initarg :wall :reader time-limit-exceeded-wall))
+  (:report (lambda (condition stream)
+             (format stream "stopped after ~,2F s of CPU time and ~,2F s elapsed"
+                     (time-limit-exceeded-cpu condition)
+                     (time-limit-exceeded-wall condition)))))
+
+(defun cpu-now ()
+  "The CPU time in seconds that the current thread has used."
+  (multiple-value-bind (seconds nanoseconds)
+      (sb-unix:clock-gettime sb-unix:clock-thread-cputime-id)
+    (+ seconds (/ nanoseconds 1000000000))))
+
+(defun wall-now ()
   (/ (get-internal-real-time) internal-time-units-per-second))
+
+(defun call-with-time-limit (seconds function)
+  "Call FUNCTION and signal TIME-LIMIT-EXCEEDED once it has used SECONDS of CPU
+time in this thread or *WALL-SECONDS* have elapsed."
+  (let ((cpu-start (cpu-now))
+        (wall-start (wall-now))
+        (wall-limit *wall-seconds*)
+        (active t)
+        (timer nil))
+    (labels ((schedule (cpu wall)
+               (sb-ext:schedule-timer
+                timer (max 1/1000 (min (- seconds cpu) (- wall-limit wall)))))
+             (check ()
+               (when active
+                 (let ((cpu (- (cpu-now) cpu-start))
+                       (wall (- (wall-now) wall-start)))
+                   (if (or (>= cpu seconds) (>= wall wall-limit))
+                       (cerror "Continue" 'time-limit-exceeded :cpu cpu :wall wall)
+                       (schedule cpu wall))))))
+      (setf timer (sb-ext:make-timer #'check))
+      (unwind-protect
+           (progn (schedule 0 0)
+                  (funcall function))
+        (setf active nil)
+        (sb-ext:unschedule-timer timer)))))
+
+(defmacro with-time-limit ((seconds) &body body)
+  `(call-with-time-limit ,seconds (lambda () ,@body)))
 
 (defun condition-kind (condition)
   (if (typep condition 'property-violation)
@@ -249,7 +294,7 @@ keys it was classified under."
   (let ((*classes* '())
         (*random-state* (make-random-state state)))
     (multiple-value-bind (condition discarded)
-        (handler-case (with-time-limit (seconds)
+        (handler-case (with-time-limit ((max *minimum-seconds* seconds))
                         (values nil (call-body property descriptors)))
           (trapped-condition (condition) condition))
       (values condition discarded *classes*))))
@@ -280,16 +325,16 @@ keys it was classified under."
   "Shrink the value cached in GENERATOR. Only a failure of the same KIND counts,
 so shrinking cannot move from one defect to another. Return the descriptors and
 true if a limit ended the search."
-  (let ((deadline (+ (now) *shrink-seconds*))
+  (let ((deadline (+ (cpu-now) *shrink-seconds*))
         (evaluations 0)
         (cut-short nil))
     (flet ((passes-p (descriptors)
-             (cond ((or (>= evaluations *shrink-evaluations*) (>= (now) deadline))
+             (cond ((or (>= evaluations *shrink-evaluations*) (>= (cpu-now) deadline))
                     (setf cut-short t))
                    (t
                     (incf evaluations)
                     (let ((condition (run-body property descriptors state
-                                               (- deadline (now)))))
+                                               (- deadline (cpu-now)))))
                       (not (and condition
                                 (equal kind (condition-kind condition)))))))))
       (loop for previous = (copy-tree (check-it:cached-value generator)) then shrunk
@@ -316,10 +361,10 @@ true if a limit ended the search."
   "Return :PASSED, :DISCARDED or :FAILED, the failure if any and the keys the
 trial was classified under."
   (let* ((state (trial-random-state seed (property-name property) trial))
-         (start (now))
+         (start (cpu-now))
          (failure (make-failure :property property :seed seed :trial trial :size size))
          (descriptors
-           (handler-case (with-time-limit (seconds)
+           (handler-case (with-time-limit ((max *minimum-seconds* seconds))
                            (generate-descriptors property generator state size))
              (trapped-condition (condition)
                (setf (failure-stage failure) :generation
@@ -328,7 +373,7 @@ trial was classified under."
                      (failure-note failure) "the generator failed")
                (return-from run-trial (values :failed failure '()))))))
     (multiple-value-bind (condition discarded classes)
-        (run-body property descriptors state (- seconds (- (now) start)))
+        (run-body property descriptors state (- seconds (- (cpu-now) start)))
       (cond ((null condition)
              (if discarded
                  (values :discarded nil '())
@@ -339,9 +384,7 @@ trial was classified under."
                    (failure-descriptors failure) descriptors
                    (failure-shrunk failure) descriptors)
              (if (typep condition 'sb-ext:timeout)
-                 (setf (failure-note failure)
-                       (format nil "not shrunk; this trial had run for ~,1F s"
-                               (- (now) start)))
+                 (setf (failure-note failure) "timeouts are not shrunk")
                  (handler-case (shrink-failure failure generator state)
                    (trapped-condition (condition)
                      (setf (failure-note failure)
@@ -355,7 +398,7 @@ trial was classified under."
          (budget (find-budget budget))
          (generator (funcall (property-make-generator property)))
          (wanted (property-trials property budget))
-         (deadline (+ (now) (budget-time-cap budget)))
+         (deadline (+ (cpu-now) (budget-time-cap budget)))
          (classes (make-hash-table :test 'equal))
          (outcome (make-outcome)))
     (flet ((fail (failure)
@@ -366,7 +409,7 @@ trial was classified under."
             while (and (eq (outcome-status outcome) :passed)
                        (< (outcome-trials outcome) wanted))
             do (multiple-value-bind (status failure keys)
-                   (run-trial property generator seed trial size (- deadline (now)))
+                   (run-trial property generator seed trial size (- deadline (cpu-now)))
                  (dolist (key keys)
                    (incf (gethash key classes 0)))
                  (ecase status
@@ -551,7 +594,7 @@ the body on the shrunk descriptors with no handlers. Return :PASSED or
              status)
             (t
              (report-failure failure)
-             (with-time-limit (*shrink-seconds*)
+             (with-time-limit ((max *minimum-seconds* *shrink-seconds*))
                (if (eq (failure-stage failure) :generation)
                    (generate-descriptors property generator state size)
                    (let ((*random-state* (make-random-state state)))
