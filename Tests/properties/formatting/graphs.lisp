@@ -288,8 +288,7 @@ separation and the nodes of a generation by at least theirs."
 
 (defproperty formatting.graph.maximized-roots-may-be-inferiors
     ((graph (gen-formatting-graph :max-nodes 6)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "with :maximize-generations, a root listed before its parent is misplaced")
+    (:suite :mcclim.properties.formatting)
   (let* ((children (formatting-graph-children graph :dag))
          (nodes (alexandria:iota (length children)))
          (record (formatting-graph-capture graph children (reverse nodes)

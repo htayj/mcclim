@@ -510,8 +510,9 @@ Assumes that GENERATE-GRAPH-NODES has generated only nodes up to the cutoff-dept
                     (u 0)
                     (v 0))
                 (do-sequence (elt (graph-root-nodes graph-output-record))
-                  (setf v (compute-position elt majors u v))
-                  (incf v within-generation-separation))))))))))
+                  (unless (gethash elt parent-hash)
+                    (setf v (compute-position elt majors u v))
+                    (incf v within-generation-separation)))))))))))
 
 ;;;; Edges
 
