@@ -251,12 +251,8 @@ application since the last such change that a map or unmap event confirmed."))
           (compose-space pane)))
   (when-let ((child (sheet-child pane)))
     (let* ((req (pane-space-requirement pane))
-           (ws (clamp width
-                      (space-requirement-min-width req)
-                      (space-requirement-max-width req)))
-           (hs (clamp height
-                      (space-requirement-min-height req)
-                      (space-requirement-max-height req))))
+           (ws (max width (space-requirement-min-width req)))
+           (hs (max height (space-requirement-min-height req))))
       (%layout-sheet child ws hs))))
 
 (defmethod handle-event ((pane top-level-sheet-pane)
