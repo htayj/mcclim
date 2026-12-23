@@ -114,8 +114,7 @@ may bound no area, in which case the region need not hold it."
 (defproperty geometry.membership.open-polyline
     ((polyline (gen-polyline :coordinate #'gen-geometry-grid-coordinate
                              :closed (generator (map (constantly nil) (gen-boolean))))))
-    (:suite :mcclim.properties.geometry
-     :known-failure "an open polyline loses its last edge when that ends on the way to its start")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-paths polyline (realize polyline)))
 
 (defun geometry-check-argument-kept (constructor vertices)
@@ -261,22 +260,19 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.composition.polyline-union
     ((a (gen-geometry-grid-polyline)) (b (gen-geometry-grid-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-pair :union a b)
   (geometry-check-pair :union b a))
 
 (defproperty geometry.composition.polyline-intersection
     ((a (gen-geometry-grid-polyline)) (b (gen-geometry-grid-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-pair :intersection a b)
   (geometry-check-pair :intersection b a))
 
 (defproperty geometry.composition.polyline-difference
     ((a (gen-geometry-grid-polyline)) (b (gen-geometry-grid-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-pair :difference a b)
   (geometry-check-pair :difference b a))
 
@@ -358,16 +354,14 @@ may bound no area, in which case the region need not hold it."
 (defproperty geometry.composition.path-and-rectangle-set
     ((operation (gen-geometry-operation))
      (path (gen-geometry-near-path)) (area (gen-geometry-near-rectangle-set)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-path-and-area operation path area))
 
 (defproperty geometry.composition.polyline-and-polygon
     ((operation (gen-geometry-operation))
      (path (gen-geometry-near-polyline))
      (area (gen-simple-polygon :coordinate #'gen-geometry-near-coordinate)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-path-and-area operation path area))
 
 (defun geometry-check-path-and-area (operation path area
@@ -442,8 +436,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.expression.paths
     ((expression (gen-path-expr :depth 3)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path" :cost :stateful :max-size 10)
+    (:suite :mcclim.properties.geometry :cost :stateful :max-size 10)
   (geometry-check-paths expression (realize expression)))
 
 (defproperty geometry.expression.mixed-polygonal
@@ -485,8 +478,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.dimension.polyline-loses-no-points
     ((polyline (gen-geometry-near-polyline)) (position (gen-integer-in 0 4)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-point-on-path polyline position))
 
 (defproperty geometry.dimension.area-absorbs-lower-dimensions
@@ -749,8 +741,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.equality.reversed-paths
     ((path (gen-geometry-near-path)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the union of the pieces loses the edge that closes the path")
+    (:suite :mcclim.properties.geometry)
   (holds (region-equal (realize path)
                        (realize (ecase (first path)
                                   (:line (destructuring-bind (x1 y1 x2 y2) (rest path)

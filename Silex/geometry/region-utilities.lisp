@@ -635,7 +635,9 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
                (setf pts (rest pts)))))
          pts)
       (destructuring-bind (p1 p2 &rest tail) points
-        (if (exclude-point-p p1 p2 (or (first tail) p0))
+        (if (cond (tail   (exclude-point-p p1 p2 (first tail)))
+                  (closed (exclude-point-p p1 p2 p0))
+                  (t      (region-equal p1 p2)))
             (setf pn p1
                   (cdr points) tail)
             (setf pn p2
