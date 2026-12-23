@@ -457,6 +457,10 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
   (unless *changing-space-requirements*
     (call-next-method)))
 
+(defvar *top-level-sheets-to-layout* nil
+  "While a batch notifies the parents of the changed panes, a list whose first
+element is the list of the top-level sheets that the notifications reached.")
+
 (defun invoke-with-changing-space-requirements
     (continuation &key resize-frame layout)
   (when *changing-space-requirements*
@@ -466,7 +470,10 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
     (multiple-value-prog1 (let ((*changing-space-requirements* t))
                             (funcall continuation))
       (let ((frames (car *changed-space-requirements*))
-            (panes (cdr *changed-space-requirements*)))
+            (panes (cdr *changed-space-requirements*))
+            (resized-frames '())
+            (kept-frames '())
+            (top-level-sheets (list '())))
         (dolist (frame frames)
           (when (port frame)
             (layout-frame frame)))
@@ -480,10 +487,14 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
                                 panes))
                 (cond
                   (resize-frame
-                   (layout-frame frame))
+                   (pushnew frame resized-frames))
                   (layout
-                   (with-bounding-rectangle* (:width width :height height)
-                       (frame-top-level-sheet frame)
-                     (layout-frame frame width height)))
+                   (pushnew frame kept-frames))
                   (t
-                   (note-space-requirements-changed (sheet-parent pane) pane)))))))))))
+                   (let ((*top-level-sheets-to-layout* top-level-sheets))
+                     (note-space-requirements-changed (sheet-parent pane) pane))))))))
+        (mapc #'layout-frame resized-frames)
+        (dolist (frame kept-frames)
+          (multiple-value-call #'layout-frame
+            frame (bounding-rectangle-size (frame-top-level-sheet frame))))
+        (mapc #'change-space-requirements (first top-level-sheets))))))

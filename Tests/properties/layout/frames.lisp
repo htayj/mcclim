@@ -202,8 +202,7 @@
 
 (defproperty layout.batch.keep-frame-size
     ((tree (gen-layout-tree :kinds '(:leaf :box :wrapper))) (changes (gen-layout-changes)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a batch lays out the frame once for each changed pane")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-frame (frame tree)
     (holds (= 1 (layout-count-batched frame changes)))))
 

@@ -239,6 +239,12 @@ application since the last such change that a map or unmap event confirmed."))
             (bounding-rectangle-size pane)
           (layout-frame frame width height)))))
 
+(defmethod change-space-requirements :around ((pane top-level-sheet-pane)
+                                              &key &allow-other-keys)
+  (if *top-level-sheets-to-layout*
+      (pushnew pane (first *top-level-sheets-to-layout*))
+      (call-next-method)))
+
 (defmethod allocate-space ((pane top-level-sheet-pane) width height)
   (unless (pane-space-requirement pane)
     (setf (pane-space-requirement pane)
