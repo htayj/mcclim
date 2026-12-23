@@ -265,11 +265,15 @@
                                  port box sheet-1
                                  lisp-object lisp-format wire-format)))
           (dolist (lisp-format (selection-formats request))
-            (when-let ((lisp-object (port-internalize-selection
-                                     port box sheet-2
-                                     wire-object wire-format lisp-format)))
-              (return-from %fulfill-selection
-                (values lisp-object lisp-format)))))))))
+            (multiple-value-bind (lisp-object actual-format)
+                (port-internalize-selection port box sheet-2
+                                            wire-object wire-format lisp-format)
+              (when (and actual-format
+                         (or (eq lisp-format 't)
+                             (port-selection-format-equal-p
+                              port box sheet-2 actual-format lisp-format)))
+                (return-from %fulfill-selection
+                  (values lisp-object actual-format))))))))))
 
 (defgeneric port-request-selection (port box request)
   (:method ((port basic-port) (box symbol) request)
