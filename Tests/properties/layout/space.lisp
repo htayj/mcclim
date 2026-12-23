@@ -192,8 +192,7 @@
 
 (defproperty layout.compose.box-without-panes
     ((tree (gen-layout-box :contents '(:gap :fill))))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a box without panes subtracts its spacing from its size")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-pane (pane tree)
     (holds (equal (layout-major-bound tree (layout-model-requirement tree))
                   (layout-major-bound tree (layout-requirement pane))))))
