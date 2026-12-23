@@ -171,13 +171,36 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.line-breaks.no-margin-breaks-at-newlines
     ((string (gen-string-of '(#\a #\space #\newline))) (words (gen-boolean)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "with :margin nil one break repeats, without end unless :count is given")
+    (:suite :mcclim.properties.formatting)
   (holds (equal (loop for index from 0 below (length string)
                       when (char= #\newline (char string index))
                         collect (1+ index))
-                (formatting-line-breaks string :margin nil :break-strategy words
-                                               :count (1+ (length string))))))
+                (formatting-line-breaks string :margin nil :break-strategy words))))
+
+(defproperty formatting.line-breaks.always-ends
+    ((string (gen-string-of '(#\a #\m #\space #\- #\newline)))
+     (width (gen-member 0 1 3 :font)) (margin (gen-member nil -4 0 1 2 5 20))
+     (offset (gen-integer-in -10 24)) (strategy (gen-member :words :characters :dashes))
+     (count (gen-member nil 1 3)))
+    (:suite :mcclim.properties.formatting :cost :stateful)
+  (classify (cond ((null margin) :no-margin) ((plusp margin) :margin) (t :no-room)))
+  (let* ((end (length string))
+         (width (if (eq width :font) #'formatting-string-width width))
+         (steps 0)
+         (limit (* 4 (expt (+ end 2) 2)))
+         (break-fn (climi::make-break-function (formatting-strategy strategy)))
+         (breaks (climi::line-breaks
+                  string width
+                  :margin margin :initial-offset offset :count count
+                  :break-strategy (lambda (string start index)
+                                    (when (> (incf steps) limit)
+                                      (error "LINE-BREAKS does not end."))
+                                    (funcall break-fn string start index)))))
+    (holds (apply #'< -1 (append breaks (list (1+ end)))) "the breaks are ~S" breaks)
+    (when count
+      (holds (<= (length breaks) (1+ count))))
+    (when (and margin (null count) (plusp end))
+      (holds (eql end (alexandria:lastcar breaks))))))
 
 (defproperty formatting.line-breaks.bounds-and-count
     ((prefix (gen-string-of "am ")) (string (gen-string-of "am " :max-length 40))
