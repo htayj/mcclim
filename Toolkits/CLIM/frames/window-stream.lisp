@@ -98,8 +98,9 @@
         (when-let* ((sheet (frame-top-level-sheet frame))
                     (queue (sheet-event-queue sheet)))
           ;; QUEUE-READ in single-process mode calls PROCESS-NEXT-EVENT itself.
-          (loop for event = (queue-read queue)
-                do (handle-event (event-sheet event) event)))
+          (loop (force-frame-output frame)
+                (let ((event (queue-read queue)))
+                  (handle-event (event-sheet event) event))))
       (frame-exit ()
         (when-let ((fm (frame-manager frame)))
           (disown-frame fm frame))))))

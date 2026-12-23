@@ -851,14 +851,56 @@ frames and will not have focus.
     (frame-document-highlighted-presentation frame presentation input-context stream x y
                                              (frame-pointer-documentation-output frame))))
 
+;;; CLIM II specification, "Buffering of Output": FORCE-OUTPUT is performed
+;;; whenever input is requested on a stream. A command or a callback may write to
+;;; any pane, so that applies to every pane of the waiting frame and of the frames
+;;; that called it. Panes that buffer output are left to the application.
+
+(defun stream-output-pending-p (stream)
+  (or (stream-current-text-output-record stream)
+      (needs-layout-p stream)
+      (needs-scroll-p stream)
+      (not (region-equal (stream-dirty-region stream) +nowhere+))))
+
+;;; WITH-OUTPUT-BUFFERED sets the flag of the medium that draws, and (SETF
+;;; MEDIUM-BUFFERING-OUTPUT-P) sets the flag of the medium that records.
+(defun stream-buffering-output-p (stream)
+  (or (medium-buffering-output-p stream)
+      (medium-buffering-output-p (sheet-medium stream))))
+
+(defun force-frame-output (frame)
+  (loop for waiting = frame then (frame-calling-frame waiting)
+        while waiting
+        do (when-let ((top-level-sheet (frame-top-level-sheet waiting)))
+             (map-over-sheets (lambda (sheet)
+                                (when (and (typep sheet 'clim-stream-pane)
+                                           (stream-output-pending-p sheet)
+                                           (not (stream-buffering-output-p sheet)))
+                                  (force-output sheet)))
+                              top-level-sheet))))
+
+(defun force-output-before-input (pane)
+  (let ((frame (pane-frame pane)))
+    (force-frame-output frame)
+    (unless (eq frame *application-frame*)
+      (force-frame-output *application-frame*))))
+
+(defmethod event-read :before ((pane clim-stream-pane))
+  (force-output-before-input pane))
+
+(defmethod event-listen-or-wait :before
+    ((pane clim-stream-pane) &key &allow-other-keys)
+  (force-output-before-input pane))
+
 (defun simple-event-loop (&optional (frame *application-frame*))
   "An simple event loop for applications that want all events to be handled by
  handle-event methods"
   (when-let* ((sheet (frame-top-level-sheet frame))
               (queue (sheet-event-queue sheet)))
     ;; QUEUE-READ in single-process mode calls PROCESS-NEXT-EVENT itself.
-    (loop for event = (queue-read queue)
-          do (handle-event (event-sheet event) event))))
+    (loop (force-frame-output frame)
+          (let ((event (queue-read queue)))
+            (handle-event (event-sheet event) event)))))
 
 ;;; Am I missing something?  Does this need to do more? - moore
 (defmacro with-application-frame ((frame) &body body)
