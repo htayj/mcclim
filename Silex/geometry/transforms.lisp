@@ -649,7 +649,7 @@ real numbers, and default to 0."
           (values (min x1 x2) (min y1 y2) (max x1 x2) (max y1 y2))))
     (error 'rectangle-transformation-error
            :transformation transformation
-           :rect (list x1 y2 x2 y2))))
+           :rect (list x1 y1 x2 y2))))
 
 (defmethod untransform-rectangle* ((transformation transformation) x1 y1 x2 y2)
   (transform-rectangle* (invert-transformation transformation) x1 y1 x2 y2))
