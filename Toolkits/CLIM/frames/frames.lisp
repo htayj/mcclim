@@ -218,6 +218,7 @@
         (disown-frame old-manager frame))
       (when new-manager
         (adopt-frame new-manager frame)
+        (setf (%frame-manager frame) new-manager)
         (case old-state
           (:enabled (enable-frame frame))
           (:shrunk (shrink-frame frame)))))))
