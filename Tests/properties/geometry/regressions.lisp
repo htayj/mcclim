@@ -89,6 +89,12 @@
 (define-regression geometry.predicates.ellipse-contains-ellipse.pin-1
     geometry.predicates.ellipse-contains-ellipse
   (:ellipse 0 0 7 0 0 7/2 nil nil) (:ellipse 0 -1 -4 1 -5/2 7 nil nil))
+(define-regression geometry.composition.ellipses.pin-2
+    geometry.composition.ellipses
+  :intersection (:ellipse 0 1 1 9 -9 1 nil nil) (:ellipse -2 -1 9 -7 5/2 25/2 nil nil))
+(define-regression geometry.predicates.ellipse-contains-ellipse.pin-2
+    geometry.predicates.ellipse-contains-ellipse
+  (:ellipse 0 1 1 1 -1 1 nil nil) (:ellipse 0 0 1 0 -3/2 1/2 nil nil))
 (define-regression geometry.expression.areas.pin-1
     geometry.expression.areas
   (:intersection (:ellipse -1 0 2 -2 -2 4 nil nil) (:ellipse 1 -1 10 10 -20 -10 nil nil)))

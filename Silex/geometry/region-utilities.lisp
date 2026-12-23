@@ -989,13 +989,14 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
                                 (+ cx rdx1) (+ cy rdy1)
                                 (+ cx rdx2) (+ cy rdy2)))
 
+(defun ellipse-angles (ellipse)
+  (if-let ((start (ellipse-start-angle ellipse)))
+    (normalize-angle* start (ellipse-end-angle ellipse))
+    (values 0 (* 2 pi))))
+
 (defun ellipse-angles-equal (a b)
-  (flet ((angles (ellipse)
-           (if-let ((start (ellipse-start-angle ellipse)))
-             (multiple-value-list
-              (normalize-angle* start (ellipse-end-angle ellipse)))
-             (list 0 (* 2 pi)))))
-    (every #'= (angles a) (angles b))))
+  (every #'= (multiple-value-list (ellipse-angles a))
+         (multiple-value-list (ellipse-angles b))))
 
 (defun transform-ellipse-angles (tr eta1 eta2)
   (multiple-value-bind (eta1 eta2) (normalize-angle* eta1 eta2)
@@ -1267,36 +1268,118 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
                     ((null (rest parts)) (first parts))
                     (t (make-instance 'standard-region-union :regions parts))))))))))
 
+;;; Position of an outline relative to an ellipse
+;;;
+;;; A linear map takes an ellipse with the center C to a circle around the
+;;; origin with the radius ELLIPSE-DETERMINANT; ELLIPSE-IMAGE applies it to
+;;; P-C. No division is involved, so rational coordinates stay exact, and
+;;; RATIONAL makes the comparison of floats exact too.
+
+(defun ellipse-image (ellipse dx dy)
+  (destructuring-bind (rdx1 rdy1 rdx2 rdy2)
+      (mapcar #'rational (ellipse-given-radii ellipse))
+    (let ((dx (rational dx))
+          (dy (rational dy)))
+      (values (- (* dx rdy2) (* dy rdx2))
+              (- (* rdx1 dy) (* rdy1 dx))))))
+
+(defun ellipse-determinant (ellipse)
+  (destructuring-bind (rdx1 rdy1 rdx2 rdy2)
+      (mapcar #'rational (ellipse-given-radii ellipse))
+    (- (* rdx1 rdy2) (* rdx2 rdy1))))
+
+;;; Polynomials are lists of rational coefficients, highest degree first,
+;;; without leading zeros.
+
+(defun canonize-polynomial (coefficients)
+  (member-if-not #'zerop coefficients))
+
+(defun polynomial-square (p)
+  (let ((result (make-list (1- (* 2 (length p))) :initial-element 0)))
+    (loop for a in p
+          for i from 0
+          do (loop for b in p
+                   for j from 0
+                   do (incf (nth (+ i j) result) (* a b))))
+    result))
+
+(defun polynomial-remainder (a b)
+  (loop while (>= (length a) (length b))
+        do (let ((quotient (/ (first a) (first b))))
+             (setf a (rest (loop for x in a
+                                 for i from 0
+                                 collect (- x (* quotient (or (nth i b) 0)))))))
+        finally (return (canonize-polynomial a))))
+
+(defun sturm-chain (polynomial)
+  "Returns the Sturm chain of POLYNOMIAL, last element first. That element is
+the greatest common divisor of POLYNOMIAL and its derivative."
+  (let ((derivative (loop for (coefficient . more) on polynomial
+                          for degree downfrom (1- (length polynomial))
+                          while more
+                          collect (* degree coefficient)))
+        (chain (list polynomial)))
+    (when derivative
+      (push derivative chain)
+      (loop for remainder = (polynomial-remainder (second chain) (first chain))
+            while remainder
+            do (push (mapcar #'- remainder) chain)))
+    chain))
+
+(defun count-real-roots (chain)
+  "Counts the distinct real roots of the polynomial with the Sturm CHAIN."
+  (flet ((variations (signs)
+           (loop for (a b) on signs
+                 while b
+                 count (/= a b))))
+    (- (variations (loop for p in chain
+                         collect (* (signum (first p)) (if (oddp (length p)) 1 -1))))
+       (variations (loop for p in chain
+                         collect (signum (first p)))))))
+
+(defun polynomial-changes-sign-p (polynomial)
+  ;; The divisor at the end of a chain has every root with one multiplicity
+  ;; less, so the alternating sum counts the roots of odd multiplicity.
+  (loop with odd-roots = 0
+        for sign = 1 then (- sign)
+        while (rest polynomial)
+        do (let ((chain (sturm-chain polynomial)))
+             (incf odd-roots (* sign (count-real-roots chain)))
+             (setf polynomial (first chain)))
+        finally (return (plusp odd-roots))))
+
+(defun ellipse-outline-side (a b)
+  "Returns where the outline of the ellipse B, disregarding angles, lies relative
+to the ellipse A: :COINCIDENT, :INSIDE, :OUTSIDE or :CROSSING. An outline that
+only touches the other does not cross it."
+  (multiple-value-bind (acx acy) (ellipse-center-point* a)
+    (multiple-value-bind (bcx bcy) (ellipse-center-point* b)
+      (destructuring-bind (rdx1 rdy1 rdx2 rdy2) (ellipse-given-radii b)
+        (multiple-value-bind (u0 v0)
+            (ellipse-image a (- (rational bcx) (rational acx))
+                           (- (rational bcy) (rational acy)))
+          (multiple-value-bind (u1 v1) (ellipse-image a rdx1 rdy1)
+            (multiple-value-bind (u2 v2) (ellipse-image a rdx2 rdy2)
+              ;; The outline of B is C + R1 (1-t^2)/(1+t^2) + R2 2t/(1+t^2).
+              ;; Multiplying its image by 1+t^2 leaves polynomials in t.
+              (let ((excess (canonize-polynomial
+                             (mapcar (lambda (u v d) (- (+ u v) d))
+                                     (polynomial-square
+                                      (list (- u0 u1) (* 2 u2) (+ u0 u1)))
+                                     (polynomial-square
+                                      (list (- v0 v1) (* 2 v2) (+ v0 v1)))
+                                     (let ((d (square (ellipse-determinant a))))
+                                       (list d 0 (* 2 d) 0 d))))))
+                (cond ((null excess) :coincident)
+                      ((polynomial-changes-sign-p excess) :crossing)
+                      ((minusp (first excess)) :inside)
+                      (t :outside))))))))))
+
 ;;; Intersection of Ellipse vs. Ellipse
 ;;;
 ;;; This entire thing is so incomprehensible, that I have to look for
 ;;; my notes, to present the derivation for the solution of the
 ;;; conic section problem.
-
-(defun containment-ellipse/ellipse (e1 e2)
-  ;; We reduce one of the two ellipses to the unit circle.
-  (let* ((e1-tr (polar->screen e1))
-         (a (invert-transformation e1-tr)))
-    (containment-ellipse/unit-circle (transform-region a e2))))
-
-(defun containment-ellipse/unit-circle (ell)
-  (multiple-value-bind (a b c d e f) (ellipse-coefficients ell)
-    (flet ((ellipse-polynom ()
-             ;; It is rather funny that for two circles we always get a
-             ;; polynomial of degree two.
-             (canonize-polynom
-              (vector (+ (* (- b a) (- b a)) (* c c))
-                      (+ (* 2 b e) (* -2 a e) (* 2 c d))
-                      (+ (* e e) (* 2 (- b a) (+ a f)) (* -1 c c) (* d d))
-                      (+ (* 2 e a) (* 2 e f) (* -2 c d))
-                      (+ (* (+ a f) (+ a f)) (* -1 d d))))))
-      (let ((pn (ellipse-polynom)))
-        (when (= (length pn) 0)
-          (return-from containment-ellipse/unit-circle :coincident))
-        (dolist (y (newton-iteration pn 0d0) t)
-          (when (realp (sqrt (- 1 (* y y))))
-            ;; INV there are intersection points so ell is not a subset.
-            (return-from containment-ellipse/unit-circle nil)))))))
 
 (defun intersection-ellipse/ellipse (e1 e2)
   ;; We reduce one of the two ellipses to the unit circle.

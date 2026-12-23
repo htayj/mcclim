@@ -314,8 +314,7 @@ may bound no area, in which case the region need not hold it."
 (defproperty geometry.composition.ellipses
     ((operation (gen-geometry-operation))
      (a (gen-geometry-full-ellipse)) (b (gen-geometry-full-ellipse)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the intersection of crossing ellipses can be one of them")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-pair operation a b))
 
 (defproperty geometry.composition.line-and-rectangle
@@ -422,8 +421,7 @@ may bound no area, in which case the region need not hold it."
 (defproperty geometry.expression.areas
     ((expression (gen-geometry-expression #'gen-geometry-unsliced-area 3
                                           #'gen-invertible-transformation)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the intersection of crossing ellipses can be one of them" :cost :stateful :max-size 10)
+    (:suite :mcclim.properties.geometry :cost :stateful :max-size 10)
   (geometry-check-lattice expression (realize expression)))
 
 (defproperty geometry.expression.paths
@@ -668,8 +666,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.predicates.ellipse-contains-ellipse
     ((a (gen-geometry-full-ellipse)) (b (gen-geometry-full-ellipse)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "an ellipse can claim to contain one that crosses it")
+    (:suite :mcclim.properties.geometry)
   (when (region-contains-region-p (realize a) (realize b))
     (classify :contains)
     (loop for (x y) in (geometry-lattice b)
