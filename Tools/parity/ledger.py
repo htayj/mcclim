@@ -36,6 +36,8 @@ RANK = list(STATUSES)
 STUBS = {
     "compose-in": "methods compiled out with #+nyi",
     "compose-over": "methods compiled out with #+nyi",
+    "medium-copy-area": "the basic-medium methods signal \"not implemented\", and the SDL2 "
+                        "OpenGL, PDF, SVG and PostScript media define none of their own",
     "queue-repaint": "the standard-repainting-mixin method signals \"Not implemented yet!\" "
                      "when the sheet has a mirrored ancestor",
 }
@@ -44,8 +46,6 @@ MARKERS_NOT_STUBS = {
     "display-command-table-menu": "the marker belongs to the next form, "
                                   "menu-choose-command-from-command-table",
     "note-gadget-deactivated": "the marker is a comment about re-arming",
-    "medium-copy-area": "the basic-medium methods signal an error by design; "
-                        "CLX, Null and render media define their own",
 }
 
 FACT_KIND = {"variable": "variable", "constant": "variable", "type": "type",

@@ -1,6 +1,7 @@
 """The Markdown summary of a ledger. Everything in it comes from the ledger."""
 from collections import Counter
 
+NAMES = {"mcclim": "McCLIM", "franz": "Franz"}
 AGREEING = ("conforms", "extended")
 
 
@@ -39,7 +40,7 @@ def gap_tables(ledger, side, other):
             continue
         parts.append(f"### `{status}` ({len(here)})\n\n{meaning[0].upper() + meaning[1:]}.\n")
         parts.append(table(
-            ("Spec entry", "Kind", "Name", "Finding", other.capitalize()),
+            ("Spec entry", "Kind", "Name", "Finding", NAMES[other]),
             [(row["id"], row["kind"], f"`{row['name']}`", "; ".join(row[side]["issues"]),
               row[other]["status"]) for row in here]))
     return "\n".join(parts)
