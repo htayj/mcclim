@@ -126,6 +126,9 @@ DOMAIN with its trial."
 (defproperty self-test.times-out ((n (integer))) (:suite nil)
   (sleep (+ 60 (abs n))))
 
+(defproperty self-test.spins ((n (integer))) (:suite nil)
+  (loop (setf n (logxor n 1))))
+
 (defproperty self-test.signals-serious-condition ((n (integer))) (:suite nil)
   (error 'serious-but-not-an-error :number n))
 
@@ -133,17 +136,61 @@ DOMAIN with its trial."
   (exhaust-stack n))
 
 (5am:test self-test.trapped-conditions
-  (let ((brief (make-budget :name :brief :trials 10 :max-size 10 :time-cap 1/4))
-        (*shrink-seconds* 1/2))
-    (loop for (name type) in '((self-test.times-out sb-ext:timeout)
-                               (self-test.signals-serious-condition
-                                serious-but-not-an-error)
-                               (self-test.exhausts-stack storage-condition))
-          for outcome = (check-property name :seed *self-test-seed* :budget brief)
-          for failure = (outcome-failure outcome)
-          do (5am:is (eq :failed (outcome-status outcome)))
+  (loop for (name type wall-seconds) in '((self-test.times-out sb-ext:timeout 1/2)
+                                          (self-test.spins sb-ext:timeout 300)
+                                          (self-test.signals-serious-condition
+                                           serious-but-not-an-error 300)
+                                          (self-test.exhausts-stack
+                                           storage-condition 300))
+        do (let* ((*wall-seconds* wall-seconds)
+                  (*minimum-seconds* 1/4)
+                  (*shrink-seconds* 1/2)
+                  (outcome (check-property name :seed *self-test-seed*
+                                                :budget (brief-budget 10 1/4)))
+                  (failure (outcome-failure outcome)))
+             (5am:is (eq :failed (outcome-status outcome)))
              (5am:is (subtypep (first (failure-kind failure)) type))
              (check-reported-and-replayed failure))))
+
+(defun brief-budget (trials time-cap)
+  (make-budget :name :brief :trials trials :max-size 10 :time-cap time-cap))
+
+(defun burn-cpu (seconds)
+  (loop with end = (+ (cpu-now) seconds)
+        while (< (cpu-now) end)))
+
+(defproperty self-test.sleeps-past-its-cap ((n (integer))) (:suite nil)
+  (sleep 3/4)
+  (holds (integerp n)))
+
+(5am:test self-test.waiting-is-not-stuck
+  (let* ((*minimum-seconds* 1/2)
+         (outcome (check-property 'self-test.sleeps-past-its-cap
+                                  :seed *self-test-seed*
+                                  :budget (brief-budget 2 1/2))))
+    (5am:is (eq :passed (outcome-status outcome)))
+    (5am:is (= 2 (outcome-trials outcome)))))
+
+(defproperty self-test.burns-cpu ((n (integer))) (:suite nil)
+  (burn-cpu 1/20)
+  (holds (integerp n)))
+
+(defproperty self-test.burns-cpu-and-fails ((n (integer))) (:suite nil)
+  (burn-cpu 1/20)
+  (holds (not (integerp n))))
+
+(5am:test self-test.used-up-cap-leaves-the-minimum
+  (let ((*shrink-seconds* 1/50)
+        (brief (brief-budget 10 1/50)))
+    (5am:is (eq :passed (outcome-status
+                         (check-property 'self-test.burns-cpu
+                                         :seed *self-test-seed* :budget brief))))
+    (let ((failure (outcome-failure
+                    (check-property 'self-test.burns-cpu-and-fails
+                                    :seed *self-test-seed* :budget brief))))
+      (5am:is (eq 'property-violation (first (failure-kind failure))))
+      (5am:is (equal "shrinking stopped at its limit" (failure-note failure)))
+      (check-reported-and-replayed failure))))
 
 ;;; Properties that are false on purpose, with the descriptors they shrink to
 

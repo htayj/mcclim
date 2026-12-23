@@ -90,9 +90,8 @@ shrunk descriptors with no handlers, so the original condition reaches the
 debugger. It returns `:passed` or `:discarded` if the trial does not fail.
 
 Shrinking accepts only failures of the same kind: the same `holds` form or the
-same condition type. It stops after 2,000 calls of the body or 10 seconds and
-says so. Timeouts are not shrunk. A trial can also time out because earlier
-trials used up the property's cap; the note gives the trial's own running time.
+same condition type. It stops after 2,000 calls of the body or 10 seconds of CPU
+time and says so. Timeouts are not shrunk.
 
 Paste the `pin` line into the module's `regressions.lisp`. The descriptors are
 literals, one for each generator of the property:
@@ -229,10 +228,19 @@ it valid, for example by taking indices modulo the number of live objects.
 
 ## Budgets
 
-|       | trials light / stateful / heavy | size     | list length, stateful | cap per property |
-|-------|---------------------------------|----------|-----------------------|------------------|
-| quick | 100 / 50 / 25                   | 2 to 30  | up to 40              | 10 s             |
-| deep  | 5,000 / 2,500 / 1,250           | 2 to 100 | up to 300             | 10 min           |
+|       | trials light / stateful / heavy | size     | list length, stateful | CPU cap per property |
+|-------|---------------------------------|----------|-----------------------|----------------------|
+| quick | 100 / 50 / 25                   | 2 to 30  | up to 40              | 10 s                 |
+| deep  | 5,000 / 2,500 / 1,250           | 2 to 100 | up to 300             | 10 min               |
+
+The cap counts CPU time of the test thread, so waiting for a processor on a busy
+machine does not use it up. It limits a single trial to what the earlier trials
+left over, but never to less than 2 s (`*minimum-seconds*`), also while
+shrinking. A trial that uses no CPU time, for example in a deadlock, is stopped
+after 300 s elapsed (`*wall-seconds*`). Either limit signals
+`time-limit-exceeded`, a subtype of `sb-ext:timeout`, and its report gives both
+times. `(with-time-limit (seconds) body...)` sets a CPU limit inside a body; it
+has no minimum. CPU time of other threads that a body starts is not counted.
 
 Lists have at most 20 elements in light and heavy properties, and less when
 nested. Render at 64 by 64 or smaller unless the property is about size.
