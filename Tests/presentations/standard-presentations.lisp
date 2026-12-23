@@ -485,13 +485,13 @@
    '(()               "1"     parse-error)
    '((number)         "T"     parse-error)
    ;; Valid
-   '((number)         "1"     1      2 number)
-   '((integer number) "1"     1      2 integer)
-   '((integer number) "1.2f0" 1.2f0  6 number)
-   '((boolean symbol) "Yes"   t      4 boolean)
-   '((boolean symbol) ":FOO"  :foo   5 symbol)
-   '((symbol boolean) "Yes"   yes    4 symbol)
-   '((symbol boolean) ":FOO"  :foo   5 symbol)))
+   '((number)         "1"     1      1 number)
+   '((integer number) "1"     1      1 integer)
+   '((integer number) "1.2f0" 1.2f0  5 number)
+   '((boolean symbol) "Yes"   t      3 boolean)
+   '((boolean symbol) ":FOO"  :foo   4 symbol)
+   '((symbol boolean) "Yes"   yes    3 symbol)
+   '((symbol boolean) ":FOO"  :foo   4 symbol)))
 
 (define-presentation-type-tests (and)
   :typep

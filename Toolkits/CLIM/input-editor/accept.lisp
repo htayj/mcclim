@@ -216,12 +216,14 @@
   (declare (ignore view default default-type
                    activation-gestures additional-activation-gestures
                    delimiter-gestures additional-delimiter-gestures))
-  (let ((stream (make-instance 'string-input-stream :string string
-                                                    :start start :end end)))
+  (let ((stream (make-instance 'string-input-stream :string (subseq string 0 end)
+                                                    :start start)))
     (multiple-value-bind (object type)
         (with-keywords-removed (args (:start :end))
           (apply #'accept type :stream stream args))
-      (values object type (stream-scan-pointer stream)))))
+      ;; The activation gesture that ends the string is not part of it.
+      (values object type (min (stream-scan-pointer stream)
+                               (length (stream-input-buffer stream)))))))
 
 (defun accept-using-read
     (stream ptype &key ((:read-eval *read-eval*) nil) &allow-other-keys)
