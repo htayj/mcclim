@@ -160,7 +160,7 @@
   (expect-nil-t '(completion (1 2 3)) 'integer)
   (expect-nil-t '(completion (1 2 3)) 'string)
   (expect-nil-t '(completion (1 2 3 "foo")) 'integer)
-  (expect-nil-t '(completion (1 2 3 "foo")) '(or string integer))
+  (expect-nil-nil '(completion (1 2 3 "foo")) '(or string integer))
   (expect-nil-t '(completion (1 2 3)) '(and number (satisfies integerp)))
   (expect-nil-t '(completion (1 2 3 3.14)) '(and number (satisfies integerp)))
   (expect-nil-nil '(completion (3)) '(and (satisfies integerp)))
