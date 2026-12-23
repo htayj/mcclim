@@ -206,7 +206,7 @@
                (compose-transformation-with-translation transf dx dy)))))))
 
 ;;; RESIZE-SHEET dimensions WIDTH and HEIGHT are expressed in the device
-;;; coordinates. When we resize the sheet its region is scaled without changing
+;;; coordinates, or in sheet coordinates if the sheet is not grafted. When we resize the sheet its region is scaled without changing
 ;;; the transformation except for the following situations:
 ;;;
 ;;; - old-width=0 or old-height=0 we can't compute sx or sy
@@ -218,7 +218,9 @@
 ;;; bounding rectangle (to preserve a position of the sheet). -- jd 2021-02-24
 (defmethod resize-sheet ((sheet basic-sheet) width height)
   (let* ((region (sheet-region sheet))
-         (transf (sheet-device-transformation sheet))
+         (transf (if (sheet-grafted-p sheet)
+                     (sheet-device-transformation sheet)
+                     +identity-transformation+))
          (region* (transform-region transf region)))
     (with-bounding-rectangle* (x1 y1 x2 y2) region*
       (let ((new-width (max width 0))

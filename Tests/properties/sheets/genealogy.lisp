@@ -239,8 +239,7 @@ one on top."
 
 (defproperty sheets.geometry.resize-ungrafted
     ((width (gen-sheets-even 1 25)) (height (gen-sheets-even 1 25)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "RESIZE-SHEET needs a medium, so it signals on an ungrafted sheet")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((node (sheets-node-in world nil :leaf)))
       (sheets-attempt '() (lambda () (resize-sheet (sheets-node-sheet node) width height)))

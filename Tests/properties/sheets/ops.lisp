@@ -230,10 +230,9 @@ SHEETS.MIRRORS.ENABLE-UNGRAFTED."
         (sheets-model-move node x y)))))
 
 (defmethod sheets-perform ((kind (eql :resize)) world &rest arguments)
-  "Only for grafted sheets: see SHEETS.GEOMETRY.RESIZE-UNGRAFTED."
   (destructuring-bind (index width height) arguments
     (let ((node (sheets-child-node world index)))
-      (when (and node (sheets-live-p node))
+      (when node
         (sheets-attempt '() (lambda ()
                               (resize-sheet (sheets-node-sheet node) width height)))
         (sheets-model-resize node width height)))))
