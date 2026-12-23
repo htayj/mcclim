@@ -175,6 +175,21 @@
 
 ;;; Cell formatting
 
+;;; Text occupies its line from the cursor on, even where it leaves no ink.
+(defun cell-content-position (cell)
+  (if (zerop (output-record-count cell))
+      (values 0 0)
+      (multiple-value-bind (left top) (bounding-rectangle-position cell)
+        (labels ((visit (record)
+                   (if (text-displayed-output-record-p record)
+                       (multiple-value-bind (x y)
+                           (output-record-start-cursor-position record)
+                         (minf left x)
+                         (minf top y))
+                       (map-over-output-records #'visit record))))
+          (map-over-output-records #'visit cell))
+        (values left top))))
+
 ;;; STANDARD-CELL-OUTPUT-RECORD class
 (defclass standard-cell-output-record (cell-output-record
                                        standard-sequence-output-record)
@@ -193,10 +208,11 @@
      (min-height :default 0
                  :transform (parse-space stream (or min-height 0) :vertical)))
   ((stream record)
-   (with-output-to-output-record (stream nil nil :parent record)
-     (ensure-gutter stream 0 0
-                    (cell-min-width record)
-                    (cell-min-height record)))
+   (multiple-value-bind (left top) (cell-content-position record)
+     (with-output-to-output-record (stream nil nil :parent record)
+       (ensure-gutter stream left top
+                      (cell-min-width record)
+                      (cell-min-height record))))
    (stream-add-output-record stream record)
    record))
 

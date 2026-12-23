@@ -464,8 +464,7 @@ cell or, if EQUALIZE, of the widest cell of the table."
 
 (defproperty formatting.cell.fits-its-output
     ((x (gen-integer-in 0 30)) (y (gen-integer-in 0 30)) (box (gen-formatting-box)))
-    (:suite :mcclim.properties.formatting
-     :known-failure "a cell also covers the space between its origin and its output")
+    (:suite :mcclim.properties.formatting)
   (destructuring-bind (width height) (rest box)
     (let ((cell (first (first (formatting-table-lines
                                (formatting-table-capture (stream)
