@@ -61,8 +61,7 @@
 
 (defproperty records.extent-ignores-empty-children
     ((operations (gen-records-operations :smallest 0)))
-    (:suite :mcclim.properties.records :cost :stateful :max-size 30
-     :known-failure "a changed child that is empty still stretches its parent")
+    (:suite :mcclim.properties.records :cost :stateful :max-size 30)
   (records-check-every-step operations #'records-check-extents))
 
 ;;; Extent computed from scratch

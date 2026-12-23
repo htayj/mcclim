@@ -548,6 +548,14 @@ the associated sheet can be determined."
             ;; might be. This case shouldn't be really necessary.
             ((not (output-record-parent changed-child))
              (%tree-recompute-extent* record))
+            ;; An empty child has no extent. Removing the old one changes
+            ;; nothing if it was empty too or did not touch an edge.
+            ((null-bounding-rectangle-p changed-child)
+             (if (or (and (= old-min-x old-max-x) (= old-min-y old-max-y))
+                     (and (< ox1 old-min-x) (< old-max-x ox2)
+                          (< oy1 old-min-y) (< old-max-y oy2)))
+                 (values ox1 oy1 ox2 oy2)
+                 (%tree-recompute-extent* record)))
             ;; 1) Only one child of record, and we already have the bounds.
             ;; 2) Our record occupied no space so the new child is the rectangle.
             ((or (eql (output-record-count record) 1)
