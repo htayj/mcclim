@@ -1212,6 +1212,53 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
            (y2 (+ (* m-slope x2) b-slope)))
       (values (+ cx x1) (+ cy y1) (+ cx x2) (+ cy y2)))))
 
+;;; Intersection of Line vs. the sector between two angles
+
+(defun intersection-line/sector (line cx cy start-angle end-angle)
+  "Returns the parts of LINE seen from CX,CY between START-ANGLE and END-ANGLE."
+  (multiple-value-bind (x1 y1) (line-start-point* line)
+    (multiple-value-bind (x2 y2) (line-end-point* line)
+      (let* ((dx (- x2 x1))
+             (dy (- y2 y1))
+             (px (- cx x1))
+             (py (- cy y1))
+             ;; A line through the center changes sides there.
+             (cuts (list (/ (+ (* px dx) (* py dy))
+                            (+ (* dx dx) (* dy dy))))))
+        (loop for angle in (list start-angle end-angle)
+              for ray-dx = (cos angle)
+              for ray-dy = (- (sin angle))
+              for cross = (- (* dx ray-dy) (* dy ray-dx))
+              unless (zerop cross)
+                do (push (/ (- (* px ray-dy) (* py ray-dx)) cross) cuts))
+        (setf cuts (append '(0)
+                           (sort (remove-if-not (lambda (k) (< 0 k 1)) cuts) #'<)
+                           '(1)))
+        (flet ((visible-p (k)
+                 (arc-contains-point-p start-angle end-angle
+                                       (- (* k dx) px) (- (* k dy) py)))
+               (part (k1 k2)
+                 (if (and (= k1 0) (= k2 1))
+                     line
+                     (make-line* (+ x1 (* k1 dx)) (+ y1 (* k1 dy))
+                                 (+ x1 (* k2 dx)) (+ y1 (* k2 dy))))))
+          (collect (parts)
+            (loop with from = nil
+                  for (k1 k2) on cuts
+                  while k2
+                  do (if (visible-p (/ (+ k1 k2) 2))
+                         (unless from
+                           (setf from k1))
+                         (when from
+                           (parts (part from k1))
+                           (setf from nil)))
+                  finally (when from
+                            (parts (part from 1))))
+            (let ((parts (remove +nowhere+ (parts))))
+              (cond ((null parts) +nowhere+)
+                    ((null (rest parts)) (first parts))
+                    (t (make-instance 'standard-region-union :regions parts))))))))))
+
 ;;; Intersection of Ellipse vs. Ellipse
 ;;;
 ;;; This entire thing is so incomprehensible, that I have to look for

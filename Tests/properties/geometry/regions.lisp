@@ -341,8 +341,7 @@ may bound no area, in which case the region need not hold it."
 (defproperty geometry.composition.line-and-slice
     ((operation (gen-geometry-operation))
      (line (gen-geometry-near-line)) (ellipse (gen-geometry-slice)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "a line that crosses both sides of a narrow pie slice is clipped to the parts outside it")
+    (:suite :mcclim.properties.geometry)
   (geometry-check-path-and-area operation line ellipse #'geometry-check-rounded-paths))
 
 (defproperty geometry.composition.path-and-rectangle-set
