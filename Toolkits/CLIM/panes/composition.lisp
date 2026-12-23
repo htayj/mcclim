@@ -756,9 +756,6 @@ application since the last such change that a map or unmap event confirmed."))
 
 ;;; TABLE PANE
 
-;;; TODO: The table and grid panes should respect the :x-spacing,
-;;; :y-spacing, and :spacing initargs.
-
 (defclass table-pane (multiple-child-composite-pane)
   ((array
     :documentation "Two-dimensional array holding the child panes as they are to be arranged."))
@@ -956,21 +953,18 @@ application since the last such change that a map or unmap event confirmed."))
 
 (defmethod allocate-space ((pane grid-pane) width height)
   (with-slots (array x-spacing y-spacing) pane
-    (loop with nb-kids-p-l = (array-dimension array 1)
-          with nb-kids-p-c = (array-dimension array 0)
-          for c from nb-kids-p-c downto 1
-          for row-index from 0 by 1
-          for tmp-height = height then (decf tmp-height new-height)
-          for new-height = (/ tmp-height c)
-          for y = 0 then (+ y new-height y-spacing)
-          do (loop
-               for col-index from 0 by 1
-               for l from nb-kids-p-l downto 1
-               for child = (aref array row-index col-index)
-               for tmp-width = width then (decf tmp-width new-width)
-               for new-width = (/ tmp-width l)
-               for x = 0 then (+ x new-width x-spacing)
-               if child do (move-and-resize-sheet child x y new-width new-height)))))
+    (destructuring-bind (row-count column-count) (array-dimensions array)
+      (flet ((cell-size (size count spacing)
+               (max 0 (/ (- size (* spacing (1- count))) count))))
+        (let ((cell-width (cell-size width column-count x-spacing))
+              (cell-height (cell-size height row-count y-spacing)))
+          (dotimes (row row-count)
+            (dotimes (column column-count)
+              (when-let ((child (aref array row column)))
+                (move-and-resize-sheet child
+                                       (* column (+ cell-width x-spacing))
+                                       (* row (+ cell-height y-spacing))
+                                       cell-width cell-height)))))))))
 
 ;;; SPACING PANE
 

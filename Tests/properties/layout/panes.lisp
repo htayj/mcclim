@@ -232,8 +232,7 @@
 (defproperty layout.allocate.grid-spacing
     ((tree (gen-layout-table :kind :grid))
      (x-fraction (gen-layout-fraction)) (y-fraction (gen-layout-fraction)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "the cells of a grid with spacing extend past its edges")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-allocated (pane tree x-fraction y-fraction)
     (layout-check-grid pane)))
 
