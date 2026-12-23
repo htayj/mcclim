@@ -264,8 +264,7 @@ SHEETS.HYGIENE.TOP-LEVEL-FOCUS."
 
 (defproperty sheets.events.native-coordinates
     ((from (gen-integer-in 0 4)) (to (gen-integer-in 0 4)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "a replicated event keeps the native coordinates of another mirror")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((port (sheets-world-port world))
           (nodes (sheets-standard-tree world)))

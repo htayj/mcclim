@@ -261,7 +261,12 @@
         (when (typep new-event 'pointer-event)
           (get-pointer-position (target-sheet new-event)
             (setf (slot-value new-event 'sheet-x) x
-                  (slot-value new-event 'sheet-y) y)))
+                  (slot-value new-event 'sheet-y) y)
+            (unless (eq (sheet-mirrored-ancestor sheet)
+                        (sheet-mirrored-ancestor target-sheet))
+              (setf (values (slot-value new-event 'x) (slot-value new-event 'y))
+                    (transform-position (sheet-native-transformation target-sheet)
+                                        x y)))))
         (setf (slot-value new-event 'sheet) target-sheet)
         (dispatch-event target-sheet new-event))))
 
