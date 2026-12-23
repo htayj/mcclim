@@ -23,6 +23,7 @@
 ;;;
 ;;; - (queue-peek queue)
 ;;; - (queue-peek-if fun queue)
+;;; - (queue-peek-discarding fun queue)
 ;;;
 ;;; - (queue-listen queue)
 ;;; - (queue-listen-or-wait queue timeout wait-function)
@@ -121,6 +122,12 @@
     (when (null (queue-head queue))
       (setf (queue-tail queue) nil))
     res))
+
+(defun %queue-peek-discarding (predicate queue)
+  (loop while (queue-head queue)
+        until (funcall predicate (first (queue-head queue)))
+        do (%queue-read queue))
+  (first (queue-head queue)))
 
 (defun %queue-drain (queue)
   (let ((res (queue-head queue)))
@@ -322,6 +329,12 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (loop while (queue-process-next-event queue :timeout 0))
   (find-if predicate (queue-head queue)))
 
+(defmethod queue-peek-discarding (predicate (queue simple-queue))
+  (do-port-force-output queue)
+  (check-schedule queue)
+  (loop while (queue-process-next-event queue :timeout 0))
+  (%queue-peek-discarding predicate queue))
+
 (defmethod queue-listen-or-wait
     ((queue simple-queue) timeout wait-function)
   (do-port-force-output queue)
@@ -442,6 +455,12 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (check-schedule queue)
   (with-lock-held ((queue-lock queue))
     (find-if predicate (queue-head queue))))
+
+(defmethod queue-peek-discarding (predicate (queue concurrent-queue))
+  (do-port-force-output queue)
+  (check-schedule queue)
+  (with-lock-held ((queue-lock queue))
+    (%queue-peek-discarding predicate queue)))
 
 (defmethod queue-listen-or-wait
     ((queue concurrent-queue) timeout wait-function)

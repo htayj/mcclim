@@ -70,7 +70,8 @@
 
 (defmethod event-peek ((sheet standard-sheet-input-mixin) &optional event-type)
   (if event-type
-      (queue-peek-if (lambda (x) (typep x event-type)) (sheet-event-queue sheet))
+      (queue-peek-discarding (lambda (event) (typep event event-type))
+                             (sheet-event-queue sheet))
       (queue-peek (sheet-event-queue sheet))))
 
 (defmethod event-unread ((sheet standard-sheet-input-mixin) event)

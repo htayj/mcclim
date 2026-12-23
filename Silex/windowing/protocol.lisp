@@ -151,6 +151,11 @@ If queue is empty returns NIL."))
 which satisfies PREDICATE. Queue is left unchanged. Returns NIL if there is no
 such item."))
 
+(defgeneric queue-peek-discarding (predicate queue)
+  (:documentation "Removes items from the front of the queue until the first one
+satisfies PREDICATE. Returns that item, which stays in the queue, or NIL if there
+is no such item."))
+
 (defgeneric queue-listen (queue)
   (:documentation "Returns true if there are any items in the queue. Otherwise
 returns NIL."))

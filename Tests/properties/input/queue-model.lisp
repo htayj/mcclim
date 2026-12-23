@@ -261,8 +261,7 @@
 
 (defproperty input.queue.typed-peek-discards-other-events
     ((before (gen-integer-in 0 3)))
-    (:suite :mcclim.properties.input
-     :known-failure "event-peek with a type leaves the other events in the queue")
+    (:suite :mcclim.properties.input)
   (let* ((sheet (make-instance 'input-child-sheet))
          (press (input-make-event :press sheet 0 0)))
     (setf (climi::queue-port (sheet-event-queue sheet)) (make-instance 'input-silent-port))
