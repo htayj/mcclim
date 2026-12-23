@@ -62,9 +62,9 @@ Planted defects:
 | No. | Result |
 |---|---|
 | 23 | Confirmed, finding 1 |
-| 24 | Confirmed, finding 2. With `errorp` true the error is a missing method on `NIL`, not "is not a child" |
-| 25 | Confirmed and worse than suspected: the call does not return, finding 3 |
-| 26 | Confirmed, finding 4. A record at (5,6) left with only an empty child gets the extent (0 0 0 0); seen in a separate probe, not pinned |
+| 24 | Confirmed, finding 8. With `errorp` true the error is a missing method on `NIL`, not "is not a child" |
+| 25 | Confirmed and worse than suspected: the call does not return, finding 7 |
+| 26 | Confirmed, finding 11. A record at (5,6) left with only an empty child gets the extent (0 0 0 0); seen in a separate probe, not pinned |
 
 ## Findings
 
