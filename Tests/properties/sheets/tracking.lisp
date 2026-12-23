@@ -232,7 +232,6 @@ disowned: see SHEETS.FRAMES.ADOPT-AGAIN."
       (adopt-frame manager frame)
       (enable-frame frame)
       (sheets-server-move-pointer port 300 300)
-      (sheets-pump-port port)
       (holds (event-read-no-hang (frame-top-level-sheet frame))))))
 
 (defproperty sheets.frames.disable-settles
