@@ -143,23 +143,21 @@ and SHEETS.GEOMETRY.REPARENTED-NATIVE-POSITION test what happens without this."
       (sheets-adopt world parent child))))
 
 (defun sheets-disown (parent child &optional (errorp t))
-  (when (sheets-attempt (unless (eq parent (sheets-node-parent child))
-                          (if (eq (sheets-node-kind parent) :leaf)
-                              '(error)
-                              '(climi::sheet-is-not-child)))
-                        (lambda ()
-                          (sheet-disown-child (sheets-node-sheet parent)
-                                              (sheets-node-sheet child)
-                                              :errorp errorp)))
-    (sheets-model-disown parent child)))
+  (let ((parentp (eq parent (sheets-node-parent child))))
+    (when (and (sheets-attempt (unless (or parentp (not errorp))
+                                 '(climi::sheet-is-not-child))
+                               (lambda ()
+                                 (sheet-disown-child (sheets-node-sheet parent)
+                                                     (sheets-node-sheet child)
+                                                     :errorp errorp)))
+               parentp)
+      (sheets-model-disown parent child))))
 
 (defmethod sheets-perform ((kind (eql :disown)) world &rest arguments)
-  "Disowning a stranger with ERRORP false is left to
-SHEETS.GENEALOGY.DISOWN-STRANGER."
   (destructuring-bind (parent child errorp) arguments
     (let ((parent (sheets-any-node world parent))
           (child (sheets-child-node world child)))
-      (when (and child (or errorp (eq parent (sheets-node-parent child))))
+      (when child
         (sheets-disown parent child errorp)))))
 
 (defmethod sheets-perform ((kind (eql :disown-from-parent)) world &rest arguments)

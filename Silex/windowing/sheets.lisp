@@ -94,10 +94,12 @@
     (map-over-sheets (curry #'note-sheet-grafted-internal (port sheet)) child)
     (map-over-sheets #'note-sheet-grafted child)))
 
-(defmethod sheet-disown-child :before
+(defmethod sheet-disown-child :around
     ((sheet basic-sheet) (child sheet) &key (errorp t))
-  (when (and (not (member child (sheet-children sheet))) errorp)
-    (error 'sheet-is-not-child)))
+  (cond ((member child (sheet-children sheet))
+         (call-next-method))
+        (errorp
+         (error 'sheet-is-not-child))))
 
 (defmethod sheet-disown-child :after
     ((sheet basic-sheet) (child sheet) &key (errorp t))

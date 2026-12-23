@@ -155,8 +155,7 @@ a mirrored child."
 
 (defproperty sheets.genealogy.disown-stranger
     ((kind (gen-member :multi :single)) (occupied (gen-boolean)) (parented (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "disowning a stranger with ERRORP false detaches it from its parent")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let* ((top (sheets-node-in world t :top))
            (parent (sheets-node-in world top kind))
