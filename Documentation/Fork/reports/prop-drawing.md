@@ -1,11 +1,13 @@
 # prop-drawing: property suite for drawing, clipping and designs
 
-Branch `w/prop-drawing`, based on `778db5ee`. Brief 5.2 of
+Branch `w/prop-drawing`, started at `778db5ee` and since merged with master at
+`6ba21bec`, which has the geometry fixes. Brief 5.2 of
 `Documentation/Fork/plans/properties.md`. Product code was not edited.
 
-- **78 properties** cover the laws of section 2.2: 52 hold on unmodified code
-  and 26 are known failures, each with a pinned descriptor.
-- **The 26 known failures come down to 19 findings**, listed below. The most
+- **78 properties** cover the laws of section 2.2: 53 hold on this master
+  and 25 are known failures, each with a pinned descriptor.
+- **The 25 known failures come down to 18 open findings**, listed below. Finding 14
+  is fixed by the geometry work. The most
   damaging are values that leak out of `with-drawing-options` (finding 4) and
   clips that paint one extra column and row (finding 1).
 - **All 7 planted defects are caught**, the four of the brief and three more.
@@ -15,6 +17,35 @@ Branch `w/prop-drawing`, based on `778db5ee`. Brief 5.2 of
   (Ghostscript 10.08.0) for PDF.
 
 ## Results
+
+### On master `6ba21bec`
+
+Runs of all suites on the committed sources of `e222a994`, made as described below:
+
+| Options | Result |
+|---|---|
+| `--seed 20261223`, `--seed 1` and `--seed 2` (quick) | exit 0 each, 1041 of 1044 checks pass, 3 skipped, 0 fail |
+| `--planted --seed 7` | exit 0, 76 of 76 caught, among them the 7 of this suite |
+
+    PROPERTY-RUN seed=20261223 budget=quick sbcl=2.6.8
+    PROPERTY-RUN seed=1 budget=quick sbcl=2.6.8
+    PROPERTY-RUN seed=2 budget=quick sbcl=2.6.8
+    each: Did 1044 checks.
+       Pass: 1041 (99%)
+       Skip: 3 ( 0%)
+       Fail: 0 ( 0%)
+
+    PROPERTY-RUN seed=7 budget=quick sbcl=2.6.8
+    PLANTED-SUMMARY defects=76 caught=76 survived=0
+
+All known failures of this suite were checked again, by their pins and by random
+trials with 12 seeds. One is cured, `transform.slice-agrees-with-geometry`.
+`transform.curved-outlines-have-no-holes` reported an unexpected success for one of
+its two pins only; the other still failed, so it stays a known failure (finding 13).
+The pins of the other 24 still fail. The 53 sound properties pass for 12 seeds, in a
+scratch image. The suite now has 78 properties and 28 pins.
+
+### Before the merge
 
 Each run was made as `flock SLOT agent-job --memory-max 4G -- nix develop -c
 scripts/properties` with the options below and `TMPDIR` on disk. All but the deep
@@ -166,14 +197,19 @@ Property names omit the prefix `drawing.`.
     - Cause: `Extensions/render/render/prim-arc.lisp:134-137`. Splitting into
       quarters can leave an arc of almost no length and arbitrary direction. Patched.
     - Ink can also be missing where the pieces of the outline join, up to a pixel
-      that is not painted at all. The patch cures the case found by the deep run,
-      but in a scan of 800 outlines 4 stayed up to 11 levels too light with it, for
-      a reason that was not isolated. It was not tried on the unpainted pixel.
+      that is not painted at all: `(:ellipse 50 50 47 2 0 32 nil nil)` with
+      thickness 6 at pixel (2, 50). The same patch cures that. In a scan of 3000
+      outlines some stayed up to 23 levels too light with it, for a reason that was
+      not isolated.
+    - **Not cured by the geometry fixes.** They only move the rounding. The
+      descriptor of the deep run now passes, but the same ellipse a few pixels
+      away fails, and so does the one above.
     - Required: as in finding 12.
     - Properties `scene.translation-moves-curved-outlines` and
       `transform.curved-outlines-have-no-holes`.
 14. **A slice under a scaling or reflection is drawn with the wrong angles.**
-    - Cause: finding 15 of `prop-geometry.md`. Patched.
+    - **Fixed** on master (`851fd8db`): its pin and 12 seeds pass, and the mark is
+      removed. The cause was finding 15 of `prop-geometry.md`.
     - Property `transform.slice-agrees-with-geometry`.
 
 ### Text
@@ -245,8 +281,8 @@ reported as skipped.
 - `oracle.lisp` decides for each pixel, without calling McCLIM, whether its square
   lies inside a shape, outside it, or on an edge. Edge pixels are not checked.
 - The band around an edge is one pixel wide. It is 0 for integer rectangles and 2
-  for vector backends and for membership in ellipses, because of finding 7 of
-  `prop-geometry.md`.
+  for vector backends. Ellipses needed 2 as well until master decided membership in
+  them exactly.
 - Three planted defects were added to those of the brief: strokes that are too
   thick, `compose-over` with its operands exchanged, and text measured too short.
 - After a fix, remove `:known-failure` from the properties whose pins then pass.
@@ -266,9 +302,8 @@ reported as skipped.
 
 ## Not run
 
-- A deep run on the final sources. The one deep run allowed was made on `911d0e1e`,
+- A deep run on the final sources or on the merged master. The one deep run allowed was made on `911d0e1e`,
   before finding 19 and the second part of finding 13 were pinned.
-- The full `scripts/properties` run with the other suites.
 - `scripts/test`: no file it loads was changed.
 - Anything on Genera or Franz CLIM.
 
