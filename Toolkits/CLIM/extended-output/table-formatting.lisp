@@ -733,11 +733,27 @@ across the slices or along them."
 
 ;;; The distance from the top of CELL to the baseline it is aligned on or NIL if
 ;;; it is aligned otherwise. Cells without text are aligned at the bottom.
+;;;
+;;; A nested table is an object on a line of text, so not every line has text.
 (defun cell-baseline (cell)
-  (when (eq (cell-align-y cell) :baseline)
-    (multiple-value-bind (x y textp) (output-record-offset cell)
-      (declare (ignore x))
-      (and textp y))))
+  (labels ((line-with-string-p (record)
+             (when (text-displayed-output-record-p record)
+               (map-over-output-records
+                (lambda (child)
+                  (when (typep child 'draw-text-output-record)
+                    (return-from line-with-string-p t)))
+                record)
+               nil))
+           (visit (record)
+             (if (line-with-string-p record)
+                 (return-from cell-baseline
+                   (- (+ (nth-value 1 (output-record-start-cursor-position record))
+                         (output-record-offset-y record))
+                      (bounding-rectangle-min-y cell)))
+                 (map-over-output-records #'visit record))))
+    (when (eq (cell-align-y cell) :baseline)
+      (map-over-output-records #'visit cell))
+    nil))
 
 (defun adjust-cell* (cell x y w h ascent)
   (setf (output-record-position cell)

@@ -129,3 +129,19 @@
 (define-regression formatting.table.cells-default-to-the-top.pin-1
     formatting.table.cells-default-to-the-top
   ((:cell (:box 1 1) :default) (:cell (:box 1 2) :default)))
+
+(define-regression formatting.table.nested-tables-align.pin-1
+  formatting.table.nested-tables-align
+  (:table (:options 0 0 nil)
+          (:row (:cell (:table (:options 0 0 nil)
+                               (:row (:cell (:box 1 1) :left :baseline)))
+                       :left :baseline))
+          (:row (:cell (:box 1 1) :left :baseline))))
+
+(define-regression formatting.table.nested-tables-align-on-their-text.pin-1
+  formatting.table.nested-tables-align-on-their-text
+  ((:box 1 1)) "a" nil 0)
+
+(define-regression formatting.table.nested-tables-align-on-their-text.pin-2
+  formatting.table.nested-tables-align-on-their-text
+  ((:box 1 1)) "a" t 0)
