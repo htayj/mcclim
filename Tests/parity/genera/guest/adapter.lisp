@@ -13,7 +13,7 @@
       (catch 'parity-abort
         (setq *parity-answer*
               (handler-case (list (funcall work))
-                (error (condition) condition)))))))
+                (error (condition) (princ-to-string condition))))))))
 
 (define-application-frame parity-frame () ()
   (:menu-bar nil)
@@ -21,17 +21,20 @@
   (:layouts (default canvas))
   (:top-level (parity-top-level)))
 
+(defun child-offset (record)
+  (output-record-position record))
+
 (defun parity-window () (get-frame-pane *parity-frame* 'canvas))
 
 (defun in-frame (function)
   (setq *parity-answer* nil *parity-work* function)
-  (cond ((not (wait-until #'(lambda () *parity-answer*) 3))
+  (cond ((not (wait-until #'(lambda () *parity-answer*) 8))
          (setq *parity-work* nil)
          (process:process-interrupt *parity-process*
                                     #'(lambda () (throw 'parity-abort nil)))
          (error "No answer from the frame"))
         ((consp *parity-answer*) (first *parity-answer*))
-        (t (error *parity-answer*))))
+        (t (error "~A" *parity-answer*))))
 
 (defun call-with-parity-stream (function)
   (in-frame #'(lambda ()
@@ -57,7 +60,7 @@
            (dolist (key keys) (put (key-event key)))
            (put #\|)
            (put #\Newline))
-         (nth-value 0 (accept 'string :stream window :prompt nil :history nil))))))
+         (nth-value 0 (accept 'string :stream window :prompt nil))))))
 
 (setq *parity-process*
       (process:process-run-function
@@ -71,6 +74,8 @@
                                                  :left 100 :top 80 :width 600 :height 450))
                    (run-frame-top-level *parity-frame*))
                (error (c) (setq *parity-condition* (princ-to-string c))))))))
+
+(setq *probe-runner* #'portable-answer)
 
 (progn
   (wait-until #'(lambda ()

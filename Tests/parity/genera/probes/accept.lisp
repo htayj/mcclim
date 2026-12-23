@@ -1,5 +1,8 @@
 (take-results)
 
+(defun type-specifier-name (type)
+  (loop (if (consp type) (setq type (first type)) (return type))))
+
 (dolist (case '((:integer "42" integer) (:integer-spaces "  42" integer)
                 (:integer-trailing "42 " integer) (:integer-junk "4x" integer)
                 (:integer-empty "" integer) (:integer-plus "+5" integer)
@@ -35,7 +38,11 @@
                 (:expression "(a \"b\" 3)" expression) (:form "(+ 1 2)" form)
                 (:character "a" character)))
   (probe (name-of "accept" (first case))
-    (accept-from-string (third case) (second case))))
+    (nth-value 0 (accept-from-string (third case) (second case))))
+  (probe (name-of "accept-position" (first case))
+    (nth-value 2 (accept-from-string (third case) (second case))))
+  (probe (name-of "accept-type" (first case))
+    (type-specifier-name (nth-value 1 (accept-from-string (third case) (second case))))))
 
 (probe "accept.default.empty"
   (multiple-value-list (accept-from-string 'integer "" :default 9)))

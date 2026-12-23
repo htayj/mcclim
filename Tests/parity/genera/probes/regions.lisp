@@ -19,7 +19,7 @@
          (list :line
                (multiple-value-list (line-start-point* region))
                (multiple-value-list (line-end-point* region))))
-        ((areap region)
+        ((or (areap region) (region-set-p region))
          (list :area
                (multiple-value-list (bounding-rectangle* region))
                (region-samples region)))

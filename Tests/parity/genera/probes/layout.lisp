@@ -2,11 +2,14 @@
 
 (defun leaf-rectangles (record)
   (let ((leaves '()))
-    (labels ((walk (record)
-               (if (displayed-output-record-p record)
-                   (push (multiple-value-list (bounding-rectangle* record)) leaves)
-                   (map-over-output-records #'walk record))))
-      (walk record))
+    (labels ((walk (record x y)
+               (multiple-value-bind (left top right bottom) (bounding-rectangle* record)
+                 (if (displayed-output-record-p record)
+                     (push (list (+ left x) (+ top y) (+ right x) (+ bottom y)) leaves)
+                     (multiple-value-bind (dx dy) (child-offset record)
+                       (map-over-output-records #'(lambda (child) (walk child (+ x dx) (+ y dy)))
+                                                record))))))
+      (walk record 0 0))
     leaves))
 
 (defun relative-origins (rectangles)
@@ -28,8 +31,11 @@
   (call-with-parity-stream
    #'(lambda (stream)
        (funcall function stream)
-       (multiple-value-list
-        (bounding-rectangle* (stream-output-history stream))))))
+       (let ((leaves (leaf-rectangles (stream-output-history stream))))
+         (list (reduce #'min (mapcar #'first leaves))
+               (reduce #'min (mapcar #'second leaves))
+               (reduce #'max (mapcar #'third leaves))
+               (reduce #'max (mapcar #'fourth leaves)))))))
 
 (defun draw-table (stream options cell-options)
   (apply #'invoke-table stream cell-options options))
@@ -72,6 +78,16 @@
     (origins-of
      #'(lambda (stream)
          (apply #'format-items *item-sizes* :stream stream :x-spacing 8 :y-spacing 5
+                :printer #'(lambda (item stream) (box stream (first item) (second item)))
+                (second case))))))
+
+(dolist (case '((:three-columns (:n-columns 3)) (:two-rows (:n-rows 2))
+                (:column-wise (:n-columns 3 :row-wise nil))
+                (:max-width (:max-width 110)) (:initial-spacing (:n-columns 2 :initial-spacing nil))))
+  (probe (name-of "items-full" (first case))
+    (origins-of
+     #'(lambda (stream)
+         (apply #'format-items (butlast *item-sizes*) :stream stream :x-spacing 8 :y-spacing 5
                 :printer #'(lambda (item stream) (box stream (first item) (second item)))
                 (second case))))))
 

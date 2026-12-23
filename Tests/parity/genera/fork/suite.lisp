@@ -21,6 +21,7 @@
 
 (defun evaluate-probes (name)
   (let ((*package* (find-package "CLIM-USER"))
+        (*print-pretty* nil)
         (*error-output* (make-broadcast-stream))
         (*debug-io* (make-two-way-stream (make-string-input-stream "")
                                          (make-broadcast-stream)))

@@ -3,13 +3,21 @@
 (defun call-with-parity-stream (function)
   (let ((result nil))
     (with-output-to-drawing-stream (stream :raster :pattern :width 500 :height 400)
-      (setf result (funcall function stream)))
+      (with-output-recording-options (stream :record t :draw nil)
+        (setf result (funcall function stream))))
     result))
+
+(defun child-offset (record)
+  (declare (ignore record))
+  (values 0 0))
 
 (defclass parity-input-stream (standard-extended-input-stream) ())
 
 (defmethod stream-element-type ((stream parity-input-stream))
   'character)
+
+(defmethod sheet-native-transformation ((stream parity-input-stream))
+  +identity-transformation+)
 
 (defmethod input-editor-format ((stream parity-input-stream) format-string &rest arguments)
   (declare (ignore format-string arguments))
@@ -37,4 +45,4 @@
       (dolist (key keys) (put (key-event stream key)))
       (put #\|)
       (put #\Return))
-    (nth-value 0 (accept 'string :stream stream :prompt nil :history nil))))
+    (nth-value 0 (accept 'string :stream stream :prompt nil))))
