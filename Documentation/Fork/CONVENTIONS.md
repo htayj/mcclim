@@ -36,6 +36,9 @@ decisions and the phases.
   replay. Both check that McCLIM was loaded from the checkout.
 - GUI cases follow `Tests/gui/README.md` (`app.lisp`, `input.lisp` defining
   `exercise`).
+- `/tmp` is RAM-backed and small. Keep scratch files, build output and logs
+  under `/var/tmp/mcclim-<name>/`, set `TMPDIR` to it, and never save SBCL
+  cores or dumps in `/tmp`.
 - Never use the operator's `DISPLAY`. GUI runs use a private Xvfb.
 
 ## Tests

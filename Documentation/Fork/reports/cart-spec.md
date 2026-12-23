@@ -121,9 +121,36 @@ Spelling, grammar and figure-inclusion changes were read and left out.
 
 ## Resuming
 
-The scripts are outside the repository, in a temporary directory that a reboot
-may clear: `/tmp/claude-1000/s/076428241841/scratchpad/` (`extract.py`,
-`model.py`, `div.py`, `setup.py`, `load.py`, `tell.py`, `check.py`,
-`done.log`). `python3 tell.py N PAUSE` loads the next N entities. First add the
-one entity that committed without being logged to `done.log`, or it will be
-sent twice. Then run `check.py`, `get_frontier` and `check_catalog_gate`.
+Everything needed is in `~/worktrees/.mcclim-cartulary/cart-spec/`, outside git.
+The paths inside the scripts point there, and `model.py` was run from there
+without errors (1,984 entities, 30,714 facts). `done.log` lists the 1,090 live
+entities, including `port.method.basic-medium`, the write that committed as its
+connection dropped; all 16 of its facts are live.
+
+`div.py` also reads the TeX in this worktree and in
+`~/projects/lisp-machine/evidence/clim/clim2/specs`, so keep both, with
+`Documentation/Specification` as it is at `6b8d8c5b`.
+
+Do not run `load.py --go` or `tell.py 0 --schema`: both replace the whole
+cluster, and the first is the 31 MB import that preceded the first outage.
+
+Once the lead clears writes, with no other bulk writer running:
+
+1. `cd ~/worktrees/.mcclim-cartulary/cart-spec`
+2. `python3 tell.py 50 0.25`, then check that
+   <http://192.168.7.152:7070/ui> still answers. The arguments are the number
+   of entities and the pause in seconds. The script stops at the first error
+   and continues from `done.log` on the next run. Do not pipe it into `tail`,
+   which hides a failure status.
+3. Repeat in steps of a few hundred until it has written the remaining 894. An
+   extra call with nothing left ends in a division by zero, which is harmless.
+4. After any dropped connection, query the first entity not in `done.log`
+   before resuming. If its facts are live, append its slug to `done.log`.
+5. `python3 check.py` compares the live cluster with the model. Expect no
+   missing or extra entities or facts, no stubs, and kinds equal to
+   section 2.1.
+6. `cy catalog get_frontier '{"cluster":"source/clim-2-spec"}'` must be empty.
+7. `cy catalog get_gaps '{"cluster":"source/clim-2-spec"}'`, then
+   `cy catalog check_catalog_gate '{"cluster":"source/clim-2-spec"}'`, which
+   must report `ready`. The gate check writes the status.
+8. Update this report with the results.
