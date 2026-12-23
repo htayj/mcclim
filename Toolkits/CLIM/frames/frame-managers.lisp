@@ -134,6 +134,8 @@
 
 (defmethod adopt-frame
     ((fm standard-frame-manager) (frame standard-application-frame))
+  (when (frame-manager frame)
+    (error "The frame ~S already has a frame manager." frame))
   (call-next-method)
   (setf (%frame-manager frame) fm)
   (with-look-and-feel-realization (fm frame)

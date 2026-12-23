@@ -345,8 +345,7 @@
   (layout-check-stays-disowned operation used))
 
 (defproperty layout.state.adopt-twice ((state (gen-member :disabled :enabled :shrunk)))
-    (:suite :mcclim.properties.layout
-     :known-failure "a frame adopted twice is listed twice and keeps its first sheet grafted")
+    (:suite :mcclim.properties.layout)
   (let ((frame (layout-make-frame '(:leaf 0 5 9 0 5 9)))
         (manager (layout-null-manager)))
     (adopt-frame manager frame)
