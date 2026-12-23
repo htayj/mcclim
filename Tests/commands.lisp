@@ -496,17 +496,31 @@
                ("Do Two 1 2" (com-string-two 1 2) 10)
                ("Do Two 1 2 " (com-string-two 1 2) 11)
                ("Do Keys" (com-string-keys) 7)
+               ("Do Keys " (com-string-keys) 8)
+               ("Do Keys :Color Red " (com-string-keys :color :red) 19)
                ("Do Keys :Color Red" (com-string-keys :color :red) 18)
                ("Do Keys :Color Red :Count 3"
                 (com-string-keys :color :red :count 3) 27)
                ("Do Keys :Count 3 :Color Green"
                 (com-string-keys :count 3 :color :green) 29)
                ("Do Mixed 1" (com-string-mixed 1) 10)
+               ("Do Mixed 1 " (com-string-mixed 1) 11)
                ("Do Mixed 1 :Color Green" (com-string-mixed 1 :color :green) 23))
         do (is (equal (list command position) (command-from-string string))
                "~S gives ~S" string (command-from-string string))))
 
 (test commands.accept-from-string.rejected
   (dolist (string '("Absent" "Do Two" "Do Two " "Do Two 1" "Do Two 1 "
-                    "Do Two 1 2 3"))
+                    "Do Two 1 2 3" "Do Keys :Color"))
     (signals parse-error (command-from-string string))))
+
+(test commands.present-command.delimiters
+  (loop for (command text) in '(((com-string-none) "Do Nothing")
+                                ((com-string-two 1 2) "Do Two 1 2")
+                                ((com-string-keys) "Do Keys")
+                                ((com-string-keys :count 3) "Do Keys :count 3")
+                                ((com-string-mixed 1) "Do Mixed 1"))
+        do (is (string= text
+                        (present-to-string
+                         command '(command :command-table string-command-table)
+                         :acceptably t)))))

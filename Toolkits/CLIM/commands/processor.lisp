@@ -49,6 +49,9 @@
       (simple-parse-error "Not all arguments of the command were supplied."))
     complete-command))
 
+(defun keyword-argument-name-type-p (ptype)
+  (eq (presentation-type-name ptype) 'keyword-argument-name))
+
 (defun command-line-command-parser (command-table stream)
   (let ((command (command-line-parse-command command-table stream)))
     (if (typep stream 'string-input-stream)
@@ -78,7 +81,8 @@
                    (when mentioned-default-p
                      (setf args (list* :default mentioned-default args)))
                    (let ((result (apply #'accept ptype :view +textual-view+ :stream stream args)))
-                     (command-args result)
+                     (when (or result (not (keyword-argument-name-type-p ptype)))
+                       (command-args result))
                      result)))
                (del-parser (stream type)
                  ;; Eat the delimiter or the activator.
@@ -87,6 +91,8 @@
                     (let ((gesture (read-gesture :stream stream :peek-p t)))
                       (when (or (null gesture)
                                 (activation-gesture-p gesture))
+                        (when (eq type :val)
+                          (simple-parse-error "The last keyword argument has no value."))
                         (read-gesture :stream stream)
                         (return-from command-line-parse-command
                           (cons command-name (command-args))))
@@ -111,14 +117,10 @@
   (let* ((command-name (command-name command))
          (command-name-ptype `(command-name :command-table ,command-table)))
     (apply #'present command-name command-name-ptype :stream stream args)
-    (with-delimiter-gestures (*command-name-delimiters* :override t)
-      (write-delimiter stream))
     (when-let ((command-args (command-arguments command)))
       (with-delimiter-gestures (*command-argument-delimiters* :override t)
         (flet ((arg-parser (stream ptype &rest parser-args)
                  (declare (ignore parser-args))
-                 (unless command-args
-                   (return-from command-line-command-unparser))
                  (let ((value (pop command-args)))
                    (if (unsupplied-argument-p value)
                        (with-text-face (stream :italic)
@@ -127,9 +129,11 @@
                    value))
                (del-parser (stream type)
                  (case type
-                   ((:arg :key :val)
+                   ((:pos :arg :key :val)
+                    (unless command-args
+                      (return-from command-line-command-unparser))
                     (write-delimiter stream))
-                   ((:pos :opt :end)))))
+                   ((:opt :end)))))
           (parse-command command-name #'arg-parser #'del-parser stream))))))
 
 (defun accept-partial-command-1 (stream label partial-command)
@@ -168,9 +172,8 @@
                                 value)))
                           (key-parser (stream ptype &rest args)
                             (declare (ignore stream args))
-                            (setf ptype (expand-presentation-type-abbreviation ptype))
-                            (with-presentation-type-parameters (completion ptype)
-                              (let ((last-key (elt sequence 0)))
+                            (with-presentation-type-parameters (keyword-argument-name ptype)
+                              (let ((last-key (first keywords)))
                                 (all-args last-key)
                                 last-key)))
                           (val-parser (stream ptype &rest args)

@@ -75,11 +75,9 @@
                              ,@key-args
                              :prompt ,(format nil "~(~a~)" arg))))
                (make-key (possibilities)
-                 `(let ((,key-ptype `((member ,@,possibilities)
-                                      :name-key keyword-arg-name-from-symbol)))
+                 `(let ((,key-ptype `(keyword-argument-name ,,possibilities)))
                     (funcall ,argument-parser ,stream ,key-ptype
-                             :prompt nil
-                             :default (first ,possibilities))))
+                             :prompt nil)))
                (make-val (arg ptype key-args)
                  ;; :WHEN is used in this function body and it is not passed
                  ;; to the argument parser. For :GESTURE see MAKE-REQ.
