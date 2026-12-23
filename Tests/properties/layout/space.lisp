@@ -288,8 +288,7 @@
 
 (defproperty layout.options.change-both-spacings
     ((tree (gen-layout-box)) (spacing (gen-natural)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "change-space-requirements ignores :spacing")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-pane (pane tree)
     (change-space-requirements pane :spacing spacing)
     (holds (equal (layout-model-requirement (list* (first tree) spacing (cddr tree)))

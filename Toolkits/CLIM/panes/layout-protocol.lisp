@@ -224,7 +224,7 @@
        (width :nochange) (min-width :nochange) (max-width :nochange)
        (height :nochange) (min-height :nochange) (max-height :nochange)
        (align-x :nochange) (align-y :nochange)
-       (x-spacing :nochange) (y-spacing :nochange)
+       (spacing :nochange) (x-spacing spacing) (y-spacing spacing)
      &allow-other-keys)
   (macrolet ((update (parameter slot-name)
                `(unless (eq ,parameter :nochange)
