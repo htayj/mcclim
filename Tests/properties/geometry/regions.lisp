@@ -178,8 +178,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.membership.transformed-slice
     ((transformation (gen-invertible-transformation)) (ellipse (gen-geometry-slice)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "the angles of a pie slice are transformed by the inverse")
+    (:suite :mcclim.properties.geometry)
   (let ((descriptor (list :transform transformation ellipse)))
     (geometry-check-lattice descriptor (realize descriptor))))
 
@@ -448,8 +447,7 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.expression.mixed
     ((expression (gen-region-expr :depth 3)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "pie slices are transformed wrongly" :cost :stateful :max-size 10)
+    (:suite :mcclim.properties.geometry :cost :stateful :max-size 10)
   (geometry-check-lattice expression (realize expression)))
 
 ;;; Dimensionality

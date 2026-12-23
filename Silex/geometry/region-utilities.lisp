@@ -989,14 +989,23 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
                                 (+ cx rdx1) (+ cy rdy1)
                                 (+ cx rdx2) (+ cy rdy2)))
 
+(defun transform-ellipse-angles (tr eta1 eta2)
+  (multiple-value-bind (eta1 eta2) (normalize-angle* eta1 eta2)
+    (when (or (= eta1 eta2) (= (- eta2 eta1) (* 2 pi)))
+      (return-from transform-ellipse-angles (values eta1 eta2)))
+    ;; Ellipse angles grow toward negative y, TRANSFORM-ANGLE's toward positive.
+    (flet ((image (eta)
+             (- (transform-angle tr (- eta)))))
+      (let ((eta1 (image eta1))
+            (eta2 (image eta2)))
+        (if (reflection-transformation-p tr)
+            (normalize-angle* eta2 eta1)
+            (normalize-angle* eta1 eta2))))))
+
 (defun transform-ellipse (tr cx cy rdx1 rdy1 rdx2 rdy2 eta1 eta2)
   (when eta1
-    (setf eta1 (untransform-angle tr eta1))
-    (setf eta2 (untransform-angle tr eta2))
-    (when (reflection-transformation-p tr)
-      (rotatef eta1 eta2))
     (multiple-value-setq (eta1 eta2)
-      (normalize-angle* eta1 eta2)))
+      (transform-ellipse-angles tr eta1 eta2)))
   (multiple-value-bind (cx cy) (transform-position tr cx cy)
     (multiple-value-bind (rdx1 rdy1) (transform-distance tr rdx1 rdy1)
       (multiple-value-bind (rdx2 rdy2) (transform-distance tr rdx2 rdy2)
