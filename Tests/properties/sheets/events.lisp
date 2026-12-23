@@ -415,8 +415,7 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
 
 (defproperty sheets.queues.read-after-degraft
     ((operation (gen-member :read-no-hang :peek :peek-type :listen)) (queued (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "reading the queue of a degrafted sheet signals")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let* ((node (sheets-node-in world t :top))
            (sheet (sheets-node-sheet node))

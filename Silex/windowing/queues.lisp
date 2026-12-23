@@ -146,18 +146,31 @@ use condition-variables nor locks."))
   (when-let ((port (queue-port port-queue)))
     (port-force-output port)))
 
+(defun queue-process-next-event (queue &key timeout wait-function)
+  "Call PROCESS-NEXT-EVENT on the port of QUEUE. A queue has no port while its
+sheet is not grafted: then only a scheduled event can still arrive."
+  (if-let ((port (queue-port queue)))
+    (process-next-event port :timeout timeout :wait-function wait-function)
+    (loop with deadline = (and timeout (+ (now) timeout))
+          do (cond ((maybe-funcall wait-function)
+                    (return (values nil :wait-function)))
+                   ((and deadline (>= (now) deadline))
+                    (return (values nil :timeout)))
+                   ((or deadline wait-function)
+                    (sleep (if deadline (min 0.01 (- deadline (now))) 0.01)))
+                   (t
+                    (error 'sheet-is-not-grafted))))))
+
 (defmethod queue-read ((queue simple-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (process-next-event (queue-port queue) :timeout 0)
+  (queue-process-next-event queue :timeout 0)
   (loop
-     with port = (queue-port queue)
      as result = (%queue-read queue)
      if result do (return result)
      else do
-       (if-let ((decay (compute-decay nil (event-schedule-time queue))))
-         (process-next-event port :timeout decay)
-         (process-next-event port))
+       (queue-process-next-event
+        queue :timeout (compute-decay nil (event-schedule-time queue)))
        (check-schedule queue)))
 
 (defmethod queue-drain ((queue simple-queue))
@@ -168,7 +181,7 @@ use condition-variables nor locks."))
 (defmethod queue-read-no-hang ((queue simple-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (process-next-event (queue-port queue) :timeout 0)
+  (queue-process-next-event queue :timeout 0)
   (%queue-read queue))
 
 (defmethod queue-read-or-wait ((queue simple-queue) timeout wait-function)
@@ -176,33 +189,31 @@ use condition-variables nor locks."))
   ;; Preemptive check (timeout may be past due or wait-function may
   ;; already return true). -- jd 2020-01-22
   (check-schedule queue)
-  (let ((port (queue-port queue)))
-    (multiple-value-bind (available reason)
-        (process-next-event port :timeout 0 :wait-function wait-function)
-      (declare (ignore available))
-      (cond ((eq reason :wait-function)
-             (return-from queue-read-or-wait
-               (values nil :wait-function)))
-            ((queue-head queue)
-             (return-from queue-read-or-wait
-               (%queue-read queue)))))
-    (loop
-      with timeout-time = (and timeout (+ timeout (now)))
-      do (cond ((maybe-funcall wait-function)
-                (return (values nil :wait-function)))
-               ((queue-head queue)
-                (return (%queue-read queue)))
-               ((and timeout-time (> (now) timeout-time))
-                (return (values nil :timeout)))
-               ((multiple-value-bind (available reason)
-                    (let* ((schedule-time (event-schedule-time queue))
-                           (decay (compute-decay timeout-time schedule-time)))
-                      (process-next-event port
-                                          :timeout decay
-                                          :wait-function wait-function))
-                  (when (null available)
-                    (return (values nil reason)))))
-               (t (check-schedule queue))))))
+  (multiple-value-bind (available reason)
+      (queue-process-next-event queue :timeout 0 :wait-function wait-function)
+    (declare (ignore available))
+    (cond ((eq reason :wait-function)
+           (return-from queue-read-or-wait
+             (values nil :wait-function)))
+          ((queue-head queue)
+           (return-from queue-read-or-wait
+             (%queue-read queue)))))
+  (loop
+    with timeout-time = (and timeout (+ timeout (now)))
+    do (cond ((maybe-funcall wait-function)
+              (return (values nil :wait-function)))
+             ((queue-head queue)
+              (return (%queue-read queue)))
+             ((and timeout-time (> (now) timeout-time))
+              (return (values nil :timeout)))
+             ((multiple-value-bind (available reason)
+                  (let* ((schedule-time (event-schedule-time queue))
+                         (decay (compute-decay timeout-time schedule-time)))
+                    (queue-process-next-event
+                     queue :timeout decay :wait-function wait-function))
+                (when (null available)
+                  (return (values nil reason)))))
+             (t (check-schedule queue)))))
 
 (defmethod queue-append ((queue simple-queue) item)
   (flet ((event-delete-if (predicate)
@@ -302,56 +313,51 @@ use condition-variables nor locks."))
 (defmethod queue-peek ((queue simple-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (process-next-event (queue-port queue) :timeout 0)
+  (queue-process-next-event queue :timeout 0)
   (first (queue-head queue)))
 
 (defmethod queue-peek-if (predicate (queue simple-queue))
   (do-port-force-output queue)
   (check-schedule queue)
   ;; Slurp as many elements as available.
-  (loop with port = (queue-port queue)
-        while (process-next-event port :timeout 0))
+  (loop while (queue-process-next-event queue :timeout 0))
   (find-if predicate (queue-head queue)))
 
 (defmethod queue-listen-or-wait
     ((queue simple-queue) timeout wait-function)
   (do-port-force-output queue)
   (check-schedule queue)
-  (let ((port (queue-port queue)))
-   (multiple-value-bind (available reason)
-       (process-next-event port :timeout 0
-                                :wait-function wait-function)
-     (declare (ignore available))
-     (cond ((eq reason :wait-function)
-            (return-from queue-listen-or-wait
-              (values nil :wait-function)))
-           ((queue-head queue)
-            (return-from queue-listen-or-wait
-              t))))
-    (loop
-      with timeout-time = (and timeout (+ timeout (now)))
-      do (cond ((maybe-funcall wait-function)
-                (return (values nil :wait-function)))
-               ((queue-head queue)
-                (return t))
-               ((and timeout-time (> (now) timeout-time))
-                (return (values nil :timeout)))
-               ((multiple-value-bind (available reason)
-                    (let* ((schedule-time (event-schedule-time queue))
-                           (decay (compute-decay timeout-time schedule-time)))
-                      (process-next-event port
-                                          :timeout decay
-                                          :wait-function wait-function))
-                  (when (null available)
-                    (return (values nil reason)))))
-               (t (check-schedule queue))))))
+  (multiple-value-bind (available reason)
+      (queue-process-next-event queue :timeout 0 :wait-function wait-function)
+    (declare (ignore available))
+    (cond ((eq reason :wait-function)
+           (return-from queue-listen-or-wait
+             (values nil :wait-function)))
+          ((queue-head queue)
+           (return-from queue-listen-or-wait
+             t))))
+  (loop
+    with timeout-time = (and timeout (+ timeout (now)))
+    do (cond ((maybe-funcall wait-function)
+              (return (values nil :wait-function)))
+             ((queue-head queue)
+              (return t))
+             ((and timeout-time (> (now) timeout-time))
+              (return (values nil :timeout)))
+             ((multiple-value-bind (available reason)
+                  (let* ((schedule-time (event-schedule-time queue))
+                         (decay (compute-decay timeout-time schedule-time)))
+                    (queue-process-next-event
+                     queue :timeout decay :wait-function wait-function))
+                (when (null available)
+                  (return (values nil reason)))))
+             (t (check-schedule queue)))))
 
 (defmethod queue-listen ((queue simple-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (loop with port = (queue-port queue)
-        until (queue-head queue)
-        while (process-next-event port :timeout 0))
+  (loop until (queue-head queue)
+        while (queue-process-next-event queue :timeout 0))
   (not (null (queue-head queue))))
 
 

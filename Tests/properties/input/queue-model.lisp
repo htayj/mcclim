@@ -252,8 +252,7 @@
 
 (defproperty input.queue.events-remain-readable-without-a-port
     ((kind (gen-input-queue-kind)) (operation (gen-member :read :read-no-hang :peek)))
-    (:suite :mcclim.properties.input
-     :known-failure "a simple queue without a port cannot be read")
+    (:suite :mcclim.properties.input)
   (let* ((queue (input-make-queue kind))
          (entry (input-entry-for '(:event :key 2 0 0) (input-make-sheets))))
     (climi::queue-append queue (input-entry-event entry))
