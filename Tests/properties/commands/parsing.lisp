@@ -308,8 +308,7 @@ user to correct the line."
 
 (defproperty commands.enabled.without-menu-bar
     ((enabled (gen-boolean)))
-    (:suite :mcclim.properties.commands
-     :known-failure "disabling a command signals if the frame has no menu bar")
+    (:suite :mcclim.properties.commands)
   (commands-with-package ()
     (let ((table (make-command-table (commands-symbol "TABLE")))
           (command (commands-command 0)))

@@ -58,7 +58,8 @@
 ;;; frame. -- jd 2021-03-03
 (defun menu-bar-refresh-command (frame command-name enabledp)
   (declare (ignore command-name enabledp))
-  (dispatch-repaint (frame-menu-bar-pane frame) +everywhere+))
+  (when-let ((menu-bar (frame-menu-bar-pane frame)))
+    (dispatch-repaint menu-bar +everywhere+)))
 
 (define-gesture-name :menu-exit  :keyboard (:escape))
 (define-gesture-name :menu-left  :keyboard (:left))
