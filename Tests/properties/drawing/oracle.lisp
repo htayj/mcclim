@@ -109,7 +109,12 @@ separating axes. A segment counts as its own interior."
                 ((and (eq disc :in) (eq sector :in)) :in)
                 (t :edge)))))))
 
-;;; Strokes. A stroke is a list of pieces of the path, each a pair of points.
+;;; Strokes
+
+(defvar *drawing-check-known-failures* nil
+  "True to judge also the pixels of strokes that a known failure gets wrong.")
+
+;;; A stroke is a list of pieces of the path, each a pair of points.
 
 (defun drawing-distance (a b)
   (let ((dx (- (first b) (first a))) (dy (- (second b) (second a))))
@@ -200,14 +205,17 @@ may be inked, and TIPS pairs of a vertex and the tip of its miter."
               (t :out))))))
 
 (defun drawing-dash-pieces (a b dashes)
-  "The inked pieces of the segment; dashing starts at A."
+  "The inked pieces of the segment; dashing starts at A. A piece of no length at B
+stands for the dash that is drawn if a gap ends there."
   (if (or (null dashes) (equal a b))
       (list (list a b))
       (let ((pattern (coerce dashes 'list)) (length (drawing-distance a b)))
         (loop with position = 0
               for index from 0
               for next = (+ position (nth (mod index (length pattern)) pattern))
-              while (< position length)
+              while (if *drawing-check-known-failures*
+                        (< position length)
+                        (<= position length))
               when (evenp index)
                 collect (list (drawing-toward a b position)
                               (drawing-toward a b (min next length)))
@@ -238,9 +246,6 @@ may be inked, and TIPS pairs of a vertex and the tip of its miter."
   (destructuring-bind (x y width height) (rest rectangle)
     (list (list x y) (list (+ x width) y)
           (list (+ x width) (+ y height)) (list x (+ y height)))))
-
-(defvar *drawing-trust-thick-outlines* nil
-  "True to expect ink inside an outline that is thicker than its shape.")
 
 (defun drawing-outline-overlaps-itself-p (vertices thickness)
   "Whether the parallel curve on one side of the closed path turns around on some
@@ -273,7 +278,7 @@ edge, because the edge is short for the thickness and the angles at its ends."
                         edges thickness (if dashes cap :butt)
                         :discs vertices :tips tips)))
       (if (or dashes
-              (and (not *drawing-trust-thick-outlines*)
+              (and (not *drawing-check-known-failures*)
                    (drawing-outline-overlaps-itself-p vertices thickness)))
           (drawing-without-inside classifier)
           classifier))))
@@ -281,6 +286,37 @@ edge, because the edge is short for the thickness and the angles at its ends."
 (defun drawing-without-inside (classifier)
   (lambda (left top right bottom)
     (if (eq (funcall classifier left top right bottom) :out) :out :edge)))
+
+(defun drawing-arc-joints (descriptor)
+  "The points a quarter turn apart, from the start and from the long axis, at which
+the renderer may join pieces of the arc."
+  (destructuring-bind (cx cy r1dx r1dy r2dx r2dy start end) descriptor
+    (declare (ignore end))
+    (let* ((axis (/ (atan (float (* 2 (+ (* r1dx r2dx) (* r1dy r2dy))) 1d0)
+                          (float (- (+ (* r1dx r1dx) (* r1dy r1dy))
+                                    (+ (* r2dx r2dx) (* r2dy r2dy)))
+                                 1d0))
+                    2))
+           (from (destructuring-bind (dx dy) (drawing-direction (or start 0))
+                   (multiple-value-bind (u v)
+                       (geometry-model-apply
+                        (geometry-model-inverse (list r1dx r2dx r1dy r2dy 0 0)) dx dy)
+                     (atan v u)))))
+      (loop for base in (list from axis)
+            nconc (loop for quarter below 4
+                        for s = (+ base (* quarter (/ pi 2)))
+                        collect (list (+ cx (* r1dx (cos s)) (* r2dx (sin s)))
+                                      (+ cy (* r1dy (cos s)) (* r2dy (sin s)))))))))
+
+(defun drawing-doubting-joints (classifier joints radius)
+  (lambda (left top right bottom)
+    (let ((answer (funcall classifier left top right bottom)))
+      (if (and (eq answer :in)
+               (loop for joint in joints
+                       thereis (drawing-square-meets-disc-p joint radius
+                                                            left top right bottom)))
+          :edge
+          answer))))
 
 (defun drawing-arc-classifier (descriptor line-style)
   (destructuring-bind (thickness cap joint dashes) (rest line-style)
@@ -297,9 +333,10 @@ edge, because the edge is short for the thickness and the angles at its ends."
                                       unless (equal end inner)
                                         collect (list end (drawing-toward
                                                            end inner (- (/ thickness 2)))))))))
-      (if dashes
-          (drawing-without-inside classifier)
-          classifier))))
+      (cond (dashes (drawing-without-inside classifier))
+            (*drawing-check-known-failures* classifier)
+            (t (drawing-doubting-joints classifier (drawing-arc-joints descriptor)
+                                        thickness))))))
 
 (defun drawing-dash-pattern (line-style)
   (line-style-dashes (realize line-style)))

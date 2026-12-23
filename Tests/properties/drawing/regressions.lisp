@@ -42,6 +42,19 @@
 (define-regression drawing.shape.outline-thicker-than-the-rectangle.pin-1
   drawing.shape.outline-thicker-than-the-rectangle 8 33 1 3 (:rgb 0 0 0) 5)
 
+(define-regression drawing.shape.dashes-stop-with-the-line.pin-1
+  drawing.shape.dashes-stop-with-the-line 3 44 (:rgb 0 0 0) 1 :square 2)
+
+(define-regression drawing.transform.curved-outlines-have-no-holes.pin-1
+  drawing.transform.curved-outlines-have-no-holes
+  (:tr 0 -2 -1 0 64 64) (:ellipse 25 0 24 0 -4 26 nil nil) (:rgb 0 0 0)
+  (:line-style 5 :butt :bevel nil))
+
+(define-regression drawing.transform.curved-outlines-have-no-holes.pin-2
+  drawing.transform.curved-outlines-have-no-holes
+  (:tr 1 0 0 1 0 0) (:ellipse 50 50 47 2 0 32 nil nil) (:rgb 0 0 0)
+  (:line-style 6 :butt :bevel nil))
+
 (define-regression drawing.transform.slice-agrees-with-geometry.pin-1
   drawing.transform.slice-agrees-with-geometry
   (:tr 1 0 0 2 0 0)

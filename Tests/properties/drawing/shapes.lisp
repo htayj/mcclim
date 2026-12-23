@@ -38,7 +38,7 @@
     (:suite :mcclim.properties.drawing
      :known-failure "parts of the outline are only half covered"
      :cost :heavy)
-  (let ((*drawing-trust-thick-outlines* t))
+  (let ((*drawing-check-known-failures* t))
     (drawing-check-alone (list :draw-rectangle (list :rect x y width height) nil ink
                                (list :line-style thickness :butt :miter nil)))))
 
@@ -71,6 +71,18 @@
                      (gen-line-style) (gen-integer-in 0 8))))
     (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-check-alone operation))
+
+(defproperty drawing.shape.dashes-stop-with-the-line
+    ((x (gen-integer-in 4 16)) (y (gen-integer-in 4 60)) (ink (gen-ink))
+     (thickness (gen-integer-in 1 6)) (cap (gen-member :square :round))
+     (dashes (gen-integer-in 0 8)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "a dash of no length is drawn if a gap ends where the line ends"
+     :cost :heavy)
+  (let* ((line-style (list :line-style thickness cap :miter dashes))
+         (length (reduce #'+ (drawing-dash-pattern line-style)))
+         (*drawing-check-known-failures* t))
+    (drawing-check-alone (list :draw-line (list :line x y (+ x length) y) ink line-style))))
 
 (defproperty drawing.shape.point
     ((operation (tuple :draw-point (gen-point :coordinate #'gen-canvas-coordinate) (gen-ink)
@@ -276,6 +288,16 @@
      (line-style (gen-drawing-solid-line-style)))
     (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-check-transformed transformation shape filled ink line-style))
+
+(defproperty drawing.transform.curved-outlines-have-no-holes
+    ((transformation (gen-drawing-rectilinear-transformation))
+     (ellipse (gen-drawing-full-ellipse)) (ink (gen-ink))
+     (line-style (gen-drawing-solid-line-style)))
+    (:suite :mcclim.properties.drawing
+     :known-failure "ink is missing where the pieces of the outline join"
+     :cost :heavy)
+  (let ((*drawing-check-known-failures* t))
+    (drawing-check-transformed transformation ellipse nil ink line-style)))
 
 (defproperty drawing.transform.affine-agrees-with-geometry
     ((transformation (map (lambda (shear-x sx sy shear-y tx ty)
