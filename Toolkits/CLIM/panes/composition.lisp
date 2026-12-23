@@ -1128,7 +1128,7 @@ application since the last such change that a map or unmap event confirmed."))
            ;;      brutal vvv
            (child-width  (max (space-requirement-width  child-space) width))
            (child-height (max (space-requirement-height child-space) height)))
-      (resize-sheet child child-width child-height))
+      (%layout-sheet child child-width child-height))
     ;; Step 2: Update the scroll bars. This looks at the bounding
     ;; rectangle of CHILD which should already be updated.
     (multiple-value-bind (scroll-x scroll-y)
@@ -1321,7 +1321,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
               (y0 (+ y-spacing 0))
               (ws (- viewport-width (* 2 x-spacing)))
               (hs (- viewport-height (* 2 y-spacing))))
-         (move-and-resize-sheet viewport x0 y0 ws hs)))
+         (layout-child viewport :expand :expand x0 y0 ws hs)))
       (scroller-pane/update-scroll-bars pane))))
 
 ;;; Initialization
@@ -1660,7 +1660,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
             (y0 top)
             (ws (- (- width right) left))
             (hs (- (- height bottom) top)))
-       (move-and-resize-sheet child x0 y0 ws hs)))))
+       (layout-child child :expand :expand x0 y0 ws hs)))))
 
 (defmethod handle-repaint ((pane label-pane) region)
   (declare (ignore region))

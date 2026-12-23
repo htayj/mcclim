@@ -259,10 +259,8 @@
         (allocate-space sheet width height)
         (resize-sheet sheet width height))))
 
-;;; FIXME instead of calling MOVE-AND-RESIZE-SHEET, MOVE-SHEET and RESIZE-SHEET
-;;; all composition sheets should call LAYOUT-CHILD, otherwise, when the sheet
-;;; does not change its region, ALLOCATE-SPACE calls are not propagated to child.
-;;; -- jd 2025-02-11
+;;; Composite panes call LAYOUT-CHILD and not MOVE-AND-RESIZE-SHEET or
+;;; RESIZE-SHEET, which do not allocate space if the child keeps its region.
 (defun layout-child (child align-x align-y x y width height)
   "Allocates space to a child of a pane.
    x, y, width, height designate the area of available space.

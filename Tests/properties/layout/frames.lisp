@@ -109,6 +109,11 @@
     (:suite :mcclim.properties.layout :cost :stateful)
   (layout-check-history tree operations))
 
+(defproperty layout.frame.history-in-scroller
+    ((inside (gen-layout-box)) (operations (list (gen-layout-operation) :max-length 12)))
+    (:suite :mcclim.properties.layout :cost :stateful)
+  (layout-check-history `(:hbox 0 :left :top (:scroller 100 100 ,inside)) operations))
+
 (defproperty layout.restraining.outside-keeps
     ((before (gen-layout-leaf)) (inside (gen-layout-box)) (after (gen-layout-leaf))
      (index (gen-natural)) (leaf (gen-layout-leaf)))
