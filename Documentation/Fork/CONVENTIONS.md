@@ -31,21 +31,19 @@ decisions and the phases.
   image, Xvfb session and benchmark through
   `agent-job --memory-max 4G -- COMMAND ...`, one job at a time.
 - If a job is killed for memory, report it; do not raise the limit above 6G.
-- Until `flake.nix` lands on `master`, use the environment from
-  `~/projects/lisp-machine/evidence/clim/redraw/MCCLIM-HANDOFF.md`
-  ("Local replay"): its Quicklisp home, `CL_SOURCE_REGISTRY` pointed at your
-  worktree, private Xvfb, and `driver.lisp`. Treat that directory as read
-  only and write trial output under your worktree or a temporary directory.
-- Verify in `app.log` that McCLIM was loaded from your worktree, not from
-  Quicklisp.
+- Use the flake: `nix develop -c scripts/test` runs the unit suite and the
+  warning gate, and `nix develop -c scripts/gui-replay CASE` runs a GUI
+  replay. Both check that McCLIM was loaded from the checkout.
+- GUI cases follow `Tests/gui/README.md` (`app.lisp`, `input.lisp` defining
+  `exercise`).
 - Never use the operator's `DISPLAY`. GUI runs use a private Xvfb.
 
 ## Tests
 
 - Every fix lands with a test that failed before the fix. State the failing
   and passing output in the report.
-- UI fixes need a replayable input script under `Tests/gui/replays/<case>/`
-  in the format `driver.lisp` consumes.
+- UI fixes need a replay under `Tests/gui/replays/<case>/` that exits
+  nonzero before the fix and 0 after it.
 - Unit tests use FiveAM in `mcclim/test`. Property tests use `check-it` and
   print the seed needed to replay a failure.
 - A new property suite is not done until a deliberately planted defect in the
