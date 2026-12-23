@@ -42,7 +42,7 @@
             (if children
                 (layout-model-overlay
                  (loop for child in children collect (funcall minor (layout-model child))))
-                (list 0 0 0)))))
+                (list 0 0 +fill+)))))
 
 (defun layout-model-lines (rows key across)
   "One bound for each column of ROWS if ACROSS, else for each row."
@@ -97,7 +97,7 @@
       (:restraining (layout-model (first arguments)))
       (:bboard
        (loop for size in (subseq arguments 0 2)
-             collect (list size 0 +fill+))))))
+             collect (list size size size))))))
 
 (defun layout-model-requirement (descriptor)
   (reduce #'append (layout-model descriptor)))
@@ -164,8 +164,7 @@
     (holds (equal (layout-model-requirement tree) (layout-requirement pane)))))
 
 (defproperty layout.compose.table ((tree (gen-layout-table)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a table is as wide as its widest row and as high as its highest column")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-pane (pane tree)
     (holds (equal (layout-model-requirement tree) (layout-requirement pane)))))
 
@@ -193,16 +192,14 @@
 
 (defproperty layout.compose.box-without-panes
     ((tree (gen-layout-box :contents '(:gap :fill))))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a box without panes subtracts its spacing from its size")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-pane (pane tree)
     (holds (equal (layout-major-bound tree (layout-model-requirement tree))
                   (layout-major-bound tree (layout-requirement pane))))))
 
 (defproperty layout.compose.gap-keeps-minor
     ((tree (gen-layout-box :contents '(:pane :pane :gap :fill))))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a gap or fill sets the minor maximum of a box to its preferred size")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (when (zerop (layout-box-panes tree))
     (discard))
   (layout-with-pane (pane tree)
@@ -260,16 +257,14 @@
 
 (defproperty layout.options.unsupplied-limits
     ((width (gen-natural)) (height (gen-natural)))
-    (:suite :mcclim.properties.layout
-     :known-failure "unsupplied limits are 0 and +fill+, not the preferred size")
+    (:suite :mcclim.properties.layout)
   (layout-with-look-and-feel ()
     (holds (equal (list width width width height height height)
                   (layout-requirement (layout-lone-leaf :width width :height height))))))
 
 (defproperty layout.options.relative-limits
     ((width (gen-natural)) (shrink (gen-natural)) (stretch (gen-natural)))
-    (:suite :mcclim.properties.layout
-     :known-failure "a limit of the form (number :relative) signals an error")
+    (:suite :mcclim.properties.layout)
   (layout-with-look-and-feel ()
     (holds (equal (list width (max 0 (- width shrink)) (+ width stretch))
                   (subseq (layout-requirement
@@ -292,8 +287,7 @@
 
 (defproperty layout.options.change-both-spacings
     ((tree (gen-layout-box)) (spacing (gen-natural)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "change-space-requirements ignores :spacing")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-pane (pane tree)
     (change-space-requirements pane :spacing spacing)
     (holds (equal (layout-model-requirement (list* (first tree) spacing (cddr tree)))

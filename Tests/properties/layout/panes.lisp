@@ -167,16 +167,25 @@
 (defproperty layout.allocate.fill-deficit
     ((tree (gen-layout-box :contents '(:pane :pane :fill :stretch)))
      (x-fraction (gen-layout-fraction)) (y-fraction (gen-layout-fraction)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a fill takes up a deficit, so the panes after it move back over others")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-allocated (pane tree x-fraction y-fraction)
     (layout-check-box pane)))
+
+(defproperty layout.allocate.fill-gives-way
+    ((kind (gen-member :hrack :vrack)) (before (gen-natural)) (leaf (gen-layout-leaf))
+     (after (gen-natural)) (rest (gen-natural)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (flet ((rigid (size) (list :leaf size size size size size size)))
+    (layout-with-pane (pane `(,kind 0 :left :top ,(rigid before) (:stretch ,leaf) ,(rigid after)))
+      (let ((size (+ before rest after)))
+        (layout-allocate-directly pane size size)
+        (holds (equal (list (list 0 before) (list before rest) (list (+ before rest) after))
+                      (layout-major-spans pane)))))))
 
 (defproperty layout.allocate.fixed-content
     ((kind (gen-member :hbox :vbox :hrack :vrack)) (size (gen-natural))
      (leaf (gen-layout-leaf)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a pane in (number pane) gets its own minimum or maximum instead")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (let ((size (1+ size)))
     (layout-with-pane (pane `(,kind 0 :left :top (:fixed ,size ,leaf)))
       (holds (equal (list (list 0 size)) (layout-major-spans pane))))))
@@ -233,8 +242,7 @@
 (defproperty layout.allocate.grid-spacing
     ((tree (gen-layout-table :kind :grid))
      (x-fraction (gen-layout-fraction)) (y-fraction (gen-layout-fraction)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "the cells of a grid with spacing extend past its edges")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-allocated (pane tree x-fraction y-fraction)
     (layout-check-grid pane)))
 
@@ -295,8 +303,7 @@
    :pane (lambda () (gen-layout-tree :depth 1 :kinds '(:leaf :scroller)))))
 
 (defproperty layout.scroller.compose-repeatable ((tree (gen-layout-nested-scroller)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "the maximum of a scroller includes the current size of its child")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-check-repeatable tree))
 
 ;;; Panes with text, on the raster port, which has font metrics

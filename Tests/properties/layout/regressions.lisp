@@ -34,6 +34,9 @@
 (define-regression layout.allocate.fill-deficit.pin-1 layout.allocate.fill-deficit
   (:vbox 0 :left :top (:leaf 0 0 0 0 0 0) (:fill) (:leaf 0 0 0 0 1 1)) 0 0)
 
+(define-regression layout.allocate.fill-gives-way.pin-1 layout.allocate.fill-gives-way
+  :hrack 0 (:leaf 1 1 1 0 0 0) 0 0)
+
 (define-regression layout.allocate.fixed-content.pin-1 layout.allocate.fixed-content
   :hbox 0 (:leaf 2 2 2 0 0 0))
 
@@ -87,3 +90,19 @@
 (define-regression layout.state.adopt-twice.pin-1 layout.state.adopt-twice :disabled)
 
 (define-regression layout.state.transfer-preserves.pin-1 layout.state.transfer-preserves :enabled)
+
+(define-regression layout.frame.resize-restores.pin-1 layout.frame.resize-restores
+  (:restraining (:hbox 0 :left :top (:fill) (:fixed 1 (:leaf 0 0 0 0 0 0)))) 2 0)
+
+(define-regression layout.frame.resize-restores.pin-2 layout.frame.resize-restores
+  (:restraining (:vbox 0 :left :top (:fill) (:leaf 0 0 0 0 0 0))) 0 1)
+
+(define-regression layout.frame.history-in-scroller.pin-1 layout.frame.history-in-scroller
+  (:hbox 0 :left :top (:leaf 0 0 0 0 0 0)) ())
+
+(define-regression layout.frame.history.pin-1 layout.frame.history
+  (:table 0 0 :left :top
+   ((:hbox 0 :left :top (:leaf 0 0 0 0 0 0) (:leaf 0 6 6 0 0 0)))
+   ((:table 0 0 :left :top ((:leaf 0 0 0 0 0 0)))
+    (:hbox 0 :left :top (:share 1/2 (:leaf 0 0 0 0 0 0)) (:leaf 6 6 6 0 0 0))))
+  ((:change 0 (:leaf 0 1 1 0 0 0))))

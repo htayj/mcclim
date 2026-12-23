@@ -56,8 +56,7 @@
 (defproperty layout.scroller.resize-restores
     ((tree (gen-layout-nested-scroller)) (width (gen-integer-in 0 300))
      (height (gen-integer-in 0 300)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "the maximum of a scroller includes the current size of its child")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-check-restored tree width height))
 
 ;;; Changes to a live frame must lead to the geometry of a frame built anew.
@@ -106,9 +105,13 @@
 (defproperty layout.frame.history-in-grid
     ((tree (gen-layout-table :kind :grid :max-spacing 0 :pane #'gen-layout-box))
      (operations (list (gen-layout-operation) :max-length 12)))
-    (:suite :mcclim.properties.layout :cost :stateful
-     :known-failure "a grid does not lay out a child again if its cell keeps its size")
+    (:suite :mcclim.properties.layout :cost :stateful)
   (layout-check-history tree operations))
+
+(defproperty layout.frame.history-in-scroller
+    ((inside (gen-layout-box)) (operations (list (gen-layout-operation) :max-length 12)))
+    (:suite :mcclim.properties.layout :cost :stateful)
+  (layout-check-history `(:hbox 0 :left :top (:scroller 100 100 ,inside)) operations))
 
 (defproperty layout.restraining.outside-keeps
     ((before (gen-layout-leaf)) (inside (gen-layout-box)) (after (gen-layout-leaf))
@@ -126,8 +129,7 @@
 
 (defproperty layout.restraining.inside-follows
     ((inside (gen-layout-box)) (index (gen-natural)) (leaf (gen-layout-leaf)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a change inside a restraining pane does not lay out its contents")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-frame (frame `(:restraining ,inside))
     (let* ((leaves (layout-leaves (frame-panes frame)))
            (index (mod index (length leaves)))
@@ -160,8 +162,7 @@
         (gen-layout-leaf))))
 
 (defproperty layout.work.resize-linear ((tree (gen-layout-nest)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a resize allocates space quadratically often in the depth of the panes")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-frame (frame tree)
     (multiple-value-bind (width height)
         (values-list (first (layout-frame-geometry frame)))
@@ -200,8 +201,7 @@
 
 (defproperty layout.batch.keep-frame-size
     ((tree (gen-layout-tree :kinds '(:leaf :box :wrapper))) (changes (gen-layout-changes)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a batch lays out the frame once for each changed pane")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-frame (frame tree)
     (holds (= 1 (layout-count-batched frame changes)))))
 
@@ -235,8 +235,7 @@
 
 (defproperty layout.select.uses-new-requirement
     ((first-tree (gen-layout-tree :depth 2)) (second-tree (gen-layout-tree :depth 2)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a new layout gets the size and limits of the previous one")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-frame (frame first-tree second-tree)
     (setf (frame-current-layout frame) :second)
     (layout-frame frame)
@@ -245,16 +244,14 @@
 (defproperty layout.select.keeps-frame-size
     ((first-tree (gen-layout-tree :depth 2)) (second-tree (gen-layout-tree :depth 2))
      (width (gen-integer-in 1 200)) (height (gen-integer-in 1 200)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a layout change resizes a frame without :resize-frame")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-frame (frame first-tree second-tree)
     (layout-frame frame width height)
     (setf (frame-current-layout frame) :second)
     (holds (equal (list width height) (first (layout-frame-geometry frame))))))
 
 (defproperty layout.select.layouts-survive-disown ((tree (gen-layout-leaf)))
-    (:suite :mcclim.properties.layout
-     :known-failure "a disowned frame has no layouts")
+    (:suite :mcclim.properties.layout)
   (let* ((frame (layout-make-frame tree))
          (layouts (frame-all-layouts frame)))
     (layout-call-with-frame frame
@@ -346,13 +343,11 @@
 
 (defproperty layout.state.disowned-not-enabled
     ((operation (gen-member :enable :disable)) (used (gen-boolean)))
-    (:suite :mcclim.properties.layout
-     :known-failure "a disowned frame becomes enabled or disabled")
+    (:suite :mcclim.properties.layout)
   (layout-check-stays-disowned operation used))
 
 (defproperty layout.state.adopt-twice ((state (gen-member :disabled :enabled :shrunk)))
-    (:suite :mcclim.properties.layout
-     :known-failure "a frame adopted twice is listed twice and keeps its first sheet grafted")
+    (:suite :mcclim.properties.layout)
   (let ((frame (layout-make-frame '(:leaf 0 5 9 0 5 9)))
         (manager (layout-null-manager)))
     (adopt-frame manager frame)
@@ -374,8 +369,7 @@
 
 (defproperty layout.state.transfer-preserves
     ((state (gen-member :disabled :enabled :shrunk)))
-    (:suite :mcclim.properties.layout
-     :known-failure "a new frame manager disables the frame")
+    (:suite :mcclim.properties.layout)
   (layout-with-frame (frame '(:leaf 0 5 9 0 5 9))
     (ecase state
       (:disabled)

@@ -211,13 +211,17 @@
 
 (defmethod (setf frame-manager)
     (new-manager (frame standard-application-frame))
-  (let ((old-manager (frame-manager frame)))
+  (let ((old-manager (frame-manager frame))
+        (old-state (frame-state frame)))
     (unless (eq new-manager old-manager)
       (when old-manager
         (disown-frame old-manager frame))
       (when new-manager
-        (adopt-frame new-manager frame))
-      (setf (%frame-manager frame) new-manager))))
+        (adopt-frame new-manager frame)
+        (setf (%frame-manager frame) new-manager)
+        (case old-state
+          (:enabled (enable-frame frame))
+          (:shrunk (shrink-frame frame)))))))
 
 (defmethod frame-parent ((frame standard-application-frame))
   (or (frame-calling-frame frame)
@@ -687,6 +691,8 @@
 
 (defmethod enable-frame ((frame application-frame))
   (let ((old-value (slot-value frame 'state)))
+    (when (eq old-value :disowned)
+      (error "Cannot enable the disowned frame ~S." frame))
     (setf (slot-value frame 'state) :enabled)
     (ecase old-value
       (:disabled
@@ -697,8 +703,9 @@
     (frame-state frame)))
 
 (defmethod disable-frame ((frame application-frame))
-  (setf (slot-value frame 'state) :disabled)
-  (note-frame-disabled (frame-manager frame) frame)
+  (unless (eq (slot-value frame 'state) :disowned)
+    (setf (slot-value frame 'state) :disabled)
+    (note-frame-disabled (frame-manager frame) frame))
   (frame-state frame))
 
 (defmethod shrink-frame ((frame application-frame))

@@ -134,6 +134,8 @@
 
 (defmethod adopt-frame
     ((fm standard-frame-manager) (frame standard-application-frame))
+  (when (frame-manager frame)
+    (error "The frame ~S already has a frame manager." frame))
   (call-next-method)
   (setf (%frame-manager frame) fm)
   (with-look-and-feel-realization (fm frame)
@@ -150,7 +152,6 @@
     (sheet-disown-child (sheet-parent tpl-sheet) tpl-sheet))
   (setf (frame-panes frame) nil)
   (setf (frame-panes-for-layout frame) nil)
-  (setf (slot-value frame 'layouts) nil)
   (setf (%frame-manager frame) nil)
   (setf (slot-value frame 'state) :disowned)
   frame)
@@ -234,19 +235,21 @@
                        (frame-pointer-documentation-output frame) stream)))
              (if (or menu pdoc)
                  (make-pane-1 fm frame 'vrack-pane
-                                :contents (remove nil (list menu root pdoc)))
+                                :contents (remove nil (list menu
+                                                             (list +fill+ root)
+                                                             pdoc)))
                  root))))
     (let ((tpl-sheet (frame-top-level-sheet frame))
           (new-root (maybe-add-auxiliary-panes frame)))
       (setf (frame-panes frame) new-root)
       (sheet-adopt-child tpl-sheet new-root)
+      (setf (pane-space-requirement tpl-sheet) nil)
       (unless (sheet-parent tpl-sheet)
-        (sheet-adopt-child (find-graft :port (port fm)) tpl-sheet))
-      ;; Set the geometry for a new frame.
-      (multiple-value-bind (w h x y) (frame-geometry* frame)
-        (if (and x y)
-            (move-and-resize-sheet tpl-sheet x y w h)
-            (resize-sheet tpl-sheet w h))))))
+        (sheet-adopt-child (find-graft :port (port fm)) tpl-sheet)
+        (multiple-value-bind (w h x y) (frame-geometry* frame)
+          (when (and x y)
+            (move-sheet tpl-sheet x y))
+          (%layout-sheet tpl-sheet w h))))))
 
 (defmethod generate-panes
     ((fm standard-frame-manager) (frame standard-application-frame))
