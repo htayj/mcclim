@@ -370,8 +370,7 @@
 
 (defproperty layout.state.transfer-preserves
     ((state (gen-member :disabled :enabled :shrunk)))
-    (:suite :mcclim.properties.layout
-     :known-failure "a new frame manager disables the frame")
+    (:suite :mcclim.properties.layout)
   (layout-with-frame (frame '(:leaf 0 5 9 0 5 9))
     (ecase state
       (:disabled)
