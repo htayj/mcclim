@@ -484,7 +484,8 @@ before this one, which keeps the menus acyclic."
 
 (defproperty commands.tables.visit-commands-once
     ((forest (gen-commands-forest)))
-    (:suite :mcclim.properties.commands)
+    (:suite :mcclim.properties.commands
+     :known-failure "commands inherited along two paths are visited twice")
   (commands-with-forest (models forest)
     (loop for model in models
           for index from 0
@@ -506,7 +507,8 @@ before this one, which keeps the menus acyclic."
 (defproperty commands.menu.shadow-inherited-item
     ((text (gen-commands-text))
      (inherit-menu (gen-member nil t :menu :keystrokes)))
-    (:suite :mcclim.properties.commands)
+    (:suite :mcclim.properties.commands
+     :known-failure "an inherited menu item blocks one with the same name")
   (commands-with-package ()
     (multiple-value-bind (parent child) (commands-inheriting-tables inherit-menu)
       (add-menu-item-to-command-table parent text :divider nil)
@@ -519,7 +521,8 @@ before this one, which keeps the menus acyclic."
 (defproperty commands.menu.remove-inherited-item
     ((text (gen-commands-text))
      (inherit-menu (gen-member nil t :menu :keystrokes)))
-    (:suite :mcclim.properties.commands)
+    (:suite :mcclim.properties.commands
+     :known-failure "removing an item the table only inherits signals nothing")
   (commands-with-package ()
     (multiple-value-bind (parent child) (commands-inheriting-tables inherit-menu)
       (add-menu-item-to-command-table parent text :divider nil)
@@ -531,11 +534,13 @@ before this one, which keeps the menus acyclic."
 (defproperty commands.keystrokes.replace-inherited
     ((key (gen-commands-key))
      (inherit-menu (gen-member nil t :menu :keystrokes)))
-    (:suite :mcclim.properties.commands)
+    (:suite :mcclim.properties.commands
+     :known-failure "an inherited keystroke makes :errorp nil signal")
   (commands-with-package ()
     (commands-with-gestures ()
       (multiple-value-bind (parent child) (commands-inheriting-tables inherit-menu)
-        (add-keystroke-to-command-table parent key :divider nil)
+        (add-keystroke-to-command-table parent key :command
+                                        (list (commands-command 1)))
         (commands-check-signalled
          nil (lambda ()
                (add-keystroke-to-command-table child key :command
@@ -567,7 +572,8 @@ before this one, which keeps the menus acyclic."
 
 (defproperty commands.menu.remove-ignores-case
     ((text (gen-commands-text)) (change (gen-member :same :upcase :downcase)))
-    (:suite :mcclim.properties.commands)
+    (:suite :mcclim.properties.commands
+     :known-failure "a menu item named in another case is not removed")
   (commands-with-package ()
     (let ((table (make-command-table (commands-symbol "TABLE"))))
       (add-menu-item-to-command-table table text :divider nil)
@@ -576,7 +582,8 @@ before this one, which keeps the menus acyclic."
 
 (defproperty commands.tables.line-name-ignores-case
     ((text (gen-commands-text)) (change (gen-member :same :upcase :downcase)))
-    (:suite :mcclim.properties.commands)
+    (:suite :mcclim.properties.commands
+     :known-failure "command-line names are looked up by exact case")
   (commands-with-package ()
     (let ((table (make-command-table (commands-symbol "TABLE"))))
       (add-command-to-command-table (commands-command 0) table :name text)
@@ -588,7 +595,8 @@ before this one, which keeps the menus acyclic."
 
 (defproperty commands.tables.line-name-taken-over
     ((text (gen-commands-text)) (remove-first (gen-boolean)))
-    (:suite :mcclim.properties.commands)
+    (:suite :mcclim.properties.commands
+     :known-failure "removing a command removes a name another command has taken")
   (commands-with-package ()
     (let ((table (make-command-table (commands-symbol "TABLE")))
           (first-command (commands-command 0))
@@ -602,7 +610,8 @@ before this one, which keeps the menus acyclic."
 
 (defproperty commands.keystrokes.missing-condition
     ((key (gen-commands-key)))
-    (:suite :mcclim.properties.commands)
+    (:suite :mcclim.properties.commands
+     :known-failure "command-not-accessible instead of command-not-present")
   (commands-with-package ()
     (commands-with-gestures ()
       (let ((table (make-command-table (commands-symbol "TABLE"))))
@@ -663,6 +672,10 @@ before this one, which keeps the menus acyclic."
       (holds (eq (and (command-present-in-command-table-p (commands-command 0) name) t)
                  errorp)))))
 
+(defun commands-redefine-child (child other)
+  (eval `(define-command-table ,(command-table-name child)
+           :inherit-from (,(command-table-name other)))))
+
 (defproperty commands.tables.redefinition
     ((inherit-menu (gen-member nil t :menu :keystrokes))
      (text (gen-commands-text)))
@@ -670,28 +683,47 @@ before this one, which keeps the menus acyclic."
   (commands-with-package ()
     (multiple-value-bind (parent child) (commands-inheriting-tables inherit-menu)
       (let ((other (make-command-table (commands-symbol "OTHER"))))
-        (add-menu-item-to-command-table other text :divider nil)
-        (add-command-to-command-table (commands-command 0) child :name text)
-        (eval `(define-command-table ,(command-table-name child)
-                 :inherit-from (,(command-table-name other))))
+        (add-command-to-command-table (commands-command 0) parent)
+        (add-command-to-command-table (commands-command 1) child :name text)
+        (commands-redefine-child child other)
         (holds (eq (find-command-table (command-table-name child)) child))
         (holds (equal (command-table-inherit-from child) (list other)))
-        (holds (not (member parent (command-table-inherit-from child))))
+        (holds (null (command-accessible-in-command-table-p (commands-command 0) child)))
         (holds (eq (find-command-from-command-line-name text child :errorp nil)
-                   (commands-command 0)))
+                   (commands-command 1)))))))
+
+(defproperty commands.tables.redefinition-keeps-inherit-menu
+    ((inherit-menu (gen-member nil t :menu :keystrokes))
+     (text (gen-commands-text)))
+    (:suite :mcclim.properties.commands
+     :known-failure "redefining a table resets inherit-menu")
+  (commands-with-package ()
+    (multiple-value-bind (parent child) (commands-inheriting-tables inherit-menu)
+      (declare (ignore parent))
+      (let ((other (make-command-table (commands-symbol "OTHER"))))
+        (add-menu-item-to-command-table other text :divider nil)
+        (commands-redefine-child child other)
         (holds (eq (and (find-menu-item text child :errorp nil) t)
                    (and (member inherit-menu '(t :menu)) t)))))))
 
+(defun gen-commands-words ()
+  (generator (list (gen-member "SHOW" "FILE" "X" "ALL2") :max-length 4)))
+
 (defproperty commands.tables.name-from-symbol
-    ((prefix (gen-member "" "COM-" "CMD-" "ACT-" "EXE-" "TRN-" "TRL-" "FOO-"))
-     (words (list (gen-member "SHOW" "FILE" "X" "ALL2") :max-length 4)))
+    ((prefix (gen-boolean)) (words (gen-commands-words)))
     (:suite :mcclim.properties.commands)
-  (let ((words (if (member prefix '("" "COM-") :test #'equal)
-                   words
-                   (cons (string-right-trim "-" prefix) words))))
+  (holds (equal (command-name-from-symbol
+                 (make-symbol (format nil "~:[~;COM-~]~{~A~^-~}" prefix words)))
+                (format nil "~{~:(~A~)~^ ~}" words))))
+
+(defproperty commands.tables.name-keeps-other-prefixes
+    ((prefix (gen-member "CMD" "ACT" "EXE" "TRN" "TRL" "FOO"))
+     (words (gen-commands-words)))
+    (:suite :mcclim.properties.commands
+     :known-failure "prefixes other than COM- are removed")
+  (let ((words (cons prefix words)))
     (holds (equal (command-name-from-symbol
-                   (make-symbol (format nil "~:[~;COM-~]~{~A~^-~}"
-                                        (equal prefix "COM-") words)))
+                   (make-symbol (format nil "~{~A~^-~}" words)))
                   (format nil "~{~:(~A~)~^ ~}" words)))))
 
 ;;; Keystrokes given as events

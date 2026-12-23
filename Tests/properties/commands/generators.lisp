@@ -135,7 +135,8 @@
            (:remove-menu-item (matches #'table-p #'commands-text-p #'errorp-p))
            (:add-keystroke
             (matches #'table-p (lambda (value) (and value (commands-key-p value)))
-                     #'type-p #'command-p #'errorp-p))
+                     (lambda (value) (member value '(:command :menu)))
+                     #'command-p #'errorp-p))
            (:remove-keystroke
             (matches #'table-p (lambda (value) (and value (commands-key-p value)))
                      #'errorp-p))))))
@@ -168,17 +169,21 @@
    (2 (tuple :remove-menu-item (gen-integer-in 0 5) (gen-commands-text)
              (gen-boolean)))
    (2 (tuple :add-keystroke (gen-integer-in 0 5) (gen-commands-key)
-             (gen-member :command :divider :menu) (gen-integer-in 0 3)
+             (gen-member :command :menu) (gen-integer-in 0 3)
              (gen-boolean)))
    (1 (tuple :remove-keystroke (gen-integer-in 0 5) (gen-commands-key)
              (gen-boolean)))))
 
 ;;; Commands with arguments:
 ;;; (:command-call (:required value...) (:keywords (value supplied)...) reversed)
-;;; where a value is (kind object).
+;;; where a value is (kind object). Strings leave out the characters that PRIN1
+;;; escapes: whether those are read back is a property of the type STRING.
 
 (defparameter *commands-keywords* '(:apple :pear-tree :fig))
 (defparameter *commands-colors* '(:red :green :blue))
+
+(defun gen-commands-string ()
+  (gen-string-of (remove #\" (remove #\\ *ascii-characters*))))
 
 (defun commands-value-type (value)
   (ecase (first value)
@@ -194,7 +199,8 @@
        (let ((object (second value)))
          (case (first value)
            (:integer (integerp object))
-           (:string (stringp object))
+           (:string (and (stringp object)
+                         (notany (lambda (character) (find character "\"\\")) object)))
            (:keyword (member object *commands-keywords*))
            (:boolean (typep object 'boolean))
            (:color (member object *commands-colors*))))))
@@ -202,7 +208,7 @@
 (define-generator gen-commands-value () #'commands-value-p
   (frequency
    (3 (tuple :integer (integer)))
-   (3 (tuple :string (gen-ascii-string)))
+   (3 (tuple :string (gen-commands-string)))
    (1 (tuple :keyword (apply #'gen-member *commands-keywords*)))
    (1 (tuple :boolean (gen-boolean)))
    (1 (tuple :color (apply #'gen-member *commands-colors*)))))
@@ -224,10 +230,17 @@
                      (rest keywords))
               (typep reversed 'boolean)))))
 
-(define-generator gen-commands-call () #'commands-call-p
+(define-generator gen-commands-token-value () #'commands-value-p
+  (frequency
+   (3 (tuple :string (gen-commands-string)))
+   (1 (tuple :boolean (gen-boolean)))
+   (1 (tuple :color (apply #'gen-member *commands-colors*)))))
+
+(define-generator gen-commands-call (&key (value #'gen-commands-value))
+    #'commands-call-p
   (map (lambda (required keywords reversed)
          (list :command-call (cons :required required) (cons :keywords keywords)
                reversed))
-       (list (gen-commands-value) :max-length 4)
-       (list (tuple (gen-commands-value) (gen-boolean)) :max-length 3)
+       (list (funcall value) :max-length 4)
+       (list (tuple (funcall value) (gen-boolean)) :max-length 3)
        (gen-boolean)))

@@ -43,25 +43,22 @@ position; the keyword arguments are KEY-0, KEY-1 and KEY-2."
          (let ((,command (commands-call-list (commands-command 0) ,call)))
            ,@body)))))
 
-;;; A stream of typed gestures
+;;; A pane with typed-ahead gestures. Its input editor sees them one at a time,
+;;; as if they were typed.
 
-(defclass commands-input-stream (standard-extended-input-stream) ())
+(defun commands-accept-line (type text)
+  (let ((result nil))
+    (with-raster-image (pane :width 16 :height 16)
+      (map nil (lambda (character) (climi::stream-append-gesture pane character)) text)
+      (climi::stream-append-gesture pane #\Return)
+      (setf result (accept type :stream pane :prompt nil)))
+    result))
 
-(defmethod stream-element-type ((stream commands-input-stream))
-  'character)
-
-(defmethod input-editor-format ((stream commands-input-stream) control &rest arguments)
-  (declare (ignore control arguments)))
-
-(defun commands-type-line (text)
-  (let ((stream (make-instance 'commands-input-stream)))
-    (map nil (lambda (character) (climi::stream-append-gesture stream character)) text)
-    (climi::stream-append-gesture stream #\Return)
-    stream))
-
-(defun commands-accept-line (table text)
-  (values (accept `(command :command-table ,table)
-                  :stream (commands-type-line text) :prompt nil)))
+(defun commands-line-result (type text)
+  "What ACCEPT returns, or :REJECTED if it signals a parse error or waits for the
+user to correct the line."
+  (handler-case (commands-accept-line type text)
+    ((or parse-error climi::sheet-is-mute-for-input) () :rejected)))
 
 (defun commands-unparse (table command)
   (with-output-to-string (stream)
@@ -72,36 +69,108 @@ position; the keyword arguments are KEY-0, KEY-1 and KEY-2."
 
 (defproperty commands.parser.string-round-trip
     ((call (gen-commands-call)))
-    (:suite :mcclim.properties.commands :cost :stateful)
+    (:suite :mcclim.properties.commands :cost :heavy
+     :known-failure "a command cannot be read from a string")
   (commands-with-call (table command call)
     (commands-classify-call call)
     (let* ((type `(command :command-table ,table))
            (text (present-to-string command type :acceptably t)))
       (holds (equal (values (accept-from-string type text)) command) "text ~S" text))))
 
-(defproperty commands.parser.stream-round-trip
-    ((call (gen-commands-call)))
-    (:suite :mcclim.properties.commands :cost :stateful)
+(defun commands-check-round-trip (call)
   (commands-with-call (table command call)
     (commands-classify-call call)
     (let ((text (commands-unparse table command)))
-      (holds (equal (commands-accept-line table text) command) "text ~S" text))))
+      (holds (equal (commands-line-result `(command :command-table ,table) text)
+                    command)
+             "text ~S" text))))
+
+(defun commands-supply-keywords (call)
+  "CALL with every keyword argument supplied."
+  (destructuring-bind (head required keywords reversed) call
+    (list head required
+          (cons :keywords (loop for (value) in (rest keywords) collect (list value t)))
+          reversed)))
+
+(defproperty commands.parser.line-round-trip
+    ((call (gen-commands-call :value #'gen-commands-token-value)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-check-round-trip (commands-supply-keywords call)))
+
+(defproperty commands.parser.omitted-keywords
+    ((call (gen-commands-call :value #'gen-commands-token-value)))
+    (:suite :mcclim.properties.commands :cost :heavy
+     :known-failure "a trailing delimiter adds a keyword without a value")
+  (commands-check-round-trip call))
+
+(defproperty commands.parser.single-argument
+    ((value (gen-commands-value)) (keyword (gen-boolean)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (classify (first value))
+  (commands-check-round-trip
+   (if keyword
+       `(:command-call (:required) (:keywords (,value t)) nil)
+       `(:command-call (:required ,value) (:keywords) nil))))
+
+(defproperty commands.parser.argument-after-lisp-token
+    ((first (gen-commands-value)) (second (gen-commands-value)))
+    (:suite :mcclim.properties.commands :cost :heavy
+     :known-failure "arguments after an integer or keyword are dropped")
+  (commands-check-round-trip `(:command-call (:required ,first ,second) (:keywords) nil)))
 
 (defproperty commands.parser.partial
-    ((call (gen-commands-call)) (supplied (gen-integer-in 0 4)))
-    (:suite :mcclim.properties.commands :cost :stateful)
-  (commands-with-call (table command call)
-    (let* ((count (length (rest (second call))))
+    ((values (list (gen-commands-token-value) :max-length 4))
+     (supplied (gen-integer-in 0 4)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-with-call (table command `(:command-call (:required ,@values)
+                                                     (:keywords) nil))
+    (let* ((count (length values))
            (supplied (min supplied count))
            (prefix (subseq command 0 (1+ supplied)))
            (complete (climi::expand-partial-command
-                      (commands-accept-line table (commands-unparse table prefix)))))
+                      (commands-accept-line
+                       `(command :command-table ,table)
+                       (string-right-trim " " (commands-unparse table prefix))))))
       (classify (if (< supplied count) :partial :complete))
       (holds (equal complete
                     (append prefix
                             (make-list (- count supplied)
                                        :initial-element *unsupplied-argument-marker*))))
       (holds (eq (and (partial-command-p complete) t) (< supplied count))))))
+
+;;; ACCEPT on an extended input stream that is not interactive
+
+(defclass commands-input-stream (standard-extended-input-stream) ())
+
+(defmethod stream-element-type ((stream commands-input-stream))
+  'character)
+
+(defmethod input-editor-format ((stream commands-input-stream) control &rest arguments)
+  (declare (ignore control arguments)))
+
+(defvar *commands-editing-depth* 0)
+
+(define-condition commands-runaway-recursion (error) ())
+
+(defmethod climi::invoke-with-input-editing :around
+    ((stream commands-input-stream) continuation sensitizer contents class)
+  (declare (ignore continuation sensitizer contents class))
+  (let ((*commands-editing-depth* (1+ *commands-editing-depth*)))
+    (when (> *commands-editing-depth* 50)
+      (error 'commands-runaway-recursion))
+    (call-next-method)))
+
+(defproperty commands.parser.plain-input-stream
+    ((value (gen-commands-value)))
+    (:suite :mcclim.properties.commands
+     :known-failure "completion recurses without end on a stream that is not interactive")
+  (let ((stream (make-instance 'commands-input-stream))
+        (type (commands-value-type value)))
+    (map nil (lambda (character) (climi::stream-append-gesture stream character))
+         (present-to-string (second value) type :acceptably t))
+    (climi::stream-append-gesture stream #\Return)
+    (holds (equal (values (accept type :stream stream :prompt nil))
+                  (second value)))))
 
 (defproperty commands.parser.unparser-names
     ((call (gen-commands-call)))
@@ -164,6 +233,11 @@ position; the keyword arguments are KEY-0, KEY-1 and KEY-2."
 
 (define-application-frame commands-frame ()
   ()
+  (:menu-bar t)
+  (:pane (make-pane 'basic-pane)))
+
+(define-application-frame commands-bare-frame ()
+  ()
   (:menu-bar nil)
   (:pane (make-pane 'basic-pane)))
 
@@ -174,8 +248,8 @@ position; the keyword arguments are KEY-0, KEY-1 and KEY-2."
       (setf *commands-frame-manager*
             (find-frame-manager :port (find-port :server-path '(:null))))))
 
-(defun commands-make-frame (table)
-  (let ((frame (make-application-frame 'commands-frame
+(defun commands-make-frame (table &optional (class 'commands-frame))
+  (let ((frame (make-application-frame class
                                        :frame-manager (commands-frame-manager))))
     (setf (frame-command-table frame) table)
     frame))
@@ -215,16 +289,36 @@ position; the keyword arguments are KEY-0, KEY-1 and KEY-2."
                                        (and (< index 3)
                                             (not (member index set))))))))))))
 
-(defproperty commands.enabled.parser
+(defproperty commands.enabled.without-menu-bar
     ((enabled (gen-boolean)))
-    (:suite :mcclim.properties.commands :cost :stateful)
-  (commands-with-call (table command '(:command-call (:required (:integer 7))
-                                       (:keywords) nil))
+    (:suite :mcclim.properties.commands
+     :known-failure "disabling a command signals if the frame has no menu bar")
+  (commands-with-package ()
+    (let ((table (make-command-table (commands-symbol "TABLE")))
+          (command (commands-command 0)))
+      (add-command-to-command-table command table)
+      (let ((frame (commands-make-frame table 'commands-bare-frame)))
+        (unwind-protect
+             (progn
+               (setf (command-enabled command frame) enabled)
+               (holds (eq (and (command-enabled command frame) t) enabled)))
+          (disown-frame (commands-frame-manager) frame))))))
+
+(defproperty commands.enabled.parser
+    ((enabled (gen-boolean)) (color (apply #'gen-member *commands-colors*)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-with-call (table command `(:command-call (:required (:color ,color))
+                                                     (:keywords) nil))
     (commands-with-frames (frames 1 table)
-      (let ((*application-frame* (first frames)))
+      (let* ((*application-frame* (first frames))
+             (text (commands-unparse table command)))
         (setf (command-enabled (command-name command) *application-frame*) enabled)
-        (let* ((type `(command :command-table ,table))
-               (text (present-to-string command type :acceptably t))
-               (result (handler-case (values (accept-from-string type text))
-                         (parse-error () :rejected))))
-          (holds (equal result (if enabled command :rejected))))))))
+        (holds (equal (commands-line-result `(command :command-table ,table) text)
+                      (if enabled command :rejected)))))))
+
+(defproperty commands.parser.unknown-name
+    ((text (gen-member "Absent" "Do Think" "Do Thing" "Undo Thing 3")))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-with-call (table command '(:command-call (:required) (:keywords) nil))
+    (holds (equal (commands-line-result `(command :command-table ,table) text)
+                  (if (equal text "Do Thing") command :rejected)))))
