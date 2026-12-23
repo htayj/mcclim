@@ -413,8 +413,6 @@ application since the last such change that a map or unmap event confirmed."))
       (box-layout-mixin/vertically-allocate-space pane width height)
       (box-layout-mixin/horizontally-allocate-space pane width height)))
 
-(defvar *dump-allocate-space* nil)
-
 (dada
     ((major   width        height)
      (minor   height       width)
@@ -529,52 +527,37 @@ application since the last such change that a map or unmap event confirmed."))
            (content-srs (mapcar (lambda (c) (xically-content-sr*** box c major))
                                 clients))
            (allot       (mapcar #'space-requirement-major content-srs))
-           (wanted      (reduce #'+ allot))
-           (excess      (- major wanted spacing)))
-      (when *dump-allocate-space*
-        (format *trace-output* "~&;; ~S ~S ~D children~%"
-                'box-layout-mixin/xically-allocate-space-aux* box (length children))
-        (format *trace-output* "~&;;   major = ~D, wanted = ~D, excess = ~D, allot = ~D.~%"
-                major wanted excess allot))
-
-      (let ((qvector (mapcar (lambda (c)
-                               (cond
-                                 ((and (box-client-fillp c) (>= excess 0))
-                                  (vector 1 0 0))
-                                 (t
-                                  (let ((sr (xically-content-sr*** box c major)))
-                                    (vector 0 0 (abs (- (if (> excess 0)
-                                                            (space-requirement-max-major sr)
-                                                            (space-requirement-min-major sr))
-                                                        (space-requirement-major sr))))))))
-                             clients)))
-        ;;
-        (when *dump-allocate-space*
-          (format *trace-output* "~&;;   old allotment = ~S.~%" allot)
-          (format *trace-output* "~&;;   qvector = ~S.~%" qvector)
-          (format *trace-output* "~&;;   qvector 0 = ~S.~%" (mapcar (lambda (x) (elt x 0)) qvector))
-          (format *trace-output* "~&;;   qvector 1 = ~S.~%" (mapcar (lambda (x) (elt x 1)) qvector))
-          (format *trace-output* "~&;;   qvector 2 = ~S.~%" (mapcar (lambda (x) (elt x 2)) qvector)))
-        ;;
-        (dotimes (j 3)
-          (let ((sum (reduce #'+ (mapcar (lambda (x) (elt x j)) qvector))))
-            (unless (zerop sum)
-              (setf allot
-                    (mapcar (lambda (allot q)
-                              (let ((q (elt q j)))
-                                (let ((delta (if (zerop sum) 0 (/ (* excess q) sum))))
-                                  (decf excess delta)
-                                  (decf sum q)
-                                  (+ allot delta))))
-                            allot qvector))
-              (when *dump-allocate-space*
-                (format *trace-output* "~&;;   new excess = ~F, allotment = ~S.~%" excess allot)))))
-        ;;
-        (when *dump-allocate-space*
-          (format *trace-output* "~&;;   excess = ~F.~%" excess)
-          (format *trace-output* "~&;;   new allotment = ~S.~%" allot))
-
-        (values allot (mapcar #'space-requirement-minor content-srs)))))
+           (excess      (- major (reduce #'+ allot) spacing)))
+      (flet ((distribute (weights amount)
+               (let ((sum (reduce #'+ weights)))
+                 (unless (zerop sum)
+                   (setf allot (mapcar (lambda (size weight)
+                                         (+ size (/ (* amount weight) sum)))
+                                       allot weights))
+                   (decf excess amount))))
+             (weights (fillp function)
+               (mapcar (lambda (client sr size)
+                         (if (eq fillp (and (box-client-fillp client) t))
+                             (funcall function sr size)
+                             0))
+                       clients content-srs allot)))
+        (if (minusp excess)
+            ;; The fills give way first, then the other contents. A fill goes
+            ;; below the minimum of its pane when nothing else is left.
+            (flet ((shrink (fillp function)
+                     (let ((weights (weights fillp function)))
+                       (distribute weights (max excess (- (reduce #'+ weights))))))
+                   (above-minimum (sr size)
+                     (max 0 (- size (space-requirement-min-major sr)))))
+              (shrink t #'above-minimum)
+              (shrink nil #'above-minimum)
+              (shrink t (lambda (sr size) (declare (ignore sr)) size)))
+            (distribute (if (some #'box-client-fillp clients)
+                            (weights t (constantly 1))
+                            (weights nil (lambda (sr size)
+                                           (- (space-requirement-max-major sr) size))))
+                        excess)))
+      (values allot (mapcar #'space-requirement-minor content-srs))))
 
   (defmethod box-layout-mixin/xically-allocate-space-aux* :around ((box rack-layout-mixin) width height)
     (declare (ignorable width height))

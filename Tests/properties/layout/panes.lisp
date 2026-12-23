@@ -171,6 +171,17 @@
   (layout-with-allocated (pane tree x-fraction y-fraction)
     (layout-check-box pane)))
 
+(defproperty layout.allocate.fill-gives-way
+    ((kind (gen-member :hrack :vrack)) (before (gen-natural)) (leaf (gen-layout-leaf))
+     (after (gen-natural)) (rest (gen-natural)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (flet ((rigid (size) (list :leaf size size size size size size)))
+    (layout-with-pane (pane `(,kind 0 :left :top ,(rigid before) (:stretch ,leaf) ,(rigid after)))
+      (let ((size (+ before rest after)))
+        (layout-allocate-directly pane size size)
+        (holds (equal (list (list 0 before) (list before rest) (list (+ before rest) after))
+                      (layout-major-spans pane)))))))
+
 (defproperty layout.allocate.fixed-content
     ((kind (gen-member :hbox :vbox :hrack :vrack)) (size (gen-natural))
      (leaf (gen-layout-leaf)))

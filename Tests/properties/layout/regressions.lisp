@@ -34,6 +34,9 @@
 (define-regression layout.allocate.fill-deficit.pin-1 layout.allocate.fill-deficit
   (:vbox 0 :left :top (:leaf 0 0 0 0 0 0) (:fill) (:leaf 0 0 0 0 1 1)) 0 0)
 
+(define-regression layout.allocate.fill-gives-way.pin-1 layout.allocate.fill-gives-way
+  :hrack 0 (:leaf 1 1 1 0 0 0) 0 0)
+
 (define-regression layout.allocate.fixed-content.pin-1 layout.allocate.fixed-content
   :hbox 0 (:leaf 2 2 2 0 0 0))
 
