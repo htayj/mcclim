@@ -5,7 +5,8 @@
     (labels ((walk (record x y)
                (multiple-value-bind (left top right bottom) (bounding-rectangle* record)
                  (if (displayed-output-record-p record)
-                     (push (list (+ left x) (+ top y) (+ right x) (+ bottom y)) leaves)
+                     (when (visible-record-p record)
+                       (push (list (+ left x) (+ top y) (+ right x) (+ bottom y)) leaves))
                      (multiple-value-bind (dx dy) (child-offset record)
                        (map-over-output-records #'(lambda (child) (walk child (+ x dx) (+ y dy)))
                                                 record))))))
@@ -42,7 +43,7 @@
 
 (defun invoke-table (stream cell-options &key (x-spacing 10) (y-spacing 6) equalize)
   (formatting-table (stream :x-spacing x-spacing :y-spacing y-spacing
-                            :equalize-column-widths equalize)
+                            :equalize-column-widths equalize :move-cursor nil)
     (dolist (row '(((20 10) (44 12) (30 26)) ((40 22) (24 14) (36 10))))
       (formatting-row (stream)
         (dolist (cell row)
@@ -63,7 +64,7 @@
 (probe "table.columns"
   (origins-of
    #'(lambda (stream)
-       (formatting-table (stream :x-spacing 10 :y-spacing 6)
+       (formatting-table (stream :x-spacing 10 :y-spacing 6 :move-cursor nil)
          (dolist (column '(((20 10) (40 22)) ((44 12) (24 14))))
            (formatting-column (stream)
              (dolist (cell column)
@@ -71,25 +72,23 @@
 
 (defvar *item-sizes* '((20 10) (22 10) (24 10) (26 10) (28 10) (30 10) (32 10)))
 
-(dolist (case '((:three-columns (:n-columns 3)) (:two-rows (:n-rows 2))
-                (:one-column (:n-columns 1)) (:column-wise (:n-columns 3 :row-wise nil))
-                (:max-width (:max-width 110)) (:initial-spacing (:n-columns 2 :initial-spacing nil))))
-  (probe (name-of "items" (first case))
-    (origins-of
-     #'(lambda (stream)
-         (apply #'format-items *item-sizes* :stream stream :x-spacing 8 :y-spacing 5
-                :printer #'(lambda (item stream) (box stream (first item) (second item)))
-                (second case))))))
+(defun draw-items (stream items &key n-columns n-rows max-width (row-wise t) (initial-spacing t))
+  (formatting-item-list (stream :x-spacing 8 :y-spacing 5 :n-columns n-columns :n-rows n-rows
+                                :max-width max-width :row-wise row-wise
+                                :initial-spacing initial-spacing :move-cursor nil)
+    (dolist (item items)
+      (formatting-cell (stream) (box stream (first item) (second item))))))
 
-(dolist (case '((:three-columns (:n-columns 3)) (:two-rows (:n-rows 2))
-                (:column-wise (:n-columns 3 :row-wise nil))
-                (:max-width (:max-width 110)) (:initial-spacing (:n-columns 2 :initial-spacing nil))))
+(defvar *item-cases*
+  '((:three-columns :n-columns 3) (:two-rows :n-rows 2) (:one-column :n-columns 1)
+    (:column-wise :n-columns 3 :row-wise nil) (:max-width :max-width 110)
+    (:no-initial-spacing :n-columns 2 :initial-spacing nil)))
+
+(dolist (case *item-cases*)
+  (probe (name-of "items" (first case))
+    (origins-of #'(lambda (stream) (apply #'draw-items stream *item-sizes* (rest case)))))
   (probe (name-of "items-full" (first case))
-    (origins-of
-     #'(lambda (stream)
-         (apply #'format-items (butlast *item-sizes*) :stream stream :x-spacing 8 :y-spacing 5
-                :printer #'(lambda (item stream) (box stream (first item) (second item)))
-                (second case))))))
+    (origins-of #'(lambda (stream) (apply #'draw-items stream (butlast *item-sizes*) (rest case))))))
 
 (defvar *graph* '((:a 20 :b :c) (:b 24 :d) (:c 28 :d :e) (:d 32) (:e 36)))
 
@@ -97,7 +96,8 @@
   (apply #'format-graph-from-roots '(:a)
          #'(lambda (node stream) (box stream (second (assoc node *graph*)) 12))
          #'(lambda (node) (cddr (assoc node *graph*)))
-         :stream stream :generation-separation 40 :within-generation-separation 14
+         :stream stream :move-cursor nil
+         :generation-separation 40 :within-generation-separation 14
          options))
 
 (dolist (case '((:tree ()) (:merged (:merge-duplicates t))

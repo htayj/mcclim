@@ -9,14 +9,15 @@ Evaluates the probes in Tests/parity/genera on this checkout and compares
 them with the stored results from CLIM 72 on Genera. Exits nonzero on a
 disagreement that known-gaps.lisp does not list. Genera is not needed.
 
-  --list  print every disagreement with both values instead, and exit 0
+  --list  print the verdict, the Genera value and the fork value of every
+          probe as tab-separated lines instead, and exit 0
 USAGE
 }
 
 entry=RUN-TESTS
 case "${1:-}" in
   '') ;;
-  --list) entry=PRINT-DISAGREEMENTS ;;
+  --list) entry=PRINT-RESULTS ;;
   -h|--help) usage; exit 0 ;;
   *) usage >&2; exit 2 ;;
 esac

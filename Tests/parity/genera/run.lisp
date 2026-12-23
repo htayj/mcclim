@@ -7,7 +7,4 @@
     (asdf:load-system "mcclim-parity-genera")))
 (assert-loaded-from-checkout)
 
-(let ((entry (uiop:getenv "PARITY_ENTRY")))
-  (uiop:quit (if (or (uiop:symbol-call "MCCLIM-PARITY-GENERA" entry)
-                     (string= entry "PRINT-DISAGREEMENTS"))
-                 0 1)))
+(uiop:quit (if (uiop:symbol-call "MCCLIM-PARITY-GENERA" (uiop:getenv "PARITY_ENTRY")) 0 1))

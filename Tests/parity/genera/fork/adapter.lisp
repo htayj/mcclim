@@ -11,17 +11,23 @@
   (declare (ignore record))
   (values 0 0))
 
-(defclass parity-input-stream (standard-extended-input-stream) ())
+(defun visible-record-p (record)
+  (not (eq (displayed-output-record-ink record) +transparent-ink+)))
 
-(defmethod stream-element-type ((stream parity-input-stream))
-  'character)
+(define-application-frame parity-frame () ()
+  (:menu-bar nil)
+  (:panes (canvas :application :scroll-bars nil))
+  (:layouts (default canvas)))
 
-(defmethod sheet-native-transformation ((stream parity-input-stream))
-  +identity-transformation+)
+(defvar *parity-window* nil)
 
-(defmethod input-editor-format ((stream parity-input-stream) format-string &rest arguments)
-  (declare (ignore format-string arguments))
-  nil)
+(defun parity-window ()
+  (or *parity-window*
+      (let ((frame (make-application-frame
+                    'parity-frame :width 600 :height 450
+                    :frame-manager (find-frame-manager :port (find-port :server-path '(:null))))))
+        (enable-frame frame)
+        (setf *parity-window* (get-frame-pane frame 'canvas)))))
 
 (defparameter *key-translations*
   '((:rubout :backspace #\Backspace)
@@ -39,10 +45,13 @@
                      :modifier-state (apply #'make-modifier-state (append extra modifiers))))))
 
 (defun edited-text (text keys)
-  (let ((stream (make-instance 'parity-input-stream)))
-    (flet ((put (gesture) (climi::stream-append-gesture stream gesture)))
+  (let ((window (parity-window)))
+    (window-clear window)
+    (stream-clear-input window)
+    (flet ((put (gesture) (climi::stream-append-gesture window gesture)))
       (map nil #'put text)
-      (dolist (key keys) (put (key-event stream key)))
+      (dolist (key keys) (put (key-event window key)))
       (put #\|)
       (put #\Return))
-    (nth-value 0 (accept 'string :stream stream :prompt nil))))
+    (nth-value 0 (sb-ext:with-timeout 10
+                   (accept 'string :stream window :prompt nil)))))

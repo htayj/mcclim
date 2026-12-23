@@ -1,6 +1,6 @@
 (defsystem "mcclim-parity-genera"
   :description "Behaviour probes compared with stored results from CLIM 72 on Genera 8.5."
-  :depends-on ("mcclim" "mcclim-raster-image" "fiveam")
+  :depends-on ("mcclim" "mcclim-null" "mcclim-raster-image" "fiveam")
   :serial t
   :components ((:module "fork"
                 :serial t

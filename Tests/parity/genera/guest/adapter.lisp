@@ -24,6 +24,10 @@
 (defun child-offset (record)
   (output-record-position record))
 
+(defun visible-record-p (record)
+  (declare (ignore record))
+  t)
+
 (defun parity-window () (get-frame-pane *parity-frame* 'canvas))
 
 (defun in-frame (function)

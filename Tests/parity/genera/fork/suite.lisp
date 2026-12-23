@@ -1,6 +1,6 @@
 (cl:defpackage "MCCLIM-PARITY-GENERA"
   (:use "COMMON-LISP" "FIVEAM")
-  (:export "RUN-TESTS" "PRINT-DISAGREEMENTS"))
+  (:export "RUN-TESTS" "PRINT-RESULTS"))
 
 (cl:in-package "MCCLIM-PARITY-GENERA")
 
@@ -30,8 +30,15 @@
       (dolist (form (read-forms (format nil "probes/~A.lisp" name)) value)
         (setf value (eval form))))))
 
+(defun one-line (string)
+  (format nil "~{~A~^ ~}"
+          (remove "" (uiop:split-string string :separator '(#\Space #\Newline #\Tab))
+                  :test #'string=)))
+
 (defun genera-results (name)
-  (first (getf (first (read-forms (format nil "expected/~A.sexp" name))) :values)))
+  (loop for (probe value) in (first (getf (first (read-forms (format nil "expected/~A.sexp" name)))
+                                          :values))
+        collect (list (one-line probe) value)))
 
 (defun known-gaps ()
   (loop for (nil . names) in (read-forms "known-gaps.lisp")
@@ -46,9 +53,14 @@
         (t (equal expected actual))))
 
 (defun compare-batch (name tolerance)
-  (let ((fork (evaluate-probes name)))
-    (loop for (probe expected) in (genera-results name)
-          for (nil actual) = (assoc probe fork :test #'string=)
+  (let ((genera (genera-results name))
+        (fork (evaluate-probes name)))
+    (unless (equal (mapcar #'first genera) (mapcar #'first fork))
+      (error "The probes in ~A.lisp are not those Genera answered: ~S" name
+             (set-exclusive-or (mapcar #'first genera) (mapcar #'first fork)
+                               :test #'string=)))
+    (loop for (probe expected) in genera
+          for (nil actual) in fork
           collect (list probe expected actual (agree-p expected actual tolerance)))))
 
 (defun results ()
@@ -56,28 +68,36 @@
   (loop for (name tolerance) in *batches*
         append (compare-batch name tolerance)))
 
-(defun print-disagreements ()
-  (loop for (probe expected actual agree) in (results)
-        for count from 1
-        unless agree
-          do (format t "~A~%  Genera ~S~%  fork   ~S~%" probe expected actual)
-             (incf disagreements)
-        finally (format t "~D probes, ~D disagreements~%" (1- count) disagreements)
-        with disagreements = 0))
+(defun verdict (probe agree gaps)
+  (let ((known (member probe gaps :test #'string=)))
+    (cond ((and agree known) :stale-gap)
+          (agree :agree)
+          (known :known-gap)
+          (t :disagree))))
+
+(defun print-results ()
+  (let ((*print-pretty* nil)
+        (gaps (known-gaps))
+        (counts '()))
+    (loop for (probe expected actual agree) in (results)
+          for verdict = (verdict probe agree gaps)
+          do (incf (getf counts verdict 0))
+             (format t "~(~A~)~C~A~C~S~C~S~%"
+                     verdict #\Tab probe #\Tab expected #\Tab actual))
+    (format t "total~C~{~(~A~) ~D~^, ~}~%" #\Tab counts)
+    t))
 
 (test probes-agree-with-genera
   (let ((gaps (known-gaps))
         (results (results)))
     (is (<= 200 (length results)))
     (loop for (probe expected actual agree) in results
-          for known = (member probe gaps :test #'string=)
-          do (is (if known (not agree) agree)
-                 (if known
-                     "~A agrees with Genera now; remove it from known-gaps.lisp"
-                     "~A~%  Genera ~S~%  fork   ~S")
-                 probe expected actual))
+          for verdict = (verdict probe agree gaps)
+          do (is (member verdict '(:agree :known-gap))
+                 "~(~A~): ~A~%  Genera ~S~%  fork   ~S" verdict probe expected actual))
     (dolist (gap gaps)
-      (is (assoc gap results :test #'string=) "~A is a known gap without a probe" gap))))
+      (is (assoc gap results :test #'string=)
+          "~A is a known gap without a probe" gap))))
 
 (defun run-tests ()
   (run! :mcclim-parity-genera))
