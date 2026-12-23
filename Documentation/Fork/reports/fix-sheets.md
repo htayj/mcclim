@@ -1,66 +1,93 @@
 # fix-sheets: sheet, port and event queue findings
 
-Branch `w/fix-sheets`, based on `3d487809`. It covers the 27 known failures of
-`prop-sheets.md` and the queue findings 6 to 10 of `prop-input.md`.
+Branch `w/fix-sheets`, based on `3d487809`, with master merged in `f6b71410`.
+It covers the 27 known failures of `prop-sheets.md` and the queue findings 6 to 10 of `prop-input.md`.
 
-- **Prop-sheets: 19 fixed, 7 not a defect, 1 not fixed.** Prop-input: all 5 queue
-  findings fixed.
+- **Prop-sheets: 22 fixed, 5 not a defect.** Prop-input: all 5 queue findings fixed.
 - **The endless map and unmap loop is gone.** Its new replay counted 4,236 events
   before the fix and 2 after it.
-- **All three gates exit 0.**
-- Seven findings describe what CLIM 2 on Genera does too. Their properties now
-  test Genera's behaviour. Two of them contradict the specification; see below.
+- **On the merged tree, `scripts/test` and `scripts/gui-replay-all` exit 0 and
+  `scripts/properties` exits 1.** Its one failure, `layout.frame.history`, also
+  happens on master without this branch; see below.
+- The five others describe what CLIM 2 on Genera does too. Their properties now
+  test Genera's behaviour.
+- In two of the fixes the fork deliberately differs from Genera; see below.
 
 ## Results
 
 Every command ran through `agent-job --memory-max 4G -- nix develop -c`.
 
+On the merged tree, at `b752db04`:
+
 | Command | Result |
 |---|---|
-| `scripts/properties --seed 20261223` | exit 0, 430 of 430 checks |
-| `scripts/test` | exit 0, 2,130 and 49 checks, 87 warnings (baseline 87) |
-| `scripts/gui-replay-all` | exit 0, 6 of 6 runs |
+| `scripts/properties --seed 20261223` | **exit 1**, 885 checks passed, 1 failed |
+| `scripts/test` | exit 0, 2,146 and 49 checks, 87 warnings (baseline 87) |
+| `scripts/gui-replay-all` | exit 0, 10 of 10 runs |
 | `scripts/properties --suite sheets --seed 20261223` | exit 0, 73 of 73 checks |
 | `scripts/properties --suite input --seed 20261223` | exit 0, 40 of 40 checks |
 | `scripts/properties --planted --suite sheets --seed 20261223` | exit 0, 11 of 11 caught |
+
+Before the merge, not repeated after it:
+
+| Command | Result |
+|---|---|
 | `scripts/properties --planted --suite input --seed 7` | exit 0, 8 of 8 caught |
 | `scripts/properties --suite sheets`, seeds 1 to 5 | exit 0, 73 of 73 checks each |
+
+### The failure in the layout suite
+
+`scripts/properties --replay layout.frame.history:20261223:8:6` also exits 1 on an
+unmodified copy of master at `a2c5eef7`, the commit that was merged, with the same
+shrunk case and the same geometry. In a table, a leaf's preferred and largest
+width change from 0 to 1. The cell in the second column then stays at x = 0, but a fresh layout of
+the same tree puts it at x = 1. The property is not marked as a known failure. The
+cause was not looked for: it is a layout matter, and those files belong to others.
+
+### The state before each fix
 
 The failing state before each fix is the known failure that `prop-sheets.md` and
 `prop-input.md` recorded; the pins were not run again one by one before each fix.
 Most fixes were tested together, not commit by commit.
 
-## Decisions for the lead
+## Deliberate differences
 
-1. **Two properties now follow Genera against the specification.** The brief puts
-   Genera first, so the code was left alone. Both look like accidents in Genera:
-   - `sheets.geometry.delta-transformation`: Genera's result disagrees with its
-     own `map-sheet-position-to-parent`.
-   - `sheets.geometry.reparented-native-position`: a sheet moved to another
-     parent keeps its cached transformation until a layout invalidates it.
+1. **Two results differ from Genera.** The specification wins here, by decision of
+   the lead: Genera's results contradict each other or come from a stale cache.
+   Both properties are back in the form that `prop-sheets.md` gave them.
+   - `sheet-delta-transformation`. A leaf scaled by 2 lies in a sheet moved by
+     (10, 0). Genera maps the leaf's point (1, 1) to (22, 2) with the delta
+     transformation, but to (12, 2) with `map-sheet-position-to-parent` applied
+     twice. The fork returns (12, 2) for both.
+   - The device position of a sheet that gets another parent. On Genera the
+     leaf's point (0, 0) was at (20, 0). It stayed there after the leaf left its
+     parent, the parent moved to (50, 60) and the leaf came back, and also after
+     the leaf went to a sheet at (7, 8). By the transformations it belongs at
+     (50, 60) and (7, 8), and no layout had run. The fork derives the position from the new parent at once.
+2. **Configuration events of top-level sheets are queued.** The specification,
+   Franz and Genera handle them immediately. Here that would lay out the frame in
+   the port's process while the frame's own process may be drawing. A comment at
+   `dispatch-event` in `Silex/windowing/input.lisp` says so. Other mirrored sheets
+   handle them immediately.
 
-   If the specification should win here, revert `62e15b26` or `e2a38877`, which
-   restores the old property, and make a small change in `sheets.lisp`.
-2. **Configuration events of top-level sheets are still queued.** The
-   specification, Franz and Genera handle them immediately. Here that would lay
-   out the frame in the port's process while the frame's own process draws. Other
-   mirrored sheets now handle them immediately.
-3. **`sheets.frames.adopt-again` is not fixed.** Its cause is in
-   `Toolkits/CLIM/frames/frame-managers.lisp`, which another worker has. A new
-   frame's top-level sheet is made with the queue of the old one and does not own
-   it, so nothing gives the queue a port. The property no longer pumps the port
-   itself, because reading a queue without a port now works.
-4. **Three findings take more than one commit.** Corrections found by the
-   properties are in `502e058c`, `1a5f9d6b` and `8c3e3d87`, whose messages are
-   not fit to keep. A guard on this machine blocked folding them in by a rebase.
-   Squash them when merging if that matters.
+The corrections in `502e058c`, `1a5f9d6b` and `8c3e3d87` stay separate commits.
+
+## Frames that are adopted again
+
+The top-level sheet of a frame that is adopted again gets the queue of the old
+sheet. It did not own that queue, so grafting it did not give the queue a port.
+It now owns it. The queue is kept, not replaced, because an event loop may still
+be reading it. `sheets.frames.life-cycle` used to avoid this case and now covers it.
+
+`layout.state.adopt-twice`, a known failure of the layout suite, is about adopting
+a frame without disowning it first. It is in the same file and was left alone.
 
 ## Findings of prop-sheets.md
 
 | Property | Status | Authority | Commit |
 |---|---|---|---|
 | `sheets.frames.disable-settles` | fixed | Genera: settles enabled and exposed | `5539a4ff` |
-| `sheets.frames.adopt-again` | not fixed: file not owned | | |
+| `sheets.frames.adopt-again` | fixed | none | `e589ec00` |
 | `sheets.queues.listen` | fixed | spec, Franz, Genera | `0cc9be21` |
 | `sheets.queues.read-after-degraft` | fixed | Genera returns `nil` | `d09f933d` |
 | `sheets.queues.configuration` | fixed below the top level | spec, Franz, Genera | `d07bc346`, `1a5f9d6b`, `8c3e3d87` |
@@ -76,8 +103,8 @@ Most fixes were tested together, not commit by commit.
 | `sheets.genealogy.disown-stranger` | fixed | spec; Genera has no `:errorp` | `06bb3111` |
 | `sheets.genealogy.reorder-only-child` | fixed | spec, Franz, Genera | `4e3feb9d` |
 | `sheets.genealogy.occluding-sheets` | fixed | spec, Franz; Genera has no method | `e45d3fda`, `1a5f9d6b` |
-| `sheets.geometry.delta-transformation` | not a defect | Genera, against the spec | `62e15b26` |
-| `sheets.geometry.reparented-native-position` | not a defect | Genera, against the spec | `e2a38877` |
+| `sheets.geometry.delta-transformation` | fixed | spec, against Genera | `1362a8ac` |
+| `sheets.geometry.reparented-native-position` | fixed | spec, against Genera | `74358a1f` |
 | `sheets.geometry.resize-ungrafted` | fixed | spec, Genera | `e401170e` |
 | `sheets.mirrors.enable-ungrafted` | fixed | spec, Franz, Genera | `24efced7` |
 | `sheets.mirrors.icon-ungrafted` | fixed | none; as for the name | `a3f6867b` |
@@ -166,6 +193,8 @@ Found by searching the tree. No file outside the assigned set was edited.
 | Disabling a sheet without a mirror hides mirrors inside it | `tab-layout.lisp`, `entity-enabledness-handling.lisp`; only if a pane inside has its own window |
 | A new mirror gets its geometry at once | every backend: one more `set-mirror-geometry` call for each grafted mirror |
 | `event-read` on a degrafted simple queue signals `sheet-is-not-grafted` when nothing can arrive | single-process mode only; it was a no-applicable-method error |
+| `sheet-delta-transformation` composes in the other order | `ports.lisp:284`, `repaint.lisp:111,138`, `pointer-tracking.lisp:320`, `utilities.lisp:69`, `concrete.lisp:1391-1479`, `menu.lisp:304`, `composition.lisp:1510-1731`; the result is the same when all sheets are only moved |
+| Adopting or disowning a sheet clears the cached geometry of its subtree | every caller; it is computed again when needed |
 
 ## Configuration events of inner windows
 
@@ -194,6 +223,7 @@ no inner windows. Only the scripted port has exercised this code.
 ## Not run
 
 - SDL2, a real window manager and `--deep`.
+- Anything with `e80724c6` (fix-input), which reached master after the merge here.
 - The Genera probes were not repeated in a second boot.
 
 ## Appendix: probe forms
