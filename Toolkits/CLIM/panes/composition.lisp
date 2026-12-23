@@ -212,7 +212,7 @@
 
 (defmethod allocate-space ((pane single-child-composite-pane) width height)
   (when-let ((child (sheet-child pane)))
-    (resize-sheet child width height)))
+    (%layout-sheet child width height)))
 
 ;;; TOP-LEVEL-SHEET
 
@@ -1086,7 +1086,8 @@ application since the last such change that a map or unmap event confirmed."))
   `(make-pane 'restraining-pane ,@options :contents (list ,@contents)))
 
 (defmethod note-space-requirements-changed ((pane restraining-pane) child)
-  (declare (ignore pane child)))
+  (declare (ignore child))
+  (multiple-value-call #'allocate-space pane (bounding-rectangle-size pane)))
 
 ;;; BBOARD PANE
 

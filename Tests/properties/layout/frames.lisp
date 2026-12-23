@@ -125,8 +125,7 @@
 
 (defproperty layout.restraining.inside-follows
     ((inside (gen-layout-box)) (index (gen-natural)) (leaf (gen-layout-leaf)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a change inside a restraining pane does not lay out its contents")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-frame (frame `(:restraining ,inside))
     (let* ((leaves (layout-leaves (frame-panes frame)))
            (index (mod index (length leaves)))
