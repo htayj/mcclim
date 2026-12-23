@@ -242,10 +242,10 @@
 (defmethod text-metrics (sheet (record string) &rest args)
   (multiple-value-bind (xmin ymin xmax ymax dx dy)
       (apply #'text-bounding-rectangle* sheet record args)
-    (declare (ignore dx dy))
+    (declare (ignore dy))
     (let ((w (- xmax xmin))
           (h (- ymax ymin)))
-      (values w h xmax ymax w h))))
+      (values w h xmax ymax (abs dx) h))))
 
 ;;; The main difference between graphics and LTR text recrods is that a graphic
 ;;; may extend in any direction - for example a circle C=[0,0], R=10. When the
@@ -474,6 +474,12 @@
          (a (- h b))
          (x0 cx) (y0 cy)
          (eol-p nil) (eop-p nil))
+     ;; Text starts at the cursor even if its first glyph sticks out before it.
+     (when (typep record 'draw-text-output-record)
+       (ecase line-direction
+         (:left-to-right (setf l 0))
+         (:right-to-left (setf r 0))
+         ((:top-to-bottom :bottom-to-top))))
      ;; The line direction determines the cursor advancement.
      (ecase line-direction
        (:left-to-right (setf x0 (+ cx l)) (incf cx dx) (setf eol-p (> cx px2)))

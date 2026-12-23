@@ -94,6 +94,10 @@
   formatting.text-size.cursor-advances-by-the-width
   ".")
 
+(define-regression formatting.text-size.cursor-advances-by-the-width.pin-2
+  formatting.text-size.cursor-advances-by-the-width
+  "T")
+
 (define-regression formatting.line-breaks.always-ends.pin-1
   formatting.line-breaks.always-ends
   " a" 1 nil 0 :words nil)

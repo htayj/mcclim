@@ -138,11 +138,25 @@ deleted row can come back."
   (with-drawing-options (stream :ink (redisplay-ink value))
     (write-string (aref *redisplay-texts* value) stream)))
 
+(defun redisplay-fixed-motion (value)
+  "How far a fixed row with VALUE moves the cursor."
+  (if (oddp value) (list 3 value) (list 0 0)))
+
 (defun redisplay-draw-fixed (stream id value)
-  "Draw at a place that depends on ID only and leave the cursor alone."
+  "Draw at a place that depends on ID only, then move the cursor."
   (let ((x (+ 32 (* 8 (mod id 4))))
         (y (* 7 (floor id 4))))
-    (draw-rectangle* stream x y (+ x 7) (+ y 3 value) :ink (redisplay-ink value))))
+    (draw-rectangle* stream x y (+ x 7) (+ y 3 value) :ink (redisplay-ink value)))
+  (multiple-value-bind (x y) (stream-cursor-position stream)
+    (destructuring-bind (dx dy) (redisplay-fixed-motion value)
+      (setf (stream-cursor-position stream) (values (+ x dx) (+ y dy))))))
+
+(defvar *redisplay-fixed-cursors* '()
+  "For each fixed row its id, the cursor after it if its body runs, and the cursor
+that was found. Most recent first.")
+
+(defun redisplay-cursor (stream)
+  (mapcar #'redisplay-round (multiple-value-list (stream-cursor-position stream))))
 
 (defun redisplay-display-row (stream row)
   (destructuring-bind (id kind value) row
@@ -179,10 +193,14 @@ deleted row can come back."
            (formatting-cell (stream)
              (draw-rectangle* stream 0 0 (+ 4 (* 4 value)) 5 :ink (redisplay-ink value))))))
       (:fixed
-       (updating-output (stream :unique-id id :cache-value row :cache-test #'equal
-                                :fixed-position t)
-         (redisplay-ran id)
-         (redisplay-draw-fixed stream id value))))))
+       (let ((before (redisplay-cursor stream)))
+         (updating-output (stream :unique-id id :cache-value row :cache-test #'equal
+                                  :fixed-position t)
+           (redisplay-ran id)
+           (redisplay-draw-fixed stream id value))
+         (push (list id (mapcar #'+ before (redisplay-fixed-motion value))
+                     (redisplay-cursor stream))
+               *redisplay-fixed-cursors*))))))
 
 (defvar *redisplay-fixed-last* nil
   "True to display the fixed rows after all others.")
@@ -272,6 +290,8 @@ deleted row can come back."
   (rows '())
   (previous-rows '())
   (cursor '())
+  (fixed-cursors '())
+  (previous-fixed-cursors '())
   (record nil))
 
 (defun redisplay-start (port rows size)
@@ -280,7 +300,9 @@ deleted row can come back."
          (session (make-redisplay-session :port port :stream stream :rows rows)))
     (setf (session-record session)
           (updating-output (stream :unique-id :document)
-            (redisplay-display-document stream (session-rows session))
+            (let ((*redisplay-fixed-cursors* '()))
+              (redisplay-display-document stream (session-rows session))
+              (setf (session-fixed-cursors session) (reverse *redisplay-fixed-cursors*)))
             (setf (session-cursor session)
                   (multiple-value-list (stream-cursor-position stream)))))
     (finish-output stream)
@@ -288,7 +310,8 @@ deleted row can come back."
 
 (defun redisplay-edit (session step)
   "Apply the edits of STEP without redisplaying."
-  (setf (session-previous-rows session) (session-rows session))
+  (setf (session-previous-rows session) (session-rows session)
+        (session-previous-fixed-cursors session) (session-fixed-cursors session))
   (dolist (edit step)
     (if (eq (first edit) :resize)
         (setf (session-sizes session) (reverse (session-sizes session)))
