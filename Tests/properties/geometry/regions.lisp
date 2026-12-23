@@ -630,9 +630,16 @@ may bound no area, in which case the region need not hold it."
 
 (defproperty geometry.predicates.rectangles-intersect
     ((a (gen-geometry-grid-rectangle)) (b (gen-geometry-grid-rectangle)))
-    (:suite :mcclim.properties.geometry
-     :known-failure "rectangles that share an edge intersect, but their intersection is +nowhere+")
-  (geometry-check-intersects (realize a) (realize b)))
+    (:suite :mcclim.properties.geometry)
+  (let ((a (realize a)) (b (realize b)))
+    (multiple-value-bind (ax1 ay1 ax2 ay2) (rectangle-edges* a)
+      (multiple-value-bind (bx1 by1 bx2 by2) (rectangle-edges* b)
+        (let ((touching (and (<= (max ax1 bx1) (min ax2 bx2))
+                             (<= (max ay1 by1) (min ay2 by2))))
+              (overlapping (geometry-rectangles-overlap-p a b)))
+          (classify (cond (overlapping :overlapping) (touching :touching) (t :apart)))
+          (holds (eq touching (and (region-intersects-region-p a b) t)))
+          (holds (eq overlapping (not (eq +nowhere+ (region-intersection a b))))))))))
 
 (defproperty geometry.predicates.rectangles-contain
     ((a (gen-geometry-grid-rectangle)) (b (gen-geometry-grid-rectangle)))
