@@ -320,8 +320,7 @@ contain it."
 
 (defproperty records.sequence-delete-ignores-foreign-child
     ((rectangles (list (gen-rectangle))) (foreign (gen-rectangle)) (owned (gen-boolean)))
-    (:suite :mcclim.properties.records
-     :known-failure "deleting a record that is not a child changes the extent")
+    (:suite :mcclim.properties.records)
   (records-check-foreign-delete :sequence rectangles foreign owned nil))
 
 (defproperty records.tree-delete-ignores-foreign-child

@@ -390,8 +390,9 @@ the associated sheet can be determined."
 (defmethod delete-output-record :before (child (record basic-output-record)
                                          &optional (errorp t))
   (declare (ignore errorp))
-  (when-let ((sheet (find-output-record-sheet record)))
-    (note-output-record-lost-sheet child sheet)))
+  (when (eq (output-record-parent child) record)
+    (when-let ((sheet (find-output-record-sheet record)))
+      (note-output-record-lost-sheet child sheet))))
 
 (defmethod clear-output-record ((record basic-output-record))
   (error "Cannot clear ~S." record))
@@ -471,11 +472,14 @@ the associated sheet can be determined."
     (when-let ((sheet (find-output-record-sheet record)))
       (note-output-record-got-sheet child sheet))))
 
-(defmethod delete-output-record :after (child (record compound-output-record)
-                                        &optional (errorp t))
+(defmethod delete-output-record :around (child (record compound-output-record)
+                                         &optional (errorp t))
   (declare (ignore errorp))
-  (with-bounding-rectangle* (x1 y1 x2 y2) child
-    (recompute-extent-for-changed-child record child x1 y1 x2 y2)))
+  (let ((childp (eq (output-record-parent child) record)))
+    (multiple-value-prog1 (call-next-method)
+      (when childp
+        (with-bounding-rectangle* (x1 y1 x2 y2) child
+          (recompute-extent-for-changed-child record child x1 y1 x2 y2))))))
 
 (defmethod clear-output-record :before ((record compound-output-record))
   (when-let ((sheet (find-output-record-sheet record)))
