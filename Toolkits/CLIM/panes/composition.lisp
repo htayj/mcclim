@@ -534,7 +534,7 @@ application since the last such change that a map or unmap event confirmed."))
 
       (let ((qvector (mapcar (lambda (c)
                                (cond
-                                 ((box-client-fillp c)
+                                 ((and (box-client-fillp c) (>= excess 0))
                                   (vector 1 0 0))
                                  (t
                                   (let ((sr (xically-content-sr*** box c major)))

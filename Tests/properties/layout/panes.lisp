@@ -167,8 +167,7 @@
 (defproperty layout.allocate.fill-deficit
     ((tree (gen-layout-box :contents '(:pane :pane :fill :stretch)))
      (x-fraction (gen-layout-fraction)) (y-fraction (gen-layout-fraction)))
-    (:suite :mcclim.properties.layout :cost :heavy
-     :known-failure "a fill takes up a deficit, so the panes after it move back over others")
+    (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-allocated (pane tree x-fraction y-fraction)
     (layout-check-box pane)))
 
