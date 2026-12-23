@@ -145,8 +145,7 @@ before it, faster than the application reads."
          (3 (tuple :read (gen-integer-in 0 1))))))
 
 (defstruct (sheets-frame-model (:copier nil))
-  "A place for one frame at a time. A frame is not adopted again after it was
-disowned: see SHEETS.FRAMES.ADOPT-AGAIN."
+  "A frame that is adopted again after it was disowned."
   (frame nil)
   (state :disowned))
 
@@ -161,8 +160,6 @@ disowned: see SHEETS.FRAMES.ADOPT-AGAIN."
         do (handle-event (event-sheet event) event)))
 
 (defun sheets-frame-step (port models operation)
-  "The queue is drained before a frame is enabled or disabled: see
-SHEETS.FRAMES.DISABLE-SETTLES."
   (destructuring-bind (kind argument &optional y) operation
     (if (eq kind :point)
         (sheets-server-move-pointer port argument y)
@@ -174,18 +171,17 @@ SHEETS.FRAMES.DISABLE-SETTLES."
             (ecase kind
               (:adopt-frame
                (when (eq state :disowned)
-                 (setf frame (sheets-make-frame nil)
-                       (sheets-frame-model-frame model) frame)
+                 (unless frame
+                   (setf frame (sheets-make-frame nil)
+                         (sheets-frame-model-frame model) frame))
                  (adopt-frame manager frame)
                  (become :disabled)))
               (:enable-frame
                (unless (eq state :disowned)
-                 (holds (sheets-drain-frame port frame))
                  (enable-frame frame)
                  (become :enabled)))
               (:disable-frame
                (unless (eq state :disowned)
-                 (holds (sheets-drain-frame port frame))
                  (disable-frame frame)
                  (become :disabled)))
               (:disown-frame
@@ -225,8 +221,7 @@ SHEETS.FRAMES.DISABLE-SETTLES."
 
 (defproperty sheets.frames.adopt-again
     ((enabled (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "the queue of a frame that is adopted again has no port")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-port (port)
     (let ((manager (find-frame-manager :port port))
           (frame (sheets-make-frame port)))
@@ -236,13 +231,11 @@ SHEETS.FRAMES.DISABLE-SETTLES."
       (adopt-frame manager frame)
       (enable-frame frame)
       (sheets-server-move-pointer port 300 300)
-      (sheets-pump-port port)
       (holds (event-read-no-hang (frame-top-level-sheet frame))))))
 
 (defproperty sheets.frames.disable-settles
     ((toggles (gen-integer-in 0 5)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "late map and unmap events enable and disable a frame forever")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-port (port)
     (setf (sheets-port-echo-p port) t)
     (let ((frame (sheets-make-frame port)))
@@ -251,3 +244,25 @@ SHEETS.FRAMES.DISABLE-SETTLES."
             do (if enabled (enable-frame frame) (disable-frame frame)))
       (holds (sheets-drain-frame port frame))
       (holds (eq (sheet-enabled-p (frame-top-level-sheet frame)) (oddp toggles))))))
+
+(defproperty sheets.frames.window-manager-visibility
+    ((reports (list (gen-boolean) :max-length 6)) (toggles (gen-integer-in 0 3)))
+    (:suite :mcclim.properties.sheets)
+  (with-sheets-port (port)
+    (setf (sheets-port-echo-p port) t)
+    (let* ((frame (sheets-make-frame port))
+           (sheet (frame-top-level-sheet frame))
+           (window (sheet-direct-mirror sheet)))
+      (enable-frame frame)
+      (loop repeat toggles
+            do (disable-frame frame)
+               (enable-frame frame))
+      (holds (sheets-drain-frame port frame))
+      (dolist (mapped reports)
+        (unless (eq mapped (sheets-window-mapped window))
+          (setf (sheets-window-mapped window) mapped)
+          (sheets-send-server-event port (if mapped :map :unmap) window)))
+      (holds (sheets-drain-frame port frame))
+      (holds (eq (sheet-enabled-p sheet) (sheets-window-mapped window)))
+      (holds (eq (sheets-window-mapped window)
+                 (if reports (alexandria:lastcar reports) t))))))

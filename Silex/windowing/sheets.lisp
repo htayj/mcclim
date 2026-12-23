@@ -88,20 +88,35 @@
 (defmethod sheet-adopt-child ((sheet basic-sheet) (child sheet))
   (error "~S attempting to adopt ~S." sheet child))
 
+;;; Window systems put a new window on top of its siblings, so the bottom child
+;;; has to be realized first.
+(defun %graft-sheet-tree (port sheet)
+  (note-sheet-grafted-internal port sheet)
+  (dolist (child (reverse (sheet-children sheet)))
+    (%graft-sheet-tree port child)))
+
+(defun %invalidate-cached-geometry (sheet)
+  (invalidate-cached-transformations sheet)
+  (invalidate-cached-regions sheet))
+
 (defmethod sheet-adopt-child :after ((sheet basic-sheet) (child sheet))
+  (%invalidate-cached-geometry child)
   (note-sheet-adopted child)
   (when (sheet-grafted-p sheet)
-    (map-over-sheets (curry #'note-sheet-grafted-internal (port sheet)) child)
+    (%graft-sheet-tree (port sheet) child)
     (map-over-sheets #'note-sheet-grafted child)))
 
-(defmethod sheet-disown-child :before
+(defmethod sheet-disown-child :around
     ((sheet basic-sheet) (child sheet) &key (errorp t))
-  (when (and (not (member child (sheet-children sheet))) errorp)
-    (error 'sheet-is-not-child)))
+  (cond ((member child (sheet-children sheet))
+         (call-next-method))
+        (errorp
+         (error 'sheet-is-not-child))))
 
 (defmethod sheet-disown-child :after
     ((sheet basic-sheet) (child sheet) &key (errorp t))
   (declare (ignore errorp))
+  (%invalidate-cached-geometry child)
   (note-sheet-disowned child)
   (when (sheet-grafted-p sheet)
     (map-over-sheets (curry #'note-sheet-degrafted-internal (port sheet)) child)
@@ -135,7 +150,13 @@
     (error 'sheet-ordering-underspecified))
   (when (set-difference new-ordering (sheet-children sheet))
     (error 'sheet-is-not-child))
-  (setf (sheet-children sheet) new-ordering)
+  (when (rest new-ordering)
+    (setf (sheet-children sheet) new-ordering)
+    (dolist (child (reverse new-ordering))
+      (map-over-outermost-mirrored-sheets
+       (lambda (mirrored)
+         (raise-mirror (port mirrored) mirrored))
+       child)))
   sheet)
 
 (defmethod sheet-viewable-p ((sheet basic-sheet))
@@ -144,14 +165,23 @@
        (sheet-viewable-p (sheet-parent sheet))))
 
 (defmethod sheet-occluding-sheets ((sheet basic-sheet) (child sheet))
-  (labels ((fun (l)
-                (cond ((eq (car l) child) '())
-                      ((and (sheet-enabled-p (car l))
-                            (region-intersects-region-p
-                             (sheet-region (car l)) (sheet-region child)))
-                       (cons (car l) (fun (cdr l))))
-                      (t (fun (cdr l))))))
-    (fun (sheet-children sheet))))
+  (flet ((region-in-parent (sheet)
+           (transform-region (sheet-transformation sheet) (sheet-region sheet)))
+         (occludes-p (region other)
+           (with-bounding-rectangle* (x1 y1 x2 y2) region
+             (with-bounding-rectangle* (u1 v1 u2 v2) other
+               (and (< (max x1 u1) (min x2 u2))
+                    (< (max y1 v1) (min y2 v2))
+                    (region-intersects-region-p region other))))))
+    (loop with children = (sheet-children sheet)
+          with region = (if (member child children)
+                            (region-in-parent child)
+                            (error 'sheet-is-not-child))
+          for sibling in children
+          until (eq sibling child)
+          when (and (sheet-enabled-p sibling)
+                    (occludes-p (region-in-parent sibling) region))
+            collect sibling)))
 
 (defmethod map-over-sheets (function (sheet basic-sheet))
   (funcall function sheet)
@@ -200,7 +230,7 @@
                (compose-transformation-with-translation transf dx dy)))))))
 
 ;;; RESIZE-SHEET dimensions WIDTH and HEIGHT are expressed in the device
-;;; coordinates. When we resize the sheet its region is scaled without changing
+;;; coordinates, or in sheet coordinates if the sheet is not grafted. When we resize the sheet its region is scaled without changing
 ;;; the transformation except for the following situations:
 ;;;
 ;;; - old-width=0 or old-height=0 we can't compute sx or sy
@@ -212,7 +242,9 @@
 ;;; bounding rectangle (to preserve a position of the sheet). -- jd 2021-02-24
 (defmethod resize-sheet ((sheet basic-sheet) width height)
   (let* ((region (sheet-region sheet))
-         (transf (sheet-device-transformation sheet))
+         (transf (if (sheet-grafted-p sheet)
+                     (sheet-device-transformation sheet)
+                     +identity-transformation+))
          (region* (transform-region transf region)))
     (with-bounding-rectangle* (x1 y1 x2 y2) region*
       (let ((new-width (max width 0))
@@ -297,17 +329,17 @@
 
 (defmethod sheet-delta-transformation ((sheet basic-sheet) (ancestor (eql nil)))
   (cond ((sheet-parent sheet)
-         (compose-transformations (sheet-transformation sheet)
-                                  (sheet-delta-transformation
-                                   (sheet-parent sheet) ancestor)))
+         (compose-transformations (sheet-delta-transformation
+                                   (sheet-parent sheet) ancestor)
+                                  (sheet-transformation sheet)))
         (t +identity-transformation+)))
 
 (defmethod sheet-delta-transformation ((sheet basic-sheet) (ancestor sheet))
   (cond ((eq sheet ancestor) +identity-transformation+)
         ((sheet-parent sheet)
-         (compose-transformations (sheet-transformation sheet)
-                                  (sheet-delta-transformation
-                                   (sheet-parent sheet) ancestor)))
+         (compose-transformations (sheet-delta-transformation
+                                   (sheet-parent sheet) ancestor)
+                                  (sheet-transformation sheet)))
         (t (error 'sheet-is-not-ancestor))))
 
 (defmethod sheet-allocated-region ((sheet basic-sheet) (child sheet))
@@ -495,7 +527,7 @@
   ((parent :initform nil :accessor sheet-parent)))
 
 (defmethod sheet-adopt-child :before (sheet (child sheet-parent-mixin))
-  (when (and (sheet-parent child) (not (eq sheet (sheet-parent child))))
+  (when (sheet-parent child)
     (error 'sheet-already-has-parent))
   (when (sheet-ancestor-p sheet child)
     (error 'sheet-is-ancestor)))
@@ -707,23 +739,65 @@ this might be different from the sheet's native region and transformation.")))
   (setf (port sheet) nil))
 
 (defmethod note-sheet-grafted-internal :after (port (sheet mirrored-sheet-mixin))
-  (realize-mirror port sheet))
+  (realize-mirror port sheet)
+  (update-mirror-geometry sheet)
+  (when (and (sheet-enabled-p sheet) (not (%sheet-mirror-enabled-p sheet)))
+    (disable-mirror port sheet)))
+
+;;; A disabled sheet without a mirror hides the mirrors inside it, so their
+;;; state depends on more than their own sheets.
+
+(defun %sheet-mirror-enabled-p (sheet)
+  "Whether SHEET and the sheets between it and the next mirror are enabled."
+  (loop for ancestor = sheet then (sheet-parent ancestor)
+        while (or (eq ancestor sheet)
+                  (not (or (null ancestor) (typep ancestor 'mirrored-sheet-mixin))))
+        always (sheet-enabled-p ancestor)))
+
+(defun map-over-outermost-mirrored-sheets (function sheet)
+  "Call FUNCTION on SHEET if it has a mirror, otherwise on the nearest
+descendants that have one, the bottom one first."
+  (if (sheet-direct-mirror sheet)
+      (funcall function sheet)
+      (dolist (child (reverse (sheet-children sheet)))
+        (map-over-outermost-mirrored-sheets function child))))
+
+(defmethod (setf sheet-enabled-p) :after (new-value (sheet basic-sheet))
+  (declare (ignore new-value))
+  (unless (typep sheet 'mirrored-sheet-mixin)
+    (map-over-outermost-mirrored-sheets
+     (lambda (mirrored)
+       (cond ((%sheet-mirror-enabled-p mirrored)
+              (enable-mirror (port mirrored) mirrored))
+             ((sheet-enabled-p mirrored)
+              (disable-mirror (port mirrored) mirrored))))
+     sheet)))
 
 (defmethod note-sheet-degrafted-internal :after (port (sheet mirrored-sheet-mixin))
-  (destroy-mirror port sheet))
+  (destroy-mirror port sheet)
+  (setf (%sheet-native-transformation sheet) nil
+        (%sheet-native-region sheet) nil))
+
+(defvar *visibility-event-sheet* nil
+  "The sheet whose enabled flag is being set because the window system reported
+that its mirror was mapped or unmapped.")
 
 (defmethod (setf sheet-enabled-p) :after
     (new-value (sheet mirrored-sheet-mixin))
-  (if new-value
-      (enable-mirror (port sheet) sheet)
-      (disable-mirror (port sheet) sheet)))
+  (when (and (sheet-direct-mirror sheet)
+             (not (eq sheet *visibility-event-sheet*)))
+    (cond ((%sheet-mirror-enabled-p sheet)
+           (enable-mirror (port sheet) sheet))
+          ((not new-value)
+           (disable-mirror (port sheet) sheet)))))
 
 (defmethod (setf sheet-pretty-name) :after (new-name (sheet mirrored-sheet-mixin))
   (when-let ((port (port sheet)))
     (set-mirror-name port sheet new-name)))
 
 (defmethod (setf sheet-icon) :after (new-value (sheet mirrored-sheet-mixin))
-  (set-mirror-icon (port sheet) sheet new-value))
+  (when-let ((port (port sheet)))
+    (set-mirror-icon port sheet new-value)))
 
 (defmethod invalidate-cached-transformations ((sheet mirrored-sheet-mixin))
   (with-slots (native-transformation device-transformation) sheet
@@ -745,11 +819,6 @@ this might be different from the sheet's native region and transformation.")))
 (defmethod sheet-native-transformation ((sheet mirrored-sheet-mixin))
   (or (%sheet-native-transformation sheet) +identity-transformation+))
 
-(defmethod handle-event :before
-    ((sheet mirrored-sheet-mixin) (event window-configuration-event))
-  (setf (rectangle-edges* (sheet-mirror-geometry sheet))
-        (bounding-rectangle* (window-event-native-region event))))
-
 ;;; FIXME we should split the request and update parts of the geometry change
 ;;; protocol. That will eliminate the need for this kludge. -- jd 2026-09-15
 
@@ -757,14 +826,52 @@ this might be different from the sheet's native region and transformation.")))
   "Flag used to inhibit setting mirror region and transformation to prevent
 infinite recursion on (setf sheet-*).")
 
-(defmethod handle-event
-    ((sheet mirrored-sheet-mixin) (event window-configuration-event))
+(defun %set-mirror-geometry-from-event (sheet event)
+  (setf (rectangle-edges* (sheet-mirror-geometry sheet))
+        (bounding-rectangle* (window-event-native-region event))))
+
+(defun %configure-top-level-sheet (sheet event)
   (with-bounding-rectangle* (x y :width width :height height)
                             (window-event-native-region event)
+    (%set-mirror-geometry-from-event sheet event)
     (let ((*configuration-event-p* sheet))
-      (let ((new-transformation (make-translation-transformation x y))
-            (new-region (make-bounding-rectangle 0 0 width height)))
-        (%set-sheet-region-and-transformation sheet new-region new-transformation)))))
+      (%set-sheet-region-and-transformation
+       sheet
+       (make-bounding-rectangle 0 0 width height)
+       (make-translation-transformation x y)))))
+
+;;; The mirror may show only the part of the sheet that is inside its parent, and
+;;; an event may be older than the last request. So the sheet is changed by the
+;;; difference from the geometry known before: the differences of a series of old
+;;; events cancel out when the last one arrives.
+(defun %configure-inner-sheet (sheet event)
+  (let ((parent-transformation (if-let ((parent (sheet-parent sheet)))
+                                 (sheet-native-transformation parent)
+                                 +identity-transformation+))
+        (transformation (sheet-transformation sheet))
+        (*configuration-event-p* sheet))
+    (with-bounding-rectangle* (old-x old-y :width old-width :height old-height)
+        (sheet-mirror-geometry sheet)
+      (with-bounding-rectangle* (x y :width width :height height)
+          (window-event-native-region event)
+        (with-bounding-rectangle* (x1 y1 x2 y2) sheet
+          (multiple-value-bind (dx dy)
+              (untransform-distance parent-transformation (- x old-x) (- y old-y))
+            (multiple-value-bind (dw dh)
+                (untransform-distance (compose-transformations parent-transformation
+                                                               transformation)
+                                      (- width old-width) (- height old-height))
+              (%set-sheet-region-and-transformation
+               sheet
+               (make-bounding-rectangle x1 y1 (+ x2 dw) (+ y2 dh))
+               (compose-transformation-with-translation transformation dx dy)))))))
+    (%set-mirror-geometry-from-event sheet event)))
+
+(defmethod handle-event
+    ((sheet mirrored-sheet-mixin) (event window-configuration-event))
+  (if (typep sheet 'top-level-sheet-mixin)
+      (%configure-top-level-sheet sheet event)
+      (%configure-inner-sheet sheet event)))
 
 ;;; Top-level sheets
 

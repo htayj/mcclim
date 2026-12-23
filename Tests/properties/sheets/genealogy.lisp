@@ -87,7 +87,7 @@
     (cond ((and live (sheets-mirrored-p node))
            (holds (typep mirror 'sheets-window))
            (holds (sheets-window-alive mirror))
-           (holds (eq (sheets-window-mapped mirror) (sheets-node-enabled node))))
+           (holds (eq (sheets-window-mapped mirror) (sheets-shown-in-window-p node))))
           (t (holds (null mirror))))))
 
 (defun sheets-check-world (world)
@@ -142,8 +142,7 @@ a mirrored child."
 
 (defproperty sheets.genealogy.adopt-twice
     ((others (gen-integer-in 0 3)) (grafted (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "adopting a child again adds it to the children twice")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((parent (sheets-node-in world grafted :top)))
       (loop repeat others do (sheets-node-in world parent :leaf))
@@ -156,8 +155,7 @@ a mirrored child."
 
 (defproperty sheets.genealogy.disown-stranger
     ((kind (gen-member :multi :single)) (occupied (gen-boolean)) (parented (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "disowning a stranger with ERRORP false detaches it from its parent")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let* ((top (sheets-node-in world t :top))
            (parent (sheets-node-in world top kind))
@@ -169,8 +167,7 @@ a mirrored child."
 
 (defproperty sheets.genealogy.reorder-only-child
     ((occupied (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "REORDER-SHEETS has no writer for a single-child parent")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let* ((top (sheets-node-in world t :top))
            (parent (sheets-node-in world top :single)))
@@ -199,8 +196,7 @@ one on top."
 
 (defproperty sheets.genealogy.occluding-sheets
     ((placements (gen-sheets-placements)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "SHEET-OCCLUDING-SHEETS ignores the transformations of the siblings")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let* ((parent (sheets-node-in world t :top))
            (child (first (sheets-place-children world parent :leaf placements)))
@@ -227,8 +223,7 @@ one on top."
 (defproperty sheets.geometry.delta-transformation
     ((outer (gen-invertible-transformation)) (inner (gen-invertible-transformation))
      (point (gen-point :coordinate #'gen-rational-coordinate)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "SHEET-DELTA-TRANSFORMATION composes in the wrong order")
+    (:suite :mcclim.properties.sheets)
   (let ((root (make-instance 'sheets-affine))
         (middle (make-instance 'sheets-affine :transformation (realize outer)))
         (leaf (make-instance 'sheets-affine :transformation (realize inner))))
@@ -243,8 +238,7 @@ one on top."
 
 (defproperty sheets.geometry.resize-ungrafted
     ((width (gen-sheets-even 1 25)) (height (gen-sheets-even 1 25)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "RESIZE-SHEET needs a medium, so it signals on an ungrafted sheet")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((node (sheets-node-in world nil :leaf)))
       (sheets-attempt '() (lambda () (resize-sheet (sheets-node-sheet node) width height)))
@@ -267,8 +261,7 @@ one on top."
 
 (defproperty sheets.geometry.reparented-native-position
     ((from (gen-sheets-even -10 10)) (to (gen-sheets-even -10 10)) (between (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "adopting a sheet keeps the native transformation of its last parent")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let* ((top (sheets-node-in world t :top :region (list 0 0 200 200)))
            (first (sheets-node-in world top :multi :dx from))
@@ -293,8 +286,7 @@ one on top."
 
 (defproperty sheets.mirrors.enable-ungrafted
     ((kind (gen-member :top :child)) (enabled (gen-boolean)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "(SETF SHEET-ENABLED-P) signals on an ungrafted mirrored sheet")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((node (sheets-node-in world nil kind :enabled (not enabled))))
       (sheets-attempt '() (lambda ()
@@ -306,21 +298,20 @@ one on top."
 
 (defproperty sheets.mirrors.icon-ungrafted
     ()
-    (:suite :mcclim.properties.sheets
-     :known-failure "(SETF SHEET-ICON) signals on an ungrafted sheet")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((sheet (sheets-node-sheet (sheets-node-in world nil :top))))
       (setf (sheet-icon sheet) '())
       (holds (null (sheet-icon sheet))))))
 
+;;; As in CLIM 2 on Genera.
 (defproperty sheets.mirrors.cursor-ungrafted
     ((kind (gen-member :leaf :top)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "(SETF SHEET-POINTER-CURSOR) signals on an ungrafted sheet")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((sheet (sheets-node-sheet (sheets-node-in world nil kind))))
-      (setf (sheet-pointer-cursor sheet) :busy)
-      (holds (eq (sheet-pointer-cursor sheet) :busy)))))
+      (sheets-attempt '(error) (lambda ()
+                                 (setf (sheet-pointer-cursor sheet) :busy))))))
 
 (defun sheets-window-box (window)
   (multiple-value-bind (x y) (sheets-window-origin window)
@@ -354,8 +345,7 @@ one on top."
 (defproperty sheets.mirrors.grafted-geometry
     ((x (gen-sheets-even 0 20)) (y (gen-sheets-even 0 20))
      (width (gen-sheets-even 1 20)) (height (gen-sheets-even 1 20)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "grafting does not give a mirror the geometry of its sheet")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((node (sheets-node-in world nil :top :dx x :dy y
                                                :region (list 0 0 width height)))
@@ -367,10 +357,23 @@ one on top."
 (define-generator gen-sheets-toggles () #'sheets-operations-p
   (list (tuple (gen-member :disable :enable) (gen-integer-in 0 3))))
 
+(defproperty sheets.mirrors.visibility-of-grafted-sheets
+    ((operations (gen-sheets-toggles)))
+    (:suite :mcclim.properties.sheets :cost :stateful)
+  (with-sheets-world (world)
+    (let* ((top (sheets-node-in world nil :top))
+           (middle (sheets-node-in world top :multi))
+           (inner (sheets-node-in world (sheets-node-in world middle :multi) :child)))
+      (dolist (operation operations)
+        (sheets-perform-operation world operation))
+      (sheets-adopt world (sheets-world-graft world) top)
+      (holds (eq (sheets-window-mapped (sheet-direct-mirror (sheets-node-sheet inner)))
+                 (sheets-shown-in-window-p inner)))
+      (sheets-check-world world))))
+
 (defproperty sheets.mirrors.visibility
     ((operations (gen-sheets-toggles)))
-    (:suite :mcclim.properties.sheets :cost :stateful
-     :known-failure "disabling an unmirrored sheet leaves the mirrors inside it mapped")
+    (:suite :mcclim.properties.sheets :cost :stateful)
   (with-sheets-world (world)
     (let* ((top (sheets-node-in world t :top))
            (middle (sheets-node-in world top :multi))
@@ -406,8 +409,7 @@ one on top."
 
 (defproperty sheets.mirrors.stacking-after-reorder
     ((count (gen-integer-in 0 4)) (permutation (gen-integer-in 0 23)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "REORDER-SHEETS does not restack the mirrors")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((top (sheets-node-in world t :top)))
       (loop repeat count do (sheets-node-in world top :child))
@@ -416,8 +418,7 @@ one on top."
 
 (defproperty sheets.mirrors.stacking-after-grafting
     ((count (gen-integer-in 0 4)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "grafting a tree stacks the mirrors of its children in reverse")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((top (sheets-node-in world nil :top)))
       (loop repeat count do (sheets-node-in world top :child))

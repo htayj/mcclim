@@ -145,6 +145,12 @@
   (and (sheets-live-p node)
        (every #'sheets-node-enabled (sheets-path node))))
 
+(defun sheets-shown-in-window-p (node)
+  "Whether NODE, which has a window, is shown when the window around it is."
+  (loop for step = node then (sheets-node-parent step)
+        always (sheets-node-enabled step)
+        until (sheets-mirrored-p (sheets-node-parent step))))
+
 (defun sheets-offset (node &optional ancestor)
   "The translation from NODE's coordinates to those of ANCESTOR."
   (loop for step = node then (sheets-node-parent step)
