@@ -50,6 +50,17 @@
 (defmethod dispatch-event ((sheet standard-sheet-input-mixin) event)
   (queue-event sheet event))
 
+;;; The specification, Franz CLIM and CLIM 2 on Genera handle configuration events
+;;; immediately. Here that would happen in the process of the port, and for a
+;;; top-level sheet it lays out the frame, while the process of the frame may be
+;;; drawing in the same panes. So top-level sheets queue the event for the process
+;;; of the frame; all other sheets handle it immediately.
+(defmethod dispatch-event ((sheet standard-sheet-input-mixin)
+                           (event window-configuration-event))
+  (if (typep sheet 'top-level-sheet-mixin)
+      (queue-event sheet event)
+      (handle-event sheet event)))
+
 (defmethod queue-event ((sheet standard-sheet-input-mixin) event)
   (queue-append (sheet-event-queue sheet) event))
 
@@ -70,7 +81,8 @@
 
 (defmethod event-peek ((sheet standard-sheet-input-mixin) &optional event-type)
   (if event-type
-      (queue-peek-if (lambda (x) (typep x event-type)) (sheet-event-queue sheet))
+      (queue-peek-discarding (lambda (event) (typep event event-type))
+                             (sheet-event-queue sheet))
       (queue-peek (sheet-event-queue sheet))))
 
 (defmethod event-unread ((sheet standard-sheet-input-mixin) event)

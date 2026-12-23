@@ -218,7 +218,11 @@
 
 (defclass top-level-sheet-pane
     (mirrored-sheet-mixin top-level-sheet-mixin single-child-composite-pane)
-  ()
+  ((unconfirmed-visibility-changes
+    :initform 0
+    :accessor unconfirmed-visibility-changes
+    :documentation "How many times the sheet was enabled or disabled by the
+application since the last such change that a map or unmap event confirmed."))
   (:documentation "For the first pane in the layout."))
 
 (defun top-level-sheet-pane-p (pane)
@@ -255,18 +259,50 @@
 
 (defmethod handle-event ((pane top-level-sheet-pane)
                          (event window-manager-iconify-event))
-  (setf (sheet-enabled-p pane) nil)
+  (%set-visibility-from-event pane nil)
   (shrink-frame (pane-frame pane)))
 
 (defmethod handle-event ((pane top-level-sheet-pane)
                          (event window-manager-deiconify-event))
+  (%set-visibility-from-event pane t)
   (enable-frame (pane-frame pane)))
 
+(defmethod (setf sheet-enabled-p) :after (enabled-p (sheet top-level-sheet-pane))
+  (declare (ignore enabled-p))
+  (unless (or (eq sheet *visibility-event-sheet*)
+              (null (sheet-direct-mirror sheet)))
+    (incf (unconfirmed-visibility-changes sheet))))
+
+(defmethod note-sheet-grafted-internal :after (port (sheet top-level-sheet-pane))
+  (declare (ignore port))
+  (setf (unconfirmed-visibility-changes sheet) (if (sheet-enabled-p sheet) 1 0)))
+
+(defun %set-visibility-from-event (sheet visible-p)
+  (let ((*visibility-event-sheet* sheet))
+    (setf (sheet-enabled-p sheet) visible-p)))
+
+;;; A map or unmap event either confirms an earlier change made by the
+;;; application or reports one made by somebody else, for example the window
+;;; manager. While changes of the application are unconfirmed, the event says
+;;; nothing about the present state of the window. The unconfirmed changes
+;;; alternate and the last one is the present value of SHEET-ENABLED-P. An event
+;;; that confirms the second one shows that the first one had no effect.
+(defun note-mirror-visibility (sheet visible-p)
+  (with-accessors ((unconfirmed unconfirmed-visibility-changes)) sheet
+    (if (zerop unconfirmed)
+        (%set-visibility-from-event sheet visible-p)
+        (let ((confirmed (if (eq (oddp unconfirmed)
+                                 (eq visible-p (sheet-enabled-p sheet)))
+                             1
+                             2)))
+          (when (<= confirmed unconfirmed)
+            (decf unconfirmed confirmed))))))
+
 (defmethod handle-event ((sheet top-level-sheet-pane) (event window-map-event))
-  (setf (sheet-enabled-p sheet) t))
+  (note-mirror-visibility sheet t))
 
 (defmethod handle-event ((sheet top-level-sheet-pane) (event window-unmap-event))
-  (setf (sheet-enabled-p sheet) nil))
+  (note-mirror-visibility sheet nil))
 
 ;;; UNMANAGED-TOP-LEVEL-SHEET PANE
 

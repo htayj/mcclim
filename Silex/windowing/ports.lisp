@@ -144,7 +144,10 @@
 
 (defmethod (setf port-keyboard-input-focus)
     ((top-sheet top-level-sheet-mixin) (port basic-port))
-  (let ((new-sheet (or (focused-sheet top-sheet) top-sheet))
+  (let ((new-sheet (let ((sheet (focused-sheet top-sheet)))
+                     (if (and sheet (sheet-ancestor-p sheet top-sheet))
+                         sheet
+                         top-sheet)))
         (old-sheet (port-keyboard-input-focus port)))
     (unless (eq new-sheet old-sheet)
       (setf (port-focused-sheet port) new-sheet)
@@ -261,7 +264,12 @@
         (when (typep new-event 'pointer-event)
           (get-pointer-position (target-sheet new-event)
             (setf (slot-value new-event 'sheet-x) x
-                  (slot-value new-event 'sheet-y) y)))
+                  (slot-value new-event 'sheet-y) y)
+            (unless (eq (sheet-mirrored-ancestor sheet)
+                        (sheet-mirrored-ancestor target-sheet))
+              (setf (values (slot-value new-event 'x) (slot-value new-event 'y))
+                    (transform-position (sheet-native-transformation target-sheet)
+                                        x y)))))
         (setf (slot-value new-event 'sheet) target-sheet)
         (dispatch-event target-sheet new-event))))
 
@@ -361,12 +369,14 @@
         ;; position (like for enter events). However, do not dispatch
         ;; EVENT (will be done elsewhere).
         (otherwise
-         ;; Only update the pointer sheet if the current pointer sheet
-         ;; is non-NIL since we can get such events with the current
-         ;; pointer sheet being NIL and the pointer position being
-         ;; outside of the top-level sheet's region due to grabbing.
-         (when-let ((new-sheet (compute-pointer-event-sheet event)))
-           (update-pointer-sheet new-sheet)))))
+         ;; While a button is down, a window gets events for positions
+         ;; outside of it. Such an event does not enter a sheet again
+         ;; after the pointer has left all sheets.
+         (when (or old-pointer-sheet
+                   (region-contains-position-p (sheet-region event-sheet)
+                                               (pointer-event-x event)
+                                               (pointer-event-y event)))
+           (update-pointer-sheet (compute-pointer-event-sheet event))))))
 
     ;; Second phase: synthesize and dispatch boundary events.
     (flet ((should-synthesize-for-sheet-p (sheet)
@@ -622,6 +632,10 @@
          (new-cursor (port-lookup-sheet-pointer-cursor port esheet)))
     (unless (eql old-cursor new-cursor)
       (set-sheet-pointer-cursor port msheet new-cursor))))
+
+(defmethod note-sheet-degrafted-internal :after ((port basic-port) (sheet basic-sheet))
+  (when (eq sheet (port-pressed-sheet port))
+    (setf (port-pressed-sheet port) nil)))
 
 (defmethod destroy-mirror :after ((port basic-port) sheet)
   (remhash sheet (port-cursors port)))
