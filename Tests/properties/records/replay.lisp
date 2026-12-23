@@ -60,8 +60,7 @@ which changes where the renderer splits the arc and its dashes."
 
 (defproperty records.recording-stream-draws
     ((scene (gen-scene)))
-    (:suite :mcclim.properties.records :cost :heavy
-     :known-failure "a recording raster stream does not draw")
+    (:suite :mcclim.properties.records :cost :heavy)
   (let ((image (with-raster-image (stream)
                  (with-output-recording-options (stream :record t :draw t)
                    (draw-scene stream scene)
@@ -231,8 +230,7 @@ its record's rectangle does not touch."
                    (gen-integer-in 1 96) (gen-integer-in 1 96)))
      (clip (tuple :rect (gen-integer-in -96 96) (gen-integer-in -96 96)
                   (gen-integer-in 1 96) (gen-integer-in 1 96))))
-    (:suite :mcclim.properties.records
-     :known-failure "the bounds of a clipping record leave out what lies outside the sheet")
+    (:suite :mcclim.properties.records)
   (with-raster-image (stream)
     (records-only-recording (stream)
       (with-drawing-options (stream :clipping-region (realize clip))
@@ -413,8 +411,7 @@ its record's rectangle does not touch."
 
 (defproperty records.text-replay-equals-drawing
     ((text (gen-ascii-string)))
-    (:suite :mcclim.properties.records :cost :heavy
-     :known-failure "text written with recording disabled is not drawn")
+    (:suite :mcclim.properties.records :cost :heavy)
   (holds (images-equal
           (with-raster-image (stream)
             (write-string text stream))
@@ -433,9 +430,43 @@ its record's rectangle does not touch."
 
 (defproperty records.disabled-recording-keeps-text-out
     ((pieces (gen-records-text)))
-    (:suite :mcclim.properties.records :cost :heavy
-     :known-failure "text written with recording disabled is recorded")
+    (:suite :mcclim.properties.records :cost :heavy)
   (with-raster-image (stream)
     (with-output-recording-options (stream :record nil :draw t)
       (records-write-text stream pieces))
     (holds (null (records-text-strings (stream-output-history stream))))))
+
+(defproperty records.switched-recording-keeps-its-text
+    ((pieces (list (tuple :text (gen-boolean) (gen-string-of (list #\a #\b #\Space #\Newline))))))
+    (:suite :mcclim.properties.records :cost :heavy)
+  "Only the text written while recording is on enters the history, and all of it
+moves the cursor. Where a text record ends can change the width of the text, so
+the run that records everything closes its records at the same places."
+  (flet ((run (record-everything)
+           (let ((result nil))
+             (with-raster-image (stream)
+               (with-output-recording-options (stream :record t :draw nil)
+                 (with-end-of-line-action (stream :allow)
+                   (loop for ((nil recordp string) (nil next-recordp)) on pieces
+                         do (with-output-recording-options
+                                (stream :record (or recordp record-everything) :draw nil)
+                              (write-string string stream))
+                            (when (and record-everything
+                                       (not (and recordp next-recordp)))
+                              (stream-close-text-output-record stream)))
+                   (finish-output stream)
+                   (setf result
+                         (list (remove #\Newline
+                                       (apply #'concatenate 'string
+                                              (records-text-strings
+                                               (stream-output-history stream))))
+                               (multiple-value-list (stream-cursor-position stream)))))))
+             result)))
+    (destructuring-bind ((text cursor) (all-text all-cursor)) (list (run nil) (run t))
+      (declare (ignore all-text))
+      (holds (string= text
+                      (remove #\Newline
+                              (apply #'concatenate 'string
+                                     (loop for (nil recordp string) in pieces
+                                           when recordp collect string)))))
+      (holds (equal cursor all-cursor)))))

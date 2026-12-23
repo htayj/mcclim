@@ -4,8 +4,8 @@
     records.add-rejects-distant-ancestor
   ((:add-compound 0 :sequence) (:add-compound 1 :sequence)) 0)
 
-(define-regression records.clear-restores-initial-extent.pin-1
-    records.clear-restores-initial-extent
+(define-regression records.clear-resets-extent-to-origin.pin-1
+    records.clear-resets-extent-to-origin
   0 0 :sequence ((:rect 0 0 1 1) (:rect 0 1 1 1)) t)
 
 (define-regression records.extent-ignores-empty-children.pin-1
@@ -122,3 +122,15 @@
 (define-regression records.transformed-arc-stays-in-bounds.pin-2
     records.transformed-arc-stays-in-bounds
   (:ellipse 0 0 2 0 0 1 0.1308996938995747d0 0.2617993877991494d0) nil 1 1/2)
+
+(define-regression records.switched-recording-keeps-its-text.pin-1
+    records.switched-recording-keeps-its-text
+  ((:text nil "a") (:text nil "a")))
+
+(define-regression records.clear-resets-extent-to-origin.pin-2
+    records.clear-resets-extent-to-origin
+  7 9 :tree ((:rect 50 50 10 10)) nil)
+
+(define-regression records.clear-resets-extent-to-origin.pin-3
+    records.clear-resets-extent-to-origin
+  7 9 :sequence ((:rect 50 50 10 10)) t)

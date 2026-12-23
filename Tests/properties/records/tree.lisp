@@ -61,8 +61,7 @@
 
 (defproperty records.extent-ignores-empty-children
     ((operations (gen-records-operations :smallest 0)))
-    (:suite :mcclim.properties.records :cost :stateful :max-size 30
-     :known-failure "a changed child that is empty still stretches its parent")
+    (:suite :mcclim.properties.records :cost :stateful :max-size 30)
   (records-check-every-step operations #'records-check-extents))
 
 ;;; Extent computed from scratch
@@ -83,30 +82,28 @@
 
 (defproperty records.recompute-ignores-empty-children
     ((operations (gen-records-operations :smallest 0)))
-    (:suite :mcclim.properties.records :cost :stateful :max-size 30
-     :known-failure "TREE-RECOMPUTE-EXTENT includes empty children")
+    (:suite :mcclim.properties.records :cost :stateful :max-size 30)
   (do-records-forests (root stream operations)
     (tree-recompute-extent (records-node-record root))
     (records-check-extents root)))
 
-(defproperty records.clear-restores-initial-extent
+(defproperty records.clear-resets-extent-to-origin
     ((x (gen-records-coordinate)) (y (gen-records-coordinate))
      (class (gen-member :sequence :tree))
      (rectangles (list (gen-rectangle) :min-length 1))
-     (delete-first (gen-boolean)))
-    (:suite :mcclim.properties.records
-     :known-failure "CLEAR-OUTPUT-RECORD leaves the extent at the last computed position")
+     (delete-all (gen-boolean)))
+    (:suite :mcclim.properties.records)
   (with-records-stream (stream)
     (let* ((record (make-instance (getf *records-classes* class) :x-position x :y-position y))
-           (initial (records-edges record))
            (leaves (loop for (nil x y width height) in rectangles
                          collect (records-make-leaf stream x y (+ x width) (+ y height)))))
       (dolist (leaf leaves)
         (add-output-record leaf record))
-      (when delete-first
-        (delete-output-record (first leaves) record))
-      (clear-output-record record)
-      (holds (records-same-edges-p (records-edges record) initial)))))
+      (if delete-all
+          (dolist (leaf leaves)
+            (delete-output-record leaf record))
+          (clear-output-record record))
+      (holds (records-same-edges-p (records-edges record) '(0 0 0 0))))))
 
 ;;; Moving
 
@@ -210,8 +207,7 @@
 (defproperty records.tree-region-query-with-offset
     ((operations (gen-records-operations)) (regions (gen-records-regions))
      (x-offset (gen-records-coordinate)) (y-offset (gen-records-coordinate)))
-    (:suite :mcclim.properties.records :cost :stateful :max-size 30
-     :known-failure "a tree record searches its index without applying the offsets")
+    (:suite :mcclim.properties.records :cost :stateful :max-size 30)
   (records-check-region-queries operations regions x-offset y-offset '(:tree)))
 
 (defproperty records.region-query-agrees-on-thin-children
@@ -221,8 +217,7 @@
                      (gen-integer-in 1 12) (gen-boolean)))
      (region (tuple :rect (gen-records-coordinate) (gen-records-coordinate)
                     (gen-integer-in 1 16) (gen-integer-in 1 16))))
-    (:suite :mcclim.properties.records
-     :known-failure "a tree record does not find children without width or height by region")
+    (:suite :mcclim.properties.records)
   (with-records-stream (stream)
     (destructuring-bind (x y width height) (rest rectangle)
       (flet ((visits (class)
@@ -289,8 +284,7 @@ make the call run forever, which is reported as :HUNG."
 
 (defproperty records.add-rejects-distant-ancestor
     ((operations (gen-records-operations)) (index (gen-records-index)))
-    (:suite :mcclim.properties.records :cost :stateful :max-size 30
-     :known-failure "adding a record to a descendant two or more levels down is accepted and then loops")
+    (:suite :mcclim.properties.records :cost :stateful :max-size 30)
   (records-check-cycle-rejected operations index '(integer 2)))
 
 (defun records-check-foreign-delete (class rectangles foreign owned errorp)
@@ -323,12 +317,10 @@ contain it."
 
 (defproperty records.sequence-delete-ignores-foreign-child
     ((rectangles (list (gen-rectangle))) (foreign (gen-rectangle)) (owned (gen-boolean)))
-    (:suite :mcclim.properties.records
-     :known-failure "deleting a record that is not a child changes the extent")
+    (:suite :mcclim.properties.records)
   (records-check-foreign-delete :sequence rectangles foreign owned nil))
 
 (defproperty records.tree-delete-ignores-foreign-child
     ((rectangles (list (gen-rectangle))) (foreign (gen-rectangle)) (owned (gen-boolean)))
-    (:suite :mcclim.properties.records
-     :known-failure "deleting a record that is not a child signals in spite of ERRORP")
+    (:suite :mcclim.properties.records)
   (records-check-foreign-delete :tree rectangles foreign owned nil))

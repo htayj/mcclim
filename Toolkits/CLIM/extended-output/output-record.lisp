@@ -390,8 +390,9 @@ the associated sheet can be determined."
 (defmethod delete-output-record :before (child (record basic-output-record)
                                          &optional (errorp t))
   (declare (ignore errorp))
-  (when-let ((sheet (find-output-record-sheet record)))
-    (note-output-record-lost-sheet child sheet)))
+  (when (eq (output-record-parent child) record)
+    (when-let ((sheet (find-output-record-sheet record)))
+      (note-output-record-lost-sheet child sheet))))
 
 (defmethod clear-output-record ((record basic-output-record))
   (error "Cannot clear ~S." record))
@@ -444,6 +445,13 @@ the associated sheet can be determined."
 (defmethod note-output-record-got-sheet :after ((record compound-output-record) sheet)
   (map-over-output-records #'note-output-record-got-sheet record 0 0 sheet))
 
+(defun output-record-ancestor-p (ancestor child)
+  (or (eq ancestor child)
+      (loop for record = child then parent
+            for parent = (output-record-parent record)
+            when (eq parent nil) do (return nil)
+            when (eq parent ancestor) do (return t))))
+
 (defmethod add-output-record :before (child (record compound-output-record))
   (let ((parent (output-record-parent child)))
     (cond (parent
@@ -454,8 +462,8 @@ the associated sheet can be determined."
                (delete-output-record child parent))))
           ((eq record child)
            (error "~S is being added to itself." record))
-          ((eq (output-record-parent record) child)
-           (error "child ~S is being added to its own child ~S."
+          ((output-record-ancestor-p child record)
+           (error "~S is being added to its own descendant ~S."
                   child record)))))
 
 (defmethod add-output-record :after (child (record compound-output-record))
@@ -464,11 +472,14 @@ the associated sheet can be determined."
     (when-let ((sheet (find-output-record-sheet record)))
       (note-output-record-got-sheet child sheet))))
 
-(defmethod delete-output-record :after (child (record compound-output-record)
-                                        &optional (errorp t))
+(defmethod delete-output-record :around (child (record compound-output-record)
+                                         &optional (errorp t))
   (declare (ignore errorp))
-  (with-bounding-rectangle* (x1 y1 x2 y2) child
-    (recompute-extent-for-changed-child record child x1 y1 x2 y2)))
+  (let ((childp (eq (output-record-parent child) record)))
+    (multiple-value-prog1 (call-next-method)
+      (when childp
+        (with-bounding-rectangle* (x1 y1 x2 y2) child
+          (recompute-extent-for-changed-child record child x1 y1 x2 y2))))))
 
 (defmethod clear-output-record :before ((record compound-output-record))
   (when-let ((sheet (find-output-record-sheet record)))
@@ -481,8 +492,7 @@ the associated sheet can be determined."
       (recompute-extent-for-changed-child parent record x1 y1 x2 y2))))
 
 (defmethod clear-output-record :after ((record compound-output-record))
-  (with-slots (x y) record
-    (setf (rectangle-edges* record) (values x y x y))))
+  (setf (rectangle-edges* record) (values 0 0 0 0)))
 
 (defmethod recompute-extent-for-new-child
     ((record compound-output-record) child)
@@ -505,30 +515,23 @@ the associated sheet can be determined."
 
 (defun %tree-recompute-extent* (record)
   (check-type record compound-output-record)
-  ;; Internal helper function
-  (if (zerop (output-record-count record)) ; no children
-      (with-slots (x y) record
-        (values x y x y))
-      (let ((new-x1 0)
-            (new-y1 0)
-            (new-x2 0)
-            (new-y2 0)
-            (first-time t))
-        (flet ((do-child (child)
-                 (cond ((null-bounding-rectangle-p child))
-                       (first-time
-                        (multiple-value-setq (new-x1 new-y1 new-x2 new-y2)
-                          (bounding-rectangle* child))
-                        (setq first-time nil))
-                       (t
-                        (with-bounding-rectangle* (cx1 cy1 cx2 cy2) child
-                          (minf new-x1 cx1)
-                          (minf new-y1 cy1)
-                          (maxf new-x2 cx2)
-                          (maxf new-y2 cy2))))))
-          (declare (dynamic-extent #'do-child))
-          (map-over-output-records #'do-child record))
-        (values new-x1 new-y1 new-x2 new-y2))))
+  (let ((new-x1 0) (new-y1 0) (new-x2 0) (new-y2 0)
+        (first-time t))
+    (flet ((do-child (child)
+             (cond ((null-bounding-rectangle-p child))
+                   (first-time
+                    (multiple-value-setq (new-x1 new-y1 new-x2 new-y2)
+                      (bounding-rectangle* child))
+                    (setq first-time nil))
+                   (t
+                    (with-bounding-rectangle* (cx1 cy1 cx2 cy2) child
+                      (minf new-x1 cx1)
+                      (minf new-y1 cy1)
+                      (maxf new-x2 cx2)
+                      (maxf new-y2 cy2))))))
+      (declare (dynamic-extent #'do-child))
+      (map-over-output-records #'do-child record))
+    (values new-x1 new-y1 new-x2 new-y2)))
 
 (defmethod recompute-extent-for-changed-child
     ((record compound-output-record) changed-child
@@ -545,6 +548,14 @@ the associated sheet can be determined."
             ;; might be. This case shouldn't be really necessary.
             ((not (output-record-parent changed-child))
              (%tree-recompute-extent* record))
+            ;; An empty child has no extent. Removing the old one changes
+            ;; nothing if it was empty too or did not touch an edge.
+            ((null-bounding-rectangle-p changed-child)
+             (if (or (and (= old-min-x old-max-x) (= old-min-y old-max-y))
+                     (and (< ox1 old-min-x) (< old-max-x ox2)
+                          (< oy1 old-min-y) (< old-max-y oy2)))
+                 (values ox1 oy1 ox2 oy2)
+                 (%tree-recompute-extent* record)))
             ;; 1) Only one child of record, and we already have the bounds.
             ;; 2) Our record occupied no space so the new child is the rectangle.
             ((or (eql (output-record-count record) 1)
@@ -587,27 +598,14 @@ the associated sheet can be determined."
                                                   ox1 oy1 ox2 oy2)))))))
   record)
 
-(defun tree-recompute-extent-aux (record &aux new-x1 new-y1 new-x2 new-y2 changedp)
-  (when (or (null (typep record 'compound-output-record))
-            (zerop (output-record-count record)))
-    (return-from tree-recompute-extent-aux
-      (bounding-rectangle* record)))
-  (flet ((do-child (child)
-           (if (null changedp)
-               (progn
-                 (multiple-value-setq (new-x1 new-y1 new-x2 new-y2)
-                   (tree-recompute-extent-aux child))
-                 (setq changedp t))
-               (multiple-value-bind (cx1 cy1 cx2 cy2)
-                   (tree-recompute-extent-aux child)
-                 (minf new-x1 cx1) (minf new-y1 cy1)
-                 (maxf new-x2 cx2) (maxf new-y2 cy2)))))
-    (declare (dynamic-extent #'do-child))
-    (map-over-output-records #'do-child record))
-  (with-slots (x y) record
-    (setf x new-x1 y new-y1)
-    (setf (rectangle-edges* record)
-          (values new-x1 new-y1 new-x2 new-y2))))
+(defun tree-recompute-extent-aux (record)
+  (unless (typep record 'compound-output-record)
+    (return-from tree-recompute-extent-aux))
+  (unless (zerop (output-record-count record))
+    (map-over-output-records #'tree-recompute-extent-aux record)
+    (multiple-value-bind (x1 y1 x2 y2) (%tree-recompute-extent* record)
+      (set-output-record-origin record x1 y1)
+      (setf (rectangle-edges* record) (values x1 y1 x2 y2)))))
 
 (defmethod tree-recompute-extent ((record compound-output-record))
   (tree-recompute-extent-aux record)
@@ -767,10 +765,7 @@ the associated sheet can be determined."
 
 (defmethod delete-output-record
     (child (record standard-tree-output-record) &optional (errorp t))
-  (if-let ((entry (find child (spatial-trees:search
-                               (%entry-in-children-cache record child)
-                               (%tree-record-children record))
-                        :key #'tree-output-record-entry-record)))
+  (if-let ((entry (%entry-in-children-cache record child)))
     (progn
       (decf (slot-value record 'child-count))
       (spatial-trees:delete entry (%tree-record-children record))
@@ -831,20 +826,18 @@ the associated sheet can be determined."
   (typecase region
     (everywhere-region (map-over-output-records-1 function record function-args))
     (nowhere-region nil)
-    (otherwise (map-over-tree-output-records
-                (lambda (child)
-                  (when (region-intersects-region-p
-                         (with-bounding-rectangle* (x1 y1 x2 y2) child
-                           (make-rectangle* (+ x1 x-offset)
-                                            (+ y1 y-offset)
-                                            (+ x2 x-offset)
-                                            (+ y2 y-offset)))
-                         region)
-                    (apply function child function-args)))
-                record
-                (%record-to-spatial-tree-rectangle (bounding-rectangle region))
-                :most-recent-last
-                '()))))
+    (otherwise
+     (let* ((function (alexandria:ensure-function function))
+            (offset (make-translation-transformation x-offset y-offset))
+            (region (untransform-region offset region)))
+       (map-over-tree-output-records
+        (lambda (child)
+          (when (region-intersects-region-p region child)
+            (apply function child function-args)))
+        record
+        (%record-to-spatial-tree-rectangle (bounding-rectangle region))
+        :most-recent-last
+        '())))))
 
 (defmethod recompute-extent-for-changed-child :before
     ((record standard-tree-output-record) child
@@ -1769,6 +1762,14 @@ the associated sheet can be determined."
    (stream
     :reader text-output-record-stream
     :initarg :stream)
+   (recording-p
+    :reader text-output-record-recording-p
+    :initarg :recording-p
+    :initform t)
+   (drawing-p
+    :reader text-output-record-drawing-p
+    :initarg :drawing-p
+    :initform t)
    ;; Was the text output record closed with a newline?
    ;; ... otherwise it is possible to reopen it and join the next text.
    (closed
