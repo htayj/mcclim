@@ -322,8 +322,7 @@ look inside a match unless INSIDE-MATCHES."
 
 (defproperty formatting.filling.flushing-does-not-split-words
     ((words (gen-formatting-words)) (width (gen-integer-in 80 200)))
-    (:suite :mcclim.properties.formatting :max-size 12
-     :known-failure "a word that starts a text record in mid-line is split at the margin")
+    (:suite :mcclim.properties.formatting :max-size 12)
   (let* ((words (rest words))
          (lines (formatting-lines
                  (formatting-capture (stream)

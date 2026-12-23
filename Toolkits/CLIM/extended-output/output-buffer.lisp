@@ -397,38 +397,45 @@
 
 ;;; FIXME plug UAX-14 here.
 ;;; FIXME trailing spaces should not count to the size.
-(defun stream-text-break (sheet cursor record start)
+(defun stream-text-break (sheet cursor record start fresh-line-p)
   (let ((margin (stream-line-margin sheet))
         (offset (stream-text-offset sheet cursor))
         (length (text-output-record-length record))
         (direction (stream-line-direction sheet))
-        (end-of-line (stream-end-of-line-action sheet)))
-    (labels
-          ((process (index)
-             (multiple-value-bind (ws hs after below dx dy)
-                 (text-metrics sheet record :start start :end index)
-               (declare (ignore ws hs after below))
-               (ecase direction
-                 ((:left-to-right :right-to-left)
-                  (<= (+ offset dx) margin))
-                 ((:top-to-bottom :bottom-to-top)
-                  (<= (+ offset dy) margin)))))
-           (break-after-p (elt)
-             (let ((strategy (line-break-strategy sheet)))
+        (strategy (line-break-strategy sheet)))
+    (labels ((fits-p (index)
+               (multiple-value-bind (ws hs after below dx dy)
+                   (text-metrics sheet record :start start :end index)
+                 (declare (ignore ws hs after below))
+                 (ecase direction
+                   ((:left-to-right :right-to-left)
+                    (<= (+ offset dx) margin))
+                   ((:top-to-bottom :bottom-to-top)
+                    (<= (+ offset dy) margin)))))
+             (break-after-p (elt)
                (if (listp strategy)
                    (member elt strategy)
-                   (eql elt #\space)))))
-      (let ((char-end (bisect start length #'process)))
-        (when (and (zerop offset) (= char-end start))
-          ;; Emergency break.
-          (return-from stream-text-break (1+ char-end)))
-        (when (eql end-of-line :wrap*)
-          (map-over-text-items
-           (lambda (elt index)
-             (when (break-after-p elt)
-               (setf char-end (1+ index))))
-           record :start start :end char-end))
-        char-end))))
+                   (eql elt #\space)))
+             (last-word-break (end)
+               (let ((word-break nil) (object-break nil))
+                 (map-over-text-items
+                  (lambda (elt index)
+                    (cond ((break-after-p elt)
+                           (setf word-break (1+ index)))
+                          ((not (characterp elt))
+                           (setf object-break (1+ index)))))
+                  record :start start :end end)
+                 (or word-break object-break))))
+      (let ((char-end (bisect start length #'fits-p)))
+        (cond
+          ((and (eql (stream-end-of-line-action sheet) :wrap*)
+                (last-word-break char-end)))
+          ((not fresh-line-p)
+           (if (eql (stream-end-of-line-action sheet) :wrap*)
+               start
+               char-end))
+          (t
+           (max char-end (1+ start))))))))
 
 ;;; This function computes the cursor change after inserting the element while
 ;;; taking into account margins and the line and the page directions.
@@ -550,7 +557,7 @@
            ((and eop-p break-page-p (not fresh-page-p))
             (go :break-page))
            ((and eol-p break-line-p)
-            (setf split (stream-text-break stream cursor record start))
+            (setf split (stream-text-break stream cursor record start fresh-line-p))
             (unless split
               (warn "Incongruent motion and break (not fatal).")
               (stream-display-text-items stream cursor record start split)
