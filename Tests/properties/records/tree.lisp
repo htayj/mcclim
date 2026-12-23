@@ -287,8 +287,7 @@ make the call run forever, which is reported as :HUNG."
 
 (defproperty records.add-rejects-distant-ancestor
     ((operations (gen-records-operations)) (index (gen-records-index)))
-    (:suite :mcclim.properties.records :cost :stateful :max-size 30
-     :known-failure "adding a record to a descendant two or more levels down is accepted and then loops")
+    (:suite :mcclim.properties.records :cost :stateful :max-size 30)
   (records-check-cycle-rejected operations index '(integer 2)))
 
 (defun records-check-foreign-delete (class rectangles foreign owned errorp)

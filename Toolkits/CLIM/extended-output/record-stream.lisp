@@ -376,13 +376,6 @@ add output recording facilities. It is not instantiable."))
                           &optional (region (sheet-visible-region stream)))
   (replay (stream-output-history stream) stream region))
 
-(defun output-record-ancestor-p (ancestor child)
-  (or (eq ancestor child)
-      (loop for record = child then parent
-            for parent = (output-record-parent record)
-            when (eq parent nil) do (return nil)
-            when (eq parent ancestor) do (return t))))
-
 (defmethod stream-clear-output-history
     ((stream standard-output-recording-stream))
   (with-stream-history-locked (stream :clear)

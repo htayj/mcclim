@@ -444,6 +444,13 @@ the associated sheet can be determined."
 (defmethod note-output-record-got-sheet :after ((record compound-output-record) sheet)
   (map-over-output-records #'note-output-record-got-sheet record 0 0 sheet))
 
+(defun output-record-ancestor-p (ancestor child)
+  (or (eq ancestor child)
+      (loop for record = child then parent
+            for parent = (output-record-parent record)
+            when (eq parent nil) do (return nil)
+            when (eq parent ancestor) do (return t))))
+
 (defmethod add-output-record :before (child (record compound-output-record))
   (let ((parent (output-record-parent child)))
     (cond (parent
@@ -454,8 +461,8 @@ the associated sheet can be determined."
                (delete-output-record child parent))))
           ((eq record child)
            (error "~S is being added to itself." record))
-          ((eq (output-record-parent record) child)
-           (error "child ~S is being added to its own child ~S."
+          ((output-record-ancestor-p child record)
+           (error "~S is being added to its own descendant ~S."
                   child record)))))
 
 (defmethod add-output-record :after (child (record compound-output-record))
