@@ -728,6 +728,7 @@ this might be different from the sheet's native region and transformation.")))
 
 (defmethod note-sheet-grafted-internal :after (port (sheet mirrored-sheet-mixin))
   (realize-mirror port sheet)
+  (update-mirror-geometry sheet)
   (when (and (sheet-enabled-p sheet) (not (%sheet-mirror-enabled-p sheet)))
     (disable-mirror port sheet)))
 
@@ -761,7 +762,9 @@ descendants that have one, the bottom one first."
      sheet)))
 
 (defmethod note-sheet-degrafted-internal :after (port (sheet mirrored-sheet-mixin))
-  (destroy-mirror port sheet))
+  (destroy-mirror port sheet)
+  (setf (%sheet-native-transformation sheet) nil
+        (%sheet-native-region sheet) nil))
 
 (defvar *visibility-event-sheet* nil
   "The sheet whose enabled flag is being set because the window system reported

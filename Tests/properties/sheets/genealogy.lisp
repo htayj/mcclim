@@ -347,8 +347,7 @@ one on top."
 (defproperty sheets.mirrors.grafted-geometry
     ((x (gen-sheets-even 0 20)) (y (gen-sheets-even 0 20))
      (width (gen-sheets-even 1 20)) (height (gen-sheets-even 1 20)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "grafting does not give a mirror the geometry of its sheet")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((node (sheets-node-in world nil :top :dx x :dy y
                                                :region (list 0 0 width height)))

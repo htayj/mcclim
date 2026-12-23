@@ -103,8 +103,8 @@ there are none. Return true if it returned."
                 '(climi::sheet-supports-only-one-child))))))
 
 (defun sheets-refresh-geometry (node)
-  "Do what a layout does after it adopts a sheet. SHEETS.MIRRORS.GRAFTED-GEOMETRY
-and SHEETS.GEOMETRY.REPARENTED-NATIVE-POSITION test what happens without this."
+  "Do what a layout does after it adopts a sheet.
+SHEETS.GEOMETRY.REPARENTED-NATIVE-POSITION tests what happens without this."
   (climi::invalidate-cached-transformations (sheets-node-sheet node))
   (climi::invalidate-cached-regions (sheets-node-sheet node))
   (dolist (node (sheets-subtree node))
