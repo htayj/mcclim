@@ -101,6 +101,12 @@
 (define-regression geometry.algebra.ellipses.pin-1
     geometry.algebra.ellipses
   (:ellipse 0 0 1 0 0 1/2 nil nil) (:ellipse 0 0 1 0 0 1 nil nil))
+(define-regression geometry.algebra.ellipses.pin-2
+    geometry.algebra.ellipses
+  (:ellipse 0 0 1 0 0 1/2 nil nil) (:ellipse 0 -1 1 0 0 1/2 nil nil))
+(define-regression geometry.algebra.ellipses.pin-3
+    geometry.algebra.ellipses
+  (:ellipse 0 0 2 0 0 2 nil nil) (:ellipse 1 0 2 0 0 2 nil nil))
 (define-regression geometry.predicates.ellipses.pin-1
     geometry.predicates.ellipses
   (:ellipse 1 0 0 1 -1/2 0 nil nil) (:polygon (-1 1) (-1 0) (0 0)))
