@@ -88,10 +88,17 @@
 (defmethod sheet-adopt-child ((sheet basic-sheet) (child sheet))
   (error "~S attempting to adopt ~S." sheet child))
 
+;;; Window systems put a new window on top of its siblings, so the bottom child
+;;; has to be realized first.
+(defun %graft-sheet-tree (port sheet)
+  (note-sheet-grafted-internal port sheet)
+  (dolist (child (reverse (sheet-children sheet)))
+    (%graft-sheet-tree port child)))
+
 (defmethod sheet-adopt-child :after ((sheet basic-sheet) (child sheet))
   (note-sheet-adopted child)
   (when (sheet-grafted-p sheet)
-    (map-over-sheets (curry #'note-sheet-grafted-internal (port sheet)) child)
+    (%graft-sheet-tree (port sheet) child)
     (map-over-sheets #'note-sheet-grafted child)))
 
 (defmethod sheet-disown-child :around

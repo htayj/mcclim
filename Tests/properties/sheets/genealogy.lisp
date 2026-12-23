@@ -421,8 +421,7 @@ one on top."
 
 (defproperty sheets.mirrors.stacking-after-grafting
     ((count (gen-integer-in 0 4)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "grafting a tree stacks the mirrors of its children in reverse")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-world (world)
     (let ((top (sheets-node-in world nil :top)))
       (loop repeat count do (sheets-node-in world top :child))
