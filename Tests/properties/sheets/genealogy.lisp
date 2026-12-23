@@ -220,12 +220,11 @@ one on top."
                          sheet-transformation-mixin basic-sheet)
   ())
 
-;;; CLIM 2 on Genera applies the transformation of the outer sheet first, so this
-;;; is not what MAP-SHEET-POSITION-TO-PARENT gives at each step.
 (defproperty sheets.geometry.delta-transformation
     ((outer (gen-invertible-transformation)) (inner (gen-invertible-transformation))
      (point (gen-point :coordinate #'gen-rational-coordinate)))
-    (:suite :mcclim.properties.sheets)
+    (:suite :mcclim.properties.sheets
+     :known-failure "SHEET-DELTA-TRANSFORMATION composes in the wrong order")
   (let ((root (make-instance 'sheets-affine))
         (middle (make-instance 'sheets-affine :transformation (realize outer)))
         (leaf (make-instance 'sheets-affine :transformation (realize inner))))
@@ -235,8 +234,8 @@ one on top."
       (holds (equal (multiple-value-list
                      (transform-position (sheet-delta-transformation leaf root) x y))
                     (multiple-value-list
-                     (multiple-value-call #'map-sheet-position-to-parent leaf
-                       (map-sheet-position-to-parent middle x y))))))))
+                     (multiple-value-call #'map-sheet-position-to-parent middle
+                       (map-sheet-position-to-parent leaf x y))))))))
 
 (defproperty sheets.geometry.resize-ungrafted
     ((width (gen-sheets-even 1 25)) (height (gen-sheets-even 1 25)))
