@@ -178,8 +178,7 @@ user to correct the line."
 
 (defproperty commands.parser.plain-input-stream
     ((value (gen-commands-value)))
-    (:suite :mcclim.properties.commands
-     :known-failure "completion recurses without end on a stream that is not interactive")
+    (:suite :mcclim.properties.commands)
   (let ((stream (make-instance 'commands-input-stream))
         (type (commands-value-type value)))
     (map nil (lambda (character) (climi::stream-append-gesture stream character))
