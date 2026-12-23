@@ -218,7 +218,7 @@
 
 (defun accept-using-read
     (stream ptype &key ((:read-eval *read-eval*) nil) &allow-other-keys)
-  (let ((result (handler-case (read stream)
+  (let ((result (handler-case (read-preserving-whitespace stream)
                   (error (c)
                     (simple-parse-error "~a" (princ-to-string c))))))
     (if (presentation-typep result ptype)

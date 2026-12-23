@@ -131,8 +131,7 @@ user to correct the line."
 
 (defproperty commands.parser.argument-after-lisp-token
     ((first (gen-commands-value)) (second (gen-commands-value)))
-    (:suite :mcclim.properties.commands :cost :heavy
-     :known-failure "arguments after an integer or keyword are dropped")
+    (:suite :mcclim.properties.commands :cost :heavy)
   (commands-check-round-trip `(:command-call (:required ,first ,second) (:keywords) nil)))
 
 (defproperty commands.parser.partial
