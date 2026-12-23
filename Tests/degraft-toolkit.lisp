@@ -1,0 +1,262 @@
+(cl:in-package #:clim-tests)
+
+(def-suite* :mcclim.degraft-toolkit
+  :in :mcclim)
+
+(define-application-frame degraft-frame ()
+  ((activations :initform 0 :accessor activations)
+   (feedback-log :initform '() :accessor feedback-log))
+  (:panes (field :text-field
+                 :activate-callback (lambda (gadget)
+                                      (declare (ignore gadget))
+                                      (incf (activations *application-frame*))))
+          (near :application)
+          (far :application)
+          (queries climi::accept-values-pane
+                   :display-function
+                   '(climi::accept-values-pane-displayer
+                     :displayer display-degraft-queries)))
+  (:layouts (default (vertically () field near far queries))))
+
+;;; The null port has no SET-MIRROR-NAME, which ACCEPTING-VALUES needs.
+(defmethod (setf frame-pretty-name) :around (name (frame degraft-frame))
+  name)
+
+(defun display-degraft-queries (frame stream)
+  (declare (ignore frame))
+  (accept 'integer :stream stream :prompt "First" :default 1)
+  (accept 'integer :stream stream :prompt "Second" :default 2))
+
+(defun log-feedback (frame presentation stream initial-x initial-y x y state)
+  (declare (ignore presentation initial-x initial-y x y))
+  (push (list :feedback state stream (sheet-grafted-p stream))
+        (feedback-log frame)))
+
+(defun log-highlighting (frame presentation stream state)
+  (declare (ignore presentation))
+  (push (list :highlighting state stream (sheet-grafted-p stream))
+        (feedback-log frame)))
+
+(define-drag-and-drop-translator drag-integer
+    (integer string string degraft-frame
+     :multiple-window t
+     :finish-on-release t
+     :feedback log-feedback
+     :highlighting log-highlighting)
+    (object destination-object)
+  (list object destination-object))
+
+(defun call-with-degraft-frame (continuation)
+  (let* ((port (find-port :server-path '(:null)))
+         (manager (find-frame-manager :port port))
+         (frame (make-application-frame 'degraft-frame :frame-manager manager))
+         (*application-frame* frame))
+    (unwind-protect
+         (progn
+           (enable-frame frame)
+           (funcall continuation frame))
+      (destroy-frame frame)
+      (destroy-port port))))
+
+(defmacro with-degraft-frame ((frame &rest panes) &body body)
+  `(call-with-degraft-frame
+    (lambda (,frame)
+      (let ,(loop for pane in panes
+                  collect `(,pane (find-pane-named ,frame ',pane)))
+        ,@body))))
+
+(defun degraft (sheet)
+  (sheet-disown-child (sheet-parent sheet) sheet)
+  (assert (not (sheet-grafted-p sheet))))
+
+(defun queue-thunk (sheet thunk)
+  (queue-event sheet (make-instance 'climi::lambda-event :sheet sheet :thunk thunk)))
+
+(defun queue-pointer (sheet class x y &rest initargs)
+  (multiple-value-bind (native-x native-y)
+      (transform-position (climi::sheet-native-transformation sheet) x y)
+    (queue-event sheet (apply #'make-instance class
+                              :sheet sheet :pointer (port-pointer (port sheet))
+                              :x native-x :y native-y initargs))))
+
+(defun present-box (object type stream)
+  (with-output-as-presentation (stream object type)
+    (draw-rectangle* stream 0 0 20 20)))
+
+(defun queue-activation (sheet)
+  (queue-event sheet (make-instance 'key-press-event
+                                    :sheet sheet
+                                    :key-name :return
+                                    :key-character #\return)))
+
+(defun handle-queued-events (sheet)
+  (loop for event = (event-read-no-hang sheet)
+        while event do (handle-event (event-sheet event) event)))
+
+;;; Dialogs handle SERIOUS-CONDITION, which includes SB-EXT:TIMEOUT.
+(defun call-within-seconds (seconds continuation)
+  (let* ((tag (list nil))
+         (timer (sb-ext:make-timer (lambda () (throw tag :timeout))
+                                   :thread sb-thread:*current-thread*)))
+    (catch tag
+      (sb-ext:schedule-timer timer seconds)
+      (unwind-protect (funcall continuation)
+        (sb-ext:unschedule-timer timer)))))
+
+(defmacro within-seconds ((seconds) &body body)
+  `(call-within-seconds ,seconds (lambda () ,@body)))
+
+;;; Text gadgets
+
+(test degraft-toolkit.text-field.grafted
+  "An activation key runs the activate callback of a grafted text field."
+  (with-degraft-frame (frame field)
+    (queue-activation field)
+    (handle-queued-events field)
+    (is (= 1 (activations frame)))))
+
+(test degraft-toolkit.text-field.degrafted
+  "A queued activation key is ignored once the text field is degrafted."
+  (with-degraft-frame (frame field)
+    (queue-activation field)
+    (degraft field)
+    (handle-queued-events field)
+    (is (= 0 (activations frame)))))
+
+;;; Drag and drop
+
+;;; The first event makes the tracking loop synthesize a motion, because the null
+;;; port has no modifier state. It is not a motion event, because the queue keeps
+;;; only the last motion of each sheet.
+(defun drag-integer-over (frame near far &key degraft)
+  (let ((source (present-box 42 'integer near)))
+    (present-box "destination" 'string far)
+    (queue-pointer near 'pointer-enter-event 200 200)
+    (queue-pointer far 'pointer-motion-event 5 5)
+    (when degraft
+      (queue-thunk near (lambda () (degraft far))))
+    (queue-pointer near 'pointer-motion-event 200 200)
+    (queue-pointer near 'pointer-button-release-event 200 200
+                   :button +pointer-left-button+)
+    (within-seconds (10)
+      (climi::invoke-drag-and-drop 'drag-integer 'degraft-frame source 'string
+                                   frame nil t near 5 5))
+    (reverse (feedback-log frame))))
+
+(test degraft-toolkit.drag-and-drop.grafted
+  "Feedback and highlighting are erased on the window the pointer left."
+  (with-degraft-frame (frame near far)
+    (let ((log (drag-integer-over frame near far)))
+      (is (member (list :highlighting :highlight far t) log :test #'equal))
+      (is (member (list :feedback :unhighlight far t) log :test #'equal))
+      (is (member (list :highlighting :unhighlight far t) log :test #'equal))
+      (is (member (list :feedback :unhighlight near t) log :test #'equal)))))
+
+(test degraft-toolkit.drag-and-drop.degrafted
+  "Feedback is not erased on a window that was degrafted during the drag."
+  (with-degraft-frame (frame near far)
+    (let ((log (drag-integer-over frame near far :degraft t)))
+      (is (member (list :highlighting :highlight far t) log :test #'equal))
+      (is (null (remove t log :key #'fourth)))
+      (is (member (list :feedback :unhighlight near t) log :test #'equal)))))
+
+;;; Input buffer
+
+(defun read-with-buffered-press (near far &key degraft)
+  (present-box 42 'integer far)
+  (queue-pointer far 'pointer-button-press-event 5 5 :button +pointer-left-button+)
+  (handle-queued-events far)
+  (when degraft (degraft far))
+  (with-input-context ('integer)
+      (object)
+      (stream-read-gesture near :timeout 0)
+    (integer (list :presentation object))))
+
+(test degraft-toolkit.input-buffer.grafted
+  "A buffered press selects a presentation on a grafted window."
+  (with-degraft-frame (frame near far)
+    (is (equal '(:presentation 42) (read-with-buffered-press near far)))))
+
+(test degraft-toolkit.input-buffer.degrafted
+  "A buffered press is dropped once its window is degrafted."
+  (with-degraft-frame (frame near far)
+    (is (null (read-with-buffered-press near far :degraft t)))))
+
+(test degraft-toolkit.input-buffer.available
+  "A dropped press is not reported as available input."
+  (with-degraft-frame (frame near far)
+    (queue-pointer far 'pointer-button-press-event 5 5 :button +pointer-left-button+)
+    (handle-queued-events far)
+    (climi::stream-append-gesture near #\a)
+    (degraft far)
+    (is (eql #\a (stream-read-gesture near :peek-p t)))
+    (is (eql #\a (stream-read-gesture near :timeout 0)))
+    (is (null (stream-read-gesture near :peek-p t)))))
+
+;;; Accepting values
+
+(defun first-query (pane)
+  (climi::find-av-query "First" pane))
+
+(test degraft-toolkit.accept-query.grafted
+  "Accepting a query wakes up the reader of a grafted pane."
+  (with-degraft-frame (frame queries)
+    (redisplay-frame-pane frame queries :force-p t)
+    (handle-queued-events queries)
+    (climi::av-accept-query (first-query queries))
+    (is (typep (event-read-no-hang queries) 'pointer-motion-event))))
+
+(test degraft-toolkit.accept-query.degrafted
+  "Accepting a query signals the activation gesture on a degrafted pane."
+  (with-degraft-frame (frame queries)
+    (redisplay-frame-pane frame queries :force-p t)
+    (degraft queries)
+    (let ((signalled nil))
+      (handler-bind ((accelerator-gesture (lambda (condition)
+                                            (declare (ignore condition))
+                                            (setf signalled t))))
+        (finishes (climi::av-accept-query (first-query queries))))
+      (is-true signalled))))
+
+(test degraft-toolkit.resynchronize.degrafted
+  "A degrafted pane with a selected query can be resynchronized."
+  (with-degraft-frame (frame queries)
+    (redisplay-frame-pane frame queries :force-p t)
+    (setf (climi::selected-query queries) (first-query queries))
+    (degraft queries)
+    (finishes (climi::accept-values-resynchronize queries))))
+
+(test degraft-toolkit.select-query.degrafted
+  "Selecting a query of a degrafted pane does not redisplay it."
+  (with-degraft-frame (frame queries)
+    (redisplay-frame-pane frame queries :force-p t)
+    (degraft queries)
+    (finishes (climi::av-select-query (first-query queries)))
+    (is (eq (first-query queries) (climi::selected-query queries)))))
+
+(defun run-dialog (stream &key cancel)
+  (let ((dialog nil))
+    (when cancel
+      (queue-thunk stream (lambda () (invoke-restart 'climi::cancel))))
+    (let ((result (within-seconds (2)
+                    (accepting-values (stream :initially-select-query-identifier 'query)
+                      (setf dialog stream)
+                      (accept 'integer :stream stream :prompt "Number" :default 1
+                                       :query-identifier 'query)))))
+      (values dialog result))))
+
+(test degraft-toolkit.initial-query.open
+  "The initial query of an open dialog is selected."
+  (with-degraft-frame (frame near)
+    (multiple-value-bind (dialog result) (run-dialog near)
+      (is (eq :timeout result))
+      (is-true (climi::selected-query dialog)))))
+
+(test degraft-toolkit.initial-query.closed
+  "The initial query is not started after an earlier event closed the dialog."
+  (with-degraft-frame (frame near)
+    (multiple-value-bind (dialog result) (run-dialog near :cancel t)
+      (is (not (eq :timeout result)))
+      (is (null (climi::selected-query dialog)))
+      (is (not (eq :timeout (within-seconds (2) (handle-queued-events near)))))
+      (is (null (climi::selected-query dialog))))))

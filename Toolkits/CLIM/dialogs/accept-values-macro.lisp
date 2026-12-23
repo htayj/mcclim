@@ -99,7 +99,8 @@
          #+ (or)
          (resizep (and (accept-values-own-window-p frame)
                        (frame-resize-frame frame)))
-         (resyncp (resynchronize-every-pass frame)))
+         (resyncp (resynchronize-every-pass frame))
+         (openp t))
     (accept-values-pane-displayer frame av-stream
                                   :displayer #'display-accept-values
                                   :resynchronize-every-pass resyncp)
@@ -112,14 +113,18 @@
         (setf (query-replace-p query) nil))
       (let ((event (make-instance 'lambda-event
                                   :sheet frame
-                                  :thunk (curry #'av-invoke-query query))))
+                                  :thunk (lambda ()
+                                           (when openp
+                                             (av-invoke-query query))))))
         (queue-event frame event)))
     (with-null-input-context ()
       (restart-case
           (letf (((stream-end-of-line-action av-stream) :allow)
                  ((stream-end-of-page-action av-stream) :allow))
-            (loop (when-let ((command (read-frame-command frame)))
-                    (execute-frame-command frame command))))
+            (unwind-protect
+                 (loop (when-let ((command (read-frame-command frame)))
+                         (execute-frame-command frame command)))
+              (setf openp nil)))
         (cancel ()
           (values))
         (submit (&rest values)
