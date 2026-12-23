@@ -161,8 +161,6 @@ disowned: see SHEETS.FRAMES.ADOPT-AGAIN."
         do (handle-event (event-sheet event) event)))
 
 (defun sheets-frame-step (port models operation)
-  "The queue is drained before a frame is enabled or disabled: see
-SHEETS.FRAMES.DISABLE-SETTLES."
   (destructuring-bind (kind argument &optional y) operation
     (if (eq kind :point)
         (sheets-server-move-pointer port argument y)
@@ -180,12 +178,10 @@ SHEETS.FRAMES.DISABLE-SETTLES."
                  (become :disabled)))
               (:enable-frame
                (unless (eq state :disowned)
-                 (holds (sheets-drain-frame port frame))
                  (enable-frame frame)
                  (become :enabled)))
               (:disable-frame
                (unless (eq state :disowned)
-                 (holds (sheets-drain-frame port frame))
                  (disable-frame frame)
                  (become :disabled)))
               (:disown-frame
@@ -241,8 +237,7 @@ SHEETS.FRAMES.DISABLE-SETTLES."
 
 (defproperty sheets.frames.disable-settles
     ((toggles (gen-integer-in 0 5)))
-    (:suite :mcclim.properties.sheets
-     :known-failure "late map and unmap events enable and disable a frame forever")
+    (:suite :mcclim.properties.sheets)
   (with-sheets-port (port)
     (setf (sheets-port-echo-p port) t)
     (let ((frame (sheets-make-frame port)))
@@ -251,3 +246,25 @@ SHEETS.FRAMES.DISABLE-SETTLES."
             do (if enabled (enable-frame frame) (disable-frame frame)))
       (holds (sheets-drain-frame port frame))
       (holds (eq (sheet-enabled-p (frame-top-level-sheet frame)) (oddp toggles))))))
+
+(defproperty sheets.frames.window-manager-visibility
+    ((reports (list (gen-boolean) :max-length 6)) (toggles (gen-integer-in 0 3)))
+    (:suite :mcclim.properties.sheets)
+  (with-sheets-port (port)
+    (setf (sheets-port-echo-p port) t)
+    (let* ((frame (sheets-make-frame port))
+           (sheet (frame-top-level-sheet frame))
+           (window (sheet-direct-mirror sheet)))
+      (enable-frame frame)
+      (loop repeat toggles
+            do (disable-frame frame)
+               (enable-frame frame))
+      (holds (sheets-drain-frame port frame))
+      (dolist (mapped reports)
+        (unless (eq mapped (sheets-window-mapped window))
+          (setf (sheets-window-mapped window) mapped)
+          (sheets-send-server-event port (if mapped :map :unmap) window)))
+      (holds (sheets-drain-frame port frame))
+      (holds (eq (sheet-enabled-p sheet) (sheets-window-mapped window)))
+      (holds (eq (sheets-window-mapped window)
+                 (if reports (alexandria:lastcar reports) t))))))

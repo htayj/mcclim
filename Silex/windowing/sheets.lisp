@@ -712,11 +712,16 @@ this might be different from the sheet's native region and transformation.")))
 (defmethod note-sheet-degrafted-internal :after (port (sheet mirrored-sheet-mixin))
   (destroy-mirror port sheet))
 
+(defvar *visibility-event-sheet* nil
+  "The sheet whose enabled flag is being set because the window system reported
+that its mirror was mapped or unmapped.")
+
 (defmethod (setf sheet-enabled-p) :after
     (new-value (sheet mirrored-sheet-mixin))
-  (if new-value
-      (enable-mirror (port sheet) sheet)
-      (disable-mirror (port sheet) sheet)))
+  (unless (eq sheet *visibility-event-sheet*)
+    (if new-value
+        (enable-mirror (port sheet) sheet)
+        (disable-mirror (port sheet) sheet))))
 
 (defmethod (setf sheet-pretty-name) :after (new-name (sheet mirrored-sheet-mixin))
   (when-let ((port (port sheet)))
