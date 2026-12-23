@@ -157,21 +157,50 @@ fact, because only call-level citations count toward coverage.
 
 ## To finish
 
-1. Agree a window with no other bulk load on the server, or have its limits
-   checked against its logs first. I do not know that a quiet window is enough:
-   the first outage may have come from my load alone.
-2. Save the four scripts below side by side and run, from the worktree:
+**Writes are paused by the lead. Do not run `load.py` without `--dry-run`
+until the lead lifts the pause.**
+
+Everything needed is in `~/worktrees/.mcclim-cartulary/cart-mcclim/`, outside git: the
+scripts, `export.json` (the model), `cluster-dump.jsonl` (the cluster after my
+last write), `done.txt`, `remaining-symbols.txt`, and the run logs. Its
+`README.md` describes each file.
+
+1. Get the lead's go-ahead, and confirm no other bulk load is running.
+2. From that directory, check the plan offline. This writes nothing:
 
    ```text
-   python3 -I extract.py . 6b8d8c5b5cd373a2fd06d1c1e6e33e84ebdcca2a export.json
-   python3 -I load.py export.json text-pass --skip-schema
-   cy export source/mcclim-fork jsonl > dump.jsonl
-   python3 -I verify.py dump.jsonl export.json
+   python3 -I load.py export.json text-pass --dry-run
    ```
 
-   `load.py` skips what is already present and stops at the first connection
-   failure, so it can be rerun. About 620 commits remain.
-3. Run `check_catalog_gate`, `get_frontier` and `get_gaps`.
+   The first line should read `2503 entities 25853 facts 4829 anchors`.
+3. Resume the load:
+
+   ```text
+   python3 -I load.py export.json text-pass --skip-schema --pause=1
+   ```
+
+   It reads the cluster, skips what matches, and commits one entity at a time.
+   It waits at least `--pause` seconds between commits, or twice the last
+   response time if that is longer. 618 symbols and 3 relation entities remain,
+   so expect ten minutes or more at `--pause=1`. It stops at the first
+   connection failure; get the lead's go-ahead again before rerunning it.
+4. Verify:
+
+   ```text
+   cy export source/mcclim-fork jsonl > dump.jsonl
+   python3 -I verify.py dump.jsonl export.json
+   cy catalog check_catalog_gate '{"cluster":"source/mcclim-fork"}'
+   cy catalog get_frontier '{"cluster":"source/mcclim-fork"}'
+   cy catalog get_gaps '{"cluster":"source/mcclim-fork"}'
+   ```
+
+   Done means the "Target" column above, no mismatching symbols, and
+   `gate_status` `ready`.
+5. Update this report's result section.
+
+`export.json` can be rebuilt from the worktree root with
+`python3 -I ~/worktrees/.mcclim-cartulary/cart-mcclim/extract.py . 6b8d8c5b5cd373a2fd06d1c1e6e33e84ebdcca2a OUT.json`,
+provided the scanned sources are unchanged from that commit.
 
 ## Not run
 
@@ -819,7 +848,7 @@ AGENT = "cart-mcclim"
 data = json.load(open(sys.argv[1]))
 COMMIT = data["commit"]
 SRC = "%s@%s" % (sys.argv[2], COMMIT)
-PAUSE = 0.05
+PAUSE = next((float(a[8:]) for a in sys.argv if a.startswith("--pause=")), 1.0)
 DRY = "--dry-run" in sys.argv
 
 

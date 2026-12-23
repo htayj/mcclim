@@ -1,1 +1,329 @@
 (cl:in-package #:clim-properties)
+
+(defparameter *input-editor-keys*
+  `((:forward :|f| #\f ,+control-key+)
+    (:backward :left nil 0)
+    (:forward-word :|f| #\f ,+meta-key+)
+    (:backward-word :|b| #\b ,+meta-key+)
+    (:bol :home nil 0)
+    (:eol :|e| #\e ,+control-key+)
+    (:bob :home nil ,+control-key+)
+    (:eob :end nil ,+control-key+)
+    (:next-line :|n| #\n ,+control-key+)
+    (:previous-line :up nil 0)
+    (:delete :|d| #\d ,+control-key+)
+    (:erase :backspace #\Backspace 0)
+    (:delete-word :|d| #\d ,+meta-key+)
+    (:erase-word :backspace #\Backspace ,+meta-key+)
+    (:kill-line :|k| #\k ,+control-key+)
+    (:newline :|j| #\j ,+control-key+)
+    (:open-line :|o| #\o ,+control-key+)
+    (:clear :backspace #\Backspace ,(logior +control-key+ +meta-key+))
+    (:yank :|y| #\y ,+control-key+)
+    (:yank-next :|y| #\y ,+meta-key+)
+    (:transpose :|t| #\t ,+control-key+)
+    (:universal :|u| #\u ,+control-key+)
+    (:activate :return #\Return 0)))
+
+(defun input-press (sheet key-name character modifiers)
+  (make-instance 'key-press-event :sheet sheet :key-name key-name
+                                  :key-character character :modifier-state modifiers))
+
+(defun input-character-event (sheet character)
+  (input-press sheet (intern (string character) '#:keyword) character 0))
+
+(defun input-command-event (sheet command)
+  (destructuring-bind (key-name character modifiers)
+      (or (rest (assoc command *input-editor-keys*))
+          (error "No key for the editor command ~S." command))
+    (input-press sheet key-name character modifiers)))
+
+(define-input-descriptor :type (character)
+  (find character "ab "))
+(define-input-descriptor :command (command)
+  (assoc command *input-editor-keys*))
+(define-input-descriptor :counted (command)
+  (assoc command *input-editor-keys*))
+(define-input-descriptor :counted-type (character)
+  (find character "ab "))
+
+(defun input-line-operation-p (value)
+  (and (descriptor-kind-p value :type :command :counted :counted-type)
+       (not (member (second value) '(:newline :open-line)))))
+
+(define-generator gen-input-line-operation () #'input-line-operation-p
+  (frequency
+   (8 (tuple :type (gen-member #\a #\b #\Space)))
+   (8 (tuple :command
+             (gen-member :forward :backward :forward-word :backward-word :bol :eol :bob
+                         :eob :next-line :previous-line :delete :erase :delete-word
+                         :erase-word :kill-line :clear :yank)))
+   (1 (tuple :counted (gen-member :forward :backward :forward-word :backward-word
+                                  :next-line :previous-line :delete :erase)))
+   (1 (tuple :counted-type (gen-member #\a #\b #\Space)))))
+
+(define-generator gen-input-editor-operation ()
+    (lambda (value) (descriptor-kind-p value :type :command :counted :counted-type))
+  (frequency
+   (5 (gen-input-line-operation))
+   (1 (tuple :command (gen-member :newline :open-line)))))
+
+(defun input-operation-events (sheet operation)
+  (destructuring-bind (kind argument) operation
+    (ecase kind
+      (:type (list (input-character-event sheet argument)))
+      (:command (list (input-command-event sheet argument)))
+      (:counted (list (input-command-event sheet :universal)
+                      (input-command-event sheet argument)))
+      (:counted-type (list (input-command-event sheet :universal)
+                           (input-character-event sheet argument))))))
+
+(defun input-model-operation (model operation)
+  (destructuring-bind (kind argument) operation
+    (ecase kind
+      ((:type :counted-type)
+       (input-model-insert model (make-string (if (eq kind :type) 1 4)
+                                              :initial-element argument))
+       (setf (input-model-killing model) nil))
+      (:command (input-model-command model argument))
+      (:counted
+       (case argument
+         (:next-line (input-model-move-lines model 4))
+         (:previous-line (input-model-move-lines model -4))
+         (t (loop repeat 4 do (input-model-command model argument))))
+       (setf (input-model-killing model) nil)))))
+
+(defun input-clear-kill-history (editor)
+  (let ((history (climi::kill-history editor)))
+    (climi::smooth-clean-buffer history (climi::internal-buffer-cursor history))))
+
+(defun input-call-with-pane (function)
+  (let ((climi::*killring-uses-clipboard* nil)
+        (result '()))
+    (with-raster-image (pane :width 32 :height 32)
+      (setf result (multiple-value-list (funcall function pane))))
+    (values-list result)))
+
+(defun input-call-with-editor (function)
+  "Call FUNCTION on an input editing stream with an empty buffer and kill ring."
+  (input-call-with-pane
+   (lambda (pane)
+     (block editing
+       (with-input-editing (pane)
+         (input-clear-kill-history pane)
+         (return-from editing (funcall function pane)))))))
+
+(defun input-send (editor &rest events)
+  (dolist (event events)
+    (holds (climi::handle-input-editor-event editor event))))
+
+(defun input-send-command (editor command &optional (count 1))
+  (loop repeat count do (input-send editor (input-command-event editor command))))
+
+(defun input-send-text (editor text)
+  (loop for character across text
+        do (input-send editor (if (char= character #\Newline)
+                                  (input-command-event editor :newline)
+                                  (input-character-event editor character)))))
+
+(defun input-editor-text (editor)
+  (copy-seq (stream-input-buffer editor)))
+
+(defproperty input.editor.commands-match-model
+    ((operations (list (gen-input-editor-operation))))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (input-call-with-editor
+   (lambda (editor)
+     (let ((model (make-input-model)))
+       (dolist (operation operations)
+         (apply #'input-send editor (input-operation-events editor operation))
+         (input-model-operation model operation)
+         (holds (string= (input-editor-text editor) (input-model-text model))
+                "after ~S" operation)
+         (holds (= (stream-insertion-pointer editor) (input-model-point model))
+                "after ~S" operation))
+       (classify (if (find #\Newline (input-model-text model)) :several-lines :one-line))
+       (when (input-model-ring model) (classify :killed))))))
+
+(defun input-type-ahead (pane operations)
+  (dolist (operation operations)
+    (dolist (event (input-operation-events pane operation))
+      (climi::stream-append-gesture pane event)))
+  (climi::stream-append-gesture pane (input-command-event pane :activate)))
+
+(defun input-expected-text (operations)
+  (let ((model (make-input-model)))
+    (dolist (operation operations (input-model-text model))
+      (input-model-operation model operation))))
+
+(defproperty input.editor.activated-buffer-matches-model
+    ((operations (list (gen-input-editor-operation))))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (let ((editor nil))
+    (input-call-with-pane
+     (lambda (pane)
+       (input-type-ahead pane operations)
+       (with-input-editing (pane)
+         (unless editor
+           (setf editor pane)
+           (input-clear-kill-history pane))
+         (loop until (climi::activation-gesture-p (read-gesture :stream pane))))
+       (holds (string= (input-editor-text editor) (input-expected-text operations)))))))
+
+(defun input-accept (type operations)
+  "What ACCEPT returns, or :STILL-WAITING if it wants more input."
+  (input-call-with-pane
+   (lambda (pane)
+     (let ((cleared nil))
+       (input-type-ahead pane operations)
+       (handler-case
+           (with-input-editing (pane)
+             (unless cleared
+               (setf cleared t)
+               (input-clear-kill-history pane))
+             (accept type :stream pane :prompt nil))
+         (climi::sheet-is-mute-for-input () :still-waiting))))))
+
+(defproperty input.editor.accept-string-returns-model
+    ((operations (list (gen-input-line-operation))))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (holds (equal (input-accept 'string operations) (input-expected-text operations))))
+
+;;; Rescanning
+
+(defparameter *input-mistakes* "07,x- ")
+
+(define-input-descriptor :mistake (position text)
+  (and (typep position '(integer 0))
+       (stringp text)
+       (every (lambda (character) (find character *input-mistakes*)) text)))
+
+(define-generator gen-input-mistake ()
+    (lambda (value) (descriptor-kind-p value :mistake))
+  (tuple :mistake (gen-natural) (gen-string-of *input-mistakes* :max-length 4)))
+
+(defun input-type-operations (text)
+  (map 'list (lambda (character) `(:type ,character)) text))
+
+(defun input-type-with-mistakes (text mistakes)
+  "Type TEXT, but type each mistake at its position and erase it again."
+  (loop for position from 0 to (length text)
+        append (loop for (nil place wrong) in mistakes
+                     when (= position (mod place (1+ (length text))))
+                       append (input-type-operations wrong)
+                       and append (loop repeat (length wrong)
+                                        collect '(:command :erase)))
+        when (< position (length text))
+          append (input-type-operations (string (char text position)))))
+
+(defproperty input.editor.rescan-ignores-corrected-errors
+    ((integers (list (integer) :min-length 1 :max-length 5))
+     (mistakes (list (gen-input-mistake) :max-length 3)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (let ((text (format nil "~{~D~^,~}" integers)))
+    (classify (if (some (lambda (mistake) (find #\, (third mistake))) mistakes)
+                  :erased-delimiter
+                  :no-erased-delimiter))
+    (holds (equal (input-accept '(sequence integer) (input-type-operations text))
+                  integers))
+    (holds (equal (input-accept '(sequence integer)
+                                (input-type-with-mistakes text mistakes))
+                  integers))))
+
+;;; Kill and yank
+
+(defun input-kill-then-yank (text position kill counted)
+  (input-call-with-editor
+   (lambda (editor)
+     (input-send-text editor text)
+     (setf (stream-insertion-pointer editor) (mod position (1+ (length text))))
+     (when counted
+       (input-send-command editor :universal))
+     (input-send-command editor kill)
+     (classify (if (string= (input-editor-text editor) text) :nothing-killed :killed))
+     (input-send-command editor :yank)
+     (input-editor-text editor))))
+
+(defproperty input.editor.kill-then-yank-restores
+    ((text (gen-input-text)) (position (gen-natural))
+     (kill (gen-member :kill-line :delete-word :erase-word)))
+    (:suite :mcclim.properties.input)
+  (holds (string= (input-kill-then-yank text position kill nil) text)))
+
+(defproperty input.editor.counted-kill-then-yank-restores
+    ((text (gen-input-text)) (position (gen-natural))
+     (kill (gen-member :kill-line :delete-word :erase-word)))
+    (:suite :mcclim.properties.input
+     :known-failure "a kill with a numeric argument leaves one kill ring entry per repetition")
+  (holds (string= (input-kill-then-yank text position kill t) text)))
+
+(defun input-kill-entries (editor count &optional (start 0))
+  "Kill COUNT lines, each a different digit, as separate entries."
+  (loop for index from start below (+ start count)
+        do (input-send editor (input-character-event editor (digit-char index 36)))
+           (input-send-command editor :bol)
+           (input-send-command editor :kill-line)))
+
+(defproperty input.editor.yank-next-goes-round-the-ring
+    ((entries (gen-integer-in 1 6)) (steps (gen-integer-in 0 8)))
+    (:suite :mcclim.properties.input)
+  (input-call-with-editor
+   (lambda (editor)
+     (input-kill-entries editor entries)
+     (input-send-command editor :yank)
+     (input-send-command editor :yank-next steps)
+     (holds (string= (input-editor-text editor)
+                     (string (digit-char (mod (- entries 1 steps) entries) 36)))))))
+
+(defproperty input.editor.kill-goes-to-the-front-of-the-ring
+    ((entries (gen-integer-in 1 6)) (steps (gen-integer-in 0 5)))
+    (:suite :mcclim.properties.input
+     :known-failure "a kill after yank-next is added in the middle of the kill ring")
+  (input-call-with-editor
+   (lambda (editor)
+     (input-kill-entries editor entries)
+     (input-send-command editor :yank)
+     (input-send-command editor :yank-next steps)
+     (input-send-command editor :clear)
+     (input-kill-entries editor 1 entries)
+     (input-send-command editor :yank)
+     (holds (string= (input-editor-text editor) (string (digit-char entries 36))))
+     (input-send-command editor :yank-next)
+     (holds (string= (input-editor-text editor)
+                     (string (digit-char (1- entries) 36)))))))
+
+(defproperty input.editor.transpose-permutes-the-text
+    ((text (gen-input-text)) (position (gen-natural)))
+    (:suite :mcclim.properties.input
+     :known-failure "transposing after the first character inserts a newline")
+  (input-call-with-editor
+   (lambda (editor)
+     (input-send-text editor text)
+     (setf (stream-insertion-pointer editor) (mod position (1+ (length text))))
+     (input-send-command editor :transpose)
+     (holds (string= (sort (input-editor-text editor) #'char<)
+                     (sort (copy-seq text) #'char<))))))
+
+(defproperty input.editor.transpose-swaps-neighbours
+    ((text (gen-input-text)) (position (gen-natural)))
+    (:suite :mcclim.properties.input)
+  (let* ((position (mod position (1+ (length text))))
+         (middle (if (= position (input-line-end text position))
+                     (1- position)
+                     position)))
+    (when (and (plusp position) (zerop middle))
+      (discard))
+    (input-call-with-editor
+     (lambda (editor)
+       (input-send-text editor text)
+       (setf (stream-insertion-pointer editor) position)
+       (input-send-command editor :transpose)
+       (cond ((zerop position)
+              (classify :at-the-start)
+              (holds (string= (input-editor-text editor) text)))
+             (t
+              (classify :swapped)
+              (let ((expected (copy-seq text)))
+                (rotatef (char expected (1- middle)) (char expected middle))
+                (holds (string= (input-editor-text editor) expected))
+                (holds (= (stream-insertion-pointer editor) (1+ middle))))))))))
