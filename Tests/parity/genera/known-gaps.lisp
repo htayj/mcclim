@@ -117,9 +117,6 @@
  "command.present.unnamed"
  "command.present.unknown")
 
-("Abbreviated words of a command name are not accepted in the fork"
- "command.parse.abbreviated")
-
 ("Unparsed commands have lower-case keyword names in the fork"
  "command.unparse.keyword"
  "command.unparse-acceptably.keyword")

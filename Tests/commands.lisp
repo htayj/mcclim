@@ -512,6 +512,58 @@
                     "Do Two 1 2 3" "Do Keys :Color"))
     (signals parse-error (command-from-string string))))
 
+(define-command-table abbreviation-command-table :inherit-from nil)
+
+(define-command (com-abbreviation-page :command-table abbreviation-command-table
+                                       :name "Show Page")
+    ((number 'integer))
+  number)
+
+(define-command (com-abbreviation-paper :command-table abbreviation-command-table
+                                        :name "Show Paper Size")
+    ())
+
+(define-command (com-abbreviation-copy :command-table abbreviation-command-table
+                                       :name "Duplicate Item")
+    ((from 'string) (count 'integer))
+  (list from count))
+
+(define-command (com-abbreviation-colour :command-table abbreviation-command-table
+                                         :name "Set Colour")
+    ((colour '(member :red :green)) &key (loud 'boolean :default nil)
+     (very-loud 'boolean :default nil))
+  (list colour loud very-loud))
+
+(define-command (com-abbreviation-set :command-table abbreviation-command-table
+                                      :name "Set")
+    ())
+
+(test commands.accept-from-string.abbreviated
+  (flet ((parse (string)
+           (values (accept-from-string
+                    '(command :command-table abbreviation-command-table) string))))
+    (loop for (string command)
+            in '(("show page 3" (com-abbreviation-page 3))
+                 ("sh page 3" (com-abbreviation-page 3))
+                 ("show pag 3" (com-abbreviation-page 3))
+                 ("sh pag 3" (com-abbreviation-page 3))
+                 ("sh pap" (com-abbreviation-paper))
+                 ("d i abc 4" (com-abbreviation-copy "abc" 4))
+                 ("set" (com-abbreviation-set))
+                 ("se" (com-abbreviation-set))
+                 ("set c red" (com-abbreviation-colour :red))
+                 ("se c red" (com-abbreviation-colour :red))
+                 ("s c red" (com-abbreviation-colour :red))
+                 ("set c r" (com-abbreviation-colour :red))
+                 ("set colour g :l yes" (com-abbreviation-colour :green :loud t)))
+          do (is (equal command (parse string)) "~S gives ~S" string (parse string)))
+    (dolist (string '("sh p 3" "sh p" "s p 3" "sh 3" "show 3" "s 3" "dup abc 4"
+                      "duplicate abc 4" "a h t" "x p"))
+      (signals parse-error (parse string)))
+    (is (eq 'com-abbreviation-colour
+            (accept-from-string '(command-name :command-table abbreviation-command-table)
+                                "set ")))))
+
 (test commands.present-command.delimiters
   (loop for (command text) in '(((com-string-none) "Do Nothing")
                                 ((com-string-two 1 2) "Do Two 1 2")
