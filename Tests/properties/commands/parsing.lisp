@@ -131,8 +131,7 @@ user to correct the line."
 
 (defproperty commands.parser.argument-after-lisp-token
     ((first (gen-commands-value)) (second (gen-commands-value)))
-    (:suite :mcclim.properties.commands :cost :heavy
-     :known-failure "arguments after an integer or keyword are dropped")
+    (:suite :mcclim.properties.commands :cost :heavy)
   (commands-check-round-trip `(:command-call (:required ,first ,second) (:keywords) nil)))
 
 (defproperty commands.parser.partial
@@ -179,8 +178,7 @@ user to correct the line."
 
 (defproperty commands.parser.plain-input-stream
     ((value (gen-commands-value)))
-    (:suite :mcclim.properties.commands
-     :known-failure "completion recurses without end on a stream that is not interactive")
+    (:suite :mcclim.properties.commands)
   (let ((stream (make-instance 'commands-input-stream))
         (type (commands-value-type value)))
     (map nil (lambda (character) (climi::stream-append-gesture stream character))
@@ -198,7 +196,7 @@ user to correct the line."
       (loop for (nil supplied) in (rest (third call))
             for index from 0
             when supplied
-              do (holds (search (format nil ":key-~D" index) text) "text ~S" text)))))
+              do (holds (search (format nil ":Key-~D" index) text) "text ~S" text)))))
 
 (defproperty commands.commands.accessors
     ((call (gen-commands-call)) (hole (gen-integer-in 0 6)))
@@ -308,8 +306,7 @@ user to correct the line."
 
 (defproperty commands.enabled.without-menu-bar
     ((enabled (gen-boolean)))
-    (:suite :mcclim.properties.commands
-     :known-failure "disabling a command signals if the frame has no menu bar")
+    (:suite :mcclim.properties.commands)
   (commands-with-package ()
     (let ((table (make-command-table (commands-symbol "TABLE")))
           (command (commands-command 0)))

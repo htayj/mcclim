@@ -63,3 +63,10 @@
 (define-regression commands.parser.argument-after-lisp-token.pin-2
     commands.parser.argument-after-lisp-token
   (:keyword :apple) (:boolean t))
+
+(define-regression commands.tables.model.pin-1 commands.tables.model
+  (:command-forest (:table nil nil) (:table nil nil) (:table nil nil) (:table nil nil)
+                   (:table (2) t))
+  ((:add-command 4 3 nil "Three" nil nil nil)
+   (:add-menu-item 2 "Three" :command 0 nil nil nil)
+   (:add-command 4 3 nil "Three" nil nil nil)))

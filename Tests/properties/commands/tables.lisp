@@ -737,8 +737,7 @@ before this one, which keeps the menus acyclic."
 (defproperty commands.tables.name-keeps-other-prefixes
     ((prefix (gen-member "CMD" "ACT" "EXE" "TRN" "TRL" "FOO"))
      (words (gen-commands-words)))
-    (:suite :mcclim.properties.commands
-     :known-failure "prefixes other than COM- are removed")
+    (:suite :mcclim.properties.commands)
   (let ((words (cons prefix words)))
     (holds (equal (command-name-from-symbol
                    (make-symbol (format nil "~{~A~^-~}" words)))

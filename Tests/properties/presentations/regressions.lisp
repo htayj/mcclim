@@ -21,6 +21,12 @@
     presentations.subtypep.covering-or
   0 0 0)
 
+(define-regression presentations.subtypep.or-never-denies.pin-1
+    presentations.subtypep.or-never-denies
+  (:ptyped (:ptype-range :integer nil nil) 1)
+  (:ptyped (:ptype :string) "a")
+  (:ptyped (:ptype-range :ratio nil nil) 1/2))
+
 (define-regression presentations.typep.not-satisfies.pin-1
     presentations.typep.not-satisfies
   (:ptyped (:ptype-range :integer nil nil) 1))

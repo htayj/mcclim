@@ -25,17 +25,12 @@
     (string-capitalize
      (substitute
       #\Space #\-
-      (subseq name (if (or (string= '#:com- name :end2 (min (length name) 4))
-                           (string= '#:cmd- name :end2 (min (length name) 4))
-                           (string= '#:act- name :end2 (min (length name) 4))
-                           (string= '#:exe- name :end2 (min (length name) 4))
-                           (string= '#:trn- name :end2 (min (length name) 4))
-                           (string= '#:trl- name :end2 (min (length name) 4)))
+      (subseq name (if (string= '#:com- name :end2 (min (length name) 4))
                        4
                        0))))))
 
 (defun keyword-arg-name-from-symbol (item)
-  (format nil "~(:~a~)" item))
+  (format nil ":~:(~a~)" item))
 
 ;;; Move this early so it can be used in presentations.lisp, which comes before
 ;;; commands.lisp.

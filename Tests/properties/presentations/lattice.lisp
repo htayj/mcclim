@@ -222,6 +222,23 @@ only ratios lie in the range. DIRECTION points into the range."
          (cover `(or (integer ,low ,middle) (integer ,(1+ middle) ,high))))
     (holds (not (eq :no (presentations-relation range cover))))))
 
+(defproperty presentations.subtypep.or-never-denies
+    ((typed-a (gen-presentations-leaf)) (typed-b (gen-presentations-leaf))
+     (typed-c (gen-presentations-leaf)))
+    (:suite :mcclim.properties.presentations)
+  (let ((a (presentations-expand (first (realize typed-a))))
+        (b (presentations-expand (first (realize typed-b))))
+        (c (presentations-expand (first (realize typed-c)))))
+    (when (member (presentation-type-name a) '(t nil))
+      (discard))
+    (let ((relation (presentations-relation a `(or ,b ,c))))
+      (classify relation)
+      (holds (not (eq :no relation)) "~S (or ~S ~S)" a b c)
+      (holds (eq (eq :yes relation)
+                 (and (or (eq :yes (presentations-relation a b))
+                          (eq :yes (presentations-relation a c)))
+                      t))))))
+
 ;;; PRESENTATION-TYPEP and PRESENTATION-TYPE-OF
 
 (defparameter *presentations-common-lisp-types*

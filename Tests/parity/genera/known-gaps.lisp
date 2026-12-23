@@ -110,19 +110,12 @@
  "describe-plural.described"
  "describe-plural.user")
 
-("Genera requires a command table object and signals an error for its name"
+("Genera signals an error for the name of a command table, against the specification"
  "command.present.base"
  "command.present.show"
  "command.present.copy"
  "command.present.unnamed"
  "command.present.unknown")
-
-("Abbreviated words of a command name are not accepted in the fork"
- "command.parse.abbreviated")
-
-("Unparsed commands have lower-case keyword names in the fork"
- "command.unparse.keyword"
- "command.unparse-acceptably.keyword")
 
 ("S-expression commands and parenthesis insertion are missing from the input editor"
  "editor.forward-sexp"
@@ -151,53 +144,13 @@
  "editor.control-meta-d"
  "editor.control-parenthesis")
 
-("The end position returned by accept-from-string counts the terminator in the fork"
- "accept-position.integer"
- "accept-position.integer-spaces"
- "accept-position.integer-trailing"
- "accept-position.integer-plus"
- "accept-position.integer-in-range"
- "accept-position.integer-hex"
- "accept-position.float"
- "accept-position.float-integer"
- "accept-position.ratio"
- "accept-position.number-exponent"
- "accept-position.string-spaces"
- "accept-position.string-comma"
- "accept-position.string-exact"
- "accept-position.keyword"
- "accept-position.keyword-colon"
- "accept-position.symbol"
- "accept-position.symbol-qualified"
- "accept-position.boolean-yes"
- "accept-position.boolean-lower"
- "accept-position.boolean-prefix"
- "accept-position.member-exact"
- "accept-position.member-lower"
- "accept-position.member-prefix"
- "accept-position.alist"
- "accept-position.subset"
- "accept-position.sequence"
- "accept-position.sequence-spaces"
- "accept-position.enumerated"
- "accept-position.or-first"
- "accept-position.or-second"
- "accept-position.and"
- "accept-position.null-or-none"
- "accept-position.null-or-value"
- "accept-position.token"
- "accept-position.type-or-string"
- "accept-position.expression"
- "accept-position.form"
- "accept-position.character")
-
 ("Accepted values differ or accepting signals a parse error"
  "accept.float-integer"
  "accept-type.float-integer"
+ "accept-position.float-integer"
  "accept.keyword"
  "accept-type.keyword"
+ "accept-position.keyword"
  "accept-type.and"
  "accept-type.null-or-none"
- "accept.default.empty"
- "accept.bounds"
  "accept.member-ambiguous")

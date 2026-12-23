@@ -437,6 +437,29 @@ cell or, if EQUALIZE, of the widest cell of the table."
                                            (formatting-draw-content stream box)))))))))))
     (holds (apply #'= bottoms))))
 
+(defproperty formatting.table.nested-tables-align-on-their-text
+    ((boxes (list (gen-formatting-box) :max-length 3)) (word (gen-formatting-word))
+     (textp (gen-boolean)) (y-spacing (gen-integer-in 0 20)))
+    (:suite :mcclim.properties.formatting)
+  (flet ((baseline-cell (content) (list :cell content :left :baseline))
+         (text-top (record)
+           (formatting-top (first (formatting-find-records
+                                   #'formatting-text-record-p record)))))
+    (let* ((contents (append (or boxes '((:box 1 1))) (and textp (list word))))
+           (nested (list* :table (list :options 0 y-spacing nil)
+                          (loop for content in contents
+                                collect (list :row (baseline-cell content)))))
+           (row (list :row (baseline-cell nested) (baseline-cell word)
+                      (baseline-cell '(:box 5 50))))
+           (lines (formatting-table-lines
+                   (formatting-table-capture (stream)
+                     (formatting-draw-table stream (list :table '(:options 0 0 nil) row))))))
+      (destructuring-bind (nested word box) (subseq (first lines) 0 3)
+        (if textp
+            (holds (formatting-close-p (text-top nested) (text-top word)))
+            (holds (formatting-close-p (formatting-bottom nested)
+                                       (formatting-bottom box))))))))
+
 (defproperty formatting.table.cells-default-to-the-top
     ((cells (list (tuple :cell (or (gen-formatting-word) (gen-formatting-box))
                          (gen-member :default :nil :top))

@@ -111,20 +111,40 @@
 
 ;;; Default presentation translator; translates an object to itself.
 
+;;; Only when PRESENTATION-SUBTYPEP is unsure do we test the object itself for
+;;; PRESENTATION-TYPEP. An OR type is never sure to exclude another type, but the
+;;; object may satisfy one of its types by accident: every object is a FORM, and
+;;; in the context (OR COMMAND FORM) a menu item is not meant to be one. So the
+;;; object has to satisfy a type that is a supertype of the presentation's by
+;;; name, or one of several that are subtypes, as REAL and COMPLEX are of NUMBER.
+(defun default-translator-applicable-p (object type context-type)
+  (multiple-value-bind (yesp surep) (presentation-subtypep type context-type)
+    (cond ((or yesp surep)
+           yesp)
+          ((not (eq (presentation-type-name context-type) 'or))
+           t)
+          ((eq (presentation-type-name type) 'or)
+           (some (lambda (or-type)
+                   (and (presentation-typep object or-type)
+                        (default-translator-applicable-p object or-type context-type)))
+                 (decode-parameters type)))
+          (t
+           (let* ((or-types (decode-parameters context-type))
+                  (supertypes (remove-if-not (curry #'nominal-subtypep type) or-types))
+                  (subtypes (remove-if-not (alexandria:rcurry #'nominal-subtypep type)
+                                           or-types)))
+             (some (curry #'presentation-typep object)
+                   (if (rest (union supertypes subtypes))
+                       (append supertypes subtypes)
+                       supertypes)))))))
+
 (define-presentation-translator default-translator
     (t nil global-command-table
      :priority 100
      :gesture :select
      :tester ((object presentation context-type)
-              ;; see the comments around DEFUN PRESENTATION-SUBTYPEP
-              ;; for some of the logic behind this.  Only when
-              ;; PRESENTATION-SUBTYPEP is unsure do we test the object
-              ;; itself for PRESENTATION-TYPEP.
-              (declare (ignore object))
-              (multiple-value-bind (yp sp)
-                  (presentation-subtypep (presentation-type presentation)
-                                         context-type)
-                (or yp (not sp))))
+              (default-translator-applicable-p
+               object (presentation-type presentation) context-type))
      :tester-definitive nil
      :menu nil
      :documentation

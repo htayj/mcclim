@@ -312,6 +312,8 @@ designator) inherits menu items."
                                                        :errorp nil
                                                        :test #'equal))))
       (error 'command-already-present :command-table-name command-table))
+    (when menu-name
+      (remove-menu-item-from-command-table command-table menu-name :errorp nil))
     (remove-command-from-command-table command-name command-table :errorp nil)
     (let ((item (if (or menu keystroke)
                     (apply #'make-menu-item
@@ -324,8 +326,6 @@ designator) inherits menu items."
                                    :command-name command-name
                                    :command-line-name name)))
           (after (getf menu-opts :after)))
-      (when menu-name
-        (remove-menu-item-from-command-table command-table menu-name :errorp nil))
       (when keystroke
         (remove-keystroke-from-command-table command-table keystroke :errorp nil))
       (setf (gethash command-name (commands command-table)) item)

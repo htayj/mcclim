@@ -195,6 +195,13 @@
           (values accepted-object accepted-type)))))
     (values accepted-object accepted-type)))
 
+;;; A stream without an input editor has no buffer to change or to activate.
+(defmethod presentation-replace-input ((stream t) object type view &key &allow-other-keys)
+  (declare (ignore object type view)))
+
+(defmethod (setf stream-activator) (gesture (stream t))
+  gesture)
+
 (defun accept-from-string (type string
                            &rest args
                            &key view
@@ -209,16 +216,18 @@
   (declare (ignore view default default-type
                    activation-gestures additional-activation-gestures
                    delimiter-gestures additional-delimiter-gestures))
-  (let ((stream (make-instance 'string-input-stream :string string
-                                                    :start start :end end)))
+  (let ((stream (make-instance 'string-input-stream :string (subseq string 0 end)
+                                                    :start start)))
     (multiple-value-bind (object type)
         (with-keywords-removed (args (:start :end))
           (apply #'accept type :stream stream args))
-      (values object type (stream-scan-pointer stream)))))
+      ;; The activation gesture that ends the string is not part of it.
+      (values object type (min (stream-scan-pointer stream)
+                               (length (stream-input-buffer stream)))))))
 
 (defun accept-using-read
     (stream ptype &key ((:read-eval *read-eval*) nil) &allow-other-keys)
-  (let ((result (handler-case (read stream)
+  (let ((result (handler-case (read-preserving-whitespace stream)
                   (error (c)
                     (simple-parse-error "~a" (princ-to-string c))))))
     (if (presentation-typep result ptype)
