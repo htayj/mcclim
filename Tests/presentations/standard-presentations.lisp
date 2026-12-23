@@ -317,11 +317,14 @@
    '(() #\a t))
   :present
   ('(() #\a "a"))
-  #+not-implemented :accept
-  #+not-implemented (;; Invalid
-                     '(() "no-such-character" parse-error)
-                     ;; Valid
-                     '(() "a"                 #\a)))
+  :accept
+  (;; Invalid
+   '(() ""   parse-error)
+   ;; Valid
+   '(() "a"  #\a)
+   '(() " "  #\Space)
+   '(() "\"" #\")
+   '(() "ab" #\a 1)))
 
 (define-presentation-type-tests (string)
   :typep

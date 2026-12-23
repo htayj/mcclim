@@ -45,8 +45,7 @@
   (gen-presentations-complex))
 (define-presentations-round-trip presentations.round-trip.character
   (tuple :ptyped (gen-member '(:ptype :character))
-         (apply #'gen-member *ascii-characters*))
-  :known-failure "ACCEPT of CHARACTER returns a string of length 1")
+         (apply #'gen-member *ascii-characters*)))
 (define-presentations-round-trip presentations.round-trip.string
   (gen-presentations-string))
 (define-presentations-round-trip presentations.round-trip.string-with-quotes

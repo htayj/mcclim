@@ -366,11 +366,16 @@
   (princ object stream))
 
 (define-presentation-method accept
-    ((type character) stream (view textual-view) &rest args &key &allow-other-keys)
-  (apply #'accept '(string 1) :stream stream
-                              :view view
-                              :prompt nil
-         args))
+    ((type character) stream (view textual-view) &key &allow-other-keys)
+  (let ((gesture (read-gesture :stream stream)))
+    (cond ((and (characterp gesture)
+                (not (activation-gesture-p gesture))
+                (not (delimiter-gesture-p gesture)))
+           (values gesture type))
+          (t
+           (when gesture
+             (unread-gesture gesture :stream stream))
+           (empty-input-for-type type)))))
 
 ;;; Standard presentation type `string'
 
