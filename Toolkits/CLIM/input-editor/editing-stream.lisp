@@ -66,6 +66,16 @@
       (reset-scan-pointer stream))
     (display-input-editing-stream stream)))
 
+(defun input-end-cursor-position (stream)
+  "The end of the last line of the input, which may be a single object that is
+several lines high."
+  (let ((record (%stream-prompt-record stream)))
+    (multiple-value-bind (x y) (output-record-end-cursor-position record)
+      (let ((bottom (bounding-rectangle-max-y record)))
+        (values x (if (> (- bottom y) (stream-line-height stream))
+                      (- bottom (text-style-height (medium-text-style stream) stream))
+                      y))))))
+
 (defmethod close ((stream standard-input-editing-stream) &key abort)
   (declare (ignore abort))
   (unless (stream-open-p stream)
@@ -77,7 +87,7 @@
   (let ((cursor (stream-text-cursor stream)))
     (empty-stream-cursor stream cursor)
     (setf (cursor-position cursor)
-          (output-record-end-cursor-position (%stream-prompt-record stream))))
+          (input-end-cursor-position stream)))
   (setf (%stream-rescanning-p stream) nil)
   (redraw-input-buffer stream))
 
