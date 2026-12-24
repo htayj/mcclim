@@ -8,7 +8,10 @@
 ;;; 30.4.1 The abstract push-button Gadget
 
 (defclass push-button (labelled-gadget-mixin action-gadget)
-  ())
+  ((show-as-default :initarg :show-as-default
+                    :initarg :show-as-default-p
+                    :initform nil
+                    :accessor push-button-show-as-default)))
 
 ;;; 30.4.2 The abstract toggle-button Gadget
 

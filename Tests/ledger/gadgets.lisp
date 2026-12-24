@@ -32,3 +32,28 @@
       (is (eq :right (gadget-label-align-x gadget)))
       (is (eq :bottom (gadget-label-align-y gadget))))))
 
+(defvar *ledger-outlines* nil)
+
+(defmethod medium-draw-rectangle* :before
+    ((medium clim-null::null-medium) left top right bottom filled)
+  (when (and (not filled) (listp *ledger-outlines*))
+    (push (list (line-style-thickness (medium-line-style medium)) left top right bottom)
+          *ledger-outlines*)))
+
+(defun heavy-border-p (pane)
+  (let ((*ledger-outlines* '()))
+    (handle-repaint pane +everywhere+)
+    (and (some (lambda (outline) (<= 2 (first outline))) *ledger-outlines*)
+         t)))
+
+(test ledger.push-button-show-as-default
+  "A default button says so and is drawn with a heavy border."
+  (is (eq t (push-button-show-as-default (make-instance 'push-button :show-as-default t))))
+  (is (eq nil (push-button-show-as-default (make-instance 'push-button))))
+  (with-ledger-frame (frame 'ledger-button-frame)
+    (let ((plain (find-pane-named frame 'plain))
+          (default (find-pane-named frame 'default-button)))
+      (is (eq nil (push-button-show-as-default plain)))
+      (is (eq t (push-button-show-as-default default)))
+      (is (not (heavy-border-p plain)))
+      (is (heavy-border-p default)))))
