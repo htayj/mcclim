@@ -15,7 +15,8 @@ tools=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 root=$(cd "$tools/../.." && pwd -P)
 franz=$(realpath "$1")
 out=$(realpath -m "${2:-$root/Documentation/Fork/parity/mechanical}")
-work=$(mktemp -d "${TMPDIR:-/tmp}/mcclim-parity.XXXXXX")
+source "$root/scripts/scratch.sh"
+work=$(mktemp -d "$TMPDIR/mcclim-parity.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 export PYTHONDONTWRITEBYTECODE=1
 

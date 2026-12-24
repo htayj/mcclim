@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "${1:-}" = -h ] || [ "${1:-}" = --help ]; then
+  cat <<'USAGE'
+Usage: scripts/test-scratch
+
+Checks that the scripts put scratch files under /var/tmp unless the caller
+chose a TMPDIR outside /tmp. nix develop sets TMPDIR to /tmp/nix-shell.* when
+the caller has none.
+USAGE
+  exit 0
+fi
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+own=$(mktemp -d /var/tmp/mcclim-test-scratch.XXXXXX)
+trap 'rm -rf "$own"' EXIT
+mkdir "$own/bin" "$own/chosen"
+printf '#!%s\nprintf "%%s\\n" "$4" >&2\nexit 1\n' "$(command -v bash)" > "$own/bin/python3"
+chmod +x "$own/bin/python3"
+
+failures=0
+
+check() {
+  local name=$1 wanted=$2 actual=$3
+  if [[ $actual == "$wanted"/* ]]; then
+    echo "ok   $name: $actual"
+  else
+    echo "FAIL $name: $actual is not under $wanted"
+    failures=$((failures + 1))
+  fi
+}
+
+parity_run() {
+  PATH="$own/bin:$PATH" "$root/Tools/parity/run" "$own" "$own/out" 2>&1 || true
+}
+
+environment() {
+  MCCLIM_DEVSHELL=1 bash -c 'source "$1/scripts/environment.sh"; rm -rf "$scratch"; echo "$scratch"' - "$root"
+}
+
+for subject in parity_run environment; do
+  check "$subject, TMPDIR unset" /var/tmp "$(unset TMPDIR; $subject)"
+  check "$subject, TMPDIR of nix develop" /var/tmp "$(export TMPDIR=/tmp/nix-shell.none; $subject)"
+  check "$subject, TMPDIR chosen" "$own/chosen" "$(export TMPDIR="$own/chosen"; $subject)"
+done
+
+[ "$failures" -eq 0 ] || { echo "FAIL: $failures"; exit 1; }
+echo "PASS"
