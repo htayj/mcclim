@@ -314,8 +314,9 @@
                                                  (scroll-bar :vertical)
                                                  (scroll-bars scroll-bar)
                                                  (borders t)
+                                                 display-after-commands
                               &allow-other-keys)
-  (declare (ignore label label-alignment))
+  (declare (ignore label label-alignment display-after-commands))
   (multiple-value-bind (stream-options wrapper-options wrapper-space-options)
       (with-keywords-removed (options (:type :scroll-bar :scroll-bars :borders))
         (separate-clim-pane-initargs

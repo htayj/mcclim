@@ -90,7 +90,9 @@
 ;;; - The first keyword initiates the keyword part of the variable
 ;;;   list (can start after between zero and four positional
 ;;;   variables).
-(defmacro with-bounding-rectangle* ((&rest variables) region &body body)
+(defmacro with-bounding-rectangle*
+    ((&whole variables &optional left top right bottom &rest keywords) region &body body)
+  (declare (ignore left top right bottom keywords))
   (let* ((index      (position-if #'keywordp variables))
          (positional (subseq variables 0 index))
          (keyword    (when index

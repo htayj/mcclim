@@ -634,9 +634,10 @@ application since the last such change that a map or unmap event confirmed."))
 (macrolet ((frob (macro-name box rack equalize-arg)
              (let ((equalize-key (make-keyword equalize-arg)))
                `(defmacro ,macro-name ((&rest options
-                                        &key (,equalize-arg t)
+                                        &key spacing (,equalize-arg t)
                                         &allow-other-keys)
                                        &body contents)
+                  (declare (ignore spacing))
                   (with-keywords-removed (options (,equalize-key))
                     `(make-pane (if ,,equalize-arg
                                     ',',rack
@@ -955,7 +956,8 @@ application since the last such change that a map or unmap event confirmed."))
   (:documentation "Never trust a random documentation string.")
   (:default-initargs :thickness 1))
 
-(defmacro spacing ((&rest options) &body contents)
+(defmacro spacing ((&rest options &key thickness &allow-other-keys) &body contents)
+  (declare (ignore thickness))
   `(make-pane 'spacing-pane ,@options :contents (list ,@contents)))
 
 (defun spacing-p (pane)
@@ -992,7 +994,8 @@ application since the last such change that a map or unmap event confirmed."))
   ()
   (:default-initargs :background +black+))
 
-(defmacro outlining ((&rest options) &body contents)
+(defmacro outlining ((&rest options &key thickness &allow-other-keys) &body contents)
+  (declare (ignore thickness))
   `(make-pane 'outlined-pane ,@options :contents (list ,@contents)))
 
 ;;; BORDER PANE
@@ -1572,7 +1575,9 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
     (change-space-requirements pane))
   (dispatch-repaint pane (sheet-region pane)))
 
-(defmacro labelling ((&rest options) &body contents)
+(defmacro labelling ((&rest options &key label label-alignment &allow-other-keys)
+                     &body contents)
+  (declare (ignore label label-alignment))
   `(make-pane 'label-pane ,@options :contents (list ,@contents)))
 
 (defun label-pane-margins (pane)
