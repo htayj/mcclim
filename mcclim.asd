@@ -138,6 +138,7 @@ interface management system."
                                            (:file "commands")
                                            (:file "menus")
                                            (:file "events")
+                                           (:file "stream-pointer")
                                            (:file "dialogs"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))

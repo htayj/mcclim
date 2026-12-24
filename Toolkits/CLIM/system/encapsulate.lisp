@@ -421,10 +421,12 @@
     ((stream standard-encapsulating-stream) &key pointer))
 
 (defmethod* (setf stream-pointer-position)
-    (x y (stream standard-encapsulating-stream))
+    (x y (stream standard-encapsulating-stream) &key (pointer nil pointer-p))
   (let ((*original-stream* stream)
         (stream (slot-value stream 'stream)))
-    (setf (stream-pointer-position stream) (values x y))))
+    (if pointer-p
+        (setf (stream-pointer-position stream :pointer pointer) (values x y))
+        (setf (stream-pointer-position stream) (values x y)))))
 
 (def-stream-method stream-set-input-focus
     ((stream standard-encapsulating-stream)))

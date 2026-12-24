@@ -323,8 +323,12 @@ keys read."))
 (defclass standard-extended-input-stream (input-stream-kernel
                                           extended-input-stream
                                           dead-key-merging-mixin)
-  ((pointer)
+  ((pointer :initarg :pointer :initform nil)
    (cursor :initarg :text-cursor)))
+
+(defun stream-primary-pointer (stream)
+  (or (slot-value stream 'pointer)
+      (port-pointer (port stream))))
 
 (defmethod handle-event :after
     ((client standard-extended-input-stream) (event keyboard-event))
@@ -423,11 +427,13 @@ keys read."))
           (return-from stream-read-gesture gesture)))))
 
 (defmethod stream-pointer-position ((stream standard-extended-input-stream)
-                                    &key (pointer (port-pointer (port stream))))
+                                    &key (pointer (stream-primary-pointer stream)))
   (sheet-pointer-position stream pointer))
 
-(defmethod* (setf stream-pointer-position) (x y (stream standard-extended-input-stream))
-  (set-sheet-pointer-position stream (port-pointer (port stream)) x y))
+(defmethod* (setf stream-pointer-position)
+    (x y (stream standard-extended-input-stream)
+         &key (pointer (stream-primary-pointer stream)))
+  (set-sheet-pointer-position stream pointer x y))
 
 ;;; These functions are for convenience - seos is not a character stream so it
 ;;; is not obligated to implement these. Reading a character discards all
