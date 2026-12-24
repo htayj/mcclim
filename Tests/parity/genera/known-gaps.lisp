@@ -60,20 +60,15 @@
  "bounds.points"
  "bounds.lines")
 
-("Printed form of keywords, subsets, sequences and enumerated sequences"
+("Printed form of keywords"
  "present.keyword"
- "present-acceptably.keyword"
- "present.subset"
- "present-acceptably.subset"
- "present.sequence"
- "present-acceptably.sequence"
- "present.sequence-semicolon"
- "present-acceptably.sequence-semicolon"
- "present.enumerated"
- "present-acceptably.enumerated")
+ "present-acceptably.keyword")
 
-("Round trips of subsets and enumerated sequences"
+("Genera keeps the space that it prints after a separator, so it cannot read its own text for subsets and strings"
  "round-trip.subset"
+ "accept.subset-spaces"
+ "accept-position.subset-spaces"
+ "accept-type.subset-spaces"
  "round-trip.enumerated")
 
 ("Presentation type predicates"

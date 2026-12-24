@@ -394,11 +394,11 @@
    '((((("a" . 1) ("b" . 2)) :value-key cdr) :name-key car) (1)   t))
   :present
   ('((((1 2 3)))                               ()     "")
-   '((((1 2 3)))                               (1 3)  "1,3")
+   '((((1 2 3)))                               (1 3)  "1, 3")
    '((((:foo :bar)))                           (:foo) "Foo")
    '((((:foo :bar)) :name-key string-downcase) (:foo) "foo")
-   '((((-1 -2) :value-key abs))                (1 2)  "-1,-2")
-   '((((("a" . 1) ("b" . 2)) :value-key cdr) :name-key car) (1 2) "a,b"))
+   '((((-1 -2) :value-key abs))                (1 2)  "-1, -2")
+   '((((("a" . 1) ("b" . 2)) :value-key cdr) :name-key car) (1 2) "a, b"))
   #+not-implemented :accept
   #+not-implemented (;; Invalid
                      '((((1 2 3)))                                            "4"   parse-error)
@@ -422,8 +422,8 @@
    '((number)  #()      "")
    '((number)  (1)      "1")
    '((number)  #(1)     "1")
-   '((boolean) (nil t)  "No,Yes")
-   '((boolean) #(nil t) "No,Yes"))
+   '((boolean) (nil t)  "No, Yes")
+   '((boolean) #(nil t) "No, Yes"))
   :accept
   (;; Invalid
    '((boolean)        "1"       parse-error)
@@ -435,6 +435,11 @@
    '((number)         "1,2"     (1 2))
    '((((number)) :separator #\Space) "1 2" (1 2))
    '((((number)) :separator #\|)     "1|2" (1 2))
+   '((((string)) :separator #\;)     "a; b" ("a" "b"))
+   '((((string)) :echo-space nil)    "a, b" ("a" " b"))
+   '((string)         "a, b"    ("a" "b"))
+   '((string)         "a,b"     ("a" "b"))
+   '((string)         "a,  b"   ("a" " b"))
    '((t)              "1, :foo" (1 :foo))))
 
 (define-presentation-type-tests (sequence-enumerated)
@@ -451,10 +456,10 @@
    '(()               #()    "")
    '((number)         (1)    "1")
    '((number)         #(1)   "1")
-   '((number boolean) (1 t)  "1,Yes")
-   '((number boolean) #(1 t) "1,Yes")
-   '((number number)  (1 2)  "1,2")
-   '((number number)  #(1 2) "1,2"))
+   '((number boolean) (1 t)  "1, Yes")
+   '((number boolean) #(1 t) "1, Yes")
+   '((number number)  (1 2)  "1, 2")
+   '((number number)  #(1 2) "1, 2"))
   :accept
   (;; Invalid
    '((boolean)        "1"     parse-error)
@@ -463,7 +468,24 @@
    ;; Valid
    '((number)         "1"     (1))
    '((number boolean) "1,yes" (1 t))
-   '((number number)  "1, 2"  (1 2))))
+   '((number number)  "1, 2"  (1 2))
+   '((number string)  "1, b"  (1 "b"))))
+
+(test standard-presentations.separators
+  "The elements are separated alike whether or not the text is acceptable."
+  (loop for (type object expected)
+          in '(((sequence integer) (1 2 3) "1, 2, 3")
+               (((sequence integer) :separator #\;) (1 2 3) "1; 2; 3")
+               (((sequence integer) :separator #\Space) (1 2 3) "1 2 3")
+               (((sequence integer) :echo-space nil) (1 2 3) "1,2,3")
+               ((sequence-enumerated integer ratio) (1 2/3) "1, 2/3")
+               (((sequence-enumerated integer ratio) :separator #\;) (1 2/3) "1; 2/3")
+               ((subset :red :green :blue) (:red :blue) "Red, Blue")
+               (((subset-completion (:red :green)) :echo-space nil)
+                (:red :green) "Red,Green"))
+        do (dolist (acceptably '(nil t))
+             (is (string= expected
+                          (present-to-string object type :acceptably acceptably))))))
 
 (define-presentation-type-tests (or)
   :typep

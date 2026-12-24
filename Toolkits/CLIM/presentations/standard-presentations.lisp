@@ -755,6 +755,27 @@
             (printer #'write-token)
             (highlighter #'highlight-completion-choice)))
 
+;;; Separators of the elements of `subset-completion', `sequence' and
+;;; `sequence-enumerated'
+
+(defun write-separator (separator echo-space stream)
+  (write-char separator stream)
+  (when (and echo-space (not (eql separator #\Space)))
+    (write-char #\Space stream)))
+
+(defun accept-separator (separator echo-space stream)
+  "Return true after reading SEPARATOR, and false at any other gesture."
+  (when (eql (stream-read-gesture stream :peek-p t) separator)
+    (stream-read-gesture stream)
+    (when echo-space
+      (cond ((input-editing-stream-p stream)
+             ;; Make the space a noise string
+             (input-editor-format stream " "))
+            ((and (not (eql separator #\Space))
+                  (eql (stream-read-gesture stream :peek-p t) #\Space))
+             (stream-read-gesture stream))))
+    t))
+
 ;;; Standard presentation type `subset-completion'
 
 (define-presentation-type subset-completion (sequence
@@ -811,9 +832,7 @@
             (stream element (presentation-type-of element) :view view)
           (funcall printer name stream :acceptably acceptably)))
       (when (< (incf index) length)
-        (if acceptably
-            (princ separator stream)
-            (terpri stream))))))
+        (write-separator separator echo-space stream)))))
 
 (define-presentation-method accept ((type subset-completion) stream (view textual-view)
                                     &key default default-type)
@@ -829,13 +848,7 @@
                             :prompt nil
                             :additional-delimiter-gestures separators)
       collect element
-      do (progn
-           (when (not (eql (peek-char nil stream nil nil) separator))
-             (loop-finish))
-           (read-char stream)
-           (when echo-space
-             ;; Make the space a noise string
-             (input-editor-format stream " "))))))
+      while (accept-separator separator echo-space stream))))
 
 
 ;;; XXX is it a typo in the spec that subset, subset-sequence and subset-alist
@@ -921,7 +934,7 @@
       (present element element-type :stream stream :view view
                                     :acceptably acceptably)
       (when (< (incf index) length)
-        (write-char separator stream)))))
+        (write-separator separator echo-space stream)))))
 
 (define-presentation-method accept ((type sequence) stream (view textual-view)
                                     &key &allow-other-keys)
@@ -932,13 +945,7 @@
                               :prompt nil
                               :additional-delimiter-gestures separators)
         collect element
-        do (let ((gesture (stream-read-gesture stream :peek-p t)))
-             (when (not (eql gesture separator))
-               (loop-finish))
-             (stream-read-gesture stream)
-             (when echo-space
-               ;; Make the space a noise string
-               (input-editor-format stream " ")))))
+        while (accept-separator separator echo-space stream)))
 
 ;;; Standard presentation type `sequence-enumerated'
 
@@ -1001,9 +1008,7 @@
         (present element type :stream stream :view view
                               :acceptably acceptably :sensitive nil))
       (when (< (incf index) length)
-        (if acceptably
-            (princ separator stream)
-            (terpri stream))))))
+        (write-separator separator echo-space stream)))))
 
 (define-presentation-method accept ((type sequence-enumerated)
                                     stream
@@ -1017,13 +1022,7 @@
                                  :prompt t :display-default nil
                                  :additional-delimiter-gestures separators))
         collect element into sequence-val
-        do (let ((gesture (stream-read-gesture stream :peek-p t)))
-             (when (not (eql gesture separator))
-               (loop-finish))
-             (stream-read-gesture stream)
-             (when echo-space
-               ;; Make the space a noise string
-               (input-editor-format stream " ")))
+        while (accept-separator separator echo-space stream)
         finally (if rest-types
                     (simple-parse-error "Input ~S too short for ~S."
                                         sequence-val types)
