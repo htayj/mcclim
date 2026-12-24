@@ -6,28 +6,27 @@ lists.
 
 ## Result
 
-The count went from 60 to 7. Five of the seven are fixed on `w/gap-editor`
+The count went from 60 to 1. Five of the 60 were closed by `w/gap-editor`
 (`with-accept-help`, `completing-from-suggestions`) and `w/gap-ptypes`
 (`presentation-default-preprocessor`, `present`, `with-output-as-presentation`),
-which were not in master when this ledger was made.
+which are in master now.
 
 | | Before | Now |
 |---|---|---|
-| `conforms` or `extended` | 1,425 | 1,472 |
+| `conforms` or `extended` | 1,425 | 1,478 |
 | `genera-agrees` | - | 6 |
 | `optional-absent` | 3 | 3 |
 | `not-in-published-text` | 24 | 24 |
-| Disagrees | 60 | 7 |
+| Disagrees | 60 | 1 |
 
-The other two:
+The one left is `medium-copy-area`: the SDL2 OpenGL medium has no method. PDF,
+PostScript and SVG have. `Backends/SDL2` was not in this task.
 
-- `format-items`: `Toolkits/CLIM/presentations/typed-output.lisp:90` defines it
-  a second time, loads later and wins. The definition in `table-formatting.lisp`
-  names its keywords now; the one that wins does not. That one also encloses each
-  item in a presentation when `:presentation-type` is given, and presents the
-  items when there is no printer.
-- `medium-copy-area`: the SDL2 OpenGL medium has no method. PDF, PostScript and
-  SVG have. `Backends/SDL2` was not in this task.
+`format-items` was defined twice. The definition in
+`presentations/typed-output.lisp` loads later and was the one in force: it encloses
+each item in a presentation when `:presentation-type` is given, and presents the
+items when there is no printer. It names its keywords now and does the same as
+before. The other, in `table-formatting.lisp`, did neither and is gone.
 
 Six entries have the new status `genera-agrees`: the fork has the argument list
 of CLIM 72.0 on Genera and the specification has another. They are counted as
@@ -129,6 +128,7 @@ and every item has a test among them. Samples:
 | `difference-set`, `propagate-output-record-changes` | invalid number of arguments |
 | `compose-all-pairs` | opacity 1/2 in 3/4 gave 9/16, not 3/8 |
 | `streamp` | not a generic function |
+| `named-arguments` for `format-items` (on the merged tree, before its fix) | ten keywords not named |
 
 - `ledger.named-arguments.others-still-accepted` passes on both sides on purpose.
 - The first version of `ledger.copy-area.svg-clip` also passed there. It was
@@ -142,16 +142,16 @@ and every item has a test among them. Samples:
 
 ## Checks
 
-On this branch with master `d707922e` merged in:
+At `22505beb`, this branch with master `313db740` merged in:
 
 | Command | Exit | Printed |
 |---|---|---|
 | `scripts/properties --seed N`, N from 1 to 12 | 0 each | no failure |
-| `scripts/properties --planted --seed N`, N from 1 to 3 | 0 each | `defects=86 pinned=86 random=85` |
-| `scripts/test` | 0 | 2,814 and 49 checks pass; 87 warnings, baseline 87 |
-| `scripts/parity-genera` | 0 | 816 checks pass |
+| `scripts/properties --planted --seed N`, N from 1 to 3 | 0 each | `defects=104 pinned=104 random=103` |
+| `scripts/test` | 0 | 3,115 and 49 checks pass; 87 warnings, baseline 87 |
+| `scripts/parity-genera` | 0 | 825 checks pass |
 | `scripts/gui-replay-all` | 0 | `PASS: 19 runs` |
-| `Tools/parity/run` | 0 | 7 disagreements |
+| `Tools/parity/run` | 0 | 1 disagreement |
 | `Tools/parity/selftest.py` on the new ledger | 0 | 19 tests, OK |
 
 The planted defect that random trials miss is `render.crossings-lose-their-triangle`;
@@ -175,7 +175,8 @@ files differ in resource names and, with a fixed size, in the added clipping pat
 All agreed with the lead: `extended-output/record-stream.lisp`,
 `Extensions/bitmap-formats/bitmaps.lisp`, `Silex/geometry/bounding-rectangle.lisp`,
 `Silex/system/patch.lisp`, `Toolkits/CLIM/clim-core.asd` (one component, the new
-file `extended-output/recorded-pixmaps.lisp`). `Tests/properties/drawing/designs.lisp`
+file `extended-output/recorded-pixmaps.lisp`),
+`Toolkits/CLIM/presentations/typed-output.lisp` (`format-items`). `Tests/properties/drawing/designs.lisp`
 was edited before asking, and the lead agreed afterwards.
 
 Commit `f460e44c` removed the commands tests from `mcclim.asd` by mistake;
