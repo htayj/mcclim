@@ -57,6 +57,8 @@
         (click (first place) (second place))
         (click 300 300))
       (wait-for-log (format nil "DEBUGGER injected at ~A" site))
+      (settle)
+      (xd "windowfocus" *win*)
       (check-both)
       (let ((after (report)))
         (unless (equal before after)
