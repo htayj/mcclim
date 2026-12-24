@@ -45,6 +45,9 @@
                 (window-clear (parity-window))
                 (funcall function (parity-window)))))
 
+(defun call-with-parity-window (function) (call-with-parity-stream function))
+(defun call-with-drawing-stream (function) (call-with-parity-stream function))
+
 (defun key-event (key)
   (make-instance 'key-press-event
                  :sheet (parity-window)
