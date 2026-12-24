@@ -187,8 +187,8 @@
     (medium-clear-area pane x1 y1 x2 y2)))
 
 (defmethod window-viewport-position ((pane clim-stream-pane))
-  (if (pane-scroller pane)
-      (bounding-rectangle-position (window-viewport pane))
+  (if (pane-viewport pane)
+      (bounding-rectangle-position (pane-viewport-region pane))
       (values 0 0)))
 
 (defmethod* (setf window-viewport-position) (x y (pane clim-stream-pane))
