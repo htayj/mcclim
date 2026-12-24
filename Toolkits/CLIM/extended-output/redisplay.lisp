@@ -241,11 +241,15 @@
   (declare (ignore unique-id unique-id-test))
   (apply #'find-child-output-record cache use-old-records record-type args))
 
-;; KLUDGE ADD-TO-MAP lazily initializes the test.
 (defmethod cache-output-record ((cache updating-output-map-mixin)
                                 (child updating-output-record)
-                                unique-id)
-  (add-to-map cache child unique-id (tester-function cache)))
+                                unique-id
+                                &optional (id-test (output-record-id-test child)))
+  (let ((old (get-from-map cache unique-id id-test)))
+    (unless (or (null old) (eq old child))
+      (cerror "Put the new record in its place."
+              "~S already holds a record with the unique id ~S." cache unique-id)))
+  (add-to-map cache child unique-id id-test))
 
 (defmethod decache-child-output-record ((cache updating-output-map-mixin)
                                         (child updating-output-record)
@@ -580,7 +584,10 @@
 ;;; NOTE-OUTPUT-RECORD-CHILD-CHANGED propagates changes upwards.
 
 (defmethod propagate-output-record-changes-p
-    (record child mode old-position old-bounding-rectangle)
+    (record child mode
+     &optional old-position
+               (old-bounding-rectangle (and (typep child 'standard-updating-output-record)
+                                            (old-bounds child))))
   (declare (ignore mode old-position))
   (and record
        (or (null old-bounding-rectangle)

@@ -46,7 +46,8 @@
 (declfun present (object &optional type
                   &key stream view modifier acceptably for-context-type
                        single-box sensitive allow-sensitive-inferiors
-                       record-type))
+                       record-type prompt query-identifier
+                  &allow-other-keys))
 
 (defgeneric stream-present
     (stream object type
@@ -117,11 +118,13 @@ pointer to `scan-pointer', and sets the state of
 \"throwing\" out to the most recent invocation of
 `with-input-editing'."))
 
-(defgeneric queue-rescan (stream)
+(defgeneric queue-rescan (stream &optional rescan-type)
   (:documentation "Indicates that a rescan operation on the input
 editing stream `stream' should take place after the next
 non-input editing gesture is read by setting the \"rescan
-queued\" flag to true. "))
+queued\" flag to `rescan-type', which is true by default. The type
+`:activation' moves the insertion pointer to the end of the buffer
+before the rescan."))
 
 (defgeneric rescan-if-necessary (stream &optional inhibit-activation)
   (:documentation "Invokes a rescan operation on the input
@@ -238,10 +241,11 @@ is exposed in the current layout."))
 (defgeneric frame-current-panes (frame))
 (defgeneric get-frame-pane (frame pane-name))
 
-(defgeneric find-pane-named (frame pane-name)
+(defgeneric find-pane-named (frame pane-name &optional errorp)
   (:documentation "Returns the pane in the frame `frame' whose name is
 `pane-name'. This can return any type of pane, not just CLIM stream
-panes."))
+panes. If there is no such pane, signals an error, or returns nil when
+`errorp' is supplied as nil."))
 
 (define-accessor frame-current-layout (layout frame))
 (defgeneric frame-all-layouts (frame))
@@ -252,10 +256,9 @@ panes."))
 (defgeneric redisplay-frame-pane (frame pane &key force-p))
 (defgeneric redisplay-frame-panes (frame &key force-p))
 (defgeneric frame-replay (frame stream &optional region))
-(defgeneric notify-user (frame message &key associated-window title
-                               documentation exit-boxes name style text-style))
-(defgeneric frame-properties (frame property))
-(defgeneric (setf frame-properties) (value frame property))
+(defgeneric notify-user (frame message &rest options))
+(defgeneric frame-properties (frame &optional property))
+(defgeneric (setf frame-properties) (value frame &optional property))
 
 ;;; 28.3.1 Interface with Presentation Types
 
@@ -279,17 +282,19 @@ panes."))
 (defgeneric read-frame-command (frame &key stream))
 (defgeneric execute-frame-command (frame command))
 (defgeneric run-frame-top-level (frame &key &allow-other-keys))
-(defgeneric command-enabled (command-name frame))
+(defgeneric command-enabled (command-name frame &optional command-table))
 (defgeneric (setf command-enabled) (enabled command-name frame))
 (defgeneric (setf command-name) (enabled command-name frame))
 (defgeneric display-command-menu (frame stream &key command-table
                                         initial-spacing row-wise max-width
                                         max-height n-rows n-columns
-                                        cell-align-x cell-align-y)
+                                        cell-align-x cell-align-y
+                                   &allow-other-keys)
   (:documentation "Display the command table associated with
 `command-table' on `stream' by calling
 `display-command-table-menu'. If no command table is
-provided, (frame-command-table frame) will be used.
+provided, or when it is T, (frame-command-table frame) will be
+used. Other keyword arguments are passed on.
 
 The arguments `initial-spacing', `row-wise',
 `max-width', `max-height', `n-rows', `n-columns', `cell-align-x',

@@ -345,7 +345,9 @@
                                   :ignore
                                   physical-gestures)))
 
-(defun event-matches-gesture-name-p (event gesture-name)
+(defun event-matches-gesture-name-p (event gesture-name &optional port)
+  "PORT has no effect, because gestures have the same definitions on all ports."
+  (declare (ignore port))
   (let ((physical-gestures
           (cond ((when (symbolp gesture-name)
                    (find-gesture gesture-name)))

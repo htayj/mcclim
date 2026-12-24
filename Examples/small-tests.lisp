@@ -156,7 +156,7 @@
               (lambda (pane value)
                 (alexandria:when-let*
                     ((frame (gadget-client pane))
-                     (result-list (find-pane-named frame 'result-list)))
+                     (result-list (find-pane-named frame 'result-list nil)))
                   (setf (list-pane-items result-list)
                         (apropos-list value :clim #+sbcl t)))))
    (result-list

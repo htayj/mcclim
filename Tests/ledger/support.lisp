@@ -17,3 +17,5 @@
 
 (defmacro with-ledger-frame ((frame name &rest initargs) &body body)
   `(call-with-ledger-frame (lambda (,frame) ,@body) ,name ,@initargs))
+
+(define-presentation-type genera-arguments-type ())

@@ -41,20 +41,34 @@
     `(invoke-with-input-editor-typeout
       ,stream #'(lambda (,stream) ,@body) ,@args)))
 
+;;; An editing stream that is used again keeps the choice made for it.
+(defun continuation-with-motion-scrolling (continuation stream scrollp)
+  (lambda (editing-stream)
+    (unless (eq editing-stream stream)
+      (setf (stream-scroll-after-motion-commands editing-stream) scrollp))
+    (funcall continuation editing-stream)))
+
 (defmacro with-input-editing ((&optional (stream t)
                                &rest args
                                &key input-sensitizer (initial-contents "")
-                                 (class ''standard-input-editing-stream))
+                                 (class ''standard-input-editing-stream)
+                                 (scroll-after-motion-commands t))
                               &body body)
   #+sbcl (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (stream '*standard-input*)
-    (with-keywords-removed (args (:input-sensitizer :initial-contents :class))
+    (with-keywords-removed (args (:input-sensitizer :initial-contents :class
+                                  :scroll-after-motion-commands))
       (let ((cont (gensym "CONT")))
         `(block with-input-editing
            (flet ((,cont (,stream)
                     (declare (ignorable ,stream))
                     ,@body))
-             (invoke-with-input-editing ,stream (function ,cont)
+             (invoke-with-input-editing ,stream
+                                        ,(if (eq scroll-after-motion-commands t)
+                                             `(function ,cont)
+                                             `(continuation-with-motion-scrolling
+                                               (function ,cont) ,stream
+                                               ,scroll-after-motion-commands))
                                         ,input-sensitizer ,initial-contents
                                         ,class
                                         ,@args)))))))
@@ -302,7 +316,8 @@
 
 (defmethod immediate-rescan ((stream string-input-stream)))
 
-(defmethod queue-rescan ((stream string-input-stream)))
+(defmethod queue-rescan ((stream string-input-stream) &optional rescan-type)
+  (declare (ignore rescan-type)))
 
 (defmethod rescan-if-necessary ((stream string-input-stream)
                                 &optional inhibit-activation)
@@ -347,7 +362,7 @@
                             (input-wait-handler *input-wait-handler*)
                             (pointer-button-press-handler
                              *pointer-button-press-handler*)
-                            click-only)
+                            click-only timeout)
   "Reads characters from the interactive stream STREAM until it
 encounters a delimiter or activation gesture, or a pointer
 gesture. Returns the accumulated string that was delimited by the
@@ -359,7 +374,8 @@ is seen. When the closing quotation mark is seen, READ-TOKEN will
 proceed as above.
 
 INPUT-WAIT-HANDLER and POINTER-BUTTON-PRESS-HANDLER are as for
-STREAM-READ-GESTURE."
+STREAM-READ-GESTURE. TIMEOUT counts only when CLICK-ONLY is true. When no
+gesture is read in that many seconds, READ-TOKEN returns :TIMEOUT."
   (let ((result (make-array 1
                             :adjustable t
                             :fill-pointer 0
@@ -369,12 +385,16 @@ STREAM-READ-GESTURE."
     ;; first character is #\", until it sees another.  OK... what about
     ;; other occurences of #\"?  Guess we'll just accumulate them.
     (loop for first-char = t then nil
-          for gesture = (read-gesture
-                         :stream stream
-                         :input-wait-handler input-wait-handler
-                         :pointer-button-press-handler
-                         pointer-button-press-handler)
-          do (cond ((or (null gesture)
+          for (gesture reason) = (multiple-value-list
+                                  (read-gesture
+                                   :stream stream
+                                   :timeout (and click-only timeout)
+                                   :input-wait-handler input-wait-handler
+                                   :pointer-button-press-handler
+                                   pointer-button-press-handler))
+          do (cond ((and (null gesture) (eq reason :timeout))
+                    (return :timeout))
+                   ((or (null gesture)
                         (activation-gesture-p gesture)
                         (typep gesture 'pointer-button-event)
                         (and (not in-quotes)

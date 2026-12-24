@@ -403,8 +403,13 @@ add output recording facilities. It is not instantiable."))
               (stream-add-dirty-region stream record)))
         (add-output-record record parent))))
 
+(defmethod erase-output-record ((records list) (stream standard-output-recording-stream)
+                                &optional (errorp t) (x-offset 0) (y-offset 0))
+  (dolist (record records)
+    (erase-output-record record stream errorp x-offset y-offset)))
+
 (defmethod erase-output-record (record (stream standard-output-recording-stream)
-                                &optional (errorp t))
+                                &optional (errorp t) (x-offset 0) (y-offset 0))
   (with-stream-history-locked (stream :erase)
     (let ((parent (output-record-parent record)))
       (cond
@@ -412,7 +417,10 @@ add output recording facilities. It is not instantiable."))
          (delete-output-record record parent))
         (errorp
          (error "~S is not contained in ~S." record stream))))
-    (stream-add-dirty-region stream record)))
+    (stream-add-dirty-region
+     stream (with-bounding-rectangle* (x1 y1 x2 y2) record
+              (make-bounding-rectangle (+ x1 x-offset) (+ y1 y-offset)
+                                       (+ x2 x-offset) (+ y2 y-offset))))))
 
 ;;; 16.4.3. Text Output Recording
 (defun text-output-record-switches-current-p (stream record)
@@ -422,7 +430,10 @@ add output recording facilities. It is not instantiable."))
            (not (text-output-record-drawing-p record)))))
 
 (defmethod stream-text-output-record
-    ((stream standard-output-recording-stream) text-style)
+    ((stream standard-output-recording-stream)
+     &optional (text-style nil text-style-supplied-p))
+  (unless text-style-supplied-p
+    (return-from stream-text-output-record (stream-current-text-output-record stream)))
   (orf text-style (medium-text-style stream))
   (when-let ((record (stream-current-text-output-record stream)))
     (unless (text-output-record-switches-current-p stream record)
@@ -489,10 +500,17 @@ add output recording facilities. It is not instantiable."))
                    :recording-p (stream-recording-p stream)
                    :drawing-p (stream-drawing-p stream))))
 
-(defmethod stream-close-text-output-record ((stream standard-output-recording-stream))
+(defun text-output-record-wrapped-p (record)
+  "Whether the record was closed because its text continues on the next line."
+  (get-property record :wrapped-p))
+
+(defmethod stream-close-text-output-record ((stream standard-output-recording-stream)
+                                            &optional wrapped)
   ;; INV STREAM-CURRENT-TEXT-OUTPUT-RECORD is thread-local. -- jd 2024-11-15
   (when-let ((record (stream-current-text-output-record stream)))
     (setf (stream-current-text-output-record stream) nil)
+    (when wrapped
+      (set-property record :wrapped-p t))
     (if (text-output-record-switches-current-p stream record)
         (finish-text-output-record stream record)
         (with-output-recording-options
@@ -724,22 +742,23 @@ add output recording facilities. It is not instantiable."))
 
 (defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
                              (self standard-output-recording-stream)
-                             sheet-x sheet-y)
-  (declare (ignore pixmap pixmap-x pixmap-y width height sheet-x sheet-y))
+                             sheet-x sheet-y &optional (function boole-1))
+  (declare (ignore pixmap pixmap-x pixmap-y width height sheet-x sheet-y function))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 (defmethod copy-to-pixmap ((self standard-output-recording-stream)
                            sheet-x sheet-y width height
-                           &optional pixmap (pixmap-x 0) (pixmap-y 0))
-  (declare (ignore sheet-x sheet-y width height pixmap pixmap-x pixmap-y))
+                           &optional pixmap (pixmap-x 0) (pixmap-y 0)
+                                     (function boole-1))
+  (declare (ignore sheet-x sheet-y width height pixmap pixmap-x pixmap-y function))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 ;;; Self-copy
 (defmethod copy-area ((self standard-output-recording-stream) src-x src-y
-                      copy-ws copy-hs dst-x dst-y)
-  (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
+                      copy-ws copy-hs dst-x dst-y &optional (function boole-1))
+  (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y function))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 

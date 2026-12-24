@@ -39,14 +39,19 @@
   (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* region)
     (make-bounding-rectangle x1 y1 x2 y2)))
 
-(defmethod bounding-rectangle ((region rectangle))
-  region)
+(defun fill-bounding-rectangle (reuse-rectangle region)
+  (setf (rectangle-edges* reuse-rectangle) (bounding-rectangle* region))
+  reuse-rectangle)
 
-(defmethod bounding-rectangle ((region region))
-  (copy-bounding-rectangle region))
+(defmethod bounding-rectangle ((region rectangle) &optional reuse-rectangle)
+  (if reuse-rectangle
+      (fill-bounding-rectangle reuse-rectangle region)
+      region))
 
-(defmethod bounding-rectangle (thing)
-  (copy-bounding-rectangle thing))
+(defmethod bounding-rectangle (region &optional reuse-rectangle)
+  (if reuse-rectangle
+      (fill-bounding-rectangle reuse-rectangle region)
+      (copy-bounding-rectangle region)))
 
 ;;; 4.1.2 Bounding Rectangle Convenience Functions
 

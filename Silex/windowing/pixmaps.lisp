@@ -20,38 +20,45 @@
 
 
 (defmethod copy-to-pixmap ((medium medium) medium-x medium-y width height
-                           &optional pixmap (pixmap-x 0) (pixmap-y 0))
-  (unless pixmap
-    (setq pixmap (allocate-pixmap medium (+ pixmap-x width) (+ pixmap-y height))))
-  (medium-copy-area medium medium-x medium-y width height
-                    pixmap pixmap-x pixmap-y)
+                           &optional pixmap (pixmap-x 0) (pixmap-y 0) (function boole-1))
+  (with-copy-function (function medium)
+    (unless pixmap
+      (setq pixmap (allocate-pixmap medium (+ pixmap-x width) (+ pixmap-y height))))
+    (medium-copy-area medium medium-x medium-y width height
+                      pixmap pixmap-x pixmap-y))
   pixmap)
 
 (defmethod copy-to-pixmap ((sheet sheet) sheet-x sheet-y width height
-                           &optional pixmap (pixmap-x 0) (pixmap-y 0))
+                           &optional pixmap (pixmap-x 0) (pixmap-y 0) (function boole-1))
   (with-sheet-medium (medium sheet)
     (copy-to-pixmap medium sheet-x sheet-y width height
-                    pixmap pixmap-x pixmap-y)))
+                    pixmap pixmap-x pixmap-y function)))
 
 (defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
-                             (medium medium) medium-x medium-y)
-  (medium-copy-area pixmap pixmap-x pixmap-y width height
-                    medium medium-x medium-y)
+                             (medium medium) medium-x medium-y
+                             &optional (function boole-1))
+  (with-copy-function (function medium)
+    (medium-copy-area pixmap pixmap-x pixmap-y width height
+                      medium medium-x medium-y))
   pixmap)
 
 (defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
-                             (sheet sheet) sheet-x sheet-y)
+                             (sheet sheet) sheet-x sheet-y
+                             &optional (function boole-1))
   (with-sheet-medium (medium sheet)
-    (medium-copy-area pixmap pixmap-x pixmap-y width height
-                      medium sheet-x sheet-y)))
+    (copy-from-pixmap pixmap pixmap-x pixmap-y width height
+                      medium sheet-x sheet-y function)))
 
-(defmethod copy-area ((medium medium) from-x from-y width height to-x to-y)
-  (medium-copy-area medium from-x from-y width height
-                    medium to-x to-y))
+(defmethod copy-area ((medium medium) from-x from-y width height to-x to-y
+                      &optional (function boole-1))
+  (with-copy-function (function medium)
+    (medium-copy-area medium from-x from-y width height
+                      medium to-x to-y)))
 
-(defmethod copy-area ((sheet sheet) from-x from-y width height to-x to-y)
+(defmethod copy-area ((sheet sheet) from-x from-y width height to-x to-y
+                      &optional (function boole-1))
   (with-sheet-medium (medium sheet)
-    (copy-area medium from-x from-y width height to-x to-y)))
+    (copy-area medium from-x from-y width height to-x to-y function)))
 
 (defmacro with-output-to-pixmap ((medium-var sheet &key width height) &body body)
   (with-gensyms (cont)

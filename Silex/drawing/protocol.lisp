@@ -73,8 +73,8 @@
 (declfun invoke-with-first-quadrant-coordinates (medium continuation x y))
 
 ;;; 10.2.2 Estabilishing Local Coordinate System
-(pledge :macro with-local-coordinates ((medium &optional x y) &body body))
-(pledge :macro with-first-quadrant-coordinates ((medium &optional x y) &body body))
+(pledge :macro with-local-coordinates ((&optional medium x y) &body body))
+(pledge :macro with-first-quadrant-coordinates ((&optional medium x y) &body body))
 
 ;;; 10.3 Line Styles
 (define-protocol-class line-style nil nil (:default-initargs :line-unit :normal :line-thickness 1 :line-joint-shape :miter :line-cap-shape :butt :line-dashes nil))
@@ -132,8 +132,9 @@
 (pledge :macro with-text-size ((medium size) &body body))
 
 ;;; 11.3 Controlling Text Style Mappings
-(defgeneric text-style-mapping (port text-style &optional character-set))
-(defgeneric (setf text-style-mapping) (mapping port text-style &optional character-set))
+(defgeneric text-style-mapping (port text-style &optional character-set window))
+(defgeneric (setf text-style-mapping)
+    (mapping port text-style &optional character-set window))
 (pledge :class device-font-text-style (text-style))
 (declfun device-font-text-style-p (object))
 (defgeneric make-device-font-text-style (display-device device-font-name))
@@ -187,9 +188,12 @@
 (defgeneric pixmap-width (instance))
 (defgeneric pixmap-height (instance))
 (defgeneric pixmap-depth (instance))
-(defgeneric copy-to-pixmap (source src-x src-y width height &optional pixmap dst-x dst-y))
-(defgeneric copy-from-pixmap (pixmap src-x src-y width height destination dst-x dst-y))
-(defgeneric copy-area (medium src-x src-y width height dst-x dst-y))
+(defgeneric copy-to-pixmap
+    (source src-x src-y width height &optional pixmap dst-x dst-y function))
+(defgeneric copy-from-pixmap
+    (pixmap src-x src-y width height destination dst-x dst-y &optional function))
+(defgeneric copy-area
+    (medium src-x src-y width height dst-x dst-y &optional function))
 (defgeneric medium-copy-area (source src-x src-y width height destination dst-x dst-y))
 (pledge :macro with-output-to-pixmap ((medium-var medium &key width height) &key body))
 (defgeneric invoke-with-output-to-pixmap (medium cont &key width height))

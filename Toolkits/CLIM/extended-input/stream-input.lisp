@@ -427,7 +427,8 @@ keys read."))
           (return-from stream-read-gesture gesture)))))
 
 (defmethod stream-pointer-position ((stream standard-extended-input-stream)
-                                    &key (pointer (stream-primary-pointer stream)))
+                                    &key (pointer (stream-primary-pointer stream)) timeout)
+  (declare (ignore timeout))
   (sheet-pointer-position stream pointer))
 
 (defmethod* (setf stream-pointer-position)

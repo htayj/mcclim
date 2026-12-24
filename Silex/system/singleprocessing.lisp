@@ -94,11 +94,18 @@
 (defmacro without-scheduling (&body body)
   `(progn ,@body))
 
-(defmacro atomic-incf (place)
-  `(incf (the fixnum ,place)))
+(defun wrapping-fixnum-add (value delta)
+  (let ((range (- (1+ most-positive-fixnum) most-negative-fixnum)))
+    (+ most-negative-fixnum
+       (mod (- (+ value delta) most-negative-fixnum) range))))
 
-(defmacro atomic-decf (place)
-  `(decf (the fixnum ,place)))
+(define-modify-macro wrapping-incf (&optional (delta 1)) wrapping-fixnum-add)
+
+(defmacro atomic-incf (reference &optional (delta 1))
+  `(wrapping-incf ,reference ,delta))
+
+(defmacro atomic-decf (reference &optional (delta 1))
+  `(wrapping-incf ,reference (- ,delta)))
 
 ;;; 32.3 Locks
 

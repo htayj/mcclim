@@ -24,6 +24,8 @@
    (typeout-drawer :accessor typeout-drawer :initform nil)
    (editing-cursor :accessor editing-cursor)
    (activator :accessor stream-activator :initform nil)
+   (scroll-after-motion-commands :accessor stream-scroll-after-motion-commands
+                                 :initform t)
    ;; Initargs (not explicitly specified(!)).
    (continuation :accessor stream-input-editing-continuation
                  :initarg :continuation)
@@ -212,12 +214,14 @@ several lines high."
 (defmethod immediate-rescan ((stream standard-input-editing-stream))
   (signal 'rescan-condition :editing-stream stream))
 
-(defmethod queue-rescan ((stream standard-input-editing-stream))
-  (setf (%stream-rescan-queued-p stream) t))
+(defmethod queue-rescan ((stream standard-input-editing-stream) &optional (rescan-type t))
+  (setf (%stream-rescan-queued-p stream) rescan-type))
 
 (defmethod rescan-if-necessary
     ((stream standard-input-editing-stream) &optional inhibit-activation)
-  (when (%stream-rescan-queued-p stream)
+  (when-let ((rescan-type (%stream-rescan-queued-p stream)))
+    (when (and (eq rescan-type :activation) (not inhibit-activation))
+      (setf (stream-insertion-pointer stream) (stream-fill-pointer stream)))
     (with-accelerator-gestures (nil :override inhibit-activation)
       (setf (%stream-rescan-queued-p stream) nil)
       (immediate-rescan stream))))
@@ -232,7 +236,9 @@ several lines high."
       (setf (%stream-redraw-queued-p stream) nil))
   (with-overflow-actions (stream :allow :allow)
     (redisplay-output-record (%stream-editor-record stream) stream))
-  (unless (eq (last-command stream) :scroll)
+  (unless (case (last-command stream)
+            (:scroll t)
+            (:motion (not (stream-scroll-after-motion-commands stream))))
     (scroll-extent* (encapsulating-stream-stream* stream) (editing-cursor stream))))
 
 (defmethod erase-input-buffer

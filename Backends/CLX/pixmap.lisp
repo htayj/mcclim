@@ -85,6 +85,14 @@
 ;;; WIDTH and HEIGHT arguments should be integers, but we'll leave the calls
 ;;; to round "in" for now.
 
+(defmethod climi::copy-functions-supported-p ((medium clx-medium))
+  t)
+
+(defun %combine-area (from gcontext fx fy w h to tx ty)
+  (setf (xlib:gcontext-function gcontext) climi::*copy-function*)
+  (unwind-protect (xlib:copy-area from gcontext fx fy w h to tx ty)
+    (setf (xlib:gcontext-function gcontext) boole-1)))
+
 (defmethod medium-copy-area ((from-drawable clx-medium) from-x from-y width height
                              (to-drawable clx-medium) to-x to-y)
   (with-transformed-position
@@ -93,12 +101,12 @@
         ((medium-native-transformation to-drawable) to-x to-y)
       (multiple-value-bind (width height)
           (transform-distance (medium-transformation from-drawable) width height)
-        (xlib:copy-area (clx-drawable from-drawable)
-                        (medium-gcontext to-drawable +background-ink+)
-                        (round-coordinate from-x) (round-coordinate from-y)
-                        (round width) (round height)
-                        (clx-drawable to-drawable)
-                        (round-coordinate to-x) (round-coordinate to-y))))))
+        (%combine-area (clx-drawable from-drawable)
+                       (medium-gcontext to-drawable +background-ink+)
+                       (round-coordinate from-x) (round-coordinate from-y)
+                       (round width) (round height)
+                       (clx-drawable to-drawable)
+                       (round-coordinate to-x) (round-coordinate to-y))))))
 
 (defmethod medium-copy-area ((from-drawable clx-medium) from-x from-y width height
                              (to-drawable clx-mirror) to-x to-y)
@@ -107,25 +115,25 @@
     (let* ((to-drawable (clx-drawable to-drawable))
            (gcontext (ensure-clx-drawable-object (to-drawable :copy-area)
                        (xlib:create-gcontext :drawable to-drawable))))
-      (xlib:copy-area (clx-drawable from-drawable)
-                      gcontext
-                      (round-coordinate from-x)
-                      (round-coordinate from-y)
-                      (round width)
-                      (round height)
-                      to-drawable
-                      (round-coordinate to-x)
-                      (round-coordinate to-y)))))
+      (%combine-area (clx-drawable from-drawable)
+                     gcontext
+                     (round-coordinate from-x)
+                     (round-coordinate from-y)
+                     (round width)
+                     (round height)
+                     to-drawable
+                     (round-coordinate to-x)
+                     (round-coordinate to-y)))))
 
 (defmethod medium-copy-area ((from-drawable clx-mirror) from-x from-y width height
                              (to-drawable clx-medium) to-x to-y)
   (with-transformed-position ((medium-native-transformation to-drawable) to-x to-y)
-    (xlib:copy-area (clx-drawable from-drawable)
-                    (medium-gcontext to-drawable +background-ink+)
-                    (round-coordinate from-x) (round-coordinate from-y)
-                    (round width) (round height)
-                    (clx-drawable to-drawable)
-                    (round-coordinate to-x) (round-coordinate to-y))))
+    (%combine-area (clx-drawable from-drawable)
+                   (medium-gcontext to-drawable +background-ink+)
+                   (round-coordinate from-x) (round-coordinate from-y)
+                   (round width) (round height)
+                   (clx-drawable to-drawable)
+                   (round-coordinate to-x) (round-coordinate to-y))))
 
 (defun %drawable-copy-area (from fx fy w h to tx ty)
   (let ((gcontext (ensure-clx-drawable-object (to :copy-area)
@@ -134,8 +142,11 @@
 
 (defmethod medium-copy-area ((from-drawable clx-mirror) from-x from-y width height
                              (to-drawable clx-mirror) to-x to-y)
-  (%drawable-copy-area (clx-drawable from-drawable)
-                       (round-coordinate from-x) (round-coordinate from-y)
-                       (round width) (round height)
-                       (clx-drawable to-drawable)
-                       (round-coordinate to-x) (round-coordinate to-y)))
+  (let* ((to (clx-drawable to-drawable))
+         (gcontext (ensure-clx-drawable-object (to :copy-area)
+                     (xlib:create-gcontext :drawable to))))
+    (%combine-area (clx-drawable from-drawable) gcontext
+                   (round-coordinate from-x) (round-coordinate from-y)
+                   (round width) (round height)
+                   to
+                   (round-coordinate to-x) (round-coordinate to-y))))

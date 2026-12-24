@@ -515,7 +515,8 @@ stream, it returns a function that makes this ACCEPT return the default.")
     (flet ((process-completer (completer match-fun)
              (multiple-value-bind (adder finalizer)
                  (funcall completer so-far)
-               (flet ((suggester (string object)
+               (flet ((suggester (string object &optional presentation-type)
+                        (declare (ignore presentation-type))
                         (when-let ((result (and (funcall predicate object)
                                                 (funcall match-fun so-far string))))
                           (funcall adder string object result))))
@@ -563,6 +564,11 @@ stream, it returns a function that makes this ACCEPT return the default.")
                              :action action
                              :predicate predicate)))
 
+(defun suggest (completion object &optional presentation-type)
+  "COMPLETING-FROM-SUGGESTIONS defines this function in its body."
+  (declare (ignore completion object presentation-type))
+  (error "You cannot use ~S outside of ~S." 'suggest 'completing-from-suggestions))
+
 (defmacro completing-from-suggestions
     ((stream &rest args &key partial-completers
                              allow-any-input
@@ -576,8 +582,8 @@ stream, it returns a function that makes this ACCEPT return the default.")
       `(flet ((,completer (so-far action)
                 (flet ((generator (,user-input ,suggester)
                          (declare (ignore ,user-input))
-                         (flet ((suggest (completion &optional (object completion))
-                                  (funcall ,suggester completion object)))
+                         (flet ((suggest (completion &optional (object completion) presentation-type)
+                                  (funcall ,suggester completion object presentation-type)))
                            ,@body)))
                   (complete-from-generator so-far #'generator
                                            *partial-completion-gestures* :action action))))

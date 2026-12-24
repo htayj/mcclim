@@ -135,7 +135,7 @@
   (:command-table (clim-debugger :inherit-from (clouseau:inspector-command-table))))
 
 (defmethod frame-standard-output ((frame clim-debugger))
-  (or (find-pane-named frame 'interactor)
+  (or (find-pane-named frame 'interactor nil)
       (call-next-method)))
 
 ;;; Presentation types
@@ -162,7 +162,7 @@
                              (name (alexandria:symbolicate "INVOKE-RESTART-" char)))
                         `(define-clim-debugger-command (,name :keystroke (,char)) ()
                            (when-let* ((pane    (find-pane-named
-                                                 *application-frame* 'debugger-pane))
+                                                 *application-frame* 'debugger-pane nil))
                                        (restart (nth ,number (restarts (condition-info pane)))))
                              (com-invoke-restart restart))))))
                `(progn ,@(loop :for i :to 9 :collect (define-one i))))))

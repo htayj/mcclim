@@ -90,8 +90,8 @@ or none at all")
 ;; `pointer-input-rectangle' to make sense. However, this would be a
 ;; very weird user experience, so I (Troels) have instead chosen to
 ;; consider left/top and right/bottom to be the same thing, preferring
-;; left/top if both are specified. The :rectangle argument to
-;; `pointer-input-rectangle' is ignored. The user is meant to drag out
+;; left/top if both are specified. The edges of the :rectangle argument to
+;; `pointer-input-rectangle' are these values. The user is meant to drag out
 ;; a rectangle with the mouse, possibly by first providing a starting
 ;; point. This is intuitive behavior and I see no point in supporting
 ;; something more complicated. These changes should be invisible to
@@ -146,15 +146,20 @@ finishes the rectangle will be recorded and visible on the `stream' otherwise no
     (values (min left x) (min top y)
             (max left x) (max top y))))
 
-(defun pointer-input-rectangle (&rest args &key (stream *standard-output*)
-                                (pointer (port-pointer (port stream)))
-                                multiple-window rectangle
-                                (finish-on-release t) draw-on-exit)
-  "Like `pointer-input-rectangle*', but returns a bounding
+(defun pointer-input-rectangle (&rest args &key (stream *standard-input*)
+                                pointer multiple-window rectangle
+                                finish-on-release draw-on-exit
+                                &allow-other-keys)
+  "Like `pointer-input-rectangle*', but takes and returns a bounding
 rectangle instead of coordinates."
-  (declare (ignore pointer multiple-window rectangle finish-on-release draw-on-exit))
-  (climi::with-keywords-removed (args (:rectangle))
-    (apply #'make-bounding-rectangle (multiple-value-list (apply #'pointer-input-rectangle* args)))))
+  (declare (ignore pointer multiple-window finish-on-release draw-on-exit))
+  (climi::with-keywords-selected
+      (args (:pointer :multiple-window :finish-on-release :draw-on-exit))
+    (let ((edges (when rectangle
+                   (with-bounding-rectangle* (left top right bottom) rectangle
+                     (list :left left :top top :right right :bottom bottom)))))
+      (multiple-value-call #'make-bounding-rectangle
+        (apply #'pointer-input-rectangle* :stream stream (append edges args))))))
 
 (defgeneric window-expose (window)
   (:method (window)

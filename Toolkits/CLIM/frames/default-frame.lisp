@@ -20,8 +20,9 @@
 (defvar *default-application-frame*
   (make-application-frame 'default-application))
 
-(defmethod command-enabled (command-name (frame default-application))
-  (declare (ignore command-name frame))
+(defmethod command-enabled (command-name (frame default-application)
+                            &optional command-table)
+  (declare (ignore command-name frame command-table))
   t)
 
 (setf *application-frame* *default-application-frame*)

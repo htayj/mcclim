@@ -644,8 +644,9 @@ and the bounds of the ink."
     (dolist (source (mapcar #'cdr *families/faces*))
       (register-ttf-font port source preload))))
 
-(defmethod text-style-mapping ((port ttf-port-mixin) (text-style standard-text-style) &optional charset)
-  (declare (ignore charset))
+(defmethod text-style-mapping ((port ttf-port-mixin) (text-style standard-text-style)
+                               &optional charset window)
+  (declare (ignore charset window))
   (setf text-style (parse-text-style* text-style))
   (or (gethash text-style (slot-value port 'text-style-cache))
       (multiple-value-bind (family face size) (text-style-components text-style)
@@ -672,8 +673,8 @@ and the bounds of the ink."
 
 (defmethod text-style-mapping ((port ttf-port-mixin)
                                (text-style ttf-device-text-style)
-                               &optional charset)
-  (declare (ignore charset))
+                               &optional charset window)
+  (declare (ignore charset window))
   (let* ((path (device-font-path text-style))
          (size (device-font-size text-style))
          (preload (device-font-preload text-style)))

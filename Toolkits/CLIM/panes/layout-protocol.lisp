@@ -331,7 +331,8 @@
 
 ;;; Note that i.e VRACK-PANE is not a subclass of the LAYOUT-PROTOCOL-MIXIN.
 
-(defmethod note-sheet-region-changed :after ((sheet pane))
+(defmethod note-sheet-region-changed :after ((sheet pane)
+                                             &key &allow-other-keys)
   (multiple-value-bind (ws hs) (bounding-rectangle-size sheet)
     (allocate-space sheet ws hs)))
 
