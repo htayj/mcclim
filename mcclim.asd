@@ -88,6 +88,7 @@ interface management system."
 
 (defsystem "mcclim/test"
   :depends-on ("mcclim"
+               "mcclim-svg"
                "fiveam"
                "mcclim/test-util")
   :components ((:module "Tests"
@@ -148,6 +149,7 @@ interface management system."
                                            (:file "redisplay")
                                            (:file "compose")
                                            (:file "output-records")
+                                           (:file "copy-area")
                                            (:file "dialogs"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))

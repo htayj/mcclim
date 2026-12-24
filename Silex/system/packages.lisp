@@ -2196,6 +2196,8 @@
    #:medium-clear-area
    #:medium-clipping-region
    #:medium-copy-area
+   #:output-copying-medium-mixin
+   #:output-copying-stream-mixin
    #:medium-draw-ellipse*
    #:medium-draw-line*
    #:medium-draw-lines*

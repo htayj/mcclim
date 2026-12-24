@@ -87,7 +87,14 @@
            (funcall continuation medium)))))))
 
 
-(defclass svg-medium (mcclim-truetype:ttf-medium-mixin basic-medium)
+(defclass svg-medium (output-copying-medium-mixin
+                      mcclim-truetype:ttf-medium-mixin
+                      basic-medium)
+  ())
+
+(defclass svg-stream (output-copying-stream-mixin
+                      sheet-mute-repainting-mixin
+                      clim-stream-pane)
   ())
 
 (defmethod make-medium ((port svg-port) sheet)
@@ -208,6 +215,21 @@
     (:fix "monospace")
     (otherwise text-style-family)))
 
+;;; The document names the family, so a font file is needed only for the metrics.
+(defmethod text-style-mapping ((port svg-port) (text-style climi::standard-text-style)
+                               &optional charset)
+  (multiple-value-bind (family face size)
+      (text-style-components (parse-text-style* text-style))
+    (flet ((mapped-p (face family)
+             (assoc (list family face) mcclim-truetype::*families/faces* :test #'equal)))
+      (if (mapped-p face family)
+          (call-next-method)
+          (call-next-method port
+                            (make-text-style :sans-serif
+                                             (if (mapped-p face :sans-serif) face :roman)
+                                             size)
+                            charset)))))
+
 ;;; Returns values: font-style, font-weight and font-variant.
 (defun svg-parse-text-style-face (text-style-face)
   (etypecase text-style-face
@@ -231,6 +253,13 @@
          (svg-parse-text-style-face
           (text-style-face *undefined-text-style*)))))))
 
+(defun medium-device-clipping-region (medium)
+  (let ((region (medium-clipping-region medium))
+        (transformation (medium-device-transformation medium)))
+    (alx:ensure-gethash (list :device-region region (svg-transform transformation))
+                        (resources (port medium))
+                        (transform-region transformation region))))
+
 (defvar *configuring-device-p* nil)
 
 (defun invoke-with-drawing-context (cont medium mode)
@@ -242,7 +271,9 @@
     (cl-who:with-html-output (drawable)
       (labels ((configure-clip ()
                  (multiple-value-bind (clip value)
-                     (medium-clip medium (medium-clipping-region medium))
+                     (let ((region (medium-device-clipping-region medium)))
+                       (with-identity-transformation (medium)
+                         (medium-clip medium region)))
                    (when clip
                      (cl-who:htm
                       (ecase clip
@@ -711,7 +742,7 @@
   (setf (viewport-width port) 1)
   (setf (viewport-height port) 1)
   (let ((fake-graft (make-graft port :units units :orientation orientation))
-        (stream (make-instance 'clim-stream-pane :port port :background +white+ :region +everywhere+)))
+        (stream (make-instance 'svg-stream :port port :background +white+ :region +everywhere+)))
     (sheet-adopt-child fake-graft stream)
     (with-output-recording-options (stream :record t :draw nil)
       (funcall continuation stream))
@@ -745,14 +776,16 @@
          (bbox (format nil "0 0 ~a ~a" (fmt (viewport-width port)) (fmt (viewport-height port))))
          (region (untransform-region (sheet-native-transformation graft)
                                      (sheet-native-region graft)))
-         (stream (make-instance 'clim-stream-pane :port port :background +white+ :region region)))
+         (stream (make-instance 'svg-stream :port port :background +white+ :region region)))
     (sheet-adopt-child graft stream)
-    (with-output-recording-options (stream :record nil :draw t)
-      (cl-who:with-html-output (destination (destination port))
-        (:svg :version "1.1" :width w-in :height h-in :|viewBox| bbox
-         :xmlns "http://www.w3.org/2000/svg"
-         :|xmlns:xlink| "http://www.w3.org/1999/xlink"
-         (funcall continuation stream))))))
+    (cl-who:with-html-output (destination (destination port))
+      (:svg :version "1.1" :width w-in :height h-in :|viewBox| bbox
+       :xmlns "http://www.w3.org/2000/svg"
+       :|xmlns:xlink| "http://www.w3.org/1999/xlink"
+       (with-output-recording-options (stream :record t :draw nil)
+         (funcall continuation stream))
+       (with-output-recording-options (stream :record nil :draw t)
+         (stream-replay stream))))))
 
 (defmethod invoke-with-output-to-drawing-stream
     (continuation (port svg-port) (destination stream) &rest args)
