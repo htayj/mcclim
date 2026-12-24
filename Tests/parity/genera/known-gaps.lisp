@@ -117,6 +117,9 @@
  "command.present.unnamed"
  "command.present.unknown")
 
+("Genera takes a minus sign typed first for the first digit, so that minus and two make minus eight"
+ "editor.numeric-backward")
+
 ("An unbound control key ends the input in Genera and is ignored in the fork"
  "editor.control-meta-d"
  "editor.control-parenthesis")
