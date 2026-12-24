@@ -572,7 +572,8 @@
                                             (parent-cache nil)))
 
 (def-stream-method redisplay-output-record
-    (record (stream standard-encapsulating-stream) &optional check-overlapping))
+    (record (stream standard-encapsulating-stream)
+            &optional check-overlapping x y parent-x parent-y))
 
 (def-stream-method find-child-output-record
     ((stream standard-encapsulating-stream) use-old-records record-type &rest args))

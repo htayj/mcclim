@@ -308,7 +308,8 @@ corresponding to a table cell within the column."))
 
 (declfun redisplay (record stream &key (check-overlapping t)))
 
-(defgeneric redisplay-output-record (record stream &optional check-overlapping))
+(defgeneric redisplay-output-record
+    (record stream &optional check-overlapping x y parent-x parent-y))
 
 ;;; 21.3 Incremental Redisplay Protocol.
 
@@ -318,11 +319,15 @@ corresponding to a table cell within the column."))
 (defgeneric output-record-displayer (record))
 (defgeneric compute-new-output-records (record stream))
 (defgeneric compute-difference-set
-    (record &optional check-overlapping))
-(defgeneric augment-draw-set (record difference-set))
+    (record &optional check-overlapping
+              offset-x offset-y old-offset-x old-offset-y))
+(defgeneric augment-draw-set
+    (record erases moves draws erase-overlapping move-overlapping
+     &optional x-offset y-offset old-x-offset old-y-offset))
 (defgeneric note-output-record-child-changed
     (record child mode old-position old-bounding-rectangle stream
-     &key difference-set check-overlapping))
+     &optional erases moves draws erase-overlapping move-overlapping
+     &key check-overlapping))
 
 (defgeneric propagate-output-record-changes-p
     (record child mode old-position old-bounding-rectangle))
@@ -330,7 +335,8 @@ corresponding to a table cell within the column."))
 (defgeneric propagate-output-record-changes
     (record child mode
      &optional old-position old-bounding-rectangle
-       difference-set check-overlapping))
+               erases moves draws erase-overlapping move-overlapping
+               check-overlapping))
 
 (defgeneric match-output-records (record &rest args))
 
@@ -342,7 +348,7 @@ corresponding to a table cell within the column."))
 (defgeneric output-record-contents-ok (record))
 (defgeneric recompute-contents-ok (record))
 (defgeneric cache-output-record (record child unique-id))
-(defgeneric decache-output-record (record child use-old-elements))
+(defgeneric decache-child-output-record (record child use-old-elements))
 (defgeneric find-cached-output-record
     (record use-old-elements record-type
      &key unique-id unique-id-test &allow-other-keys ))
