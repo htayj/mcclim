@@ -137,6 +137,7 @@ interface management system."
                                            (:file "gadgets")
                                            (:file "commands")
                                            (:file "menus")
+                                           (:file "events")
                                            (:file "dialogs"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
