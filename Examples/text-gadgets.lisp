@@ -5,13 +5,13 @@
 (defun value-changed (gadget value)
   (declare (ignore gadget))
   (with-application-frame (frame)
-    (let ((pane (find-pane-named frame 'text-field-2)))
+    (let ((pane (find-pane-named frame 'text-field-2 nil)))
       (when pane
         (setf (gadget-value pane) value)))))
 
 (defun gadget-activated (gadget)
   (with-application-frame (frame)
-    (let ((pane (find-pane-named frame 'text-field-3)))
+    (let ((pane (find-pane-named frame 'text-field-3 nil)))
       (when pane
         (setf (gadget-value pane)
               (gadget-value gadget))))))
