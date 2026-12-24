@@ -143,11 +143,15 @@
         (query-invalid-p query) (null ptype)
         (query-changed-p query) t))
 
+;;; Text that could not be parsed is kept without a type.
+(defun av-query-refused-text-p (query)
+  (and (null (query-current-ptype query))
+       (stringp (query-current-value query))))
+
 (defun av-recast-query (query value ptype)
-  (assert (not (presentation-typep value ptype)))
   (let* ((current-ptype (query-current-ptype query))
-         (string (when value
-                   (present-to-string value current-ptype))))
+         (string (cond ((av-query-refused-text-p query) value)
+                       (value (present-to-string value current-ptype)))))
     (handler-case
         (let ((value (accept-from-string ptype string)))
           (setf (query-current-value query) value
@@ -250,7 +254,9 @@
     (when (and (or current-ptype current-value)
                (or (null current-ptype)
                    (not (presentation-subtypep current-ptype ptype))))
-      (if (presentation-typep current-value ptype)
+      (if (and (presentation-typep current-value ptype)
+               (or (not (av-query-refused-text-p query))
+                   (presentation-subtypep ptype 'string)))
           (av-update-query query current-value ptype)
           (av-recast-query query current-value ptype)))))
 

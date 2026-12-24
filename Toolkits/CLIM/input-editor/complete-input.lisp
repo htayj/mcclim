@@ -123,25 +123,30 @@
                          (1 (princ " and " stream))
                          (otherwise (princ ", " stream))))))))))
 
+(defvar *default-for-empty-input* (constantly nil)
+  "A function of a stream. If an ACCEPT with a default has got no input from the
+stream, it returns a function that makes this ACCEPT return the default.")
+
 (defgeneric complete-input (stream function &key partial-completers
                                                  allow-any-input
                                                  possibility-printer
                                                  help-displays-possibilities))
 
-(defmethod complete-input (stream function &rest args)
+(defmethod complete-input (stream function &rest args &key allow-any-input
+                           &allow-other-keys)
   (if (interactive-stream-p stream)
       (with-input-editing (stream)
         (apply #'complete-input stream function args))
-      (complete-input-by-character stream function)))
+      (complete-input-by-character stream function allow-any-input)))
 
-(defmethod complete-input ((stream string-input-stream) function &rest args)
-  (declare (ignore args))
-  (complete-input-by-character stream function))
+(defmethod complete-input ((stream string-input-stream) function
+                           &key allow-any-input &allow-other-keys)
+  (complete-input-by-character stream function allow-any-input))
 
 ;;; The stream is not interactive, but we still need to go by character to allow
 ;;; completing input for substrings, for example "ye, 42". Furthermore we need to
 ;;; call STREAM-READ-GESTURE to ensure that scan pointer is updated.
-(defun complete-input-by-character (stream function)
+(defun complete-input-by-character (stream function &optional allow-any-input)
   (let ((so-far (create-string "" 0 0)))
     (loop for ch = (read-gesture :stream stream)
           do (cond ((null ch)
@@ -154,6 +159,12 @@
                     (vector-push-extend ch so-far))))
     (multiple-value-bind (string successp object)
         (funcall function so-far :complete)
+      (unless (or successp allow-any-input)
+        (let ((possibilities (nth-value 4 (funcall function so-far :possibilities))))
+          (error 'simple-completion-error
+                 :input-so-far so-far
+                 :format-control "Invalid completion: ~A~@[ (the possibilities are ~{~A~^, ~})~]"
+                 :format-arguments (list so-far (mapcar #'first possibilities)))))
       (values object successp string))))
 
 (defmethod complete-input :around ((stream input-editing-stream) function
@@ -234,9 +245,13 @@
                            (finish-input-string object successp string)
                            (simple-parse-error "Completion for ~s failed." so-far))))
                    (accept-input-string (action)
-                     (if allow-any-input
-                         (accept-any-input action)
-                         (accept-try-input action)))
+                     (cond (allow-any-input
+                            (accept-any-input action))
+                           ((and (emptyp so-far)
+                                 (funcall *default-for-empty-input* stream))
+                            (finish-input-string nil nil so-far))
+                           (t
+                            (accept-try-input action))))
                    (handle-accelerator (c)
                      ;; When we transfer control, the gesture is not processed
                      ;; by the editing stream and is not inserted in a buffer.

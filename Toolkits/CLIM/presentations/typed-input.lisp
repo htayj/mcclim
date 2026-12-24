@@ -49,11 +49,13 @@
               (port (port frame))
               (pptr (port-pointer port)))
     (let* ((event (synthesize-pointer-motion-event port pptr))
-           (sheet (event-sheet event)))
-      (when (and (output-recording-stream-p sheet)
-                 (eql (sheet-event-queue stream)
-                      (sheet-event-queue sheet)))
-        (frame-input-context-wait-handler frame sheet event)))))
+           (sheet (event-sheet event))
+           (over-stream-p (and (output-recording-stream-p sheet)
+                               (eql (sheet-event-queue stream)
+                                    (sheet-event-queue sheet)))))
+      (frame-input-context-wait-handler frame
+                                        (if over-stream-p sheet (graft stream))
+                                        event))))
 
 (defun input-context-button-press-handler (stream button-event)
   (declare (ignore stream))

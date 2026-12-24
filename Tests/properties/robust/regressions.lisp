@@ -1,30 +1,16 @@
 (cl:in-package #:clim-properties)
 
-(define-robust-defect dialog-takes-outer-command
-    "a menu item of the calling frame runs as a command of the open dialog"
-    (condition functions)
-    (let ((dialog (position-if (lambda (name) (search "ACCEPT-VALUES-TOP-LEVEL" name))
-                               functions)))
-      (and dialog
-           (robust-called-p "ROBUST-" (subseq functions 0 dialog))))
-  :dialogs (((:command 1) nil) ((:click (3 0 5) :left) nil)))
-
-(define-robust-defect missing-argument-is-presented
-    "the dialog for a missing argument presents NIL, which is not of its type"
-    (condition functions)
-    (and (typep condition 'type-error)
-         (robust-called-p "QUERY-FOR-ACCEPT" functions))
+(define-regression robust.null.input-is-handled.missing-argument
+  robust.null.input-is-handled
   :document (((:type 2) nil) ((:type 0) t)))
 
-;;; THROW-OBJECT-PTYPE in Toolkits/CLIM/gadgets/menu.lisp hands the menu bar's item to
-;;; the innermost input context, which is the one of the open menu.
-(define-robust-defect translator-menu-takes-command
-    "an item of the menu bar is taken for a choice of the open translator menu"
-    (condition functions)
-    (and (typep condition 'type-error)
-         (search "PRESENTATION-TRANSLATOR-MENU-ITEM"
-                 (prin1-to-string (type-error-expected-type condition))))
+(define-regression robust.null.input-is-handled.menu-bar-under-translator-menu
+  robust.null.input-is-handled
   :document (((:click (4 10 8) :right) nil) ((:click (0 50 50) :left) nil)))
+
+(define-regression robust.null.input-is-handled.menu-bar-under-dialog
+  robust.null.input-is-handled
+  :dialogs (((:command 1) nil) ((:click (3 0 5) :left) nil)))
 
 (define-regression robust.raster.hidden-document-is-redisplayed.pin-1
   robust.raster.hidden-document-is-redisplayed 0)
@@ -35,8 +21,8 @@
 (define-regression robust.null.cursor-follows-text.pin-1
   robust.null.cursor-follows-text "abc ")
 
-(define-regression robust.raster.window-equals-repaint-exactly.pin-1
-  robust.raster.window-equals-repaint-exactly
+(define-regression robust.raster.window-equals-repaint.edge-of-cursor
+  robust.raster.window-equals-repaint
   :document (((:command 0) nil)))
 
 ;;; Pins for the planted defects

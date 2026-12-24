@@ -128,6 +128,18 @@
   (lambda (stream function &rest arguments)
     (apply #'call-original stream function :allow-any-input nil arguments)))
 
+(define-planted-defect input.unmatched-text-is-accepted
+    (:suite :mcclim.properties.input :function climi::complete-input-by-character)
+  (lambda (stream function &optional allow-any-input)
+    (declare (ignore allow-any-input))
+    (call-original stream function t)))
+
+(define-planted-defect input.string-completion-refuses-any-input
+    (:suite :mcclim.properties.input :function climi::complete-input-by-character)
+  (lambda (stream function &optional allow-any-input)
+    (declare (ignore allow-any-input))
+    (call-original stream function nil)))
+
 (define-planted-defect input.typing-ignores-the-count
     (:suite :mcclim.properties.input
      :method (climi::ie-insert-object (climi::edward-mixin cluffer:buffer t t)))

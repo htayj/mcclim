@@ -136,18 +136,28 @@
 
 (defun %prepare-bordered-output-record (border)
   (with-slots (under record over stream shape drawing-options) border
-    (flet ((capture-border (cont)
-             (with-identity-transformation (stream)
-               (multiple-value-bind (cx cy) (output-record-position record)
-                 (with-output-to-output-record (stream)
-                   (setf (stream-cursor-position stream) (values cx cy))
-                   (apply cont shape stream record drawing-options))))))
-      (with-slots (under record over) border
-        (setf under (capture-border #'draw-output-border-under)
-              over  (capture-border #'draw-output-border-over))
-        (add-output-record under  border)
-        (add-output-record record border)
-        (add-output-record over   border)))
+    (multiple-value-bind (x y) (output-record-position record)
+      (let ((dx (mod x 1))
+            (dy (mod y 1)))
+        (flet ((move (part dx dy)
+                 (unless (= dx dy 0)
+                   (multiple-value-bind (px py) (output-record-position part)
+                     (setf (output-record-position part)
+                           (values (+ px dx) (+ py dy))))))
+               (capture-border (cont)
+                 (with-identity-transformation (stream)
+                   (multiple-value-bind (cx cy) (output-record-position record)
+                     (with-output-to-output-record (stream)
+                       (setf (stream-cursor-position stream) (values cx cy))
+                       (apply cont shape stream record drawing-options))))))
+          ;; The bounds of the decorations are rounded to pixels. They have the same
+          ;; distance from RECORD wherever it is only if they are drawn at a pixel.
+          (move record (- dx) (- dy))
+          (setf under (capture-border #'draw-output-border-under)
+                over  (capture-border #'draw-output-border-over))
+          (dolist (part (list under record over))
+            (move part dx dy)
+            (add-output-record part border)))))
     border))
 
 (defmethod make-bordered-output-record

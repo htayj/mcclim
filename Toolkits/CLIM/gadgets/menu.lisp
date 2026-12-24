@@ -321,6 +321,18 @@
            (fm (frame-manager sf)))
       (disown-frame fm sf))))
 
+;;; An item of a menu bar stands for a command of FRAME. It is not an answer to a
+;;; menu that is open, which accepts its own items, nor to a dialog with a frame of
+;;; its own that FRAME waits for.
+(defun choose-menu-bar-item (item frame)
+  (when (or (null *top-level-frame*) (eq frame *top-level-frame*))
+    (throw-object-ptype item 'menu-item
+                        :input-context
+                        (remove-if (lambda (context)
+                                     (presentation-subtypep
+                                      'menu-item (input-context-type context)))
+                                   *input-context*))))
+
 ;;; Menu creation from command tables
 (defun make-menu-button-from-menu-item (item client)
   (let* ((name (command-menu-item-name item))
@@ -349,7 +361,7 @@
             :value-changed-callback
             (lambda (gadget val)
               (declare (ignore gadget val))
-              (throw-object-ptype item 'menu-item))
+              (choose-menu-bar-item item frame))
             :armed-callback 'arm-menu-button-callback
             :disarmed-callback 'disarm-menu-button-callback
             :active (command-enabled command-name frame)

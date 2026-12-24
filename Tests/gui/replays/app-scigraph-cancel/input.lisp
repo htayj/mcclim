@@ -1,0 +1,17 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (settle)
+  (let ((windows (visible-windows)))
+    (click 60 60)
+    (wait-for-log "SHOWN")
+    (pause .3)
+    (snap "dialog" t)
+    (let ((dialog (first (set-difference (visible-windows) windows :test #'equal))))
+      (unless dialog
+        (error "The dialog opened no window"))
+      (xd "windowfocus" dialog))
+    (key "ctrl+bracketright")
+    (wait-until (lambda () (search " AND " (app-log))))
+    (unless (search "CANCELLED AND RESTORED" (app-log))
+      (error "The cancelled dialog changed the graph"))))

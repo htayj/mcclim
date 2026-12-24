@@ -431,7 +431,7 @@ add output recording facilities. It is not instantiable."))
       (setf (stream-current-text-output-record stream)
             (stream-open-text-output-record stream text-style))))
 
-(defun stream-advance-one-line (stream cursor soft-newline-p)
+(defun stream-advance-one-line (stream cursor soft-newline-p &optional (hook-p t))
   (nest
    (let ((hspace (stream-horizontal-spacing stream))
          (vspace (stream-vertical-spacing stream))))
@@ -447,7 +447,8 @@ add output recording facilities. It is not instantiable."))
          (:right-to-left (values (- cx hsize hspace) y0)))
      (setf (cursor-position cursor) (values updated-cx updated-cy))))
   (empty-stream-cursor stream cursor)
-  (stream-advance-one-line-hook stream cursor soft-newline-p))
+  (when hook-p
+    (stream-advance-one-line-hook stream cursor soft-newline-p)))
 
 (defun stream-advance-one-line-hook (stream cursor soft-newline-p)
   (when-let ((after-line-break-fn (after-line-break stream)))
@@ -499,6 +500,21 @@ add output recording facilities. It is not instantiable."))
                     :draw (text-output-record-drawing-p record))
           (finish-text-output-record stream record)))
     t))
+
+(defun stream-end-of-text-position (stream)
+  "The cursor position after the text that was written but not yet displayed."
+  (let ((stream-cursor (stream-text-cursor stream))
+        (record (stream-current-text-output-record stream)))
+    (when (or (null record) (emptyp (text-output-record-chunks record)))
+      (return-from stream-end-of-text-position
+        (cursor-position stream-cursor)))
+    (when (after-line-break stream)
+      (stream-split-text-output-record stream)
+      (return-from stream-end-of-text-position
+        (cursor-position stream-cursor)))
+    (let ((cursor (update-cursor (make-instance 'standard-text-cursor) stream-cursor)))
+      (stream-rewrap-text-record stream cursor record :place-p nil)
+      (cursor-position cursor))))
 
 (defun finish-text-output-record (stream record)
   (with-stream-history-locked (stream :write-text)
@@ -846,12 +862,29 @@ add output recording facilities. It is not instantiable."))
     (with-output-recording-options (stream :record nil :draw t)
       (call-next-method))))
 
+(defun region-of-whole-pixels (sheet region)
+  "REGION grown to cover every pixel of the mirror that drawing in it may touch."
+  (if (typep region '(or everywhere-region nowhere-region))
+      region
+      (let ((native (sheet-native-transformation sheet))
+            (pixels +nowhere+))
+        (map-over-region-set-regions
+         (lambda (part)
+           (let ((bounds (transform-region native (bounding-rectangle part))))
+             (setf pixels
+                   (region-union pixels
+                                 (untransform-region
+                                  native (rounded-bounding-rectangle bounds))))))
+         region)
+        pixels)))
+
 ;;; Check an invariant to avoid deadlocks with the mirror.
 (defmethod dispatch-repaint :around ((stream output-recording-stream) region)
-  (declare (ignore region))
   (unless (eq (output-history-lock-owner (stream-output-history stream))
               (clim-sys:current-process))
-    (call-next-method)))
+    (if (sheet-mirrored-ancestor stream)
+        (call-next-method stream (region-of-whole-pixels stream region))
+        (call-next-method))))
 
 (defmethod scroll-extent :around ((stream output-recording-stream) x y)
   (declare (ignore x y))

@@ -46,12 +46,6 @@ ends as expected.")
 (setf sb-ext:*invoke-debugger-hook* #'quit-on-condition
       climi::*catch-presentation-translator-errors-p* nil)
 
-;;; A request for a selection that nobody owns never ends, see the case
-;;; fuzz-paste-without-owner. The other cases give up so that they find more.
-(unless cl-user::*fuzz-known-failure*
-  (defmethod clime:request-selection :around (sheet box format &key timeout errorp)
-    (call-next-method sheet box format :timeout (or timeout 1) :errorp errorp)))
-
 ;;; Without a window manager nobody can ask a window to close. The driver gives it
 ;;; this size instead, and the window gets the event a window manager would send.
 (defmethod note-sheet-region-changed :after ((sheet climi::top-level-sheet-pane))
