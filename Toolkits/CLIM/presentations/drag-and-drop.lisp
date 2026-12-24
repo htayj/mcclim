@@ -210,8 +210,9 @@
                                                             (event-sheet last-event)
                                                             (pointer-event-x last-event)
                                                             (pointer-event-y last-event)))))
-        (with-output-buffered (window)
-          (erase-old)
+        (progn
+          (with-output-buffered (window)
+            (erase-old))
           (funcall (destination-translator final-translator)
                    *dragged-object*
                    :presentation *dragged-presentation*
