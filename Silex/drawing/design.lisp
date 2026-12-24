@@ -417,12 +417,13 @@
 
 (declaim (inline color-blend-function))
 (defun color-blend-function (r1 g1 b1 o1  r2 g2 b2 o2)
-  (let* ((o3 (+ o1 (* (- 1 o1) o2)))
-         (r3 (/ (+ (* r1 o1) (* (- 1 o1) o2 r2)) o3))
-         (g3 (/ (+ (* g1 o1) (* (- 1 o1) o2 g2)) o3))
-         (b3 (/ (+ (* b1 o1) (* (- 1 o1) o2 b2)) o3)))
-    (values
-     r3 g3 b3 o3)))
+  (let ((o3 (+ o1 (* (- 1 o1) o2))))
+    (if (zerop o3)
+        (values 0 0 0 0)
+        (values (/ (+ (* r1 o1) (* (- 1 o1) o2 r2)) o3)
+                (/ (+ (* g1 o1) (* (- 1 o1) o2 g2)) o3)
+                (/ (+ (* b1 o1) (* (- 1 o1) o2 b2)) o3)
+                o3))))
 
 ;;;
 
@@ -497,13 +498,11 @@
 (defmethod design-ink ((ink over-compositum) x y)
   (let ((fg (design-ink* (compositum-foreground ink) x y))
         (bg (design-ink* (compositum-background ink) x y)))
-    (if (= 0 (opacity-value fg) (opacity-value bg))
-        +transparent-ink+
-        (multiple-value-bind (r g b o)
-            (multiple-value-call #'color-blend-function
-              (color-rgba fg)
-              (color-rgba bg))
-          (make-uniform-compositum (make-rgb-color r g b) o)))))
+    (multiple-value-bind (r g b o)
+        (multiple-value-call #'color-blend-function
+          (color-rgba fg)
+          (color-rgba bg))
+      (make-uniform-compositum (make-rgb-color r g b) o))))
 
 (defclass uniform-compositum (in-compositum)
   ;; we use this class to represent rgbo values

@@ -327,8 +327,7 @@
 
 (defproperty drawing.color.colorless-in-mask
     ((ink (gen-drawing-colorless)) (mask (gen-drawing-uniform)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "the opacity of the mask is squared and that of the ink ignored")
+    (:suite :mcclim.properties.drawing)
   (drawing-check-in ink mask))
 
 (defproperty drawing.color.out-of-mask
@@ -348,15 +347,13 @@
 (defproperty drawing.color.transparent-over-transparent
     ((foreground (gen-ink))
      (background (frequency (1 (gen-ink)) (1 (map (constantly nil) (gen-boolean))))))
-    (:suite :mcclim.properties.drawing
-     :known-failure "divides zero by zero")
+    (:suite :mcclim.properties.drawing)
   (drawing-check-over (list :drawing-uniform foreground 0)
                       (list :drawing-uniform background 0)))
 
 (defproperty drawing.color.colorless-over-colored
     ((foreground (gen-drawing-colorless)) (background (gen-drawing-uniform)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "signals no applicable method")
+    (:suite :mcclim.properties.drawing)
   (drawing-check-over foreground background))
 
 ;;; Text
