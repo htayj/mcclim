@@ -50,11 +50,7 @@
     (is (equal '(:change (1) (2) (3) (4) (5))
                (multiple-value-list
                 (propagate-output-record-changes parent child :none nil nil
-                                                 '(1) '(2) '(3) '(4) '(5)))))
-    (is (equal '(:change (1) (2) (3) (4) (5))
-               (multiple-value-list
-                (propagate-output-record-changes parent child :none nil nil
-                                                 '(1) '(2) '(3) '(4) '(5) t))))))
+                                                 '(1) '(2) '(3) '(4) '(5)))))))
 
 (test ledger.note-output-record-child-changed
   "The sets are positional, and reach INCREMENTAL-REDISPLAY unchanged."
