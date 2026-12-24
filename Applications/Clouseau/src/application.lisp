@@ -57,7 +57,8 @@
         history)
       (:fill (scrolling (:width 920 :height 800) inspector)))))
   (:command-table (application :inherit-from (inspector-pane-command-table
-                                              navigation-command-table)))
+                                              navigation-command-table)
+                               :inherit-menu :keystrokes))
   (:command-definer nil)
   (:menu-bar nil)
   (:pointer-documentation t)
