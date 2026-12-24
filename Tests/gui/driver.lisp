@@ -197,7 +197,10 @@ seconds in total or have used three times as much CPU time."
               :timeout 30 :interval .1)
   (unless *win*
     (error "The application opened no window"))
-  (settle)
+  (loop do (settle)
+        until (equal *win* (setf *win* (first (visible-windows)))))
+  (unless *win*
+    (error "The window of the application disappeared"))
   (xd "windowfocus" *win*)
   (away)
   (format t "~&~{~A~%~}" (xd "getwindowname" *win* "getwindowgeometry" *win*))
