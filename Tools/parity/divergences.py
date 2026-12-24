@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Writes the divergences between the specification, CLIM 72.0 on Genera,
+Franz CLIM 2 and the fork that the mechanical ledger does not show.
+
+INPUTS and LEDGER are those of synthesis.py."""
+import argparse
+import json
+import os
+from collections import Counter
+
+from compare import lambda_issues
+from ledger import render
+from synthesis import FORK, FRANZ, GENERA, SPEC, Comparison, first, shape, symbol_key
+
+
+def code(text):
+    return "`" + text.replace("|", "\\|") + "`" if text else ""
+
+
+class Report:
+    def __init__(self, comparison, ledger):
+        self.c, self.ledger = comparison, ledger
+        self.franz_only = set(ledger["extensions"]["franz_clim_absent_from_mcclim"])
+        self.rows = [r for r in comparison.rows() if r["genera"] == "defined"]
+        self.lines = []
+
+    def facts(self, catalogue, key):
+        slugs = self.c.symbols[catalogue].get(key, [])
+        return self.c.inputs[catalogue][slugs[0]] if slugs else None
+
+    def key(self, row):
+        return symbol_key(self.c.inputs[GENERA][row["slug"]])
+
+    def spec(self, row):
+        if row["spec"]:
+            return ", ".join(row["spec"])
+        return "named" if self.c.symbols[SPEC].get(self.key(row)) else "no"
+
+    def franz(self, row):
+        """How Franz stands to the Genera symbol."""
+        facts = self.facts(FRANZ, self.key(row))
+        if not facts:
+            return "absent"
+        if first(facts, "definition-status") != "defined":
+            return "exported, nothing defined"
+        ours, theirs = (first(self.facts(c, self.key(row)), "lambda-list") for c in (FRANZ, GENERA))
+        if not ours or not theirs:
+            return "defined"
+        issues = lambda_issues(shape(theirs), shape(ours))[0]
+        return "differs: " + "; ".join(i.replace("spec", "Genera") for i in issues) if issues else "takes the Genera calls"
+
+    def table(self, title, text, header, rows):
+        rows = sorted(rows)
+        self.lines += ["", f"## {title} ({len(rows)})", "", text, "",
+                       "| " + " | ".join(header) + " |", "|" + " --- |" * len(header)]
+        self.lines += ["| " + " | ".join(row) + " |" for row in rows]
+        return len(rows)
+
+    def arglist(self, row):
+        return code(first(self.c.inputs[GENERA][row["slug"]], "lambda-list"))
+
+    def build(self):
+        open_calls = [r for r in self.rows if (r.get("compared") or {}).get("rejects")
+                      and "genera-agrees" not in r["spec"] and r["spec"] != ["stub"]]
+        self.table("A. Calls of Genera that the fork rejects",
+                   "The column *Spec* is the status the ledger gives the fork against the specification.",
+                   ["Name", "Spec", "What the fork does not take", "Franz", "Genera", "Fork"],
+                   [[code(r["name"]), self.spec(r), "; ".join(r["compared"]["rejects"]), self.franz(r),
+                     code(r["compared"]["genera"]), code(r["compared"]["fork"])] for r in open_calls])
+        missing = [r for r in self.rows if not r["fork_exports"]]
+        public = [r for r in missing if set(r["packages"]) & {"clim", "clim-sys"}]
+        self.table("B. Names of `CLIM` and `CLIM-SYS` that the fork does not export",
+                   "*Ledger* says whether the ledger lists the name among the Franz extensions.",
+                   ["Name", "Spec", "Ledger", "Franz", "Genera"],
+                   [[code(r["name"]), self.spec(r), "Franz extension" if r["name"] in self.franz_only else "not listed",
+                     self.franz(r), self.arglist(r)] for r in public])
+        self.table("C. Names of `CLIM-SILICA` that the fork does not export",
+                   "The fork has no package of this name; some of these are internals of the Genera port.",
+                   ["Name", "Spec", "Franz", "Genera"],
+                   [[code(r["name"]), self.spec(r), self.franz(r), self.arglist(r)]
+                    for r in missing if r["packages"] == ["clim-silica"]])
+        no_setf = [r for r in self.rows if r["name"].startswith("(setf ") and not r["fork_defined"]]
+        self.table("D. Setf functions of Genera that were not found in the fork",
+                   "Found by a scan of the source text, not in a loaded image.",
+                   ["Name", "Accessor in the fork", "Franz"],
+                   [[code(r["name"]), "exported" if r["fork_exports"] else "absent", self.franz(r)] for r in no_setf])
+        empty = [r for r in self.rows if r["fork_exports"] and not r["fork_defined"]
+                 and not r["name"].startswith("(setf ") and r["spec"] != ["stub"]]
+        self.table("E. Exported by the fork with nothing defined, defined on Genera",
+                   "The ledger counts these among the exports without a definition and does not say that Genera defines them.",
+                   ["Name", "Franz", "Genera"], [[code(r["name"]), self.franz(r), self.arglist(r)] for r in empty])
+        self.table("F. Names outside the specification where the fork and Franz differ",
+                   "Exported by both and defined in both.",
+                   ["Name", "Difference", "Franz", "Fork"], list(self.beside_the_spec()))
+        hollow = [k for k in self.c.symbols[SPEC] if k in self.c.symbols[GENERA]
+                  and all(first(self.c.inputs[GENERA][s], "definition-status") != "defined"
+                          for s in self.c.symbols[GENERA][k])]
+        self.table("G. Names of the specification that Genera exports with nothing defined",
+                   "Not a gap of the fork. Genera gives no behaviour to compare with, so the specification and Franz decide.",
+                   ["Name", "Franz"],
+                   [[code(f"(setf {k[0]})" if k[1] else k[0]),
+                     {None: "absent", "defined": "defined"}.get(
+                         first(self.facts(FRANZ, k) or {}, "definition-status"), "exported, nothing defined")]
+                    for k in hollow])
+
+    def beside_the_spec(self):
+        for key in self.c.symbols[FRANZ]:
+            if key not in self.c.symbols[FORK] or key in self.c.symbols[SPEC]:
+                continue
+            franz = first(self.facts(FRANZ, key), "lambda-list")
+            fork, _ = self.c.fork_shape(key)
+            if (not franz or fork is None or first(self.facts(FRANZ, key), "definition-status") != "defined"
+                    or not self.c.fork_defined(key[0])):
+                continue
+            rejects = lambda_issues(shape(franz), fork)[0]
+            extra = lambda_issues(fork, shape(franz))[0]
+            text = ["the fork rejects: " + "; ".join(i.replace("spec", "Franz") for i in rejects)] * bool(rejects)
+            text += ["Franz rejects: " + "; ".join(i.replace("spec", "the fork") for i in extra)] * bool(extra)
+            if text:
+                name = f"(setf {key[0]})" if key[1] else key[0]
+                yield [code(name), ". ".join(text), code(franz), code("(" + render(fork) + ")")]
+
+
+HEAD = """# Divergences that the mechanical ledger does not show
+
+Written by `Tools/parity/divergences.py`; do not edit. The ledger
+(`../mechanical/`) compares the fork and Franz CLIM 2 with the specification. It
+does not compare them with CLIM 72.0 on Genera. This file does, symbol by symbol.
+
+Only names and argument lists are compared. An argument list says what a call may
+contain, not what it does. The groups of behaviour differences the tests accept are in
+`Tests/parity/genera/known-gaps.lisp`. The reading of these lists is in
+`../../reports/cart-franz.md`.
+
+*Franz* tells how Franz CLIM 2 stands to the Genera symbol. "takes the Genera calls"
+means that its argument list allows every call the Genera list allows. "absent"
+means that Franz does not export the name; for a setf function, that none was found."""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("inputs", "ledger", "output"):
+        parser.add_argument(name)
+    options = parser.parse_args()
+    root = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    with open(options.inputs) as stream:
+        inputs = json.load(stream)
+    with open(options.ledger) as stream:
+        ledger = json.load(stream)
+    report = Report(Comparison(inputs, ledger, root), ledger)
+    report.build()
+    with open(options.output, "w") as stream:
+        stream.write(HEAD + "\n" + "\n".join(report.lines) + "\n")
+    print("\n".join(line for line in report.lines if line.startswith("## ")))
+
+
+if __name__ == "__main__":
+    main()
