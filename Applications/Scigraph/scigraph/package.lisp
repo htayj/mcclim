@@ -257,7 +257,6 @@ advised of the possiblity of such damages.
                           #:with-presentation-input-context
                           #:with-input-context
                           #:sheet
-                          #:accept-values-choose-from-sequence
                           #:alist-subset
                           #:invisible-object
 

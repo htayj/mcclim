@@ -55,3 +55,7 @@
       (put #\Return))
     (nth-value 0 (sb-ext:with-timeout 10
                    (accept 'string :stream window :prompt nil)))))
+
+(defun operator-arguments (name)
+  (sb-introspect:function-lambda-list
+   (fdefinition (or (find-symbol name "CLIM") (find-symbol name "CLIM-INTERNALS")))))

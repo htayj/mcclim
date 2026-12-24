@@ -421,10 +421,12 @@
     ((stream standard-encapsulating-stream) &key pointer))
 
 (defmethod* (setf stream-pointer-position)
-    (x y (stream standard-encapsulating-stream))
+    (x y (stream standard-encapsulating-stream) &key (pointer nil pointer-p))
   (let ((*original-stream* stream)
         (stream (slot-value stream 'stream)))
-    (setf (stream-pointer-position stream) (values x y))))
+    (if pointer-p
+        (setf (stream-pointer-position stream :pointer pointer) (values x y))
+        (setf (stream-pointer-position stream) (values x y)))))
 
 (def-stream-method stream-set-input-focus
     ((stream standard-encapsulating-stream)))
@@ -570,7 +572,8 @@
                                             (parent-cache nil)))
 
 (def-stream-method redisplay-output-record
-    (record (stream standard-encapsulating-stream) &optional check-overlapping))
+    (record (stream standard-encapsulating-stream)
+            &optional check-overlapping x y parent-x parent-y))
 
 (def-stream-method find-child-output-record
     ((stream standard-encapsulating-stream) use-old-records record-type &rest args))

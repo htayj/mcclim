@@ -146,7 +146,7 @@
     (setf (frame-transform-glyphs frame) transform-glyphs)))
 
 (define-draw-text-test-command (com-draw-to-stream :keystroke (#\p :control)) ()
-  (let (port dest args)
+  (let ((stream *standard-input*) port dest args)
     (with-simple-restart (abort "Abort COM-DRAW-TO-STREAM")
       (accepting-values (stream :own-window t :align-prompts t)
         (setf port (accept 'symbol :stream stream :prompt "Backend" :default nil))

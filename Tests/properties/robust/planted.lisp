@@ -1,0 +1,43 @@
+(cl:in-package #:clim-properties)
+
+(define-planted-defect robust.requests-are-dropped
+    (:suite :mcclim.properties.robust :method (handle-event (sheet climi::lambda-event)))
+  (lambda (sheet event)
+    (declare (ignore sheet event))))
+
+(define-planted-defect robust.waiting-does-not-block
+    (:suite :mcclim.properties.robust
+     :method (climi::queue-listen-or-wait (climi::simple-queue t t)))
+  (lambda (queue timeout wait-function)
+    (declare (ignore timeout))
+    (call-original queue 0 wait-function)))
+
+(define-planted-defect robust.background-is-not-repainted
+    (:suite :mcclim.properties.robust
+     :method (handle-repaint :before (climi::always-repaint-background-mixin t)))
+  (lambda (sheet region)
+    (declare (ignore sheet region))))
+
+(define-planted-defect robust.moved-sheets-are-not-repainted
+    (:suite :mcclim.properties.robust :function climi::dispatch-repaint-region)
+  (lambda (&rest arguments)
+    (declare (ignore arguments))))
+
+(define-planted-defect robust.resizing-is-ignored
+    (:suite :mcclim.properties.robust
+     :method (handle-event (climi::mirrored-sheet-mixin window-configuration-event)))
+  (lambda (sheet event)
+    (declare (ignore sheet event))))
+
+(define-planted-defect robust.tracking-buffers-stale-sheet
+    (:suite :mcclim.properties.robust
+     :method (event-read (climi::standard-sheet-input-mixin)))
+  (lambda (sheet)
+    (let ((event (call-original sheet)))
+      (with-output-buffered ((event-sheet event))
+        event))))
+
+(define-planted-defect robust.redisplay-keeps-old-records
+    (:suite :mcclim.properties.robust :function erase-output-record)
+  (lambda (record stream &optional errorp)
+    (declare (ignore record stream errorp))))

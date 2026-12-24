@@ -130,8 +130,6 @@ if there is one, or STREAM"
 ;;; The basic input and output stream protocols, as specified by the Gray
 ;;; stream proposal in Chapter Common Lisp Streams .
 
-;;; Not yet, apparently
-#+nil
 (def-stream-method streamp ((stream standard-encapsulating-stream)))
 
 (def-stream-method input-stream-p

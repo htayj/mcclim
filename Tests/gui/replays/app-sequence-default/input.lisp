@@ -1,0 +1,11 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (settle)
+  (enter "Ask")
+  (wait-for-log "ASKING")
+  (key "Return")
+  (pause .3)
+  (snap "accepted")
+  (wait-for-log "ACCEPTED (1 2)")
+  (enter "Leave"))

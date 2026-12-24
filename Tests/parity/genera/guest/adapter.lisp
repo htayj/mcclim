@@ -94,3 +94,8 @@
                    (error (c) (princ-to-string c)))
         :editor (handler-case (edited-text "abc" '())
                   (error (c) (princ-to-string c)))))
+
+(defun operator-arguments (name)
+  (values (scl:arglist (or (find-symbol name "CLIM")
+                           (find-symbol name "CLIM-SILICA")
+                           (find-symbol name "CLIM-INTERNALS")))))

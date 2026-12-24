@@ -99,6 +99,7 @@
     :accessor frame-panes-for-layout
     :documentation "alist of names and panes (as returned by make-pane).")
    (panes
+    :initarg :panes
     :initform nil
     :accessor frame-panes
     :documentation "The tree of panes in the current layout.")
@@ -733,8 +734,10 @@
                                     enable
                                     (state nil state-supplied-p)
                                     save-under (frame-class frame-name)
+                                    pretty-name
+                                    left top right bottom width height
                                &allow-other-keys)
-  (declare (ignore save-under))
+  (declare (ignore save-under pretty-name left top right bottom width height))
   (with-keywords-removed (options (:frame-manager :enable :state
                                    :save-under :frame-class))
     (let ((frame (apply #'make-instance frame-class :name frame-name options)))

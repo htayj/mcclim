@@ -37,7 +37,11 @@
       (write-string font (medium-drawable stream)))))
 
 (defmacro with-output-to-postscript-stream
-    ((stream-var file-stream &rest options) &body body)
+    ((stream-var file-stream &rest options
+      &key device-type multi-page scale-to-fit orientation header-comments
+      &allow-other-keys)
+     &body body)
+  (declare (ignore device-type multi-page scale-to-fit orientation header-comments))
   `(with-output-to-drawing-stream (,stream-var :ps ,file-stream ,@options)
      ,@body))
 

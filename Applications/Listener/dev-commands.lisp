@@ -144,11 +144,10 @@
     ;;
     (when (typep fn 'generic-function)
       (return-from accept fn))
-    (handler-case
-	(fdefinition fn)
-      (error ()
-	(simple-parse-error "~S is not the name of a generic function."
-			    fn)))))
+    (let ((function (ignore-errors (fdefinition fn))))
+      (if (typep function 'generic-function)
+          function
+          (simple-parse-error "~S is not the name of a generic function." fn)))))
 
 (define-presentation-method present (object (type bytes)
                                      stream (view textual-view)

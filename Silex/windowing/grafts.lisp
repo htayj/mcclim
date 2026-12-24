@@ -17,7 +17,9 @@
    (units :initform :device
           :initarg :units
           :reader graft-units)
-   (mirror :initarg :mirror)))
+   (mirror :initarg :mirror)
+   (lock :initform (clim-sys:make-recursive-lock "graft lock")
+         :reader graft-lock)))
 
 (defun graftp (x)
   (typep x 'graft))
@@ -41,9 +43,17 @@
 (defmethod sheet-native-region ((sheet graft))
   +everywhere+)
 
-(defmacro with-graft-locked (graft &body body)
-  `(let ((graft ,graft))
-     ,@body))
+(defun invoke-with-graft-locked (continuation sheet)
+  (if-let ((graft (graft sheet)))
+    (clim-sys:with-recursive-lock-held ((graft-lock graft))
+      (funcall continuation))
+    (funcall continuation)))
+
+(defmacro with-graft-locked ((graft) &body body)
+  (with-gensyms (continuation)
+    `(flet ((,continuation () ,@body))
+       (declare (dynamic-extent (function ,continuation)))
+       (invoke-with-graft-locked (function ,continuation) ,graft))))
 
 (defmethod graft-pixel-aspect-ratio ((graft graft))
   (let ((x/inch (graft-pixels-per-inch graft :orientation :horizontal))

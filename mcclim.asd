@@ -88,6 +88,7 @@ interface management system."
 
 (defsystem "mcclim/test"
   :depends-on ("mcclim"
+               "mcclim-svg"
                "fiveam"
                "mcclim/test-util")
   :components ((:module "Tests"
@@ -128,7 +129,29 @@ interface management system."
                                            (:file "standard-presentations")))
                              (:module "frames"
                               :depends-on ("package")
-                              :components ((:file "define-application-frame"))))))
+                              :components ((:file "define-application-frame")))
+                             (:module "ledger"
+                              :depends-on ("package")
+                              :serial t
+                              :components ((:file "support")
+                                           (:file "stream-options")
+                                           (:file "gadgets")
+                                           (:file "commands")
+                                           (:file "menus")
+                                           (:file "events")
+                                           (:file "stream-pointer")
+                                           (:file "repaint")
+                                           (:file "grafts")
+                                           (:file "bitmap-files")
+                                           (:file "lambda-lists")
+                                           (:file "item-lists")
+                                           (:file "frame-panes")
+                                           (:file "redisplay")
+                                           (:file "output-records")
+                                           (:file "compose")
+                                           (:file "copy-area")
+                                           (:file "streams")
+                                           (:file "dialogs"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 
@@ -241,6 +264,13 @@ interface management system."
                                            (:file "space")
                                            (:file "panes")
                                            (:file "frames")
+                                           (:file "planted")
+                                           (:file "regressions")))
+                             (:module "robust"
+                              :serial t
+                              :components ((:file "port")
+                                           (:file "frames")
+                                           (:file "scripts")
                                            (:file "planted")
                                            (:file "regressions"))))))
   :perform (test-op (operation component)

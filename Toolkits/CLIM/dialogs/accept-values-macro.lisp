@@ -138,8 +138,19 @@
 (defmethod run-frame-top-level ((frame accept-values) &key &allow-other-keys)
   (accept-values-top-level frame))
 
-(defmacro accepting-values ((&optional (stream t) &rest args)
-                            &body body)
+(defmacro accepting-values
+    ((&optional (stream t) &rest args
+      &key own-window exit-boxes initially-select-query-identifier
+           modify-initial-query resynchronize-every-pass resize-frame
+           align-prompts label scroll-bars x-position y-position width height
+           command-table frame-class
+      &allow-other-keys)
+     &body body)
+  (declare (ignore own-window exit-boxes initially-select-query-identifier
+                   modify-initial-query resynchronize-every-pass resize-frame
+                   align-prompts label scroll-bars x-position y-position width height
+                   command-table frame-class)
+           #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (stream '*standard-input*)
     (with-gensyms (cont)
       `(flet ((,cont (,stream) ,@body))

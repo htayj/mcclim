@@ -23,9 +23,11 @@
   (unless (eq element (first (elements history)))
     (push element (elements history))))
 
-(defmethod pop-element ((history history))
-  (pop (elements history))
-  (first (elements history)))
+(defmethod remove-element ((element t) (history history))
+  (removef (elements history) element :test #'eq))
+
+(defmethod previous-element ((element t) (history history))
+  (find element (elements history) :test-not #'eq))
 
 (defmethod clear ((history history))
   (setf (elements history) '()))
@@ -171,7 +173,14 @@
                             :keystroke     (#\l :meta))
       ()
     (with-history (state history)
-      (setf (root-place state :run-hook-p t) (pop-element history))))
+      (let* ((current  (root-place state))
+             (previous (previous-element current history)))
+        (cond (previous
+               (setf (root-place state :run-hook-p t) previous)
+               (remove-element current history)
+               (redisplay-frame-pane *application-frame* (history-pane)))
+              (t
+               (beep))))))
 
   (define-command (com-clear :command-table navigation-command-table
                              :name          t)

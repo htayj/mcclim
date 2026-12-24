@@ -280,6 +280,7 @@
                                imports)
                      (:shadow #:describe #:describe-object)
                      (:export #:describe #:describe-object)
+                     (:export #:stream-pathname #:stream-truename)
                      (:export
                       ,@(mapcar #'symbol-name export-ansi)
                       ,@(mapcar #'symbol-name export-gray) )) ))))
@@ -329,6 +330,7 @@
    #:stream-fresh-line
    #:stream-line-column
    #:stream-listen
+   #:stream-pathname
    #:stream-peek-char
    #:stream-read-byte
    #:stream-read-char
@@ -336,6 +338,7 @@
    #:stream-read-line
    #:stream-start-line-p
    #:stream-terpri
+   #:stream-truename
    #:stream-unread-char
    #:stream-write-byte
    #:stream-write-char
@@ -2196,6 +2199,8 @@
    #:medium-clear-area
    #:medium-clipping-region
    #:medium-copy-area
+   #:output-copying-medium-mixin
+   #:output-copying-stream-mixin
    #:medium-draw-ellipse*
    #:medium-draw-line*
    #:medium-draw-lines*

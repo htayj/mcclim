@@ -157,7 +157,10 @@
           (funcall (output-record-displayer record) stream))))))
 
 (defmethod compute-difference-set ((record standard-updating-output-record)
-                                   &optional (check-overlapping t))
+                                   &optional (check-overlapping t)
+                                             offset-x offset-y old-offset-x old-offset-y)
+  ;; Output records hold stream coordinates, so there is nothing to offset.
+  (declare (ignore offset-x offset-y old-offset-x old-offset-y))
   (collect (erases draws)
     (ecase (output-record-dirty record)
       (:update
@@ -176,8 +179,26 @@
                           (output-record-unique-id record-1)
                           (output-record-id-test record-1)))))
     (if (null check-overlapping)
-        (list (erases) nil (draws)      nil nil)
-        (list      nil nil (draws) (erases) nil))))
+        (values (erases) nil (draws)      nil nil)
+        (values      nil nil (draws) (erases) nil))))
+
+(defmethod augment-draw-set ((record output-record)
+                             erases moves draws erase-overlapping move-overlapping
+                             &optional x-offset y-offset old-x-offset old-y-offset)
+  (declare (ignore x-offset y-offset old-x-offset old-y-offset))
+  (labels ((erased-p (record)
+             (some (lambda (erase)
+                     (region-intersects-region-p record (second erase)))
+                   erases))
+           (visit (record)
+             (when (and (displayed-output-record-p record)
+                        (not (find record draws :key #'first))
+                        (not (find record erases :key #'first))
+                        (erased-p record))
+               (push (list record (copy-bounding-rectangle record)) draws))
+             (map-over-output-records #'visit record)))
+    (visit record))
+  (values erases moves draws erase-overlapping move-overlapping))
 
 (defvar *no-unique-id* (cons nil nil))
 
@@ -226,14 +247,14 @@
                                 unique-id)
   (add-to-map cache child unique-id (tester-function cache)))
 
-;; USE-OLD-ELEMENTS?
-(defmethod decache-output-record ((cache updating-output-map-mixin)
-                                  (child updating-output-record)
-                                  use-old-elements)
-  (declare (ignore use-old-elements))
-  (delete-from-map cache
-                   (output-record-unique-id child)
-                   (tester-function cache)))
+(defmethod decache-child-output-record ((cache updating-output-map-mixin)
+                                        (child updating-output-record)
+                                        use-old-elements)
+  (when use-old-elements
+    (delete-from-map cache
+                     (output-record-unique-id child)
+                     (tester-function cache)))
+  nil)
 
 (defun output-record-cache-ok (record cache-value)
     (funcall (output-record-cache-test record)
@@ -416,26 +437,43 @@
 
 (defmethod redisplay-output-record ((record updating-output-record)
                                     (stream updating-output-stream-mixin)
-                                    &optional (check-overlapping t))
+                                    &optional (check-overlapping t)
+                                              x y parent-x parent-y)
   (with-stream-page-layout (stream (record-text-cursor record)
                                    (record-page-layout record))
     (let ((*current-updating-output* record)
           (stream-cursor (stream-text-cursor stream)))
       (setf (cursor-position stream-cursor)
-            (output-record-start-cursor-position record))
+            (redisplay-start-position record x y parent-x parent-y))
       (when (stream-redisplaying-p stream)
         (compute-new-output-records/invoke-displayer record stream)
         (set-updating-output-status record :update)
         (return-from redisplay-output-record))
       (with-stream-redisplaying (stream)
         (compute-new-output-records record stream))
-      (let ((difference-set (compute-difference-set record check-overlapping)))
+      (multiple-value-bind (erases moves draws erase-overlapping move-overlapping)
+          (compute-difference-set record check-overlapping)
         (note-output-record-child-changed
          (output-record-parent record) record :change
          nil (old-bounds record) stream
-         :difference-set difference-set
-         :check-overlapping check-overlapping))))
+         erases moves draws erase-overlapping move-overlapping))))
   (force-output stream))
+
+;;; X and Y are relative to the parent of the record. PARENT-X and PARENT-Y stand in
+;;; for the position of the parent.
+(defun redisplay-start-position (record x y parent-x parent-y)
+  (multiple-value-bind (start-x start-y) (output-record-start-cursor-position record)
+    (multiple-value-bind (old-parent-x old-parent-y)
+        (if-let ((parent (output-record-parent record)))
+          (output-record-position parent)
+          (values 0 0))
+      (flet ((start (given start parent old-parent)
+               (if (or given parent)
+                   (+ (or given (- start old-parent))
+                      (or parent old-parent))
+                   start)))
+        (values (start x start-x parent-x old-parent-x)
+                (start y start-y parent-y old-parent-y))))))
 
 ;;; Suppress the got-sheet/lost-sheet notices during redisplay.
 
@@ -550,7 +588,7 @@
 
 (defmethod propagate-output-record-changes
     (record child mode &optional old-position old-bounding-rectangle
-                                 difference-set check-overlapping)
+                                 erases moves draws erase-overlapping move-overlapping)
   (declare (ignore old-position))
   (ecase mode
     (:none
@@ -563,24 +601,24 @@
     ((:change :move :clear)
      (with-bounding-rectangle* (x1 y1 x2 y2) old-bounding-rectangle
        (recompute-extent-for-changed-child record child x1 y1 x2 y2))))
-  (values difference-set check-overlapping))
+  (values :change erases moves draws erase-overlapping move-overlapping))
 
 (defmethod note-output-record-child-changed
     (record child mode old-position old-bounding-rectangle stream
-     &key difference-set check-overlapping)
+     &optional erases moves draws erase-overlapping move-overlapping)
   (when (stream-redisplaying-p stream)
     (return-from note-output-record-child-changed))
   (if (propagate-output-record-changes-p
        record child mode old-position old-bounding-rectangle)
       (let ((old-bbox (copy-bounding-rectangle record)))
-        (multiple-value-bind (difference-set check-overlapping)
+        (multiple-value-bind (mode erases moves draws
+                              erase-overlapping move-overlapping)
             (with-stream-history-locked (stream :propagate)
               (propagate-output-record-changes
                record child mode old-position old-bounding-rectangle
-               difference-set check-overlapping))
+               erases moves draws erase-overlapping move-overlapping))
           (note-output-record-child-changed
-           (output-record-parent record) record :change nil old-bbox stream
-           :difference-set difference-set
-           :check-overlapping check-overlapping)))
-      (destructuring-bind (erases moves draws erases* moves*) difference-set
-        (incremental-redisplay stream nil erases moves draws erases* moves*))))
+           (output-record-parent record) record mode nil old-bbox stream
+           erases moves draws erase-overlapping move-overlapping)))
+      (incremental-redisplay stream nil erases moves draws
+                             erase-overlapping move-overlapping)))

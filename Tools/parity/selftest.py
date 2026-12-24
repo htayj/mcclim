@@ -56,6 +56,10 @@ class Comparison(unittest.TestCase):
         self.assert_kinds("a &key b", "a &key &allow-other-keys", False, False, False,
                           extra_keys=["b"])
 
+    def test_optional_names_with_rest_extend(self):
+        self.assert_kinds("a b", "&optional a b &rest c", False, False, True)
+        self.assert_kinds("a b", "&optional a &rest c", False, True, False)
+
     def test_nested_list(self):
         self.assert_kinds("(a &key b) &body c", "(a &key) &body c", True, False, False)
         self.assert_kinds("(a) &body c", "a &body c", True, False, False)
@@ -86,6 +90,16 @@ class Ledger(unittest.TestCase):
         for row in inside:
             self.assertEqual({row[side]["status"] for side in ("mcclim", "franz")},
                              {"not-in-published-text"})
+
+    def test_genera_decides_only_where_mcclim_has_its_arguments(self):
+        rows = {row["name"]: row["mcclim"] for row in self.ledger["entries"]}
+        for name in self.ledger["genera_arguments"]:
+            self.assertEqual(rows[name]["status"], "genera-agrees")
+        entry = {"name": "medium-draw-rectangles*"}
+        tool = ledger.Implementation({}, None, set(), {}, None, (), ledger.GENERA_ARGUMENTS)
+        for arglist, same in (("medium position-seq filled", True), ("medium position-seq", False)):
+            found = {"lambda": spec.lambda_facts(spec.read_arglist(arglist))}
+            self.assertEqual(tool.same_as_genera(entry, found), same)
 
     def test_original_text_decides(self):
         rows = {row["name"]: row for row in self.ledger["entries"]}

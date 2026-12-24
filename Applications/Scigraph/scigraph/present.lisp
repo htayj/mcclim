@@ -28,7 +28,7 @@ advised of the possiblity of such damages.
 (in-package :graph)
 
 (define-presentation-type graph ()
-  :description "a graph" 
+  :description "graph" 
   :printer ((object stream)
 	    (format stream "~A" (name object)))
   :parser ((stream)
@@ -36,7 +36,7 @@ advised of the possiblity of such damages.
 	   (error "You must select a graph with the mouse.")))
 
 (define-presentation-type graph-data ()
-  :description "a graph dataset" 
+  :description "graph dataset" 
   :printer ((object stream)
 	    (format stream "~A" (name object)))
   :parser ((stream)
@@ -297,21 +297,6 @@ advised of the possiblity of such damages.
 		      :alu (if selected-p %draw %erase))
       (force-output stream))))
 
-#-clim-2
-(define-presentation-type dash-pattern ()
-  :description "a line dash pattern"
-  :parser ((stream)
-	   (completing-from-suggestions (stream)
-	     (dotimes (i 7)
-	       (suggest (princ-to-string i) i))))
-  :printer ((object stream)
-	    (draw-dash-sample stream object nil nil))
-  :accept-values-displayer
-  ((stream object query-identifier)
-   (accept-values-choose-from-sequence
-     stream *dash-pattern-alist* object query-identifier
-     :drawer #'draw-dash-sample)))
-
 (define-presentation-type-abbreviation dash-pattern ()
   `((member ,@(let ((numbers nil))
 		(dotimes (i 7) (push i numbers))
@@ -338,13 +323,13 @@ advised of the possiblity of such damages.
 ;;; a solution until CLIM gets better.
 ;;; CLIM IS BETTER NOW (CLIM 2.0.BETA).  LETS GET RID OF THIS.  JPM.
 (define-presentation-type string-or-none ()
-  :description "a string or None"
+  :description "string or None"
   :printer ((object stream)
 	    (if (or (not object) (equal object ""))
 		(write-string "None" stream)
 	      (present object 'string :stream stream)))
   :parser ((stream)
-	   (let ((string (accept 'string :stream stream :prompt nil :default nil)))
+	   (let ((string (read-token stream)))
 	     (setq string (string-trim '(#\space) string))
 	     (if (or (string= string "") 
 		     (string-equal string "None"))
@@ -352,7 +337,7 @@ advised of the possiblity of such damages.
 	       (values string 'string-or-none)))))
 
 (define-presentation-type number-or-none ()
-  :description "a number or None"
+  :description "number or None"
   :printer ((object stream)
 	    (if object
 		(present object 'number :stream stream)
@@ -361,7 +346,7 @@ advised of the possiblity of such damages.
 	   (let ((string (read-token stream)))
 	     (if (string-equal (string-trim '(#\space) string) "None")
 		 (values nil 'number-or-none)
-		 (let ((number (read-from-string string)))
+		 (let ((number (read-from-string string nil nil)))
 		   (if (numberp number)
 		       (values number 'number-or-none)
 		       (input-not-of-required-type stream string 'number-or-none)))))))
