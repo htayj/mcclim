@@ -74,3 +74,7 @@
 (define-regression render.miter-is-whole-or-a-bevel.sharper
     render.miter-is-whole-or-a-bevel
   10 4)
+
+(define-regression render.filled-polygon-is-odd-even.star
+    render.filled-polygon-is-odd-even
+  (5 0) (8 10) (0 4) ((10 4) (2 10)) 3 40)

@@ -1,6 +1,6 @@
 (in-package #:mcclim-render)
 
-(defun draw-contours (image design contours transformation clipping-region)
+(defun draw-contours (image design contours mask transformation clipping-region)
   (let* ((image-array (pattern-array image))
          (x1 0)
          (y1 0)
@@ -12,7 +12,7 @@
                         (type octet alpha))
                (set-value x y)))
         (declare (dynamic-extent #'draw))
-        (map-contour-coverage contours transformation x1 y1 x2 y2 #'draw)))))
+        (map-contour-coverage contours mask transformation x1 y1 x2 y2 #'draw)))))
 
 (defun stroke-paths (medium image design paths line-style transformation clipping-region)
   (draw-contours image design
@@ -22,8 +22,8 @@
                        nconc (stroke-contours path thickness
                                               (line-style-joint-shape line-style)
                                               (line-style-cap-shape line-style)))
-                 transformation clipping-region))
+                 +non-zero+ transformation clipping-region))
 
 (defun fill-paths (image design paths transformation clipping-region)
   (draw-contours image design (mapcar #'path-reversed-points paths)
-                 transformation clipping-region))
+                 +odd-even+ transformation clipping-region))

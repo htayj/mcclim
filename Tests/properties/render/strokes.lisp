@@ -173,6 +173,41 @@ the distance from a place to the ink, or minus the distance to its edge."
              (list (+ 28 width) (+ 28 height)) (list 28 (+ 28 height)))
        thickness joint))))
 
+(defun render-odd-even-levels (points size)
+  "The levels of ink of the pixels of a filled polygon, from 16 lines through each row."
+  (let ((levels (make-array (list size size) :initial-element 0)))
+    (dotimes (line (* 16 size) levels)
+      (loop with y = (/ (+ line 1/2) 16)
+            for (from to) on (sort (loop for ((x1 y1) (x2 y2))
+                                           on (append points (list (first points)))
+                                         while x2
+                                         unless (eq (< y y1) (< y y2))
+                                           collect (+ x1 (* (- x2 x1)
+                                                            (/ (- y y1) (- y2 y1)))))
+                                   #'<)
+              by #'cddr
+            do (loop for x from (floor from) below to
+                     do (incf (aref levels (floor y) x)
+                              (* 255/16 (- (min to (1+ x)) (max from x)))))))))
+
+;;; The specification and Genera use the odd-even rule; see genera/joints.lisp.
+(defproperty render.filled-polygon-is-odd-even
+    ((a (gen-render-vertex)) (b (gen-render-vertex)) (c (gen-render-vertex))
+     (others (list (gen-render-vertex) :max-length 4)) (scale (gen-integer-in 1 3))
+     (tolerance (gen-member 40)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((points (loop for (x y) in (list* a b c others)
+                       collect (list (+ 2 (* scale x)) (+ 2 (* scale y)))))
+         (levels (render-odd-even-levels points 34))
+         (image (with-raster-image (stream)
+                  (draw-polygon* stream (apply #'append points) :filled t))))
+    (dotimes (y 34)
+      (dotimes (x 34)
+        (let ((ink (- 255 (logand 255 (pixel image x y))))
+              (expected (aref levels y x)))
+          (holds (<= (abs (- expected ink)) tolerance)
+                 "~D levels at (~D ~D), not ~D" ink x y (round expected)))))))
+
 ;;; Genera and X draw a miter down to 11 degrees; see genera/joints.lisp.
 (defproperty render.miter-is-whole-or-a-bevel
     ((degrees (gen-integer-in 4 170)) (thickness (gen-integer-in 1 5)))

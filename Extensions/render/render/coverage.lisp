@@ -1,8 +1,9 @@
 (in-package #:mcclim-render)
 
-;;; MAP-CONTOUR-COVERAGE finds how much of each pixel lies inside closed contours,
-;;; that is, where their winding numbers do not add up to 0. A place that several
-;;; contours cover counts once.
+;;; MAP-CONTOUR-COVERAGE finds how much of each pixel lies inside closed contours. A
+;;; place is inside if the sum of their winding numbers there has a bit in common with
+;;; the mask: any bit for the ink of a line, where a place that several contours cover
+;;; counts once, and the lowest one for the odd-even rule of polygons.
 ;;;
 ;;; The rows are visited from top to bottom. The edges in a row are cut into pieces
 ;;; at the borders of the pixels. Each row is then visited from left to right with
@@ -21,6 +22,9 @@
 the number of crossings can grow with the square of the number of pieces.")
 
 (defconstant +strips+ 64)
+
+(defconstant +non-zero+ -1)
+(defconstant +odd-even+ 1)
 
 (defun make-floats (size)
   (make-array size :element-type 'double-float))
@@ -46,9 +50,11 @@ the winding number changes by from the left to the right of the edge."
 
 (defstruct (pixel-row (:conc-name row-)
                       (:constructor make-row
-                          (width &aux (used (make-array width :element-type 'bit
-                                                              :initial-element 0))
-                                      (heads (make-indices width)))))
+                          (width mask
+                           &aux (used (make-array width :element-type 'bit
+                                                        :initial-element 0))
+                                (heads (make-indices width)))))
+  (mask +non-zero+ :type fixnum)
   ;; The pieces of each pixel are a linked list.
   (used nil :type simple-bit-vector)
   (heads nil :type indices)
@@ -196,13 +202,18 @@ the winding number changes by from the left to the right of the edge."
                      (add-piece row (- column left) x y border next sign)
                      (setf x border y next))))))))
 
+(declaim (inline inside-p))
+(defun inside-p (row winding)
+  (declare (type pixel-row row) (type fixnum winding))
+  (logtest (row-mask row) winding))
+
 (defun profile-coverage (row bottom)
   (declare (type pixel-row row) (type double-float bottom) (optimize speed))
   (let ((coverage 0d0) (winding 0))
     (declare (type double-float coverage) (type fixnum winding))
     (dotimes (index (row-profile-count row) coverage)
       (incf winding (aref (row-profile-changes row) index))
-      (unless (zerop winding)
+      (when (inside-p row winding)
         (incf coverage (- (if (= (1+ index) (row-profile-count row))
                               bottom
                               (aref (row-profile-ys row) (1+ index)))
@@ -245,13 +256,13 @@ the winding number changes by from the left to the right of the edge."
                        (aref signs place) (aref (row-signs row) index))
                  (incf count))))
     (dotimes (index count)
-      (unless (zerop winding)
+      (when (inside-p row winding)
         (incf coverage (- (aref xs index) last)))
       (setf last (aref xs index))
       (incf winding (aref signs index)))
-    (if (zerop winding)
-        coverage
-        (+ coverage (- (+ left 1d0) last)))))
+    (if (inside-p row winding)
+        (+ coverage (- (+ left 1d0) last))
+        coverage)))
 
 (defun crossing-height (row a b)
   "The height at which two pieces cross, or NIL."
@@ -318,9 +329,9 @@ the winding number changes by from the left to the right of the edge."
                   (right (* (- (aref (row-bottoms row) first) (aref (row-tops row) first))
                             (- (+ left 1d0) x))))
              (declare (type fixnum winding))
-             (unless (zerop winding)
+             (when (inside-p row winding)
                (incf coverage (- 1d0 right)))
-             (unless (zerop (+ winding (aref (row-signs row) first)))
+             (when (inside-p row (+ winding (aref (row-signs row) first)))
                (incf coverage right))))
           ((<= pieces +exact-pieces+)
            (let ((count (pixel-cuts row first top bottom)))
@@ -387,11 +398,11 @@ the winding number changes by from the left to the right of the edge."
           (row-profile-count row) 0)
     nil))
 
-(defun map-edge-coverage (edges left top right bottom function)
-  (declare (type edge-table edges) (type fixnum left top right bottom)
+(defun map-edge-coverage (edges mask left top right bottom function)
+  (declare (type edge-table edges) (type fixnum mask left top right bottom)
            (type function function) (optimize speed))
   (let* ((count (edges-count edges))
-         (row (make-row (- right left)))
+         (row (make-row (- right left) mask))
          (starts (make-indices (- bottom top)))
          (nexts (make-indices count))
          (active (make-indices count))
@@ -436,7 +447,7 @@ the winding number changes by from the left to the right of the edge."
              (setf active-count kept)
              (sweep-row row left y function))))
 
-(defun map-contour-coverage (contours transformation x1 y1 x2 y2 function)
+(defun map-contour-coverage (contours mask transformation x1 y1 x2 y2 function)
   "Call FUNCTION with the column, the row and the alpha value from 1 to 255 of each
 pixel from X1 Y1 below X2 Y2 that lies at least partly inside CONTOURS."
   (declare (type image-index x1 y1) (type image-dimension x2 y2))
@@ -450,4 +461,4 @@ pixel from X1 Y1 below X2 Y2 that lies at least partly inside CONTOURS."
               (right (min x2 (1+ (pixel-index max-x))))
               (bottom (min y2 (1+ (pixel-index max-y)))))
           (when (and (< left right) (< top bottom))
-            (map-edge-coverage edges left top right bottom function)))))))
+            (map-edge-coverage edges mask left top right bottom function)))))))

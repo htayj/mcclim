@@ -42,3 +42,11 @@
     (if (and (eq joint :miter) (< 2.6 angle))
         '()
         (call-original corner in out half angle joint))))
+
+(define-planted-defect render.polygons-count-every-winding
+    (:suite :mcclim.properties.render :function mcclim-render::fill-paths)
+  (lambda (image design paths transformation clipping-region)
+    (mcclim-render::draw-contours image design
+                                  (mapcar #'mcclim-render::path-reversed-points paths)
+                                  mcclim-render::+non-zero+ transformation
+                                  clipping-region)))
