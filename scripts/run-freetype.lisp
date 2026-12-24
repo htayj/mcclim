@@ -154,12 +154,13 @@
         (unless (every (lambda (a b) (<= (abs (- a b)) 3)) (reverse upright) turned)
           (format nil "upright ~A, turned ~A" upright turned))))))
 
-(check-known-failure ("DRAW-TEXT* with the default alignment" ":BASELINE fell through ECASE")
+(check ("DRAW-TEXT* with the default alignment")
   (window-clear *stream*)
   (draw-text* *stream* "Hamburg" 200 150 :text-style (first *styles*))
-  (unless (ink-box) "no ink"))
+  (compare-boxes (expected-box "Hamburg" (first *styles*) 200 150 :left :baseline)
+                 (ink-box) 2))
 
-(check-known-failure ("stream output" ":BASELINE fell through ECASE")
+(check ("stream output")
   (window-clear *stream*)
   (format *stream* "Hamburg")
   (unless (ink-box) "no ink"))

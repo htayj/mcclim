@@ -362,7 +362,7 @@ or NIL if the current transformation is the identity transformation."
                     #+ (or) (:baseline y)                            ; OK
                     (:center (+ y ascent (- (/ text-height 2.0s0))))
                     (:bottom (- y descent))))))
-      (unless (eq align-x :left)
+      (unless (member align-x '(:left :baseline))
         ;; This is the worst case - we need to compute whole text width what
         ;; requires walking all lines char-by char.
         (let ((text-width (clim:text-size medium string :start start :end end)))
