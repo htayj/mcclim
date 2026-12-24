@@ -29,6 +29,7 @@ STATUSES = {
     "operator-kind": "exists as another kind of operator, such as a function for a generic function",
     "exported-elsewhere": "matches, but is exported from another package than the spec's",
     "keywords-unnamed": "accepts the spec's keywords without naming them in an argument list",
+    "genera-agrees": "differs from the spec and is the same as CLIM 2 on Genera, which decides",
     "extended": "accepts every call the spec allows, and more",
     "optional-absent": "the spec recommends it and does not require it",
     "conforms": "present, exported and matching in every measured respect",
@@ -37,18 +38,22 @@ RANK = list(STATUSES)
 
 # Markers were read one by one; a marker that is only a comment is not a stub.
 STUBS = {
-    "compose-in": "methods compiled out with #+nyi",
-    "compose-over": "methods compiled out with #+nyi",
     "medium-copy-area": "the basic-medium methods signal \"not implemented\", and the SDL2 "
-                        "OpenGL, PDF, SVG and PostScript media define none of their own",
-    "queue-repaint": "the standard-repainting-mixin method signals \"Not implemented yet!\" "
-                     "when the sheet has a mirrored ancestor",
+                        "OpenGL medium defines none of its own",
 }
 MARKERS_NOT_STUBS = {
     "accept": "the marker is a comment about default views",
-    "display-command-table-menu": "the marker belongs to the next form, "
-                                  "menu-choose-command-from-command-table",
     "note-gadget-deactivated": "the marker is a comment about re-arming",
+}
+
+# Argument lists read out of CLIM 72.0 on Genera, for entries where it and the
+# spec differ and McCLIM has the Genera list.
+GENERA_ARGUMENTS = {
+    "medium-draw-polygon*": "medium position-seq closed filled",
+    "medium-draw-rectangle*": "medium x1 y1 x2 y2 filled",
+    "medium-draw-rectangles*": "medium position-seq filled",
+    "medium-draw-ellipse*": "medium center-x center-y radius-1-dx radius-1-dy radius-2-dx "
+                            "radius-2-dy start-angle end-angle filled",
 }
 
 # Read from the port initialization methods, which take the server path apart.
@@ -81,19 +86,16 @@ def fact_kind(entry):
     return FACT_KIND[entry["kind"]]
 
 
-# Initargs that get past an &allow-other-keys method and then have no effect,
-# checked by making instances with them.
-DROPPED_INITARGS = {"text-margin", "draw", "record", "panes"}
-
 # The Franz scan stops at classes of the host Lisp, all of them conditions.
 HOST_CONDITIONS = {"error", "parse-error", "simple-error", "simple-condition", "warning"}
 
 
 class Implementation:
     def __init__(self, public, lookup, drawing_options, lexical, server_paths,
-                 stubs=(), dropped=()):
+                 stubs=(), genera_arguments=()):
         self.server_paths = server_paths
-        self.public, self.lookup, self.stubs, self.dropped = public, lookup, stubs, dropped
+        self.public, self.lookup, self.stubs = public, lookup, stubs
+        self.genera_arguments = genera_arguments
         self.drawing_options, self.lexical = drawing_options, lexical
 
     def exported_from(self, name, home):
@@ -165,10 +167,18 @@ class Implementation:
             breaks, unnamed, adds = lambda_issues(
                 specification.lambda_facts(entry["form"]), found["lambda"],
                 self.honoured_keys(entry, found), found.get("method_allow"))
-            issues += [("lambda-list", text) for text in breaks]
+            broken = "genera-agrees" if self.same_as_genera(entry, found) else "lambda-list"
+            issues += [(broken, text) for text in breaks]
             issues += [("keywords-unnamed", text) for text in unnamed]
             issues += [("extended", text) for text in adds]
         return issues
+
+    def same_as_genera(self, entry, found):
+        if entry["name"] not in self.genera_arguments:
+            return False
+        genera = specification.lambda_facts(
+            specification.read_arglist(self.genera_arguments[entry["name"]]))
+        return not any(lambda_issues(genera, found["lambda"]))
 
     def honoured_keys(self, entry, found):
         """Keywords taken without being in the lambda list. Drawing functions
@@ -230,9 +240,8 @@ class Implementation:
         if refused:
             issues.append(("missing-option", "not accepted by " + " ".join(refused)))
         if absorbed:
-            issues.append(("missing-option" if name in self.dropped else "keywords-unnamed",
-                           ("taken without an error and dropped by " if name in self.dropped
-                            else "taken without being named by ") + " ".join(absorbed)))
+            issues.append(("keywords-unnamed",
+                           "taken without being named by " + " ".join(absorbed)))
         if absent:
             issues.append(("missing-option", "no such class: " + " ".join(absent)))
         return self.finish(result, issues)
@@ -335,7 +344,7 @@ def load_mcclim(root, facts_path):
         return path["site"], [] if path["accepts_options"] else entry_keys(entry)
     shown = {package: public[package] for package in MCCLIM_PUBLIC}
     return Implementation(shown, lookup, set(facts["drawing_options"]["keys"]), text.lexical,
-                          mcclim_paths, STUBS, DROPPED_INITARGS), public, by_export, facts, text
+                          mcclim_paths, STUBS, GENERA_ARGUMENTS), public, by_export, facts, text
 
 
 def load_franz(root):
@@ -483,6 +492,7 @@ def main():
             "mcclim": {p: len(names) for p, names in sorted(packages.items())},
             "franz": {p: len(franz_exports[p]) for p in FRANZ_PUBLIC}},
         "text_pass": text_pass(gap_result, rows),
+        "genera_arguments": GENERA_ARGUMENTS,
         "stub_markers_reviewed": {"stubs": STUBS, "not_stubs": MARKERS_NOT_STUBS},
         "entries": rows,
         "mcclim_exports": exported_symbol_rows(by_export, spec_names, franz_exports),

@@ -2,7 +2,7 @@
 from collections import Counter
 
 NAMES = {"mcclim": "McCLIM", "franz": "Franz"}
-AGREEING = ("conforms", "extended", "optional-absent")
+AGREEING = ("conforms", "extended", "optional-absent", "genera-agrees")
 
 
 def table(header, rows):
@@ -108,6 +108,14 @@ repository's copy carries later edits. Entry identifiers are line numbers here.
 ## McCLIM against the spec
 
 {gap_tables(ledger, 'mcclim', 'franz')}
+## Argument lists where Genera decides
+
+CLIM 72.0 on Genera has these argument lists. They differ from the spec, and
+McCLIM is compared with them instead.
+
+{table(('Name', 'Genera', 'Entry'), [(f"`{row['name']}`", ledger['genera_arguments'][row['name']],
+       '; '.join(row['mcclim']['issues'])) for row in entries
+       if row['mcclim']['status'] == 'genera-agrees'])}
 ## What loading McCLIM settled
 
 {text_pass_section(ledger)}

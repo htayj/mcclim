@@ -87,6 +87,16 @@ class Ledger(unittest.TestCase):
             self.assertEqual({row[side]["status"] for side in ("mcclim", "franz")},
                              {"not-in-published-text"})
 
+    def test_genera_decides_only_where_mcclim_has_its_arguments(self):
+        rows = {row["name"]: row["mcclim"] for row in self.ledger["entries"]}
+        for name in self.ledger["genera_arguments"]:
+            self.assertEqual(rows[name]["status"], "genera-agrees")
+        entry = {"name": "medium-draw-rectangles*"}
+        tool = ledger.Implementation({}, None, set(), {}, None, (), ledger.GENERA_ARGUMENTS)
+        for arglist, same in (("medium position-seq filled", True), ("medium position-seq", False)):
+            found = {"lambda": spec.lambda_facts(spec.read_arglist(arglist))}
+            self.assertEqual(tool.same_as_genera(entry, found), same)
+
     def test_original_text_decides(self):
         rows = {row["name"]: row for row in self.ledger["entries"]}
         self.assertIn("&optional x-offset", rows["augment-draw-set"]["arglist"])
