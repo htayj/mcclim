@@ -277,7 +277,9 @@ the associated sheet can be determined."
 (defmethod initialize-instance :after ((record basic-output-record)
                                        &key (x-position 0.0d0 x-position-p)
                                             (y-position 0.0d0 y-position-p)
-                                            (parent nil))
+                                            (parent nil)
+                                            size)
+  (declare (ignore size))
   (when (or x-position-p y-position-p)
     (setf (rectangle-edges* record)
           (values x-position y-position x-position y-position)))
@@ -629,6 +631,12 @@ the associated sheet can be determined."
 (defclass standard-sequence-output-record (compound-output-record)
   ((children :initform (make-array 8 :adjustable t :fill-pointer 0)
              :reader output-record-children)))
+
+(defmethod initialize-instance :after
+    ((record standard-sequence-output-record) &key size)
+  (when size
+    (with-slots (children) record
+      (setf children (adjust-array children size)))))
 
 (defmethod add-output-record (child (record standard-sequence-output-record))
   (vector-push-extend child (output-record-children record))
