@@ -134,7 +134,8 @@ interface management system."
                               :serial t
                               :components ((:file "support")
                                            (:file "stream-options")
-                                           (:file "gadgets"))))))
+                                           (:file "gadgets")
+                                           (:file "commands"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 
