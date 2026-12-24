@@ -598,11 +598,16 @@
               (layout-cell-grid table-rows ncols x-spacing y-spacing
                                 :equalize equalize-column-widths))))))
 
-(defmethod adjust-multiple-columns ((table standard-table-output-record) stream)
+(defmethod adjust-multiple-columns ((table standard-table-output-record) stream
+                                    &optional n-columns column-spacing)
   (with-slots (widths heights rows
                multiple-columns multiple-columns-x-spacing x-spacing y-spacing)
       table
-    (let* ((mcolumn-width
+    (let* ((multiple-columns (or n-columns multiple-columns t))
+           (multiple-columns-x-spacing (if column-spacing
+                                           (parse-space stream column-spacing :horizontal)
+                                           multiple-columns-x-spacing))
+           (mcolumn-width
              ;; total width of a column of the "meta" table.
              (+ (reduce #'+ widths)
                 (* (1- (length widths)) x-spacing)

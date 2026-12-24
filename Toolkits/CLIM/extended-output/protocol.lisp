@@ -301,7 +301,8 @@ corresponding to a table cell within the column."))
 (defgeneric map-over-item-list-cells (function item-list-record))
 
 (defgeneric adjust-table-cells (table-record stream))
-(defgeneric adjust-multiple-columns (table-record stream))
+(defgeneric adjust-multiple-columns
+    (table-record stream &optional n-columns x-spacing))
 (defgeneric adjust-item-list-cells (item-list-record stream))
 
 ;;; 18.2 The Graph Formatting Protocol
