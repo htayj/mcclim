@@ -172,14 +172,23 @@ seconds in total or have used three times as much CPU time."
   (zerop (nth-value 2 (uiop:run-program '("xdotool" "getdisplaygeometry")
                                         :ignore-error-status t))))
 
+(defun backend-options ()
+  (let ((backend (uiop:getenv "GUI_BACKEND")))
+    (unless (string= backend "clx")
+      (list "--eval" (format nil "(asdf:load-system \"mcclim-~A\")" backend)
+            "--eval" (format nil "(setf clim-internals::*default-server-path* '(:~A))"
+                             backend)))))
+
 (defun launch ()
   (unless (wait-until #'display-ready-p)
     (error "The X server did not start"))
   (setf *proc*
         (uiop:launch-program
-         (list "sbcl" "--noinform" "--no-sysinit" "--no-userinit" "--non-interactive"
-               "--load" (uiop:native-namestring (merge-pathnames "load-case.lisp" *here*))
-               "--load" (uiop:native-namestring (merge-pathnames "app.lisp" *case*)))
+         (append
+          (list "sbcl" "--noinform" "--no-sysinit" "--no-userinit" "--non-interactive"
+                "--load" (uiop:native-namestring (merge-pathnames "load-case.lisp" *here*)))
+          (backend-options)
+          (list "--load" (uiop:native-namestring (merge-pathnames "app.lisp" *case*))))
          :output (path "app" "log") :if-output-exists :supersede
          :error-output :output))
   (wait-until (lambda ()
