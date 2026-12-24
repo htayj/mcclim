@@ -563,6 +563,11 @@ stream, it returns a function that makes this ACCEPT return the default.")
                              :action action
                              :predicate predicate)))
 
+(defun suggest (completion object)
+  "COMPLETING-FROM-SUGGESTIONS defines this function in its body."
+  (declare (ignore completion object))
+  (error "You cannot use ~S outside of ~S." 'suggest 'completing-from-suggestions))
+
 (defmacro completing-from-suggestions
     ((stream &rest args &key partial-completers
                              allow-any-input

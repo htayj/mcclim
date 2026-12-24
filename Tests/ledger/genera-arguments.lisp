@@ -518,3 +518,13 @@
       (apply #'cursor-set-position cursor arguments)
       (is (equal (subseq arguments 0 2)
                  (multiple-value-list (cursor-position cursor)))))))
+
+(test ledger.genera-arguments.suggest
+  "Outside of COMPLETING-FROM-SUGGESTIONS there is nothing to suggest to."
+  (is (not (null (fboundp 'suggest))))
+  (handler-case (funcall 'suggest "one" 1)
+    (error (condition)
+      (is (search "COMPLETING-FROM-SUGGESTIONS" (princ-to-string condition))))
+    (:no-error (&rest values)
+      (declare (ignore values))
+      (fail "SUGGEST did not signal an error"))))
