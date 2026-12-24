@@ -154,7 +154,8 @@
 
 ;;; Clipboard integration:
 ;;; - kill puts the text line in :clipboard
-;;; - yank uses the clipboard if available but does not modify the killring
+;;; - yank uses the clipboard if it holds something else than the newest kill,
+;;;   but does not modify the killring
 (defparameter *killring-uses-clipboard* t)
 
 (defun edward-kill-object (editor object merge)
@@ -177,9 +178,11 @@
          (items (smooth-get-kill-object history)))
     (when *killring-uses-clipboard*
       (when-let ((clipboard (clime:request-selection editor :clipboard 'string)))
-        ;; ensure that yank-next won't drop the top-most entry.
-        (smooth-get-kill-object history +1)
-        (setf items clipboard)))
+        (unless (string= clipboard
+                         (string-from-items (smooth-newest-kill-object history)))
+          ;; ensure that yank-next won't drop the top-most entry.
+          (smooth-get-kill-object history +1)
+          (setf items clipboard))))
     (when (zerop (length items))
       (beep editor)
       (return-from edward-yank-kill nil))
@@ -190,12 +193,13 @@
     (beep editor)
     (setf (last-command editor) :abort)
     (return-from edward-yank-next nil))
-  (let* ((history (kill-history editor))
-         (items (smooth-get-kill-object history -1)))
-    (when (zerop (length items))
-      (beep editor)
-      (return-from edward-yank-next nil))
-    items))
+  (loop with history = (kill-history editor)
+        with yanked = (slide-items (find-slide editor :yank))
+        repeat (cluffer:line-count history)
+        for items = (smooth-get-kill-object history -1)
+        unless (or (zerop (length items)) (items-equal items yanked))
+          return items
+        finally (beep editor)))
 
 (defun edward-insert-input (editor string cursor)
   (declare (ignore editor))

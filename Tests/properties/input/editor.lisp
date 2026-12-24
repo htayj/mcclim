@@ -496,6 +496,49 @@
                                           (subseq text position))))
       (holds (= point (1+ position))))))
 
+;;; Equal entries
+
+(defproperty input.editor.yank-next-skips-equal-entries
+    ((words (list (gen-member "a" "b") :min-length 1 :max-length 5))
+     (steps (gen-integer-in 0 3)))
+    (:suite :mcclim.properties.input)
+  (input-call-with-editor
+   (lambda (editor)
+     (dolist (word words)
+       (input-send-text editor word)
+       (input-send-command editor :bol)
+       (input-send-command editor :kill-line))
+     (input-send-command editor :yank)
+     (loop with other = (if (every #'equal words (rest words))
+                            (first (last words))
+                            nil)
+           with expected = (first (last words))
+           repeat steps
+           do (input-send-command editor :yank-next)
+              (unless other
+                (setf expected (if (string= expected "a") "b" "a")))
+              (holds (string= (input-editor-text editor) expected)))
+     (classify (if (every #'equal words (rest words)) :all-equal :different)))))
+
+(defproperty input.editor.yank-prefers-a-foreign-clipboard
+    ((foreign (gen-boolean)))
+    (:suite :mcclim.properties.input)
+  (input-call-with-editor
+   (lambda (editor)
+     (input-kill-entries editor 2)
+     (let* ((climi::*killring-uses-clipboard* t)
+            (clipboard (if foreign "foreign" "1"))
+            (request (fdefinition 'clime:request-selection)))
+       (unwind-protect
+            (progn
+              (setf (fdefinition 'clime:request-selection)
+                    (constantly clipboard))
+              (input-send-command editor :yank)
+              (holds (string= (input-editor-text editor) clipboard))
+              (input-send-command editor :yank-next)
+              (holds (string= (input-editor-text editor) (if foreign "1" "0"))))
+         (setf (fdefinition 'clime:request-selection) request))))))
+
 ;;; The case of words
 
 (defun input-word-boundaries (text backward)

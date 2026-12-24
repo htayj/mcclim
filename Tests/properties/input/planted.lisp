@@ -100,3 +100,7 @@
   (lambda (count direction)
     (declare (ignore count))
     (call-original 1 direction)))
+
+(define-planted-defect input.kill-entries-are-never-equal
+    (:suite :mcclim.properties.input :function climi::items-equal)
+  (constantly nil))

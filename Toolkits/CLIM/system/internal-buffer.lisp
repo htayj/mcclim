@@ -57,13 +57,23 @@
 ;;; adding and getting the kill object is just a fancy name for inserting a
 ;;; fresh line and getting items from a specified line.
 
-;;; This function adds the object in a fresh line at the end of the buffer.
+(defun items-equal (items-1 items-2)
+  (and (= (length items-1) (length items-2))
+       (every #'eql items-1 items-2)))
+
+(defun smooth-newest-kill-object (buffer)
+  (cluffer:items (cluffer:find-line buffer (1- (cluffer:line-count buffer)))))
+
+;;; This function adds the object in a fresh line at the end of the buffer. An
+;;; object that equals the newest one is not added again.
 (defun smooth-add-kill-object (buffer object merge)
   ;; The cursor is always located at the end of the line.
   (let ((cursor (internal-buffer-cursor buffer)))
     (ecase merge
       ((nil)
        (smooth-end-of-buffer buffer cursor)
+       (when (items-equal object (smooth-newest-kill-object buffer))
+         (return-from smooth-add-kill-object))
        (unless (cluffer:beginning-of-buffer-p cursor)
          (cluffer:split-line cursor)))
       (:front

@@ -131,3 +131,11 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.scrolling-moves-the-output.three-lines
     input.editor.scrolling-moves-the-output
   3)
+
+(define-regression input.editor.yank-next-skips-equal-entries.around-the-ring
+    input.editor.yank-next-skips-equal-entries
+  ("a" "b" "a") 2)
+
+(define-regression input.editor.yank-prefers-a-foreign-clipboard.own-kill
+    input.editor.yank-prefers-a-foreign-clipboard
+  nil)
