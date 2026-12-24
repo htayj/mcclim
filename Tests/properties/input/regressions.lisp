@@ -115,3 +115,11 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.insert-parentheses-puts-the-cursor-inside.middle
     input.editor.insert-parentheses-puts-the-cursor-inside
   "ab" 1)
+
+(define-regression input.editor.word-case-commands.capitalize-two
+    input.editor.word-case-commands
+  "aB-aB a" 0 (:count (2)) :capitalize-word)
+
+(define-regression input.editor.word-case-commands.more-words-than-there-are
+    input.editor.word-case-commands
+  "aB aB" 0 (:count (9)) :upcase-word)

@@ -27,6 +27,9 @@
     (:yank :|y| #\y ,+control-key+)
     (:yank-next :|y| #\y ,+meta-key+)
     (:insert-parentheses :|(| #\( ,+meta-key+)
+    (:upcase-word :|u| #\u ,+meta-key+)
+    (:downcase-word :|l| #\l ,+meta-key+)
+    (:capitalize-word :|c| #\c ,+meta-key+)
     (:transpose :|t| #\t ,+control-key+)
     (:universal :|u| #\u ,+control-key+)
     (:activate :return #\Return 0)))
@@ -489,3 +492,52 @@
       (holds (string= edited (concatenate 'string (subseq text 0 position) "()"
                                           (subseq text position))))
       (holds (= point (1+ position))))))
+
+;;; The case of words
+
+(defun input-word-boundaries (text backward)
+  "The ends of the words in TEXT, or their starts in reverse."
+  (flet ((word-p (index)
+           (and (< -1 index (length text)) (alphanumericp (char text index)))))
+    (if backward
+        (loop for index from (length text) downto 0
+              when (and (word-p index) (not (word-p (1- index)))) collect index)
+        (loop for index from 0 to (length text)
+              when (and (word-p (1- index)) (not (word-p index))) collect index))))
+
+(defun input-words-away (text position count)
+  "Where COUNT words from POSITION end, or the last word if there are fewer."
+  (let* ((backward (minusp count))
+         (boundaries (remove-if (if backward
+                                    (lambda (index) (>= index position))
+                                    (lambda (index) (<= index position)))
+                                (input-word-boundaries text backward)))
+         (reached (subseq boundaries 0 (min (abs count) (length boundaries)))))
+    (or (first (last reached)) position)))
+
+(defproperty input.editor.word-case-commands
+    ((text (gen-string-of (coerce '(#\a #\B #\- #\Space #\Newline) 'string)))
+     (position (gen-natural)) (count (gen-input-count))
+     (command (gen-member :upcase-word :downcase-word :capitalize-word)))
+    (:suite :mcclim.properties.input)
+  (let* ((position (mod position (1+ (length text))))
+         (value (input-count-value (second count)))
+         (other (input-words-away text position value))
+         (start (min position other))
+         (end (max position other))
+         (region (subseq text start end)))
+    (classify (cond ((= start end) :no-word) ((minusp value) :backward) (t :forward)))
+    (input-call-with-editor
+     (lambda (editor)
+       (input-send-text editor text)
+       (setf (stream-insertion-pointer editor) position)
+       (apply #'input-send editor (input-count-events editor (second count)))
+       (input-send-command editor command)
+       (holds (string= (input-editor-text editor)
+                       (concatenate 'string (subseq text 0 start)
+                                    (ecase command
+                                      (:upcase-word (string-upcase region))
+                                      (:downcase-word (string-downcase region))
+                                      (:capitalize-word (string-capitalize region)))
+                                    (subseq text end))))
+       (holds (= (stream-insertion-pointer editor) end))))))

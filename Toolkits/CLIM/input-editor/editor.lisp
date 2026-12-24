@@ -280,6 +280,15 @@ then resets the argument unless CONTINUATION has extended it."))
 (define-input-editor-command (ie-transpose-sexps :type :edit)
     ((:keyboard :t :control :meta)))
 
+(define-input-editor-command (ie-upcase-word :type :edit)
+    ((:keyboard :u :meta)))
+
+(define-input-editor-command (ie-downcase-word :type :edit)
+    ((:keyboard :l :meta)))
+
+(define-input-editor-command (ie-capitalize-word :type :edit)
+    ((:keyboard :c :meta)))
+
 ;;; IE-YANK-HISTORY is for input editing streams. Should IE-YANK-KILL-RING
 ;;; first look in the clipboard? Should IE-KILL-* put killed content in the
 ;;; clipboard? The answer to both question is "rather yes".

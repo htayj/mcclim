@@ -80,3 +80,12 @@
   (lambda (sheet buffer event numeric-argument)
     (call-original sheet buffer event numeric-argument)
     (climi::smooth-forward-item (climi::edit-cursor sheet))))
+
+(define-planted-defect input.capitalize-upcases-the-whole-word
+    (:suite :mcclim.properties.input
+     :method (climi::ie-capitalize-word (climi::edward-mixin cluffer:buffer t t)))
+  (lambda (sheet buffer event numeric-argument)
+    (climi::edward-change-words sheet numeric-argument
+                                (lambda (character previous)
+                                  (declare (ignore previous))
+                                  (char-upcase character)))))

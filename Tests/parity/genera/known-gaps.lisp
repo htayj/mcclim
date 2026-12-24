@@ -118,9 +118,7 @@
  "command.present.unknown")
 
 ("Word case commands are missing from the input editor"
- "editor.upcase-word"
- "editor.downcase-word"
- "editor.capitalize-word")
+@@)
 
 ("Input editor transposition of words, yank-next and scrolling behave differently"
  "editor.transpose-words"

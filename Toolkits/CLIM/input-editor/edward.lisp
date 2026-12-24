@@ -603,6 +603,41 @@
     (loop for item across word-items
           do (cluffer:insert-item cursor item))))
 
+(defun edward-change-words (editor count function)
+  "Replaces COUNT words by the result of FUNCTION on their characters. FUNCTION
+also receives the character before, or NIL at the start."
+  (multiple-value-bind (items start end) (edward-scan editor #'scan-word count)
+    (if (= start end)
+        (beep editor)
+        (let ((from (min start end))
+              (to (max start end)))
+          (smooth-replace-region
+           (edit-cursor editor) from to
+           (loop with changed = (subseq items from to)
+                 for previous = nil then item
+                 for item across changed
+                 for index from 0
+                 when (characterp item)
+                   do (setf (aref changed index) (funcall function item previous))
+                 finally (return changed)))))))
+
+(macrolet ((define-case-command (name (character previous) form)
+             `(defmethod ,name
+                  ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+                (declare (ignore event))
+                (edward-change-words sheet numeric-argument
+                                     (lambda (,character ,previous)
+                                       (declare (ignorable ,previous))
+                                       ,form)))))
+  (define-case-command ie-upcase-word (character previous)
+    (char-upcase character))
+  (define-case-command ie-downcase-word (character previous)
+    (char-downcase character))
+  (define-case-command ie-capitalize-word (character previous)
+    (if (word-item-p previous)
+        (char-downcase character)
+        (char-upcase character))))
+
 (defmethod ie-numeric-argument
     ((sheet edward-mixin) buffer event numeric-argument)
   (declare (ignore buffer event numeric-argument))
