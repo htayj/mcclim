@@ -1,12 +1,12 @@
 (cl:in-package #:clim-properties)
 
-(define-regression render.outline-has-no-large-hole.pin-1
-    render.outline-has-no-large-hole
-  (2 0) (3 0) (0 0) ((0 1)) 5 :miter :butt nil 0)
+(define-regression render.outline-covers-its-segments.pin-1
+    render.outline-covers-its-segments
+  (2 0) (3 0) (0 0) ((0 1)) 5 :miter :butt nil)
 
-(define-regression render.outline-has-no-large-hole.pin-2
-    render.outline-has-no-large-hole
-  (0 0) (3 0) (3 3) ((0 3)) 5 :miter :butt t 0)
+(define-regression render.outline-covers-its-segments.pin-2
+    render.outline-covers-its-segments
+  (0 0) (3 0) (3 3) ((0 3)) 5 :miter :butt t)
 
 (define-regression render.ellipse-outline-is-an-even-band.pin-1
     render.ellipse-outline-is-an-even-band
@@ -58,3 +58,23 @@
 (define-regression render.outline-covers-its-segments.closed
     render.outline-covers-its-segments
   (1 0) (3 10) (9 4) ((9 2)) 9 :bevel :round t)
+
+(define-regression render.ink-is-the-covered-area.crossing
+    render.ink-is-the-covered-area
+  (0 0) (3 7) ((3 0) (0 8)) 3 1 nil 40)
+
+(define-regression render.ink-is-the-covered-area.closed
+    render.ink-is-the-covered-area
+  (0 0) (10 7) ((10 0) (0 8)) 3 3 t 40)
+
+(define-regression render.miter-is-whole-or-a-bevel.limit
+    render.miter-is-whole-or-a-bevel
+  11 4)
+
+(define-regression render.miter-is-whole-or-a-bevel.sharper
+    render.miter-is-whole-or-a-bevel
+  10 4)
+
+(define-regression render.filled-polygon-is-odd-even.star
+    render.filled-polygon-is-odd-even
+  (5 0) (8 10) (0 4) ((10 4) (2 10)) 3 40)
