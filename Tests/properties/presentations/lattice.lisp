@@ -371,3 +371,15 @@ only ratios lie in the range. DIRECTION points into the range."
                         for option-name = (symbol-name (alexandria:ensure-car option))
                         unless (string= option-name "DESCRIPTION")
                           collect option-name)))))
+
+;;; Descriptions
+
+(defproperty presentations.describe.names-the-bounds
+    ((typed (gen-presentations-range)))
+    (:suite :mcclim.properties.presentations)
+  (with-presentations-syntax ()
+    (let* ((type (first (realize typed)))
+           (text (describe-presentation-type type nil)))
+      (dolist (bound (remove '* (rest type)))
+        (holds (search (prin1-to-string (alexandria:ensure-car bound)) text)
+               "~S does not name ~S" text bound)))))

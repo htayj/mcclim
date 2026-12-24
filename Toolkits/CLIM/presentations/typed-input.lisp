@@ -113,15 +113,19 @@
        (progn ,@body)
      (t (error "Impossible clause."))))
 
-(define-presentation-generic-function %presentation-default-processor
-    presentation-default-processor
-    (type-key parameters default type &key default-type))
+(define-presentation-generic-function %presentation-default-preprocessor
+    presentation-default-preprocessor
+    (type-key parameters default type &key default-type &allow-other-keys))
 
-(define-default-presentation-method presentation-default-processor
-    (default type &key (default-type nil default-type-p))
-  (values default (if default-type-p
-                      default-type
-                      type)))
+(define-default-presentation-method presentation-default-preprocessor
+    (default type &key (default-type type))
+  (values default default-type))
+
+(defun presentation-default-preprocessor (default type &key (default-type type))
+  (let ((type (expand-presentation-type-abbreviation type))
+        (default-type (expand-presentation-type-abbreviation default-type)))
+    (funcall-presentation-generic-function
+     presentation-default-preprocessor default type :default-type default-type)))
 
 (define-presentation-generic-function %presentation-refined-position-test
     presentation-refined-position-test

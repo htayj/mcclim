@@ -60,55 +60,16 @@
  "bounds.points"
  "bounds.lines")
 
-("Printed form of keywords, subsets, sequences and enumerated sequences"
- "present.keyword"
- "present-acceptably.keyword"
- "present.subset"
- "present-acceptably.subset"
- "present.sequence"
- "present-acceptably.sequence"
- "present.sequence-semicolon"
- "present-acceptably.sequence-semicolon"
- "present.enumerated"
- "present-acceptably.enumerated")
-
-("Round trips of subsets and enumerated sequences"
+("Genera keeps the space that it prints after a separator, so it cannot read its own text for subsets and strings"
  "round-trip.subset"
+ "accept.subset-spaces"
+ "accept-position.subset-spaces"
+ "accept-type.subset-spaces"
  "round-trip.enumerated")
 
 ("Presentation type predicates"
  "subtype.(or integer string).integer"
  "subtype.(sequence integer).sequence")
-
-("Presentation type of an object"
- "type-of.keyword"
- "type-of.null"
- "type-of.list")
-
-("Type descriptions omit ranges, bases and elements, print numerals, or signal an error for abbreviations"
- "describe-plural.integer"
- "describe.range"
- "describe-plural.range"
- "describe.from"
- "describe-plural.from"
- "describe.up-to"
- "describe-plural.up-to"
- "describe.hex"
- "describe-plural.hex"
- "describe-plural.string"
- "describe-plural.boolean"
- "describe.member"
- "describe-plural.member"
- "describe.sequence"
- "describe-plural.sequence"
- "describe.or"
- "describe-plural.or"
- "describe.subset"
- "describe-plural.subset"
- "describe.null-or"
- "describe-plural.null-or"
- "describe-plural.described"
- "describe-plural.user")
 
 ("Genera signals an error for the name of a command table, against the specification"
  "command.present.base"
@@ -145,13 +106,5 @@
  "editor.control-meta-d"
  "editor.control-parenthesis")
 
-("Accepted values differ or accepting signals a parse error"
- "accept.float-integer"
- "accept-type.float-integer"
- "accept-position.float-integer"
- "accept.keyword"
- "accept-type.keyword"
- "accept-position.keyword"
- "accept-type.and"
- "accept-type.null-or-none"
+("Genera does not return from an ambiguous choice"
  "accept.member-ambiguous")

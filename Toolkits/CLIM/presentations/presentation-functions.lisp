@@ -195,6 +195,16 @@
                     (return (values qualifiers arg (cadr arglist) (cddr arglist)))
                     (return (values qualifiers arg nil (cdr arglist))))))
 
+;;; A method names only the keyword arguments that it uses, and the generic
+;;; function may name others.
+(defun accept-other-keys (gf lambda-list)
+  (if (and (member '&key lambda-list)
+           (member '&allow-other-keys (lambda-list gf))
+           (not (member '&allow-other-keys lambda-list)))
+      (let ((aux (member '&aux lambda-list)))
+        (append (ldiff lambda-list aux) '(&allow-other-keys) aux))
+      lambda-list))
+
 (defun type-name-from-type-key (type-key)
   (if (symbolp type-key)
       't
@@ -286,7 +296,7 @@
                             ,(if (eq name 'presentation-subtypep)
                                  `(eql (prototype-or-error ',type-name))
                                  (ptype-specializer type-spec)))
-                           ,@(copy-list lambda-list))))
+                           ,@(copy-list (accept-other-keys gf lambda-list)))))
           ;; In reality the presentation type is specialized on the
           ;; method's first argument. Replace the (TYPE-VAR TYPE-SPEC)
           ;; argument with the unspecialized argument TYPE-VAR.
@@ -304,7 +314,7 @@
     (multiple-value-bind (qualifiers lambda-list decls body)
         (parse-method-body args)
       `(defmethod ,(generic-function-name gf) ,@qualifiers (,(type-key-arg gf)
-                                                            ,@lambda-list)
+                                                            ,@(accept-other-keys gf lambda-list))
          (declare (ignorable ,(type-key-arg gf))
                   ,@(cdr decls))
          (block ,name
