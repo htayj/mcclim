@@ -345,8 +345,7 @@ that is one pixel thick is accepted."
               :finish #'robust-check-fresh-display))
 
 (defproperty robust.null.highlighting-ends-outside ((row (gen-integer-in 0 1)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "a presentation stays highlighted when the pointer leaves the window")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (robust-run '(:robust-null) :document `(((:move (4 10 ,(+ 5 (* 7 row)))) t))
               :finish (lambda (session)
                         (holds (null (climi::frame-highlited-presentation
