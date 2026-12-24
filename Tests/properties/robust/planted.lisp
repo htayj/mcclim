@@ -47,3 +47,9 @@
      :method (stream-cursor-position (climi::standard-extended-output-stream)))
   (lambda (stream)
     (climi::cursor-position (climi::stream-text-cursor stream))))
+
+(define-planted-defect robust.hidden-panes-are-not-redisplayed
+    (:suite :mcclim.properties.robust :method (redisplay-frame-panes (application-frame)))
+  (lambda (frame &rest arguments)
+    (when (sheet-viewable-p (frame-top-level-sheet frame))
+      (apply #'call-original frame arguments))))

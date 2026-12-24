@@ -339,8 +339,7 @@ that is one pixel thick is accepted."
               :finish #'robust-check-fresh-display))
 
 (defproperty robust.raster.hidden-document-is-redisplayed ((command (gen-integer-in 0 1)))
-    (:suite :mcclim.properties.robust :cost :heavy
-     :known-failure "a pane that changes while its window is hidden keeps its old output")
+    (:suite :mcclim.properties.robust :cost :heavy)
   (robust-run '(:robust-raster) :document
               `(((:unmap) t) ((:command ,command) t) ((:map) t))
               :finish #'robust-check-fresh-display))

@@ -355,8 +355,7 @@
 
 (defmethod redisplay-frame-panes ((frame application-frame) &key force-p)
   (map-over-sheets (lambda (sheet)
-                     (when (sheet-viewable-p sheet)
-                       (redisplay-frame-pane frame sheet :force-p force-p)))
+                     (redisplay-frame-pane frame sheet :force-p force-p))
                    (frame-top-level-sheet frame)))
 
 (defmethod frame-replay (frame stream &optional region)
