@@ -777,3 +777,43 @@
                  *genera-grabs*)))
         (is (equal (list (list pointer near nil)) (grabs)))
         (is (equal (list (list pointer near t)) (grabs :multiple-window t)))))))
+
+(define-application-frame genera-scrolling-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (canvas :application :scroll-bars :vertical :width 300 :height 200))
+  (:layouts (default canvas)))
+
+(defun genera-viewport-after (key-name character modifiers &rest options)
+  (with-ledger-frame (frame 'genera-scrolling-frame)
+    (let ((canvas (find-pane-named frame 'canvas)))
+      (draw-line* canvas 0 0 0 3000)
+      (change-space-requirements canvas :height 3000)
+      (funcall
+       (eval `(lambda (stream event)
+                (block nil
+                  (with-input-editing (stream :initial-contents "abc" ,@options)
+                    (scroll-extent (climi::encapsulating-stream-stream stream) 0 1000)
+                    (climi::handle-input-editor-event stream event)
+                    (setf (climi::%stream-rescanning-p stream) nil)
+                    (redraw-input-buffer stream)
+                    (return (nth-value 1 (bounding-rectangle-position
+                                          (climi::sheet-visible-region
+                                           (climi::encapsulating-stream-stream
+                                            stream)))))))))
+       canvas
+       (make-instance 'key-press-event
+                      :sheet canvas :key-name key-name :key-character character
+                      :modifier-state (apply #'make-modifier-state modifiers))))))
+
+(test ledger.genera-arguments.scroll-after-motion-commands
+  "Without the option a motion leaves the viewport alone; an edit never does."
+  (flet ((motion (&rest options)
+           (apply #'genera-viewport-after :b #\b '(:control) options))
+         (edit (&rest options)
+           (apply #'genera-viewport-after :backspace #\Backspace '() options)))
+    (is (= 1000 (motion :scroll-after-motion-commands nil)))
+    (is (> 1000 (motion :scroll-after-motion-commands t)))
+    (is (> 1000 (motion)))
+    (is (> 1000 (edit :scroll-after-motion-commands nil)))
+    (is (> 1000 (edit :scroll-after-motion-commands t)))))

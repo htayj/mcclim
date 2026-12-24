@@ -41,20 +41,34 @@
     `(invoke-with-input-editor-typeout
       ,stream #'(lambda (,stream) ,@body) ,@args)))
 
+;;; An editing stream that is used again keeps the choice made for it.
+(defun continuation-with-motion-scrolling (continuation stream scrollp)
+  (lambda (editing-stream)
+    (unless (eq editing-stream stream)
+      (setf (stream-scroll-after-motion-commands editing-stream) scrollp))
+    (funcall continuation editing-stream)))
+
 (defmacro with-input-editing ((&optional (stream t)
                                &rest args
                                &key input-sensitizer (initial-contents "")
-                                 (class ''standard-input-editing-stream))
+                                 (class ''standard-input-editing-stream)
+                                 (scroll-after-motion-commands t))
                               &body body)
   #+sbcl (declare (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (stream '*standard-input*)
-    (with-keywords-removed (args (:input-sensitizer :initial-contents :class))
+    (with-keywords-removed (args (:input-sensitizer :initial-contents :class
+                                  :scroll-after-motion-commands))
       (let ((cont (gensym "CONT")))
         `(block with-input-editing
            (flet ((,cont (,stream)
                     (declare (ignorable ,stream))
                     ,@body))
-             (invoke-with-input-editing ,stream (function ,cont)
+             (invoke-with-input-editing ,stream
+                                        ,(if (eq scroll-after-motion-commands t)
+                                             `(function ,cont)
+                                             `(continuation-with-motion-scrolling
+                                               (function ,cont) ,stream
+                                               ,scroll-after-motion-commands))
                                         ,input-sensitizer ,initial-contents
                                         ,class
                                         ,@args)))))))

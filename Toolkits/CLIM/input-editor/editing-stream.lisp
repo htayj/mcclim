@@ -24,6 +24,8 @@
    (typeout-drawer :accessor typeout-drawer :initform nil)
    (editing-cursor :accessor editing-cursor)
    (activator :accessor stream-activator :initform nil)
+   (scroll-after-motion-commands :accessor stream-scroll-after-motion-commands
+                                 :initform t)
    ;; Initargs (not explicitly specified(!)).
    (continuation :accessor stream-input-editing-continuation
                  :initarg :continuation)
@@ -234,7 +236,9 @@ several lines high."
       (setf (%stream-redraw-queued-p stream) nil))
   (with-overflow-actions (stream :allow :allow)
     (redisplay-output-record (%stream-editor-record stream) stream))
-  (unless (eq (last-command stream) :scroll)
+  (unless (case (last-command stream)
+            (:scroll t)
+            (:motion (not (stream-scroll-after-motion-commands stream))))
     (scroll-extent* (encapsulating-stream-stream* stream) (editing-cursor stream))))
 
 (defmethod erase-input-buffer
