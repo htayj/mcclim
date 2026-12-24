@@ -8,9 +8,6 @@
     :type region
     :initform +nowhere+
     :accessor image-dirty-region)
-   (state
-    :initform (aa:make-state)
-    :reader image-mirror-state)
    (image-lock
     :initform (clim-sys:make-lock "image"))))
 
@@ -79,14 +76,12 @@
 (defun %fill-paths (mirror paths transformation region ink)
   (with-image-locked (mirror)
     (when-let ((image (image-mirror-image mirror)))
-      (let* ((state (image-mirror-state mirror))
-             (region (aa-fill-paths image ink paths state transformation region)))
+      (let ((region (fill-paths image ink paths transformation region)))
         (%notify-image-updated mirror region)))))
 
 (defun %stroke-paths (medium mirror paths line-style transformation region ink)
   (with-image-locked (mirror)
     (when-let ((image (image-mirror-image mirror)))
-      (let* ((state (image-mirror-state mirror))
-             (region (aa-stroke-paths medium image ink paths line-style
-                                      state transformation region)))
+      (let ((region (stroke-paths medium image ink paths line-style
+                                  transformation region)))
         (%notify-image-updated mirror region)))))
