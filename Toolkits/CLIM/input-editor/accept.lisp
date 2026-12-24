@@ -74,6 +74,8 @@
 
 (defvar *recursive-accept-p* nil)
 (defvar *recursive-accept-1-p* nil)
+(defvar *active-type-history* nil)
+(defvar *active-type-buffer-start* nil)
 
 (defun accept (type &rest rest-args &key
                (stream *standard-input*)
@@ -252,7 +254,9 @@
         (setf accepted-object object
               accepted-type (or object-type type))
         (unless *recursive-accept-p*
-          (setf (stream-activator stream) event))
+          (setf (stream-activator stream) event)
+          (unless (getf options :maintain-history t)
+            (setf *active-type-history* nil)))
         (if (and replace-input (getf options :echo t))
             (presentation-replace-input stream object object-type view :rescan nil)
             (setf accepted-type
@@ -445,9 +449,6 @@
 ;;; Presentation histories are pretty underspecified, so we have to rely on
 ;;; internal features and implement input-editor support in CLIM-INTERNALS.
 
-(defvar *active-type-history* nil)
-(defvar *active-type-buffer-start* nil)
-
 (defun history-accept-slide (stream)
   (let* ((buffer-start *active-type-buffer-start*)
          (scan-cursor (find-cursor stream :scan))
@@ -485,11 +486,13 @@
               (vector-pop array))
             ;; close the history
             (setf (presentation-history-pointer history) nil)))
-        ;; Add the current input to the history (unless empty).
-        (let ((slide (history-accept-slide stream)))
-          (unless (or (emptyp slide)
-                      (equals slide (presentation-history-top history)))
-            (presentation-history-add history slide))))
+        ;; Add the current input to the history (unless empty, or unless the
+        ;; translator that produced it has cleared *ACTIVE-TYPE-HISTORY*).
+        (when *active-type-history*
+          (let ((slide (history-accept-slide stream)))
+            (unless (or (emptyp slide)
+                        (equals slide (presentation-history-top history)))
+              (presentation-history-add history slide)))))
       (values result-object result-type))
     (call-next-method)))
 

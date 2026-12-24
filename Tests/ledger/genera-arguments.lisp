@@ -608,3 +608,54 @@
     (with-ledger-frame (frame 'genera-buttons-frame)
       (redisplay-frame-pane frame (find-pane-named frame 'dialog) :force-p t)
       (is (equal (list view) (remove-duplicates *genera-button-views*))))))
+
+(define-presentation-type genera-history-type () :inherit-from 'integer :history t)
+(define-presentation-type genera-history-source ())
+
+(defvar *genera-translator-options* '())
+(defvar *genera-histories* nil)
+
+(defmethod frame-maintain-presentation-histories ((frame degraft-frame))
+  (or *genera-histories* (call-next-method)))
+
+(define-presentation-translator genera-history-translator
+    (genera-history-source genera-history-type degraft-frame :gesture :select)
+    (object)
+  (values object 'genera-history-type *genera-translator-options*))
+
+(defun genera-history-after-click (options)
+  (with-degraft-frame (frame near)
+    (let ((*genera-translator-options* options)
+          (*genera-histories* t))
+      (present-box 7 'genera-history-source near)
+      (queue-pointer near 'pointer-button-press-event 5 5 :button +pointer-left-button+)
+      (list (within-seconds (5)
+              (nth-value 0 (accept 'genera-history-type :stream near :prompt nil)))
+            (length (climi::presentation-history-array
+                     (climi::presentation-type-history 'genera-history-type)))))))
+
+(test ledger.genera-arguments.maintain-history
+  "A translator decides whether its object is put on the history."
+  (is (equal '(7 1) (genera-history-after-click '())))
+  (is (equal '(7 1) (genera-history-after-click '(:maintain-history t))))
+  (is (equal '(7 0) (genera-history-after-click '(:maintain-history nil)))))
+
+(test ledger.genera-arguments.maintain-history.translator
+  "A command translator hands :MAINTAIN-HISTORY on with :ECHO."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((stream (find-pane-named frame 'plain))
+          (table (make-command-table 'genera-translators-table :errorp nil)))
+      (flet ((options (&rest options)
+               (eval `(define-presentation-to-command-translator genera-to-command
+                          (integer com-genera-arguments genera-translators-table ,@options)
+                          (object)
+                        (progn object '())))
+               (nth-value 2 (call-presentation-translator
+                             (gethash 'genera-to-command
+                                      (climi::translators
+                                       (climi::presentation-translators table)))
+                             (present 5 'integer :stream stream)
+                             `(command :command-table ,table)
+                             frame nil stream 0 0))))
+        (is (equal '(:echo t :maintain-history t) (options)))
+        (is (equal '(:echo t :maintain-history nil) (options :maintain-history nil)))))))

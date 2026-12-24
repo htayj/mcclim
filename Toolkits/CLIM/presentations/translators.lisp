@@ -243,7 +243,8 @@ and used to ensure that presentation-translators-caches are up to date.")
                 (pointer-documentation (command-name-from-symbol command-name))
                 (menu t)
                 (priority 0)
-                (echo t))
+                (echo t)
+                (maintain-history t))
      arglist
      &body body)
   (let ((command-args (gensym "COMMAND-ARGS")))
@@ -262,7 +263,7 @@ and used to ensure that presentation-translators-caches are up to date.")
        (let ((,command-args (let () ,@body)))
          (values (cons ',command-name ,command-args)
                  '(command :command-table ,command-table)
-                 '(:echo ,echo))))))
+                 '(:echo ,echo :maintain-history ,maintain-history))))))
 
 (defmacro define-selection-translator
     (name (from-type to-type command-table &rest args &key &allow-other-keys)
