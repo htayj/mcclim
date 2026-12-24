@@ -229,7 +229,9 @@ FUNCTION-ARGS as APPLY arguments."
 (defgeneric stream-clear-output-history (stream))
 (defgeneric stream-add-output-record (stream record))
 (defgeneric stream-replay (stream &optional region))
-(defgeneric erase-output-record (record stream &optional errorp))
+(defgeneric erase-output-record (record stream &optional errorp x-offset y-offset)
+  (:documentation "RECORD is a record or a list of records. The offsets are added
+to the position of the erased area."))
 
 ;;; 16.4.3. Text Output Recording
 (defgeneric stream-text-output-record (stream &optional text-style)

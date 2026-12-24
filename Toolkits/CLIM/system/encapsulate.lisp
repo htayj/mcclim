@@ -494,7 +494,8 @@
     ((stream standard-encapsulating-stream) &optional region))
 
 (def-stream-method erase-output-record
-    (record (stream standard-encapsulating-stream) &optional errorp))
+    (record (stream standard-encapsulating-stream)
+     &optional errorp x-offset y-offset))
 
 (def-stream-method stream-text-output-record
     ((stream standard-encapsulating-stream) &optional text-style))

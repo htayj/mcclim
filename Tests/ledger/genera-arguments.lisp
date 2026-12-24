@@ -169,3 +169,27 @@
           (stream-close-text-output-record stream wrapped)
           (is (eq wrapped (climi::text-output-record-wrapped-p record)))
           (is (null (stream-text-output-record stream))))))))
+
+(test ledger.genera-arguments.erase-output-record
+  "The offsets move the area to repaint. A list of records is erased at once."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((stream (find-pane-named frame 'plain)))
+      (labels ((draw (x)
+                 (with-new-output-record (stream)
+                   (draw-rectangle* stream x 10 (+ x 10) 20)))
+               (dirty (record &rest offsets)
+                 (climi::stream-pop-dirty-region stream)
+                 (climi::with-stream-history-locked (stream :erase)
+                   (apply #'erase-output-record record stream t offsets)
+                   (multiple-value-list
+                    (bounding-rectangle* (climi::stream-dirty-region stream)))))
+               (moved (edges dx dy)
+                 (mapcar #'+ edges (list dx dy dx dy))))
+        (let ((edges (dirty (draw 10))))
+          (is (equal (moved edges 100 0) (dirty (draw 10) 100)))
+          (is (equal (moved edges 100 50) (dirty (draw 10) 100 50))))
+        (let ((records (list (draw 10) (draw 40))))
+          (erase-output-record records stream)
+          (is (every #'null (mapcar #'output-record-parent records)))
+          (signals error (erase-output-record records stream))
+          (finishes (erase-output-record records stream nil)))))))

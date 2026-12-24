@@ -403,8 +403,13 @@ add output recording facilities. It is not instantiable."))
               (stream-add-dirty-region stream record)))
         (add-output-record record parent))))
 
+(defmethod erase-output-record ((records list) (stream standard-output-recording-stream)
+                                &optional (errorp t) (x-offset 0) (y-offset 0))
+  (dolist (record records)
+    (erase-output-record record stream errorp x-offset y-offset)))
+
 (defmethod erase-output-record (record (stream standard-output-recording-stream)
-                                &optional (errorp t))
+                                &optional (errorp t) (x-offset 0) (y-offset 0))
   (with-stream-history-locked (stream :erase)
     (let ((parent (output-record-parent record)))
       (cond
@@ -412,7 +417,10 @@ add output recording facilities. It is not instantiable."))
          (delete-output-record record parent))
         (errorp
          (error "~S is not contained in ~S." record stream))))
-    (stream-add-dirty-region stream record)))
+    (stream-add-dirty-region
+     stream (with-bounding-rectangle* (x1 y1 x2 y2) record
+              (make-bounding-rectangle (+ x1 x-offset) (+ y1 y-offset)
+                                       (+ x2 x-offset) (+ y2 y-offset))))))
 
 ;;; 16.4.3. Text Output Recording
 (defun text-output-record-switches-current-p (stream record)
