@@ -136,7 +136,8 @@ outline.")
          (initial-x x)
          (initial-y y)
          (last-presentation nil)
-         (last-event nil))
+         (last-event nil)
+         (feedback-place '()))
     (flet ((find-dest-translator (presentation event window x y)
              (loop for translator in translators
                 when (and (presentation-subtypep (presentation-type presentation)
@@ -146,15 +147,14 @@ outline.")
                 do (return-from find-dest-translator translator))
              nil)
            (erase-old ()
-             (when (and last-event (sheet-grafted-p (event-sheet last-event)))
-               (let ((window (event-sheet last-event))
-                     (x (pointer-event-x last-event))
-                     (y (pointer-event-y last-event)))
-                 (maybe-funcall feedback-fn frame from-presentation
-                                window initial-x initial-y x y :unhighlight)
-                 (when last-presentation
-                   (maybe-funcall highlight-fn frame last-presentation
-                                  window :unhighlight))))))
+             (when-let ((place (shiftf feedback-place '())))
+               (destructuring-bind (window x y) place
+                 (when (sheet-grafted-p window)
+                   (maybe-funcall feedback-fn frame from-presentation
+                                  window initial-x initial-y x y :unhighlight)
+                   (when last-presentation
+                     (maybe-funcall highlight-fn frame last-presentation
+                                    window :unhighlight)))))))
       (letf (((sheet-pointer-cursor (frame-top-level-sheet frame))
               (translator-pointer-cursor translator)))
         (block do-tracking
@@ -168,11 +168,11 @@ outline.")
               (let ((dest-translator (find-dest-translator presentation event window x y)))
                 (erase-old)
                 (if dest-translator
-                    (setf last-event event
+                    (setf feedback-place (list window x y)
                           last-presentation presentation
                           feedback-fn (feedback dest-translator)
                           highlight-fn (highlighting dest-translator))
-                    (setf last-event event
+                    (setf feedback-place (list window x y)
                           last-presentation nil
                           feedback-fn (feedback translator)
                           highlight-fn (highlighting translator)))
@@ -186,7 +186,7 @@ outline.")
                                       context-type frame event window x y)))
             (:pointer-motion (&key event window x y)
               (erase-old)
-              (setq last-event event
+              (setq feedback-place (list window x y)
                     last-presentation nil)
               (maybe-funcall feedback-fn frame from-presentation
                              window initial-x initial-y x y :highlight)
@@ -198,7 +198,7 @@ outline.")
                 (setq destination-presentation presentation
                       last-event event)
                 (return-from do-tracking nil)))
-            (:pointer-button-press ()
+            (:pointer-button-press (&key event)
               (unless finish-on-release
                 (setq last-event event)
                 (return-from do-tracking nil)))
@@ -211,6 +211,7 @@ outline.")
               (when finish-on-release
                 (setq last-event event)
                 (return-from do-tracking nil))))))
+      (erase-old)
       (when-let ((stream *pointer-documentation-output*))
         (window-clear stream))
       (if-let ((final-translator (and destination-presentation
@@ -219,26 +220,21 @@ outline.")
                                                             (event-sheet last-event)
                                                             (pointer-event-x last-event)
                                                             (pointer-event-y last-event)))))
-        (progn
-          (with-output-buffered (window)
-            (erase-old))
-          (funcall (destination-translator final-translator)
-                   *dragged-object*
-                   :presentation *dragged-presentation*
-                   :destination-object (presentation-object destination-presentation)
-                   :destination-presentation destination-presentation
-                   :context-type context-type
-                   :frame frame
-                   :event event
-                   :window window
-                   :x x
-                   :y y
-                   :destination-event last-event
-                   :destination-x (pointer-event-x last-event)
-                   :destination-y (pointer-event-y last-event)))
-        (progn
-          (erase-old)
-          (values nil nil))))))
+        (funcall (destination-translator final-translator)
+                 *dragged-object*
+                 :presentation *dragged-presentation*
+                 :destination-object (presentation-object destination-presentation)
+                 :destination-presentation destination-presentation
+                 :context-type context-type
+                 :frame frame
+                 :event event
+                 :window window
+                 :x x
+                 :y y
+                 :destination-event last-event
+                 :destination-x (pointer-event-x last-event)
+                 :destination-y (pointer-event-y last-event))
+        (values nil nil)))))
 
 (defun draw-drag-outline (stream x1 y1 x2 y2)
   (with-identity-transformation (stream)
