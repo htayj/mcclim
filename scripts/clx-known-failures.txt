@@ -1,3 +1,1 @@
 # Causes and locations are in Documentation/Fork/reports/app-audit2.md.
-fail | app-wrapped-command | The output of the command starts at
-fail | app-sequence-default | did not log "ACCEPTED (1 2)"

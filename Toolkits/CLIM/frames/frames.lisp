@@ -355,8 +355,7 @@
 
 (defmethod redisplay-frame-panes ((frame application-frame) &key force-p)
   (map-over-sheets (lambda (sheet)
-                     (when (sheet-viewable-p sheet)
-                       (redisplay-frame-pane frame sheet :force-p force-p)))
+                     (redisplay-frame-pane frame sheet :force-p force-p))
                    (frame-top-level-sheet frame)))
 
 (defmethod frame-replay (frame stream &optional region)
@@ -848,7 +847,12 @@ frames and will not have focus.
 (defmethod frame-input-context-wait-handler
     ((frame standard-application-frame) stream event)
   (declare (ignore event))
-  (unhighlight-highlighted-presentation stream))
+  (unhighlight-highlighted-presentation stream)
+  (let ((documentation (frame-pointer-documentation-output frame)))
+    (when (and (typep documentation 'pointer-documentation-pane)
+               (pointer-documentation-state documentation))
+      (setf (pointer-documentation-state documentation) nil)
+      (window-clear documentation))))
 
 (defmethod frame-input-context-wait-handler
     ((frame standard-application-frame)

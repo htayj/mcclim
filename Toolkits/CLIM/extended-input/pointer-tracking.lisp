@@ -158,6 +158,14 @@
                        (values x y)
                        (with-sheet-medium (medium (event-sheet event))
                          (transform-position (medium-transformation medium) x y))))))
+             (track-synthesized-motion ()
+               (let* ((event (synthesize-pointer-motion-event port pointer))
+                      (sheet (event-sheet event)))
+                 (when (if multiple-window
+                           (not (graftp sheet))
+                           (eql tracked-sheet sheet))
+                   (track-pointer-event event))
+                 event))
              (do-it ()
                (with-pointer-grabbed (port tracked-sheet
                                       :pointer pointer :multiple-window multiple-window)
@@ -171,14 +179,12 @@
                  ;; However, to prevent things like drag and drop feedback being
                  ;; drawn to the wrong sheet, discard the synthesized event if
                  ;; its sheet is not a tracked sheet. This can happen if
-                 ;; MULTIPLE-WINDOW is false, INVOKE-TRACKING-POINTER is invoked
-                 ;; via, say, a keyboard gesture or programmatically and the
-                 ;; pointer is not over TRACKED-SHEET.
-                 (let ((event (synthesize-pointer-motion-event port pointer)))
-                   (setf modifier-state (event-modifier-state event))
-                   (when (or multiple-window
-                             (eql tracked-sheet (event-sheet event)))
-                     (track-pointer-event event)))
+                 ;; INVOKE-TRACKING-POINTER is invoked via, say, a keyboard
+                 ;; gesture or programmatically and the pointer is not over
+                 ;; TRACKED-SHEET or, if MULTIPLE-WINDOW is true, not over any
+                 ;; window of the application.
+                 (setf modifier-state
+                       (event-modifier-state (track-synthesized-motion)))
                  (loop for event = (event-read tracked-sheet)
                        for sheet = (event-sheet event)
                        ;; We let HANDLE-EVENT take care of events that are not
@@ -208,8 +214,7 @@
                                   (when (typep event 'device-event)
                                     (let ((new-state (event-modifier-state event)))
                                       (when (not (eql modifier-state new-state))
-                                        (track-pointer-event
-                                         (synthesize-pointer-motion-event port pointer)))
+                                        (track-synthesized-motion))
                                       (setf modifier-state new-state))))))))))
       (if (keyboard-handler state)
           (with-input-focus (tracked-sheet)

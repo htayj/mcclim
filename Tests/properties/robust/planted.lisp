@@ -60,3 +60,27 @@
     (when (climi::av-query-refused-text-p query)
       (climi::av-update-query query (climi::query-current-value query) ptype))
     (call-original query ptype default default-type view)))
+
+(define-planted-defect robust.cursor-ignores-pending-text
+    (:suite :mcclim.properties.robust
+     :method (stream-cursor-position (climi::standard-extended-output-stream)))
+  (lambda (stream)
+    (climi::cursor-position (climi::stream-text-cursor stream))))
+
+(define-planted-defect robust.leaving-streams-is-ignored
+    (:suite :mcclim.properties.robust
+     :method (climi::frame-input-context-wait-handler (standard-application-frame t t)))
+  (lambda (frame stream event)
+    (declare (ignore frame stream event))))
+
+(define-planted-defect robust.hidden-panes-are-not-redisplayed
+    (:suite :mcclim.properties.robust :method (redisplay-frame-panes (application-frame)))
+  (lambda (frame &rest arguments)
+    (when (sheet-viewable-p (frame-top-level-sheet frame))
+      (apply #'call-original frame arguments))))
+
+(define-planted-defect robust.repaint-ends-inside-pixels
+    (:suite :mcclim.properties.robust :function climi::region-of-whole-pixels)
+  (lambda (sheet region)
+    (declare (ignore sheet))
+    region))

@@ -123,6 +123,10 @@
                          (1 (princ " and " stream))
                          (otherwise (princ ", " stream))))))))))
 
+(defvar *default-for-empty-input* (constantly nil)
+  "A function of a stream. If an ACCEPT with a default has got no input from the
+stream, it returns a function that makes this ACCEPT return the default.")
+
 (defgeneric complete-input (stream function &key partial-completers
                                                  allow-any-input
                                                  possibility-printer
@@ -241,9 +245,13 @@
                            (finish-input-string object successp string)
                            (simple-parse-error "Completion for ~s failed." so-far))))
                    (accept-input-string (action)
-                     (if allow-any-input
-                         (accept-any-input action)
-                         (accept-try-input action)))
+                     (cond (allow-any-input
+                            (accept-any-input action))
+                           ((and (emptyp so-far)
+                                 (funcall *default-for-empty-input* stream))
+                            (finish-input-string nil nil so-far))
+                           (t
+                            (accept-try-input action))))
                    (handle-accelerator (c)
                      ;; When we transfer control, the gesture is not processed
                      ;; by the editing stream and is not inserted in a buffer.
