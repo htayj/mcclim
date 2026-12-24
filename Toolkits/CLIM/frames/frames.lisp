@@ -695,11 +695,15 @@
                                  (command-table (frame-command-table frame))
                                  initial-spacing row-wise max-width
                                  max-height n-rows n-columns
-                                 (cell-align-x :left) (cell-align-y :top))
+                                 (cell-align-x :left) (cell-align-y :top)
+                                 &allow-other-keys)
   (declare (ignore initial-spacing row-wise max-width max-height
                    n-rows n-columns cell-align-x cell-align-y))
+  (when (eq command-table t)
+    (setf command-table (frame-command-table frame)))
   (with-keywords-removed (args (:command-table))
-    (apply #'display-command-table-menu command-table stream args)))
+    (apply #'display-command-table-menu (find-command-table command-table)
+           stream args)))
 
 (defmethod enable-frame ((frame application-frame))
   (let ((old-value (slot-value frame 'state)))

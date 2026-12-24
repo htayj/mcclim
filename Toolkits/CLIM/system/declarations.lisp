@@ -288,11 +288,13 @@ panes. If there is no such pane, signals an error, or returns nil when
 (defgeneric display-command-menu (frame stream &key command-table
                                         initial-spacing row-wise max-width
                                         max-height n-rows n-columns
-                                        cell-align-x cell-align-y)
+                                        cell-align-x cell-align-y
+                                   &allow-other-keys)
   (:documentation "Display the command table associated with
 `command-table' on `stream' by calling
 `display-command-table-menu'. If no command table is
-provided, (frame-command-table frame) will be used.
+provided, or when it is T, (frame-command-table frame) will be
+used. Other keyword arguments are passed on.
 
 The arguments `initial-spacing', `row-wise',
 `max-width', `max-height', `n-rows', `n-columns', `cell-align-x',

@@ -463,3 +463,37 @@
   (dolist (environment '(nil 5))
     (is (not (null (presentation-type-specifier-p 'integer environment))))
     (is (null (presentation-type-specifier-p 'no-such-type environment)))))
+
+(test ledger.genera-arguments.menu-item-mnemonic
+  "The mnemonic is one of the options of the item."
+  (let ((table (make-command-table nil))
+        (options '()))
+    (add-menu-item-to-command-table table "With" :command '(com-genera-arguments)
+                                    :mnemonic #\W)
+    (add-menu-item-to-command-table table "Without" :command '(com-genera-arguments))
+    (map-over-command-table-menu-items
+     (lambda (name keystroke item)
+       (declare (ignore keystroke))
+       (push (cons name (command-menu-item-options item)) options))
+     table)
+    (is (eql #\W (getf (rest (assoc "With" options :test #'equal)) :mnemonic)))
+    (is (eq :none (getf (rest (assoc "Without" options :test #'equal)) :mnemonic :none)))))
+
+(test ledger.genera-arguments.display-command-menu
+  "Other keywords reach DISPLAY-COMMAND-TABLE-MENU, and T is the table of the frame."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((stream (find-pane-named frame 'plain))
+          (table (make-command-table 'genera-menu-table :errorp nil)))
+      (loop for name in '("One" "Two" "Six")
+            do (add-menu-item-to-command-table table name :command '(com-genera-arguments)
+                                                          :errorp nil))
+      (setf (frame-command-table frame) table)
+      (flet ((width (&rest arguments)
+               (bounding-rectangle-width
+                (with-new-output-record (stream)
+                  (apply #'display-command-menu frame stream :n-rows 1 arguments)))))
+        (is (< (width :x-spacing 10) (width :x-spacing 100)))
+        (is (= (width) (width :command-table t)))
+        (is (= (width) (width :command-table table)))
+        (is (= (width) (width :command-table 'genera-menu-table)))
+        (signals error (width :nonsense 1))))))
