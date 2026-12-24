@@ -669,9 +669,9 @@
   (check-type command cons)
   (apply (car command) (cdr command)))
 
-(defmethod command-enabled (command-name (frame standard-application-frame))
-  (and (command-accessible-in-command-table-p command-name
-                                              (frame-command-table frame))
+(defmethod command-enabled (command-name (frame standard-application-frame)
+                            &optional (command-table (frame-command-table frame)))
+  (and (command-accessible-in-command-table-p command-name command-table)
        (not (member command-name (disabled-commands frame)))))
 
 (defmethod (setf command-enabled)

@@ -280,7 +280,7 @@ panes. If there is no such pane, signals an error, or returns nil when
 (defgeneric read-frame-command (frame &key stream))
 (defgeneric execute-frame-command (frame command))
 (defgeneric run-frame-top-level (frame &key &allow-other-keys))
-(defgeneric command-enabled (command-name frame))
+(defgeneric command-enabled (command-name frame &optional command-table))
 (defgeneric (setf command-enabled) (enabled command-name frame))
 (defgeneric (setf command-name) (enabled command-name frame))
 (defgeneric display-command-menu (frame stream &key command-table

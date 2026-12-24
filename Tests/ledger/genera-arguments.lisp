@@ -41,3 +41,21 @@
     (is (null (find-pane-named frame 'missing nil)))
     (signals error (find-pane-named frame 'missing t))
     (signals error (find-pane-named frame 'missing))))
+
+(test ledger.genera-arguments.command-enabled
+  "The command is looked for in the given table and not in that of the frame."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (is (not (command-enabled 'com-genera-arguments frame)))
+    (is (not (null (command-enabled 'com-genera-arguments frame 'genera-arguments-table))))
+    (is (not (null (command-enabled 'com-genera-arguments frame
+                                    (find-command-table 'genera-arguments-table)))))
+    (is (not (command-enabled 'com-missing frame 'genera-arguments-table)))
+    (add-command-to-command-table 'com-genera-arguments (frame-command-table frame))
+    (unwind-protect
+         (progn
+           (setf (command-enabled 'com-genera-arguments frame) nil)
+           (is (not (command-enabled 'com-genera-arguments frame 'genera-arguments-table)))
+           (setf (command-enabled 'com-genera-arguments frame) t)
+           (is (not (null (command-enabled 'com-genera-arguments frame
+                                           'genera-arguments-table)))))
+      (remove-command-from-command-table 'com-genera-arguments (frame-command-table frame)))))
