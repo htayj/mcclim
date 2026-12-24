@@ -433,12 +433,15 @@
    (y-spacing :initarg :y-spacing)
    (n-columns :initarg :n-columns)
    (n-rows :initarg :n-rows)
+   (stream-width :initarg :stream-width)
+   (stream-height :initarg :stream-height)
    (max-width :initarg :max-width)
    (max-height :initarg :max-height)
    (initial-spacing :initarg :initial-spacing)
    (row-wise :initarg :row-wise))
   (:default-initargs
-   :n-columns nil :n-rows nil :max-width nil :max-height nil
+   :n-columns nil :n-rows nil :stream-width nil :stream-height nil
+   :max-width nil :max-height nil
    :initial-spacing nil :row-wise t))
 
 (defmethod map-over-item-list-cells
@@ -453,6 +456,8 @@
                                         :vertical))
      (n-columns)
      (n-rows)
+     (stream-width)
+     (stream-height)
      (max-width)
      (max-height)
      (initial-spacing)
@@ -478,9 +483,15 @@
 (defun format-items (items &rest args
                      &key (stream *standard-output*)
                           (printer #'prin1) presentation-type
+                          x-spacing y-spacing n-columns n-rows
+                          max-width max-height
                           cell-align-x cell-align-y
+                          initial-spacing (row-wise t) (move-cursor t)
+                          record-type
                      &allow-other-keys)
-  (declare (ignore presentation-type))
+  (declare (ignore presentation-type x-spacing y-spacing n-columns n-rows
+                   max-width max-height initial-spacing row-wise move-cursor
+                   record-type))
   (with-keywords-removed
       (args (:stream :printer :presentation-type :cell-align-x :cell-align-y))
     (apply #'invoke-formatting-item-list stream
@@ -666,7 +677,8 @@ across the slices or along them."
 
 (defun item-list-dimensions (record cells stream)
   "The number of columns and the number of rows of an item list."
-  (with-slots (x-spacing y-spacing n-columns n-rows max-width max-height row-wise)
+  (with-slots (x-spacing y-spacing n-columns n-rows stream-width stream-height
+               max-width max-height row-wise)
       record
     (let ((count (length cells))
           (x0 (item-list-initial-spacing record))
@@ -705,8 +717,11 @@ across the slices or along them."
                           (max-height
                            (fewest-columns max-height))
                           (row-wise
-                           (most-columns (- (stream-text-margin stream)
-                                            (stream-cursor-position stream))))
+                           (most-columns (or stream-width
+                                             (- (stream-text-margin stream)
+                                                (stream-cursor-position stream)))))
+                          (stream-height
+                           (fewest-columns stream-height))
                           (t 1))))
               (values columns (rows columns))))))))
 
