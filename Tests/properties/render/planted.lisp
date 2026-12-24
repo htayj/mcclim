@@ -27,3 +27,9 @@
     (if (or (zerop width) (zerop height))
         (call-original 0 0)
         (call-original width height))))
+
+(define-planted-defect render.contours-are-drawn-one-by-one
+    (:suite :mcclim.properties.render :function mcclim-render::map-contour-coverage)
+  (lambda (contours &rest arguments)
+    (dolist (contour contours)
+      (apply #'call-original (list contour) arguments))))

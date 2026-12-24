@@ -89,6 +89,70 @@
             (incf missing (pixel-distance #xFF000000 (pixel image x y))))))
       (holds (<= missing allowed)))))
 
+;;; How dark a partly covered pixel is
+
+(defun render-covered-levels (distance-to-ink x y)
+  "The levels of ink in a pixel, by a count of 256 places in it. DISTANCE-TO-INK gives
+the distance from a place to the ink, or minus the distance to its edge."
+  (flet ((distance (dx dy)
+           (funcall distance-to-ink (+ x (float dx 1d0)) (+ y (float dy 1d0)))))
+    (let ((center (distance 1/2 1/2)))
+      (cond ((< center -0.71d0) 255)
+            ((< 0.71d0 center) 0)
+            (t (* 255/256
+                  (loop for row below 16
+                        sum (loop for column below 16
+                                  count (minusp (distance (/ (+ column 1/2) 16)
+                                                          (/ (+ row 1/2) 16)))))))))))
+
+(defun render-segment-distance (points closed)
+  "A function that gives the distance from a place to the lines through POINTS."
+  (let ((segments (loop for (from to) on (if closed
+                                             (append points (list (first points)))
+                                             points)
+                        when to
+                          collect (loop for value in (append from to)
+                                        collect (float value 1d0)))))
+    (lambda (x y)
+      (declare (type double-float x y))
+      (loop for (x1 y1 x2 y2) of-type (double-float double-float double-float double-float)
+              in segments
+            for dx = (- x2 x1)
+            for dy = (- y2 y1)
+            for square = (+ (* dx dx) (* dy dy))
+            for along = (if (zerop square)
+                            0d0
+                            (max 0d0 (min 1d0 (/ (+ (* dx (- x x1)) (* dy (- y y1))) square))))
+            for px = (- x x1 (* along dx))
+            for py = (- y y1 (* along dy))
+            minimize (sqrt (the (double-float 0d0) (+ (* px px) (* py py))))))))
+
+;;; With round caps and joints, the ink is what lies within half the thickness of the
+;;; line. The count of places is off by at most about 16 levels for each edge.
+(defproperty render.ink-is-the-covered-area
+    ((a (gen-render-vertex)) (b (gen-render-vertex))
+     (others (list (gen-render-vertex) :max-length 4))
+     (scale (gen-integer-in 1 3)) (thickness (gen-integer-in 1 9)) (closed (gen-boolean))
+     (tolerance (gen-member 40)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((points (loop for (x y) in (list* a b others)
+                       collect (list (+ 6 (* scale x)) (+ 6 (* scale y)))))
+         (distance (render-segment-distance points closed))
+         (half (/ thickness 2d0))
+         (image (render-stroke-image
+                 (lambda (stream line-style)
+                   (draw-polygon* stream (apply #'append points)
+                                  :closed closed :filled nil :line-style line-style))
+                 :thickness thickness :joint-shape :round :cap-shape :round)))
+    (dotimes (y 44)
+      (dotimes (x 44)
+        (let ((levels (render-covered-levels (lambda (x y) (- (funcall distance x y) half))
+                                             x y))
+              (ink (- 255 (logand 255 (pixel image x y)))))
+          (classify (cond ((zerop levels) :blank) ((= levels 255) :full) (t :partial)))
+          (holds (<= (abs (- levels ink)) tolerance)
+                 "~D levels at (~D ~D), not ~D" ink x y (round levels)))))))
+
 (defun render-check-closed-outline (corners thickness joint)
   (let ((segments (loop for (from to) on (append corners (list (first corners)))
                         when to collect (list from to))))

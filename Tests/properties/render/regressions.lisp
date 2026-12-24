@@ -58,3 +58,11 @@
 (define-regression render.outline-covers-its-segments.closed
     render.outline-covers-its-segments
   (1 0) (3 10) (9 4) ((9 2)) 9 :bevel :round t)
+
+(define-regression render.ink-is-the-covered-area.crossing
+    render.ink-is-the-covered-area
+  (0 0) (3 7) ((3 0) (0 8)) 3 1 nil 40)
+
+(define-regression render.ink-is-the-covered-area.closed
+    render.ink-is-the-covered-area
+  (0 0) (10 7) ((10 0) (0 8)) 3 3 t 40)
