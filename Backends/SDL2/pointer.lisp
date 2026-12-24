@@ -154,18 +154,65 @@
 
 (defvar *ignore-touch-events* t)
 
+;;; While a button is held or the mouse is captured, SDL2 sends the events to the
+;;; window where that began. CLIM expects them in the window under the pointer,
+;;; for example in a menu that was opened by the press.
+(defun find-window-under-pointer (port mirror x y)
+  "The mirror under the pointer and the position in it. X and Y are in MIRROR."
+  (multiple-value-bind (window-x window-y) (get-window-position mirror)
+    (let ((screen-x (+ window-x x))
+          (screen-y (+ window-y y))
+          (best mirror) (best-x x) (best-y y) (best-rank nil))
+      (flet ((rank (candidate)
+               ;; Menus are above the other windows, the last one on top.
+               (let ((order (sdl2-mirror-show-order candidate)))
+                 (if (typep (sdl2-mirror-sheet candidate) 'unmanaged-sheet-mixin)
+                     (list 1 0 order)
+                     (list 0 (if (eq candidate mirror) 1 0) order))))
+             (higher-rank-p (rank-1 rank-2)
+               (loop for a in rank-1
+                     for b in rank-2
+                     unless (= a b)
+                       return (> a b))))
+        (map-sdl2-resources
+         (lambda (id candidate)
+           (declare (ignore id))
+           (when (and (typep candidate 'sdl2-mirror)
+                      (not (sdl2-resource-deallocated-p candidate))
+                      (sdl2-mirror-show-order candidate))
+             (multiple-value-bind (left top width height)
+                 (get-window-dimensions candidate)
+               (let ((x (- screen-x left))
+                     (y (- screen-y top))
+                     (rank (rank candidate)))
+                 (when (and (< -1 x width)
+                            (< -1 y height)
+                            (or (null best-rank)
+                                (higher-rank-p rank best-rank)))
+                   (setf best candidate best-x x best-y y best-rank rank))))))
+         port))
+      (values best best-x best-y))))
+
+(defun pointer-event-target (port mirror x y button-held-p)
+  (let ((grabbed (climi::port-grabbed-sheet port)))
+    (if (and (not (sheetp grabbed))
+             (or grabbed button-held-p))
+        (find-window-under-pointer port mirror x y)
+        (values mirror x y))))
+
 (define-sdl2-handler (ev :mousemotion)
     (window-id which state x y #|timestamp xrel yrel|#)
   (when (and *ignore-touch-events*
              (= which sdl2-ffi:+sdl-touch-mouseid+))
     (return-from handle-sdl2-event))
   (with-sdl2-window (mirror port) window-id
-    (let ((sheet (sdl2-resource-clim-object mirror))
-          (pointer (port-pointer port))
-          (modifier-state (port-modifier-state port)))
+    (multiple-value-bind (mirror x y)
+        (pointer-event-target port mirror x y (plusp state))
       (make-instance 'pointer-motion-event
-                     :sheet sheet :modifier-state modifier-state
-                     :pointer pointer :x x :y y))))
+                     :sheet (sdl2-resource-clim-object mirror)
+                     :modifier-state (port-modifier-state port)
+                     :pointer (port-pointer port)
+                     :x x :y y))))
 
 (define-sdl2-handler (ev :mousewheel)
     (window-id which x y direction precise-x precise-y)
@@ -191,15 +238,15 @@
              (= which sdl2-ffi:+sdl-touch-mouseid+))
     (return-from process-pointer-button-event))
   (with-sdl2-window (mirror port) window-id
-    (let ((sheet (sdl2-resource-clim-object mirror))
-          (pointer (port-pointer port))
-          (modifier-state (port-modifier-state port)))
+    (multiple-value-bind (mirror x y)
+        (pointer-event-target port mirror x y
+                              (eq class 'pointer-button-release-event))
       (make-instance class
-                     :sheet sheet
-                     :pointer pointer
+                     :sheet (sdl2-resource-clim-object mirror)
+                     :pointer (port-pointer port)
                      :x x :y y
                      :button (sdl2-button-to-clim-button button)
-                     :modifier-state modifier-state))))
+                     :modifier-state (port-modifier-state port)))))
 
 ;;; FIXME for some reason SDL2 sometimes does not generate a MOUSEBUTTONDOWN
 ;;; event that is the reason for the focus gain (but the focus gain event is

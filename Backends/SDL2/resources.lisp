@@ -50,7 +50,9 @@
         (values object real-manager))))
 
 (defun map-sdl2-resources (fun manager)
-  (maphash fun (slot-value manager 'sdl2->resource)))
+  (let ((resources (slot-value manager 'sdl2->resource)))
+    (sb-ext:with-locked-hash-table (resources)
+      (maphash fun resources))))
 
 (defun free-resources (manager)
   (log:info "Freeing resources of ~s." manager)

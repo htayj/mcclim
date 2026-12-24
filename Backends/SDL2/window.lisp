@@ -133,12 +133,16 @@
     (sdl2-ffi.functions:sdl-set-window-position window x y)
     (sdl2-ffi.functions:sdl-set-window-size window w h)))
 
+(defvar *show-order* 0)
+
 (define-sdl2-request hide-window (mirror)
   (let ((window (sdl2-mirror-window mirror)))
+    (setf (sdl2-mirror-show-order mirror) nil)
     (sdl2-ffi.functions:sdl-hide-window window)))
 
 (define-sdl2-request show-window (mirror)
   (let ((window (sdl2-mirror-window mirror)))
+    (setf (sdl2-mirror-show-order mirror) (incf *show-order*))
     (sdl2-ffi.functions:sdl-show-window window)))
 
 (define-sdl2-request minimize-window (mirror)
