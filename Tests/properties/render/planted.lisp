@@ -38,10 +38,10 @@
 
 (define-planted-defect render.miters-are-cut-off
     (:suite :mcclim.properties.render :function mcclim-render::outer-joint-points)
-  (lambda (corner in out half angle joint)
+  (lambda (corner in half angle joint)
     (if (and (eq joint :miter) (< 2.6 angle))
         '()
-        (call-original corner in out half angle joint))))
+        (call-original corner in half angle joint))))
 
 (define-planted-defect render.polygons-count-every-winding
     (:suite :mcclim.properties.render :function mcclim-render::fill-paths)

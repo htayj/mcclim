@@ -36,7 +36,7 @@ corner has a bevel.")
         collect (offset-point center direction
                               (* radius (cos turn)) (* radius (sin turn)))))
 
-(defun outer-joint-points (corner in out half angle joint)
+(defun outer-joint-points (corner in half angle joint)
   "Points between the offset edges on the outer side of a corner."
   (ecase joint
     ((:bevel :none) '())
@@ -65,7 +65,7 @@ if that is the left side."
 
 (defun outer-points (corner in out half angle joint)
   (append (list (offset-point corner in half 0))
-          (outer-joint-points corner in out half angle joint)
+          (outer-joint-points corner in half angle joint)
           (list (offset-point corner out half 0))))
 
 (defun joint-contour (corner in out half joint)
