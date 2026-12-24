@@ -18,10 +18,12 @@
 (defmethod realize-mirror ((port sdl2-sw-port) (sheet unmanaged-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title "(McCLIM)")
-           (flags '(:borderless))
+           (flags '(:hidden :borderless))
            (mirror (sdl2-create-mirror
                     'sdl2-sw-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
+      (when (sheet-enabled-p sheet)
+        (show-window mirror))
       mirror)))
 
 (defmethod realize-mirror ((port sdl2-sw-port) (sheet top-level-sheet-mixin))
