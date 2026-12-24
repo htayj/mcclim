@@ -22,8 +22,8 @@ the most serious of its findings. The ledger keeps every finding.
 | `operator-kind` | 0 | 28 | exists as another kind of operator, such as a function for a generic function |
 | `exported-elsewhere` | 0 | 10 | matches, but is exported from another package than the spec's |
 | `keywords-unnamed` | 3 | 20 | accepts the spec's keywords without naming them in an argument list |
-| `genera-agrees` | 51 | 0 | differs from the spec, or takes more than it, as CLIM 2 on Genera does, which decides |
-| `extended` | 37 | 51 | accepts every call the spec allows, and more |
+| `genera-agrees` | 54 | 0 | differs from the spec, or takes more than it, as CLIM 2 on Genera does, which decides |
+| `extended` | 34 | 51 | accepts every call the spec allows, and more |
 | `optional-absent` | 3 | 0 | the spec recommends it and does not require it |
 | `conforms` | 1393 | 1234 | present, exported and matching in every measured respect |
 | Total | 1512 | 1512 |  |
@@ -171,6 +171,7 @@ McCLIM is compared with them instead.
 | `medium-draw-rectangle*` | medium x1 y1 x2 y2 filled | genera-agrees: requires 6 arguments, spec 5; genera-agrees: takes 1 more optional arguments |
 | `medium-draw-rectangles*` | medium position-seq filled | genera-agrees: requires 3 arguments, spec 2; genera-agrees: takes 1 more optional arguments |
 | `medium-draw-ellipse*` | medium center-x center-y radius-1-dx radius-1-dy radius-2-dx radius-2-dy start-angle end-angle filled | genera-agrees: requires 10 arguments, spec 9; genera-agrees: takes 1 more optional arguments |
+| `with-input-editing` | (&optional stream &key input-sensitizer initial-contents class scroll-after-motion-commands) &body body | genera-agrees: in nested list: extra keywords: scroll-after-motion-commands |
 | `queue-rescan` | istream &optional rescan-type | genera-agrees: takes 1 more optional arguments |
 | `read-token` | stream &key input-wait-handler pointer-button-press-handler click-only timeout | genera-agrees: extra keywords: timeout |
 | `suggest` | completion object &optional presentation-type | genera-agrees: takes 1 more optional arguments |
@@ -196,12 +197,14 @@ McCLIM is compared with them instead.
 | `(setf port-properties)` | properties port | genera-agrees: requires only 2 of 3 arguments |
 | `adjust-multiple-columns` | table stream &optional n-columns x-spacing | genera-agrees: takes 2 more optional arguments |
 | `filling-output` | (&optional stream &rest keys &key fill-width break-characters after-line-break after-line-break-initially) &body body | genera-agrees: in nested list: requires only 0 of 1 arguments; extended: in nested list: extra keywords: after-line-break-composed after-line-break-subsequent |
+| `text-style-mapping` | port style &optional character-set window | genera-agrees: takes 1 more optional arguments |
+| `(setf text-style-mapping)` | mapping port style &optional character-set window | genera-agrees: takes 1 more optional arguments |
 
 ## What loading McCLIM settled
 
 - Argument lists `gap.py` could not find: 172. Now: 154 `conforms`, 4 `extended`, 14 `not-in-published-text`.
 - Exported names without a definition form: 73. Now: 70 `conforms`, 3 `extended`.
-- Argument lists `gap.py` called different: 54. Now: 16 `conforms`, 8 `extended`, 27 `genera-agrees`, 3 `keywords-unnamed`.
+- Argument lists `gap.py` called different: 54. Now: 16 `conforms`, 6 `extended`, 29 `genera-agrees`, 3 `keywords-unnamed`.
 
 ## Stub markers on spec names
 
