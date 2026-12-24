@@ -83,3 +83,15 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.rescan-ignores-corrected-errors.unparse-drops-the-last-item
     input.editor.rescan-ignores-corrected-errors
     (0) ((:mistake 5 ",")))
+
+(define-regression input.editor.counts-repeat-commands.minus-two
+    input.editor.counts-repeat-commands
+  "abab" 4 (:count (:minus 2)) :forward)
+
+(define-regression input.editor.counts-repeat-commands.two-digits
+    input.editor.counts-repeat-commands
+  "aaaaaaaaaaaaaaa" 0 (:count (1 2)) :forward)
+
+(define-regression input.editor.counts-repeat-characters.three
+    input.editor.counts-repeat-characters
+  (:count (3)))

@@ -135,11 +135,6 @@
  "editor.yank-next"
  "editor.scroll-forward")
 
-("Digits and minus with Control are not numeric arguments in the fork"
- "editor.numeric-forward"
- "editor.numeric-delete"
- "editor.numeric-backward")
-
 ("An unbound control key ends the input in Genera and is ignored in the fork"
  "editor.control-meta-d"
  "editor.control-parenthesis")

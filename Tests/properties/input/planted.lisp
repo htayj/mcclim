@@ -55,3 +55,10 @@
   (lambda (queue event delay)
     (call-original queue event delay)
     (setf (climi::schedule-queue queue) (reverse (climi::schedule-queue queue)))))
+
+(define-planted-defect input.minus-is-the-first-digit
+    (:suite :mcclim.properties.input
+     :method (climi::ie-negative-argument (climi::edward-mixin t t t)))
+  (lambda (sheet buffer event numeric-argument)
+    (call-original sheet buffer event numeric-argument)
+    (setf (climi::numeric-argument-magnitude sheet) 1)))

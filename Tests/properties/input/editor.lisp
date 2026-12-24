@@ -191,6 +191,87 @@
     (:suite :mcclim.properties.input :cost :heavy)
   (holds (equal (input-accept 'string operations) (input-expected-text operations))))
 
+;;; Numeric arguments
+
+(defun input-count-events (sheet keys)
+  "A digit is typed with Control, :MINUS is Control-minus, :UNIVERSAL is Control-U."
+  (loop for key in keys
+        collect (case key
+                  (:universal (input-command-event sheet :universal))
+                  (:minus (input-press sheet :- #\- +control-key+))
+                  (t (let ((digit (digit-char key)))
+                       (input-press sheet (intern (string digit) '#:keyword) digit
+                                    +control-key+))))))
+
+(defun input-count-value (keys)
+  (let ((sign 1) (magnitude nil))
+    (dolist (key keys (* sign (or magnitude 1)))
+      (case key
+        (:universal (setf magnitude (* 4 (or magnitude 1))))
+        (:minus (setf sign (- sign)))
+        (t (setf magnitude (+ (* 10 (or magnitude 0)) key)))))))
+
+(define-input-descriptor :count (keys)
+  (every (lambda (key) (or (typep key '(integer 0 9)) (member key '(:universal :minus))))
+         keys))
+
+(define-generator gen-input-count () (lambda (value) (descriptor-kind-p value :count))
+  (tuple :count (list (gen-member 0 1 2 3 9 :minus :universal) :max-length 3)))
+
+(defparameter *input-opposites*
+  '(:forward :backward :forward-word :backward-word :delete :erase
+    :delete-word :erase-word :next-line :previous-line))
+
+(defun input-opposite (command)
+  (loop for (one other) on *input-opposites* by #'cddr
+        when (eq command one) return other
+        when (eq command other) return one))
+
+(defun input-model-counted (model command count)
+  (let ((command (if (minusp count) (input-opposite command) command))
+        (count (abs count)))
+    (case command
+      (:next-line (input-model-move-lines model count))
+      (:previous-line (input-model-move-lines model (- count)))
+      (t (loop repeat (min count (1+ (input-model-end model)))
+               do (input-model-command model command))))))
+
+(defproperty input.editor.counts-repeat-commands
+    ((text (gen-input-text)) (position (gen-natural)) (count (gen-input-count))
+     (command (gen-member :forward :backward :forward-word :backward-word :delete
+                          :erase :delete-word :erase-word :next-line :previous-line)))
+    (:suite :mcclim.properties.input)
+  (let ((keys (second count)) (position (mod position (1+ (length text)))))
+    (classify (cond ((minusp (input-count-value keys)) :negative)
+                    ((zerop (input-count-value keys)) :zero)
+                    (t :positive)))
+    (input-call-with-editor
+     (lambda (editor)
+       (let ((model (make-input-model text position)))
+         (input-send-text editor text)
+         (setf (stream-insertion-pointer editor) position)
+         (apply #'input-send editor (input-count-events editor keys))
+         (input-send-command editor command)
+         (input-model-counted model command (input-count-value keys))
+         (holds (string= (input-editor-text editor) (input-model-text model)))
+         (holds (= (stream-insertion-pointer editor) (input-model-point model)))
+         (setf (stream-insertion-pointer editor) 0)
+         (input-send-command editor :forward)
+         (holds (= (stream-insertion-pointer editor)
+                   (min 1 (input-model-end model)))
+                "the count is used once"))))))
+
+(defproperty input.editor.counts-repeat-characters
+    ((count (gen-input-count)))
+    (:suite :mcclim.properties.input)
+  (let ((keys (second count)))
+    (when (< 1000 (input-count-value keys)) (discard))
+    (input-call-with-editor
+     (lambda (editor)
+       (apply #'input-send editor (input-count-events editor keys))
+       (input-send editor (input-character-event editor #\a))
+       (holds (= (length (input-editor-text editor)) (max 1 (input-count-value keys))))))))
+
 ;;; Rescanning
 
 (defparameter *input-mistakes* "07,x- ")

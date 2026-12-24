@@ -63,13 +63,17 @@
 (defun handle-input-editor-event (client event)
   "This function returns true when the editor command was executed."
   (if-let ((command (find-input-editor-command event (input-editor-table client))))
-    (let ((buffer (input-editor-buffer client))
-          (numarg (numeric-argument client)))
-      ;; Reset the numarg before invoking a command - it may set it itself.
-      (setf (numeric-argument client) 1)
-      (funcall command client buffer event numarg)
+    (let ((buffer (input-editor-buffer client)))
+      (invoke-with-numeric-argument
+       client (lambda (numarg) (funcall command client buffer event numarg)))
       t)
     nil))
+
+(defgeneric invoke-with-numeric-argument (editor continuation)
+  (:documentation "Calls CONTINUATION with the accumulated numeric argument, and
+then resets the argument unless CONTINUATION has extended it."))
+
+(defgeneric reset-numeric-argument (editor))
 
 (defgeneric note-input-editor-command-executed (editor type)
   (:method (editor type)
@@ -79,7 +83,7 @@
   (destructuring-bind (name &key type) (ensure-list name-and-options)
     (let ((gesture-name (make-keyword name))
           (rescan (ecase type
-                    ((:motion nil) nil)
+                    ((:motion :argument nil) nil)
                     ((:edit :kill :yank :abort) t)
                     ;; When we push after the scan pointer, then there is no
                     ;; need to trigger the rescan because we've not reached yet
@@ -96,13 +100,14 @@
                      numeric-argument))
            (:method ((stream encapsulating-stream) buffer event num-arg)
              (,name (encapsulating-stream-stream stream) buffer event num-arg))
-           (:method :after ((sheet edward-mixin) buffer event numeric-argument)
-             (declare (ignore buffer event numeric-argument))
-             (if (eq (last-command sheet) :abort)
-                 (setf (last-command sheet) nil)
-                 (setf (last-command sheet) ,type))
-             (when (last-command sheet)
-               (note-input-editor-command-executed sheet ,type)))
+           ,@(unless (eq type :argument)
+               `((:method :after ((sheet edward-mixin) buffer event numeric-argument)
+                   (declare (ignore buffer event numeric-argument))
+                   (if (eq (last-command sheet) :abort)
+                       (setf (last-command sheet) nil)
+                       (setf (last-command sheet) ,type))
+                   (when (last-command sheet)
+                     (note-input-editor-command-executed sheet ,type)))))
            (:method :after ((stream input-editing-stream) buffer event num-arg)
              (declare (ignorable stream buffer event num-arg))
              ,@(ecase rescan
@@ -290,26 +295,21 @@
 
 ;;; Numeric arguments.
 
-;;; FIXME this does not accept the integer - good enough for testing.
 ;;; FIXME do we really want to handle universal arguments as commands?
 (define-input-editor-command (ie-numeric-argument :type nil)
     ((:keyboard :u :control)))
 
-;;; TODO predicate gesture qualifiers (digit-char-p)
-;;; TODO input editor command arguments (read with accept or lower?)
-;;; TODO do we want to allow providing a default implementation?
-#+ (or)
-(progn ;; mind that both arglists are incorrect and mutually exclusive (!).
+;;; Unlike the universal argument these leave LAST-COMMAND alone, so that kills
+;;; merge across a count.
+(define-input-editor-command (ie-digit-argument :type :argument)
+    #.(loop for digit across "0123456789"
+            append (loop for modifiers in '((:control) (:meta) (:control :meta))
+                         collect `(:keyboard ,digit ,@modifiers))))
 
-  (define-input-editor-command (ie-numeric-argument :type nil)
-      ((:keyboard #'digit-char-p :control))
-    (stream buffer event numeric-argument)
-    (setf (numeric-argument stream) (parse-integer event)))
-
-  (define-input-editor-command (ie-read-numeric-argument :type nil)
-      ((:keyboard :u :control))
-      ((value 'integer :default 4))
-    (setf (numeric-argument stream) value)))
+(define-input-editor-command (ie-negative-argument :type :argument)
+    ((:keyboard #\- :control)
+     (:keyboard #\- :meta)
+     (:keyboard #\- :control :meta)))
 
 ;;; FIXME we should put here something meaningful. Then use (:TYPE :EDIT).
 (define-input-editor-command (ie-complete-object :type nil)
