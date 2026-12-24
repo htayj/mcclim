@@ -583,25 +583,10 @@
   (declare (ignore event numeric-argument))
   (edward-transpose sheet #'scan-sexp))
 
-#+ (or)                                 ; requires more work
 (defmethod ie-transpose-words
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
-  (let ((cursor (edit-cursor sheet))
-        word-start
-        word-end
-        word-items)
-    (ie-backward-word sheet buffer event 2)
-    (ie-forward-word sheet buffer event)
-    (setf word-start (cluffer:cursor-position cursor))
-    (ie-forward-word sheet buffer event)
-    (setf word-end (cluffer:cursor-position cursor))
-    (setf word-items (cluffer:items cursor :start word-start :end word-end))
-    (ie-backward-word sheet buffer event 2)
-    (ie-forward-word sheet buffer event)
-    (ie-delete-word sheet buffer event)
-    (ie-forward-word sheet buffer event numeric-argument)
-    (loop for item across word-items
-          do (cluffer:insert-item cursor item))))
+  (declare (ignore event numeric-argument))
+  (edward-transpose sheet #'scan-word))
 
 (defun edward-change-words (editor count function)
   "Replaces COUNT words by the result of FUNCTION on their characters. FUNCTION

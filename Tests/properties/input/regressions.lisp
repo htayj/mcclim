@@ -123,3 +123,7 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.word-case-commands.more-words-than-there-are
     input.editor.word-case-commands
   "aB aB" 0 (:count (9)) :upcase-word)
+
+(define-regression input.editor.transpose-words-keeps-the-separator.comma-and-space
+    input.editor.transpose-words-keeps-the-separator
+  "abc" "b" ", " 2)

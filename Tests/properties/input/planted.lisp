@@ -89,3 +89,8 @@
                                 (lambda (character previous)
                                   (declare (ignore previous))
                                   (char-upcase character)))))
+
+(define-planted-defect input.words-include-punctuation
+    (:suite :mcclim.properties.input :function climi::word-item-p)
+  (lambda (item)
+    (or (call-original item) (eql item #\,))))
