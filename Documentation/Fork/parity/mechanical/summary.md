@@ -14,23 +14,23 @@ the most serious of its findings. The ledger keeps every finding.
 | `not-in-published-text` | 24 | 24 | commented out in the spec's source, or present only in this repository's edited copy; the finding is kept as information |
 | `missing-symbol` | 0 | 9 | the name is neither exported nor defined |
 | `unexported` | 0 | 7 | defined, but exported from no public package |
-| `exported-undefined` | 5 | 40 | exported, with no definition of the kind the spec gives it |
-| `no-methods` | 7 | 0 | a generic function without a single method, so every call signals an error |
-| `stub` | 4 | 0 | defined, but part of it signals an error or is compiled out as not implemented |
-| `lambda-list` | 13 | 40 | rejects a call the spec allows |
-| `missing-option` | 12 | 47 | an owner the spec names does not accept the initarg or option |
+| `exported-undefined` | 2 | 40 | exported, with no definition of the kind the spec gives it |
+| `stub` | 1 | 0 | defined, but part of it signals an error or is compiled out as not implemented |
+| `lambda-list` | 0 | 40 | rejects a call the spec allows |
+| `missing-option` | 0 | 47 | an owner the spec names does not accept the initarg or option |
 | `class-structure` | 0 | 2 | lacks a superclass the spec states, or is not of the stated kind |
-| `operator-kind` | 1 | 28 | exists as another kind of operator, such as a function for a generic function |
-| `exported-elsewhere` | 2 | 10 | matches, but is exported from another package than the spec's |
-| `keywords-unnamed` | 16 | 20 | accepts the spec's keywords without naming them in an argument list |
-| `extended` | 28 | 51 | accepts every call the spec allows, and more |
+| `operator-kind` | 0 | 28 | exists as another kind of operator, such as a function for a generic function |
+| `exported-elsewhere` | 0 | 10 | matches, but is exported from another package than the spec's |
+| `keywords-unnamed` | 4 | 20 | accepts the spec's keywords without naming them in an argument list |
+| `genera-agrees` | 6 | 0 | differs from the spec and is the same as CLIM 2 on Genera, which decides |
+| `extended` | 35 | 51 | accepts every call the spec allows, and more |
 | `optional-absent` | 3 | 0 | the spec recommends it and does not require it |
-| `conforms` | 1397 | 1234 | present, exported and matching in every measured respect |
+| `conforms` | 1437 | 1234 | present, exported and matching in every measured respect |
 | Total | 1512 | 1512 |  |
 
 ## By kind
 
-An entry agrees when it is one of `conforms`, `extended`, `optional-absent`.
+An entry agrees when it is one of `conforms`, `extended`, `optional-absent`, `genera-agrees`.
 
 | Kind | Entries | McCLIM agrees | Franz agrees |
 |---|---|---|---|
@@ -40,12 +40,12 @@ An entry agrees when it is one of `conforms`, `extended`, `optional-absent`.
 | condition | 16 | 16 | 15 |
 | constant | 34 | 34 | 34 |
 | frame | 1 | 1 | 1 |
-| function | 219 | 212 | 188 |
-| generic | 627 | 588 | 536 |
-| initarg | 117 | 106 | 86 |
-| macro | 92 | 77 | 81 |
+| function | 219 | 218 | 188 |
+| generic | 627 | 612 | 536 |
+| initarg | 117 | 115 | 86 |
+| macro | 92 | 88 | 81 |
 | method | 19 | 19 | 18 |
-| option | 39 | 36 | 21 |
+| option | 39 | 39 | 21 |
 | pane | 18 | 18 | 12 |
 | predicate | 50 | 50 | 49 |
 | presentation-method | 12 | 10 | 9 |
@@ -120,141 +120,63 @@ Commented out in the spec's source, or present only in this repository's edited 
 | silica.tex:2106 | generic | `poll-pointer` | not-in-published-text: commented out in the TeX source; missing-symbol: no such name | not-in-published-text |
 | table-formatting.tex:426 | initarg | `:multiple-columns` | not-in-published-text: only in this repository's edited copy | not-in-published-text |
 
-### `exported-undefined` (5)
+### `exported-undefined` (2)
 
 Exported, with no definition of the kind the spec gives it.
 
 | Spec entry | Kind | Name | Finding | Franz |
 |---|---|---|---|---|
-| commands.tex:455 | function | `command-table-complete-input` | exported-undefined: no definition at all | conforms |
 | input-editing.tex:793 | macro | `with-accept-help` | exported-undefined: no definition at all | conforms |
-| output-recording.tex:662 | function | `copy-textual-output-history` | exported-undefined: no definition at all | conforms |
 | presentation-types.tex:698 | presentation-method | `presentation-default-preprocessor` | exported-undefined: no definition at all | keywords-unnamed |
-| redisplay.tex:485 | generic | `decache-child-output-record` | exported-undefined: no definition at all | conforms |
 
-### `no-methods` (7)
-
-A generic function without a single method, so every call signals an error.
-
-| Spec entry | Kind | Name | Finding | Franz |
-|---|---|---|---|---|
-| gadgets.tex:442 | generic | `gadget-label-align-x` | no-methods: declared, and no method defined | exported-undefined |
-| gadgets.tex:443 | generic | `(setf gadget-label-align-x)` | no-methods: declared, and no method defined | exported-undefined |
-| gadgets.tex:444 | generic | `gadget-label-align-y` | no-methods: declared, and no method defined | exported-undefined |
-| gadgets.tex:445 | generic | `(setf gadget-label-align-y)` | no-methods: declared, and no method defined | exported-undefined |
-| gadgets.tex:532 | generic | `push-button-show-as-default` | no-methods: declared, and no method defined | conforms |
-| redisplay.tex:404 | generic | `augment-draw-set` | no-methods: declared, and no method defined; lambda-list: accepts at most 2 positional arguments, spec 10 | conforms |
-| silica.tex:947 | generic | `pointer-boundary-event-kind` | no-methods: declared, and no method defined | conforms |
-
-### `stub` (4)
+### `stub` (1)
 
 Defined, but part of it signals an error or is compiled out as not implemented.
 
 | Spec entry | Kind | Name | Finding | Franz |
 |---|---|---|---|---|
-| designs.tex:53 | generic | `compose-over` | stub: methods compiled out with #+nyi | conforms |
-| designs.tex:69 | generic | `compose-in` | stub: methods compiled out with #+nyi | conforms |
-| graphics.tex:745 | generic | `medium-copy-area` | stub: the basic-medium methods signal "not implemented", and the SDL2 OpenGL, PDF, SVG and PostScript media define none of their own | extended |
-| silica.tex:1373 | generic | `queue-repaint` | stub: the standard-repainting-mixin method signals "Not implemented yet!" when the sheet has a mirrored ancestor | conforms |
+| graphics.tex:745 | generic | `medium-copy-area` | stub: the basic-medium methods signal "not implemented", and the SDL2 OpenGL medium defines none of its own | extended |
 
-### `lambda-list` (13)
-
-Rejects a call the spec allows.
-
-| Spec entry | Kind | Name | Finding | Franz |
-|---|---|---|---|---|
-| dialogs.tex:174 | macro | `accept-values-command-button` | lambda-list: in nested list: keywords not accepted: cache-test cache-value | keywords-unnamed |
-| extended-input.tex:128 | generic | `(setf stream-pointer-position)` | lambda-list: keywords not accepted: pointer | lambda-list |
-| extensions.tex:76 | generic | `read-bitmap-file` | lambda-list: accepts at most 1 positional arguments, spec 2; operator-kind: spec generic, here function; extended: extra keywords: format | lambda-list |
-| extensions.tex:94 | function | `make-pattern-from-bitmap-file` | lambda-list: keywords not accepted: type; lambda-list: rejects other keywords; extended: extra keywords: format | lambda-list |
-| graphics.tex:886 | generic | `medium-draw-polygon*` | lambda-list: requires 4 arguments, spec 3 | lambda-list |
-| graphics.tex:893 | generic | `medium-draw-rectangle*` | lambda-list: requires 6 arguments, spec 5 | lambda-list |
-| graphics.tex:898 | generic | `medium-draw-rectangles*` | lambda-list: requires 3 arguments, spec 2 | lambda-list |
-| graphics.tex:906 | generic | `medium-draw-ellipse*` | lambda-list: requires 10 arguments, spec 9 | lambda-list |
-| redisplay.tex:269 | generic | `redisplay-output-record` | lambda-list: accepts at most 3 positional arguments, spec 7 | conforms |
-| redisplay.tex:374 | generic | `compute-difference-set` | lambda-list: accepts at most 2 positional arguments, spec 6 | conforms |
-| redisplay.tex:408 | generic | `note-output-record-child-changed` | lambda-list: accepts at most 6 positional arguments, spec 11; extended: extra keywords: difference-set | lambda-list |
-| redisplay.tex:440 | generic | `propagate-output-record-changes` | lambda-list: accepts at most 7 positional arguments, spec 11 | lambda-list |
-| silica.tex:1674 | macro | `with-graft-locked` | lambda-list: takes the form graft where the spec has a list | conforms |
-
-### `missing-option` (12)
-
-An owner the spec names does not accept the initarg or option.
-
-| Spec entry | Kind | Name | Finding | Franz |
-|---|---|---|---|---|
-| extended-input.tex:87 | initarg | `:pointer` | missing-option: not accepted by standard-extended-input-stream | missing-option |
-| extended-output.tex:101 | initarg | `:text-margin` | missing-option: taken without an error and dropped by standard-extended-output-stream | missing-option |
-| frames.tex:121 | initarg | `:panes` | missing-option: taken without an error and dropped by standard-application-frame | conforms |
-| gadgets.tex:427 | initarg | `:align-x` | missing-option: not accepted by labelled-gadget-mixin | conforms |
-| gadgets.tex:428 | initarg | `:align-y` | missing-option: not accepted by labelled-gadget-mixin | missing-option |
-| gadgets.tex:527 | initarg | `:show-as-default` | missing-option: not accepted by push-button | conforms |
-| graph-formatting.tex:161 | initarg | `:hash-table` | missing-option: not accepted by standard-graph-output-record | missing-option |
-| output-recording.tex:114 | initarg | `:size` | missing-option: not accepted by standard-sequence-output-record standard-tree-output-record | conforms |
-| panes.tex:697 | option | `:text-margin` | missing-option: taken without an error and dropped by clim-stream-pane interactor-pane application-pane command-menu-pane title-pane pointer-documentation-pane | conforms |
-| panes.tex:718 | option | `:draw` | missing-option: taken without an error and dropped by clim-stream-pane interactor-pane application-pane command-menu-pane title-pane pointer-documentation-pane | missing-option |
-| panes.tex:719 | option | `:record` | missing-option: taken without an error and dropped by clim-stream-pane interactor-pane application-pane command-menu-pane title-pane pointer-documentation-pane | missing-option |
-| silica.tex:874 | initarg | `:button` | missing-option: not accepted by pointer-event | missing-option |
-
-### `operator-kind` (1)
-
-Exists as another kind of operator, such as a function for a generic function.
-
-| Spec entry | Kind | Name | Finding | Franz |
-|---|---|---|---|---|
-| gray-streams.tex:33 | generic | `streamp` | operator-kind: spec generic, here function | conforms |
-
-### `exported-elsewhere` (2)
-
-Matches, but is exported from another package than the spec's.
-
-| Spec entry | Kind | Name | Finding | Franz |
-|---|---|---|---|---|
-| gray-streams.tex:130 | generic | `stream-pathname` | exported-elsewhere: exported from clim | missing-symbol |
-| gray-streams.tex:131 | generic | `stream-truename` | exported-elsewhere: exported from clim | missing-symbol |
-
-### `keywords-unnamed` (16)
+### `keywords-unnamed` (4)
 
 Accepts the spec's keywords without naming them in an argument list.
 
 | Spec entry | Kind | Name | Finding | Franz |
 |---|---|---|---|---|
-| bboxes.tex:170 | macro | `with-bounding-rectangle*` | keywords-unnamed: in nested list: arguments not named in the lambda list | conforms |
-| commands.tex:654 | function | `menu-choose-command-from-command-table` | keywords-unnamed: keywords not named: associated-window cache cache-test cache-value default-style id-test label unique-id | lambda-list |
-| dialogs.tex:12 | macro | `accepting-values` | keywords-unnamed: in nested list: keywords not named: align-prompts command-table exit-boxes frame-class height initially-select-query-identifier label modify-initial-query own-window resize-frame resynchronize-every-pass scroll-bars width x-position y-position | keywords-unnamed |
-| extensions.tex:21 | macro | `with-output-to-postscript-stream` | keywords-unnamed: in nested list: keywords not named: device-type header-comments multi-page orientation scale-to-fit | keywords-unnamed |
-| frames.tex:217 | function | `make-application-frame` | keywords-unnamed: keywords not named: bottom height left pretty-name right top width | keywords-unnamed |
 | input-editing.tex:699 | macro | `completing-from-suggestions` | keywords-unnamed: in nested list: keywords not named: allow-any-input help-displays-possibilities partial-completers possibility-printer | conforms |
-| panes.tex:290 | macro | `horizontally` | keywords-unnamed: in nested list: keywords not named: spacing; extended: in nested list: extra keywords: equalize-height | conforms |
-| panes.tex:330 | macro | `vertically` | keywords-unnamed: in nested list: keywords not named: spacing; extended: in nested list: extra keywords: equalize-width | conforms |
-| panes.tex:381 | macro | `spacing` | keywords-unnamed: in nested list: keywords not named: thickness | conforms |
-| panes.tex:390 | macro | `outlining` | keywords-unnamed: in nested list: keywords not named: thickness | conforms |
-| panes.tex:414 | macro | `labelling` | keywords-unnamed: in nested list: keywords not named: label label-alignment | keywords-unnamed |
-| panes.tex:782 | function | `make-clim-stream-pane` | keywords-unnamed: keywords not named: display-after-commands; extended: extra keywords: scroll-bar | keywords-unnamed |
 | presentation-types.tex:526 | presentation-method | `present` | keywords-unnamed: keywords not named: acceptably for-context-type | keywords-unnamed |
 | presentation-types.tex:939 | macro | `with-output-as-presentation` | keywords-unnamed: in nested list: keywords not named: allow-sensitive-inferiors modifier parent record-type single-box | conforms |
-| table-formatting.tex:261 | macro | `formatting-item-list` | keywords-unnamed: in nested list: keywords not named: stream-height stream-width | conforms |
 | table-formatting.tex:340 | function | `format-items` | keywords-unnamed: keywords not named: initial-spacing max-height max-width move-cursor n-columns n-rows record-type row-wise x-spacing y-spacing | lambda-list |
+
+## Argument lists where Genera decides
+
+CLIM 72.0 on Genera has these argument lists. They differ from the spec, and
+McCLIM is compared with them instead.
+
+| Name | Genera | Entry |
+|---|---|---|
+| `medium-draw-polygon*` | medium position-seq closed filled | genera-agrees: requires 4 arguments, spec 3 |
+| `medium-draw-rectangle*` | medium x1 y1 x2 y2 filled | genera-agrees: requires 6 arguments, spec 5 |
+| `medium-draw-rectangles*` | medium position-seq filled | genera-agrees: requires 3 arguments, spec 2 |
+| `medium-draw-ellipse*` | medium center-x center-y radius-1-dx radius-1-dy radius-2-dx radius-2-dy start-angle end-angle filled | genera-agrees: requires 10 arguments, spec 9 |
+| `note-output-record-child-changed` | record child mode old-position old-bounding-rectangle stream &optional erases moves draws erase-overlapping move-overlapping | genera-agrees: keywords not accepted: check-overlapping |
+| `propagate-output-record-changes` | record child mode &optional old-position old-bounding-rectangle erases moves draws erase-overlapping move-overlapping | genera-agrees: accepts at most 10 positional arguments, spec 11 |
 
 ## What loading McCLIM settled
 
-- Argument lists `gap.py` could not find: 180. Now: 151 `conforms`, 4 `exported-undefined`, 2 `extended`, 3 `keywords-unnamed`, 1 `lambda-list`, 4 `no-methods`, 14 `not-in-published-text`, 1 `operator-kind`.
-- Exported names without a definition form: 78. Now: 70 `conforms`, 4 `exported-undefined`, 1 `extended`, 3 `keywords-unnamed`.
-- Argument lists `gap.py` called different: 27. Now: 12 `conforms`, 5 `extended`, 2 `keywords-unnamed`, 7 `lambda-list`, 1 `no-methods`.
+- Argument lists `gap.py` could not find: 174. Now: 155 `conforms`, 1 `exported-undefined`, 4 `extended`, 14 `not-in-published-text`.
+- Exported names without a definition form: 75. Now: 71 `conforms`, 1 `exported-undefined`, 3 `extended`.
+- Argument lists `gap.py` called different: 26. Now: 14 `conforms`, 6 `extended`, 4 `genera-agrees`, 2 `keywords-unnamed`.
 
 ## Stub markers on spec names
 
 Counted as stubs:
 
-- `compose-in`: methods compiled out with #+nyi.
-- `compose-over`: methods compiled out with #+nyi.
-- `medium-copy-area`: the basic-medium methods signal "not implemented", and the SDL2 OpenGL, PDF, SVG and PostScript media define none of their own.
-- `queue-repaint`: the standard-repainting-mixin method signals "Not implemented yet!" when the sheet has a mirrored ancestor.
+- `medium-copy-area`: the basic-medium methods signal "not implemented", and the SDL2 OpenGL medium defines none of its own.
 
 Marked in the source and not stubs:
 
 - `accept`: the marker is a comment about default views.
-- `display-command-table-menu`: the marker belongs to the next form, menu-choose-command-from-command-table.
 - `note-gadget-deactivated`: the marker is a comment about re-arming.
 
 ## Exports
@@ -263,16 +185,16 @@ Marked in the source and not stubs:
 |---|---|---|
 | clim | 1957 | 1437 |
 | clim-sys | 47 | 32 |
-| clim-lisp | 1008 | 1008 |
+| clim-lisp | 1010 | 1008 |
 | clim-extensions | 182 | - |
-| clim-backend | 111 | - |
+| clim-backend | 113 | - |
 | clim-silica | - | 235 |
 | clim-utils | - | 232 |
 
-Of the 2297 exports of `clim`, `clim-sys`, `clim-extensions` and
-`clim-backend`, 2260 are defined, 5 are stubs and
-32 name nothing in the image (some are only parameter or option names):
-`command-table-complete-input` `copy-textual-output-history` `cursor-set-position` `decache-child-output-record` `documentation-key` `echo-space` `element-type` `highlighter` `name-key` `part-type` `partial-completers` `presentation-default-preprocessor` `printer` `separator` `suggest` `test` `value-key` `with-accept-help` `bitmap-format` `compose-space-aux` `draw-image` `draw-label` `image-pane` `rgb-image` `selection-convert-error` `align-bounding-rectangle` `selection-object` `selection-object-content` `selection-object-owner` `selection-object-type` `text-input-event` `text-input-event-string`
+Of the 2299 exports of `clim`, `clim-sys`, `clim-extensions` and
+`clim-backend`, 2268 are defined, 2 are stubs and
+29 name nothing in the image (some are only parameter or option names):
+`cursor-set-position` `documentation-key` `echo-space` `element-type` `highlighter` `name-key` `part-type` `partial-completers` `presentation-default-preprocessor` `printer` `separator` `suggest` `test` `value-key` `with-accept-help` `bitmap-format` `compose-space-aux` `draw-image` `draw-label` `image-pane` `rgb-image` `selection-convert-error` `align-bounding-rectangle` `selection-object` `selection-object-content` `selection-object-owner` `selection-object-type` `text-input-event` `text-input-event-string`
 
 - Franz `clim` exports outside the spec: 296;
   absent from every McCLIM package: 247.
@@ -323,8 +245,8 @@ The name is neither exported nor defined.
 | extended-output.tex:562 | generic | `medium-buffering-output-p` | missing-symbol: no such name | conforms |
 | extended-output.tex:567 | generic | `(setf medium-buffering-output-p)` | missing-symbol: no such name | conforms |
 | frames.tex:510 | generic | `frame-parent` | missing-symbol: no such name | conforms |
-| gray-streams.tex:130 | generic | `stream-pathname` | missing-symbol: no such name | exported-elsewhere |
-| gray-streams.tex:131 | generic | `stream-truename` | missing-symbol: no such name | exported-elsewhere |
+| gray-streams.tex:130 | generic | `stream-pathname` | missing-symbol: no such name | conforms |
+| gray-streams.tex:131 | generic | `stream-truename` | missing-symbol: no such name | conforms |
 | panes.tex:407 | pane | `bboard-pane` | missing-symbol: no such name | conforms |
 | silica.tex:930 | class | `pointer-click-and-hold-event` | missing-symbol: no such name | conforms |
 
@@ -359,10 +281,10 @@ Exported, with no definition of the kind the spec gives it.
 | frames.tex:1130 | generic | `find-pane-for-frame` | exported-undefined: no definition at all | conforms |
 | frames.tex:1145 | generic | `(setf client-setting)` | exported-undefined: no definition at all | conforms |
 | gadgets.tex:253 | generic | `(setf gadget-id)` | exported-undefined: defined only as: function | conforms |
-| gadgets.tex:442 | generic | `gadget-label-align-x` | exported-undefined: no definition at all | no-methods |
-| gadgets.tex:443 | generic | `(setf gadget-label-align-x)` | exported-undefined: no definition at all | no-methods |
-| gadgets.tex:444 | generic | `gadget-label-align-y` | exported-undefined: no definition at all | no-methods |
-| gadgets.tex:445 | generic | `(setf gadget-label-align-y)` | exported-undefined: no definition at all | no-methods |
+| gadgets.tex:442 | generic | `gadget-label-align-x` | exported-undefined: no definition at all | conforms |
+| gadgets.tex:443 | generic | `(setf gadget-label-align-x)` | exported-undefined: no definition at all | conforms |
+| gadgets.tex:444 | generic | `gadget-label-align-y` | exported-undefined: no definition at all | conforms |
+| gadgets.tex:445 | generic | `(setf gadget-label-align-y)` | exported-undefined: no definition at all | conforms |
 | gadgets.tex:568 | generic | `toggle-button-indicator-type` | exported-undefined: no definition at all | conforms |
 | graph-formatting.tex:150 | class | `standard-graph-output-record` | exported-undefined: no definition at all | conforms |
 | menus.tex:264 | function | `menu-item-options` | exported-undefined: no definition at all | conforms |
@@ -395,14 +317,14 @@ Rejects a call the spec allows.
 
 | Spec entry | Kind | Name | Finding | McCLIM |
 |---|---|---|---|---|
-| commands.tex:654 | function | `menu-choose-command-from-command-table` | lambda-list: keywords not accepted: default-style; extended: extra keywords: text-style | keywords-unnamed |
+| commands.tex:654 | function | `menu-choose-command-from-command-table` | lambda-list: keywords not accepted: default-style; extended: extra keywords: text-style | extended |
 | commands.tex:779 | function | `lookup-keystroke-command-item` | lambda-list: keywords not accepted: numeric-arg; extended: extra keywords: numeric-argument | conforms |
 | drawing-options.tex:341 | macro | `with-scaling` | lambda-list: in nested list: accepts at most 3 positional arguments, spec 4 | conforms |
-| extended-input.tex:128 | generic | `(setf stream-pointer-position)` | lambda-list: keywords not accepted: pointer | lambda-list |
+| extended-input.tex:128 | generic | `(setf stream-pointer-position)` | lambda-list: keywords not accepted: pointer | conforms |
 | extended-output.tex:376 | generic | `stream-character-width` | lambda-list: keywords not accepted: text-style; lambda-list: takes 3 positional arguments before keywords, spec 2 | conforms |
 | extended-output.tex:415 | generic | `stream-line-height` | lambda-list: keywords not accepted: text-style; lambda-list: takes 2 positional arguments before keywords, spec 1 | conforms |
-| extensions.tex:76 | generic | `read-bitmap-file` | lambda-list: accepts at most 1 positional arguments, spec 2; operator-kind: spec generic, here function; extended: extra keywords: format port | lambda-list |
-| extensions.tex:94 | function | `make-pattern-from-bitmap-file` | lambda-list: keywords not accepted: type; lambda-list: rejects other keywords; extended: extra keywords: format port | lambda-list |
+| extensions.tex:76 | generic | `read-bitmap-file` | lambda-list: accepts at most 1 positional arguments, spec 2; operator-kind: spec generic, here function; extended: extra keywords: format port | conforms |
+| extensions.tex:94 | function | `make-pattern-from-bitmap-file` | lambda-list: keywords not accepted: type; lambda-list: rejects other keywords; extended: extra keywords: format port | extended |
 | frames.tex:665 | generic | `frame-properties` | lambda-list: accepts at most 1 positional arguments, spec 2 | conforms |
 | frames.tex:666 | generic | `(setf frame-properties)` | lambda-list: accepts at most 2 positional arguments, spec 3 | conforms |
 | gadgets.tex:659 | callback | `scroll-to-top-callback` | lambda-list: requires 4 arguments, spec 3 | conforms |
@@ -413,17 +335,17 @@ Rejects a call the spec allows.
 | gadgets.tex:664 | callback | `scroll-down-page-callback` | lambda-list: requires 4 arguments, spec 3 | conforms |
 | graphics.tex:573 | function | `draw-text` | lambda-list: keywords not accepted: toward-point; extended: extra keywords: towards-point | conforms |
 | graphics.tex:578 | function | `draw-text*` | lambda-list: keywords not accepted: toward-x toward-y; extended: extra keywords: towards-x towards-y | conforms |
-| graphics.tex:886 | generic | `medium-draw-polygon*` | lambda-list: requires 4 arguments, spec 3 | lambda-list |
-| graphics.tex:893 | generic | `medium-draw-rectangle*` | lambda-list: requires 6 arguments, spec 5 | lambda-list |
-| graphics.tex:898 | generic | `medium-draw-rectangles*` | lambda-list: requires 3 arguments, spec 2 | lambda-list |
-| graphics.tex:906 | generic | `medium-draw-ellipse*` | lambda-list: requires 10 arguments, spec 9 | lambda-list |
+| graphics.tex:886 | generic | `medium-draw-polygon*` | lambda-list: requires 4 arguments, spec 3 | genera-agrees |
+| graphics.tex:893 | generic | `medium-draw-rectangle*` | lambda-list: requires 6 arguments, spec 5 | genera-agrees |
+| graphics.tex:898 | generic | `medium-draw-rectangles*` | lambda-list: requires 3 arguments, spec 2 | genera-agrees |
+| graphics.tex:906 | generic | `medium-draw-ellipse*` | lambda-list: requires 10 arguments, spec 9 | genera-agrees |
 | menus.tex:271 | macro | `with-menu` | lambda-list: in nested list: keywords not accepted: deexpose; extended: in nested list: extra keywords: label scroll-bars | extended |
 | output-recording.tex:723 | generic | `stream-text-output-record` | lambda-list: accepts at most 1 positional arguments, spec 2 | conforms |
 | output-recording.tex:842 | generic | `invoke-with-new-output-record` | lambda-list: requires 4 arguments, spec 3 | conforms |
 | panes.tex:429 | macro | `scrolling` | lambda-list: takes the form options where the spec has a list | conforms |
 | panes.tex:868 | function | `open-window-stream` | lambda-list: keywords not accepted: port; extended: extra keywords: default-text-margin parent type | conforms |
-| redisplay.tex:408 | generic | `note-output-record-child-changed` | lambda-list: keywords not accepted: check-overlapping | lambda-list |
-| redisplay.tex:440 | generic | `propagate-output-record-changes` | lambda-list: accepts at most 10 positional arguments, spec 11 | lambda-list |
+| redisplay.tex:408 | generic | `note-output-record-child-changed` | lambda-list: keywords not accepted: check-overlapping | genera-agrees |
+| redisplay.tex:440 | generic | `propagate-output-record-changes` | lambda-list: accepts at most 10 positional arguments, spec 11 | genera-agrees |
 | redisplay.tex:480 | generic | `cache-output-record` | lambda-list: requires 4 arguments, spec 3 | conforms |
 | silica.tex:210 | generic | `sheet-disown-child` | lambda-list: keywords not accepted: errorp | conforms |
 | silica.tex:1511 | server-path | `:clx` | lambda-list: options not accepted: display-id screen-id | conforms |
@@ -443,26 +365,26 @@ An owner the spec names does not accept the initarg or option.
 | Spec entry | Kind | Name | Finding | McCLIM |
 |---|---|---|---|---|
 | extended-input.tex:86 | initarg | `:input-buffer` | missing-option: no such class: standard-extended-input-stream | conforms |
-| extended-input.tex:87 | initarg | `:pointer` | missing-option: no such class: standard-extended-input-stream | missing-option |
+| extended-input.tex:87 | initarg | `:pointer` | missing-option: no such class: standard-extended-input-stream | conforms |
 | extended-input.tex:88 | initarg | `:text-cursor` | missing-option: no such class: standard-extended-input-stream | conforms |
 | extended-output.tex:97 | initarg | `:foreground` | missing-option: no such class: standard-extended-output-stream | conforms |
 | extended-output.tex:98 | initarg | `:background` | missing-option: no such class: standard-extended-output-stream | conforms |
 | extended-output.tex:99 | initarg | `:text-style` | missing-option: no such class: standard-extended-output-stream | conforms |
 | extended-output.tex:100 | initarg | `:vertical-spacing` | missing-option: no such class: standard-extended-output-stream | conforms |
-| extended-output.tex:101 | initarg | `:text-margin` | missing-option: no such class: standard-extended-output-stream | missing-option |
+| extended-output.tex:101 | initarg | `:text-margin` | missing-option: no such class: standard-extended-output-stream | conforms |
 | extended-output.tex:102 | initarg | `:end-of-line-action` | missing-option: no such class: standard-extended-output-stream | conforms |
 | extended-output.tex:103 | initarg | `:end-of-page-action` | missing-option: no such class: standard-extended-output-stream | conforms |
 | extended-output.tex:104 | initarg | `:default-view` | missing-option: no such class: standard-extended-output-stream | conforms |
 | extended-output.tex:283 | initarg | `:sheet` | missing-option: not accepted by standard-text-cursor | conforms |
 | frames.tex:124 | initarg | `:state` | missing-option: not accepted by standard-application-frame | conforms |
-| gadgets.tex:428 | initarg | `:align-y` | missing-option: not accepted by labelled-gadget-mixin | missing-option |
+| gadgets.tex:428 | initarg | `:align-y` | missing-option: not accepted by labelled-gadget-mixin | conforms |
 | graph-formatting.tex:155 | initarg | `:orientation` | missing-option: no such class: standard-graph-output-record | conforms |
 | graph-formatting.tex:156 | initarg | `:center-nodes` | missing-option: no such class: standard-graph-output-record | conforms |
 | graph-formatting.tex:157 | initarg | `:cutoff-depth` | missing-option: no such class: standard-graph-output-record | conforms |
 | graph-formatting.tex:158 | initarg | `:merge-duplicates` | missing-option: no such class: standard-graph-output-record | conforms |
 | graph-formatting.tex:159 | initarg | `:generation-separation` | missing-option: no such class: standard-graph-output-record | conforms |
 | graph-formatting.tex:160 | initarg | `:within-generation-separation` | missing-option: no such class: standard-graph-output-record | conforms |
-| graph-formatting.tex:161 | initarg | `:hash-table` | missing-option: no such class: standard-graph-output-record | missing-option |
+| graph-formatting.tex:161 | initarg | `:hash-table` | missing-option: no such class: standard-graph-output-record | conforms |
 | output-recording.tex:106 | initarg | `:x-position` | missing-option: no such class: standard-text-displayed-output-record | conforms |
 | output-recording.tex:107 | initarg | `:y-position` | missing-option: no such class: standard-text-displayed-output-record | conforms |
 | output-recording.tex:108 | initarg | `:parent` | missing-option: no such class: standard-text-displayed-output-record | conforms |
@@ -482,12 +404,12 @@ An owner the spec names does not accept the initarg or option.
 | panes.tex:275 | option | `:x-spacing` | missing-option: no such class: grid-pane; missing-option: not accepted by table-pane; keywords-unnamed: taken without being named by vbox-pane | conforms |
 | panes.tex:276 | option | `:y-spacing` | missing-option: no such class: grid-pane; missing-option: not accepted by table-pane; keywords-unnamed: taken without being named by hbox-pane | conforms |
 | panes.tex:277 | option | `:spacing` | missing-option: no such class: grid-pane; missing-option: not accepted by table-pane | conforms |
-| panes.tex:718 | option | `:draw` | missing-option: not accepted by clim-stream-pane interactor-pane application-pane command-menu-pane title-pane pointer-documentation-pane | missing-option |
-| panes.tex:719 | option | `:record` | missing-option: not accepted by clim-stream-pane interactor-pane application-pane command-menu-pane title-pane pointer-documentation-pane | missing-option |
+| panes.tex:718 | option | `:draw` | missing-option: not accepted by clim-stream-pane interactor-pane application-pane command-menu-pane title-pane pointer-documentation-pane | conforms |
+| panes.tex:719 | option | `:record` | missing-option: not accepted by clim-stream-pane interactor-pane application-pane command-menu-pane title-pane pointer-documentation-pane | conforms |
 | presentation-types.tex:82 | initarg | `:view` | missing-option: not accepted by standard-presentation | conforms |
 | redisplay.tex:319 | initarg | `:id-test` | missing-option: not accepted by standard-updating-output-record | conforms |
 | redisplay.tex:321 | initarg | `:cache-test` | missing-option: not accepted by standard-updating-output-record | conforms |
-| silica.tex:874 | initarg | `:button` | missing-option: not accepted by pointer-event | missing-option |
+| silica.tex:874 | initarg | `:button` | missing-option: not accepted by pointer-event | conforms |
 | table-formatting.tex:427 | initarg | `:multiple-columns-x-spacing` | missing-option: not accepted by standard-table-output-record | conforms |
 
 ### `class-structure` (2)
@@ -557,18 +479,18 @@ Accepts the spec's keywords without naming them in an argument list.
 
 | Spec entry | Kind | Name | Finding | McCLIM |
 |---|---|---|---|---|
-| dialogs.tex:12 | macro | `accepting-values` | keywords-unnamed: in nested list: keywords not named: align-prompts command-table exit-boxes frame-class height initially-select-query-identifier label modify-initial-query own-window resize-frame resynchronize-every-pass scroll-bars width x-position y-position | keywords-unnamed |
-| dialogs.tex:174 | macro | `accept-values-command-button` | keywords-unnamed: in nested list: keywords not named: cache-test cache-value documentation query-identifier resynchronize; extended: in nested list: extra keywords: view | lambda-list |
+| dialogs.tex:12 | macro | `accepting-values` | keywords-unnamed: in nested list: keywords not named: align-prompts command-table exit-boxes frame-class height initially-select-query-identifier label modify-initial-query own-window resize-frame resynchronize-every-pass scroll-bars width x-position y-position | conforms |
+| dialogs.tex:174 | macro | `accept-values-command-button` | keywords-unnamed: in nested list: keywords not named: cache-test cache-value documentation query-identifier resynchronize; extended: in nested list: extra keywords: view | conforms |
 | extended-input.tex:163 | function | `read-gesture` | keywords-unnamed: keywords not named: input-wait-handler input-wait-test peek-p pointer-button-press-handler timeout | conforms |
-| extensions.tex:21 | macro | `with-output-to-postscript-stream` | keywords-unnamed: in nested list: keywords not named: device-type header-comments multi-page orientation scale-to-fit | keywords-unnamed |
-| frames.tex:217 | function | `make-application-frame` | keywords-unnamed: keywords not named: frame-manager state; extended: extra keywords: user-specified-position-p user-specified-size-p | keywords-unnamed |
+| extensions.tex:21 | macro | `with-output-to-postscript-stream` | keywords-unnamed: in nested list: keywords not named: device-type header-comments multi-page orientation scale-to-fit | conforms |
+| frames.tex:217 | function | `make-application-frame` | keywords-unnamed: keywords not named: frame-manager state; extended: extra keywords: user-specified-position-p user-specified-size-p | conforms |
 | frames.tex:648 | generic | `notify-user` | keywords-unnamed: keywords not named: associated-window documentation exit-boxes name style text-style title | conforms |
 | graphics.tex:554 | function | `draw-circle` | keywords-unnamed: keywords not named: end-angle filled start-angle | conforms |
 | graphics.tex:556 | function | `draw-circle*` | keywords-unnamed: keywords not named: end-angle filled start-angle | conforms |
 | graphics.tex:622 | function | `draw-arrow` | keywords-unnamed: keywords not named: from-head head-length head-width to-head | extended |
 | graphics.tex:641 | function | `draw-oval` | keywords-unnamed: keywords not named: filled | conforms |
-| panes.tex:414 | macro | `labelling` | keywords-unnamed: in nested list: keywords not named: label | keywords-unnamed |
-| panes.tex:782 | function | `make-clim-stream-pane` | keywords-unnamed: keywords not named: borders display-after-commands label label-alignment scroll-bars type | keywords-unnamed |
+| panes.tex:414 | macro | `labelling` | keywords-unnamed: in nested list: keywords not named: label | conforms |
+| panes.tex:782 | function | `make-clim-stream-pane` | keywords-unnamed: keywords not named: borders display-after-commands label label-alignment scroll-bars type | extended |
 | presentation-types.tex:526 | presentation-method | `present` | keywords-unnamed: keywords not named: acceptably for-context-type | keywords-unnamed |
 | presentation-types.tex:563 | presentation-method | `accept` | keywords-unnamed: keywords not named: default default-type | conforms |
 | presentation-types.tex:698 | presentation-method | `presentation-default-preprocessor` | keywords-unnamed: keywords not named: default-type | exported-undefined |
