@@ -146,6 +146,7 @@ interface management system."
                                            (:file "item-lists")
                                            (:file "frame-panes")
                                            (:file "redisplay")
+                                           (:file "compose")
                                            (:file "dialogs"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
