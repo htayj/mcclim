@@ -56,6 +56,10 @@ class Comparison(unittest.TestCase):
         self.assert_kinds("a &key b", "a &key &allow-other-keys", False, False, False,
                           extra_keys=["b"])
 
+    def test_optional_names_with_rest_extend(self):
+        self.assert_kinds("a b", "&optional a b &rest c", False, False, True)
+        self.assert_kinds("a b", "&optional a &rest c", False, True, False)
+
     def test_nested_list(self):
         self.assert_kinds("(a &key b) &body c", "(a &key) &body c", True, False, False)
         self.assert_kinds("(a) &body c", "a &body c", True, False, False)

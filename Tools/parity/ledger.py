@@ -46,14 +46,21 @@ MARKERS_NOT_STUBS = {
     "note-gadget-deactivated": "the marker is a comment about re-arming",
 }
 
-# Argument lists read out of CLIM 72.0 on Genera, for entries where it and the
-# spec differ and McCLIM has the Genera list.
+# Argument lists of CLIM 72.0 on Genera, for entries where it and the spec differ
+# and McCLIM has the Genera list. The probes named arguments.* in
+# Tests/parity/genera/probes/ledger.lisp hold the counts; the names are McCLIM's.
 GENERA_ARGUMENTS = {
     "medium-draw-polygon*": "medium position-seq closed filled",
     "medium-draw-rectangle*": "medium x1 y1 x2 y2 filled",
     "medium-draw-rectangles*": "medium position-seq filled",
     "medium-draw-ellipse*": "medium center-x center-y radius-1-dx radius-1-dy radius-2-dx "
                             "radius-2-dy start-angle end-angle filled",
+    "note-output-record-child-changed":
+        "record child mode old-position old-bounding-rectangle stream &optional erases "
+        "moves draws erase-overlapping move-overlapping",
+    "propagate-output-record-changes":
+        "record child mode &optional old-position old-bounding-rectangle erases moves "
+        "draws erase-overlapping move-overlapping",
 }
 
 # Read from the port initialization methods, which take the server path apart.
