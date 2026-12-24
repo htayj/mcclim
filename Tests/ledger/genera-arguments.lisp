@@ -659,3 +659,38 @@
                              frame nil stream 0 0))))
         (is (equal '(:echo t :maintain-history t) (options)))
         (is (equal '(:echo t :maintain-history nil) (options :maintain-history nil)))))))
+
+(defvar *genera-drag-cursors* '())
+
+(defun log-genera-drag-cursor (frame presentation stream initial-x initial-y x y state)
+  (declare (ignore presentation stream initial-x initial-y x y))
+  (when (eq state :highlight)
+    (push (sheet-pointer-cursor (frame-top-level-sheet frame)) *genera-drag-cursors*)))
+
+(defun genera-drag-cursors (&rest options)
+  (eval `(define-drag-and-drop-translator genera-drag
+             (integer string string degraft-frame
+              :multiple-window t :finish-on-release t
+              :feedback log-genera-drag-cursor ,@options)
+             (object)
+           object))
+  (unwind-protect
+       (with-degraft-frame (frame near far)
+         (let ((source (present-box 42 'integer near))
+               (sheet (frame-top-level-sheet frame))
+               (*genera-drag-cursors* '()))
+           (setf (sheet-pointer-cursor sheet) :busy)
+           (queue-pointer near 'pointer-enter-event 200 200)
+           (queue-pointer far 'pointer-motion-event 5 5)
+           (queue-pointer near 'pointer-button-release-event 200 200
+                          :button +pointer-left-button+)
+           (within-seconds (10)
+             (climi::invoke-drag-and-drop 'genera-drag 'degraft-frame source 'string
+                                          frame nil t near 5 5))
+           (list (remove-duplicates *genera-drag-cursors*) (sheet-pointer-cursor sheet))))
+    (climi::remove-translator 'degraft-frame 'genera-drag)))
+
+(test ledger.genera-arguments.drag-pointer-cursor
+  "The frame has the cursor of the translator while something is dragged."
+  (is (equal '((:move) :busy) (genera-drag-cursors)))
+  (is (equal '((:lower-right) :busy) (genera-drag-cursors :pointer-cursor :lower-right))))
