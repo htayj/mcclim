@@ -553,11 +553,11 @@ or NIL if the current transformation is the identity transformation."
         (declare (ignore xmin ymin xmax ymax left top descent linegap))
         (values width height cursor-dx cursor-dy ascent)))))
 
-(defun mcclim-truetype:font-ascent (font)
+(defmethod mcclim-truetype:font-ascent ((font freetype-font))
   (with-face-from-font (face font)
     (freetype2:face-ascender-pixels face)))
 
-(defun mcclim-truetype:font-descent (font)
+(defmethod mcclim-truetype:font-descent ((font freetype-font))
   (with-face-from-font (face font)
     (freetype2:face-descender-pixels face)))
 

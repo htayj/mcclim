@@ -172,8 +172,7 @@
     (unless (= width size)
       (format nil "~A, but TEXT-SIZE is ~A" width size))))
 
-(check-known-failure ("a :CLX-TTF window opens after the FreeType system is loaded"
-                      "not of type CLIM-FREETYPE::FREETYPE-FONT")
+(check ("a :CLX-TTF window opens after the FreeType system is loaded")
   (open-test-window :clx-ttf)
   nil)
 
