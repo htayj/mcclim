@@ -118,9 +118,6 @@
  "editor.control-parenthesis")
 
 ("Accepted values differ or accepting signals a parse error"
- "accept.float-integer"
- "accept-type.float-integer"
- "accept-position.float-integer"
  "accept.keyword"
  "accept-type.keyword"
  "accept-position.keyword"

@@ -383,15 +383,15 @@
         (*print-radix* radix))
     (write-token (princ-to-string object) stream :acceptably acceptably)))
 
-(define-presentation-method accept
-    ((type number) stream (view textual-view) &key &allow-other-keys)
+(defun accept-number (type stream &optional (convert #'identity))
   (let ((token (read-token stream))
         (*read-base* (getf (decode-options type) :base 10))
         (*read-eval* nil))
     (when (emptyp token)
       (empty-input-for-type type))
     (multiple-value-bind (object end)
-        (handler-case (read-from-string token)
+        (handler-case (multiple-value-bind (object end) (read-from-string token)
+                        (values (funcall convert object) end))
           (error (condition)
             (simple-parse-error "~a" (princ-to-string condition))))
       (cond ((find-if-not (lambda (character)
@@ -402,6 +402,18 @@
              (values object type))
             (t
              (input-not-of-required-type object type))))))
+
+(define-presentation-method accept
+    ((type number) stream (view textual-view) &key &allow-other-keys)
+  (accept-number type stream))
+
+(define-presentation-method accept
+    ((type float) stream (view textual-view) &key &allow-other-keys)
+  (accept-number type stream
+                 (lambda (object)
+                   (if (rationalp object)
+                       (coerce object *read-default-float-format*)
+                       object))))
 
 ;;; Standard presentation type `character'
 

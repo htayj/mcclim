@@ -310,6 +310,23 @@
    '(()            "#xf" 15)
    '((() :base 16) "f"   15)))
 
+(define-presentation-type-tests (float)
+  :typep
+  ('(() 1   nil)
+   '(() 1.0 t))
+  :accept
+  (;; Invalid
+   '(()      "foo"      parse-error)
+   '(()      "1e999999" parse-error)
+   '((0 1)   "2"        parse-error)
+   ;; Valid
+   '(()      "2"        2.0f0)
+   '(()      "-3"       -3.0f0)
+   '(()      "1/2"      0.5f0)
+   '(()      " 2 "      2.0f0)
+   '((0 1)   "1"        1.0f0)
+   '((1/2 *) "1/2"      0.5f0)))
+
 (define-presentation-type-tests (character)
   :typep
   ('(() nil nil)
