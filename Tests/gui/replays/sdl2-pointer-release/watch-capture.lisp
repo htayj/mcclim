@@ -5,7 +5,8 @@
     (map-sdl2-resources
      (lambda (id resource)
        (declare (ignore id))
-       (when (typep resource 'sdl2-mirror)
+       (when (and (typep resource 'sdl2-mirror)
+                  (not (sdl2-resource-deallocated-p resource)))
          (alx:when-let ((window (sdl2-mirror-window resource)))
            (when (logtest (autowrap:enum-value 'sdl2-ffi:sdl-window-flags :mouse-capture)
                           (sdl2-ffi.functions:sdl-get-window-flags window))
