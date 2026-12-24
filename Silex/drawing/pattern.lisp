@@ -246,16 +246,19 @@ by WRITE-BITMAP-FILE. BODY should return a pathname written."
   (:documentation "This condition is signaled when trying to read or write a
 bitmap file whose format is not supported." ))
 
-(defun read-bitmap-file (pathname &key (format :bitmap))
-  "Read a bitmap file named by PATHNAME. FORMAT is a keyword symbol naming any
-defined bitmap file format defined by CLIM-EXTENSIONS:DEFINE-BITMAP-FILE-READER.
+(defgeneric read-bitmap-file (type pathname &key &allow-other-keys)
+  (:documentation "Read a bitmap file named by PATHNAME. TYPE is a keyword symbol
+naming the bitmap file format, and methods may be specialized on it. The default
+method uses the readers defined by CLIM-EXTENSIONS:DEFINE-BITMAP-FILE-READER.
 
 Two values are returned: pattern of type IMAGE-PATTERN or if the second value is
-non-NIL returns INDEXED-PATTERN and design-inks for it."
-  (funcall (or (gethash format *bitmap-file-readers*)
-               (gethash :fallback *bitmap-file-readers*)
-               (error 'unsupported-bitmap-format))
-           (truename pathname)))
+non-NIL returns INDEXED-PATTERN and design-inks for it.")
+  (:method (type pathname &key &allow-other-keys)
+    (funcall (or (gethash type *bitmap-file-readers*)
+                 (and (eq type :x11) (gethash :bitmap *bitmap-file-readers*))
+                 (gethash :fallback *bitmap-file-readers*)
+                 (error 'unsupported-bitmap-format))
+             (truename pathname))))
 
 (defun write-bitmap-file (image pathname &key (format :bitmap))
   "Write the image-pattern to file named by PATHNAME. FORMAT is a keyword symbol
@@ -266,15 +269,17 @@ CLIM-EXTENSIONS:DEFINE-BITMAP-FILE-WRITER. Returns a written file pathname."
                (error 'unsupported-bitmap-format))
            image pathname))
 
-(defun make-pattern-from-bitmap-file (pathname &key designs (format :bitmap))
-  "Read a bitmap file named by PATHNAME. FORMAT is a keyword symbol naming any
-defined bitmap file format defined by CLIM-EXTENSIONS:DEFINE-BITMAP-FILE-READER.
-Returns a pattern representing this file."
-  (multiple-value-bind (array read-designs)
-      (read-bitmap-file pathname :format format)
-    (if read-designs
-        (make-pattern array (or designs read-designs))
-        (make-instance 'image-pattern :array array))))
+(defun make-pattern-from-bitmap-file
+    (pathname &rest args &key designs (format :x11) (type format) &allow-other-keys)
+  "Read a bitmap file named by PATHNAME. TYPE is a keyword symbol naming the
+bitmap file format. FORMAT is another name for TYPE. All other keyword arguments
+are passed to READ-BITMAP-FILE. Returns a pattern representing this file."
+  (with-keywords-removed (args (:designs :format :type))
+    (multiple-value-bind (array read-designs)
+        (apply #'read-bitmap-file type pathname args)
+      (if read-designs
+          (make-pattern array (or designs read-designs))
+          (make-instance 'image-pattern :array array)))))
 
 
 ;;; Transformed patterns

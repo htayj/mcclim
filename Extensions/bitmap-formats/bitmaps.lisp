@@ -120,10 +120,10 @@
   (xpm-parse-file pathname))
 
 (define-bitmap-file-reader :pixmap (pathname)
-  (read-bitmap-file pathname :format :xpm))
+  (read-bitmap-file :xpm pathname))
 
 (define-bitmap-file-reader :pixmap-3 (pathname)
-  (read-bitmap-file pathname :format :xpm))
+  (read-bitmap-file :xpm pathname))
 
 (define-bitmap-file-reader :gif (pathname)
   (opticl-read-gif-file pathname))

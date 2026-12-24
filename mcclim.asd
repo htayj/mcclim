@@ -141,6 +141,7 @@ interface management system."
                                            (:file "stream-pointer")
                                            (:file "repaint")
                                            (:file "grafts")
+                                           (:file "bitmap-files")
                                            (:file "dialogs"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
