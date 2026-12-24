@@ -59,3 +59,18 @@
            (is (not (null (command-enabled 'com-genera-arguments frame
                                            'genera-arguments-table)))))
       (remove-command-from-command-table 'com-genera-arguments (frame-command-table frame)))))
+
+(test ledger.genera-arguments.bounding-rectangle
+  "The second argument is filled in and returned."
+  (dolist (region (list (make-line* 1 2 30 40) (make-rectangle* 1 2 30 40)))
+    (let ((reused (make-bounding-rectangle 0 0 1 1)))
+      (is (eq reused (bounding-rectangle region reused)))
+      (is (equal '(1 2 30 40) (multiple-value-list (bounding-rectangle* reused))))
+      (is (equal '(1 2 30 40) (multiple-value-list (bounding-rectangle* region)))))
+    (is (equal '(1 2 30 40)
+               (multiple-value-list (bounding-rectangle* (bounding-rectangle region nil)))))))
+
+(test ledger.genera-arguments.coordinate
+  "Coordinates are not integers, so that there is nothing to round."
+  (dolist (direction '(round floor ceiling))
+    (is (= 5/2 (coordinate 5/2 direction)))))

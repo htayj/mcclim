@@ -46,7 +46,9 @@
 (deftype coordinate () 'real)
 
 (declaim (inline coordinate))
-(defun coordinate (n) n)
+(defun coordinate (n &optional round-direction)
+  (declare (ignore round-direction))
+  n)
 
 (declaim (inline coordinate-epsilon))
 (defun coordinate-epsilon ()
