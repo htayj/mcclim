@@ -94,3 +94,9 @@
     (:suite :mcclim.properties.input :function climi::word-item-p)
   (lambda (item)
     (or (call-original item) (eql item #\,))))
+
+(define-planted-defect input.scrolling-ignores-the-count
+    (:suite :mcclim.properties.input :function climi::scroll-frame-output)
+  (lambda (count direction)
+    (declare (ignore count))
+    (call-original 1 direction)))

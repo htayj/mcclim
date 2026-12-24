@@ -31,6 +31,8 @@
     (:downcase-word :|l| #\l ,+meta-key+)
     (:capitalize-word :|c| #\c ,+meta-key+)
     (:transpose-words :|t| #\t ,+meta-key+)
+    (:scroll-forward :|v| #\v ,+control-key+)
+    (:scroll-backward :|v| #\v ,+meta-key+)
     (:transpose :|t| #\t ,+control-key+)
     (:universal :|u| #\u ,+control-key+)
     (:activate :return #\Return 0)))
@@ -566,3 +568,58 @@
       (holds (string= edited text))
       (holds (= position offset)))
     (holds (string= (input-edited text (length text) :transpose-words) text))))
+
+;;; Scrolling
+
+(define-application-frame input-scroll-frame () ()
+  (:menu-bar nil)
+  (:panes (canvas :application :scroll-bars :vertical)
+          (typed :interactor))
+  (:layouts (default (vertically () (200 canvas) (100 typed)))))
+
+(defun input-call-with-scroll-frame (function)
+  "Call FUNCTION on an editor in the interactor and on the output pane, which is
+several pages long and shows its start."
+  (let* ((manager (find-frame-manager :port (find-port :server-path '(:null))))
+         (*application-frame* (make-application-frame 'input-scroll-frame
+                                                      :frame-manager manager
+                                                      :width 400 :height 300))
+         (climi::*killring-uses-clipboard* nil))
+    (enable-frame *application-frame*)
+    (unwind-protect
+         (let ((canvas (find-pane-named *application-frame* 'canvas))
+               (typed (find-pane-named *application-frame* 'typed)))
+           (loop repeat 200 do (format canvas "line~%"))
+           (scroll-extent canvas 0 0)
+           (block editing
+             (with-input-editing (typed)
+               (return-from editing (funcall function typed canvas)))))
+      (destroy-frame *application-frame*))))
+
+(defun input-top (pane)
+  (bounding-rectangle-min-y (pane-viewport-region pane)))
+
+(defproperty input.editor.scrolling-moves-the-output
+    ((count (gen-integer-in 1 9)))
+    (:suite :mcclim.properties.input)
+  (input-call-with-scroll-frame
+   (lambda (editor canvas)
+     (let ((start (input-top canvas))
+           (page (bounding-rectangle-height (pane-viewport-region canvas)))
+           (line (stream-line-height canvas)))
+       (input-send-text editor "ab")
+       (input-send-command editor :backward)
+       (flet ((scroll (command &rest keys)
+                (apply #'input-send editor (input-count-events editor keys))
+                (input-send-command editor command)
+                (- (input-top canvas) start)))
+         (let ((distance (if (= count 1) page (* count line))))
+           (holds (= (scroll :scroll-forward count) distance))
+           (holds (= (scroll :scroll-forward :minus) (- distance line)))
+           (holds (= (scroll :scroll-backward :minus) distance))
+           (holds (= (scroll :scroll-forward) (+ distance page)))
+           (holds (= (scroll :scroll-backward) distance))
+           (holds (= (scroll :scroll-backward count) 0))
+           (holds (= (scroll :scroll-backward) 0))))
+       (holds (string= (input-editor-text editor) "ab"))
+       (holds (= (stream-insertion-pointer editor) 1))))))

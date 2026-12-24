@@ -83,7 +83,7 @@ then resets the argument unless CONTINUATION has extended it."))
   (destructuring-bind (name &key type) (ensure-list name-and-options)
     (let ((gesture-name (make-keyword name))
           (rescan (ecase type
-                    ((:motion :argument nil) nil)
+                    ((:motion :scroll :argument nil) nil)
                     ((:edit :kill :yank :abort) t)
                     ;; When we push after the scan pointer, then there is no
                     ;; need to trigger the rescan because we've not reached yet
@@ -178,15 +178,15 @@ then resets the argument unless CONTINUATION has extended it."))
 ;;; I'd like to have a different _default_ numeric argument for each gesture:
 ;;; for the keyboard gesture and C-wheel_down it would be one page, and for
 ;;; :wheel-down it would be four lines.
-(define-input-editor-command (ie-scroll-forward :type :motion)
+(define-input-editor-command (ie-scroll-forward :type :scroll)
     ((:pointer-scroll :wheel-down :control)
-     ;; (:keyboard #\v :control)
+     (:keyboard #\v :control)
      (:keyboard :page-down)
      (:keyboard :next)))
 
-(define-input-editor-command (ie-scroll-backward :type :motion)
+(define-input-editor-command (ie-scroll-backward :type :scroll)
     ((:pointer-scroll :wheel-up :control)
-     ;; (:keyboard #\v :meta)
+     (:keyboard #\v :meta)
      (:keyboard :page-up)
      (:keyboard :prior)))
 
@@ -312,8 +312,9 @@ then resets the argument unless CONTINUATION has extended it."))
 (define-input-editor-command (ie-copy :type nil)
     ((:keyboard :c :control)))
 
-(define-input-editor-command (ie-paste :type :edit)
-    ((:keyboard :v :control)))
+;;; Control-V scrolls. Control-Y yanks what another application put in the
+;;; clipboard, and IE-PASTE is in the context menu.
+(define-input-editor-command (ie-paste :type :edit) ())
 
 ;;;
 (define-input-editor-command (ie-abort :type :abort)

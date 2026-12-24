@@ -118,8 +118,7 @@
  "command.present.unknown")
 
 ("Input editor transposition of words, yank-next and scrolling behave differently"
- "editor.yank-next"
- "editor.scroll-forward")
+ "editor.yank-next")
 
 ("An unbound control key ends the input in Genera and is ignored in the fork"
  "editor.control-meta-d"

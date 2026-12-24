@@ -127,3 +127,7 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.transpose-words-keeps-the-separator.comma-and-space
     input.editor.transpose-words-keeps-the-separator
   "abc" "b" ", " 2)
+
+(define-regression input.editor.scrolling-moves-the-output.three-lines
+    input.editor.scrolling-moves-the-output
+  3)

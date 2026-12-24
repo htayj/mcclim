@@ -54,11 +54,11 @@
           (gethash :pre-edit (slides editor)) (make-buffer-slide))))
 
 (defmethod note-input-editor-command-executed :after ((editor edward-mixin) last)
-  (flet ((maybe-detach (slide expected)
-           (unless (eq last expected)
+  (flet ((maybe-detach (slide &rest expected)
+           (unless (member last expected)
              (when (mark-attached-p slide)
                (detach-mark slide)))))
-    (maybe-detach (find-slide editor :select) :motion)
+    (maybe-detach (find-slide editor :select) :motion :scroll)
     (maybe-detach (find-slide editor :yank) :yank))
   ;; Update the selection (only when it is active).
   (let ((slide (find-slide editor :select)))
@@ -149,7 +149,8 @@
   (ie-delete-object ie-erase-object)
   (ie-delete-word ie-erase-word)
   (ie-forward-sexp ie-backward-sexp)
-  (ie-delete-sexp ie-erase-sexp))
+  (ie-delete-sexp ie-erase-sexp)
+  (ie-scroll-forward ie-scroll-backward))
 
 ;;; Clipboard integration:
 ;;; - kill puts the text line in :clipboard
