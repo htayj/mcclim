@@ -242,6 +242,13 @@ interface management system."
                                            (:file "panes")
                                            (:file "frames")
                                            (:file "planted")
+                                           (:file "regressions")))
+                             (:module "robust"
+                              :serial t
+                              :components ((:file "port")
+                                           (:file "frames")
+                                           (:file "scripts")
+                                           (:file "planted")
                                            (:file "regressions"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-properties '#:run-properties)))
