@@ -25,6 +25,10 @@
   robust.raster.window-equals-repaint
   :document (((:command 0) nil)))
 
+(define-regression robust.raster.window-equals-repaint.drag-feedback
+  robust.raster.window-equals-repaint
+  :workbench (((:press (18 19 6) :left) nil) ((:release (18 19 6) :left) t)))
+
 ;;; Pins for the planted defects
 
 (define-regression robust.null.input-is-handled.idle-gadgets

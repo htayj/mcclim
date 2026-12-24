@@ -228,10 +228,12 @@ when the pointer is outside of the window."
            (type-of (sheets-window-sheet window)))))
 
 (defun robust-check-pixels (session)
-  "Every window shows what repainting it shows."
-  (dolist (window (sheets-port-live-windows (robust-port session)))
-    (when (sheets-window-mapped window)
-      (robust-check-differences window (robust-repaint-differences window)))))
+  "Every window shows what repainting it shows, except for the feedback of a drag, which
+is not recorded and comes back with the next motion."
+  (unless climi::*dragged-presentation*
+    (dolist (window (sheets-port-live-windows (robust-port session)))
+      (when (sheets-window-mapped window)
+        (robust-check-differences window (robust-repaint-differences window))))))
 
 (defun robust-check-fresh-display (session)
   "The document shows what displaying it from scratch shows."
