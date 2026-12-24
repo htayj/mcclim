@@ -269,24 +269,12 @@ when the pointer is outside of the window."
 
 ;;; Pixels
 
-(defun robust-seam-p (differences x y)
-  "Is the difference at X Y less than two pixels thick in one direction?"
-  (flet ((different-p (x y)
-           (and (array-in-bounds-p differences y x)
-                (plusp (aref differences y x)))))
-    (notany (lambda (corner)
-              (destructuring-bind (dx dy) corner
-                (and (different-p (+ x dx) y) (different-p x (+ y dy))
-                     (different-p (+ x dx) (+ y dy)))))
-            '((-1 -1) (-1 1) (1 -1) (1 1)))))
-
-(defun robust-check-differences (window differences seams)
+(defun robust-check-differences (window differences)
   (let ((count 0) (rectangle nil))
     (when differences
       (dotimes (y (array-dimension differences 0))
         (dotimes (x (array-dimension differences 1))
-          (when (and (plusp (aref differences y x))
-                     (or seams (not (robust-seam-p differences x y))))
+          (when (plusp (aref differences y x))
             (incf count)
             (setf rectangle
                   (if rectangle
@@ -296,12 +284,11 @@ when the pointer is outside of the window."
     (holds (zerop count) "pixels in ~S of ~S change" rectangle
            (type-of (sheets-window-sheet window)))))
 
-(defun robust-check-pixels (session &key (seams nil))
-  "Every window shows what repainting it shows. Unless SEAMS is true, a difference
-that is one pixel thick is accepted."
+(defun robust-check-pixels (session)
+  "Every window shows what repainting it shows."
   (dolist (window (sheets-port-live-windows (robust-port session)))
     (when (sheets-window-mapped window)
-      (robust-check-differences window (robust-repaint-differences window) seams))))
+      (robust-check-differences window (robust-repaint-differences window)))))
 
 (defun robust-check-fresh-display (session)
   "The document shows what displaying it from scratch shows."
@@ -318,8 +305,7 @@ that is one pixel thick is accepted."
                              (lambda ()
                                (redisplay-frame-pane frame pane :force-p t)
                                (scroll-extent pane x y)
-                               (climi::force-frame-output frame)))
-         nil)))))
+                               (climi::force-frame-output frame))))))))
 
 (defproperty robust.null.input-is-handled
     ((kind (gen-robust-frame)) (steps (gen-robust-script)))
@@ -361,10 +347,3 @@ that is one pixel thick is accepted."
                           (write-string text pane)
                           (holds (= (stream-cursor-position pane)
                                     (stream-string-width pane text)))))))
-
-(defproperty robust.raster.window-equals-repaint-exactly
-    ((kind (gen-robust-frame)) (steps (gen-robust-script)))
-    (:suite :mcclim.properties.robust :cost :heavy
-     :known-failure "a row of pixels at a fractional coordinate depends on what was drawn first")
-  (robust-run '(:robust-raster) kind steps
-              :check (lambda (session) (robust-check-pixels session :seams t))))

@@ -35,8 +35,8 @@
 (define-regression robust.null.cursor-follows-text.pin-1
   robust.null.cursor-follows-text "abc ")
 
-(define-regression robust.raster.window-equals-repaint-exactly.pin-1
-  robust.raster.window-equals-repaint-exactly
+(define-regression robust.raster.window-equals-repaint.edge-of-cursor
+  robust.raster.window-equals-repaint
   :document (((:command 0) nil)))
 
 ;;; Pins for the planted defects
