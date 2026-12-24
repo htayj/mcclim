@@ -132,9 +132,9 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
     input.editor.scrolling-moves-the-output
   3)
 
-(define-regression input.editor.yank-next-skips-equal-entries.around-the-ring
+(define-regression input.editor.yank-next-skips-equal-entries.two-equal-kills
     input.editor.yank-next-skips-equal-entries
-  ("a" "b" "a") 2)
+  ("b" "a" "a") 1)
 
 (define-regression input.editor.yank-prefers-a-foreign-clipboard.own-kill
     input.editor.yank-prefers-a-foreign-clipboard
@@ -160,9 +160,13 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
     input.completion.suggestions-pass-on-their-keywords
   "ba" t)
 
-(define-regression input.completion.suggestions-name-their-keywords.unknown
-    input.completion.suggestions-name-their-keywords
-  :no-such-keyword)
+(define-regression input.editor.sexp-commands-accept-any-text.two-atoms
+    input.editor.sexp-commands-accept-any-text
+  "a b" 0 :delete-sexp)
+
+(define-regression input.editor.transpose-words-needs-two-words.first-word
+    input.editor.transpose-words-needs-two-words
+  "abc" 0)
 
 (define-regression input.editor.sexp-commands-treat-a-list-as-one-thing.parenthesis-in-symbol
     input.editor.sexp-commands-treat-a-list-as-one-thing

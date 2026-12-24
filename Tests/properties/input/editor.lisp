@@ -553,7 +553,10 @@
               (input-send-command editor :yank)
               (holds (string= (input-editor-text editor) clipboard))
               (input-send-command editor :yank-next)
-              (holds (string= (input-editor-text editor) (if foreign "1" "0"))))
+              (holds (string= (input-editor-text editor) (if foreign "1" "0")))
+              (input-send-text editor "x")
+              (input-send-command editor :yank)
+              (holds (string= (input-editor-text editor) (if foreign "1xforeign" "0x0"))))
          (setf (fdefinition 'clime:request-selection) request))))))
 
 ;;; The case of words
@@ -649,7 +652,8 @@ several pages long and shows its start."
     (unwind-protect
          (let ((canvas (find-pane-named *application-frame* 'canvas))
                (typed (find-pane-named *application-frame* 'typed)))
-           (loop repeat 200 do (format canvas "line~%"))
+           (draw-rectangle* canvas 0 0 10 2400)
+           (change-space-requirements canvas)
            (scroll-extent canvas 0 0)
            (block editing
              (with-input-editing (typed)
@@ -774,16 +778,15 @@ several pages long and shows its start."
                                           nil
                                           object))))
           (t
-           (holds (eq values :still-waiting))))))
-
-(defproperty input.completion.suggestions-name-their-keywords
-    ((keyword (gen-member :partial-completers :allow-any-input :possibility-printer
-                          :help-displays-possibilities :no-such-keyword)))
-    (:suite :mcclim.properties.input)
-  (holds (eq (handler-case (macroexpand-1 `(completing-from-suggestions
-                                               (stream ,keyword nil)))
-               (error () nil)
-               (:no-error (expansion expanded)
-                 (declare (ignore expansion))
-                 expanded))
-             (not (eq keyword :no-such-keyword)))))
+           (holds (eq values :still-waiting)))))
+  (flet ((expands-p (keyword)
+           (handler-case (macroexpand-1 `(completing-from-suggestions
+                                             (stream ,keyword nil)))
+             (error () nil)
+             (:no-error (&rest values)
+               (declare (ignore values))
+               t))))
+    (dolist (keyword '(:partial-completers :allow-any-input :possibility-printer
+                       :help-displays-possibilities))
+      (holds (expands-p keyword)))
+    (holds (not (expands-p :no-such-keyword)))))

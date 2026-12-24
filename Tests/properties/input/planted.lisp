@@ -127,3 +127,32 @@
      :method (complete-input (input-editing-stream t)))
   (lambda (stream function &rest arguments)
     (apply #'call-original stream function :allow-any-input nil arguments)))
+
+(define-planted-defect input.typing-ignores-the-count
+    (:suite :mcclim.properties.input
+     :method (climi::ie-insert-object (climi::edward-mixin cluffer:buffer t t)))
+  (lambda (sheet buffer event numeric-argument)
+    (declare (ignore numeric-argument))
+    (call-original sheet buffer event 1)))
+
+(define-planted-defect input.replacing-deletes-one-more
+    (:suite :mcclim.properties.input :function climi::smooth-replace-region)
+  (lambda (cursor start end items)
+    (call-original cursor start end items)
+    (climi::smooth-delete-item cursor)))
+
+(define-planted-defect input.transpose-starts-from-the-next-word
+    (:suite :mcclim.properties.input :function climi::edward-transpose)
+  (lambda (editor scanner)
+    (climi::edward-move-over editor scanner 1)
+    (call-original editor scanner)))
+
+(define-planted-defect input.own-kill-counts-as-foreign
+    (:suite :mcclim.properties.input :function climi::smooth-newest-kill-object)
+  (constantly #()))
+
+(define-planted-defect input.counted-deletion-starts-an-entry
+    (:suite :mcclim.properties.input :function climi::edward-delete-objects)
+  (lambda (editor &rest arguments)
+    (setf (climi::last-command editor) nil)
+    (apply #'call-original editor arguments)))

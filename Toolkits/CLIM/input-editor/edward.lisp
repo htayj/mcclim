@@ -149,8 +149,7 @@
   (ie-delete-object ie-erase-object)
   (ie-delete-word ie-erase-word)
   (ie-forward-sexp ie-backward-sexp)
-  (ie-delete-sexp ie-erase-sexp)
-  (ie-scroll-forward ie-scroll-backward))
+  (ie-delete-sexp ie-erase-sexp))
 
 ;;; Clipboard integration:
 ;;; - kill puts the text line in :clipboard
