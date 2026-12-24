@@ -163,3 +163,7 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.completion.suggestions-name-their-keywords.unknown
     input.completion.suggestions-name-their-keywords
   :no-such-keyword)
+
+(define-regression input.editor.sexp-commands-treat-a-list-as-one-thing.parenthesis-in-symbol
+    input.editor.sexp-commands-treat-a-list-as-one-thing
+  (:list "" ("|a (b|")))
