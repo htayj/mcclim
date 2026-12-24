@@ -68,10 +68,13 @@
 (defmethod medium-clear-area ((medium render-medium-mixin) x1 y1 x2 y2)
   (when-let* ((mirror (medium-drawable medium))
               (image (image-mirror-image mirror)))
-    (clear-image (pattern-array image)
-                 (medium-background medium)
-                 x1 y1 x2 y2
-                 (medium-device-region medium))))
+    (climi::with-transformed-positions* ((medium-device-transformation medium) x1 y1 x2 y2)
+      (when (< x2 x1) (rotatef x2 x1))
+      (when (< y2 y1) (rotatef y2 y1))
+      (clear-image (pattern-array image)
+                   (medium-background medium)
+                   x1 y1 x2 y2
+                   (medium-device-region medium)))))
 
 (defmethod medium-draw-rectangle* ((medium render-medium-mixin) x1 y1 x2 y2 filled)
   (let ((transformation (medium-device-transformation medium)))
@@ -141,7 +144,6 @@
 
 
 (deftype index () `(integer 0 #.array-dimension-limit))
-(define-modify-macro roundf () climi::round-coordinate)
 
 (defun soft-render-composite-glyphs
     (target x y ink clip direction font glyph-codes length)
@@ -170,8 +172,8 @@
     (let ((ink (medium-ink medium))
           (clip (medium-device-region medium)))
       (climi::with-transformed-position (transformation x y)
-        (roundf x)
-        (roundf y)
+        (setf x (first-pixel x)
+              y (first-pixel y))
         (soft-render-composite-glyphs
          mirror x y ink clip direction font glyph-codes length)))
     (%notify-image-updated mirror (make-rectangle* xmin ymin xmax ymax))))

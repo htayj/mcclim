@@ -33,15 +33,20 @@ top-left. Useful when we iterate over the same array and mutate its state."
 ;;; little more than one half to decide such ties.
 (defconstant +pixel-center+ (+ 1/2 (expt 2 -10)))
 
+(defun first-pixel (edge)
+  "The first column or row with its center on EDGE or after it."
+  (values (ceiling (- edge 1/2))))
+
+(defun rectangle-pixels (x1 y1 x2 y2)
+  "The first column and row with their center in a rectangle, and those after the last."
+  (values (first-pixel x1) (first-pixel y1) (first-pixel x2) (first-pixel y2)))
+
 (defun clip-to-rectangle (x1 y1 x2 y2 rectangle)
   "The columns and rows from X1 Y1 below X2 Y2 with their center in RECTANGLE."
-  (flet ((clip (low high min max)
-           (values (alexandria:clamp (ceiling (- min 1/2)) low (max low high))
-                   (alexandria:clamp (ceiling (- max 1/2)) low (max low high)))))
-    (with-bounding-rectangle* (a b c d) rectangle
-      (multiple-value-bind (x1 x2) (clip x1 x2 a c)
-        (multiple-value-bind (y1 y2) (clip y1 y2 b d)
-          (values x1 y1 x2 y2))))))
+  (multiple-value-bind (a b c d)
+      (multiple-value-call #'rectangle-pixels (bounding-rectangle* rectangle))
+    (values (alexandria:clamp a x1 (max x1 x2)) (alexandria:clamp b y1 (max y1 y2))
+            (alexandria:clamp c x1 (max x1 x2)) (alexandria:clamp d y1 (max y1 y2)))))
 
 ;;; Expected variable: CLIPPING-REGION.
 (defun expand-clip (clip form)
@@ -246,10 +251,7 @@ top-left. Useful when we iterate over the same array and mutate its state."
              (clampf y1 b max-y)
              (clampf x2 0 c)
              (clampf y2 0 d))))
-       (setf x1 (floor x1)
-             y1 (floor y1)
-             x2 (ceiling x2)
-             y2 (ceiling y2))
+       (setf (values x1 y1 x2 y2) (rectangle-pixels x1 y1 x2 y2))
        (cond ((rectanglep clipping-region)
               (setf (values x1 y1 x2 y2)
                     (clip-to-rectangle x1 y1 x2 y2 clipping-region)

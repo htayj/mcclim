@@ -78,3 +78,35 @@
 (define-regression render.filled-polygon-is-odd-even.star
     render.filled-polygon-is-odd-even
   (5 0) (8 10) (0 4) ((10 4) (2 10)) 3 40)
+
+(define-regression render.rectangle-is-its-pixel-centers.thin
+    render.rectangle-is-its-pixel-centers
+  :rectangle 0 1 1 1/8 1/8)
+
+(define-regression render.rectangle-is-its-pixel-centers.half
+    render.rectangle-is-its-pixel-centers
+  :rectangle 1/2 7/2 7/2 8 8)
+
+(define-regression render.rectangle-covers-the-pixels-of-its-polygon.fractional
+    render.rectangle-covers-the-pixels-of-its-polygon
+  :rectangle 0 1 1 2 17/8)
+
+(define-regression render.rectangle-covers-the-pixels-of-its-polygon.half
+    render.rectangle-covers-the-pixels-of-its-polygon
+  :rectangles 0 7/2 13/4 8 8)
+
+(define-regression render.rectangle-covers-the-pixels-of-its-polygon.cleared
+    render.rectangle-covers-the-pixels-of-its-polygon
+  :clear 1/8 13/4 13/4 8 8)
+
+(define-regression render.rectangle-covers-the-pixels-of-its-polygon.cleared-elsewhere
+    render.rectangle-covers-the-pixels-of-its-polygon
+  :clear 3 13/4 13/4 8 8)
+
+(define-regression render.text-moves-with-a-rectangle.half
+    render.text-moves-with-a-rectangle
+  7/2 7/2)
+
+(define-regression render.text-moves-with-a-rectangle.fractional
+    render.text-moves-with-a-rectangle
+  15/4 13/4)

@@ -50,3 +50,20 @@
                                   (mapcar #'mcclim-render::path-reversed-points paths)
                                   mcclim-render::+non-zero+ transformation
                                   clipping-region)))
+
+(define-planted-defect render.rectangles-are-rounded-outwards
+    (:suite :mcclim.properties.render :function mcclim-render::rectangle-pixels)
+  (lambda (x1 y1 x2 y2)
+    (values (floor x1) (floor y1) (ceiling x2) (ceiling y2))))
+
+(define-planted-defect render.clearing-ignores-the-transformation
+    (:suite :mcclim.properties.render
+     :method (medium-clear-area (mcclim-render:render-medium-mixin t t t t)))
+  (lambda (medium x1 y1 x2 y2)
+    (with-identity-transformation (medium)
+      (call-original medium x1 y1 x2 y2))))
+
+(define-planted-defect render.glyphs-are-placed-further-right
+    (:suite :mcclim.properties.render :function mcclim-render::draw-glyphs/fast)
+  (lambda (font glyph-codes length medium x &rest arguments)
+    (apply #'call-original font glyph-codes length medium (+ x 1/4) arguments)))

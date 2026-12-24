@@ -359,3 +359,120 @@ the distance from a place to the ink, or minus the distance to its edge."
     (ecase side
       (:left (holds (= size (image-height (image (- distance) 0 :compute size)))))
       (:above (holds (= size (image-width (image 0 (- distance) size :compute))))))))
+
+;;; Filled rectangles, with coordinates in eighths of a pixel
+
+(defun render-eighths (count)
+  (/ count 8))
+
+(defun gen-render-extent (least)
+  (generator (map #'render-eighths (gen-integer-in least 80))))
+
+(defun gen-render-place ()
+  (generator (map #'render-eighths (gen-integer-in 8 64))))
+
+(defun render-ink-levels (size function)
+  "A function that gives the level of ink of a pixel after FUNCTION drew on a stream."
+  (let ((image (with-raster-image (stream :width size :height size)
+                 (funcall function stream))))
+    (lambda (x y) (- 255 (logand 255 (pixel image x y))))))
+
+(defun render-rectangle-levels (kind offset x1 y1 x2 y2)
+  "The levels of ink of a rectangle. A cleared one is cut out of black and inverted."
+  (let* ((x1 (- x1 offset)) (y1 (- y1 offset)) (x2 (- x2 offset)) (y2 (- y2 offset))
+         (levels (render-ink-levels
+                  24 (lambda (stream)
+                       (when (eq kind :clear)
+                         (draw-rectangle* stream 0 0 24 24))
+                       (with-translation (stream offset offset)
+                         (ecase kind
+                           (:rectangle (draw-rectangle* stream x1 y1 x2 y2))
+                           (:rectangles (draw-rectangles* stream (list x1 y1 x2 y2)))
+                           (:clear (medium-clear-area stream x1 y1 x2 y2))))))))
+    (if (eq kind :clear)
+        (lambda (x y) (- 255 (funcall levels x y)))
+        levels)))
+
+(defun render-check-rectangle (levels inside-p)
+  (dotimes (y 24)
+    (dotimes (x 24)
+      (holds (= (if (funcall inside-p x y) 255 0) (funcall levels x y))
+             "~D levels at (~D ~D)" (funcall levels x y) x y))))
+
+(defproperty render.rectangle-is-its-pixel-centers
+    ((kind (gen-member :rectangle :rectangles :clear))
+     (offset (gen-member 0 1/8 1/2 7/8 3))
+     (x (gen-render-place)) (y (gen-render-place))
+     (width (gen-render-extent 1)) (height (gen-render-extent 1)))
+    (:suite :mcclim.properties.render)
+  (classify kind)
+  (flet ((inside-p (start length index)
+           (and (<= start (+ index 1/2)) (< (+ index 1/2) (+ start length)))))
+    (render-check-rectangle
+     (render-rectangle-levels kind offset x y (+ x width) (+ y height))
+     (lambda (column row)
+       (and (inside-p x width column) (inside-p y height row))))))
+
+;;; A polygon shades a pixel by the covered area, which is the covered part of its column
+;;; times that of its row. With sides of two pixels or more, some row is covered from top
+;;; to bottom and shows the parts of the columns, and some column those of the rows.
+(defproperty render.rectangle-covers-the-pixels-of-its-polygon
+    ((kind (gen-member :rectangle :rectangles :clear))
+     (offset (gen-member 0 1/8 1/2 7/8 3))
+     (x (gen-render-place)) (y (gen-render-place))
+     (width (gen-render-extent 16)) (height (gen-render-extent 16)))
+    (:suite :mcclim.properties.render)
+  (let* ((x2 (+ x width)) (y2 (+ y height))
+         (polygon (render-ink-levels
+                   24 (lambda (stream)
+                        (draw-polygon* stream (list x y x2 y x2 y2 x y2)))))
+         (columns (loop for column below 24
+                        collect (loop for row below 24
+                                      maximize (funcall polygon column row))))
+         (rows (loop for row below 24
+                     collect (loop for column below 24
+                                   maximize (funcall polygon column row)))))
+    (classify (if (or (find 128 columns) (find 128 rows)) :edge-on-a-center :other))
+    (flet ((inside-p (levels index)
+             (let ((level (nth index levels)))
+               (or (< 128 level)
+                   (and (= level 128) (= index (position 0 levels :test #'<)))))))
+      (render-check-rectangle
+       (render-rectangle-levels kind offset x y x2 y2)
+       (lambda (column row)
+         (and (inside-p columns column) (inside-p rows row)))))))
+
+(defproperty render.pattern-shows-every-pixel-once
+    ((x (gen-render-place)) (y (gen-render-place))
+     (width (gen-integer-in 1 6)) (height (gen-integer-in 1 6)))
+    (:suite :mcclim.properties.render)
+  (let ((levels (render-ink-levels
+                 24 (lambda (stream)
+                      (draw-pattern* stream
+                                     (make-pattern (make-array (list height width)
+                                                               :initial-element 0)
+                                                   (list +black+))
+                                     x y)))))
+    (render-check-rectangle
+     levels
+     (lambda (column row)
+       (and (< -1 (- column (ceiling (- x 1/2))) width)
+            (< -1 (- row (ceiling (- y 1/2))) height))))))
+
+(defproperty render.text-moves-with-a-rectangle
+    ((x (gen-render-place)) (y (gen-render-place)))
+    (:suite :mcclim.properties.render)
+  (flet ((text (x y)
+           (render-ink-levels 32 (lambda (stream) (draw-text* stream "Wj" x (+ y 12))))))
+    (let* ((rectangle (render-rectangle-levels :rectangle 0 x y (+ x 16) (+ y 16)))
+           (left (position-if (lambda (column) (plusp (funcall rectangle column 12)))
+                              (alexandria:iota 24)))
+           (top (position-if (lambda (row) (plusp (funcall rectangle 12 row)))
+                             (alexandria:iota 24)))
+           (levels (text x y))
+           (expected (text left top)))
+      (classify (if (or (= 1/2 (mod x 1)) (= 1/2 (mod y 1))) :edge-on-a-center :other))
+      (dotimes (row 32)
+        (dotimes (column 32)
+          (holds (= (funcall expected column row) (funcall levels column row))
+                 "at (~D ~D)" column row))))))
