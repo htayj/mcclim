@@ -303,8 +303,10 @@ and button states of the pointer."))
 (defgeneric note-sheet-degrafted-internal (port sheet))
 
 ;;; 8.5.2 Sheet Geometry Notifications
-(defgeneric note-sheet-region-changed (sheet))
-(defgeneric note-sheet-transformation-changed (sheet))
+(defgeneric note-sheet-region-changed (sheet &key port-did-it)
+  (:documentation "PORT-DID-IT is true when the change follows one of the mirror."))
+(defgeneric note-sheet-transformation-changed (sheet &key port-did-it)
+  (:documentation "PORT-DID-IT is true when the change follows one of the mirror."))
 
 ;;; 9 Ports, Grafts and Mirrored Sheets
 

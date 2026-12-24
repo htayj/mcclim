@@ -402,3 +402,31 @@
   (is (member "FOR-ACCELERATOR"
               (named-arguments 'command-line-read-remaining-arguments-for-partial-command)
               :test #'string=)))
+
+(defclass genera-arguments-sheet (climi::sheet-transformation-mixin climi::basic-sheet)
+  ((notes :initform '() :accessor sheet-notes)))
+
+(defmethod note-sheet-region-changed :after ((sheet genera-arguments-sheet) &key port-did-it)
+  (push (list :region port-did-it) (sheet-notes sheet)))
+
+(defmethod note-sheet-transformation-changed :after
+    ((sheet genera-arguments-sheet) &key port-did-it)
+  (push (list :transformation port-did-it) (sheet-notes sheet)))
+
+(test ledger.genera-arguments.port-did-it
+  "The notes tell whether the change follows one of the mirror."
+  (let ((sheet (make-instance 'genera-arguments-sheet)))
+    (flet ((notes (continuation)
+             (setf (sheet-notes sheet) '())
+             (funcall continuation)
+             (reverse (sheet-notes sheet)))
+           (change (size)
+             (setf (sheet-region sheet) (make-bounding-rectangle 0 0 size size)
+                   (sheet-transformation sheet) (make-translation-transformation size 1))))
+      (is (equal '((:region nil) (:transformation nil)) (notes (lambda () (change 10)))))
+      (is (equal '((:region t) (:transformation t))
+                 (notes (lambda ()
+                          (let ((climi::*configuration-event-p* sheet))
+                            (change 20))))))
+      (is (equal '((:region t))
+                 (notes (lambda () (note-sheet-region-changed sheet :port-did-it t))))))))

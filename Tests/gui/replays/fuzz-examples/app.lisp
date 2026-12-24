@@ -48,7 +48,8 @@ ends as expected.")
 
 ;;; Without a window manager nobody can ask a window to close. The driver gives it
 ;;; this size instead, and the window gets the event a window manager would send.
-(defmethod note-sheet-region-changed :after ((sheet climi::top-level-sheet-pane))
+(defmethod note-sheet-region-changed :after ((sheet climi::top-level-sheet-pane)
+                                             &key &allow-other-keys)
   (with-bounding-rectangle* (:width width :height height) sheet
     (when (and (= (round width) 333) (= (round height) 222))
       (queue-event sheet (make-instance 'window-manager-delete-event :sheet sheet)))))

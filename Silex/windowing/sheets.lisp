@@ -400,10 +400,12 @@
   (declare (ignorable sheet))
   nil)
 
-(defmethod note-sheet-region-changed ((sheet basic-sheet))
+(defmethod note-sheet-region-changed ((sheet basic-sheet) &key port-did-it)
+  (declare (ignore port-did-it))
   nil)
 
-(defmethod note-sheet-transformation-changed ((sheet basic-sheet))
+(defmethod note-sheet-transformation-changed ((sheet basic-sheet) &key port-did-it)
+  (declare (ignore port-did-it))
   nil)
 
 ;;; KLUDGE we don't cache native geometry for mirrors.
@@ -484,6 +486,13 @@
     (setf device-region nil))
   (mapc #'%invalidate-cached-device-regions (sheet-children sheet)))
 
+;;; FIXME we should split the request and update parts of the geometry change
+;;; protocol. That will eliminate the need for this kludge. -- jd 2026-09-15
+
+(defvar *configuration-event-p* nil
+  "Flag used to inhibit setting mirror region and transformation to prevent
+infinite recursion on (setf sheet-*).")
+
 (defmethod (setf sheet-transformation) :after (transformation (sheet basic-sheet))
   (declare (ignore transformation))
   (invalidate-cached-transformations sheet)
@@ -492,7 +501,7 @@
                        (when (sheet-direct-mirror sheet)
                          (update-mirror-geometry sheet)))
                    sheet)
-  (note-sheet-transformation-changed sheet))
+  (note-sheet-transformation-changed sheet :port-did-it (eq sheet *configuration-event-p*)))
 
 (defmethod (setf sheet-region) :after (region (sheet basic-sheet))
   (declare (ignore region))
@@ -501,7 +510,7 @@
                        (when (sheet-direct-mirror sheet)
                          (update-mirror-geometry sheet)))
                    sheet)
-  (note-sheet-region-changed sheet))
+  (note-sheet-region-changed sheet :port-did-it (eq sheet *configuration-event-p*)))
 
 (defmethod (setf medium-clipping-region) :after (region (medium medium))
   (declare (ignore region))
@@ -818,13 +827,6 @@ that its mirror was mapped or unmapped.")
 
 (defmethod sheet-native-transformation ((sheet mirrored-sheet-mixin))
   (or (%sheet-native-transformation sheet) +identity-transformation+))
-
-;;; FIXME we should split the request and update parts of the geometry change
-;;; protocol. That will eliminate the need for this kludge. -- jd 2026-09-15
-
-(defvar *configuration-event-p* nil
-  "Flag used to inhibit setting mirror region and transformation to prevent
-infinite recursion on (setf sheet-*).")
 
 (defun %set-mirror-geometry-from-event (sheet event)
   (setf (rectangle-edges* (sheet-mirror-geometry sheet))

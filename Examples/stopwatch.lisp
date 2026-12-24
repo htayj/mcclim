@@ -118,7 +118,8 @@
 
 (defclass clock-pane (application-pane) ())
 
-(defmethod note-sheet-region-changed :after ((sheet clock-pane))
+(defmethod note-sheet-region-changed :after ((sheet clock-pane)
+                                             &key &allow-other-keys)
   (when-let ((record (first (output-record-children (stream-output-history sheet)))))
     (with-output-recording-options (sheet :record nil :draw t)
       (with-bounding-rectangle* (x1 y1 x2 y2) record
