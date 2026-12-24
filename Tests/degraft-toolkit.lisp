@@ -238,11 +238,13 @@
   (let ((dialog nil))
     (when cancel
       (queue-thunk stream (lambda () (invoke-restart 'climi::cancel))))
-    (let ((result (within-seconds (2)
-                    (accepting-values (stream :initially-select-query-identifier 'query)
-                      (setf dialog stream)
-                      (accept 'integer :stream stream :prompt "Number" :default 1
-                                       :query-identifier 'query)))))
+    (let ((result (restart-case
+                      (within-seconds (2)
+                        (accepting-values (stream :initially-select-query-identifier 'query)
+                          (setf dialog stream)
+                          (accept 'integer :stream stream :prompt "Number" :default 1
+                                           :query-identifier 'query)))
+                    (abort () :aborted))))
       (values dialog result))))
 
 (test degraft-toolkit.initial-query.open
@@ -256,7 +258,7 @@
   "The initial query is not started after an earlier event closed the dialog."
   (with-degraft-frame (frame near)
     (multiple-value-bind (dialog result) (run-dialog near :cancel t)
-      (is (not (eq :timeout result)))
+      (is (eq :aborted result))
       (is (null (climi::selected-query dialog)))
       (is (not (eq :timeout (within-seconds (2) (handle-queued-events near)))))
       (is (null (climi::selected-query dialog))))))

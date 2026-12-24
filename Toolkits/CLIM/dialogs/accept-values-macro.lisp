@@ -126,7 +126,7 @@
                          (execute-frame-command frame command)))
               (setf openp nil)))
         (cancel ()
-          (values))
+          (abort))
         (submit (&rest values)
           (apply #'values values ))))))
 
