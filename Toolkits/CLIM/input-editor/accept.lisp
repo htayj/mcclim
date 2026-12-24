@@ -128,6 +128,17 @@
                     delimitersp additional-delimiters-p)
           (apply #'stream-accept stream real-type rest-args))))))
 
+(defun ended-without-input-p (stream start delimiter-gestures)
+  "Did an ACCEPT that began at START with DELIMITER-GESTURES get no input?"
+  (and (every #'noise-record-p
+              (slide-items (find-slide stream :replace start
+                                       (find-cursor stream :scan))))
+       (let ((next (scan-peek-item stream))
+             (*delimiter-gestures* delimiter-gestures))
+         (or (null next)
+             (activation-gesture-p next)
+             (delimiter-gesture-p next)))))
+
 (defun accept-1 (stream type &rest args
                  &key (view (stream-default-view stream))
                       (default nil defaultp) (default-type type) display-default
@@ -142,6 +153,7 @@
                    delimiter-gestures additional-delimiter-gestures))
   (let ((accepted-object nil)
         (accepted-type 'null)
+        (own-delimiter-gestures *delimiter-gestures*)
         (initial-contents (cond
                             ((null insert-default)
                              "")
@@ -154,33 +166,50 @@
                                  (present-to-string default))))))
     (nest
      (with-input-editing (stream :initial-contents initial-contents))
-     (flet ((invoke-accept (stream)
-              (multiple-value-bind (object object-type)
-                  (if defaultp
-                      (funcall-presentation-generic-function accept type stream view
-                                                             :default default
-                                                             :default-type default-type)
-                      (funcall-presentation-generic-function accept type stream view))
-                (setf accepted-object object
-                      accepted-type (or object-type type))))
-            ;; This handler can be invoked only after the activation gesture
-            ;; was pressed, so we should escape the input editing context.
-            ;; Otherwise the rescan loop would handle the condition.
-            (empty-input-handler (c)
-              (let ((string (not-required-type-string c)))
-                (when (and (typep string 'sequence) (emptyp string))
-                  (unless defaultp
-                    (simple-parse-error "Empty input for type ~S with no supplied default." type))
-                  (setf accepted-object default accepted-type default-type)
-                  (presentation-replace-input
-                   stream default default-type view :rescan nil)
-                  (return-from accept-1
-                    (values accepted-object accepted-type)))))
-            ;; We can reach EOF only when the stream has been
-            ;; activated. Immediate rescan resets the activator.
-            (end-of-file-handler (c)
-              (declare (ignore c))
-              (immediate-rescan stream))))
+     (labels ((take-default (&rest args)
+                (setf accepted-object default accepted-type default-type)
+                (apply #'presentation-replace-input
+                       stream default default-type view :rescan nil args)
+                (return-from accept-1
+                  (values accepted-object accepted-type)))
+              (call-with-enclosing-default (continuation)
+                (if (and defaultp (typep stream 'standard-input-editing-stream))
+                    (let* ((start (stream-zero-pointer stream))
+                           (enclosing-default *default-for-empty-input*)
+                           (*default-for-empty-input*
+                             (lambda (inner-stream)
+                               (if (and (eq stream inner-stream)
+                                        (ended-without-input-p
+                                         stream start own-delimiter-gestures))
+                                   (lambda () (take-default :buffer-start start))
+                                   (funcall enclosing-default inner-stream)))))
+                      (funcall continuation))
+                    (funcall continuation)))
+              (invoke-accept (stream)
+                (multiple-value-bind (object object-type)
+                    (if defaultp
+                        (funcall-presentation-generic-function accept type stream view
+                                                               :default default
+                                                               :default-type default-type)
+                        (funcall-presentation-generic-function accept type stream view))
+                  (setf accepted-object object
+                        accepted-type (or object-type type))))
+              ;; This handler can be invoked only after the activation gesture
+              ;; was pressed, so we should escape the input editing context.
+              ;; Otherwise the rescan loop would handle the condition.
+              (empty-input-handler (c)
+                (let ((string (not-required-type-string c)))
+                  (when (and (typep string 'sequence) (emptyp string))
+                    (when defaultp
+                      (take-default))
+                    (maybe-funcall (funcall *default-for-empty-input* stream))
+                    (simple-parse-error "Empty input for type ~S with no supplied default."
+                                        type))))
+              ;; We can reach EOF only when the stream has been
+              ;; activated. Immediate rescan resets the activator.
+              (end-of-file-handler (c)
+                (declare (ignore c))
+                (immediate-rescan stream))))
      (with-accept-help
          (((:top-level-help :establish-unless-overridden)
            (lambda (stream action string)
@@ -192,7 +221,7 @@
          (object object-type event options)
          (handler-bind ((input-not-of-required-type #'empty-input-handler)
                         (end-of-file #'end-of-file-handler))
-           (invoke-accept stream)
+           (call-with-enclosing-default (lambda () (invoke-accept stream)))
            (when (input-editing-stream-p stream)
              (sensitize-input stream accepted-object accepted-type view :rescan nil))
            (values accepted-object accepted-type))
