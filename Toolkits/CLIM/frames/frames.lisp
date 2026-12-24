@@ -990,13 +990,15 @@ frames and will not have focus.
            (highlite-y1 (+ y-off y))
            (highlite-x2 (+ highlite-x1 (- fp-x2 fp-x1)))
            (highlite-y2 (+ highlite-y1 (- fp-y2 fp-y1))))
-      (with-identity-transformation (stream)
-        (ecase state
-          (:highlight
-           (with-output-recording-options (stream :record nil)
-             (draw-rectangle* stream highlite-x1 highlite-y1 highlite-x2 highlite-y2
-                              :filled nil :line-dashes #(4 4))))
-          (:unhighlight
+      (ecase state
+        (:highlight
+         (when *dragged-presentation*
+           (setf *drag-outline*
+                 (list stream highlite-x1 highlite-y1 highlite-x2 highlite-y2)))
+         (draw-drag-outline stream highlite-x1 highlite-y1 highlite-x2 highlite-y2))
+        (:unhighlight
+         (setf *drag-outline* nil)
+         (with-identity-transformation (stream)
            (dispatch-repaint stream
                              (make-rectangle* (1- highlite-x1) (1- highlite-y1)
                                               (1+ highlite-x2) (1+ highlite-y2)))))))))

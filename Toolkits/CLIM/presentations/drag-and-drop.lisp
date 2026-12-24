@@ -18,6 +18,9 @@
   "Bound to the presentation dragged in a drag-and-drop context")
 (defvar *dragged-object* nil
   "Bound to the object dragged in a drag-and-drop context")
+(defvar *drag-outline* nil
+  "The stream that shows the outline of the dragged presentation, and the edges of the
+outline.")
 
 (defparameter *finish-on-release* t
   "Default behavior for drag-and-drop.")
@@ -108,6 +111,7 @@
   (declare (ignore command-table))
   (let* ((*dragged-presentation* from-presentation)
          (*dragged-object* (presentation-object from-presentation))
+         (*drag-outline* nil)
          (translators (collect (collect-translator)
                         ;; Translator order matters.
                         (map-applicable-translators
@@ -235,6 +239,17 @@
         (progn
           (erase-old)
           (values nil nil))))))
+
+(defun draw-drag-outline (stream x1 y1 x2 y2)
+  (with-identity-transformation (stream)
+    (with-output-recording-options (stream :record nil)
+      (draw-rectangle* stream x1 y1 x2 y2 :filled nil :line-dashes #(4 4)))))
+
+(defmethod handle-repaint :after ((stream output-recording-stream) region)
+  (declare (ignore region))
+  (destructuring-bind (&optional shown-on &rest edges) *drag-outline*
+    (when (eq stream shown-on)
+      (apply #'draw-drag-outline stream edges))))
 
 (defun test-drag-and-drop
     (translator presentation context-type frame event window x y)
