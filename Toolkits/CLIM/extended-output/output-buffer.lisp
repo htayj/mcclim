@@ -503,7 +503,7 @@
      (values x0 y0 cx cy bx by ex ey eol-p eop-p))))
 
 ;;; Displays the text line without any wrapping.
-(defun stream-display-text-items (stream cursor record start end)
+(defun stream-display-text-items (stream cursor record start end place-p)
   (flet ((update-cursor (chunk beg fin off)
            (declare (ignore off))
            (multiple-value-bind (dx dy fx fy bx by ex ey)
@@ -516,6 +516,7 @@
            (multiple-value-bind (dx dy fx fy)
                (stream-cursor-motion stream cursor chunk :start beg :end fin)
              (cond
+               ((not place-p))
                ;; Reuse the output record.
                ((or (not (typep chunk 'draw-text-output-record))
                     (and (= beg 0)
@@ -539,7 +540,7 @@
 ;;; FIXME when we encounter both EOL-P and EOP-P, then we should first try to
 ;;; break the line and see if the part before the split fits on the page. In
 ;;; that case we break the line and carry on, otherwise we break the page.
-(defun stream-rewrap-text-record (stream cursor record)
+(defun stream-rewrap-text-record (stream cursor record &key (place-p t))
   (let ((break-line-p (member (stream-end-of-line-action stream) '(:wrap :wrap*)))
         (break-page-p (member (stream-end-of-page-action stream) '(:wrap :wrap*)))
         (fresh-line-p (zerop (stream-text-offset stream cursor)))
@@ -549,7 +550,7 @@
     (declare (ignorable fresh-line-p))
     (unless (or break-line-p break-page-p)
       (return-from stream-rewrap-text-record
-        (stream-display-text-items stream cursor record 0 nil)))
+        (stream-display-text-items stream cursor record 0 nil place-p)))
     (tagbody
        (go :start-line)
      :break-page
@@ -558,7 +559,7 @@
        (setf fresh-line-p t)
        (go :start-line)
      :break-line
-       (stream-advance-one-line stream cursor t)
+       (stream-advance-one-line stream cursor t place-p)
        (setf start split split nil)
        (setf fresh-page-p nil)
        (setf fresh-line-p t)
@@ -574,14 +575,14 @@
            ((and eol-p break-line-p)
             (setf split (stream-text-break stream cursor record start fresh-line-p))
             (unless split
-              (stream-display-text-items stream cursor record start split)
+              (stream-display-text-items stream cursor record start split place-p)
               (return-from stream-rewrap-text-record))
             #+ (or)
             (when (and (= split start) fresh-line-p)
               (setf (cursor-position cursor) (values fx fy)
                     (cursor-offset cursor) (values bx by)
                     (cursor-extent cursor) (values ex ey)))
-            (stream-display-text-items stream cursor record start split)
+            (stream-display-text-items stream cursor record start split place-p)
             (go :break-line))
            (t
-            (stream-display-text-items stream cursor record start nil)))))))
+            (stream-display-text-items stream cursor record start nil place-p)))))))

@@ -64,7 +64,7 @@
   (def-accessor stream-horizontal-spacing layout-horizontal-spacing))
 
 (defmethod stream-cursor-position ((stream standard-extended-output-stream))
-  (cursor-position (stream-text-cursor stream)))
+  (stream-end-of-text-position stream))
 
 (defmethod* (setf stream-cursor-position) (x y (stream standard-extended-output-stream))
   (stream-close-text-output-record stream)
@@ -87,6 +87,7 @@
 
 (defmethod stream-increment-cursor-position
     ((stream standard-extended-output-stream) dx dy)
+  (stream-split-text-output-record stream)
   (let ((cursor (stream-text-cursor stream))
         (dx (or dx 0))
         (dy (or dy 0)))

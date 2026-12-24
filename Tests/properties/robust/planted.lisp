@@ -41,3 +41,9 @@
     (:suite :mcclim.properties.robust :function erase-output-record)
   (lambda (record stream &optional errorp)
     (declare (ignore record stream errorp))))
+
+(define-planted-defect robust.cursor-ignores-pending-text
+    (:suite :mcclim.properties.robust
+     :method (stream-cursor-position (climi::standard-extended-output-stream)))
+  (lambda (stream)
+    (climi::cursor-position (climi::stream-text-cursor stream))))

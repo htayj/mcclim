@@ -355,8 +355,7 @@ that is one pixel thick is accepted."
 
 (defproperty robust.null.cursor-follows-text
     ((text (gen-member "a" "abc " "Row 1: 1 ")))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "the cursor position is stale after text until the output is finished")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (robust-run '(:robust-null) :document '()
               :finish (lambda (session)
                         (let ((pane (find-pane-named (robust-frame session) 'document)))

@@ -431,7 +431,7 @@ add output recording facilities. It is not instantiable."))
       (setf (stream-current-text-output-record stream)
             (stream-open-text-output-record stream text-style))))
 
-(defun stream-advance-one-line (stream cursor soft-newline-p)
+(defun stream-advance-one-line (stream cursor soft-newline-p &optional (hook-p t))
   (nest
    (let ((hspace (stream-horizontal-spacing stream))
          (vspace (stream-vertical-spacing stream))))
@@ -447,7 +447,8 @@ add output recording facilities. It is not instantiable."))
          (:right-to-left (values (- cx hsize hspace) y0)))
      (setf (cursor-position cursor) (values updated-cx updated-cy))))
   (empty-stream-cursor stream cursor)
-  (stream-advance-one-line-hook stream cursor soft-newline-p))
+  (when hook-p
+    (stream-advance-one-line-hook stream cursor soft-newline-p)))
 
 (defun stream-advance-one-line-hook (stream cursor soft-newline-p)
   (when-let ((after-line-break-fn (after-line-break stream)))
@@ -499,6 +500,21 @@ add output recording facilities. It is not instantiable."))
                     :draw (text-output-record-drawing-p record))
           (finish-text-output-record stream record)))
     t))
+
+(defun stream-end-of-text-position (stream)
+  "The cursor position after the text that was written but not yet displayed."
+  (let ((stream-cursor (stream-text-cursor stream))
+        (record (stream-current-text-output-record stream)))
+    (when (or (null record) (emptyp (text-output-record-chunks record)))
+      (return-from stream-end-of-text-position
+        (cursor-position stream-cursor)))
+    (when (after-line-break stream)
+      (stream-split-text-output-record stream)
+      (return-from stream-end-of-text-position
+        (cursor-position stream-cursor)))
+    (let ((cursor (update-cursor (make-instance 'standard-text-cursor) stream-cursor)))
+      (stream-rewrap-text-record stream cursor record :place-p nil)
+      (cursor-position cursor))))
 
 (defun finish-text-output-record (stream record)
   (with-stream-history-locked (stream :write-text)
