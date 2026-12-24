@@ -70,7 +70,10 @@
           (medium-clear-area stream 0 0 width height)
           (funcall continuation stream)))
     (finish-output stream)
-    (let ((image (image-mirror-image top-level-sheet)))
+    ;; A region without area is +NOWHERE+, so the mirror loses the other dimension.
+    (let ((image (if (or (zerop width) (zerop height))
+                     (or target (make-image (ceiling width) (ceiling height)))
+                     (image-mirror-image top-level-sheet))))
       (sheet-disown-child graft top-level-sheet)
       (values image recording-p))))
 

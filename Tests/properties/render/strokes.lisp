@@ -222,14 +222,13 @@
   (let* ((scene (list :scene operations nil nil))
          (image (render-scene scene :width width :height height))
          (fixed (render-scene scene :width 200 :height 200)))
-    (if (or (and (eq width :compute) (zerop (image-width image)))
-            (and (eq height :compute) (zerop (image-height image))))
-        (classify :nothing-visible)
-        (progn
-          (when (integerp width)
-            (holds (= width (image-width image))))
-          (when (integerp height)
-            (holds (= height (image-height image))))))
+    (classify (if (or (zerop (image-width image)) (zerop (image-height image)))
+                  :nothing-visible
+                  :visible))
+    (when (integerp width)
+      (holds (= width (image-width image))))
+    (when (integerp height)
+      (holds (= height (image-height image))))
     (dotimes (y (image-height fixed))
       (dotimes (x (image-width fixed))
         (cond ((and (< x (image-width image)) (< y (image-height image)))
@@ -241,8 +240,7 @@
 (defproperty render.empty-image-has-the-requested-size
     ((distance (gen-integer-in 1 10)) (side (gen-member :left :above))
      (size (gen-integer-in 1 80)))
-    (:suite :mcclim.properties.render :cost :heavy
-     :known-failure "a computed width or height of 0 makes the other one 0 too; cause area: Backends/RasterImage, size of the image mirror")
+    (:suite :mcclim.properties.render :cost :heavy)
   (flet ((image (x y width height)
            (render-scene `(:scene ((:draw-point (:point ,x ,y) (:rgb 0 0 0)
                                                 (:line-style 1 :butt :miter nil)))

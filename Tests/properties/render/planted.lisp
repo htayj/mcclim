@@ -20,3 +20,10 @@
     (let ((end (first (mcclim-render::path-reversed-points path))))
       (append (call-original path lengths)
               (list (mcclim-render::make-path (car end) (cdr end)))))))
+
+(define-planted-defect render.empty-image-has-no-size
+    (:suite :mcclim.properties.render :function mcclim-render:make-image)
+  (lambda (width height)
+    (if (or (zerop width) (zerop height))
+        (call-original 0 0)
+        (call-original width height))))
