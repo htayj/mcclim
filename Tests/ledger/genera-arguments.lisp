@@ -431,8 +431,6 @@
       (is (equal '((:region t))
                  (notes (lambda () (note-sheet-region-changed sheet :port-did-it t))))))))
 
-(define-presentation-type genera-arguments-type ())
-
 (defvar *genera-arguments-calls* '())
 
 (define-presentation-method highlight-presentation

@@ -46,7 +46,8 @@
 (declfun present (object &optional type
                   &key stream view modifier acceptably for-context-type
                        single-box sensitive allow-sensitive-inferiors
-                       record-type))
+                       record-type prompt query-identifier
+                  &allow-other-keys))
 
 (defgeneric stream-present
     (stream object type
