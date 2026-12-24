@@ -767,6 +767,38 @@ several pages long and shows its start."
             (suggest "b" 2)))
        (climi::sheet-is-mute-for-input () :still-waiting)))))
 
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type input-suggestion ()))
+
+(define-presentation-method accept ((type input-suggestion) stream (view textual-view) &key)
+  (values (completing-from-suggestions (stream)
+            (suggest "ab" 1)
+            (suggest "b" 2)
+            (suggest "bb" 3))))
+
+(defun input-accept-suggestion-from-string (text)
+  (handler-case (values (accept-from-string 'input-suggestion text))
+    (simple-completion-error (condition)
+      (list :refused (climi::completion-error-input-so-far condition)))))
+
+(defun input-accept-suggestion-from-pane (text)
+  (input-call-with-pane
+   (lambda (pane)
+     (input-type-ahead pane (input-type-operations text))
+     (handler-case (values (accept 'input-suggestion :stream pane :prompt nil))
+       (climi::sheet-is-mute-for-input () (list :refused text))))))
+
+(defproperty input.completion.unmatched-text-is-refused
+    ((text (gen-member "a" "ab" "b" "bb" "ba" "aa" "abc" "x")))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (let ((expected (or (cdr (assoc text '(("a" . 1) ("ab" . 1) ("b" . 2) ("bb" . 3))
+                                  :test #'equal))
+                      (list :refused text))))
+    (holds (equal (input-accept-suggestion-from-string text) expected))
+    (holds (equal (input-accept-suggestion-from-pane text) expected)))
+  (holds (pathnamep (accept-from-string 'pathname
+                                        (format nil "/no-such-directory/~A" text)))))
+
 (defproperty input.completion.suggestions-pass-on-their-keywords
     ((text (gen-member "a" "ab" "b" "ba" "aa")) (allow-any-input (gen-boolean)))
     (:suite :mcclim.properties.input :cost :stateful)

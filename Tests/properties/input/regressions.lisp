@@ -160,6 +160,10 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
     input.completion.suggestions-pass-on-their-keywords
   "ba" t)
 
+(define-regression input.completion.unmatched-text-is-refused.no-match
+    input.completion.unmatched-text-is-refused
+  "x")
+
 (define-regression input.editor.sexp-commands-accept-any-text.two-atoms
     input.editor.sexp-commands-accept-any-text
   "a b" 0 :delete-sexp)
