@@ -82,7 +82,7 @@
 
 (define-sdl2-request sdl2-get-window-grab (mirror)
   (alx:when-let ((window (sdl2-mirror-window mirror)))
-    (sdl2-ffi.functions:sdl-get-window-grab window)))
+    (eql (sdl2-bool t) (sdl2-ffi.functions:sdl-get-window-grab window))))
 
 (define-sdl2-request sdl2-get-grabbed-window ()
   (alx:when-let ((window (sdl2-ffi.functions:sdl-get-grabbed-window)))
