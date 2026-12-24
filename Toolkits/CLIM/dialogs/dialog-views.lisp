@@ -376,6 +376,22 @@
    :orientation :horizontal
    :value-changed-callback (%standard-value-changed-callback present-p #'round)))
 
+;;; The border is an object on a line of text, whose height is forgotten when the
+;;; record that contains the line is closed. The cursor is left on the last line that
+;;; the gadget covers, so that the next line is below it.
+(defun output-bordered-gadget (stream gadget)
+  (let ((border (surrounding-output-with-border (stream :shape :rounded
+                                                        :radius 3
+                                                        :background +background-ink+
+                                                        :foreground +foreground-ink+
+                                                        :move-cursor t)
+                  (with-output-as-gadget (stream)
+                    gadget))))
+    (stream-close-text-output-record stream)
+    (with-bounding-rectangle* (nil nil right bottom) border
+      (setf (stream-cursor-position stream)
+            (values right (- bottom (stream-line-height stream)))))))
+
 (define-dialog-accept-methods (string text-field-view :gadget-default "")
   (let* ((width (or (getf (view-gadget-initargs view) :width) 200))
          (callback (%standard-value-changed-callback present-p))
@@ -383,13 +399,7 @@
                   :width width
                   :value default
                   :value-changed-callback callback)))
-    (surrounding-output-with-border (stream :shape :rounded
-                                            :radius 3
-                                            :background clim:+background-ink+
-                                            :foreground clim:+foreground-ink+
-                                            :move-cursor t)
-      (with-output-as-gadget (stream)
-        gadget))))
+    (output-bordered-gadget stream gadget)))
 
 
 (define-dialog-accept-methods (string text-editor-view :gadget-default "")
@@ -397,13 +407,7 @@
          (gadget (make-gadget-pane-from-view view stream
                   :value default
                   :value-changed-callback callback)))
-    (surrounding-output-with-border (stream :shape :rounded
-                                            :radius 3
-                                            :background clim:+background-ink+
-                                            :foreground clim:+foreground-ink+
-                                            :move-cursor t)
-      (with-output-as-gadget (stream)
-        gadget))))
+    (output-bordered-gadget stream gadget)))
 
 ;;; A gadget that's not in the spec but which would be useful. While rather
 ;;; similar to OPTION-PANE dialog view, it may be used inline. Also it tests if
