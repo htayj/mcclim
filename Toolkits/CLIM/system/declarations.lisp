@@ -117,11 +117,13 @@ pointer to `scan-pointer', and sets the state of
 \"throwing\" out to the most recent invocation of
 `with-input-editing'."))
 
-(defgeneric queue-rescan (stream)
+(defgeneric queue-rescan (stream &optional rescan-type)
   (:documentation "Indicates that a rescan operation on the input
 editing stream `stream' should take place after the next
 non-input editing gesture is read by setting the \"rescan
-queued\" flag to true. "))
+queued\" flag to `rescan-type', which is true by default. The type
+`:activation' moves the insertion pointer to the end of the buffer
+before the rescan."))
 
 (defgeneric rescan-if-necessary (stream &optional inhibit-activation)
   (:documentation "Invokes a rescan operation on the input

@@ -354,3 +354,26 @@
                (is (equal '(com-genera-arguments 7) (lookup :numeric-arg 7)))))
         (remove-command-from-command-table 'com-genera-arguments
                                            (frame-command-table frame))))))
+
+(test ledger.genera-arguments.queue-rescan
+  "An activation rescan first moves the insertion pointer to the end."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((stream (make-instance 'standard-input-editing-stream
+                                 :stream (find-pane-named frame 'plain)
+                                 :initial-contents "abc")))
+      (flet ((pointer-after (inhibit-activation &rest rescan-type)
+               (setf (stream-insertion-pointer stream) 1)
+               (apply #'queue-rescan stream rescan-type)
+               (let ((rescans 0))
+                 (handler-bind ((climi::rescan-condition
+                                  (lambda (condition)
+                                    (declare (ignore condition))
+                                    (incf rescans))))
+                   (rescan-if-necessary stream inhibit-activation)
+                   (rescan-if-necessary stream inhibit-activation))
+                 (is (= 1 rescans)))
+               (stream-insertion-pointer stream)))
+        (is (= 1 (pointer-after nil)))
+        (is (= 1 (pointer-after nil t)))
+        (is (= 3 (pointer-after nil :activation)))
+        (is (= 1 (pointer-after t :activation)))))))

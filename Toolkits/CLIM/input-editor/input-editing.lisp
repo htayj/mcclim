@@ -302,7 +302,8 @@
 
 (defmethod immediate-rescan ((stream string-input-stream)))
 
-(defmethod queue-rescan ((stream string-input-stream)))
+(defmethod queue-rescan ((stream string-input-stream) &optional rescan-type)
+  (declare (ignore rescan-type)))
 
 (defmethod rescan-if-necessary ((stream string-input-stream)
                                 &optional inhibit-activation)

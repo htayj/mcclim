@@ -212,12 +212,14 @@ several lines high."
 (defmethod immediate-rescan ((stream standard-input-editing-stream))
   (signal 'rescan-condition :editing-stream stream))
 
-(defmethod queue-rescan ((stream standard-input-editing-stream))
-  (setf (%stream-rescan-queued-p stream) t))
+(defmethod queue-rescan ((stream standard-input-editing-stream) &optional (rescan-type t))
+  (setf (%stream-rescan-queued-p stream) rescan-type))
 
 (defmethod rescan-if-necessary
     ((stream standard-input-editing-stream) &optional inhibit-activation)
-  (when (%stream-rescan-queued-p stream)
+  (when-let ((rescan-type (%stream-rescan-queued-p stream)))
+    (when (and (eq rescan-type :activation) (not inhibit-activation))
+      (setf (stream-insertion-pointer stream) (stream-fill-pointer stream)))
     (with-accelerator-gestures (nil :override inhibit-activation)
       (setf (%stream-rescan-queued-p stream) nil)
       (immediate-rescan stream))))
