@@ -10,3 +10,9 @@ fail | app-sequence-default | did not log "ACCEPTED (1 2)"
 fail | app-editor-overlap | The text editor of the dialog covers its exit box
 fail | app-dialog-cancel | The cancelled dialog returned to its caller
 fail | app-button-drift | The buttons moved from
+
+# These cases expect a defect of CLX, which this backend cannot have. It does not
+# hold output back in WITH-OUTPUT-BUFFERED, and it keeps selections in the
+# application, so a paste does not wait for the X server.
+fail | fuzz-drag-holds-output | Unexpected success: pixmaps is repainted
+fail | fuzz-paste-without-owner | Unexpected success: calculator-app does not fail any more
