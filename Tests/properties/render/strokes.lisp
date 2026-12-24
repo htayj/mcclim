@@ -64,30 +64,10 @@
      (others (list (gen-render-vertex) :max-length 3))
      (thickness (gen-integer-in 1 12)) (joint (gen-member :miter :bevel :round))
      (cap (gen-member :butt :round :square)) (closed (gen-boolean)))
-    (:suite :mcclim.properties.render :cost :heavy
-     :known-failure "a pixel inside a thick outline with short segments is not quite black; cause area: contours in Extensions/render/render/stroke.lisp")
-  (multiple-value-bind (image inside-p)
-      (render-outline-image a b c others thickness joint cap closed)
-    (render-check-pixels image inside-p (constantly nil))))
-
-;;; Pixels hold 255 levels of ink. The defect above took at most 193 levels away in
-;;; 95,000 random outlines, so this law still finds every hole of a whole pixel.
-(defproperty render.outline-has-no-large-hole
-    ((a (gen-render-vertex)) (b (gen-render-vertex)) (c (gen-render-vertex))
-     (others (list (gen-render-vertex) :max-length 3))
-     (thickness (gen-integer-in 1 12)) (joint (gen-member :miter :bevel :round))
-     (cap (gen-member :butt :round :square)) (closed (gen-boolean))
-     (allowed (gen-member 254)))
     (:suite :mcclim.properties.render :cost :heavy)
   (multiple-value-bind (image inside-p)
       (render-outline-image a b c others thickness joint cap closed)
-    (let ((missing 0))
-      (dotimes (y +canvas-size+)
-        (dotimes (x +canvas-size+)
-          (when (funcall inside-p x y)
-            (classify :inside)
-            (incf missing (pixel-distance #xFF000000 (pixel image x y))))))
-      (holds (<= missing allowed)))))
+    (render-check-pixels image inside-p (constantly nil))))
 
 ;;; How dark a partly covered pixel is
 

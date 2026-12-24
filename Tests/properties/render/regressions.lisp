@@ -1,12 +1,12 @@
 (cl:in-package #:clim-properties)
 
-(define-regression render.outline-has-no-large-hole.pin-1
-    render.outline-has-no-large-hole
-  (2 0) (3 0) (0 0) ((0 1)) 5 :miter :butt nil 0)
+(define-regression render.outline-covers-its-segments.pin-1
+    render.outline-covers-its-segments
+  (2 0) (3 0) (0 0) ((0 1)) 5 :miter :butt nil)
 
-(define-regression render.outline-has-no-large-hole.pin-2
-    render.outline-has-no-large-hole
-  (0 0) (3 0) (3 3) ((0 3)) 5 :miter :butt t 0)
+(define-regression render.outline-covers-its-segments.pin-2
+    render.outline-covers-its-segments
+  (0 0) (3 0) (3 3) ((0 3)) 5 :miter :butt t)
 
 (define-regression render.ellipse-outline-is-an-even-band.pin-1
     render.ellipse-outline-is-an-even-band
