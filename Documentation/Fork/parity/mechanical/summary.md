@@ -14,18 +14,18 @@ the most serious of its findings. The ledger keeps every finding.
 | `not-in-published-text` | 24 | 24 | commented out in the spec's source, or present only in this repository's edited copy; the finding is kept as information |
 | `missing-symbol` | 0 | 9 | the name is neither exported nor defined |
 | `unexported` | 0 | 7 | defined, but exported from no public package |
-| `exported-undefined` | 2 | 40 | exported, with no definition of the kind the spec gives it |
+| `exported-undefined` | 0 | 40 | exported, with no definition of the kind the spec gives it |
 | `stub` | 1 | 0 | defined, but part of it signals an error or is compiled out as not implemented |
 | `lambda-list` | 0 | 40 | rejects a call the spec allows |
 | `missing-option` | 0 | 47 | an owner the spec names does not accept the initarg or option |
 | `class-structure` | 0 | 2 | lacks a superclass the spec states, or is not of the stated kind |
 | `operator-kind` | 0 | 28 | exists as another kind of operator, such as a function for a generic function |
 | `exported-elsewhere` | 0 | 10 | matches, but is exported from another package than the spec's |
-| `keywords-unnamed` | 4 | 20 | accepts the spec's keywords without naming them in an argument list |
+| `keywords-unnamed` | 0 | 20 | accepts the spec's keywords without naming them in an argument list |
 | `genera-agrees` | 6 | 0 | differs from the spec and is the same as CLIM 2 on Genera, which decides |
 | `extended` | 35 | 51 | accepts every call the spec allows, and more |
 | `optional-absent` | 3 | 0 | the spec recommends it and does not require it |
-| `conforms` | 1437 | 1234 | present, exported and matching in every measured respect |
+| `conforms` | 1443 | 1234 | present, exported and matching in every measured respect |
 | Total | 1512 | 1512 |  |
 
 ## By kind
@@ -40,15 +40,15 @@ An entry agrees when it is one of `conforms`, `extended`, `optional-absent`, `ge
 | condition | 16 | 16 | 15 |
 | constant | 34 | 34 | 34 |
 | frame | 1 | 1 | 1 |
-| function | 219 | 218 | 188 |
+| function | 219 | 219 | 188 |
 | generic | 627 | 612 | 536 |
 | initarg | 117 | 115 | 86 |
-| macro | 92 | 88 | 81 |
+| macro | 92 | 91 | 81 |
 | method | 19 | 19 | 18 |
 | option | 39 | 39 | 21 |
 | pane | 18 | 18 | 12 |
 | predicate | 50 | 50 | 49 |
-| presentation-method | 12 | 10 | 9 |
+| presentation-method | 12 | 12 | 9 |
 | presentation-type | 28 | 28 | 27 |
 | presentation-type-abbrev | 9 | 9 | 9 |
 | protocol-class | 48 | 48 | 46 |
@@ -120,15 +120,6 @@ Commented out in the spec's source, or present only in this repository's edited 
 | silica.tex:2106 | generic | `poll-pointer` | not-in-published-text: commented out in the TeX source; missing-symbol: no such name | not-in-published-text |
 | table-formatting.tex:426 | initarg | `:multiple-columns` | not-in-published-text: only in this repository's edited copy | not-in-published-text |
 
-### `exported-undefined` (2)
-
-Exported, with no definition of the kind the spec gives it.
-
-| Spec entry | Kind | Name | Finding | Franz |
-|---|---|---|---|---|
-| input-editing.tex:793 | macro | `with-accept-help` | exported-undefined: no definition at all | conforms |
-| presentation-types.tex:698 | presentation-method | `presentation-default-preprocessor` | exported-undefined: no definition at all | keywords-unnamed |
-
 ### `stub` (1)
 
 Defined, but part of it signals an error or is compiled out as not implemented.
@@ -136,17 +127,6 @@ Defined, but part of it signals an error or is compiled out as not implemented.
 | Spec entry | Kind | Name | Finding | Franz |
 |---|---|---|---|---|
 | graphics.tex:745 | generic | `medium-copy-area` | stub: the basic-medium methods signal "not implemented", and the SDL2 OpenGL medium defines none of its own | extended |
-
-### `keywords-unnamed` (4)
-
-Accepts the spec's keywords without naming them in an argument list.
-
-| Spec entry | Kind | Name | Finding | Franz |
-|---|---|---|---|---|
-| input-editing.tex:699 | macro | `completing-from-suggestions` | keywords-unnamed: in nested list: keywords not named: allow-any-input help-displays-possibilities partial-completers possibility-printer | conforms |
-| presentation-types.tex:526 | presentation-method | `present` | keywords-unnamed: keywords not named: acceptably for-context-type | keywords-unnamed |
-| presentation-types.tex:939 | macro | `with-output-as-presentation` | keywords-unnamed: in nested list: keywords not named: allow-sensitive-inferiors modifier parent record-type single-box | conforms |
-| table-formatting.tex:340 | function | `format-items` | keywords-unnamed: keywords not named: initial-spacing max-height max-width move-cursor n-columns n-rows record-type row-wise x-spacing y-spacing | lambda-list |
 
 ## Argument lists where Genera decides
 
@@ -164,9 +144,9 @@ McCLIM is compared with them instead.
 
 ## What loading McCLIM settled
 
-- Argument lists `gap.py` could not find: 174. Now: 155 `conforms`, 1 `exported-undefined`, 4 `extended`, 14 `not-in-published-text`.
-- Exported names without a definition form: 75. Now: 71 `conforms`, 1 `exported-undefined`, 3 `extended`.
-- Argument lists `gap.py` called different: 26. Now: 14 `conforms`, 6 `extended`, 4 `genera-agrees`, 2 `keywords-unnamed`.
+- Argument lists `gap.py` could not find: 173. Now: 155 `conforms`, 4 `extended`, 14 `not-in-published-text`.
+- Exported names without a definition form: 74. Now: 71 `conforms`, 3 `extended`.
+- Argument lists `gap.py` called different: 26. Now: 16 `conforms`, 6 `extended`, 4 `genera-agrees`.
 
 ## Stub markers on spec names
 
@@ -192,9 +172,9 @@ Marked in the source and not stubs:
 | clim-utils | - | 232 |
 
 Of the 2299 exports of `clim`, `clim-sys`, `clim-extensions` and
-`clim-backend`, 2268 are defined, 2 are stubs and
-29 name nothing in the image (some are only parameter or option names):
-`cursor-set-position` `documentation-key` `echo-space` `element-type` `highlighter` `name-key` `part-type` `partial-completers` `presentation-default-preprocessor` `printer` `separator` `suggest` `test` `value-key` `with-accept-help` `bitmap-format` `compose-space-aux` `draw-image` `draw-label` `image-pane` `rgb-image` `selection-convert-error` `align-bounding-rectangle` `selection-object` `selection-object-content` `selection-object-owner` `selection-object-type` `text-input-event` `text-input-event-string`
+`clim-backend`, 2270 are defined, 2 are stubs and
+27 name nothing in the image (some are only parameter or option names):
+`cursor-set-position` `documentation-key` `echo-space` `element-type` `highlighter` `name-key` `part-type` `partial-completers` `printer` `separator` `suggest` `test` `value-key` `bitmap-format` `compose-space-aux` `draw-image` `draw-label` `image-pane` `rgb-image` `selection-convert-error` `align-bounding-rectangle` `selection-object` `selection-object-content` `selection-object-owner` `selection-object-type` `text-input-event` `text-input-event-string`
 
 - Franz `clim` exports outside the spec: 296;
   absent from every McCLIM package: 247.
@@ -353,7 +333,7 @@ Rejects a call the spec allows.
 | silica.tex:1528 | server-path | `:openlook` | lambda-list: options not accepted: host display-id screen-id | optional-absent |
 | silica.tex:1581 | generic | `port-properties` | lambda-list: accepts at most 1 positional arguments, spec 2 | conforms |
 | silica.tex:1582 | generic | `(setf port-properties)` | lambda-list: accepts at most 2 positional arguments, spec 3 | conforms |
-| table-formatting.tex:340 | function | `format-items` | lambda-list: keywords not accepted: move-cursor | keywords-unnamed |
+| table-formatting.tex:340 | function | `format-items` | lambda-list: keywords not accepted: move-cursor | conforms |
 | text-styles.tex:220 | generic | `invoke-with-text-style` | lambda-list: requires 4 arguments, spec 3 | conforms |
 | transforms.tex:81 | function | `make-rotation-transformation*` | lambda-list: requires 3 arguments, spec 1 | conforms |
 | transforms.tex:94 | function | `make-scaling-transformation*` | lambda-list: requires 4 arguments, spec 2 | conforms |
@@ -491,9 +471,9 @@ Accepts the spec's keywords without naming them in an argument list.
 | graphics.tex:641 | function | `draw-oval` | keywords-unnamed: keywords not named: filled | conforms |
 | panes.tex:414 | macro | `labelling` | keywords-unnamed: in nested list: keywords not named: label | conforms |
 | panes.tex:782 | function | `make-clim-stream-pane` | keywords-unnamed: keywords not named: borders display-after-commands label label-alignment scroll-bars type | extended |
-| presentation-types.tex:526 | presentation-method | `present` | keywords-unnamed: keywords not named: acceptably for-context-type | keywords-unnamed |
+| presentation-types.tex:526 | presentation-method | `present` | keywords-unnamed: keywords not named: acceptably for-context-type | conforms |
 | presentation-types.tex:563 | presentation-method | `accept` | keywords-unnamed: keywords not named: default default-type | conforms |
-| presentation-types.tex:698 | presentation-method | `presentation-default-preprocessor` | keywords-unnamed: keywords not named: default-type | exported-undefined |
+| presentation-types.tex:698 | presentation-method | `presentation-default-preprocessor` | keywords-unnamed: keywords not named: default-type | conforms |
 | presentation-types.tex:992 | function | `present` | keywords-unnamed: keywords not named: acceptably allow-sensitive-inferiors modifier record-type sensitive single-box; extended: extra keywords: query-identifier | conforms |
 | presentation-types.tex:1162 | generic | `stream-accept` | keywords-unnamed: keywords not named: activation-gestures additional-activation-gestures additional-delimiter-gestures default-type delimiter-gestures display-default history insert-default prompt-mode provide-default replace-input | conforms |
 | presentation-types.tex:1187 | function | `accept-1` | keywords-unnamed: keywords not named: display-default prompt-mode provide-default; extended: extra keywords: present-p | conforms |
