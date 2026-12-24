@@ -1,0 +1,10 @@
+;;; dialog-unfilled, before any input
+:CONDITION NIL :LOG ((:PASS ((1 INTEGER NIL) (NIL CLIM-USER::DIALOG-PROBE-ROW NIL) (NIL CLIM::BOOLEAN NIL) (NIL CLIM::EXPRESSION NIL) (NIL INTEGER NIL)))) :PRESENTED NIL :DIALOG (("Touched: " 139 89) ("1" 179 89) ("Row: " 123 103) ("a dialog probe row" 215 103) ("Boolean: " 139 117) ("Yes" 187 117) ("No" 223 117) ("Expression: " 151 131) ("an expression" 251 131) ("Integer: " 139 145) ("an integer" 215 145) ("<Abort> aborts" 159 159) (" " 219 159) ("<End> uses these values" 315 159) (" " 411 159))))
+
+;;; The passes after 5, then 7, then Return at once in the first field, then a click
+;;; on "<Abort> aborts"
+((:PASS ((1 INTEGER NIL) (NIL CLIM-USER::DIALOG-PROBE-ROW NIL) (NIL CLIM::BOOLEAN NIL) (NIL CLIM::EXPRESSION NIL) (NIL INTEGER NIL))) (:PASS ((5 INTEGER T) (NIL CLIM-USER::DIALOG-PROBE-ROW NIL) (NIL CLIM::BOOLEAN NIL) (NIL CLIM::EXPRESSION NIL) (NIL INTEGER NIL))) (:PASS ((7 INTEGER T) (NIL CLIM-USER::DIALOG-PROBE-ROW NIL) (NIL CLIM::BOOLEAN NIL) (NIL CLIM::EXPRESSION NIL) (NIL INTEGER NIL))) (:PASS ((7 INTEGER T) (NIL CLIM-USER::DIALOG-PROBE-ROW NIL) (NIL CLIM::BOOLEAN NIL) (NIL CLIM::EXPRESSION NIL) (NIL INTEGER NIL))) (:ABORTED))
+
+;;; dialog-inline: the passes after Return in the first field and Return at once in
+;;; the second
+((:PASS 10 "name" NIL) (:PASS 10 "name" NIL) (:PASS 10 "" NIL))
