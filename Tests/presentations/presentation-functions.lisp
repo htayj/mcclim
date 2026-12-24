@@ -172,3 +172,64 @@
   (is (eql #\a (accept-from-string 'quiet-type "a" :default 1)))
   (is (subsetp '(climi::acceptably climi::for-context-type)
                (c2mop:generic-function-lambda-list #'climi::%present))))
+
+(defvar *shown-help* '())
+
+(define-presentation-method accept
+    ((type asked-type) stream (view textual-view) &key)
+  (setf *shown-help*
+        (loop for (nil help) in climi::*accept-help*
+              collect (if (stringp help)
+                          help
+                          (with-output-to-string (stream)
+                            (funcall help stream :help "")))))
+  (values (parse-integer (read-token stream)) type))
+
+(test accept.default-help
+  (flet ((check (expected type)
+           (let ((*shown-help* '()))
+             (accept-from-string type "5")
+             (is (equal expected *shown-help*)))))
+    (check '("You are being asked to enter an asked type.") 'asked-type)
+    (check '("You are being asked to enter a sequence of asked types.")
+           '(sequence asked-type))
+    (with-accept-help ((:top-level-help "Mine"))
+      (check '("Mine") 'asked-type))
+    (with-accept-help ((:subhelp "More"))
+      (check '("You are being asked to enter an asked type." "More") 'asked-type))))
+
+(defvar *descriptions* 0)
+
+(define-presentation-method describe-presentation-type :after
+    ((type asked-type) stream plural-count)
+  (declare (ignore stream plural-count))
+  (incf *descriptions*))
+
+(define-application-frame accept-help-frame () ()
+  (:menu-bar nil)
+  (:panes (typed :interactor :scroll-bars nil))
+  (:layouts (default typed)))
+
+(test accept.help-gesture
+  "The Help key shows the default help and leaves the input alone."
+  (let* ((port (find-port :server-path '(:null)))
+         (frame (make-application-frame 'accept-help-frame
+                                        :frame-manager (find-frame-manager :port port))))
+    (unwind-protect
+         (flet ((descriptions (&rest keys)
+                  (let ((pane (find-pane-named frame 'typed))
+                        (*application-frame* frame)
+                        (*descriptions* 0))
+                    (loop for (name character) in keys
+                          do (climi::stream-append-gesture
+                              pane (make-instance 'key-press-event
+                                                  :sheet pane :key-name name
+                                                  :key-character character
+                                                  :modifier-state 0)))
+                    (is (eql 5 (accept 'asked-type :stream pane :prompt nil)))
+                    *descriptions*)))
+           (enable-frame frame)
+           (is (< (descriptions '(:|5| #\5) '(:return #\Return))
+                  (descriptions '(:f1 nil) '(:|5| #\5) '(:return #\Return)))))
+      (destroy-frame frame)
+      (destroy-port port))))
