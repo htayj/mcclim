@@ -140,6 +140,7 @@ GENERA_ARGUMENTS = {
     "read-token":
         "stream &key input-wait-handler pointer-button-press-handler click-only timeout",
     "stream-character-width": "stream character &optional text-style",
+    "suggest": "completion object &optional presentation-type",
     "stream-close-text-output-record": "stream &optional wrapped",
     "stream-line-height": "stream &optional text-style",
     "stream-pointer-position": "stream &key timeout pointer",
@@ -151,6 +152,9 @@ GENERA_ARGUMENTS = {
     "with-local-coordinates": "(&optional stream x y) &body body",
     "with-look-and-feel-realization": "(&optional frame-manager frame) &body forms",
 }
+
+# Functions of the spec that are macros on Genera, where they take a place.
+GENERA_MACROS = {"atomic-decf", "atomic-incf"}
 
 # Read from the port initialization methods, which take the server path apart.
 FRANZ_SERVER_PATHS = {
@@ -187,13 +191,12 @@ HOST_CONDITIONS = {"error", "parse-error", "simple-error", "simple-condition", "
 
 
 def union(spec, genera):
-    """The Genera list with the keywords that only the spec names."""
-    both = {**genera, "keys": sorted({*genera.get("keys", []), *spec.get("keys", [])})}
+    """The narrowest list that takes the calls of both."""
+    both = {**spec, **genera, "keys": sorted({*genera.get("keys", []), *spec.get("keys", [])})}
     both["required"] = [union(s, g) if isinstance(s, dict) and isinstance(g, dict) else g
                         for s, g in zip(spec["required"], genera["required"])]
-    both["required"] += genera["required"][len(both["required"]):]
-    if spec.get("has_key"):
-        both["has_key"] = True
+    named = [side["required"] + side.get("optional", []) for side in (genera, spec)]
+    both["optional"] = max(named, key=len)[len(both["required"]):]
     return both
 
 
@@ -266,7 +269,9 @@ class Implementation:
         issues, kind, actual = [], entry["kind"], found.get("type", "generic")
         if (kind in ("generic", "callback") and actual != "generic") or \
            (kind == "macro") != (actual == "macro") and kind != "predicate":
-            issues.append(("operator-kind", f"spec {kind}, here {actual}"))
+            agrees = actual == "macro" and entry["name"] in GENERA_MACROS
+            issues.append(("genera-agrees" if agrees else "operator-kind",
+                           f"spec {kind}, here {actual}"))
         if actual == "generic" and kind != "presentation-method" and not found.get("methods"):
             issues.append(("no-methods", "declared, and no method defined"))
         if actual != "setf-expander":
@@ -297,8 +302,8 @@ class Implementation:
         if not genera or lambda_issues(genera, found["lambda"])[0]:
             return [], adds
         wanted = specification.lambda_facts(entry["form"])
-        return (lambda_issues(wanted, genera)[2],
-                lambda_issues(union(wanted, genera), found["lambda"])[2])
+        both = union(wanted, genera)
+        return lambda_issues(wanted, both)[2], lambda_issues(both, found["lambda"])[2]
 
     def honoured_keys(self, entry, found):
         """Keywords taken without being in the lambda list. Drawing functions
