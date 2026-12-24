@@ -61,12 +61,18 @@
   (let* ((window (sdl2-mirror-window mirror))
          (surface (sdl2:get-window-surface window))
          (width (sdl2:surface-width surface))
-         (height (sdl2:surface-height surface)))
-    (assert (and (>= (pattern-width pattern) width)
-                 (>= (pattern-height pattern) height)))
-    (with-bounding-rectangle* (x1 y1 x2 y2) (region-intersection dirty-region (bounding-rectangle pattern))
-      (update-surface-from-pattern surface pattern x1 y1 x2 y2)
-      (sdl2-ffi.functions:sdl-update-window-surface window))))
+         (height (sdl2:surface-height surface))
+         ;; The window and the image are resized at different times.
+         (visible-region
+           (region-intersection
+            dirty-region
+            (make-rectangle* 0 0
+                             (min width (pattern-width pattern))
+                             (min height (pattern-height pattern))))))
+    (unless (region-equal visible-region +nowhere+)
+      (with-bounding-rectangle* (x1 y1 x2 y2) visible-region
+        (update-surface-from-pattern surface pattern x1 y1 x2 y2)
+        (sdl2-ffi.functions:sdl-update-window-surface window)))))
 
 ;;; TODO Mention in the documentation that we lock the mirror /inside/ the
 ;;; handler, not over the request. Consider the alternative strategy:

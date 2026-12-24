@@ -13,11 +13,6 @@ fail | fig-undo-redo | (<= 42500 (DIFF "drawn" "undo-button-exposed"))
 # The backend makes no window-map-event and no window-unmap-event.
 fail | frame-disable-enable | Expected 2 map and unmap events, got 0
 
-# UPDATE-SURFACE asserts that the image covers the window. A menu window is
-# resized before its image, and the error ends the event loop.
-may-fail | menu-crossing 1 0 | The application ended while the pointer crossed the menus
-may-fail | menu-crossing 40 0 | The application ended while the pointer crossed the menus
-
 # A menu window is shown at 0,0 with size 100x100, under the pointer, before it
 # is moved and resized. The release of a quick click on the heading then runs
 # an item of the menu, here Quit.
