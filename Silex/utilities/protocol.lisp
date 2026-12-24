@@ -17,7 +17,7 @@
 (pledge :macro defresource (name parameters &key constructor initializer deinitializer matcher initial-copies))
 (pledge :macro using-resource ((variable name &rest parameters) &body body))
 (declfun allocate-resource (name &rest parameters))
-(declfun deallocate-resource (name object))
+(declfun deallocate-resource (name object &optional key))
 (declfun clear-resource (name))
 (declfun name-resource (fun name))
 

@@ -86,16 +86,30 @@
   (setf (gethash name *resource-table*) value))
 
 (defun allocate-resource (name &rest parameters)
-  "Allocates an object from the resource."
+  "Allocates an object from the resource. The second value is a key that
+identifies the object to DEALLOCATE-RESOURCE."
   (let ((resource (find-resource name)))
-    (values (apply (the function (resource-allocator resource))
-                   resource parameters))) )
+    (apply (the function (resource-allocator resource))
+           resource parameters)))
 
-(defun deallocate-resource (name object)
-  "Returns the object to the resource."
+(defun deallocate-resource (name object &optional key)
+  "Returns the object to the resource. KEY is the second value of
+ALLOCATE-RESOURCE and saves the search for the object."
   (let ((resource (find-resource name)))
-    (funcall (the function (resource-deallocator resource))
-             resource object)) )
+    (flet ((holds-object-p (descriptor)
+             (eql object (resource-object-object descriptor)))
+           (allocated-p (descriptor)
+             (plusp (car (resource-object-lock descriptor)))))
+      (let ((candidates (if key
+                            (and (holds-object-p key) (list key))
+                            (remove-if-not #'holds-object-p (resource-objects resource)))))
+        (when (null candidates)
+          (error "The object ~S is not present in the resource ~S." object name))
+        (let ((descriptor (find-if #'allocated-p candidates)))
+          (when (null descriptor)
+            (error "The object ~S of the resource ~S is already deallocated." object name))
+          (funcall (the function (resource-deallocator resource))
+                   resource object descriptor))))))
 
 (defmacro using-resource ((variable name &rest parameters) &body body)
   "The forms in 'body' are evaluated with 'variable' bound to an object

@@ -110,3 +110,24 @@
                                      (loop repeat 20000 do (clim-sys:atomic-incf count)))))))
       (mapc #'bt:join-thread threads)
       (is (= 80000 count)))))
+
+(clim-sys:defresource genera-arguments-resource ()
+  :constructor (list :fresh))
+
+(test ledger.genera-arguments.deallocate-resource
+  "The second value of ALLOCATE-RESOURCE names the object to give back."
+  (clim-sys:clear-resource 'genera-arguments-resource)
+  (multiple-value-bind (object key)
+      (clim-sys:allocate-resource 'genera-arguments-resource)
+    (multiple-value-bind (other other-key)
+        (clim-sys:allocate-resource 'genera-arguments-resource)
+      (is (not (null key)))
+      (is (not (eq object other)))
+      (signals error
+        (clim-sys:deallocate-resource 'genera-arguments-resource object other-key))
+      (finishes (clim-sys:deallocate-resource 'genera-arguments-resource object key))
+      (signals error
+        (clim-sys:deallocate-resource 'genera-arguments-resource object key))
+      (is (eq object (clim-sys:allocate-resource 'genera-arguments-resource)))
+      (finishes (clim-sys:deallocate-resource 'genera-arguments-resource other))
+      (signals error (clim-sys:deallocate-resource 'genera-arguments-resource (list 1))))))
