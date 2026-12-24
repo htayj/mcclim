@@ -817,3 +817,21 @@
     (is (> 1000 (motion)))
     (is (> 1000 (edit :scroll-after-motion-commands nil)))
     (is (> 1000 (edit :scroll-after-motion-commands t)))))
+
+(test ledger.genera-arguments.pointer-input-rectangle
+  "The rectangle starts at the given one, and other keywords are allowed."
+  (with-degraft-frame (frame near)
+    (flet ((input (&rest arguments)
+             (queue-pointer near 'pointer-motion-event 30 40)
+             (queue-pointer near 'pointer-button-release-event 30 40
+                            :button +pointer-left-button+)
+             (let ((result (within-seconds (5)
+                             (apply #'clime:pointer-input-rectangle arguments))))
+               (if (eq result :timeout)
+                   result
+                   (multiple-value-list (bounding-rectangle* result)))))
+           (corner () (make-rectangle* 10 15 20 25)))
+      (is (equal '(10 15 30 40) (input :stream near :rectangle (corner))))
+      (is (equal '(10 15 30 40) (input :stream near :rectangle (corner) :nonsense 1)))
+      (let ((*standard-input* near))
+        (is (equal '(10 15 30 40) (input :rectangle (corner))))))))
