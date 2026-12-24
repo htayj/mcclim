@@ -191,6 +191,11 @@
 ;;; When the request is not synchronized (default), then no queue is send and
 ;;; the return value is ignored.
 ;;;
+;;; Any thread may make a request, and CL-SDL2 keeps the user data of the events
+;;; in a table that is not synchronized.
+(unless (sb-ext:hash-table-synchronized-p sdl2::*user-events*)
+  (setf sdl2::*user-events* (make-hash-table :synchronized t)))
+
 ;;; FIXME ensure that the port is running.
 ;;; FIXME queues should be reused (make a pool).
 ;;; NIH implement our own "user events" similar to cl-sdl2
@@ -252,7 +257,8 @@
   `(if (listp ,event-var)
        ,event-var
        (let ((code (plus-c:c-ref ,event-var sdl2-ffi:sdl-event :user :code)))
-         (sdl2::get-user-data code))))
+         (prog1 (sdl2::get-user-data code)
+           (sdl2::free-user-data code)))))
 
 (defun expand-handler-for-user-event (event-var args body)
   (alx:with-gensyms (result condition queue)

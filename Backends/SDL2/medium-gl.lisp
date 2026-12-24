@@ -136,8 +136,6 @@
       (gl:matrix-mode :modelview)
       (gl:load-identity))))
 
-;;; FIXME PUSH-USER-DATA (called by DEFINE-SDL2-REQUEST) calls ADD-USER-DATA
-;;; that accesses non-synchronized hash table. A bug in cl-sdl2 (not SDL2).
 (define-sdl2-request gl-draw-polygon (medium coords closed filled)
   (let* ((mirror (medium-drawable medium))
          (window (sdl2-mirror-window mirror))
