@@ -1,6 +1,7 @@
 # Runs of scripts/gui-replay-all that fail on the SDL2 backend.
 # KIND | RUN | TEXT IN THE OUTPUT OF THE RUN
 # fail: must fail with this text. may-fail: a race, may also pass.
+# The run * stands for every run. Its text is a regular expression.
 
 # Fonts are scaled for 72 dpi, on CLX for the dpi of the screen. The text is
 # smaller, and the coordinates of these cases miss.
@@ -21,3 +22,8 @@ may-fail | menu-crossing 40 0 | The application ended while the pointer crossed 
 # is moved and resized. The release of a quick click on the heading then runs
 # an item of the menu, here Quit.
 may-fail | menu-paced | BadWindow (invalid Window parameter)
+
+# When the process exits, SBCL terminates the SDL2 thread wherever it is, and
+# the thread then calls SDL_Quit. It aborts in Xlib or never returns.
+may-fail | * | SIGABRT received
+may-fail | * | was stopped by the driver.*Good bye\.

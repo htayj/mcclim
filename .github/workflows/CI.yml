@@ -83,7 +83,7 @@ jobs:
     - name: Build the development shell
       run: nix develop -c sbcl --version
     - name: Run the GUI smoke case on SDL2
-      run: nix develop -c scripts/gui-replay --backend sdl2 --output gui-output Tests/gui/smoke
+      run: nix develop -c scripts/gui-replay-all --backend sdl2 --output gui-output Tests/gui/smoke
     - name: Run the GUI replays on SDL2
       run: nix develop -c scripts/gui-replay-all --backend sdl2 --output gui-replays-output
     - name: Keep logs and screenshots
