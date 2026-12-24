@@ -138,10 +138,15 @@ GENERA_ARGUMENTS = {
     "stream-line-height": "stream &optional text-style",
     "stream-pointer-position": "stream &key timeout pointer",
     "stream-text-output-record": "stream",
+    "text-style-mapping": "port style &optional character-set window",
+    "(setf text-style-mapping)": "mapping port style &optional character-set window",
     "tracking-pointer":
         "(&optional stream &key pointer multiple-window transformp context-type highlight) "
         "&body clauses",
     "with-first-quadrant-coordinates": "(&optional stream x y) &body body",
+    "with-input-editing":
+        "(&optional stream &key input-sensitizer initial-contents class "
+        "scroll-after-motion-commands) &body body",
     "with-local-coordinates": "(&optional stream x y) &body body",
     "with-look-and-feel-realization": "(&optional frame-manager frame) &body forms",
 }
