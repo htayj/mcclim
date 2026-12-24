@@ -137,3 +137,15 @@
     (is (eql 7 (accept-text "7" :default 5)))
     (is (eql 7 (accept-text "7"))))
   (is (eql 5 (accept-from-string 'even-default "" :default 5))))
+
+(test with-output-as-presentation.parent
+  (with-output-to-drawing-stream (stream :raster :pattern :width 10 :height 10)
+    (flet ((parent-is-used-p (sensitivep)
+             (let ((parent (make-instance 'standard-sequence-output-record))
+                   (climi::*allow-sensitive-inferiors* sensitivep))
+               (with-output-as-presentation (stream 1 'integer :parent parent
+                                                               :single-box t)
+                 (draw-point* stream 5 5))
+               (= 1 (output-record-count parent)))))
+      (is-true (parent-is-used-p t))
+      (is-true (parent-is-used-p nil)))))
