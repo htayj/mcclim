@@ -2,7 +2,3 @@
 # KIND | RUN | TEXT IN THE OUTPUT OF THE RUN
 # fail: must fail with this text. may-fail: a race, may also pass.
 # The run * stands for every run. Its text is a regular expression.
-
-# Seen once, on the CI runner: the window stays black, keys do nothing, and the
-# event loop does not end. The cause is unknown.
-may-fail | app-debugger | The application was still running and was stopped by the driver
