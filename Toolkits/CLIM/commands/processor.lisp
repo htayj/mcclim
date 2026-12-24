@@ -220,8 +220,9 @@
                                :initially-select-query-identifier initial-query))))
 
 (defun command-line-read-remaining-arguments-for-partial-command
-    (command-table stream partial-command start-position)
-  (declare (ignore start-position))
+    (command-table stream partial-command start-position &key for-accelerator)
+  "The arguments are always read in a dialog, which is what FOR-ACCELERATOR asks for."
+  (declare (ignore start-position for-accelerator))
   (let* ((name (command-name partial-command))
          (cli (or (command-line-name-for-command name command-table :errorp nil)
                   "a command"))
@@ -242,15 +243,19 @@
 ;;; Presentation translators (also for menu-item) will throw the command
 ;;; presentation in the command input context so we need only to ensure that
 ;;; the event queue progresses by reading gestures in a loop. -- jd 2021-11-05
-(defun menu-command-parser (command-table stream)
+(defun menu-command-parser (command-table stream &key timeout)
+  "Returns NIL when no gesture is read in TIMEOUT seconds."
   (declare (ignore command-table))
-  (loop (read-gesture :stream stream)))
+  (loop
+    (multiple-value-bind (gesture reason) (read-gesture :stream stream :timeout timeout)
+      (when (and (null gesture) (eq reason :timeout))
+        (return nil)))))
 
 ;;; This never invokes accepting-values because there is no need for that,
 ;;; there is no linear order for command arguments when there is no cli.
 (defun menu-read-remaining-arguments-for-partial-command
-    (command-table stream partial-command start-position)
-  (declare (ignore command-table start-position))
+    (command-table stream partial-command start-position &key for-accelerator)
+  (declare (ignore command-table start-position for-accelerator))
   (let* ((command-name (pop partial-command)))
     (collect (command)
       (command command-name)

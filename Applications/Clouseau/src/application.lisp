@@ -107,8 +107,8 @@
         new-value))
 
 (defmethod frame-standard-output ((frame inspector))
-  (or (find-pane-named frame 'interactor)
-      (find-pane-named frame 'inspector)))
+  (or (find-pane-named frame 'interactor nil)
+      (find-pane-named frame 'inspector nil)))
 
 ;;; Additional commands
 

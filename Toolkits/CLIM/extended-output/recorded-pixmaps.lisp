@@ -125,19 +125,24 @@ background of the area or NIL.")
                     (copying-medium-stream destination) to-x to-y))
 
 (defmethod copy-area ((stream output-copying-stream-mixin)
-                      from-x from-y width height to-x to-y)
-  (medium-copy-area stream from-x from-y width height stream to-x to-y))
+                      from-x from-y width height to-x to-y
+                      &optional (function boole-1))
+  (with-copy-function (function stream)
+    (medium-copy-area stream from-x from-y width height stream to-x to-y)))
 
 (defmethod copy-from-pixmap (pixmap from-x from-y width height
-                             (stream output-copying-stream-mixin) to-x to-y)
-  (medium-copy-area pixmap from-x from-y width height stream to-x to-y)
+                             (stream output-copying-stream-mixin) to-x to-y
+                             &optional (function boole-1))
+  (with-copy-function (function stream)
+    (medium-copy-area pixmap from-x from-y width height stream to-x to-y))
   pixmap)
 
 (defmethod copy-to-pixmap ((stream output-copying-stream-mixin)
                            from-x from-y width height
-                           &optional pixmap (to-x 0) (to-y 0))
-  (orf pixmap (allocate-pixmap stream (+ to-x width) (+ to-y height)))
-  (medium-copy-area stream from-x from-y width height pixmap to-x to-y)
+                           &optional pixmap (to-x 0) (to-y 0) (function boole-1))
+  (with-copy-function (function stream)
+    (orf pixmap (allocate-pixmap stream (+ to-x width) (+ to-y height)))
+    (medium-copy-area stream from-x from-y width height pixmap to-x to-y))
   pixmap)
 
 (defmethod invoke-with-output-to-pixmap

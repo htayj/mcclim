@@ -354,7 +354,7 @@
 (def-stream-method stream-character-width
     ((stream standard-encapsulating-stream)
      character
-     &key text-style))
+     &rest text-style))
 
 (def-stream-method stream-string-width
     ((stream standard-encapsulating-stream)
@@ -367,7 +367,7 @@
     (margin (stream standard-encapsulating-stream)))
 
 (def-stream-method stream-line-height ((stream standard-encapsulating-stream)
-                                       &key text-style))
+                                       &rest text-style))
 
 (def-stream-method stream-vertical-spacing
     ((stream standard-encapsulating-stream)))
@@ -494,13 +494,14 @@
     ((stream standard-encapsulating-stream) &optional region))
 
 (def-stream-method erase-output-record
-    (record (stream standard-encapsulating-stream) &optional errorp))
+    (record (stream standard-encapsulating-stream)
+     &optional errorp x-offset y-offset))
 
 (def-stream-method stream-text-output-record
-    ((stream standard-encapsulating-stream) text-style))
+    ((stream standard-encapsulating-stream) &optional text-style))
 
 (def-stream-method stream-close-text-output-record
-    ((stream standard-encapsulating-stream)))
+    ((stream standard-encapsulating-stream) &optional wrapped))
 
 (def-stream-method stream-add-character-output
   ((stream standard-encapsulating-stream)

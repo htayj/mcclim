@@ -8,7 +8,8 @@
 (defmethod handle-event ((sheet climi::top-level-sheet-pane) (event close-frame-event))
   (frame-exit (pane-frame sheet)))
 
-(defmethod note-sheet-region-changed :after ((sheet climi::top-level-sheet-pane))
+(defmethod note-sheet-region-changed :after ((sheet climi::top-level-sheet-pane)
+                                             &key &allow-other-keys)
   (with-bounding-rectangle* (:width width :height height) sheet
     (when (equal (list (round width) (round height)) *closing-size*)
       (queue-event sheet (make-instance 'close-frame-event :sheet sheet)))))

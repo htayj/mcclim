@@ -133,21 +133,7 @@ multi-processing, without-scheduling is equivalent to progn."
   #+clim-mp (error "WITHOUT-SCHEDULING not supported.")
   #-clim-mp `(progn ,@body))
 
-(defun atomic-incf (reference)
-  "Increments the fixnum value referred to by reference as a single,
-atomic operation."
-  (declare (ignorable reference))
-  #+clim-mp (error "Atomic operations aren't supported.")
-  #-clim-mp (incf reference))
 
-(defun atomic-decf (reference)
-  "Decrements the fixnum value referred to by reference as a single,
-atomic operation."
-  (declare (ignorable reference))
-  #+clim-mp (error "Atomic operations aren't supported.")
-  #-clim-mp (decf reference))
-
-
 ;;; B.3 Locks
 
 (defun make-lock (&optional name)
@@ -183,6 +169,29 @@ On systems that do not support locking, with-recursive-lock-held is
 equivalent to progn."
   (declare (ignore state))
   `(bt:with-recursive-lock-held (,place) ,@body))
+
+(defvar *atomic-lock* (make-recursive-lock "atomic operations"))
+
+(defun wrapping-fixnum-add (value delta)
+  (let ((range (- (1+ most-positive-fixnum) most-negative-fixnum)))
+    (+ most-negative-fixnum
+       (mod (- (+ value delta) most-negative-fixnum) range))))
+
+(define-modify-macro wrapping-incf (&optional (delta 1)) wrapping-fixnum-add)
+
+(defmacro atomic-incf (reference &optional (delta 1))
+  "Increments the fixnum value referred to by reference by delta as a single,
+atomic operation and returns the new value. The value wraps around at the
+limits of a fixnum."
+  `(with-recursive-lock-held (*atomic-lock*)
+     (wrapping-incf ,reference ,delta)))
+
+(defmacro atomic-decf (reference &optional (delta 1))
+  "Decrements the fixnum value referred to by reference by delta as a single,
+atomic operation and returns the new value. The value wraps around at the
+limits of a fixnum."
+  `(with-recursive-lock-held (*atomic-lock*)
+     (wrapping-incf ,reference (- ,delta))))
 
 
 ;;; O.0 Conditionals

@@ -94,8 +94,9 @@ finds them for every scripted one.")
       (setf *robust-font-port* (make-instance 'mcclim-raster-image::raster-image-port
                                               :server-path '(:raster)))))
 
-(defmethod climb:text-style-mapping ((port robust-raster-port) text-style &optional character-set)
-  (climb:text-style-mapping (robust-font-port) text-style character-set))
+(defmethod climb:text-style-mapping ((port robust-raster-port) text-style
+                                     &optional character-set window)
+  (climb:text-style-mapping (robust-font-port) text-style character-set window))
 
 (defmethod realize-mirror ((port robust-raster-port) (sheet mirrored-sheet-mixin))
   (let ((parent (sheet-mirror (sheet-parent sheet))))

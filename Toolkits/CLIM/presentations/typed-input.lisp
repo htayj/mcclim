@@ -151,15 +151,18 @@
           (tester record)
           nil))))
 
+(defun presentation-refined-position-test (record type x y)
+  (funcall-presentation-generic-function presentation-refined-position-test
+                                         type record x y))
+
 (defun presentation-contains-position (record x y)
   (let ((single-box (presentation-single-box record)))
     (multiple-value-bind (min-x min-y max-x max-y)
         (output-record-hit-detection-rectangle* record)
       (if (and (<= min-x x max-x) (<= min-y y max-y))
           (if (or (null single-box) (eq single-box :highlighting))
-              (funcall-presentation-generic-function
-               presentation-refined-position-test
-               (presentation-type record) record x y)
+              (presentation-refined-position-test
+               record (presentation-type record) x y)
               t)
           nil))))
 

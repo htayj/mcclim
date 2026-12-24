@@ -33,7 +33,7 @@
         (multiple-value-prog1 (funcall continuation stream)
           (stream-close-text-output-record stream))))))
 
-(defmacro filling-output ((stream &rest args
+(defmacro filling-output ((&optional (stream t) &rest args
                                   &key
                                   fill-width
                                   break-characters
@@ -42,7 +42,8 @@
                                   (after-line-break-initially nil)
                                   (after-line-break-subsequent t))
                           &body body)
-  (declare (ignore fill-width break-characters))
+  (declare (ignore fill-width break-characters)
+           #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (stream '*standard-output*)
     (with-keywords-removed (args (:after-line-break
                                   :after-line-break-composed

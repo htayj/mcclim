@@ -345,12 +345,13 @@
   (let ((pane (find-pane-named frame pane-name)))
     (find-pane-of-type pane 'clim-stream-pane)))
 
-(defmethod find-pane-named ((frame application-frame) pane-name)
+(defmethod find-pane-named ((frame application-frame) pane-name &optional (errorp t))
   (map-over-sheets #'(lambda (p)
                        (when (eql pane-name (pane-name p))
                          (return-from find-pane-named p)))
                    (frame-panes frame))
-  nil)
+  (when errorp
+    (error "There is no pane named ~S in frame ~S" pane-name frame)))
 
 
 (defmethod redisplay-frame-panes ((frame application-frame) &key force-p)
@@ -362,11 +363,17 @@
   (declare (ignore frame))
   (stream-replay stream region))
 
-(defmethod frame-properties ((frame application-frame) property)
-  (get-property frame property))
+(defmethod frame-properties ((frame application-frame)
+                             &optional (property nil propertyp))
+  (if propertyp
+      (get-property frame property)
+      (slot-value frame 'properties)))
 
-(defmethod (setf frame-properties) (value (frame application-frame) property)
-  (set-property frame property value))
+(defmethod (setf frame-properties) (value (frame application-frame)
+                                    &optional (property nil propertyp))
+  (if propertyp
+      (set-property frame property value)
+      (setf (slot-value frame 'properties) value)))
 
 ;;; Command loop interface
 
@@ -662,9 +669,9 @@
   (check-type command cons)
   (apply (car command) (cdr command)))
 
-(defmethod command-enabled (command-name (frame standard-application-frame))
-  (and (command-accessible-in-command-table-p command-name
-                                              (frame-command-table frame))
+(defmethod command-enabled (command-name (frame standard-application-frame)
+                            &optional (command-table (frame-command-table frame)))
+  (and (command-accessible-in-command-table-p command-name command-table)
        (not (member command-name (disabled-commands frame)))))
 
 (defmethod (setf command-enabled)
@@ -688,11 +695,15 @@
                                  (command-table (frame-command-table frame))
                                  initial-spacing row-wise max-width
                                  max-height n-rows n-columns
-                                 (cell-align-x :left) (cell-align-y :top))
+                                 (cell-align-x :left) (cell-align-y :top)
+                                 &allow-other-keys)
   (declare (ignore initial-spacing row-wise max-width max-height
                    n-rows n-columns cell-align-x cell-align-y))
+  (when (eq command-table t)
+    (setf command-table (frame-command-table frame)))
   (with-keywords-removed (args (:command-table))
-    (apply #'display-command-table-menu command-table stream args)))
+    (apply #'display-command-table-menu (find-command-table command-table)
+           stream args)))
 
 (defmethod enable-frame ((frame application-frame))
   (let ((old-value (slot-value frame 'state)))

@@ -200,9 +200,17 @@
   string)
 
 
+(defun text-style-argument (stream arguments)
+  (let ((style (if (eq (first arguments) :text-style)
+                   (destructuring-bind (&key text-style) arguments text-style)
+                   (destructuring-bind (&optional text-style) arguments text-style))))
+    (if style
+        (parse-text-style style)
+        (medium-text-style stream))))
+
 (defmethod stream-character-width ((stream standard-extended-output-stream) char
-                                   &key (text-style (medium-text-style stream)))
-  (text-style-character-width text-style stream char))
+                                   &rest text-style)
+  (text-style-character-width (text-style-argument stream text-style) stream char))
 
 (defmethod stream-string-width ((stream standard-extended-output-stream) string
                                 &key (start 0) (end nil)
@@ -226,8 +234,8 @@
 ;;; line "from the baseline of the text-style to its ascent". On the other hand
 ;;; such definition doesn't seem to have much utility. -- jd 2024-02-06
 (defmethod stream-line-height ((stream standard-extended-output-stream)
-                               &key (text-style (medium-text-style stream)))
-  (+ (text-style-height text-style stream)
+                               &rest text-style)
+  (+ (text-style-height (text-style-argument stream text-style) stream)
      (stream-vertical-spacing stream)))
 
 (defmethod stream-line-width ((stream standard-extended-output-stream))

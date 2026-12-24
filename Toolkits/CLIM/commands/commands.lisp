@@ -55,7 +55,10 @@
     :initarg :keystroke
     :accessor command-menu-item-keystroke)
    (documentation
-    :initarg :documentation))
+    :initarg :documentation)
+   (mnemonic
+    :initarg :mnemonic
+    :initform nil))
   (:default-initargs :menu-name nil
                      :type (required-argument :type)
                      :value (required-argument :value)
@@ -81,8 +84,9 @@
         (format stream " keystroke: ~A" keystroke)))))
 
 (defun command-menu-item-options (menu-item)
-  (with-slots (documentation text-style) menu-item
-    (list :documentation documentation :text-style text-style)))
+  (with-slots (documentation text-style mnemonic) menu-item
+    (list* :documentation documentation :text-style text-style
+           (and mnemonic (list :mnemonic mnemonic)))))
 
 (defun menu-items-from-list (menu)
   (mapcar
@@ -95,6 +99,7 @@
 
 (defun make-menu-item (name type value &key documentation
                                             keystroke
+                                            mnemonic
                                             text-style
                                             command-name
                                             command-line-name
@@ -120,6 +125,7 @@
                  :menu-name name :type type :value value
                  :documentation documentation
                  :keystroke keystroke
+                 :mnemonic mnemonic
                  :text-style (or text-style *default-text-style*)
                  :command-name command-name
                  :command-line-name command-line-name))

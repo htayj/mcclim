@@ -167,7 +167,7 @@
                    (track-pointer-event event))
                  event))
              (do-it ()
-               (with-pointer-grabbed (port tracked-sheet
+               (with-pointer-grabbed (tracked-sheet
                                       :pointer pointer :multiple-window multiple-window)
                  ;; Synthesize a pointer motion event for the current pointer
                  ;; position so that appropriate handlers are called even if no
@@ -222,9 +222,11 @@
           (do-it)))))
 
 (defmacro tracking-pointer
-    ((sheet &rest args &key pointer multiple-window transformp context-type highlight)
+    ((&optional (sheet t) &rest args
+      &key pointer multiple-window transformp context-type highlight)
      &body body)
-  (declare (ignore pointer multiple-window transformp context-type highlight))
+  (declare (ignore pointer multiple-window transformp context-type highlight)
+           #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (sheet '*standard-output*)
     ;; The Spec specifies the tracking-pointer clause arguments as,
     ;; e.g., (&key presentation event x y), implying that the user must

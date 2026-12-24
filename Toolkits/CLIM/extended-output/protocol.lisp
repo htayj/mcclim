@@ -27,6 +27,9 @@
 (defgeneric cursor-sheet (cursor))
 (defgeneric cursor-focus (cursor))
 (define-accessor cursor-position (x y cursor))
+(defgeneric cursor-set-position (cursor x y &optional fastp)
+  (:documentation "The setter of CURSOR-POSITION as a function. The cursor is drawn
+with the next output, so that FASTP, which asks not to draw it, has no effect."))
 (define-accessor cursor-active (value cursor))
 (define-accessor cursor-state (value cursor))
 (define-accessor cursor-visibility (value cursor))
@@ -46,10 +49,14 @@
 
 ;;; 15.4 Text Protocol [complete]
 
-(defgeneric stream-character-width (stream character &key text-style))
+(defgeneric stream-character-width (stream character &rest text-style)
+  (:documentation "The text style is given after the character or as the
+keyword argument :TEXT-STYLE."))
 (defgeneric stream-string-width (stream character &key start end text-style))
 (define-accessor stream-text-margin (margin stream))
-(defgeneric stream-line-height (stream &key text-style))
+(defgeneric stream-line-height (stream &rest text-style)
+  (:documentation "The text style is given after the stream or as the keyword
+argument :TEXT-STYLE."))
 (defgeneric stream-line-width (stream)
   (:documentation "McCLIM extension which returns a space between left and right margin for text output."))
 
@@ -225,11 +232,17 @@ FUNCTION-ARGS as APPLY arguments."
 (defgeneric stream-clear-output-history (stream))
 (defgeneric stream-add-output-record (stream record))
 (defgeneric stream-replay (stream &optional region))
-(defgeneric erase-output-record (record stream &optional errorp))
+(defgeneric erase-output-record (record stream &optional errorp x-offset y-offset)
+  (:documentation "RECORD is a record or a list of records. The offsets are added
+to the position of the erased area."))
 
 ;;; 16.4.3. Text Output Recording
-(defgeneric stream-text-output-record (stream text-style))
-(defgeneric stream-close-text-output-record (stream))
+(defgeneric stream-text-output-record (stream &optional text-style)
+  (:documentation "Without TEXT-STYLE returns the open text output record or NIL.
+Otherwise opens a record when there is none."))
+(defgeneric stream-close-text-output-record (stream &optional wrapped)
+  (:documentation "WRAPPED tells that the text continues on the next line; see
+TEXT-OUTPUT-RECORD-WRAPPED-P."))
 (defgeneric stream-add-character-output
   (stream character text-style width height baseline))
 (defgeneric stream-add-string-output
@@ -291,7 +304,8 @@ corresponding to a table cell within the column."))
 (defgeneric map-over-item-list-cells (function item-list-record))
 
 (defgeneric adjust-table-cells (table-record stream))
-(defgeneric adjust-multiple-columns (table-record stream))
+(defgeneric adjust-multiple-columns
+    (table-record stream &optional n-columns x-spacing))
 (defgeneric adjust-item-list-cells (item-list-record stream))
 
 ;;; 18.2 The Graph Formatting Protocol
@@ -329,7 +343,7 @@ corresponding to a table cell within the column."))
      &optional erases moves draws erase-overlapping move-overlapping))
 
 (defgeneric propagate-output-record-changes-p
-    (record child mode old-position old-bounding-rectangle))
+    (record child mode &optional old-position old-bounding-rectangle))
 
 (defgeneric propagate-output-record-changes
     (record child mode
@@ -345,7 +359,7 @@ corresponding to a table cell within the column."))
      &key unique-id unique-id-test))
 (defgeneric output-record-contents-ok (record))
 (defgeneric recompute-contents-ok (record))
-(defgeneric cache-output-record (record child unique-id))
+(defgeneric cache-output-record (record child unique-id &optional id-test))
 (defgeneric decache-child-output-record (record child use-old-elements))
 (defgeneric find-cached-output-record
     (record use-old-elements record-type

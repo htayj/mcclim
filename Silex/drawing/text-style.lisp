@@ -265,19 +265,19 @@
   (values :device :device :device))
 
 (defmethod text-style-mapping
-    ((port port) (text-style text-style) &optional character-set)
-  (declare (ignore port character-set))
+    ((port port) (text-style text-style) &optional character-set window)
+  (declare (ignore port character-set window))
   ;; INV the around method looks up the cache for the mapping. If we
   ;; end up here it is a game over. For consistency we return the
   ;; text-style like other methods. -- jd 2020-01-15
   text-style)
 
-(defmethod text-style-mapping ((port port) text-style &optional character-set)
-  (text-style-mapping port (parse-text-style text-style) character-set))
+(defmethod text-style-mapping ((port port) text-style &optional character-set window)
+  (text-style-mapping port (parse-text-style text-style) character-set window))
 
 (defmethod text-style-mapping :around
-    ((port port) (text-style text-style) &optional character-set)
-  (declare (ignore character-set))
+    ((port port) (text-style text-style) &optional character-set window)
+  (declare (ignore character-set window))
   ;; Cache mappings only for fully specified text styles.
   (let ((mappings (port-text-style-mappings port)))
     (if (or (device-font-text-style-p text-style)
@@ -286,13 +286,13 @@
         (or (gethash text-style mappings) (call-next-method)))))
 
 (defmethod (setf text-style-mapping)
-    (mapping (port port) text-style &optional character-set)
-  (declare (ignore character-set))
+    (mapping (port port) text-style &optional character-set window)
+  (declare (ignore character-set window))
   (setf (text-style-mapping port (parse-text-style text-style)) mapping))
 
 (defmethod (setf text-style-mapping)
-    (mapping (port port) (text-style text-style) &optional character-set)
-  (declare (ignore character-set))
+    (mapping (port port) (text-style text-style) &optional character-set window)
+  (declare (ignore character-set window))
   (when (listp mapping)
     (error "Delayed mapping is not supported.")) ; FIXME
   (setf (gethash text-style (port-text-style-mappings port))

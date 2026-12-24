@@ -201,11 +201,17 @@
     (call-next-method)
     (setf (sheet-direct-mirror sheet) nil)))
 
-(defmethod port-properties ((port basic-port) indicator)
-  (get-property port indicator))
+(defmethod port-properties ((port basic-port)
+                            &optional (indicator nil indicatorp))
+  (if indicatorp
+      (get-property port indicator)
+      (slot-value port 'properties)))
 
-(defmethod (setf port-properties) (value (port basic-port) indicator)
-  (set-property port indicator value))
+(defmethod (setf port-properties) (value (port basic-port)
+                                   &optional (indicator nil indicatorp))
+  (if indicatorp
+      (set-property port indicator value)
+      (setf (slot-value port 'properties) value)))
 
 ;;; This function determines the sheet to which the pointer event
 ;;; should be delivered. The right thing is not obvious:
@@ -600,13 +606,11 @@
                       (funcall cont))
       (port-ungrab-pointer port pointer sheet))))
 
-(defmacro with-pointer-grabbed ((port sheet &rest args &key pointer multiple-window)
-                                &body body)
-  (declare (ignore pointer multiple-window))
+(defmacro with-pointer-grabbed ((sheet &rest options) &body body)
   (with-gensyms (cont)
     `(flet ((,cont () ,@body))
        (declare (dynamic-extent (function ,cont)))
-       (invoke-with-pointer-grabbed (function ,cont) ,port ,sheet ,@args))))
+       (invoke-with-pointer-grabbed (function ,cont) nil ,sheet ,@options))))
 
 (defmethod set-sheet-pointer-cursor ((port basic-port) sheet cursor)
   (declare (ignore sheet cursor))

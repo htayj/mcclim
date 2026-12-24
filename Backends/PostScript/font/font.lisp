@@ -131,8 +131,8 @@
 
 (defmethod text-style-mapping ((port postscript-font-port)
                                (text-style text-style)
-                               &optional character-set)
-  (declare (ignore character-set))
+                               &optional character-set window)
+  (declare (ignore character-set window))
   (multiple-value-bind (family face size) (text-style-components text-style)
     (let* ((family-fonts (or (getf +postscript-fonts+ family)
                              (getf +postscript-fonts+ :fix)))
@@ -143,8 +143,8 @@
 
 (defmethod (setf text-style-mapping)
     (mapping (port postscript-font-port) (text-style text-style)
-     &optional character-set)
-  (declare (ignore character-set))
+     &optional character-set window)
+  (declare (ignore character-set window))
   (when (not (gethash mapping *font-metrics*))
        (cerror "Ignore." "Mapping text style ~S to an unknown font ~S."
                text-style mapping))

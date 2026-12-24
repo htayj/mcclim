@@ -92,14 +92,44 @@ class Ledger(unittest.TestCase):
                              {"not-in-published-text"})
 
     def test_genera_decides_only_where_mcclim_has_its_arguments(self):
-        rows = {row["name"]: row["mcclim"] for row in self.ledger["entries"]}
+        rows = {}
+        for row in self.ledger["entries"]:
+            name = f"(setf {row['name']})" if row.get("setf") else row["name"]
+            rows.setdefault(name, []).append(row["mcclim"])
         for name in self.ledger["genera_arguments"]:
-            self.assertEqual(rows[name]["status"], "genera-agrees")
+            with self.subTest(name):
+                self.assertTrue({row["status"] for row in rows[name]}
+                                & {"genera-agrees", "keywords-unnamed"})
+        self.assertNotIn("genera-agrees", {row["franz"]["status"]
+                                           for row in self.ledger["entries"]})
         entry = {"name": "medium-draw-rectangles*"}
         tool = ledger.Implementation({}, None, set(), {}, None, (), ledger.GENERA_ARGUMENTS)
         for arglist, same in (("medium position-seq filled", True), ("medium position-seq", False)):
             found = {"lambda": spec.lambda_facts(spec.read_arglist(arglist))}
             self.assertEqual(tool.same_as_genera(entry, found), same)
+
+    def test_additions_are_split_between_genera_and_the_fork(self):
+        tool = ledger.Implementation({}, None, set(), {}, None, (), {"f": "a &key b timeout"})
+        entry = {"name": "f", "form": spec.read_arglist("a &key b c")}
+        for arglist, shared, own in (
+                ("a &key b c timeout", ["extra keywords: timeout"], []),
+                ("a &key b c timeout x", ["extra keywords: timeout"], ["extra keywords: x"]),
+                ("a &key b c x", [], ["extra keywords: x"])):
+            found = {"lambda": spec.lambda_facts(spec.read_arglist(arglist))}
+            adds = lambda_issues(spec.lambda_facts(entry["form"]), found["lambda"])[2]
+            self.assertEqual(tool.shared_with_genera(entry, found, adds), (shared, own))
+
+    def test_arguments_that_genera_leaves_out(self):
+        for wanted, genera, arglist, shared, own in (
+                ("a b", "a", "a &optional b", ["requires only 1 of 2 arguments"], []),
+                ("a", "a b", "a &optional b", ["takes 1 more optional arguments"], []),
+                ("a b", "a", "a &optional b c", ["requires only 1 of 2 arguments"],
+                 ["takes 1 more optional arguments"])):
+            tool = ledger.Implementation({}, None, set(), {}, None, (), {"f": genera})
+            entry = {"name": "f", "form": spec.read_arglist(wanted)}
+            found = {"lambda": spec.lambda_facts(spec.read_arglist(arglist))}
+            adds = lambda_issues(spec.lambda_facts(entry["form"]), found["lambda"])[2]
+            self.assertEqual(tool.shared_with_genera(entry, found, adds), (shared, own))
 
     def test_original_text_decides(self):
         rows = {row["name"]: row for row in self.ledger["entries"]}

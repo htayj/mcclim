@@ -614,8 +614,8 @@ or NIL if the current transformation is the identity transformation."
                                        (font-replacement-text-style text-style)
                                        (otherwise nil)))))))
 
-(defmethod clim:text-style-mapping ((port clx-freetype-port) (text-style clim:standard-text-style) &optional character-set)
-  (declare (ignore character-set))
+(defmethod clim:text-style-mapping ((port clx-freetype-port) (text-style clim:standard-text-style) &optional character-set window)
+  (declare (ignore character-set window))
   (find-freetype-font port text-style))
 
 ;;;

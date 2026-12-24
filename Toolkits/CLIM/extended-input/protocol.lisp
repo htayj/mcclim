@@ -14,7 +14,8 @@
 ;;; 22.2.1 The Extended Stream Input Protocol
 
 (define-accessor stream-input-buffer (buffer stream))
-(defgeneric stream-pointer-position (stream &key pointer))
+(defgeneric stream-pointer-position (stream &key pointer timeout)
+  (:documentation "The position is known at once, so that TIMEOUT has no effect."))
 (defgeneric* (setf stream-pointer-position) (x y stream &key pointer))
 (defgeneric stream-set-input-focus (stream))
 (defgeneric stream-read-gesture
@@ -67,6 +68,16 @@ returns the two values `gesture' and `type'."))
 (defgeneric invoke-with-input-editor-typeout
     (stream continuation &key erase))
 
+(defgeneric stream-scroll-after-motion-commands (stream)
+  (:documentation "Whether the window scrolls to the insertion pointer when a
+command has moved it.")
+  (:method (stream)
+    (declare (ignore stream))
+    t))
+(defgeneric (setf stream-scroll-after-motion-commands) (value stream)
+  (:method (value stream)
+    (declare (ignore stream))
+    value))
 (defgeneric invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class))
 

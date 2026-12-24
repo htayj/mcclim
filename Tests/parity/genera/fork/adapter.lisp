@@ -29,6 +29,14 @@
         (enable-frame frame)
         (setf *parity-window* (get-frame-pane frame 'canvas)))))
 
+(defun call-with-parity-window (function) (funcall function (parity-window)))
+
+(defun call-with-drawing-stream (function)
+  (let ((result nil))
+    (with-output-to-drawing-stream (stream :raster :pattern :width 500 :height 400)
+      (setf result (funcall function stream)))
+    result))
+
 (defparameter *key-translations*
   '((:rubout :backspace #\Backspace)
     (:clear-input :clear nil)))

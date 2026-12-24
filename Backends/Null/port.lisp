@@ -69,15 +69,15 @@
   (make-instance 'null-medium :port port :sheet sheet))
 
 (defmethod text-style-mapping
-    ((port null-port) (text-style text-style) &optional character-set)
-  (declare (ignore port text-style character-set))
+    ((port null-port) (text-style text-style) &optional character-set window)
+  (declare (ignore port text-style character-set window))
   nil)
 
 (defmethod (setf text-style-mapping) (font-name
                                       (port null-port)
                                       (text-style text-style)
-                                      &optional character-set)
-  (declare (ignore font-name text-style character-set))
+                                      &optional character-set window)
+  (declare (ignore font-name text-style character-set window))
   nil)
 
 (defmethod port-modifier-state ((port null-port))

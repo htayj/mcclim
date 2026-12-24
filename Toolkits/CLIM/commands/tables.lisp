@@ -457,9 +457,9 @@ menu item to see if it is `:menu'."
                                        string type value
                                        &rest args
                                        &key documentation (after :end)
-                                         keystroke text-style (errorp t))
-  "Adds menu item to the command table."
-  (declare (ignore documentation text-style))
+                                         keystroke mnemonic text-style (errorp t))
+  "Adds menu item to the command table. The mnemonic is one of its options."
+  (declare (ignore documentation mnemonic text-style))
   (let* ((command-table (find-command-table command-table))
          (old-item-1 (and string (find-menu-item string command-table :errorp nil)))
          (old-item-2 (and keystroke (find-keystroke-item
@@ -577,7 +577,8 @@ menu item to see if it is `:menu'."
 ;;; default test is event-matches-gesture-name-p.  Uh...
 
 (defun lookup-keystroke-command-item (gesture command-table
-                                      &key test (numeric-arg 1))
+                                      &key test (numeric-argument 1)
+                                        (numeric-arg numeric-argument))
   (when-let* ((item (lookup-keystroke-item
                      gesture command-table
                      :test (or test
