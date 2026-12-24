@@ -510,3 +510,11 @@
                             (make-pane 'push-button :label "x"))))
         (is (typep pane 'push-button))
         (is (eq frame (pane-frame pane)))))))
+
+(test ledger.genera-arguments.cursor-set-position
+  "The function sets what CURSOR-POSITION returns."
+  (let ((cursor (make-instance 'standard-text-cursor)))
+    (dolist (arguments '((10 20) (30 40 nil) (5/2 7/2 t)))
+      (apply #'cursor-set-position cursor arguments)
+      (is (equal (subseq arguments 0 2)
+                 (multiple-value-list (cursor-position cursor)))))))

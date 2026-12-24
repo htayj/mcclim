@@ -74,6 +74,10 @@
   (with-slots (x y) cursor
     (setf (values x y) (values (or nx x) (or ny y)))))
 
+(defmethod cursor-set-position ((cursor standard-text-cursor) x y &optional fastp)
+  (declare (ignore fastp))
+  (setf (cursor-position cursor) (values x y)))
+
 (defmethod cursor-offset ((cursor standard-text-cursor))
   (with-slots (dx dy) cursor
     (values dx dy)))

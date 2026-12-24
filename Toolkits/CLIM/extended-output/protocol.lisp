@@ -27,6 +27,9 @@
 (defgeneric cursor-sheet (cursor))
 (defgeneric cursor-focus (cursor))
 (define-accessor cursor-position (x y cursor))
+(defgeneric cursor-set-position (cursor x y &optional fastp)
+  (:documentation "The setter of CURSOR-POSITION as a function. The cursor is drawn
+with the next output, so that FASTP, which asks not to draw it, has no effect."))
 (define-accessor cursor-active (value cursor))
 (define-accessor cursor-state (value cursor))
 (define-accessor cursor-visibility (value cursor))
