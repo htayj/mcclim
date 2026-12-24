@@ -1147,10 +1147,9 @@
   (let ((subtype (first types)))
     (multiple-value-bind (obj ptype)
         (apply-presentation-generic-function accept subtype stream view args)
-      (declare (ignore ptype))
       (unless (presentation-typep obj type)
         (simple-parse-error "Input object ~S is not of type ~S" obj type))
-      obj)))
+      (values obj (or ptype subtype)))))
 
 (define-presentation-type-abbreviation token-or-type (tokens type)
   `(or (member-alist ,tokens) ,type))

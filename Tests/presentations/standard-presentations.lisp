@@ -561,7 +561,9 @@
    '((number)         "T"     parse-error)
    '((number integer) "1.2"   parse-error)
    ;; Valid
-   '((number)         "1"    1)
-   '((number integer) "1"    1)
-   '((boolean symbol) "Yes"  t)
-   '((symbol boolean) "T"    t)))
+   '((number)         "1"    1 1 number)
+   '((number integer) "1"    1 1 number)
+   '((boolean symbol) "Yes"  t 3 boolean)
+   '((symbol boolean) "T"    t 1 symbol)
+   '(((integer 0 9) (satisfies evenp))       "4" 4 1 (integer 0 9))
+   '(((or integer string) (satisfies atom)) "4" 4 1 integer)))

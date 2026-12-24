@@ -114,6 +114,5 @@
  "editor.control-parenthesis")
 
 ("Accepted values differ or accepting signals a parse error"
- "accept-type.and"
  "accept-type.null-or-none"
  "accept.member-ambiguous")
