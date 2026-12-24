@@ -133,6 +133,10 @@
 (defun %init-sdl2 ()
   (unless *initialized-p*
     (sdl2-ffi.functions:sdl-init (autowrap:mask-apply 'sdl-init-flags '(:everything)))
+    ;; Otherwise the first drawing replaces the X window by one for OpenGL, and
+    ;; the window is unmapped and mapped again. Wayland has no other way to draw.
+    (when (equal (sdl2-ffi.functions:sdl-get-current-video-driver) "x11")
+      (sdl2-ffi.functions:sdl-set-hint "SDL_FRAMEBUFFER_ACCELERATION" "0"))
     (clim-sys:with-lock-held (*initialized-lock*)
       (setf *initialized-p* (clim-sys:current-process))
       (clim-sys:condition-notify *initialized-cv*))
