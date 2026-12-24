@@ -7,7 +7,7 @@
   (run-xdotool '("key" "Return")))
 
 (defun exercise ()
-  (type-command "Query")
-  (wait-for-log "SDL2-EXIT querying")
+  (type-command "Warp")
+  (wait-for-log "SDL2-EXIT warping")
   (type-command "Quit")
   (wait-for-log "SDL2-EXIT stopped"))

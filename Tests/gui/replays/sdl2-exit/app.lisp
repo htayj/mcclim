@@ -7,22 +7,22 @@
   (format *trace-output* "~&SDL2-EXIT ~A~%" name)
   (finish-output *trace-output*))
 
-(defun query-pointer-forever (query)
+(defun warp-pointer-forever (warp)
   (loop (loop repeat 50
-              do (funcall query))
-        (funcall query :synchronize t)))
+              do (funcall warp 100 100))
+        (funcall warp 100 100 :synchronize t)))
 
 (define-application-frame sdl2-exit ()
   ()
   (:pretty-name "McCLIM Exit")
   (:pane :interactor))
 
-(define-sdl2-exit-command (com-query :name t) ()
+(define-sdl2-exit-command (com-warp :name t) ()
   (when (find-package "MCCLIM-SDL2")
-    (let ((query (find-symbol "SDL2-GET-GLOBAL-MOUSE-STATE" "MCCLIM-SDL2")))
-      (clim-sys:make-process (lambda () (query-pointer-forever query))
-                             :name "Pointer queries")))
-  (report "querying"))
+    (let ((warp (find-symbol "SDL2-WARP-MOUSE-GLOBAL" "MCCLIM-SDL2")))
+      (clim-sys:make-process (lambda () (warp-pointer-forever warp))
+                             :name "Pointer warps")))
+  (report "warping"))
 
 (define-sdl2-exit-command (com-quit :name t) ()
   (frame-exit *application-frame*))
