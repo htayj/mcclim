@@ -121,3 +121,9 @@
     (:suite :mcclim.properties.input :function climi::ordered-accept-help)
   (lambda ()
     (last (call-original))))
+
+(define-planted-defect input.completion-refuses-any-input
+    (:suite :mcclim.properties.input
+     :method (complete-input (input-editing-stream t)))
+  (lambda (stream function &rest arguments)
+    (apply #'call-original stream function :allow-any-input nil arguments)))

@@ -748,3 +748,42 @@ several pages long and shows its start."
     (let ((action (if possibilities :possibilities :help)))
       (holds (null (set-exclusive-or calls `((:top ,action "") (:inner ,action ""))
                                      :test #'equal))))))
+
+;;; Completion
+
+(defun input-complete-from-suggestions (text allow-any-input)
+  "The values of COMPLETING-FROM-SUGGESTIONS, or :STILL-WAITING if TEXT is refused."
+  (input-call-with-pane
+   (lambda (pane)
+     (input-type-ahead pane (input-type-operations text))
+     (handler-case
+         (multiple-value-list
+          (completing-from-suggestions (pane :allow-any-input allow-any-input)
+            (suggest "ab" 1)
+            (suggest "b" 2)))
+       (climi::sheet-is-mute-for-input () :still-waiting)))))
+
+(defproperty input.completion.suggestions-pass-on-their-keywords
+    ((text (gen-member "a" "ab" "b" "ba" "aa")) (allow-any-input (gen-boolean)))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (let ((object (cdr (assoc text '(("a" . 1) ("ab" . 1) ("b" . 2)) :test #'equal)))
+        (values (input-complete-from-suggestions text allow-any-input)))
+    (cond ((or object allow-any-input)
+           (holds (consp values))
+           (holds (eql (first values) (if (and allow-any-input (equal text "a"))
+                                          nil
+                                          object))))
+          (t
+           (holds (eq values :still-waiting))))))
+
+(defproperty input.completion.suggestions-name-their-keywords
+    ((keyword (gen-member :partial-completers :allow-any-input :possibility-printer
+                          :help-displays-possibilities :no-such-keyword)))
+    (:suite :mcclim.properties.input)
+  (holds (eq (handler-case (macroexpand-1 `(completing-from-suggestions
+                                               (stream ,keyword nil)))
+               (error () nil)
+               (:no-error (expansion expanded)
+                 (declare (ignore expansion))
+                 expanded))
+             (not (eq keyword :no-such-keyword)))))

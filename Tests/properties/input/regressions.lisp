@@ -155,3 +155,11 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.accept-help.help-gesture-calls-the-help.help
     input.accept-help.help-gesture-calls-the-help
   nil)
+
+(define-regression input.completion.suggestions-pass-on-their-keywords.any-input
+    input.completion.suggestions-pass-on-their-keywords
+  "ba" t)
+
+(define-regression input.completion.suggestions-name-their-keywords.unknown
+    input.completion.suggestions-name-their-keywords
+  :no-such-keyword)

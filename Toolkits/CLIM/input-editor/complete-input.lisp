@@ -548,7 +548,14 @@
                              :action action
                              :predicate predicate)))
 
-(defmacro completing-from-suggestions ((stream &rest args) &body body)
+(defmacro completing-from-suggestions
+    ((stream &rest args &key partial-completers
+                             allow-any-input
+                             possibility-printer
+                             (help-displays-possibilities t))
+     &body body)
+  (declare (ignore partial-completers allow-any-input possibility-printer
+                   help-displays-possibilities))
   (with-stream-designator (stream '*standard-input*)
     (with-gensyms (completer user-input suggester)
       `(flet ((,completer (so-far action)
