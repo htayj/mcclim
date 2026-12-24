@@ -117,13 +117,8 @@
  "command.present.unnamed"
  "command.present.unknown")
 
-("S-expression commands and parenthesis insertion are missing from the input editor"
- "editor.forward-sexp"
- "editor.backward-sexp"
- "editor.delete-sexp"
- "editor.rubout-sexp"
- "editor.make-parentheses"
- "editor.transpose-sexps")
+("Parenthesis insertion is missing from the input editor"
+ "editor.make-parentheses")
 
 ("Word case commands are missing from the input editor"
  "editor.upcase-word"

@@ -95,3 +95,19 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.counts-repeat-characters.three
     input.editor.counts-repeat-characters
   (:count (3)))
+
+(define-regression input.editor.sexp-commands-treat-a-list-as-one-thing.parenthesis-in-string
+    input.editor.sexp-commands-treat-a-list-as-one-thing
+  (:list "" ("\"a) b\"")))
+
+(define-regression input.editor.sexp-commands-treat-a-list-as-one-thing.vector
+    input.editor.sexp-commands-treat-a-list-as-one-thing
+  (:list "#" ("ab" "()")))
+
+(define-regression input.editor.sexp-commands-accept-any-text.unterminated-string
+    input.editor.sexp-commands-accept-any-text
+  "\"(a" 0 :delete-sexp)
+
+(define-regression input.editor.transpose-sexps-keeps-the-separator.two-spaces
+    input.editor.transpose-sexps-keeps-the-separator
+  "(a)" "ab" "  ")

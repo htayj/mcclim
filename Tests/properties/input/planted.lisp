@@ -62,3 +62,14 @@
   (lambda (sheet buffer event numeric-argument)
     (call-original sheet buffer event numeric-argument)
     (setf (climi::numeric-argument-magnitude sheet) 1)))
+
+(define-planted-defect input.list-ends-inside-a-string
+    (:suite :mcclim.properties.input :function climi::scan-list)
+  (lambda (items position backward)
+    (call-original (substitute #\a #\" items) position backward)))
+
+(define-planted-defect input.transpose-stops-before-the-end
+    (:suite :mcclim.properties.input :function climi::edward-transpose)
+  (lambda (editor scanner)
+    (call-original editor scanner)
+    (climi::smooth-backward-item (climi::edit-cursor editor))))

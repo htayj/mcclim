@@ -145,6 +145,12 @@ then resets the argument unless CONTINUATION has extended it."))
     ((:keyboard :b :meta)
      (:keyboard :left :control)))
 
+(define-input-editor-command (ie-forward-sexp :type :motion)
+    ((:keyboard :f :control :meta)))
+
+(define-input-editor-command (ie-backward-sexp :type :motion)
+    ((:keyboard :b :control :meta)))
+
 (define-input-editor-command (ie-beginning-of-line :type :motion)
     ((:keyboard :a :control)
      (:keyboard :home)))
@@ -216,7 +222,8 @@ then resets the argument unless CONTINUATION has extended it."))
 
 ;;; XXX Should this put contents in the kill ring?  :type :kill
 (define-input-editor-command (ie-clear-input-buffer :type :edit)
-    ((:keyboard #\backspace :control :meta)))
+    ((:keyboard :clear)
+     (:keyboard #\backspace :control :meta :shift)))
 
 ;;; Killing spree
 
@@ -231,6 +238,12 @@ then resets the argument unless CONTINUATION has extended it."))
      (:keyboard #\Backspace :control)
      (:keyboard #\Backspace :meta :shift)
      (:keyboard #\Backspace :control :shift)))
+
+(define-input-editor-command (ie-delete-sexp :type :kill)
+    ((:keyboard :k :control :meta)))
+
+(define-input-editor-command (ie-erase-sexp :type :kill)
+    ((:keyboard #\Backspace :control :meta)))
 
 (define-input-editor-command (ie-kill-line :type :kill)
     ((:keyboard :k :control)))
@@ -260,6 +273,9 @@ then resets the argument unless CONTINUATION has extended it."))
 
 (define-input-editor-command (ie-transpose-words :type :edit)
     ((:keyboard :t :meta)))
+
+(define-input-editor-command (ie-transpose-sexps :type :edit)
+    ((:keyboard :t :control :meta)))
 
 ;;; IE-YANK-HISTORY is for input editing streams. Should IE-YANK-KILL-RING
 ;;; first look in the clipboard? Should IE-KILL-* put killed content in the

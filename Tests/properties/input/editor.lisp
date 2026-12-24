@@ -18,7 +18,12 @@
     (:kill-line :|k| #\k ,+control-key+)
     (:newline :|j| #\j ,+control-key+)
     (:open-line :|o| #\o ,+control-key+)
-    (:clear :backspace #\Backspace ,(logior +control-key+ +meta-key+))
+    (:clear :clear nil 0)
+    (:forward-sexp :|f| #\f ,(logior +control-key+ +meta-key+))
+    (:backward-sexp :|b| #\b ,(logior +control-key+ +meta-key+))
+    (:delete-sexp :|k| #\k ,(logior +control-key+ +meta-key+))
+    (:erase-sexp :backspace #\Backspace ,(logior +control-key+ +meta-key+))
+    (:transpose-sexps :|t| #\t ,(logior +control-key+ +meta-key+))
     (:yank :|y| #\y ,+control-key+)
     (:yank-next :|y| #\y ,+meta-key+)
     (:transpose :|t| #\t ,+control-key+)
@@ -329,13 +334,13 @@
 
 (defproperty input.editor.kill-then-yank-restores
     ((text (gen-input-text)) (position (gen-natural))
-     (kill (gen-member :kill-line :delete-word :erase-word)))
+     (kill (gen-member :kill-line :delete-word :erase-word :delete-sexp :erase-sexp)))
     (:suite :mcclim.properties.input)
   (holds (string= (input-kill-then-yank text position kill nil) text)))
 
 (defproperty input.editor.counted-kill-then-yank-restores
     ((text (gen-input-text)) (position (gen-natural))
-     (kill (gen-member :kill-line :delete-word :erase-word)))
+     (kill (gen-member :kill-line :delete-word :erase-word :delete-sexp :erase-sexp)))
     (:suite :mcclim.properties.input)
   (holds (string= (input-kill-then-yank text position kill t) text)))
 
@@ -405,3 +410,71 @@
        (holds (string= (input-editor-text editor) expected))
        (holds (= (stream-insertion-pointer editor)
                  (if (plusp middle) (1+ middle) position)))))))
+
+;;; S-expressions
+
+(defun input-edited (text position &rest commands)
+  "The text and the position after COMMANDS, starting with TEXT and POSITION."
+  (input-call-with-editor
+   (lambda (editor)
+     (input-send-text editor text)
+     (setf (stream-insertion-pointer editor) position)
+     (dolist (command commands)
+       (input-send-command editor command))
+     (values (input-editor-text editor) (stream-insertion-pointer editor)))))
+
+(defparameter *input-expressions*
+  '("ab" "a-b" "\"a (b\"" "\"a) b\"" "|a (b|" "()" "(a)" "'a" "(a (b \")\") ())"))
+(defparameter *input-prefixes* '("" "'" "`" "," ",@" "#" "#'"))
+
+(define-input-descriptor :list (prefix expressions)
+  (and (find prefix *input-prefixes* :test #'equal)
+       (every (lambda (expression)
+                (find expression *input-expressions* :test #'equal))
+              expressions)))
+
+(define-generator gen-input-list () (lambda (value) (descriptor-kind-p value :list))
+  (tuple :list (apply #'gen-member *input-prefixes*)
+         (list (apply #'gen-member *input-expressions*) :max-length 4)))
+
+(defun input-list-text (list)
+  (destructuring-bind (prefix expressions) (rest list)
+    (format nil "~A(~{~A~^ ~})" prefix expressions)))
+
+(defproperty input.editor.sexp-commands-treat-a-list-as-one-thing
+    ((list (gen-input-list)))
+    (:suite :mcclim.properties.input)
+  (let* ((expression (input-list-text list))
+         (text (format nil "a ~A b" expression))
+         (open (+ 2 (length (second list))))
+         (end (+ 2 (length expression))))
+    (flet ((check (start command expected-text expected-position)
+             (multiple-value-bind (text position) (input-edited text start command)
+               (holds (string= text expected-text) "~S" command)
+               (holds (= position expected-position) "~S" command))))
+      (check 1 :forward-sexp text end)
+      (check end :backward-sexp text open)
+      (check 1 :delete-sexp "a b" 1)
+      (check end :erase-sexp (format nil "a ~A b" (second list)) open))))
+
+(defproperty input.editor.sexp-commands-accept-any-text
+    ((text (gen-string-of "ab ()\"|#',")) (position (gen-natural))
+     (kill (gen-member :delete-sexp :erase-sexp)))
+    (:suite :mcclim.properties.input)
+  (let ((position (mod position (1+ (length text)))))
+    (holds (string= (input-kill-then-yank text position kill nil) text))
+    (holds (<= position (nth-value 1 (input-edited text position :forward-sexp))))
+    (holds (>= position (nth-value 1 (input-edited text position :backward-sexp))))
+    (holds (string= (sort (input-edited text position :transpose-sexps) #'char<)
+                    (sort (copy-seq text) #'char<)))))
+
+(defproperty input.editor.transpose-sexps-keeps-the-separator
+    ((first (apply #'gen-member (remove "'a" *input-expressions* :test #'equal)))
+     (second (apply #'gen-member (remove "'a" *input-expressions* :test #'equal)))
+     (separator (gen-member " " "  " (string #\Newline))))
+    (:suite :mcclim.properties.input)
+  (multiple-value-bind (text position)
+      (input-edited (concatenate 'string "(" first separator second " b)")
+                    (1+ (length first)) :transpose-sexps)
+    (holds (string= text (concatenate 'string "(" second separator first " b)")))
+    (holds (= position (+ 1 (length first) (length separator) (length second))))))

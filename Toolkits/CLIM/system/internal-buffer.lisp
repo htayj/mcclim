@@ -420,6 +420,128 @@
         do (smooth-delete-item lcursor)
         finally (apply #'smooth-insert-line rcursor items args)))
 
+;;; Finding words and s-expressions. These functions work on the vector of all
+;;; items in a buffer, where a line break is a #\newline, so an index in the
+;;; vector is a linear cursor position. Scanners take a position and a
+;;; direction, and return the position after the thing that comes next, or NIL
+;;; when there is none.
+
+(defun buffer-items (buffer)
+  (let ((vector (make-array 0 :fill-pointer t :adjustable t)))
+    (map-over-items (lambda (item) (vector-push-extend item vector)) buffer)
+    vector))
+
+(defun items-limit (items backward)
+  (if backward 0 (length items)))
+
+(defun next-item (items position backward)
+  (aref items (if backward (1- position) position)))
+
+(defun skip-items-if (predicate items position backward)
+  (loop with limit = (items-limit items backward)
+        until (or (= position limit)
+                  (not (funcall predicate (next-item items position backward))))
+        do (incf position (if backward -1 1))
+        finally (return position)))
+
+(defun word-item-p (item)
+  (and (characterp item) (alphanumericp item)))
+
+(defun scan-word (items position backward)
+  (let ((start (skip-items-if (complement #'word-item-p) items position backward)))
+    (unless (= start (items-limit items backward))
+      (skip-items-if #'word-item-p items start backward))))
+
+(defun blank-item-p (item)
+  (or (typep item 'noise-string)
+      (and (characterp item)
+           (find item '(#\space #\newline #\tab #\page #\return)))))
+
+(defun atom-item-p (item)
+  (or (word-item-p item)
+      (and (characterp item) (find item "-*+:"))))
+
+(defun skip-expression-prefix (items position)
+  "Skips quotes, commas and the dispatching part of a sharpsign macro."
+  (flet ((at-p (offset characters)
+           (let ((index (+ position offset)))
+             (and (< index (length items))
+                  (find (aref items index) characters)))))
+    (loop (cond ((at-p 0 "'`") (incf position))
+                ((at-p 0 ",") (incf position (if (at-p 1 "@") 2 1)))
+                ((and (at-p 0 "#") (< (1+ position) (length items)))
+                 (incf position (if (at-p 1 "(") 1 2)))
+                (t (return position))))))
+
+(defun scan-delimited (items position backward)
+  "Scans to the next occurence of the delimiter at POSITION."
+  (let* ((step (if backward -1 1))
+         (delimiter (next-item items position backward))
+         (inside (+ position step))
+         (end (skip-items-if (lambda (item) (not (eql item delimiter)))
+                             items inside backward)))
+    (if (= end (items-limit items backward))
+        nil
+        (+ end step))))
+
+(defun scan-list (items position backward)
+  (loop with limit = (items-limit items backward)
+        with depth = 0
+        with (open close) = (if backward '(#\) #\() '(#\( #\)))
+        until (= position limit)
+        do (let* ((item (next-item items position backward))
+                  (string-end (and (eql item #\")
+                                   (scan-delimited items position backward))))
+             (cond ((eql item open) (incf depth))
+                   ((eql item close) (decf depth)))
+             (setf position (or string-end (+ position (if backward -1 1))))
+             (when (zerop depth)
+               (return position)))
+        finally (return limit)))
+
+(defun scan-atom (items position backward)
+  (flet ((object-p (item) (not (or (characterp item) (blank-item-p item)))))
+    (let* ((limit (items-limit items backward))
+           (start (skip-items-if (lambda (item)
+                                   (not (or (atom-item-p item) (object-p item))))
+                                 items position backward)))
+      (cond ((= start limit)
+             limit)
+            ((object-p (next-item items start backward))
+             (+ start (if backward -1 1)))
+            (t
+             (skip-items-if #'atom-item-p items start backward))))))
+
+(defun scan-sexp (items position backward)
+  (let ((limit (items-limit items backward))
+        (start (skip-items-if #'blank-item-p items position backward)))
+    (unless (= start limit)
+      (unless backward
+        (setf start (skip-expression-prefix items start))
+        (when (= start limit)
+          (return-from scan-sexp limit)))
+      (let ((item (next-item items start backward)))
+        (cond ((member item '(#\" #\|))
+               (or (scan-delimited items start backward) limit))
+              ((eql item (if backward #\) #\())
+               (scan-list items start backward))
+              (t
+               (scan-atom items start backward)))))))
+
+(defun scan-repeatedly (scanner items position count)
+  "Applies SCANNER |COUNT| times, backward when COUNT is negative, or as many
+times as it finds something."
+  (loop repeat (abs count)
+        for next = (funcall scanner items position (minusp count))
+        while next do (setf position next)
+        finally (return position)))
+
+(defun smooth-replace-region (cursor start end items)
+  "Replaces the items from START to END and leaves CURSOR after the new ones."
+  (setf (cursor-linear-position cursor) start)
+  (loop repeat (- end start) do (smooth-delete-item cursor))
+  (smooth-insert-input cursor items))
+
 ;;; This DWIM operator compares line and cursor positions. When a cursor is
 ;;; compared with a line then 0 means "attached to a line". [-1 0 +1]
 (defun cursor-compare (c1 c2)

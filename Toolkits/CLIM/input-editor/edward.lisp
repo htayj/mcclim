@@ -147,7 +147,9 @@
   (ie-forward-object ie-backward-object)
   (ie-forward-word ie-backward-word)
   (ie-delete-object ie-erase-object)
-  (ie-delete-word ie-erase-word))
+  (ie-delete-word ie-erase-word)
+  (ie-forward-sexp ie-backward-sexp)
+  (ie-delete-sexp ie-erase-sexp))
 
 ;;; Clipboard integration:
 ;;; - kill puts the text line in :clipboard
@@ -301,6 +303,30 @@
                            (not (characterp (cluffer:item-before-cursor cursor)))
                            (eql (cluffer:item-before-cursor cursor) #\space)))))
 
+(defun edward-scan (editor scanner count)
+  "The items, the edit cursor position, and the position COUNT things away."
+  (let* ((cursor (edit-cursor editor))
+         (items (buffer-items (cluffer:buffer cursor)))
+         (start (cursor-linear-position cursor)))
+    (values items start (scan-repeatedly scanner items start count))))
+
+(defun edward-move-over (editor scanner count)
+  (multiple-value-bind (items start end) (edward-scan editor scanner count)
+    (declare (ignore items))
+    (if (= start end)
+        (beep editor)
+        (setf (cursor-linear-position (edit-cursor editor)) end))))
+
+(defmethod ie-forward-sexp
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
+  (edward-move-over sheet #'scan-sexp numeric-argument))
+
+(defmethod ie-backward-sexp
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
+  (edward-move-over sheet #'scan-sexp (- numeric-argument)))
+
 (defmethod ie-beginning-of-line
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
@@ -395,6 +421,24 @@
                            (not (characterp (cluffer:item-after-cursor cursor)))
                            (eql (cluffer:item-after-cursor cursor) #\space)))
         finally (edward-kill-object sheet (make-vector (nreverse killed)) :back)))
+
+(defun edward-kill-over (editor scanner count)
+  (multiple-value-bind (items start end) (edward-scan editor scanner count)
+    (let ((from (min start end))
+          (to (max start end)))
+      (smooth-replace-region (edit-cursor editor) from to #())
+      (edward-kill-object editor (subseq items from to)
+                          (if (minusp count) :front :back)))))
+
+(defmethod ie-delete-sexp
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
+  (edward-kill-over sheet #'scan-sexp numeric-argument))
+
+(defmethod ie-erase-sexp
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
+  (edward-kill-over sheet #'scan-sexp (- numeric-argument)))
 
 (defmethod ie-kill-line
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
@@ -509,6 +553,28 @@
            (previous (smooth-erase-item cursor)))
       (smooth-insert-item cursor next)
       (smooth-insert-item cursor previous))))
+
+;;; Swaps the thing around or after the cursor with the one before it, and leaves
+;;; whatever separates them in place.
+(defun edward-transpose (editor scanner)
+  (let* ((cursor (edit-cursor editor))
+         (items (buffer-items (cluffer:buffer cursor)))
+         (end-2 (funcall scanner items (cursor-linear-position cursor) nil))
+         (start-2 (and end-2 (funcall scanner items end-2 t)))
+         (start-1 (and start-2 (funcall scanner items start-2 t)))
+         (end-1 (and start-1 (funcall scanner items start-1 nil))))
+    (if (and end-1 (<= end-1 start-2))
+        (smooth-replace-region cursor start-1 end-2
+                               (concatenate 'vector
+                                            (subseq items start-2 end-2)
+                                            (subseq items end-1 start-2)
+                                            (subseq items start-1 end-1)))
+        (beep editor))))
+
+(defmethod ie-transpose-sexps
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event numeric-argument))
+  (edward-transpose sheet #'scan-sexp))
 
 #+ (or)                                 ; requires more work
 (defmethod ie-transpose-words
