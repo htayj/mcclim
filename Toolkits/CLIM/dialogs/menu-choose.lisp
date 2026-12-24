@@ -50,7 +50,7 @@
 (defgeneric menu-choose-from-drawer
     (menu presentation-type drawer
      &key x-position y-position cache unique-id id-test cache-value cache-test
-     default-presentation pointer-documentation))
+     leave-menu-visible default-presentation pointer-documentation menu-type))
 
 (defgeneric adjust-menu-size-and-position (menu &key x-position y-position)
   (:documentation "Adjust the size of the menu so it fits
@@ -163,6 +163,11 @@
 
 (defmethod enable-menu ((pane menu-pane))
   (enable-frame (slot-value pane 'menu-frame)))
+
+(defgeneric disable-menu (pane))
+
+(defmethod disable-menu ((pane menu-pane))
+  (disable-frame (slot-value pane 'menu-frame)))
 
 ;; Spec macro.
 ;; The menu is not visible.
@@ -361,9 +366,9 @@ maximum size according to `frame')."
 (defmethod menu-choose-from-drawer
     (menu presentation-type drawer
      &key x-position y-position cache unique-id id-test cache-value cache-test
-     default-presentation pointer-documentation)
+     leave-menu-visible default-presentation pointer-documentation menu-type)
   (declare (ignore cache unique-id
-                   id-test cache-value cache-test default-presentation))
+                   id-test cache-value cache-test default-presentation menu-type))
   (with-identity-transformation (menu)
     (funcall drawer menu presentation-type))
   (adjust-menu-size-and-position menu :x-position x-position
@@ -372,14 +377,17 @@ maximum size according to `frame')."
   (enable-menu menu)
   (let ((*pointer-documentation-output* pointer-documentation)
         (*abort-gestures* (append *menu-choose-abort-gestures* *abort-gestures*)))
-    (handler-case
-        (with-input-focus (menu)
-          (with-input-context (`(or ,presentation-type blank-area) :override t)
-              (object type event)
-              (prog1 nil (loop (read-gesture :stream menu)))
-            (blank-area nil)
-            (t (values object event))))
-      (abort-gesture () nil))))
+    (unwind-protect
+         (handler-case
+             (with-input-focus (menu)
+               (with-input-context (`(or ,presentation-type blank-area) :override t)
+                   (object type event)
+                   (prog1 nil (loop (read-gesture :stream menu)))
+                 (blank-area nil)
+                 (t (values object event))))
+           (abort-gesture () nil))
+      (unless leave-menu-visible
+        (disable-menu menu)))))
 
 ;;; Spec function
 ;;; FIXME write a decent implementation -- this is just to have it done. -- jd

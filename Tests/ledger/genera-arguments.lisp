@@ -694,3 +694,35 @@
   "The frame has the cursor of the translator while something is dragged."
   (is (equal '((:move) :busy) (genera-drag-cursors)))
   (is (equal '((:lower-right) :busy) (genera-drag-cursors :pointer-cursor :lower-right))))
+
+(defvar *genera-menu* nil)
+
+;;; The graft of the null port has no size to fit a menu to.
+(defmethod climi::adjust-menu-size-and-position :around ((menu climi::menu-pane)
+                                                         &key &allow-other-keys)
+  (unless (eq menu *genera-menu*)
+    (call-next-method)))
+
+(test ledger.genera-arguments.menu-choose-from-drawer
+  "The menu is hidden afterwards unless :LEAVE-MENU-VISIBLE is true."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (with-menu (menu (find-pane-named frame 'plain))
+      (let ((*genera-menu* menu)
+            (menu-frame (slot-value menu 'climi::menu-frame))
+            (during nil))
+        (flet ((state-after (&rest options)
+                 (setf during nil)
+                 (within-seconds (5)
+                   (apply #'menu-choose-from-drawer menu 'integer
+                          (lambda (stream type)
+                            (present 1 type :stream stream)
+                            (queue-thunk stream
+                                         (lambda ()
+                                           (setf during (frame-state menu-frame))
+                                           (signal 'abort-gesture :event :abort))))
+                          options))
+                 (list during (frame-state menu-frame))))
+          (is (equal '(:enabled :disabled) (state-after)))
+          (is (equal '(:enabled :enabled)
+                     (state-after :leave-menu-visible t :menu-type :popup)))
+          (is (equal '(:enabled :disabled) (state-after :leave-menu-visible nil))))))))
