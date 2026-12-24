@@ -13,69 +13,13 @@ contain, not what it does. The groups of behaviour differences the tests accept 
 means that its argument list allows every call the Genera list allows. "absent"
 means that Franz does not export the name; for a setf function, that none was found.
 
-## A. Calls of Genera that the fork rejects (57)
+## A. Calls of Genera that the fork rejects (1)
 
 The column *Spec* is the status the ledger gives the fork against the specification.
 
 | Name | Spec | What the fork does not take | Franz | Genera | Fork |
 | --- | --- | --- | --- | --- | --- |
-| `(setf frame-properties)` | conforms | requires 3 arguments, Genera 2 | takes the Genera calls | `(new-value standard-application-frame)` | `(value frame property)` |
-| `(setf port-properties)` | conforms | requires 3 arguments, Genera 2 | takes the Genera calls | `(properties port)` | `(property port indicator)` |
-| `(setf text-style-mapping)` | conforms | accepts at most 4 positional arguments, Genera 5 | takes the Genera calls | `(mapping port style &optional character-set window)` | `(mapping port text-style &optional character-set)` |
-| `accept-1` | conforms | rejects other keywords; keywords not accepted: present-p | takes the Genera calls | `(stream type &key (view (stream-default-view stream)) (default nil default-supplied-p) (default-type type) ((:history history-type) type) (insert-default nil) (replace-input t replace-supplied-p) (prompt t) (present-p nil) (query-identifier nil) (activation-gestures nil activation-gestures-p) (additional-activation-gestures nil) (delimiter-gestures nil delimiter-gestures-p) (additional-delimiter-gestures nil) (active-p t) &allow-other-keys)` | `(stream type &rest rest &key view default default-type display-default provide-default insert-default replace-input history active-p prompt prompt-mode query-identifier activation-gestures additional-activation-gestures delimiter-gestures additional-delimiter-gestures)` |
-| `accept-present-default` | conforms | keywords not accepted: active-p prompt | takes the Genera calls | `(presentation-type stream view default default-supplied-p present-p query-identifier &key (prompt t) (active-p t))` | `(ptype stream view default default-supplied-p present-p query-identifier)` |
-| `accept-values-command-button` | conforms | requires 2 arguments, Genera 1; in nested list: limits &rest to named keywords: cache-test cache-value documentation query-identifier resynchronize | differs: requires 2 arguments, Genera 1 | `(((&optional stream &key documentation query-identifier (cache-value t) (cache-test (function eql)) view resynchronize) prompt &body body))` | `((&optional stream &rest rest &key documentation query-identifier cache-value cache-test resynchronize) prompt &rest rest)` |
-| `accept` | conforms | keywords not accepted: present-p | takes the Genera calls | `(type &rest accept-args &key (stream *standard-input*) (view (stream-default-view stream)) (default nil default-supplied-p) (default-type type) (history type) (provide-default nil) (prompt t) (prompt-mode (quote :normal)) (display-default prompt) (query-identifier nil) (activation-gestures nil) (additional-activation-gestures nil) (delimiter-gestures nil) (additional-delimiter-gestures nil) (insert-default nil) (replace-input t) (present-p nil) (active-p t))` | `(type &rest rest &key stream view default default-type provide-default insert-default replace-input history active-p prompt prompt-mode display-default query-identifier activation-gestures additional-activation-gestures delimiter-gestures additional-delimiter-gestures)` |
-| `add-menu-item-to-command-table` | conforms | keywords not accepted: mnemonic | takes the Genera calls | `(command-table string type value &key documentation (after (quote :end)) keystroke mnemonic text-style (errorp t))` | `(command-table string type value &rest rest &key documentation after keystroke text-style errorp)` |
-| `adjust-multiple-columns` | conforms | accepts at most 2 positional arguments, Genera 4 | takes the Genera calls | `(table stream &optional n-columns x-spacing)` | `(table-record stream)` |
-| `atomic-decf` | conforms | accepts at most 1 positional arguments, Genera 2 | takes the Genera calls | `(reference &optional (delta 1))` | `(reference)` |
-| `atomic-incf` | conforms | accepts at most 1 positional arguments, Genera 2 | takes the Genera calls | `(reference &optional (delta 1))` | `(reference)` |
-| `bounding-rectangle` | conforms | accepts at most 1 positional arguments, Genera 2 | takes the Genera calls | `(region &optional reuse-rectangle)` | `(region)` |
-| `cache-output-record` | conforms | accepts at most 3 positional arguments, Genera 4 | takes the Genera calls | `(output-record child uid id-test)` | `(record child unique-id)` |
-| `command-enabled` | conforms | accepts at most 2 positional arguments, Genera 3 | differs: accepts at most 2 positional arguments, Genera 3 | `(command-name frame &optional command-table)` | `(command-name frame)` |
-| `command-line-read-remaining-arguments-for-partial-command` | conforms | keywords not accepted: for-accelerator | takes the Genera calls | `(partial-command command-table stream start-location &key for-accelerator)` | `(command-table stream partial-command start-position)` |
-| `coordinate` | conforms | accepts at most 1 positional arguments, Genera 2 | takes the Genera calls | `(x &optional (round-direction (quote round)))` | `(n)` |
-| `copy-area` | conforms | accepts at most 7 positional arguments, Genera 8 | takes the Genera calls | `(medium from-x from-y width height to-x to-y &optional function)` | `(medium src-x src-y width height dst-x dst-y)` |
-| `copy-from-pixmap` | conforms | accepts at most 8 positional arguments, Genera 9 | takes the Genera calls | `(pixmap pixmap-x pixmap-y width height medium medium-x medium-y &optional (function boole-1))` | `(pixmap src-x src-y width height destination dst-x dst-y)` |
-| `copy-to-pixmap` | conforms | accepts at most 8 positional arguments, Genera 9 | takes the Genera calls | `(medium medium-x medium-y width height &optional pixmap (pixmap-x 0) (pixmap-y 0) (function boole-1))` | `(source src-x src-y width height &optional pixmap dst-x dst-y)` |
-| `deallocate-resource` | conforms | accepts at most 2 positional arguments, Genera 3 | takes the Genera calls | `(name object &optional allocation-key)` | `(name object)` |
-| `define-drag-and-drop-translator` | extended | in nested list: keywords not accepted: pointer-cursor | takes the Genera calls | `(name (from-type to-type destination-type command-table &key (gesture (quote :select)) tester documentation (menu t) priority feedback highlighting pointer-cursor) arglist &body body)` | `(name (from-type to-type destination-type command-table &rest rest &key gesture tester destination-tester documentation pointer-documentation menu priority feedback highlighting finish-on-release multiple-window) arglist &rest rest)` |
-| `define-presentation-to-command-translator` | conforms | in nested list: keywords not accepted: maintain-history | takes the Genera calls | `(name (from-type command-name command-table &key (gesture (quote :select)) tester documentation pointer-documentation (menu t) priority (echo t) (maintain-history t)) arglist &body body)` | `(name (from-type command-name command-table &key gesture tester documentation pointer-documentation menu priority echo) arglist &rest rest)` |
-| `display-command-menu` | conforms | rejects other keywords | takes the Genera calls | `(frame stream &rest keys &key command-table max-width max-height &allow-other-keys)` | `(frame stream &key command-table initial-spacing row-wise max-width max-height n-rows n-columns cell-align-x cell-align-y)` |
-| `erase-output-record` | conforms | accepts at most 3 positional arguments, Genera 5 | differs: accepts at most 3 positional arguments, Genera 5 | `(record stream &optional errorp x-offset y-offset)` | `(record stream &optional errorp)` |
-| `event-matches-gesture-name-p` | conforms | accepts at most 2 positional arguments, Genera 3 | takes the Genera calls | `(event gesture-name &optional port)` | `(event gesture-name)` |
-| `filling-output` | extended | in nested list: requires 1 arguments, Genera 0 | takes the Genera calls | `((&optional stream &rest keys &key (fill-width (quote (80 :character))) (break-characters (quote ((:char 32)))) after-line-break after-line-break-initially) &body body)` | `((stream &rest rest &key fill-width break-characters after-line-break after-line-break-composed after-line-break-initially after-line-break-subsequent) &rest rest)` |
-| `find-pane-named` | conforms | accepts at most 2 positional arguments, Genera 3 | takes the Genera calls | `(frame pane-name &optional errorp)` | `(frame pane-name)` |
-| `frame-properties` | conforms | requires 2 arguments, Genera 1 | takes the Genera calls | `(standard-application-frame)` | `(frame property)` |
-| `highlight-presentation` | conforms | accepts at most 3 positional arguments, Genera 4 | takes the Genera calls | `(record presentation-type stream state)` | `(record stream state)` |
 | `invoke-with-text-style` | conforms | accepts at most 3 positional arguments, Genera 4 | takes the Genera calls | `(medium style continuation original-stream)` | `(medium cont text-style)` |
-| `lookup-keystroke-command-item` | conforms | keywords not accepted: numeric-argument | takes the Genera calls | `(keystroke command-table &key (test (function keyboard-event-matches-gesture-name-p)) (numeric-argument 1))` | `(gesture command-table &key test numeric-arg)` |
-| `menu-choose-from-drawer` | conforms | keywords not accepted: leave-menu-visible menu-type | takes the Genera calls | `(menu presentation-type drawer &key x-position y-position cache unique-id (id-test (function equal)) (cache-value t) (cache-test (function eql)) leave-menu-visible (default-presentation nil) pointer-documentation menu-type)` | `(menu presentation-type drawer &key x-position y-position cache unique-id id-test cache-value cache-test default-presentation pointer-documentation)` |
-| `menu-command-parser` | conforms | keywords not accepted: timeout | takes the Genera calls | `(command-table stream &key timeout)` | `(command-table stream)` |
-| `menu-read-remaining-arguments-for-partial-command` | conforms | keywords not accepted: for-accelerator | takes the Genera calls | `(partial-command command-table stream start-location &key for-accelerator)` | `(command-table stream partial-command start-position)` |
-| `note-sheet-region-changed` | conforms | keywords not accepted: port-did-it | takes the Genera calls | `(sheet &key port-did-it)` | `(sheet)` |
-| `note-sheet-transformation-changed` | conforms | keywords not accepted: port-did-it | takes the Genera calls | `(sheet &key port-did-it)` | `(sheet)` |
-| `notify-user` | conforms | limits &rest to named keywords: associated-window documentation exit-boxes name style text-style title | takes the Genera calls | `(frame message &rest options)` | `(frame message &key associated-window title documentation exit-boxes name style text-style)` |
-| `pointer-input-rectangle` | no | rejects other keywords | takes the Genera calls | `(&rest options &key rectangle (stream *standard-input*) (pointer (port-pointer (port stream))) multiple-window (finish-on-release *rubber-band-finish-on-release*) &allow-other-keys)` | `(&rest rest &key stream pointer multiple-window rectangle finish-on-release draw-on-exit)` |
-| `port-properties` | conforms | requires 2 arguments, Genera 1 | takes the Genera calls | `(port)` | `(port indicator)` |
-| `present` | conforms | rejects other keywords; keywords not accepted: prompt query-identifier | takes the Genera calls | `(object &optional (presentation-type (presentation-type-of object)) &rest present-args &key (stream *standard-output*) (view (stream-default-view stream)) (modifier nil) (acceptably nil) (for-context-type presentation-type) (single-box nil) (allow-sensitive-inferiors *allow-sensitive-inferiors*) (sensitive *allow-sensitive-inferiors*) prompt query-identifier (record-type (quote standard-presentation)) &allow-other-keys)` | `(object &optional type &rest rest &key stream for-context-type view modifier acceptably single-box sensitive allow-sensitive-inferiors record-type)` |
-| `presentation-refined-position-test` | conforms | requires 7 arguments, Genera 4 | takes the Genera calls | `(record presentation-type x y)` | `(type-key parameters options type record x y)` |
-| `presentation-type-specifier-p` | conforms | accepts at most 1 positional arguments, Genera 2 | takes the Genera calls | `(object &optional environment)` | `(object)` |
-| `propagate-output-record-changes-p` | conforms | requires 5 arguments, Genera 3 | takes the Genera calls | `(record child mode &optional old-child-position old-child-extent)` | `(record child mode old-position old-bounding-rectangle)` |
-| `queue-rescan` | conforms | accepts at most 1 positional arguments, Genera 2 | takes the Genera calls | `(istream &optional rescan-type)` | `(stream)` |
-| `read-token` | conforms | keywords not accepted: timeout | takes the Genera calls | `(stream &key input-wait-handler pointer-button-press-handler click-only timeout)` | `(stream &key input-wait-handler pointer-button-press-handler click-only)` |
-| `stream-character-width` | conforms | accepts at most 2 positional arguments, Genera 3 | takes the Genera calls | `(stream character &optional text-style)` | `(stream character &key text-style)` |
-| `stream-close-text-output-record` | conforms | accepts at most 1 positional arguments, Genera 2 | takes the Genera calls | `(stream &optional wrapped)` | `(stream)` |
-| `stream-line-height` | conforms | accepts at most 1 positional arguments, Genera 2 | takes the Genera calls | `(stream &optional text-style)` | `(stream &key text-style)` |
-| `stream-pointer-position` | conforms | keywords not accepted: timeout | takes the Genera calls | `(stream &key timeout pointer)` | `(stream &key pointer)` |
-| `stream-text-output-record` | conforms | requires 2 arguments, Genera 1 | takes the Genera calls | `(stream)` | `(stream text-style)` |
-| `text-style-mapping` | conforms | accepts at most 3 positional arguments, Genera 4 | takes the Genera calls | `(port style &optional character-set window)` | `(port text-style &optional character-set)` |
-| `tracking-pointer` | conforms | in nested list: requires 1 arguments, Genera 0 | takes the Genera calls | `((&optional stream &key pointer multiple-window transformp (context-type t) (highlight nil highlight-p)) &body clauses)` | `((sheet &rest rest &key pointer multiple-window transformp context-type highlight) &rest rest)` |
-| `with-first-quadrant-coordinates` | conforms | in nested list: requires 1 arguments, Genera 0 | takes the Genera calls | `((&optional stream x y) &body body)` | `((stream &optional x y) &rest rest)` |
-| `with-input-editing` | conforms | in nested list: keywords not accepted: scroll-after-motion-commands | differs: in nested list: keywords not accepted: scroll-after-motion-commands | `((&optional stream &key input-sensitizer initial-contents (class (quote (quote standard-input-editing-stream))) scroll-after-motion-commands) &body body)` | `((&optional stream &rest rest &key input-sensitizer initial-contents class) &rest rest)` |
-| `with-local-coordinates` | conforms | in nested list: requires 1 arguments, Genera 0 | takes the Genera calls | `((&optional stream x y) &body body)` | `((stream &optional x y) &rest rest)` |
-| `with-look-and-feel-realization` | conforms | in nested list: requires 2 arguments, Genera 0 | takes the Genera calls | `((&optional frame-manager frame) &body forms)` | `((frame-manager frame) &rest rest)` |
-| `with-pointer-grabbed` | no | in nested list: requires 2 arguments, Genera 1; in nested list: limits &rest to named keywords: multiple-window pointer | takes the Genera calls | `((sheet &rest options) &body body)` | `((port sheet &rest rest &key pointer multiple-window) &rest rest)` |
 
 ## B. Names of `CLIM` and `CLIM-SYS` that the fork does not export (190)
 
@@ -572,16 +516,14 @@ Found by a scan of the source text, not in a loaded image.
 | `(setf viewport-viewport-region)` | absent | takes the Genera calls |
 | `(setf window-label)` | absent | takes the Genera calls |
 
-## E. Exported by the fork with nothing defined, defined on Genera (2)
+## E. Exported by the fork with nothing defined, defined on Genera (0)
 
 The ledger counts these among the exports without a definition and does not say that Genera defines them.
 
 | Name | Franz | Genera |
 | --- | --- | --- |
-| `cursor-set-position` | takes the Genera calls | `(cursor nx ny &optional fastp)` |
-| `suggest` | takes the Genera calls | `(name &rest objects)` |
 
-## F. Names outside the specification where the fork and Franz differ (9)
+## F. Names outside the specification where the fork and Franz differ (7)
 
 Exported by both and defined in both.
 
@@ -593,9 +535,7 @@ Exported by both and defined in both.
 | `format-graph-from-root` | Franz rejects: requires 3 arguments, the fork 1; limits &rest to named keywords: arc-drawer arc-drawing-options center-nodes cutoff-depth generation-separation graph-type key maximize-generations merge-duplicates move-cursor orientation store-objects stream test within-generation-separation | `(root-object object-printer inferior-producer &rest rest &key stream orientation center-nodes cutoff-depth merge-duplicates graph-type key test arc-drawer arc-drawing-options generation-separation within-generation-separation maximize-generations store-objects move-cursor)` | `(root-object &rest rest)` |
 | `make-frame-manager` | the fork rejects: rejects other keywords; keywords not accepted: palette | `(port &key palette &allow-other-keys)` | `(port)` |
 | `pointer-input-rectangle*` | Franz rejects: keywords not accepted: draw-on-exit | `(&key left top right bottom stream pointer multiple-window finish-on-release)` | `(&key stream pointer multiple-window left top right bottom finish-on-release draw-on-exit)` |
-| `pointer-input-rectangle` | the fork rejects: rejects other keywords | `(&rest rest &key rectangle &allow-other-keys)` | `(&rest rest &key stream pointer multiple-window rectangle finish-on-release draw-on-exit)` |
 | `pointer-place-rubber-band-line*` | Franz rejects: keywords not accepted: draw-on-exit finish-on-release | `(&key start-x start-y stream pointer multiple-window)` | `(&key stream pointer multiple-window start-x start-y finish-on-release draw-on-exit)` |
-| `with-pointer-grabbed` | the fork rejects: in nested list: requires 2 arguments, Franz 1; in nested list: limits &rest to named keywords: multiple-window pointer | `((sheet &rest rest) &rest rest)` | `((port sheet &rest rest &key pointer multiple-window) &rest rest)` |
 
 ## G. Names of the specification that Genera exports with nothing defined (45)
 

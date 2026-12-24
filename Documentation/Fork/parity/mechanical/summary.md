@@ -21,11 +21,11 @@ the most serious of its findings. The ledger keeps every finding.
 | `class-structure` | 0 | 2 | lacks a superclass the spec states, or is not of the stated kind |
 | `operator-kind` | 0 | 28 | exists as another kind of operator, such as a function for a generic function |
 | `exported-elsewhere` | 0 | 10 | matches, but is exported from another package than the spec's |
-| `keywords-unnamed` | 0 | 20 | accepts the spec's keywords without naming them in an argument list |
-| `genera-agrees` | 6 | 0 | differs from the spec and is the same as CLIM 2 on Genera, which decides |
-| `extended` | 35 | 51 | accepts every call the spec allows, and more |
+| `keywords-unnamed` | 3 | 20 | accepts the spec's keywords without naming them in an argument list |
+| `genera-agrees` | 51 | 0 | differs from the spec, or takes more than it, as CLIM 2 on Genera does, which decides |
+| `extended` | 37 | 51 | accepts every call the spec allows, and more |
 | `optional-absent` | 3 | 0 | the spec recommends it and does not require it |
-| `conforms` | 1443 | 1234 | present, exported and matching in every measured respect |
+| `conforms` | 1393 | 1234 | present, exported and matching in every measured respect |
 | Total | 1512 | 1512 |  |
 
 ## By kind
@@ -41,7 +41,7 @@ An entry agrees when it is one of `conforms`, `extended`, `optional-absent`, `ge
 | constant | 34 | 34 | 34 |
 | frame | 1 | 1 | 1 |
 | function | 219 | 219 | 188 |
-| generic | 627 | 612 | 536 |
+| generic | 627 | 609 | 536 |
 | initarg | 117 | 115 | 86 |
 | macro | 92 | 91 | 81 |
 | method | 19 | 19 | 18 |
@@ -128,6 +128,16 @@ Defined, but part of it signals an error or is compiled out as not implemented.
 |---|---|---|---|---|
 | graphics.tex:745 | generic | `medium-copy-area` | stub: the basic-medium methods signal "not implemented", and the SDL2 OpenGL medium defines none of its own | extended |
 
+### `keywords-unnamed` (3)
+
+Accepts the spec's keywords without naming them in an argument list.
+
+| Spec entry | Kind | Name | Finding | Franz |
+|---|---|---|---|---|
+| extended-output.tex:376 | generic | `stream-character-width` | keywords-unnamed: keywords not named: text-style | lambda-list |
+| extended-output.tex:415 | generic | `stream-line-height` | keywords-unnamed: keywords not named: text-style | lambda-list |
+| frames.tex:648 | generic | `notify-user` | keywords-unnamed: keywords not named: associated-window documentation exit-boxes name style text-style title | keywords-unnamed |
+
 ## Argument lists where Genera decides
 
 CLIM 72.0 on Genera has these argument lists. They differ from the spec, and
@@ -135,18 +145,63 @@ McCLIM is compared with them instead.
 
 | Name | Genera | Entry |
 |---|---|---|
-| `medium-draw-polygon*` | medium position-seq closed filled | genera-agrees: requires 4 arguments, spec 3 |
-| `medium-draw-rectangle*` | medium x1 y1 x2 y2 filled | genera-agrees: requires 6 arguments, spec 5 |
-| `medium-draw-rectangles*` | medium position-seq filled | genera-agrees: requires 3 arguments, spec 2 |
-| `medium-draw-ellipse*` | medium center-x center-y radius-1-dx radius-1-dy radius-2-dx radius-2-dy start-angle end-angle filled | genera-agrees: requires 10 arguments, spec 9 |
+| `bounding-rectangle` | region &optional reuse-rectangle | genera-agrees: takes 1 more optional arguments |
+| `deallocate-resource` | name object &optional allocation-key | genera-agrees: takes 1 more optional arguments |
+| `atomic-incf` | reference &optional delta | genera-agrees: spec function, here macro; genera-agrees: takes 1 more optional arguments |
+| `atomic-decf` | reference &optional delta | genera-agrees: spec function, here macro; genera-agrees: takes 1 more optional arguments |
+| `add-menu-item-to-command-table` | command-table string type value &key documentation after keystroke mnemonic text-style errorp | genera-agrees: extra keywords: mnemonic |
+| `lookup-keystroke-command-item` | keystroke command-table &key test numeric-argument | genera-agrees: extra keywords: numeric-argument |
+| `command-line-read-remaining-arguments-for-partial-command` | partial-command command-table stream start-location &key for-accelerator | genera-agrees: extra keywords: for-accelerator |
+| `menu-command-parser` | command-table stream &key timeout | genera-agrees: extra keywords: timeout |
+| `menu-read-remaining-arguments-for-partial-command` | partial-command command-table stream start-location &key for-accelerator | genera-agrees: extra keywords: for-accelerator |
+| `accept-values-command-button` | (&optional stream &key documentation query-identifier cache-value cache-test view resynchronize) prompt &body body | genera-agrees: in nested list: extra keywords: view |
+| `with-local-coordinates` | (&optional stream x y) &body body | genera-agrees: in nested list: requires only 0 of 1 arguments |
+| `with-first-quadrant-coordinates` | (&optional stream x y) &body body | genera-agrees: in nested list: requires only 0 of 1 arguments |
+| `stream-pointer-position` | stream &key timeout pointer | genera-agrees: extra keywords: timeout |
+| `event-matches-gesture-name-p` | event gesture-name &optional port | genera-agrees: takes 1 more optional arguments |
+| `tracking-pointer` | (&optional stream &key pointer multiple-window transformp context-type highlight) &body clauses | genera-agrees: in nested list: requires only 0 of 1 arguments |
+| `find-pane-named` | frame pane-name &optional errorp | genera-agrees: takes 1 more optional arguments |
+| `frame-properties` | frame | genera-agrees: requires only 1 of 2 arguments |
+| `(setf frame-properties)` | new-value frame | genera-agrees: requires only 2 of 3 arguments |
+| `command-enabled` | command-name frame &optional command-table | genera-agrees: takes 1 more optional arguments |
+| `copy-to-pixmap` | medium medium-x medium-y width height &optional pixmap pixmap-x pixmap-y function | genera-agrees: takes 1 more optional arguments |
+| `copy-from-pixmap` | pixmap pixmap-x pixmap-y width height medium medium-x medium-y &optional function | genera-agrees: takes 1 more optional arguments |
+| `copy-area` | medium from-x from-y width height to-x to-y &optional function | genera-agrees: takes 1 more optional arguments |
+| `medium-draw-polygon*` | medium position-seq closed filled | genera-agrees: requires 4 arguments, spec 3; genera-agrees: takes 1 more optional arguments |
+| `medium-draw-rectangle*` | medium x1 y1 x2 y2 filled | genera-agrees: requires 6 arguments, spec 5; genera-agrees: takes 1 more optional arguments |
+| `medium-draw-rectangles*` | medium position-seq filled | genera-agrees: requires 3 arguments, spec 2; genera-agrees: takes 1 more optional arguments |
+| `medium-draw-ellipse*` | medium center-x center-y radius-1-dx radius-1-dy radius-2-dx radius-2-dy start-angle end-angle filled | genera-agrees: requires 10 arguments, spec 9; genera-agrees: takes 1 more optional arguments |
+| `queue-rescan` | istream &optional rescan-type | genera-agrees: takes 1 more optional arguments |
+| `read-token` | stream &key input-wait-handler pointer-button-press-handler click-only timeout | genera-agrees: extra keywords: timeout |
+| `suggest` | completion object &optional presentation-type | genera-agrees: takes 1 more optional arguments |
+| `menu-choose-from-drawer` | menu presentation-type drawer &key x-position y-position cache unique-id id-test cache-value cache-test leave-menu-visible default-presentation pointer-documentation menu-type | genera-agrees: extra keywords: leave-menu-visible menu-type |
+| `erase-output-record` | record stream &optional errorp x-offset y-offset | genera-agrees: takes 2 more optional arguments |
+| `stream-text-output-record` | stream | genera-agrees: requires only 1 of 2 arguments |
+| `stream-close-text-output-record` | stream &optional wrapped | genera-agrees: takes 1 more optional arguments |
+| `with-look-and-feel-realization` | (&optional frame-manager frame) &body forms | genera-agrees: in nested list: requires only 0 of 2 arguments |
+| `presentation-type-specifier-p` | object &optional environment | genera-agrees: takes 1 more optional arguments |
+| `present` | object &optional presentation-type &rest present-args &key stream view modifier acceptably for-context-type single-box allow-sensitive-inferiors sensitive prompt query-identifier record-type &allow-other-keys | genera-agrees: extra keywords: prompt query-identifier |
+| `accept` | type &rest accept-args &key stream view default default-type history provide-default prompt prompt-mode display-default query-identifier activation-gestures additional-activation-gestures delimiter-gestures additional-delimiter-gestures insert-default replace-input present-p active-p | genera-agrees: extra keywords: present-p |
+| `accept-1` | stream type &key view default default-type history insert-default replace-input prompt present-p query-identifier activation-gestures additional-activation-gestures delimiter-gestures additional-delimiter-gestures active-p &allow-other-keys | genera-agrees: extra keywords: present-p |
+| `define-presentation-to-command-translator` | name (from-type command-name command-table &key gesture tester documentation pointer-documentation menu priority echo maintain-history) arglist &body body | genera-agrees: in nested list: extra keywords: maintain-history |
+| `define-drag-and-drop-translator` | name (from-type to-type destination-type command-table &key gesture tester documentation menu priority feedback highlighting pointer-cursor) arglist &body body | genera-agrees: in nested list: extra keywords: pointer-cursor; extended: in nested list: extra keywords: destination-tester finish-on-release multiple-window |
 | `note-output-record-child-changed` | record child mode old-position old-bounding-rectangle stream &optional erases moves draws erase-overlapping move-overlapping | genera-agrees: keywords not accepted: check-overlapping |
+| `propagate-output-record-changes-p` | record child mode &optional old-child-position old-child-extent | genera-agrees: requires only 3 of 5 arguments |
 | `propagate-output-record-changes` | record child mode &optional old-position old-bounding-rectangle erases moves draws erase-overlapping move-overlapping | genera-agrees: accepts at most 10 positional arguments, spec 11 |
+| `cache-output-record` | output-record child uid id-test | genera-agrees: takes 1 more optional arguments |
+| `coordinate` | x &optional round-direction | genera-agrees: takes 1 more optional arguments |
+| `note-sheet-region-changed` | sheet &key port-did-it | genera-agrees: extra keywords: port-did-it |
+| `note-sheet-transformation-changed` | sheet &key port-did-it | genera-agrees: extra keywords: port-did-it |
+| `port-properties` | port | genera-agrees: requires only 1 of 2 arguments |
+| `(setf port-properties)` | properties port | genera-agrees: requires only 2 of 3 arguments |
+| `adjust-multiple-columns` | table stream &optional n-columns x-spacing | genera-agrees: takes 2 more optional arguments |
+| `filling-output` | (&optional stream &rest keys &key fill-width break-characters after-line-break after-line-break-initially) &body body | genera-agrees: in nested list: requires only 0 of 1 arguments; extended: in nested list: extra keywords: after-line-break-composed after-line-break-subsequent |
 
 ## What loading McCLIM settled
 
-- Argument lists `gap.py` could not find: 173. Now: 155 `conforms`, 4 `extended`, 14 `not-in-published-text`.
-- Exported names without a definition form: 74. Now: 71 `conforms`, 3 `extended`.
-- Argument lists `gap.py` called different: 26. Now: 16 `conforms`, 6 `extended`, 4 `genera-agrees`.
+- Argument lists `gap.py` could not find: 172. Now: 154 `conforms`, 4 `extended`, 14 `not-in-published-text`.
+- Exported names without a definition form: 73. Now: 70 `conforms`, 3 `extended`.
+- Argument lists `gap.py` called different: 54. Now: 16 `conforms`, 8 `extended`, 27 `genera-agrees`, 3 `keywords-unnamed`.
 
 ## Stub markers on spec names
 
@@ -172,9 +227,9 @@ Marked in the source and not stubs:
 | clim-utils | - | 232 |
 
 Of the 2299 exports of `clim`, `clim-sys`, `clim-extensions` and
-`clim-backend`, 2270 are defined, 2 are stubs and
-27 name nothing in the image (some are only parameter or option names):
-`cursor-set-position` `documentation-key` `echo-space` `element-type` `highlighter` `name-key` `part-type` `partial-completers` `printer` `separator` `suggest` `test` `value-key` `bitmap-format` `compose-space-aux` `draw-image` `draw-label` `image-pane` `rgb-image` `selection-convert-error` `align-bounding-rectangle` `selection-object` `selection-object-content` `selection-object-owner` `selection-object-type` `text-input-event` `text-input-event-string`
+`clim-backend`, 2272 are defined, 2 are stubs and
+25 name nothing in the image (some are only parameter or option names):
+`documentation-key` `echo-space` `element-type` `highlighter` `name-key` `part-type` `partial-completers` `printer` `separator` `test` `value-key` `bitmap-format` `compose-space-aux` `draw-image` `draw-label` `image-pane` `rgb-image` `selection-convert-error` `align-bounding-rectangle` `selection-object` `selection-object-content` `selection-object-owner` `selection-object-type` `text-input-event` `text-input-event-string`
 
 - Franz `clim` exports outside the spec: 296;
   absent from every McCLIM package: 247.
@@ -298,15 +353,15 @@ Rejects a call the spec allows.
 | Spec entry | Kind | Name | Finding | McCLIM |
 |---|---|---|---|---|
 | commands.tex:654 | function | `menu-choose-command-from-command-table` | lambda-list: keywords not accepted: default-style; extended: extra keywords: text-style | extended |
-| commands.tex:779 | function | `lookup-keystroke-command-item` | lambda-list: keywords not accepted: numeric-arg; extended: extra keywords: numeric-argument | conforms |
+| commands.tex:779 | function | `lookup-keystroke-command-item` | lambda-list: keywords not accepted: numeric-arg; extended: extra keywords: numeric-argument | genera-agrees |
 | drawing-options.tex:341 | macro | `with-scaling` | lambda-list: in nested list: accepts at most 3 positional arguments, spec 4 | conforms |
 | extended-input.tex:128 | generic | `(setf stream-pointer-position)` | lambda-list: keywords not accepted: pointer | conforms |
-| extended-output.tex:376 | generic | `stream-character-width` | lambda-list: keywords not accepted: text-style; lambda-list: takes 3 positional arguments before keywords, spec 2 | conforms |
-| extended-output.tex:415 | generic | `stream-line-height` | lambda-list: keywords not accepted: text-style; lambda-list: takes 2 positional arguments before keywords, spec 1 | conforms |
+| extended-output.tex:376 | generic | `stream-character-width` | lambda-list: keywords not accepted: text-style; lambda-list: takes 3 positional arguments before keywords, spec 2 | keywords-unnamed |
+| extended-output.tex:415 | generic | `stream-line-height` | lambda-list: keywords not accepted: text-style; lambda-list: takes 2 positional arguments before keywords, spec 1 | keywords-unnamed |
 | extensions.tex:76 | generic | `read-bitmap-file` | lambda-list: accepts at most 1 positional arguments, spec 2; operator-kind: spec generic, here function; extended: extra keywords: format port | conforms |
 | extensions.tex:94 | function | `make-pattern-from-bitmap-file` | lambda-list: keywords not accepted: type; lambda-list: rejects other keywords; extended: extra keywords: format port | extended |
-| frames.tex:665 | generic | `frame-properties` | lambda-list: accepts at most 1 positional arguments, spec 2 | conforms |
-| frames.tex:666 | generic | `(setf frame-properties)` | lambda-list: accepts at most 2 positional arguments, spec 3 | conforms |
+| frames.tex:665 | generic | `frame-properties` | lambda-list: accepts at most 1 positional arguments, spec 2 | genera-agrees |
+| frames.tex:666 | generic | `(setf frame-properties)` | lambda-list: accepts at most 2 positional arguments, spec 3 | genera-agrees |
 | gadgets.tex:659 | callback | `scroll-to-top-callback` | lambda-list: requires 4 arguments, spec 3 | conforms |
 | gadgets.tex:660 | callback | `scroll-to-bottom-callback` | lambda-list: requires 4 arguments, spec 3 | conforms |
 | gadgets.tex:661 | callback | `scroll-up-line-callback` | lambda-list: requires 4 arguments, spec 3 | conforms |
@@ -320,19 +375,19 @@ Rejects a call the spec allows.
 | graphics.tex:898 | generic | `medium-draw-rectangles*` | lambda-list: requires 3 arguments, spec 2 | genera-agrees |
 | graphics.tex:906 | generic | `medium-draw-ellipse*` | lambda-list: requires 10 arguments, spec 9 | genera-agrees |
 | menus.tex:271 | macro | `with-menu` | lambda-list: in nested list: keywords not accepted: deexpose; extended: in nested list: extra keywords: label scroll-bars | extended |
-| output-recording.tex:723 | generic | `stream-text-output-record` | lambda-list: accepts at most 1 positional arguments, spec 2 | conforms |
+| output-recording.tex:723 | generic | `stream-text-output-record` | lambda-list: accepts at most 1 positional arguments, spec 2 | genera-agrees |
 | output-recording.tex:842 | generic | `invoke-with-new-output-record` | lambda-list: requires 4 arguments, spec 3 | conforms |
 | panes.tex:429 | macro | `scrolling` | lambda-list: takes the form options where the spec has a list | conforms |
 | panes.tex:868 | function | `open-window-stream` | lambda-list: keywords not accepted: port; extended: extra keywords: default-text-margin parent type | conforms |
 | redisplay.tex:408 | generic | `note-output-record-child-changed` | lambda-list: keywords not accepted: check-overlapping | genera-agrees |
 | redisplay.tex:440 | generic | `propagate-output-record-changes` | lambda-list: accepts at most 10 positional arguments, spec 11 | genera-agrees |
-| redisplay.tex:480 | generic | `cache-output-record` | lambda-list: requires 4 arguments, spec 3 | conforms |
+| redisplay.tex:480 | generic | `cache-output-record` | lambda-list: requires 4 arguments, spec 3 | genera-agrees |
 | silica.tex:210 | generic | `sheet-disown-child` | lambda-list: keywords not accepted: errorp | conforms |
 | silica.tex:1511 | server-path | `:clx` | lambda-list: options not accepted: display-id screen-id | conforms |
 | silica.tex:1520 | server-path | `:motif` | lambda-list: options not accepted: host display-id screen-id | optional-absent |
 | silica.tex:1528 | server-path | `:openlook` | lambda-list: options not accepted: host display-id screen-id | optional-absent |
-| silica.tex:1581 | generic | `port-properties` | lambda-list: accepts at most 1 positional arguments, spec 2 | conforms |
-| silica.tex:1582 | generic | `(setf port-properties)` | lambda-list: accepts at most 2 positional arguments, spec 3 | conforms |
+| silica.tex:1581 | generic | `port-properties` | lambda-list: accepts at most 1 positional arguments, spec 2 | genera-agrees |
+| silica.tex:1582 | generic | `(setf port-properties)` | lambda-list: accepts at most 2 positional arguments, spec 3 | genera-agrees |
 | table-formatting.tex:340 | function | `format-items` | lambda-list: keywords not accepted: move-cursor | conforms |
 | text-styles.tex:220 | generic | `invoke-with-text-style` | lambda-list: requires 4 arguments, spec 3 | conforms |
 | transforms.tex:81 | function | `make-rotation-transformation*` | lambda-list: requires 3 arguments, spec 1 | conforms |
@@ -407,7 +462,7 @@ Exists as another kind of operator, such as a function for a generic function.
 
 | Spec entry | Kind | Name | Finding | McCLIM |
 |---|---|---|---|---|
-| bboxes.tex:136 | generic | `bounding-rectangle` | operator-kind: spec generic, here function; extended: takes 1 more optional arguments | conforms |
+| bboxes.tex:136 | generic | `bounding-rectangle` | operator-kind: spec generic, here function; extended: takes 1 more optional arguments | genera-agrees |
 | bboxes.tex:184 | generic | `bounding-rectangle-position` | operator-kind: spec generic, here function | conforms |
 | bboxes.tex:190 | generic | `bounding-rectangle-min-x` | operator-kind: spec generic, here function | conforms |
 | bboxes.tex:191 | generic | `bounding-rectangle-min-y` | operator-kind: spec generic, here function | conforms |
@@ -416,8 +471,8 @@ Exists as another kind of operator, such as a function for a generic function.
 | bboxes.tex:201 | generic | `bounding-rectangle-width` | operator-kind: spec generic, here function | conforms |
 | bboxes.tex:202 | generic | `bounding-rectangle-height` | operator-kind: spec generic, here function | conforms |
 | bboxes.tex:203 | generic | `bounding-rectangle-size` | operator-kind: spec generic, here function | conforms |
-| clim-sys.tex:192 | function | `atomic-incf` | operator-kind: spec function, here macro; extended: takes 1 more optional arguments | conforms |
-| clim-sys.tex:193 | function | `atomic-decf` | operator-kind: spec function, here macro; extended: takes 1 more optional arguments | conforms |
+| clim-sys.tex:192 | function | `atomic-incf` | operator-kind: spec function, here macro; extended: takes 1 more optional arguments | genera-agrees |
+| clim-sys.tex:193 | function | `atomic-decf` | operator-kind: spec function, here macro; extended: takes 1 more optional arguments | genera-agrees |
 | commands.tex:638 | generic | `display-command-table-menu` | operator-kind: spec generic, here function | conforms |
 | dialogs.tex:192 | method | `invoke-accept-values-command-button` | operator-kind: spec method, here function | conforms |
 | extended-input.tex:694 | generic | `drag-output-record` | operator-kind: spec generic, here function | conforms |
@@ -426,13 +481,13 @@ Exists as another kind of operator, such as a function for a generic function.
 | graphics.tex:673 | generic | `allocate-pixmap` | operator-kind: spec generic, here function | conforms |
 | graphics.tex:686 | generic | `deallocate-pixmap` | operator-kind: spec generic, here function | conforms |
 | input-editing.tex:286 | generic | `immediate-rescan` | operator-kind: spec generic, here function | conforms |
-| input-editing.tex:722 | function | `suggest` | operator-kind: spec function, here macro; keywords-unnamed: arguments not named in the lambda list | conforms |
-| menus.tex:181 | generic | `menu-choose-from-drawer` | operator-kind: spec generic, here function; extended: extra keywords: leave-menu-visible menu-type | conforms |
+| input-editing.tex:722 | function | `suggest` | operator-kind: spec function, here macro; keywords-unnamed: arguments not named in the lambda list | genera-agrees |
+| menus.tex:181 | generic | `menu-choose-from-drawer` | operator-kind: spec generic, here function; extended: extra keywords: leave-menu-visible menu-type | genera-agrees |
 | output-recording.tex:134 | generic | `output-record-position` | operator-kind: spec generic, here function | conforms |
 | output-recording.tex:919 | generic | `make-design-from-output-record` | operator-kind: spec generic, here function | conforms |
 | panes.tex:805 | function | `make-clim-interactor-pane` | operator-kind: spec function, here macro | conforms |
 | panes.tex:810 | function | `make-clim-application-pane` | operator-kind: spec function, here macro | conforms |
-| regions.tex:121 | function | `coordinate` | operator-kind: spec function, here macro; extended: takes 1 more optional arguments | conforms |
+| regions.tex:121 | function | `coordinate` | operator-kind: spec function, here macro; extended: takes 1 more optional arguments | genera-agrees |
 | silica.tex:287 | generic | `map-over-sheets` | operator-kind: spec generic, here function | conforms |
 | silica.tex:481 | generic | `sheet-delta-transformation` | operator-kind: spec generic, here function | conforms |
 
@@ -460,11 +515,11 @@ Accepts the spec's keywords without naming them in an argument list.
 | Spec entry | Kind | Name | Finding | McCLIM |
 |---|---|---|---|---|
 | dialogs.tex:12 | macro | `accepting-values` | keywords-unnamed: in nested list: keywords not named: align-prompts command-table exit-boxes frame-class height initially-select-query-identifier label modify-initial-query own-window resize-frame resynchronize-every-pass scroll-bars width x-position y-position | conforms |
-| dialogs.tex:174 | macro | `accept-values-command-button` | keywords-unnamed: in nested list: keywords not named: cache-test cache-value documentation query-identifier resynchronize; extended: in nested list: extra keywords: view | conforms |
+| dialogs.tex:174 | macro | `accept-values-command-button` | keywords-unnamed: in nested list: keywords not named: cache-test cache-value documentation query-identifier resynchronize; extended: in nested list: extra keywords: view | genera-agrees |
 | extended-input.tex:163 | function | `read-gesture` | keywords-unnamed: keywords not named: input-wait-handler input-wait-test peek-p pointer-button-press-handler timeout | conforms |
 | extensions.tex:21 | macro | `with-output-to-postscript-stream` | keywords-unnamed: in nested list: keywords not named: device-type header-comments multi-page orientation scale-to-fit | conforms |
 | frames.tex:217 | function | `make-application-frame` | keywords-unnamed: keywords not named: frame-manager state; extended: extra keywords: user-specified-position-p user-specified-size-p | conforms |
-| frames.tex:648 | generic | `notify-user` | keywords-unnamed: keywords not named: associated-window documentation exit-boxes name style text-style title | conforms |
+| frames.tex:648 | generic | `notify-user` | keywords-unnamed: keywords not named: associated-window documentation exit-boxes name style text-style title | keywords-unnamed |
 | graphics.tex:554 | function | `draw-circle` | keywords-unnamed: keywords not named: end-angle filled start-angle | conforms |
 | graphics.tex:556 | function | `draw-circle*` | keywords-unnamed: keywords not named: end-angle filled start-angle | conforms |
 | graphics.tex:622 | function | `draw-arrow` | keywords-unnamed: keywords not named: from-head head-length head-width to-head | extended |
@@ -474,9 +529,9 @@ Accepts the spec's keywords without naming them in an argument list.
 | presentation-types.tex:526 | presentation-method | `present` | keywords-unnamed: keywords not named: acceptably for-context-type | conforms |
 | presentation-types.tex:563 | presentation-method | `accept` | keywords-unnamed: keywords not named: default default-type | conforms |
 | presentation-types.tex:698 | presentation-method | `presentation-default-preprocessor` | keywords-unnamed: keywords not named: default-type | conforms |
-| presentation-types.tex:992 | function | `present` | keywords-unnamed: keywords not named: acceptably allow-sensitive-inferiors modifier record-type sensitive single-box; extended: extra keywords: query-identifier | conforms |
-| presentation-types.tex:1162 | generic | `stream-accept` | keywords-unnamed: keywords not named: activation-gestures additional-activation-gestures additional-delimiter-gestures default-type delimiter-gestures display-default history insert-default prompt-mode provide-default replace-input | conforms |
-| presentation-types.tex:1187 | function | `accept-1` | keywords-unnamed: keywords not named: display-default prompt-mode provide-default; extended: extra keywords: present-p | conforms |
+| presentation-types.tex:992 | function | `present` | keywords-unnamed: keywords not named: acceptably allow-sensitive-inferiors modifier record-type sensitive single-box; extended: extra keywords: query-identifier | genera-agrees |
+| presentation-types.tex:1162 | generic | `stream-accept` | keywords-unnamed: keywords not named: activation-gestures additional-activation-gestures additional-delimiter-gestures default-type delimiter-gestures display-default history insert-default prompt-mode provide-default replace-input | extended |
+| presentation-types.tex:1187 | function | `accept-1` | keywords-unnamed: keywords not named: display-default prompt-mode provide-default; extended: extra keywords: present-p | genera-agrees |
 | redisplay.tex:459 | generic | `find-child-output-record` | keywords-unnamed: keywords not named: unique-id-test; extended: extra keywords: id-test | conforms |
 | redisplay.tex:489 | generic | `find-cached-output-record` | keywords-unnamed: keywords not named: unique-id-test; extended: extra keywords: id-test | conforms |
 
