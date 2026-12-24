@@ -225,8 +225,15 @@
       (values object type (min (stream-scan-pointer stream)
                                (length (stream-input-buffer stream)))))))
 
+(defun check-for-empty-input (type stream)
+  "Make ACCEPT return its default when STREAM reads a string and is at its end."
+  (when (and (typep stream 'string-input-stream)
+             (not (stream-listen stream)))
+    (empty-input-for-type type)))
+
 (defun accept-using-read
     (stream ptype &key ((:read-eval *read-eval*) nil) &allow-other-keys)
+  (check-for-empty-input ptype stream)
   (let ((result (handler-case (read-preserving-whitespace stream)
                   (error (c)
                     (simple-parse-error "~a" (princ-to-string c))))))
@@ -238,13 +245,17 @@
                                 &rest complete-with-input-key-args)
   "A wrapper around complete-with-input that returns the presentation type with
   the completed object."
+  (check-for-empty-input type stream)
   (multiple-value-bind (object success input)
       (apply #'complete-input stream func complete-with-input-key-args)
-    (if success
-        (values object type)
-        (simple-parse-error "Error parsing ~S for presentation type ~S"
-                            input
-                            type))))
+    (cond (success
+           (values object type))
+          ((emptyp input)
+           (empty-input-for-type type))
+          (t
+           (simple-parse-error "Error parsing ~S for presentation type ~S"
+                               input
+                               type)))))
 
 (defmethod stream-accept ((stream standard-extended-input-stream)
                           type &rest args)

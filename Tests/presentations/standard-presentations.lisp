@@ -124,9 +124,9 @@
   ('(() nil "None"))
   :accept
   (;; Invalid
+   '(() ""     parse-error)
    '(() "1"    parse-error)
    ;; Valid
-   ;; '(() ""     nil)
    '(() "None" nil)))
 
 (define-presentation-type-tests (boolean)
@@ -575,3 +575,18 @@
       (accept-from-string '(null-or-type integer) "none")
     (is (null object))
     (is (eq 'completion (presentation-type-name type)))))
+
+(test standard-presentations.accept-empty-string
+  (loop for (type default)
+          in '((integer 5) (integer nil) (symbol foo) (keyword :zip) (null 5)
+               (boolean nil) ((member :red) :red) ((member :red :green) :green)
+               ((member "" "a") "a") ((null-or-type integer) 5)
+               ((null-or-type integer) nil) ((subset :red :green) (:red))
+               ((sequence integer) (1 2)) ((sequence integer) nil)
+               ((sequence-enumerated integer string) (1 "a"))
+               ((and integer (satisfies evenp)) 4) (expression foo))
+        do (is (equal (list default (expand-presentation-type-abbreviation type) 0)
+                      (multiple-value-list
+                       (accept-from-string type "" :default default)))
+               "~S does not return the default ~S" type default)
+           (signals parse-error (accept-from-string type ""))))

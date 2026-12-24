@@ -60,25 +60,11 @@
 
 (define-presentation-method accept ((type null) stream (view textual-view)
                                     &key &allow-other-keys)
-  #+ (or) ;; this macro is not defined yet, so we opencode the expansion.
-  (values (completing-from-suggestions (stream)
-            (suggest "None" nil)
-            (suggest "" nil)))
-  (flet ((completer (so-far action)
-           (flet ((generator (user-input suggester)
-                    (declare (ignore user-input))
-                    (flet ((suggest (completion &optional (object completion))
-                             (funcall suggester completion object)))
-                      (suggest "None" nil)
-                      (suggest "" nil))))
-             (complete-from-generator so-far #'generator
-                                      *partial-completion-gestures* :action action))))
-    (multiple-value-bind (object successp string)
-        (complete-input stream (function completer))
-      (declare (ignore object))
-      (unless successp
-        (simple-parse-error "~S is not of type ~S" string type))
-      (values nil type))))
+  (accept-using-completion
+   type stream (lambda (input-string mode)
+                 (complete-from-possibilities
+                  input-string '(("None" nil)) *partial-completion-gestures*
+                  :action mode))))
 
 ;;; Standard presentation type `boolean'
 
@@ -859,8 +845,11 @@
         (write-separator separator echo-space stream)))))
 
 (define-presentation-method accept ((type subset-completion) stream (view textual-view)
-                                    &key default default-type)
-  (declare (ignore default default-type))
+                                    &key (default nil defaultp)
+                                    &allow-other-keys)
+  (declare (ignore default))
+  (when defaultp
+    (check-for-empty-input type stream))
   (let ((element-type `((completion ,sequence :test ,test :value-key ,value-key)
                         :name-key ,name-key
                         :partial-completers ,partial-completers)))
@@ -961,7 +950,11 @@
         (write-separator separator echo-space stream)))))
 
 (define-presentation-method accept ((type sequence) stream (view textual-view)
-                                    &key &allow-other-keys)
+                                    &key (default nil defaultp)
+                                    &allow-other-keys)
+  (declare (ignore default))
+  (when defaultp
+    (check-for-empty-input type stream))
   (loop with separators = (list separator)
         for element = (accept element-type
                               :stream stream
@@ -1037,7 +1030,11 @@
 (define-presentation-method accept ((type sequence-enumerated)
                                     stream
                                     (view textual-view)
-                                    &key &allow-other-keys)
+                                    &key (default nil defaultp)
+                                    &allow-other-keys)
+  (declare (ignore default))
+  (when defaultp
+    (check-for-empty-input type stream))
   (loop with separators = (list separator)
         for (first-type . rest-types) on types
         for (element nil)
@@ -1172,6 +1169,7 @@
 ;;; handles its END-OF-FILE. Text on any other stream is incomplete for good.
 (define-presentation-method accept :around
     ((type expression) stream (view textual-view) &key &allow-other-keys)
+  (check-for-empty-input type stream)
   (if (input-editing-stream-p stream)
       (call-next-method)
       (handler-case (call-next-method)

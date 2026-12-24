@@ -110,5 +110,5 @@
  "editor.control-meta-d"
  "editor.control-parenthesis")
 
-("Accepted values differ or accepting signals a parse error"
+("Genera does not return from an ambiguous choice"
  "accept.member-ambiguous")
