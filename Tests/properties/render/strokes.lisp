@@ -64,30 +64,74 @@
      (others (list (gen-render-vertex) :max-length 3))
      (thickness (gen-integer-in 1 12)) (joint (gen-member :miter :bevel :round))
      (cap (gen-member :butt :round :square)) (closed (gen-boolean)))
-    (:suite :mcclim.properties.render :cost :heavy
-     :known-failure "a pixel inside a thick outline with short segments is not quite black; cause area: contours in Extensions/render/render/stroke.lisp")
+    (:suite :mcclim.properties.render :cost :heavy)
   (multiple-value-bind (image inside-p)
       (render-outline-image a b c others thickness joint cap closed)
     (render-check-pixels image inside-p (constantly nil))))
 
-;;; Pixels hold 255 levels of ink. The defect above took at most 193 levels away in
-;;; 95,000 random outlines, so this law still finds every hole of a whole pixel.
-(defproperty render.outline-has-no-large-hole
-    ((a (gen-render-vertex)) (b (gen-render-vertex)) (c (gen-render-vertex))
-     (others (list (gen-render-vertex) :max-length 3))
-     (thickness (gen-integer-in 1 12)) (joint (gen-member :miter :bevel :round))
-     (cap (gen-member :butt :round :square)) (closed (gen-boolean))
-     (allowed (gen-member 254)))
+;;; How dark a partly covered pixel is
+
+(defun render-covered-levels (distance-to-ink x y)
+  "The levels of ink in a pixel, by a count of 256 places in it. DISTANCE-TO-INK gives
+the distance from a place to the ink, or minus the distance to its edge."
+  (flet ((distance (dx dy)
+           (funcall distance-to-ink (+ x (float dx 1d0)) (+ y (float dy 1d0)))))
+    (let ((center (distance 1/2 1/2)))
+      (cond ((< center -0.71d0) 255)
+            ((< 0.71d0 center) 0)
+            (t (* 255/256
+                  (loop for row below 16
+                        sum (loop for column below 16
+                                  count (minusp (distance (/ (+ column 1/2) 16)
+                                                          (/ (+ row 1/2) 16)))))))))))
+
+(defun render-segment-distance (points closed)
+  "A function that gives the distance from a place to the lines through POINTS."
+  (let ((segments (loop for (from to) on (if closed
+                                             (append points (list (first points)))
+                                             points)
+                        when to
+                          collect (loop for value in (append from to)
+                                        collect (float value 1d0)))))
+    (lambda (x y)
+      (declare (type double-float x y))
+      (loop for (x1 y1 x2 y2) of-type (double-float double-float double-float double-float)
+              in segments
+            for dx = (- x2 x1)
+            for dy = (- y2 y1)
+            for square = (+ (* dx dx) (* dy dy))
+            for along = (if (zerop square)
+                            0d0
+                            (max 0d0 (min 1d0 (/ (+ (* dx (- x x1)) (* dy (- y y1))) square))))
+            for px = (- x x1 (* along dx))
+            for py = (- y y1 (* along dy))
+            minimize (sqrt (the (double-float 0d0) (+ (* px px) (* py py))))))))
+
+;;; With round caps and joints, the ink is what lies within half the thickness of the
+;;; line. The count of places is off by at most about 16 levels for each edge.
+(defproperty render.ink-is-the-covered-area
+    ((a (gen-render-vertex)) (b (gen-render-vertex))
+     (others (list (gen-render-vertex) :max-length 4))
+     (scale (gen-integer-in 1 3)) (thickness (gen-integer-in 1 9)) (closed (gen-boolean))
+     (tolerance (gen-member 40)))
     (:suite :mcclim.properties.render :cost :heavy)
-  (multiple-value-bind (image inside-p)
-      (render-outline-image a b c others thickness joint cap closed)
-    (let ((missing 0))
-      (dotimes (y +canvas-size+)
-        (dotimes (x +canvas-size+)
-          (when (funcall inside-p x y)
-            (classify :inside)
-            (incf missing (pixel-distance #xFF000000 (pixel image x y))))))
-      (holds (<= missing allowed)))))
+  (let* ((points (loop for (x y) in (list* a b others)
+                       collect (list (+ 6 (* scale x)) (+ 6 (* scale y)))))
+         (distance (render-segment-distance points closed))
+         (half (/ thickness 2d0))
+         (image (render-stroke-image
+                 (lambda (stream line-style)
+                   (draw-polygon* stream (apply #'append points)
+                                  :closed closed :filled nil :line-style line-style))
+                 :thickness thickness :joint-shape :round :cap-shape :round)))
+    (dotimes (y 44)
+      (dotimes (x 44)
+        (let ((levels (render-covered-levels (lambda (x y) (- (funcall distance x y) half))
+                                             x y))
+              (ink (- 255 (logand 255 (pixel image x y)))))
+          (classify (cond ((zerop levels) :blank) ((= levels 255) :full) (t :partial)))
+          (holds (<= (abs (- levels ink)) tolerance)
+                 "~D levels at (~D ~D), not ~D" ink x y (round levels)))))))
 
 (defun render-check-closed-outline (corners thickness joint)
   (let ((segments (loop for (from to) on (append corners (list (first corners)))
@@ -128,6 +172,72 @@
        (list (list 28 28) (list (+ 28 width) 28)
              (list (+ 28 width) (+ 28 height)) (list 28 (+ 28 height)))
        thickness joint))))
+
+(defun render-odd-even-levels (points size)
+  "The levels of ink of the pixels of a filled polygon, from 16 lines through each row."
+  (let ((levels (make-array (list size size) :initial-element 0)))
+    (dotimes (line (* 16 size) levels)
+      (loop with y = (/ (+ line 1/2) 16)
+            for (from to) on (sort (loop for ((x1 y1) (x2 y2))
+                                           on (append points (list (first points)))
+                                         while x2
+                                         unless (eq (< y y1) (< y y2))
+                                           collect (+ x1 (* (- x2 x1)
+                                                            (/ (- y y1) (- y2 y1)))))
+                                   #'<)
+              by #'cddr
+            do (loop for x from (floor from) below to
+                     do (incf (aref levels (floor y) x)
+                              (* 255/16 (- (min to (1+ x)) (max from x)))))))))
+
+;;; The specification and Genera use the odd-even rule; see genera/joints.lisp.
+(defproperty render.filled-polygon-is-odd-even
+    ((a (gen-render-vertex)) (b (gen-render-vertex)) (c (gen-render-vertex))
+     (others (list (gen-render-vertex) :max-length 4)) (scale (gen-integer-in 1 3))
+     (tolerance (gen-member 40)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((points (loop for (x y) in (list* a b c others)
+                       collect (list (+ 2 (* scale x)) (+ 2 (* scale y)))))
+         (levels (render-odd-even-levels points 34))
+         (image (with-raster-image (stream)
+                  (draw-polygon* stream (apply #'append points) :filled t))))
+    (dotimes (y 34)
+      (dotimes (x 34)
+        (let ((ink (- 255 (logand 255 (pixel image x y))))
+              (expected (aref levels y x)))
+          (holds (<= (abs (- expected ink)) tolerance)
+                 "~D levels at (~D ~D), not ~D" ink x y (round expected)))))))
+
+;;; Genera and X draw a miter down to 11 degrees; see genera/joints.lisp.
+(defproperty render.miter-is-whole-or-a-bevel
+    ((degrees (gen-integer-in 4 170)) (thickness (gen-integer-in 1 5)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((angle (* pi (/ degrees 360)))
+         (dx (* 28 (cos angle)))
+         (dy (* 28 (sin angle)))
+         (half (/ thickness 2))
+         (tip (if (< degrees 11) (* half (sin angle)) (/ half (sin angle))))
+         (last nil)
+         (bounds nil)
+         (image (render-stroke-image
+                 (lambda (stream line-style)
+                   (flet ((draw (stream)
+                            (draw-polygon* stream (list (- 32 dx) (- 32 dy) 32 32
+                                                        (- 32 dx) (+ 32 dy))
+                                           :closed nil :filled nil :line-style line-style)))
+                     (setf bounds (bounding-rectangle-max-x
+                                   (with-output-to-output-record (stream) (draw stream))))
+                     (draw stream)))
+                 :thickness thickness)))
+    (classify (if (< degrees 11) :bevel :miter))
+    (dotimes (x +canvas-size+)
+      (dotimes (y +canvas-size+)
+        (when (< (logand 255 (pixel image x y)) 255)
+          (setf last x))))
+    ;; The point of a sharp miter has too little ink to darken a pixel.
+    (holds (<= (- tip 3) (- (1+ last) 32) (+ tip 1)) "the ink ends at ~D, the tip at ~D"
+           (- last 31) tip)
+    (holds (<= (+ 32 tip) (+ bounds 1/100)) "the record ends at ~D" bounds)))
 
 (defun render-ellipse-points (cx cy rx slant ry count)
   (loop for index below count
@@ -222,14 +332,13 @@
   (let* ((scene (list :scene operations nil nil))
          (image (render-scene scene :width width :height height))
          (fixed (render-scene scene :width 200 :height 200)))
-    (if (or (and (eq width :compute) (zerop (image-width image)))
-            (and (eq height :compute) (zerop (image-height image))))
-        (classify :nothing-visible)
-        (progn
-          (when (integerp width)
-            (holds (= width (image-width image))))
-          (when (integerp height)
-            (holds (= height (image-height image))))))
+    (classify (if (or (zerop (image-width image)) (zerop (image-height image)))
+                  :nothing-visible
+                  :visible))
+    (when (integerp width)
+      (holds (= width (image-width image))))
+    (when (integerp height)
+      (holds (= height (image-height image))))
     (dotimes (y (image-height fixed))
       (dotimes (x (image-width fixed))
         (cond ((and (< x (image-width image)) (< y (image-height image)))
@@ -241,8 +350,7 @@
 (defproperty render.empty-image-has-the-requested-size
     ((distance (gen-integer-in 1 10)) (side (gen-member :left :above))
      (size (gen-integer-in 1 80)))
-    (:suite :mcclim.properties.render :cost :heavy
-     :known-failure "a computed width or height of 0 makes the other one 0 too; cause area: Backends/RasterImage, size of the image mirror")
+    (:suite :mcclim.properties.render :cost :heavy)
   (flet ((image (x y width height)
            (render-scene `(:scene ((:draw-point (:point ,x ,y) (:rgb 0 0 0)
                                                 (:line-style 1 :butt :miter nil)))

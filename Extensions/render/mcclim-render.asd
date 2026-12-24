@@ -3,7 +3,6 @@
 (defsystem "mcclim-render"
   :description "Support for raster images McCLIM."
   :depends-on ("alexandria"
-               "cl-vectors"
                "clim-core"
                "mcclim-fonts/truetype")
   :serial t
@@ -15,7 +14,8 @@
                 :serial t
                 :components ((:file "path")
                              (:file "stroke")
-                             (:file "dash")))
+                             (:file "dash")
+                             (:file "coverage")))
                (:file "vectors")
                (:module "backend"
                 :serial t
