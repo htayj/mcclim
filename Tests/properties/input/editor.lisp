@@ -18,9 +18,21 @@
     (:kill-line :|k| #\k ,+control-key+)
     (:newline :|j| #\j ,+control-key+)
     (:open-line :|o| #\o ,+control-key+)
-    (:clear :backspace #\Backspace ,(logior +control-key+ +meta-key+))
+    (:clear :clear nil 0)
+    (:forward-sexp :|f| #\f ,(logior +control-key+ +meta-key+))
+    (:backward-sexp :|b| #\b ,(logior +control-key+ +meta-key+))
+    (:delete-sexp :|k| #\k ,(logior +control-key+ +meta-key+))
+    (:erase-sexp :backspace #\Backspace ,(logior +control-key+ +meta-key+))
+    (:transpose-sexps :|t| #\t ,(logior +control-key+ +meta-key+))
     (:yank :|y| #\y ,+control-key+)
     (:yank-next :|y| #\y ,+meta-key+)
+    (:insert-parentheses :|(| #\( ,+meta-key+)
+    (:upcase-word :|u| #\u ,+meta-key+)
+    (:downcase-word :|l| #\l ,+meta-key+)
+    (:capitalize-word :|c| #\c ,+meta-key+)
+    (:transpose-words :|t| #\t ,+meta-key+)
+    (:scroll-forward :|v| #\v ,+control-key+)
+    (:scroll-backward :|v| #\v ,+meta-key+)
     (:transpose :|t| #\t ,+control-key+)
     (:universal :|u| #\u ,+control-key+)
     (:activate :return #\Return 0)))
@@ -90,6 +102,7 @@
       (:counted
        (setf (input-model-killing model) nil)
        (case argument
+         ((:delete :erase) (input-model-delete-objects model argument 4))
          (:next-line (input-model-move-lines model 4))
          (:previous-line (input-model-move-lines model -4))
          (:kill-line (input-model-command model :kill-line))
@@ -191,6 +204,87 @@
     (:suite :mcclim.properties.input :cost :heavy)
   (holds (equal (input-accept 'string operations) (input-expected-text operations))))
 
+;;; Numeric arguments
+
+(defun input-count-events (sheet keys)
+  "A digit is typed with Control, :MINUS is Control-minus, :UNIVERSAL is Control-U."
+  (loop for key in keys
+        collect (case key
+                  (:universal (input-command-event sheet :universal))
+                  (:minus (input-press sheet :- #\- +control-key+))
+                  (t (let ((digit (digit-char key)))
+                       (input-press sheet (intern (string digit) '#:keyword) digit
+                                    +control-key+))))))
+
+(defun input-count-value (keys)
+  (let ((sign 1) (magnitude nil))
+    (dolist (key keys (* sign (or magnitude 1)))
+      (case key
+        (:universal (setf magnitude (* 4 (or magnitude 1))))
+        (:minus (setf sign (- sign)))
+        (t (setf magnitude (+ (* 10 (or magnitude 0)) key)))))))
+
+(define-input-descriptor :count (keys)
+  (every (lambda (key) (or (typep key '(integer 0 9)) (member key '(:universal :minus))))
+         keys))
+
+(define-generator gen-input-count () (lambda (value) (descriptor-kind-p value :count))
+  (tuple :count (list (gen-member 0 1 2 3 9 :minus :universal) :max-length 3)))
+
+(defparameter *input-opposites*
+  '(:forward :backward :forward-word :backward-word :delete :erase
+    :delete-word :erase-word :next-line :previous-line))
+
+(defun input-opposite (command)
+  (loop for (one other) on *input-opposites* by #'cddr
+        when (eq command one) return other
+        when (eq command other) return one))
+
+(defun input-model-counted (model command count)
+  (let ((command (if (minusp count) (input-opposite command) command))
+        (count (abs count)))
+    (case command
+      (:next-line (input-model-move-lines model count))
+      (:previous-line (input-model-move-lines model (- count)))
+      (t (loop repeat (min count (1+ (input-model-end model)))
+               do (input-model-command model command))))))
+
+(defproperty input.editor.counts-repeat-commands
+    ((text (gen-input-text)) (position (gen-natural)) (count (gen-input-count))
+     (command (gen-member :forward :backward :forward-word :backward-word :delete
+                          :erase :delete-word :erase-word :next-line :previous-line)))
+    (:suite :mcclim.properties.input)
+  (let ((keys (second count)) (position (mod position (1+ (length text)))))
+    (classify (cond ((minusp (input-count-value keys)) :negative)
+                    ((zerop (input-count-value keys)) :zero)
+                    (t :positive)))
+    (input-call-with-editor
+     (lambda (editor)
+       (let ((model (make-input-model text position)))
+         (input-send-text editor text)
+         (setf (stream-insertion-pointer editor) position)
+         (apply #'input-send editor (input-count-events editor keys))
+         (input-send-command editor command)
+         (input-model-counted model command (input-count-value keys))
+         (holds (string= (input-editor-text editor) (input-model-text model)))
+         (holds (= (stream-insertion-pointer editor) (input-model-point model)))
+         (setf (stream-insertion-pointer editor) 0)
+         (input-send-command editor :forward)
+         (holds (= (stream-insertion-pointer editor)
+                   (min 1 (input-model-end model)))
+                "the count is used once"))))))
+
+(defproperty input.editor.counts-repeat-characters
+    ((count (gen-input-count)))
+    (:suite :mcclim.properties.input)
+  (let ((keys (second count)))
+    (when (< 1000 (input-count-value keys)) (discard))
+    (input-call-with-editor
+     (lambda (editor)
+       (apply #'input-send editor (input-count-events editor keys))
+       (input-send editor (input-character-event editor #\a))
+       (holds (= (length (input-editor-text editor)) (max 1 (input-count-value keys))))))))
+
 ;;; Rescanning
 
 (defparameter *input-mistakes* "07,x- ")
@@ -248,15 +342,31 @@
 
 (defproperty input.editor.kill-then-yank-restores
     ((text (gen-input-text)) (position (gen-natural))
-     (kill (gen-member :kill-line :delete-word :erase-word)))
+     (kill (gen-member :kill-line :delete-word :erase-word :delete-sexp :erase-sexp)))
     (:suite :mcclim.properties.input)
   (holds (string= (input-kill-then-yank text position kill nil) text)))
 
 (defproperty input.editor.counted-kill-then-yank-restores
     ((text (gen-input-text)) (position (gen-natural))
-     (kill (gen-member :kill-line :delete-word :erase-word)))
+     (kill (gen-member :kill-line :delete-word :erase-word :delete-sexp :erase-sexp
+                       :delete :erase)))
     (:suite :mcclim.properties.input)
   (holds (string= (input-kill-then-yank text position kill t) text)))
+
+(defproperty input.editor.counted-deletion-joins-the-kill-before-it
+    ((text (gen-input-text)) (position (gen-natural)) (count (gen-integer-in 2 9))
+     (commands (gen-member '(:delete-word :delete) '(:erase-word :erase)
+                           '(:delete-word :delete-word))))
+    (:suite :mcclim.properties.input)
+  (input-call-with-editor
+   (lambda (editor)
+     (input-send-text editor text)
+     (setf (stream-insertion-pointer editor) (mod position (1+ (length text))))
+     (input-send-command editor (first commands))
+     (apply #'input-send editor (input-count-events editor (list count)))
+     (input-send-command editor (second commands))
+     (input-send-command editor :yank)
+     (holds (string= (input-editor-text editor) text)))))
 
 (defun input-kill-entries (editor count &optional (start 0))
   "Kill COUNT lines, each a different digit, as separate entries."
@@ -324,3 +434,359 @@
        (holds (string= (input-editor-text editor) expected))
        (holds (= (stream-insertion-pointer editor)
                  (if (plusp middle) (1+ middle) position)))))))
+
+;;; S-expressions
+
+(defun input-edited (text position &rest commands)
+  "The text and the position after COMMANDS, starting with TEXT and POSITION."
+  (input-call-with-editor
+   (lambda (editor)
+     (input-send-text editor text)
+     (setf (stream-insertion-pointer editor) position)
+     (dolist (command commands)
+       (input-send-command editor command))
+     (values (input-editor-text editor) (stream-insertion-pointer editor)))))
+
+(defparameter *input-expressions*
+  '("ab" "a-b" "\"a (b\"" "\"a) b\"" "|a (b|" "()" "(a)" "'a" "(a (b \")\") ())"))
+(defparameter *input-prefixes* '("" "'" "`" "," ",@" "#" "#'"))
+
+(define-input-descriptor :list (prefix expressions)
+  (and (find prefix *input-prefixes* :test #'equal)
+       (every (lambda (expression)
+                (find expression *input-expressions* :test #'equal))
+              expressions)))
+
+(define-generator gen-input-list () (lambda (value) (descriptor-kind-p value :list))
+  (tuple :list (apply #'gen-member *input-prefixes*)
+         (list (apply #'gen-member *input-expressions*) :max-length 4)))
+
+(defun input-list-text (list)
+  (destructuring-bind (prefix expressions) (rest list)
+    (format nil "~A(~{~A~^ ~})" prefix expressions)))
+
+(defproperty input.editor.sexp-commands-treat-a-list-as-one-thing
+    ((list (gen-input-list)))
+    (:suite :mcclim.properties.input)
+  (let* ((expression (input-list-text list))
+         (text (format nil "a ~A b" expression))
+         (open (+ 2 (length (second list))))
+         (end (+ 2 (length expression))))
+    (flet ((check (start command expected-text expected-position)
+             (multiple-value-bind (text position) (input-edited text start command)
+               (holds (string= text expected-text) "~S" command)
+               (holds (= position expected-position) "~S" command))))
+      (check 1 :forward-sexp text end)
+      (check end :backward-sexp text open)
+      (check 1 :delete-sexp "a b" 1)
+      (check end :erase-sexp (format nil "a ~A b" (second list)) open))))
+
+(defproperty input.editor.sexp-commands-accept-any-text
+    ((text (gen-string-of "ab ()\"|#',")) (position (gen-natural))
+     (kill (gen-member :delete-sexp :erase-sexp)))
+    (:suite :mcclim.properties.input)
+  (let ((position (mod position (1+ (length text)))))
+    (holds (string= (input-kill-then-yank text position kill nil) text))
+    (holds (<= position (nth-value 1 (input-edited text position :forward-sexp))))
+    (holds (>= position (nth-value 1 (input-edited text position :backward-sexp))))
+    (holds (string= (sort (input-edited text position :transpose-sexps) #'char<)
+                    (sort (copy-seq text) #'char<)))))
+
+(defproperty input.editor.transpose-sexps-keeps-the-separator
+    ((first (apply #'gen-member (remove "'a" *input-expressions* :test #'equal)))
+     (second (apply #'gen-member (remove "'a" *input-expressions* :test #'equal)))
+     (separator (gen-member " " "  " (string #\Newline))))
+    (:suite :mcclim.properties.input)
+  (multiple-value-bind (text position)
+      (input-edited (concatenate 'string "(" first separator second " b)")
+                    (1+ (length first)) :transpose-sexps)
+    (holds (string= text (concatenate 'string "(" second separator first " b)")))
+    (holds (= position (+ 1 (length first) (length separator) (length second))))))
+
+(defproperty input.editor.insert-parentheses-puts-the-cursor-inside
+    ((text (gen-input-text)) (position (gen-natural)))
+    (:suite :mcclim.properties.input)
+  (let ((position (mod position (1+ (length text)))))
+    (multiple-value-bind (edited point)
+        (input-edited text position :insert-parentheses)
+      (holds (string= edited (concatenate 'string (subseq text 0 position) "()"
+                                          (subseq text position))))
+      (holds (= point (1+ position))))))
+
+;;; Equal entries
+
+(defproperty input.editor.yank-next-skips-equal-entries
+    ((words (list (gen-member "a" "b") :min-length 1 :max-length 5))
+     (steps (gen-integer-in 0 3)))
+    (:suite :mcclim.properties.input)
+  (input-call-with-editor
+   (lambda (editor)
+     (dolist (word words)
+       (input-send-text editor word)
+       (input-send-command editor :bol)
+       (input-send-command editor :kill-line))
+     (input-send-command editor :yank)
+     (loop with other = (if (every #'equal words (rest words))
+                            (first (last words))
+                            nil)
+           with expected = (first (last words))
+           repeat steps
+           do (input-send-command editor :yank-next)
+              (unless other
+                (setf expected (if (string= expected "a") "b" "a")))
+              (holds (string= (input-editor-text editor) expected)))
+     (classify (if (every #'equal words (rest words)) :all-equal :different)))))
+
+(defproperty input.editor.yank-prefers-a-foreign-clipboard
+    ((foreign (gen-boolean)))
+    (:suite :mcclim.properties.input)
+  (input-call-with-editor
+   (lambda (editor)
+     (input-kill-entries editor 2)
+     (let* ((climi::*killring-uses-clipboard* t)
+            (clipboard (if foreign "foreign" "1"))
+            (request (fdefinition 'clime:request-selection)))
+       (unwind-protect
+            (progn
+              (setf (fdefinition 'clime:request-selection)
+                    (constantly clipboard))
+              (input-send-command editor :yank)
+              (holds (string= (input-editor-text editor) clipboard))
+              (input-send-command editor :yank-next)
+              (holds (string= (input-editor-text editor) (if foreign "1" "0")))
+              (input-send-text editor "x")
+              (input-send-command editor :yank)
+              (holds (string= (input-editor-text editor) (if foreign "1xforeign" "0x0"))))
+         (setf (fdefinition 'clime:request-selection) request))))))
+
+;;; The case of words
+
+(defun input-word-boundaries (text backward)
+  "The ends of the words in TEXT, or their starts in reverse."
+  (flet ((word-p (index)
+           (and (< -1 index (length text)) (alphanumericp (char text index)))))
+    (if backward
+        (loop for index from (length text) downto 0
+              when (and (word-p index) (not (word-p (1- index)))) collect index)
+        (loop for index from 0 to (length text)
+              when (and (word-p (1- index)) (not (word-p index))) collect index))))
+
+(defun input-words-away (text position count)
+  "Where COUNT words from POSITION end, or the last word if there are fewer."
+  (let* ((backward (minusp count))
+         (boundaries (remove-if (if backward
+                                    (lambda (index) (>= index position))
+                                    (lambda (index) (<= index position)))
+                                (input-word-boundaries text backward)))
+         (reached (subseq boundaries 0 (min (abs count) (length boundaries)))))
+    (or (first (last reached)) position)))
+
+(defproperty input.editor.word-case-commands
+    ((text (gen-string-of (coerce '(#\a #\B #\- #\Space #\Newline) 'string)))
+     (position (gen-natural)) (count (gen-input-count))
+     (command (gen-member :upcase-word :downcase-word :capitalize-word)))
+    (:suite :mcclim.properties.input)
+  (let* ((position (mod position (1+ (length text))))
+         (value (input-count-value (second count)))
+         (other (input-words-away text position value))
+         (start (min position other))
+         (end (max position other))
+         (region (subseq text start end)))
+    (classify (cond ((= start end) :no-word) ((minusp value) :backward) (t :forward)))
+    (input-call-with-editor
+     (lambda (editor)
+       (input-send-text editor text)
+       (setf (stream-insertion-pointer editor) position)
+       (apply #'input-send editor (input-count-events editor (second count)))
+       (input-send-command editor command)
+       (holds (string= (input-editor-text editor)
+                       (concatenate 'string (subseq text 0 start)
+                                    (ecase command
+                                      (:upcase-word (string-upcase region))
+                                      (:downcase-word (string-downcase region))
+                                      (:capitalize-word (string-capitalize region)))
+                                    (subseq text end))))
+       (holds (= (stream-insertion-pointer editor) end))))))
+
+(defproperty input.editor.transpose-words-keeps-the-separator
+    ((first (gen-member "a" "ab" "abc"))
+     (second (gen-member "a" "ab" "abc"))
+     (separator (gen-member " " "  " ", " "-" (string #\Newline)))
+     (offset (gen-natural)))
+    (:suite :mcclim.properties.input)
+  (let ((offset (mod offset (+ (length separator) (length second)))))
+    (classify (if (< offset (length separator)) :between :inside-the-second))
+    (multiple-value-bind (text position)
+        (input-edited (concatenate 'string "- " first separator second " a")
+                      (+ 2 (length first) offset) :transpose-words)
+      (holds (string= text (concatenate 'string "- " second separator first " a")))
+      (holds (= position (+ 2 (length first) (length separator) (length second)))))))
+
+(defproperty input.editor.transpose-words-needs-two-words
+    ((word (gen-member "a" "ab" "abc")) (offset (gen-natural)))
+    (:suite :mcclim.properties.input)
+  (let ((offset (mod offset (length word)))
+        (text (format nil "~A ab" word)))
+    (multiple-value-bind (edited position) (input-edited text offset :transpose-words)
+      (holds (string= edited text))
+      (holds (= position offset)))
+    (holds (string= (input-edited text (length text) :transpose-words) text))))
+
+;;; Scrolling
+
+(define-application-frame input-scroll-frame () ()
+  (:menu-bar nil)
+  (:panes (canvas :application :scroll-bars :vertical)
+          (typed :interactor))
+  (:layouts (default (vertically () (200 canvas) (100 typed)))))
+
+(defun input-call-with-scroll-frame (function)
+  "Call FUNCTION on an editor in the interactor and on the output pane, which is
+several pages long and shows its start."
+  (let* ((manager (find-frame-manager :port (find-port :server-path '(:null))))
+         (*application-frame* (make-application-frame 'input-scroll-frame
+                                                      :frame-manager manager
+                                                      :width 400 :height 300))
+         (climi::*killring-uses-clipboard* nil))
+    (enable-frame *application-frame*)
+    (unwind-protect
+         (let ((canvas (find-pane-named *application-frame* 'canvas))
+               (typed (find-pane-named *application-frame* 'typed)))
+           (draw-rectangle* canvas 0 0 10 2400)
+           (change-space-requirements canvas)
+           (scroll-extent canvas 0 0)
+           (block editing
+             (with-input-editing (typed)
+               (return-from editing (funcall function typed canvas)))))
+      (destroy-frame *application-frame*))))
+
+(defun input-top (pane)
+  (bounding-rectangle-min-y (pane-viewport-region pane)))
+
+(defproperty input.editor.scrolling-moves-the-output
+    ((count (gen-integer-in 1 9)))
+    (:suite :mcclim.properties.input)
+  (input-call-with-scroll-frame
+   (lambda (editor canvas)
+     (let ((start (input-top canvas))
+           (page (bounding-rectangle-height (pane-viewport-region canvas)))
+           (line (stream-line-height canvas)))
+       (input-send-text editor "ab")
+       (input-send-command editor :backward)
+       (flet ((scroll (command &rest keys)
+                (apply #'input-send editor (input-count-events editor keys))
+                (input-send-command editor command)
+                (- (input-top canvas) start)))
+         (let ((distance (if (= count 1) page (* count line))))
+           (holds (= (scroll :scroll-forward count) distance))
+           (holds (= (scroll :scroll-forward :minus) (- distance line)))
+           (holds (= (scroll :scroll-backward :minus) distance))
+           (holds (= (scroll :scroll-forward) (+ distance page)))
+           (holds (= (scroll :scroll-backward) distance))
+           (holds (= (scroll :scroll-backward count) 0))
+           (holds (= (scroll :scroll-backward) 0))))
+       (holds (string= (input-editor-text editor) "ab"))
+       (holds (= (stream-insertion-pointer editor) 1))))))
+
+;;; Help
+
+(defparameter *input-help-nestings*
+  '(;; The options of nested forms, outermost first, and the clauses that CLIM on
+    ;; Genera has innermost.
+    ((((:top-level-help "a")))
+     (((:top-level-help :normal) "a")))
+    ((((:top-level-help "a") (:subhelp "b")))
+     (((:top-level-help :normal) "a") ((:subhelp :normal) "b")))
+    ((((:subhelp "a"))
+      ((:subhelp "b")))
+     (((:subhelp :normal) "b") ((:subhelp :normal) "a")))
+    (((((:subhelp :override) "a"))
+      ((:subhelp "b")))
+     (((:subhelp :override) "a")))
+    (((((:subhelp :override) "a"))
+      (((:subhelp :override) "b")))
+     (((:subhelp :override) "a")))
+    ((((:top-level-help "t"))
+      ((:subhelp "a"))
+      (((:subhelp :override) "b")))
+     (((:subhelp :override) "b") ((:top-level-help :normal) "t")))
+    ((((:top-level-help "a"))
+      (((:top-level-help :establish-unless-overridden) "b")))
+     (((:top-level-help :normal) "a")))
+    ((((:subhelp "a"))
+      (((:top-level-help :establish-unless-overridden) "b")))
+     (((:top-level-help :establish-unless-overridden) "b") ((:subhelp :normal) "a")))
+    ;; Genera signals an error for :APPEND, so this follows the specification.
+    (((((:subhelp :append) "a"))
+      (((:subhelp :append) "b")))
+     (((:subhelp :append) "b") ((:subhelp :append) "a")))))
+
+(defproperty input.accept-help.nested-forms-combine-as-on-genera
+    ((index (gen-integer-in 0 (1- (length *input-help-nestings*)))))
+    (:suite :mcclim.properties.input)
+  (destructuring-bind (nesting expected) (nth index *input-help-nestings*)
+    (let ((form 'climi::*accept-help*))
+      (dolist (options (reverse nesting))
+        (setf form `(with-accept-help ,options ,form)))
+      (holds (equal (eval form) expected) "~S" form)
+      (holds (null climi::*accept-help*)))))
+
+(defproperty input.accept-help.help-gesture-calls-the-help
+    ((possibilities (gen-boolean)))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (let ((calls '()))
+    (flet ((note (name)
+             (lambda (stream action string)
+               (write-string "Help" stream)
+               (pushnew (list name action string) calls :test #'equal))))
+      (input-call-with-pane
+       (lambda (pane)
+         (dolist (event (list (input-character-event pane #\a)
+                              (input-press pane (if possibilities :f3 :f1) nil 0)
+                              (input-character-event pane #\b)
+                              (input-command-event pane :activate)))
+           (climi::stream-append-gesture pane event))
+         (with-accept-help ((:subhelp (note :inner)))
+           (with-accept-help ((:top-level-help (note :top)))
+             (holds (equal (accept 'string :stream pane :prompt nil) "ab")))))))
+    (let ((action (if possibilities :possibilities :help)))
+      (holds (null (set-exclusive-or calls `((:top ,action "") (:inner ,action ""))
+                                     :test #'equal))))))
+
+;;; Completion
+
+(defun input-complete-from-suggestions (text allow-any-input)
+  "The values of COMPLETING-FROM-SUGGESTIONS, or :STILL-WAITING if TEXT is refused."
+  (input-call-with-pane
+   (lambda (pane)
+     (input-type-ahead pane (input-type-operations text))
+     (handler-case
+         (multiple-value-list
+          (completing-from-suggestions (pane :allow-any-input allow-any-input)
+            (suggest "ab" 1)
+            (suggest "b" 2)))
+       (climi::sheet-is-mute-for-input () :still-waiting)))))
+
+(defproperty input.completion.suggestions-pass-on-their-keywords
+    ((text (gen-member "a" "ab" "b" "ba" "aa")) (allow-any-input (gen-boolean)))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (let ((object (cdr (assoc text '(("a" . 1) ("ab" . 1) ("b" . 2)) :test #'equal)))
+        (values (input-complete-from-suggestions text allow-any-input)))
+    (cond ((or object allow-any-input)
+           (holds (consp values))
+           (holds (eql (first values) (if (and allow-any-input (equal text "a"))
+                                          nil
+                                          object))))
+          (t
+           (holds (eq values :still-waiting)))))
+  (flet ((expands-p (keyword)
+           (handler-case (macroexpand-1 `(completing-from-suggestions
+                                             (stream ,keyword nil)))
+             (error () nil)
+             (:no-error (&rest values)
+               (declare (ignore values))
+               t))))
+    (dolist (keyword '(:partial-completers :allow-any-input :possibility-printer
+                       :help-displays-possibilities))
+      (holds (expands-p keyword)))
+    (holds (not (expands-p :no-such-keyword)))))
