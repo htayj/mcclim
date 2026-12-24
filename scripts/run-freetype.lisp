@@ -165,7 +165,7 @@
   (format *stream* "Hamburg")
   (unless (ink-box) "no ink"))
 
-(check-known-failure ("TEXT-STYLE-CHARACTER-WIDTH is the width of the character" "14, but")
+(check ("TEXT-STYLE-CHARACTER-WIDTH is the width of the character")
   (let* ((medium (climb:make-medium (port *stream*) *stream*))
          (style (first *styles*))
          (width (climb:text-style-character-width style medium #\m))

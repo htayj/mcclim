@@ -689,19 +689,8 @@ or NIL if the current transformation is the identity transformation."
   (define-glyph-info-function font-glyph-height
       (glyph-attributes-height info)))
 
-(defun font-glyph-dx (font character)
-  (nth-value 2 (font-text-extents font (format nil "~c" (code-char character)))))
-
-(defun font-string-glyph-codes (font string &key (start 0) (end (length string)))
-  (let ((index-list (make-glyph-list font (subseq string start end) :ltr)))
-    (map 'vector #'glyph-entry-codepoint index-list)))
-
 (defmethod climb:text-style-character-width (text-style (medium clx-freetype-medium) char)
-  (let* ((font (climb:text-style-mapping (clim:port medium) text-style))
-         (codes (font-string-glyph-codes font (string char)))
-         (code (alexandria:first-elt codes)))
-    (assert (alexandria:length= 1 codes))
-    (font-glyph-dx font code)))
+  (values (climb:text-size medium (string char) :text-style text-style)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Font replacement code
