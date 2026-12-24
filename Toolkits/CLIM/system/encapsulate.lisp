@@ -497,10 +497,10 @@
     (record (stream standard-encapsulating-stream) &optional errorp))
 
 (def-stream-method stream-text-output-record
-    ((stream standard-encapsulating-stream) text-style))
+    ((stream standard-encapsulating-stream) &optional text-style))
 
 (def-stream-method stream-close-text-output-record
-    ((stream standard-encapsulating-stream)))
+    ((stream standard-encapsulating-stream) &optional wrapped))
 
 (def-stream-method stream-add-character-output
   ((stream standard-encapsulating-stream)

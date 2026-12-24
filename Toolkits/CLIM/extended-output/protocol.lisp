@@ -232,8 +232,12 @@ FUNCTION-ARGS as APPLY arguments."
 (defgeneric erase-output-record (record stream &optional errorp))
 
 ;;; 16.4.3. Text Output Recording
-(defgeneric stream-text-output-record (stream text-style))
-(defgeneric stream-close-text-output-record (stream))
+(defgeneric stream-text-output-record (stream &optional text-style)
+  (:documentation "Without TEXT-STYLE returns the open text output record or NIL.
+Otherwise opens a record when there is none."))
+(defgeneric stream-close-text-output-record (stream &optional wrapped)
+  (:documentation "WRAPPED tells that the text continues on the next line; see
+TEXT-OUTPUT-RECORD-WRAPPED-P."))
 (defgeneric stream-add-character-output
   (stream character text-style width height baseline))
 (defgeneric stream-add-string-output

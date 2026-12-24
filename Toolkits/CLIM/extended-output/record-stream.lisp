@@ -422,7 +422,10 @@ add output recording facilities. It is not instantiable."))
            (not (text-output-record-drawing-p record)))))
 
 (defmethod stream-text-output-record
-    ((stream standard-output-recording-stream) text-style)
+    ((stream standard-output-recording-stream)
+     &optional (text-style nil text-style-supplied-p))
+  (unless text-style-supplied-p
+    (return-from stream-text-output-record (stream-current-text-output-record stream)))
   (orf text-style (medium-text-style stream))
   (when-let ((record (stream-current-text-output-record stream)))
     (unless (text-output-record-switches-current-p stream record)
@@ -489,10 +492,17 @@ add output recording facilities. It is not instantiable."))
                    :recording-p (stream-recording-p stream)
                    :drawing-p (stream-drawing-p stream))))
 
-(defmethod stream-close-text-output-record ((stream standard-output-recording-stream))
+(defun text-output-record-wrapped-p (record)
+  "Whether the record was closed because its text continues on the next line."
+  (get-property record :wrapped-p))
+
+(defmethod stream-close-text-output-record ((stream standard-output-recording-stream)
+                                            &optional wrapped)
   ;; INV STREAM-CURRENT-TEXT-OUTPUT-RECORD is thread-local. -- jd 2024-11-15
   (when-let ((record (stream-current-text-output-record stream)))
     (setf (stream-current-text-output-record stream) nil)
+    (when wrapped
+      (set-property record :wrapped-p t))
     (if (text-output-record-switches-current-p stream record)
         (finish-text-output-record stream record)
         (with-output-recording-options

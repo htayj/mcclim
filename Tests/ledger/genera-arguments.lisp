@@ -154,3 +154,18 @@
      :ps (lambda (stream)
            (check stream)
            (check (make-instance 'standard-encapsulating-stream :stream stream))))))
+
+(test ledger.genera-arguments.text-output-record
+  "Without a text style only an open record is returned. A wrapped record is marked."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((stream (find-pane-named frame 'plain)))
+      (stream-close-text-output-record stream)
+      (is (null (stream-text-output-record stream)))
+      (is (null (stream-text-output-record stream)))
+      (dolist (wrapped '(nil t))
+        (let ((record (stream-text-output-record stream (medium-text-style stream))))
+          (write-string "text" stream)
+          (is (eq record (stream-text-output-record stream)))
+          (stream-close-text-output-record stream wrapped)
+          (is (eq wrapped (climi::text-output-record-wrapped-p record)))
+          (is (null (stream-text-output-record stream))))))))
