@@ -181,6 +181,13 @@
             (end-of-file-handler (c)
               (declare (ignore c))
               (immediate-rescan stream))))
+     (with-accept-help
+         (((:top-level-help :establish-unless-overridden)
+           (lambda (stream action string)
+             (declare (ignore action string))
+             (write-string "You are being asked to enter " stream)
+             (describe-presentation-type type stream)
+             (write-char #\. stream)))))
      (with-input-context (type)
          (object object-type event options)
          (handler-bind ((input-not-of-required-type #'empty-input-handler)
