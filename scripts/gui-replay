@@ -3,13 +3,15 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/gui-replay [--output DIR] [--timeout SECONDS] CASE [ARGUMENT...]
+Usage: scripts/gui-replay [--backend NAME] [--output DIR] [--timeout SECONDS]
+                          CASE [ARGUMENT...]
 
 Runs a GUI case on a private Xvfb and exits with the application's status.
 CASE is the name of a directory in Tests/gui/replays, or any path
 containing a slash, such as Tests/gui/smoke. ARGUMENTs are available to
 the input script as *ARGUMENTS*. See Tests/gui/README.md.
 
+  --backend NAME     clx (default) or sdl2
   --output DIR       write logs and screenshots to DIR, which must not exist
                      or must be empty
   --timeout SECONDS  limit for the whole replay, default 60 times the scale
@@ -24,9 +26,10 @@ scale=${MCCLIM_GUI_TIME_SCALE:-15}
   echo "MCCLIM_GUI_TIME_SCALE must be a positive integer, not $scale" >&2
   exit 2
 }
-output= limit=$((60 * scale))
+backend=clx output= limit=$((60 * scale))
 while [ $# -gt 0 ]; do
   case "$1" in
+    --backend) backend=${2:?--backend needs a name}; shift 2 ;;
     --output) output=${2:?--output needs a directory}; shift 2 ;;
     --timeout) limit=${2:?--timeout needs a number}; shift 2 ;;
     -h|--help) usage; exit 0 ;;
@@ -35,6 +38,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ $# -gt 0 ] || { usage >&2; exit 2; }
+case "$backend" in
+  clx|sdl2) ;;
+  *) echo "Unknown backend $backend" >&2; exit 2 ;;
+esac
 name=$1
 shift
 
@@ -57,15 +64,17 @@ fi
 mkdir -p "$output"
 [ -z "$(ls -A "$output")" ] || { echo "$output is not empty" >&2; exit 2; }
 export GUI_OUTPUT=$(cd "$output" && pwd -P)
-export GUI_CASE=$case_directory GUI_TIMEOUT=$limit
+export GUI_CASE=$case_directory GUI_TIMEOUT=$limit GUI_BACKEND=$backend
 echo "Output: $GUI_OUTPUT"
 
 checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
 use_build_directory "$build_cache/$checkout_id"
 
 lisp=(sbcl --noinform --no-sysinit --no-userinit --non-interactive)
+backend_options=()
+[ "$backend" = clx ] || backend_options=(--eval "(asdf:load-system \"mcclim-$backend\")")
 flock "$build_cache/$checkout_id.lock" \
-  "${lisp[@]}" --load "$MCCLIM_ROOT/Tests/gui/load-case.lisp" > "$GUI_OUTPUT/build.log" 2>&1 || {
+  "${lisp[@]}" --load "$MCCLIM_ROOT/Tests/gui/load-case.lisp" "${backend_options[@]}" > "$GUI_OUTPUT/build.log" 2>&1 || {
   tail -n 40 "$GUI_OUTPUT/build.log"
   echo "Build failed, see $GUI_OUTPUT/build.log"
   exit 1
