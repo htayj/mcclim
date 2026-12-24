@@ -515,7 +515,7 @@ real numbers, and default to 0."
                 ,@body))
          (invoke-with-identity-transformation ,stream (function ,cont))))))
 
-(defmacro with-local-coordinates ((stream &optional x y) &body body)
+(defmacro with-local-coordinates ((&optional (stream t) x y) &body body)
   (with-stream-designator (stream '*standard-output*)
     (with-gensyms (cont medium)
       `(flet ((,cont (,medium)
@@ -523,7 +523,7 @@ real numbers, and default to 0."
                 ,@body))
          (invoke-with-local-coordinates ,stream (function ,cont) ,x ,y)))))
 
-(defmacro with-first-quadrant-coordinates ((stream &optional x y) &body body)
+(defmacro with-first-quadrant-coordinates ((&optional (stream t) x y) &body body)
   (with-stream-designator (stream '*standard-output*)
     (with-gensyms (cont medium)
       `(flet ((,cont (,medium)

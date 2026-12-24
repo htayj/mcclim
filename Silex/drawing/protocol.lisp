@@ -73,8 +73,8 @@
 (declfun invoke-with-first-quadrant-coordinates (medium continuation x y))
 
 ;;; 10.2.2 Estabilishing Local Coordinate System
-(pledge :macro with-local-coordinates ((medium &optional x y) &body body))
-(pledge :macro with-first-quadrant-coordinates ((medium &optional x y) &body body))
+(pledge :macro with-local-coordinates ((&optional medium x y) &body body))
+(pledge :macro with-first-quadrant-coordinates ((&optional medium x y) &body body))
 
 ;;; 10.3 Line Styles
 (define-protocol-class line-style nil nil (:default-initargs :line-unit :normal :line-thickness 1 :line-joint-shape :miter :line-cap-shape :butt :line-dashes nil))

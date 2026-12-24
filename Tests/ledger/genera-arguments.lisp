@@ -74,3 +74,16 @@
   "Coordinates are not integers, so that there is nothing to round."
   (dolist (direction '(round floor ceiling))
     (is (= 5/2 (coordinate 5/2 direction)))))
+
+(test ledger.genera-arguments.coordinate-systems
+  "The stream may be left out and is then *STANDARD-OUTPUT*."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((*standard-output* (find-pane-named frame 'plain)))
+      (flet ((position-of (x y)
+               (multiple-value-list
+                (transform-position (medium-transformation *standard-output*) x y))))
+        (with-translation (t 100 100)
+          (is (equal '(1 2) (with-local-coordinates () (position-of 1 2))))
+          (is (equal '(6 7) (with-local-coordinates (t 5 5) (position-of 1 2))))
+          (is (equal '(1 -2) (with-first-quadrant-coordinates () (position-of 1 2))))
+          (is (equal '(6 3) (with-first-quadrant-coordinates (t 5 5) (position-of 1 2)))))))))
