@@ -121,9 +121,11 @@
   (declare (ignore type))
   t)
 
-(defun presentation-type-specifier-p (object)
+(defun presentation-type-specifier-p (object &optional environment)
   "Return true if `object' is a valid presentation type specifier,
-otherwise return false."
+otherwise return false. Presentation types are global, so that
+`environment' has no effect."
+  (declare (ignore environment))
   ;; Apparently, this funtion has to handle arbitrary objects.
   (let ((name (presentation-type-name object)))
     (when (and (typep name '(or symbol class))

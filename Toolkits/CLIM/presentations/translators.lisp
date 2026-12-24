@@ -756,10 +756,9 @@ ignored, except those of OR and AND, which are types."
 
 ;;; This functino should be called at draw-time. For record-time changes see
 ;;; HIGHLIGHT-OUTPUT-RECORD.
-(defun highlight-presentation (record stream state)
+(defun highlight-presentation (record type stream state)
   (funcall-presentation-generic-function highlight-presentation
-                                         (presentation-type record)
-                                         record stream state))
+                                         type record stream state))
 
 (defun set-highlighted-presentation
     (stream presentation &optional (prefer-pointer-window t))

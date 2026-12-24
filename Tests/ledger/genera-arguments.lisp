@@ -430,3 +430,36 @@
                             (change 20))))))
       (is (equal '((:region t))
                  (notes (lambda () (note-sheet-region-changed sheet :port-did-it t))))))))
+
+(define-presentation-type genera-arguments-type ())
+
+(defvar *genera-arguments-calls* '())
+
+(define-presentation-method highlight-presentation
+    ((type genera-arguments-type) record stream state)
+  (declare (ignore stream))
+  (push (list record state) *genera-arguments-calls*))
+
+(define-presentation-method presentation-refined-position-test
+    ((type genera-arguments-type) record x y)
+  (push (list record x y) *genera-arguments-calls*)
+  (= x 1))
+
+(test ledger.genera-arguments.presentation-functions
+  "The functions use the methods of the type they are given."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let* ((stream (find-pane-named frame 'plain))
+           (record (with-output-as-presentation (stream 1 'integer)
+                     (draw-rectangle* stream 0 0 10 10)
+                     (draw-rectangle* stream 40 40 50 50)))
+           (*genera-arguments-calls* '()))
+      (highlight-presentation record 'genera-arguments-type stream :highlight)
+      (is (equal (list (list record :highlight)) *genera-arguments-calls*))
+      (is (not (null (presentation-refined-position-test record 'genera-arguments-type 1 5))))
+      (is (null (presentation-refined-position-test record 'genera-arguments-type 2 5)))
+      (is (equal (list record 2 5) (first *genera-arguments-calls*)))
+      (is (not (null (presentation-refined-position-test record 'integer 5 5))))
+      (is (null (presentation-refined-position-test record 'integer 25 25)))))
+  (dolist (environment '(nil 5))
+    (is (not (null (presentation-type-specifier-p 'integer environment))))
+    (is (null (presentation-type-specifier-p 'no-such-type environment)))))
