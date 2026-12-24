@@ -111,3 +111,13 @@
   (lambda (editor count delete-item end-p merge)
     (declare (ignore merge))
     (call-original editor count delete-item end-p :back)))
+
+(define-planted-defect input.accept-help-ignores-an-outer-override
+    (:suite :mcclim.properties.input :function climi::extend-accept-help)
+  (lambda (clauses type mode help)
+    (call-original clauses type (if (eq mode :normal) :append mode) help)))
+
+(define-planted-defect input.help-forgets-the-subhelp
+    (:suite :mcclim.properties.input :function climi::ordered-accept-help)
+  (lambda ()
+    (last (call-original))))

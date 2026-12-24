@@ -683,3 +683,68 @@ several pages long and shows its start."
            (holds (= (scroll :scroll-backward) 0))))
        (holds (string= (input-editor-text editor) "ab"))
        (holds (= (stream-insertion-pointer editor) 1))))))
+
+;;; Help
+
+(defparameter *input-help-nestings*
+  '(;; The options of nested forms, outermost first, and the clauses that CLIM on
+    ;; Genera has innermost.
+    ((((:top-level-help "a")))
+     (((:top-level-help :normal) "a")))
+    ((((:top-level-help "a") (:subhelp "b")))
+     (((:top-level-help :normal) "a") ((:subhelp :normal) "b")))
+    ((((:subhelp "a"))
+      ((:subhelp "b")))
+     (((:subhelp :normal) "b") ((:subhelp :normal) "a")))
+    (((((:subhelp :override) "a"))
+      ((:subhelp "b")))
+     (((:subhelp :override) "a")))
+    (((((:subhelp :override) "a"))
+      (((:subhelp :override) "b")))
+     (((:subhelp :override) "a")))
+    ((((:top-level-help "t"))
+      ((:subhelp "a"))
+      (((:subhelp :override) "b")))
+     (((:subhelp :override) "b") ((:top-level-help :normal) "t")))
+    ((((:top-level-help "a"))
+      (((:top-level-help :establish-unless-overridden) "b")))
+     (((:top-level-help :normal) "a")))
+    ((((:subhelp "a"))
+      (((:top-level-help :establish-unless-overridden) "b")))
+     (((:top-level-help :establish-unless-overridden) "b") ((:subhelp :normal) "a")))
+    ;; Genera signals an error for :APPEND, so this follows the specification.
+    (((((:subhelp :append) "a"))
+      (((:subhelp :append) "b")))
+     (((:subhelp :append) "b") ((:subhelp :append) "a")))))
+
+(defproperty input.accept-help.nested-forms-combine-as-on-genera
+    ((index (gen-integer-in 0 (1- (length *input-help-nestings*)))))
+    (:suite :mcclim.properties.input)
+  (destructuring-bind (nesting expected) (nth index *input-help-nestings*)
+    (let ((form 'climi::*accept-help*))
+      (dolist (options (reverse nesting))
+        (setf form `(with-accept-help ,options ,form)))
+      (holds (equal (eval form) expected) "~S" form)
+      (holds (null climi::*accept-help*)))))
+
+(defproperty input.accept-help.help-gesture-calls-the-help
+    ((possibilities (gen-boolean)))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (let ((calls '()))
+    (flet ((note (name)
+             (lambda (stream action string)
+               (write-string "Help" stream)
+               (pushnew (list name action string) calls :test #'equal))))
+      (input-call-with-pane
+       (lambda (pane)
+         (dolist (event (list (input-character-event pane #\a)
+                              (input-press pane (if possibilities :f3 :f1) nil 0)
+                              (input-character-event pane #\b)
+                              (input-command-event pane :activate)))
+           (climi::stream-append-gesture pane event))
+         (with-accept-help ((:subhelp (note :inner)))
+           (with-accept-help ((:top-level-help (note :top)))
+             (holds (equal (accept 'string :stream pane :prompt nil) "ab")))))))
+    (let ((action (if possibilities :possibilities :help)))
+      (holds (null (set-exclusive-or calls `((:top ,action "") (:inner ,action ""))
+                                     :test #'equal))))))

@@ -147,3 +147,11 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.counted-deletion-joins-the-kill-before-it.delete
     input.editor.counted-deletion-joins-the-kill-before-it
   "ab ab" 0 2 (:delete-word :delete))
+
+(define-regression input.accept-help.nested-forms-combine-as-on-genera.override
+    input.accept-help.nested-forms-combine-as-on-genera
+  3)
+
+(define-regression input.accept-help.help-gesture-calls-the-help.help
+    input.accept-help.help-gesture-calls-the-help
+  nil)

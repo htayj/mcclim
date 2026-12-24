@@ -571,7 +571,16 @@
              (not (eql (event-sheet gesture)
                        (encapsulating-stream-stream* stream))))
     (return-from stream-process-gesture nil))
-  (handle-input-editor-event stream gesture))
+  ;; Showing help does not change the buffer. NIL avoids the rescan that would
+  ;; erase it.
+  (cond ((help-gesture-p gesture)
+         (display-accept-help stream :help "")
+         nil)
+        ((possibilities-gesture-p gesture)
+         (display-accept-help stream :possibilities "")
+         nil)
+        (t
+         (handle-input-editor-event stream gesture))))
 
 (defmethod stream-read-gesture :around
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)
