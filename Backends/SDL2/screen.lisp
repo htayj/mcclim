@@ -7,10 +7,13 @@
   (sdl2-ffi.functions:sdl-get-display-name index))
 
 (define-sdl2-request sdl2-get-display-dpi (index)
-  (cffi:with-foreign-objects ((ddpi :float))
-    ;; The last three are set to diag/hori/vert DPI.
-    (sdl2-ffi.functions:sdl-get-display-dpi index ddpi nil nil)
-    (cffi:mem-ref ddpi :float)))
+  (plus-c:c-with ((ddpi :float) (hdpi :float) (vdpi :float))
+    (if (zerop (sdl2-ffi.functions:sdl-get-display-dpi index
+                                                       (ddpi plus-c:&)
+                                                       (hdpi plus-c:&)
+                                                       (vdpi plus-c:&)))
+        hdpi
+        96.0)))
 
 ;;; Not useful (usually [always?] returns :UNKNOWN).
 (define-sdl2-request sdl2-get-display-orientation (index)

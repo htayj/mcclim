@@ -26,10 +26,12 @@
 (defmethod realize-mirror ((port sdl2-port) (sheet unmanaged-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title "(McCLIM)")
-           (flags '(:borderless))
+           (flags '(:hidden :borderless))
            (mirror (sdl2-create-mirror
                     'sdl2-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
+      (when (sheet-enabled-p sheet)
+        (show-window mirror))
       mirror)))
 
 (defmethod realize-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
@@ -131,12 +133,16 @@
     (sdl2-ffi.functions:sdl-set-window-position window x y)
     (sdl2-ffi.functions:sdl-set-window-size window w h)))
 
+(defvar *show-order* 0)
+
 (define-sdl2-request hide-window (mirror)
   (let ((window (sdl2-mirror-window mirror)))
+    (setf (sdl2-mirror-show-order mirror) nil)
     (sdl2-ffi.functions:sdl-hide-window window)))
 
 (define-sdl2-request show-window (mirror)
   (let ((window (sdl2-mirror-window mirror)))
+    (setf (sdl2-mirror-show-order mirror) (incf *show-order*))
     (sdl2-ffi.functions:sdl-show-window window)))
 
 (define-sdl2-request minimize-window (mirror)
@@ -227,17 +233,23 @@
   (log:info "Window exposed")
   (make-instance 'window-repaint-event :sheet sheet :region +everywhere+))
 
-;;; FIXME When the window is created we don't receive :moved: or :size-changed
-;;; event. That means that the native transformation and the native region are
-;;; not set.
+;;; SDL2 sends no :MOVED or :SIZE-CHANGED event when the window is created, so
+;;; the geometry is reported when the window is shown.
 (defmethod handle-sdl2-window-event ((key (eql :shown)) sheet stamp d1 d2)
   (log:info "Window shown")
   (alx:when-let ((mirror (sheet-mirror sheet)))
     (multiple-value-bind (x y w h) (get-window-dimensions mirror)
       (log:info "Window is shown at [~a ~a] with size [~a ~a]" x y w h)
-      (make-instance 'window-configuration-event
-                     :sheet sheet
-                     :region (make-bounding-rectangle x y (+ x w) (+ y h))))))
+      (distribute-event *sdl2-port*
+                        (make-instance 'window-configuration-event
+                                       :sheet sheet
+                                       :region (make-bounding-rectangle
+                                                x y (+ x w) (+ y h))))))
+  (make-instance 'window-map-event :sheet sheet))
+
+(defmethod handle-sdl2-window-event ((key (eql :hidden)) sheet stamp d1 d2)
+  (log:info "Window hidden")
+  (make-instance 'window-unmap-event :sheet sheet))
 
 ;;; FIXME we access the internal interface sheet-mirror-geometry - we should
 ;;; either query the window position with sdl2 interfaces, export the

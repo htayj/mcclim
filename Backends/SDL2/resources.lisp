@@ -2,12 +2,12 @@
 
 (defclass resource-manager-mixin ()
   ((clim->resource                      ; clim (obj) -> resource
-    :initform (make-hash-table))
+    :initform (make-hash-table :synchronized t))
    (sdl2->resource                      ; sdl2 (int) -> resource
-    :initform (make-hash-table))
+    :initform (make-hash-table :synchronized t))
    (sdl2->manager                       ; sdl2 (int) -> manager (port)
     :allocation :class
-    :initform (make-hash-table))))
+    :initform (make-hash-table :synchronized t))))
 
 (defmacro ensure-resource ((manager clim-object) &body body)
   (alx:once-only (manager)
@@ -50,7 +50,9 @@
         (values object real-manager))))
 
 (defun map-sdl2-resources (fun manager)
-  (maphash fun (slot-value manager 'sdl2->resource)))
+  (let ((resources (slot-value manager 'sdl2->resource)))
+    (sb-ext:with-locked-hash-table (resources)
+      (maphash fun resources))))
 
 (defun free-resources (manager)
   (log:info "Freeing resources of ~s." manager)
@@ -93,7 +95,9 @@
 ;;; Mirror stands for a connection between the SDL2 window and McCLIM sheet.
 (defclass sdl2-mirror (sdl2-resource)
   ((window :initarg :window :reader sdl2-mirror-window)
-   (clim-object :reader sdl2-mirror-sheet)))
+   (clim-object :reader sdl2-mirror-sheet)
+   (show-order :initform nil :accessor sdl2-mirror-show-order
+               :documentation "NIL when hidden, higher when shown later.")))
 
 (defun make-sdl2-mirror (class &key window-id window sheet)
   (make-instance class :resource-id window-id

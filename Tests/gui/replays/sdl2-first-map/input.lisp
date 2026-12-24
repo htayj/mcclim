@@ -1,0 +1,15 @@
+(in-package "GUI-DRIVER")
+
+(defun occurrences (text)
+  (loop with log = (app-log)
+        for start = 0 then (1+ found)
+        for found = (search text log :start2 start)
+        while found count t))
+
+(defun exercise ()
+  (let ((maps (occurrences "FRAME-VISIBILITY event map"))
+        (unmaps (occurrences "FRAME-VISIBILITY event unmap")))
+    (unless (and (= maps 1) (= unmaps 0))
+      (error "Expected 1 map event and no unmap event, got ~D and ~D" maps unmaps)))
+  (click 220 15)
+  (wait-for-log "FRAME-VISIBILITY stopped"))
