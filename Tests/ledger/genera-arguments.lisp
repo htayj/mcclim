@@ -497,3 +497,16 @@
         (is (= (width) (width :command-table table)))
         (is (= (width) (width :command-table 'genera-menu-table)))
         (signals error (width :nonsense 1))))))
+
+(test ledger.genera-arguments.with-look-and-feel-realization
+  "The defaults are the application frame and its frame manager."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((manager (frame-manager frame)))
+      (dolist (pane (list (with-look-and-feel-realization ()
+                            (make-pane 'push-button :label "x"))
+                          (with-look-and-feel-realization (manager)
+                            (make-pane 'push-button :label "x"))
+                          (with-look-and-feel-realization (manager frame)
+                            (make-pane 'push-button :label "x"))))
+        (is (typep pane 'push-button))
+        (is (eq frame (pane-frame pane)))))))

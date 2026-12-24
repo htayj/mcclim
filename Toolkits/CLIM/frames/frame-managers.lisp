@@ -48,7 +48,10 @@
      (declare (special *frame-manager*))
      (locally ,@body)))
 
-(defmacro with-look-and-feel-realization ((frame-manager frame) &body body)
+(defmacro with-look-and-feel-realization
+    ((&optional (frame-manager '(frame-manager *application-frame*))
+                (frame '*application-frame*))
+     &body body)
   `(let ((*pane-realizer* ,frame-manager)
          (*application-frame* ,frame))
      (locally ,@body)))
