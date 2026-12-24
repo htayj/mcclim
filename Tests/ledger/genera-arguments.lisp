@@ -87,3 +87,26 @@
           (is (equal '(6 7) (with-local-coordinates (t 5 5) (position-of 1 2))))
           (is (equal '(1 -2) (with-first-quadrant-coordinates () (position-of 1 2))))
           (is (equal '(6 3) (with-first-quadrant-coordinates (t 5 5) (position-of 1 2)))))))))
+
+(test ledger.genera-arguments.atomic
+  "The operators take a place and a delta and return the new value."
+  (let ((cell (list 5)))
+    (is (= 8 (clim-sys:atomic-incf (car cell) 3)))
+    (is (= 6 (clim-sys:atomic-decf (car cell) 2)))
+    (is (= 7 (clim-sys:atomic-incf (car cell))))
+    (is (= 6 (clim-sys:atomic-decf (car cell))))
+    (is (equal '(6) cell))
+    (setf (car cell) most-positive-fixnum)
+    (is (= most-negative-fixnum (clim-sys:atomic-incf (car cell))))
+    (is (= most-positive-fixnum (clim-sys:atomic-decf (car cell)))))
+  (let ((calls 0) (cell (list 0)))
+    (clim-sys:atomic-incf (car (progn (incf calls) cell)))
+    (is (= 1 calls)))
+  (when clim-sys:*multiprocessing-p*
+    (let* ((count 0)
+           (threads (loop repeat 4
+                          collect (bt:make-thread
+                                   (lambda ()
+                                     (loop repeat 20000 do (clim-sys:atomic-incf count)))))))
+      (mapc #'bt:join-thread threads)
+      (is (= 80000 count)))))
