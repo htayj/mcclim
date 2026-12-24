@@ -151,7 +151,8 @@ interface management system."
                                            (:file "compose")
                                            (:file "copy-area")
                                            (:file "streams")
-                                           (:file "dialogs"))))))
+                                           (:file "dialogs")
+                                           (:file "genera-arguments"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 

@@ -362,11 +362,17 @@
   (declare (ignore frame))
   (stream-replay stream region))
 
-(defmethod frame-properties ((frame application-frame) property)
-  (get-property frame property))
+(defmethod frame-properties ((frame application-frame)
+                             &optional (property nil propertyp))
+  (if propertyp
+      (get-property frame property)
+      (slot-value frame 'properties)))
 
-(defmethod (setf frame-properties) (value (frame application-frame) property)
-  (set-property frame property value))
+(defmethod (setf frame-properties) (value (frame application-frame)
+                                    &optional (property nil propertyp))
+  (if propertyp
+      (set-property frame property value)
+      (setf (slot-value frame 'properties) value)))
 
 ;;; Command loop interface
 

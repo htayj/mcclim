@@ -254,8 +254,8 @@ panes."))
 (defgeneric frame-replay (frame stream &optional region))
 (defgeneric notify-user (frame message &key associated-window title
                                documentation exit-boxes name style text-style))
-(defgeneric frame-properties (frame property))
-(defgeneric (setf frame-properties) (value frame property))
+(defgeneric frame-properties (frame &optional property))
+(defgeneric (setf frame-properties) (value frame &optional property))
 
 ;;; 28.3.1 Interface with Presentation Types
 
