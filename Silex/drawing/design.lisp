@@ -417,12 +417,13 @@
 
 (declaim (inline color-blend-function))
 (defun color-blend-function (r1 g1 b1 o1  r2 g2 b2 o2)
-  (let* ((o3 (+ o1 (* (- 1 o1) o2)))
-         (r3 (/ (+ (* r1 o1) (* (- 1 o1) o2 r2)) o3))
-         (g3 (/ (+ (* g1 o1) (* (- 1 o1) o2 g2)) o3))
-         (b3 (/ (+ (* b1 o1) (* (- 1 o1) o2 b2)) o3)))
-    (values
-     r3 g3 b3 o3)))
+  (let ((o3 (+ o1 (* (- 1 o1) o2))))
+    (if (zerop o3)
+        (values 0 0 0 0)
+        (values (/ (+ (* r1 o1) (* (- 1 o1) o2 r2)) o3)
+                (/ (+ (* g1 o1) (* (- 1 o1) o2 g2)) o3)
+                (/ (+ (* b1 o1) (* (- 1 o1) o2 b2)) o3)
+                o3))))
 
 ;;;
 
@@ -501,7 +502,7 @@
         (multiple-value-call #'color-blend-function
           (color-rgba fg)
           (color-rgba bg))
-      (make-uniform-compositum (make-rgb-color r g b) o)) ))
+      (make-uniform-compositum (make-rgb-color r g b) o))))
 
 (defclass uniform-compositum (in-compositum)
   ;; we use this class to represent rgbo values
@@ -597,7 +598,7 @@
                               (opacity-value mask))))
 
 (defmethod compose-in ((ink opacity) (mask uniform-compositum))
-  (make-opacity (* (opacity-value mask)
+  (make-opacity (* (opacity-value ink)
                    (opacity-value (compositum-mask mask)))))
 
 (defmethod compose-in ((ink color) (mask uniform-compositum))
@@ -618,102 +619,6 @@
   (compose-in (compositum-ink ink)
               (compose-in (compositum-mask ink)
                           mask)))
-
-#+nyi
-(defmethod compose-in ((ink opacity) (mask in-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink color) (mask in-compositum))
-  (declare (ignorable ink mask))
-  )
-
-
-;;; OUT-COMPOSITUM
-
-#+nyi
-(defmethod compose-in ((ink out-compositum) (mask out-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink out-compositum) (mask in-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink out-compositum) (mask uniform-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink out-compositum) (mask opacity))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink uniform-compositum) (mask out-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink opacity) (mask out-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink color) (mask out-compositum))
-  (declare (ignorable ink mask))
-  )
-
-
-;;; OVER-COMPOSITUM
-
-#+nyi
-(defmethod compose-in ((ink over-compositum) (mask over-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink over-compositum) (mask out-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink over-compositum) (mask in-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink over-compositum) (mask uniform-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink over-compositum) (mask opacity))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink out-compositum) (mask over-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink uniform-compositum) (mask over-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink opacity) (mask over-compositum))
-  (declare (ignorable ink mask))
-  )
-
-#+nyi
-(defmethod compose-in ((ink color) (mask over-compositum))
-  (declare (ignorable ink mask))
-  )
 
 ;;;; -----------------------------------------------------------------
 ;;;;
@@ -791,140 +696,9 @@
      o)))
 
 (defmethod compose-over ((foreground opacity) (background uniform-compositum))
-  (multiple-value-bind (r g b o)
-      (multiple-value-call #'color-blend-function
-        (color-rgb foreground)
-        (color-rgb (compositum-ink background))
-        (opacity-value (compositum-mask background)))
-    (make-uniform-compositum
-     (make-rgb-color r g b)
-     o)))
-
-;;; IN-COMPOSITUM
-
-#+nyi
-(defmethod compose-over ((foreground in-compositum) (background in-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground in-compositum) (background uniform-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground in-compositum) (background opacity))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground in-compositum) (background color))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground uniform-compositum) (background in-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground opacity) (background in-compositum))
-  (declare (ignorable foreground background))
-  )
-
-;;; OUT-COMPOSITUM
-
-#+nyi
-(defmethod compose-over ((foreground out-compositum) (background out-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground out-compositum) (background in-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground out-compositum) (background uniform-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground out-compositum) (background opacity))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground out-compositum) (background color))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground in-compositum) (background out-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground uniform-compositum) (background out-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground color) (background out-compositum))
-  (declare (ignorable foreground background))
-  )
-
-;;; OVER-COMPOSITUM
-
-#+nyi
-(defmethod compose-over ((foreground over-compositum) (background over-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground over-compositum) (background out-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground over-compositum) (background in-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground over-compositum) (background uniform-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground over-compositum) (background opacity))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground over-compositum) (background color))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground out-compositum) (background over-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground in-compositum) (background over-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground uniform-compositum) (background over-compositum))
-  (declare (ignorable foreground background))
-  )
-
-#+nyi
-(defmethod compose-over ((foreground opacity) (background over-compositum))
-  (declare (ignorable foreground background))
-  )
+  (make-instance 'over-compositum
+    :foreground foreground
+    :background background))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

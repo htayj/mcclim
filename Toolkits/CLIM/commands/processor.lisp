@@ -399,9 +399,3 @@
                     (with-output-as-presentation (stream value 'command)
                       (write-string name stream)))))))
      command-table)))
-
-#+nyi ;; IMPLEMENTME
-(defun menu-choose-command-from-command-table
-    (command-table
-     &key associated-window default-style label
-          cache unique-id id-test cache-value cache-test))

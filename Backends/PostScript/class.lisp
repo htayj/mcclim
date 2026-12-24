@@ -24,7 +24,9 @@
 
 ;;;; Medium
 
-(defclass postscript-medium (postscript-font-medium) ())
+(defclass postscript-medium (climb:output-copying-medium-mixin
+                             postscript-font-medium)
+  ())
 
 (defmacro postscript-medium-graphics-state (medium)
   `(first (slot-value (medium-sheet ,medium) 'graphics-state-stack)))
@@ -37,7 +39,8 @@
              "Unknown")
   #-unix "")
 
-(defclass postscript-stream (sheet-leaf-mixin
+(defclass postscript-stream (climb:output-copying-stream-mixin
+                             sheet-leaf-mixin
                              sheet-mute-input-mixin
                              sheet-mute-repainting-mixin
                              clim-stream-pane)

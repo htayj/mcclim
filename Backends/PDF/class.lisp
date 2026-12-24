@@ -24,7 +24,9 @@
 
 ;;;; Medium
 
-(defclass pdf-medium (clim-postscript-font:postscript-font-medium) ())
+(defclass pdf-medium (climb:output-copying-medium-mixin
+                      clim-postscript-font:postscript-font-medium)
+  ())
 
 (defmacro pdf-medium-graphics-state (medium)
   `(first (slot-value (medium-sheet ,medium) 'graphics-state-stack)))
@@ -37,7 +39,8 @@
   (or #+unix (get-environment-variable "USER")
       "Unknown"))
 
-(defclass clim-pdf-stream (sheet-leaf-mixin
+(defclass clim-pdf-stream (climb:output-copying-stream-mixin
+                           sheet-leaf-mixin
                            sheet-mute-input-mixin
                            sheet-mute-repainting-mixin
                            clim-stream-pane)

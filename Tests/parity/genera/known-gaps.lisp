@@ -108,3 +108,6 @@
 
 ("Genera does not return from an ambiguous choice"
  "accept.member-ambiguous")
+
+("Genera signals an array error when it copies the text of an empty history"
+ "copy-text.empty")

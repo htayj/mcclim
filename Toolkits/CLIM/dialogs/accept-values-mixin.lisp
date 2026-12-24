@@ -578,6 +578,8 @@
    (prompt :accessor av-command-button-prompt :initarg :prompt)
    (stream :accessor av-command-button-stream :initarg :stream)
    (documentation :accessor av-command-button-documentation :initarg :documentation)
+   (cache-value :reader av-command-button-cache-value :initarg :cache-value)
+   (cache-test :reader av-command-button-cache-test :initarg :cache-test)
    (resynchronize :accessor av-command-button-resynchronize :initarg :resynchronize)))
 
 (defun ensure-command-button (stream &rest args &key query-identifier &allow-other-keys)
@@ -597,7 +599,9 @@
       (do-sequence (button (buttons stream))
         (formatting-cell (real)
           (updating-output (real :unique-id (query-identifier button)
-                                 :id-test #'equal)
+                                 :id-test #'equal
+                                 :cache-value (av-command-button-cache-value button)
+                                 :cache-test (av-command-button-cache-test button))
             (present* button stream)))))))
 
 (define-presentation-method present
@@ -608,20 +612,29 @@
                                           :highlight-background +light-yellow+)
     (funcall (av-command-button-prompt object) stream)))
 
+;;; A cached presentation holds the button of the pass that displayed it, but the
+;;; action closes over the variables of the latest pass.
+(defun current-av-button (button)
+  (or (find-av-button (query-identifier button) (av-command-button-stream button))
+      button))
+
 (define-presentation-action act-av-execute-button
     (accept-values-command-button nil accept-values-pane
      :pointer-documentation ((object stream)
-                             (funcall (av-command-button-documentation object) stream)))
+                             (funcall (av-command-button-documentation
+                                       (current-av-button object))
+                                      stream)))
     (object)
-  (av-execute-action (av-command-button-stream object)
-                     (av-command-button-action object)
-                     (av-command-button-resynchronize object)))
+  (let ((button (current-av-button object)))
+    (av-execute-action (av-command-button-stream button)
+                       (av-command-button-action button)
+                       (av-command-button-resynchronize button))))
 
 (defmethod invoke-accept-values-command-button
     ((stream accept-values-mixin) continuation view prompt
      &key (documentation prompt) (query-identifier prompt)
-          cache-value cache-test resynchronize)
-  (declare (ignore view cache-value cache-test))
+          (cache-value t) (cache-test #'eql) resynchronize)
+  (declare (ignore view))
   (let ((pval (if (functionp prompt)
                   prompt
                   (lambda (stream)
@@ -635,13 +648,17 @@
                                   :action continuation
                                   :prompt pval
                                   :documentation dval
+                                  :cache-value cache-value
+                                  :cache-test cache-test
                                   :resynchronize resynchronize)))
 
 (defmacro accept-values-command-button
     ((&optional (stream t) &rest args
-      &key documentation query-identifier resynchronize)
+      &key documentation query-identifier (cache-value t) (cache-test '#'eql)
+           resynchronize)
      prompt &body body)
-  (declare (ignore documentation query-identifier resynchronize))
+  (declare (ignore documentation query-identifier cache-value cache-test
+                   resynchronize))
   (with-stream-designator (stream '*standard-input*)
     (with-gensyms (cont)
       `(flet ((,cont () ,@body))

@@ -383,7 +383,11 @@ maximum size according to `frame')."
 
 ;;; Spec function
 ;;; FIXME write a decent implementation -- this is just to have it done. -- jd
-(defun menu-choose-command-from-command-table (command-table &rest args)
+(defun menu-choose-command-from-command-table
+    (command-table
+     &key associated-window text-style (default-style text-style) label
+          cache (unique-id command-table) (id-test #'eql)
+          cache-value (cache-test #'eql))
   (collect (tab cmd)
     (map-over-command-table-menu-items
      #'(lambda (item-name accelerator item)
@@ -392,19 +396,27 @@ maximum size according to `frame')."
            (:menu    (tab item))
            (:command (cmd item))))
      command-table)
-    (flet ((printer (item &optional (stream *standard-output*))
-             (if (stringp item)
-                 (print-menu-item (list item :active nil) stream)
-                 (print-menu-item (command-menu-item-name item) stream))))
-      (let ((item
-              (apply #'menu-choose (append
-                                    (list* "Commands" (cmd))
-                                    (list* "SubMenus" (tab)))
-                     :printer #'printer
-                     args)))
-        (when (typep item '%menu-item)
-          (case (command-menu-item-type item)
-            (:menu (apply #'menu-choose-command-from-command-table
-                          (find-command-table (command-menu-item-value item))
-                          args))
-            (:command (command-menu-item-value item))))))))
+    (let ((menu-args (list :associated-window associated-window
+                           :text-style default-style
+                           :label label
+                           :cache cache
+                           :id-test id-test
+                           :cache-value cache-value
+                           :cache-test cache-test)))
+      (flet ((printer (item &optional (stream *standard-output*))
+               (if (stringp item)
+                   (print-menu-item (list item :active nil) stream)
+                   (print-menu-item (command-menu-item-name item) stream))))
+        (let ((item
+                (apply #'menu-choose (append
+                                      (list* "Commands" (cmd))
+                                      (list* "SubMenus" (tab)))
+                       :printer #'printer
+                       :unique-id unique-id
+                       menu-args)))
+          (when (typep item '%menu-item)
+            (case (command-menu-item-type item)
+              (:menu (apply #'menu-choose-command-from-command-table
+                            (find-command-table (command-menu-item-value item))
+                            menu-args))
+              (:command (command-menu-item-value item)))))))))

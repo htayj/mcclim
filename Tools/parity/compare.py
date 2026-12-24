@@ -26,7 +26,8 @@ def lambda_issues(spec, impl, extra_keys=(), extra_allow=False):
                       f"{'any number' if most(spec) == float('inf') else most(spec)}")
     elif most(impl) > most(spec) and not got > need:
         if open_ended:
-            if got < need:
+            named = got + len(impl.get("optional", []))
+            if named < need:
                 unnamed.append("arguments not named in the lambda list")
             elif not spec.get("has_key"):
                 adds.append("takes &rest")
@@ -35,7 +36,7 @@ def lambda_issues(spec, impl, extra_keys=(), extra_allow=False):
                           f"spec {most(spec)}")
         else:
             adds.append(f"takes {most(impl) - most(spec)} more optional arguments")
-    if got < need <= most(impl) and not open_ended:
+    if got < need <= got + len(impl.get("optional", [])):
         adds.append(f"requires only {got} of {need} arguments")
     accepted = set(impl.get("keys", [])) | set(extra_keys)
     absorbs = impl.get("allow") or extra_allow or open_ended

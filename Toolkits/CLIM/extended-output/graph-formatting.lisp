@@ -170,6 +170,8 @@
     :initarg :within-generation-separation)
    (maximize-generations
     :initarg :maximize-generations)
+   (hash-table
+    :initarg :hash-table)
    (root-nodes
     :accessor graph-root-nodes)
    (arc-drawer
@@ -183,6 +185,7 @@
                      :cutoff-depth nil
                      :merge-duplicates nil
                      :maximize-generations nil
+                     :hash-table nil
                      :arc-drawer nil
                      :arc-drawing-options nil))
 
@@ -242,9 +245,6 @@
 
 ;;;;
 
-;;; Modified to make this obey the spec better by using a hash-table
-;;; for detecting previous nodes only when the duplicate-test argument
-;;; permits it.  [2005/08/10:rpg]
 (defmethod generate-graph-nodes ((graph-output-record standard-graph-output-record)
                                  stream root-objects
                                  object-printer inferior-producer
@@ -253,9 +253,11 @@
          (merge-duplicates (slot-value graph-output-record 'merge-duplicates))
          (node-list '())
          (next-generation '())
-         (hashed (and merge-duplicates
-                      (member duplicate-test '(#'eq #'eql #'equal #'equalp))))
-         (hash-table (and hashed (make-hash-table :test duplicate-test))))
+         (hash-table (and merge-duplicates
+                          (slot-value graph-output-record 'hash-table)))
+         (hashed (not (null hash-table))))
+    (when hashed
+      (clrhash hash-table))
     (labels
         ((lookup (key)
            (when merge-duplicates

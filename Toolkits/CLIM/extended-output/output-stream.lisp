@@ -38,8 +38,9 @@
                      :horizontal-spacing 2))
 
 (defmethod initialize-instance :after
-    ((stream standard-extended-output-stream) &rest args)
-  (with-keywords-selected (args (:margins :text-margins
+    ((stream standard-extended-output-stream) &rest args &key text-margin)
+  (declare (ignore text-margin))
+  (with-keywords-selected (args (:margins :text-margins :text-margin
                                  :line-direction :page-direction
                                  :end-of-line-action :end-of-page-action
                                  :vertical-spacing :horizontal-spacing))
@@ -218,7 +219,7 @@
   (setf (stream-text-margins stream)
         (if margin
             `(:right (:absolute ,margin))
-            `(:right (:relative 0)))))
+            `(:right ,(getf +default-margins+ :right)))))
 
 ;;; FIXME this is incorrect -- CLIM II specifies this function to measure the
 ;;; line "from the baseline of the text-style to its ascent". On the other hand

@@ -189,6 +189,7 @@
 
 (define-event-class pointer-event (device-event)
   ((source :initarg :pointer :reader pointer-event-pointer)
+   (button :initarg :button :initform nil)
    (sheet-x :reader pointer-event-x)
    (sheet-y :reader pointer-event-y)
    (x :reader pointer-event-native-x)
@@ -221,7 +222,8 @@
             :reader pointer-event-delta-y)))
 
 (define-event-class pointer-motion-event   (pointer-event) ())
-(define-event-class pointer-boundary-event (pointer-motion-event)   ())
+(define-event-class pointer-boundary-event (pointer-motion-event)
+  ((kind :initarg :kind :initform nil :reader pointer-boundary-event-kind)))
 (define-event-class pointer-enter-event    (pointer-boundary-event) ())
 (define-event-class pointer-exit-event     (pointer-boundary-event) ())
 

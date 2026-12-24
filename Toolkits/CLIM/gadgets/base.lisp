@@ -305,8 +305,24 @@
                 :accessor gadget-label)))
 
 (defclass labelled-gadget-mixin (labelled-gadget)
-  ;; Try to be compatible with Lispworks' CLIM.
-  ())
+  ((align-x :initarg :align-x
+            :initform :center
+            :accessor gadget-label-align-x)
+   (align-y :initarg :align-y
+            :initform :center
+            :accessor gadget-label-align-y)))
+
+(defmethod (setf gadget-label-align-x) :after (value (gadget labelled-gadget-mixin))
+  (declare (ignore value))
+  (repaint-gadget-label gadget))
+
+(defmethod (setf gadget-label-align-y) :after (value (gadget labelled-gadget-mixin))
+  (declare (ignore value))
+  (repaint-gadget-label gadget))
+
+(defun repaint-gadget-label (gadget)
+  (when (and (sheetp gadget) (sheet-grafted-p gadget))
+    (dispatch-repaint gadget (sheet-region gadget))))
 
 ;;;
 ;;; Range-gadget

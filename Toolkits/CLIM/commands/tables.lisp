@@ -176,6 +176,32 @@
           (apply-with-command-table-inheritance #'map-func command-table)
           (map-func command-table)))))
 
+(defun command-table-complete-input
+    (command-table string action &key frame include-disabled-commands)
+  (let ((names (make-hash-table :test #'equal))
+        (possibilities '()))
+    (map-over-command-table-names
+     (lambda (name command-name)
+       (unless (gethash name names)
+         (setf (gethash name names) t)
+         (when (or include-disabled-commands
+                   (null frame)
+                   (command-enabled command-name frame))
+           (push (list name command-name) possibilities))))
+     (find-command-table command-table))
+    (setf possibilities (nreverse possibilities))
+    (flet ((complete (action)
+             (multiple-value-list
+              (complete-from-possibilities string possibilities '(#\Space)
+                                           :action action))))
+      (if (eq action :complete)
+          (let ((abbreviated (complete :complete-maximal))
+                (literal (complete :complete)))
+            (values-list (if (and (second literal) (not (second abbreviated)))
+                             literal
+                             abbreviated)))
+          (values-list (complete action))))))
+
 (defun command-present-in-command-table-p (command-name command-table)
   (let ((table (find-command-table command-table)))
     (let ((ht (slot-value table 'commands)))

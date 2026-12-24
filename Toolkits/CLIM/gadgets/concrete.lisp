@@ -15,17 +15,26 @@
                             activate/deactivate-repaint-mixin
                             enter/exit-arms/disarms-mixin
                             push-button)
-  ((pressedp          :initform nil)
-   (show-as-default-p :type boolean
-                      :initform nil
-                      :initarg :show-as-default-p
-                      :accessor push-button-show-as-default-p))
+  ((pressedp :initform nil))
   (:default-initargs
    :background *3d-normal-color*
    :align-x :center
    :align-y :center
    :x-spacing 4
    :y-spacing 4))
+
+(defgeneric push-button-show-as-default-p (gadget)
+  (:method ((gadget push-button))
+    (push-button-show-as-default gadget)))
+
+(defgeneric (setf push-button-show-as-default-p) (value gadget)
+  (:method (value (gadget push-button))
+    (setf (push-button-show-as-default gadget) value)))
+
+(defmethod (setf push-button-show-as-default) :after (value (pane push-button-pane))
+  (declare (ignore value))
+  (when (sheet-grafted-p pane)
+    (dispatch-repaint pane (sheet-region pane))))
 
 (defmethod compose-space ((gadget push-button-pane) &key width height)
   (declare (ignore width height))
@@ -65,6 +74,10 @@
       (draw-bordered-rectangle* pane x1 y1 x2 y2
                                 :border-width 1
                                 :style (if (and pressedp armed) :inset :outset))
+      (when (push-button-show-as-default pane)
+        (draw-rectangle* pane (+ x1 1) (+ y1 1) (- x2 1) (- y2 1)
+                         :filled nil :line-thickness 2
+                         :ink (effective-gadget-foreground pane)))
       (let* ((x-spacing (pane-x-spacing pane))
              (y-spacing (pane-y-spacing pane))
              (border-thickness *3d-border-thickness*)
