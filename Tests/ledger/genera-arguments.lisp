@@ -743,3 +743,16 @@
                (apply #'notify-user frame "message" '(:title "title" :nonsense 1)))))
   (is (equal '("FRAME" "MESSAGE" "&REST" "OPTIONS")
              (mapcar #'symbol-name (sb-introspect:function-lambda-list #'notify-user)))))
+
+(test ledger.genera-arguments.streamless-macros
+  "FILLING-OUTPUT and TRACKING-POINTER default to *STANDARD-OUTPUT*."
+  (with-degraft-frame (frame near)
+    (let ((*standard-output* near))
+      (is (eql 1 (eval '(filling-output () (write-string "word") 1))))
+      (is (search "word" (with-output-to-string (text)
+                                (copy-textual-output-history near text))))
+      (queue-pointer near 'pointer-motion-event 30 40)
+      (is (eq near (within-seconds (5)
+                     (eval '(block nil
+                             (tracking-pointer ()
+                               (:pointer-motion (&key window) (return window)))))))))))
