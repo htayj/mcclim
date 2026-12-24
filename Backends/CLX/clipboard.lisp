@@ -283,11 +283,17 @@
 (defmacro outstanding-requests (port)
   `(climi::ref-property ,port 'outstanding-requests))
 
-(defun find-outstanding-request (port box property)
-  (declare (ignore box))
+(defun find-outstanding-request (port property)
   (find (string property) (outstanding-requests port)
         :key #'selection-token-property
         :test #'string=))
+
+(defun find-oldest-refused-request (port box time)
+  (find-if (lambda (action)
+             (and (eql box (sel:selection-box action))
+                  (eql time (selection-token-timestamp action))))
+           (outstanding-requests port)
+           :from-end t))
 
 (defun push-outstanding-request (port box action)
   (declare (ignore box))
@@ -376,8 +382,9 @@
     t))
 
 (defun process-selection-notify (port window target property box time)
-  (declare (ignore time))
-  (when-let ((action (find-outstanding-request port box property)))
+  (when-let ((action (if (member property '(nil :none))
+                         (find-oldest-refused-request port box time)
+                         (find-outstanding-request port property))))
     (labels ((clx-request-none-selection-target ()
                (let ((event (make-instance 'sel:selection-abort-event
                                            :sheet (sel:selection-sheet action)
