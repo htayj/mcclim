@@ -48,13 +48,9 @@
       (with-new-output-record (stream nil nil :parent parent)
         (funcall continuation))))
 
-;;; XXX The spec calls out that the presentation generic function has keyword
-;;; arguments acceptably and for-context-type, but the examples I've seen don't
-;;; mention them at all in the methods defined for present.  So, leave them out
-;;; of the generic function lambda list...
 (define-presentation-generic-function %present present
   (type-key parameters options object type stream view
-   &key &allow-other-keys))
+   &key acceptably for-context-type &allow-other-keys))
 
 (define-default-presentation-method present
     (object type stream (view textual-view) &key acceptably for-context-type)

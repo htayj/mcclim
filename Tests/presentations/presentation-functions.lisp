@@ -149,3 +149,19 @@
                (= 1 (output-record-count parent)))))
       (is-true (parent-is-used-p t))
       (is-true (parent-is-used-p nil)))))
+
+(define-presentation-type quiet-type ())
+
+(test presentation-methods.keyword-arguments
+  "A method need not name the keyword arguments of the generic function."
+  (finishes
+    (eval '(define-presentation-method present
+            (object (type quiet-type) stream (view textual-view) &key)
+            (format stream "<~A>" object)))
+    (eval '(define-presentation-method accept
+            ((type quiet-type) stream (view textual-view) &key)
+            (read-char stream))))
+  (is (string= "<1>" (present-to-string 1 'quiet-type :acceptably t)))
+  (is (eql #\a (accept-from-string 'quiet-type "a" :default 1)))
+  (is (subsetp '(climi::acceptably climi::for-context-type)
+               (c2mop:generic-function-lambda-list #'climi::%present))))
