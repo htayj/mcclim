@@ -339,7 +339,7 @@ corresponding to a table cell within the column."))
      &optional erases moves draws erase-overlapping move-overlapping))
 
 (defgeneric propagate-output-record-changes-p
-    (record child mode old-position old-bounding-rectangle))
+    (record child mode &optional old-position old-bounding-rectangle))
 
 (defgeneric propagate-output-record-changes
     (record child mode
@@ -355,7 +355,7 @@ corresponding to a table cell within the column."))
      &key unique-id unique-id-test))
 (defgeneric output-record-contents-ok (record))
 (defgeneric recompute-contents-ok (record))
-(defgeneric cache-output-record (record child unique-id))
+(defgeneric cache-output-record (record child unique-id &optional id-test))
 (defgeneric decache-child-output-record (record child use-old-elements))
 (defgeneric find-cached-output-record
     (record use-old-elements record-type

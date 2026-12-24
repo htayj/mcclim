@@ -193,3 +193,41 @@
           (is (every #'null (mapcar #'output-record-parent records)))
           (signals error (erase-output-record records stream))
           (finishes (erase-output-record records stream nil)))))))
+
+(defun make-ledger-updating-record (stream unique-id)
+  (updating-output (stream :unique-id unique-id :id-test #'equal)
+    (draw-rectangle* stream 0 0 10 10)))
+
+(test ledger.genera-arguments.cache-output-record
+  "The ids are compared with the given test, and a second record for one id is an error."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let* ((stream (find-pane-named frame 'plain))
+           (first (make-ledger-updating-record stream (list 1)))
+           (second (make-ledger-updating-record stream (list 2))))
+      (flet ((find-record (cache id test)
+               (find-cached-output-record cache nil t :unique-id id :unique-id-test test)))
+        (dolist (arguments (list nil (list #'equal)))
+          (let ((cache (make-ledger-updating-record stream (list :cache arguments))))
+            (apply #'cache-output-record cache first (list :id) arguments)
+            (is (eq first (climi::get-from-map cache (list :id) #'equal)))
+            (finishes (apply #'cache-output-record cache first (list :id) arguments))
+            (signals error (apply #'cache-output-record cache second (list :id) arguments))
+            (handler-bind ((error #'continue))
+              (apply #'cache-output-record cache second (list :id) arguments))
+            (is (eq second (climi::get-from-map cache (list :id) #'equal)))))
+        (let ((cache (make-ledger-updating-record stream :eq-cache)))
+          (cache-output-record cache first (list :id) #'eq)
+          (finishes (cache-output-record cache second (list :id) #'eq))
+          (is (null (find-record stream (list :id) #'equal))))))))
+
+(test ledger.genera-arguments.propagate-output-record-changes-p
+  "The old rectangle is by default the one the child had before."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let* ((stream (find-pane-named frame 'plain))
+           (child (make-ledger-updating-record stream :child))
+           (parent (output-record-parent child)))
+      (setf (rectangle-edges* (climi::old-bounds child)) (bounding-rectangle* child))
+      (is (not (propagate-output-record-changes-p parent child :change)))
+      (is (not (propagate-output-record-changes-p parent child :change nil)))
+      (setf (rectangle-edges* (climi::old-bounds child)) (values 0 0 1 1))
+      (is (not (null (propagate-output-record-changes-p parent child :change)))))))
