@@ -55,3 +55,104 @@
   (lambda (queue event delay)
     (call-original queue event delay)
     (setf (climi::schedule-queue queue) (reverse (climi::schedule-queue queue)))))
+
+(define-planted-defect input.minus-is-the-first-digit
+    (:suite :mcclim.properties.input
+     :method (climi::ie-negative-argument (climi::edward-mixin t t t)))
+  (lambda (sheet buffer event numeric-argument)
+    (call-original sheet buffer event numeric-argument)
+    (setf (climi::numeric-argument-magnitude sheet) 1)))
+
+(define-planted-defect input.list-ends-inside-a-string
+    (:suite :mcclim.properties.input :function climi::scan-list)
+  (lambda (items position backward)
+    (call-original (substitute #\a #\" items) position backward)))
+
+(define-planted-defect input.transpose-stops-before-the-end
+    (:suite :mcclim.properties.input :function climi::edward-transpose)
+  (lambda (editor scanner)
+    (call-original editor scanner)
+    (climi::smooth-backward-item (climi::edit-cursor editor))))
+
+(define-planted-defect input.parentheses-leave-the-cursor-outside
+    (:suite :mcclim.properties.input
+     :method (climi::ie-insert-parentheses (climi::edward-mixin cluffer:buffer t t)))
+  (lambda (sheet buffer event numeric-argument)
+    (call-original sheet buffer event numeric-argument)
+    (climi::smooth-forward-item (climi::edit-cursor sheet))))
+
+(define-planted-defect input.capitalize-upcases-the-whole-word
+    (:suite :mcclim.properties.input
+     :method (climi::ie-capitalize-word (climi::edward-mixin cluffer:buffer t t)))
+  (lambda (sheet buffer event numeric-argument)
+    (declare (ignore buffer event))
+    (climi::edward-change-words sheet numeric-argument
+                                (lambda (character previous)
+                                  (declare (ignore previous))
+                                  (char-upcase character)))))
+
+(define-planted-defect input.words-include-punctuation
+    (:suite :mcclim.properties.input :function climi::word-item-p)
+  (lambda (item)
+    (or (call-original item) (eql item #\,))))
+
+(define-planted-defect input.scrolling-ignores-the-count
+    (:suite :mcclim.properties.input :function climi::scroll-frame-output)
+  (lambda (count direction)
+    (declare (ignore count))
+    (call-original 1 direction)))
+
+(define-planted-defect input.kill-entries-are-never-equal
+    (:suite :mcclim.properties.input :function climi::items-equal)
+  (constantly nil))
+
+(define-planted-defect input.erased-objects-are-saved-reversed
+    (:suite :mcclim.properties.input :function climi::edward-delete-objects)
+  (lambda (editor count delete-item end-p merge)
+    (declare (ignore merge))
+    (call-original editor count delete-item end-p :back)))
+
+(define-planted-defect input.accept-help-ignores-an-outer-override
+    (:suite :mcclim.properties.input :function climi::extend-accept-help)
+  (lambda (clauses type mode help)
+    (call-original clauses type (if (eq mode :normal) :append mode) help)))
+
+(define-planted-defect input.help-forgets-the-subhelp
+    (:suite :mcclim.properties.input :function climi::ordered-accept-help)
+  (lambda ()
+    (last (call-original))))
+
+(define-planted-defect input.completion-refuses-any-input
+    (:suite :mcclim.properties.input
+     :method (complete-input (input-editing-stream t)))
+  (lambda (stream function &rest arguments)
+    (apply #'call-original stream function :allow-any-input nil arguments)))
+
+(define-planted-defect input.typing-ignores-the-count
+    (:suite :mcclim.properties.input
+     :method (climi::ie-insert-object (climi::edward-mixin cluffer:buffer t t)))
+  (lambda (sheet buffer event numeric-argument)
+    (declare (ignore numeric-argument))
+    (call-original sheet buffer event 1)))
+
+(define-planted-defect input.replacing-deletes-one-more
+    (:suite :mcclim.properties.input :function climi::smooth-replace-region)
+  (lambda (cursor start end items)
+    (call-original cursor start end items)
+    (climi::smooth-delete-item cursor)))
+
+(define-planted-defect input.transpose-starts-from-the-next-word
+    (:suite :mcclim.properties.input :function climi::edward-transpose)
+  (lambda (editor scanner)
+    (climi::edward-move-over editor scanner 1)
+    (call-original editor scanner)))
+
+(define-planted-defect input.own-kill-counts-as-foreign
+    (:suite :mcclim.properties.input :function climi::smooth-newest-kill-object)
+  (constantly #()))
+
+(define-planted-defect input.counted-deletion-starts-an-entry
+    (:suite :mcclim.properties.input :function climi::edward-delete-objects)
+  (lambda (editor &rest arguments)
+    (setf (climi::last-command editor) nil)
+    (apply #'call-original editor arguments)))

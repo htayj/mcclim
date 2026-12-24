@@ -117,28 +117,29 @@
  "command.present.unnamed"
  "command.present.unknown")
 
-("S-expression commands and parenthesis insertion are missing from the input editor"
- "editor.forward-sexp"
- "editor.backward-sexp"
- "editor.delete-sexp"
- "editor.rubout-sexp"
- "editor.make-parentheses"
- "editor.transpose-sexps")
-
-("Word case commands are missing from the input editor"
- "editor.upcase-word"
- "editor.downcase-word"
- "editor.capitalize-word")
-
-("Input editor transposition of words, yank-next and scrolling behave differently"
- "editor.transpose-words"
- "editor.yank-next"
- "editor.scroll-forward")
-
-("Digits and minus with Control are not numeric arguments in the fork"
- "editor.numeric-forward"
- "editor.numeric-delete"
+("Genera takes a minus sign typed first for the first digit, so that minus and two make minus eight"
  "editor.numeric-backward")
+
+("Genera stops inside a vector and at a parenthesis in a string going forward, though not going backward"
+ "editor.forward-sexp-vector"
+ "editor.forward-sexp-parenthesis-in-string")
+
+("Genera swaps the last separator character with the separators before it, or splits an expression, when it transposes things that are not exactly one character apart"
+ "editor.transpose-sexps-adjacent"
+ "editor.transpose-sexps-two-spaces"
+ "editor.transpose-words-comma")
+
+("Genera changes no word when the count is too large for Meta-U, though Meta-C changes those there are, and Meta-C ignores the sign"
+ "editor.upcase-word-count-too-large"
+ "editor.capitalize-word-minus")
+
+("Genera enters a character typed after a count below one at the end instead of at the cursor"
+ "editor.numeric-typed-minus")
+
+("A single deletion joins the kill before it, a count selects a kill to yank, and words end at punctuation in Genera"
+ "editor.delete-after-kill"
+ "editor.yank-count"
+ "editor.forward-word-punctuation")
 
 ("An unbound control key ends the input in Genera and is ignored in the fork"
  "editor.control-meta-d"

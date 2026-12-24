@@ -33,9 +33,15 @@
     :initform nil)
    ;; (edward-undo-history :reader edward-undo-history)
    ;; (edward-redo-history :reader edward-redo-history)
-   (edward-numarg
-    :accessor numeric-argument
-    :initform 1)))
+   (numeric-argument-sign
+    :accessor numeric-argument-sign
+    :initform 1)
+   (numeric-argument-magnitude          ; NIL when no digits were given
+    :accessor numeric-argument-magnitude
+    :initform nil)
+   (numeric-argument-pending-p
+    :accessor numeric-argument-pending-p
+    :initform nil)))
 
 (defmethod initialize-instance :after ((editor edward-mixin) &key)
   (let* ((buffer (input-editor-buffer editor))
@@ -48,11 +54,11 @@
           (gethash :pre-edit (slides editor)) (make-buffer-slide))))
 
 (defmethod note-input-editor-command-executed :after ((editor edward-mixin) last)
-  (flet ((maybe-detach (slide expected)
-           (unless (eq last expected)
+  (flet ((maybe-detach (slide &rest expected)
+           (unless (member last expected)
              (when (mark-attached-p slide)
                (detach-mark slide)))))
-    (maybe-detach (find-slide editor :select) :motion)
+    (maybe-detach (find-slide editor :select) :motion :scroll)
     (maybe-detach (find-slide editor :yank) :yank))
   ;; Update the selection (only when it is active).
   (let ((slide (find-slide editor :select)))
@@ -96,11 +102,59 @@
 
 (defmethod shared-initialize :after ((object edward-mixin) slot-names &key)
   (declare (ignore slot-names))
-  (setf (numeric-argument object) 1))
+  (reset-numeric-argument object))
+
+;;; Numeric arguments
+
+(defparameter *maximal-numeric-argument* 99999)
+
+(defmethod numeric-argument ((editor edward-mixin))
+  (* (numeric-argument-sign editor)
+     (or (numeric-argument-magnitude editor) 1)))
+
+(defmethod (setf numeric-argument) (value (editor edward-mixin))
+  (setf (numeric-argument-sign editor) (if (minusp value) -1 1)
+        (numeric-argument-magnitude editor) (min (abs value) *maximal-numeric-argument*))
+  value)
+
+(defmethod reset-numeric-argument ((editor edward-mixin))
+  (setf (numeric-argument-sign editor) 1
+        (numeric-argument-magnitude editor) nil
+        (numeric-argument-pending-p editor) nil))
+
+(defun extend-numeric-argument (editor magnitude)
+  (setf (numeric-argument-magnitude editor) (min magnitude *maximal-numeric-argument*)
+        (numeric-argument-pending-p editor) t))
+
+(defmethod invoke-with-numeric-argument ((editor edward-mixin) continuation)
+  (setf (numeric-argument-pending-p editor) nil)
+  (unwind-protect (funcall continuation (numeric-argument editor))
+    (unless (numeric-argument-pending-p editor)
+      (reset-numeric-argument editor))))
+
+(defmacro define-opposite-commands (&rest pairs)
+  "A command with a negative argument does what its opposite does."
+  (flet ((reversal (command opposite)
+           `(defmethod ,command :around ((sheet edward-mixin) buffer event numeric-argument)
+              (if (minusp numeric-argument)
+                  (,opposite sheet buffer event (- numeric-argument))
+                  (call-next-method)))))
+    `(progn ,@(loop for (command opposite) in pairs
+                    collect (reversal command opposite)
+                    collect (reversal opposite command)))))
+
+(define-opposite-commands
+  (ie-forward-object ie-backward-object)
+  (ie-forward-word ie-backward-word)
+  (ie-delete-object ie-erase-object)
+  (ie-delete-word ie-erase-word)
+  (ie-forward-sexp ie-backward-sexp)
+  (ie-delete-sexp ie-erase-sexp))
 
 ;;; Clipboard integration:
 ;;; - kill puts the text line in :clipboard
-;;; - yank uses the clipboard if available but does not modify the killring
+;;; - yank uses the clipboard if it holds something else than the newest kill,
+;;;   but does not modify the killring
 (defparameter *killring-uses-clipboard* t)
 
 (defun edward-kill-object (editor object merge)
@@ -123,9 +177,11 @@
          (items (smooth-get-kill-object history)))
     (when *killring-uses-clipboard*
       (when-let ((clipboard (clime:request-selection editor :clipboard 'string)))
-        ;; ensure that yank-next won't drop the top-most entry.
-        (smooth-get-kill-object history +1)
-        (setf items clipboard)))
+        (unless (string= clipboard
+                         (string-from-items (smooth-newest-kill-object history)))
+          ;; ensure that yank-next won't drop the top-most entry.
+          (smooth-get-kill-object history +1)
+          (setf items clipboard))))
     (when (zerop (length items))
       (beep editor)
       (return-from edward-yank-kill nil))
@@ -136,12 +192,13 @@
     (beep editor)
     (setf (last-command editor) :abort)
     (return-from edward-yank-next nil))
-  (let* ((history (kill-history editor))
-         (items (smooth-get-kill-object history -1)))
-    (when (zerop (length items))
-      (beep editor)
-      (return-from edward-yank-next nil))
-    items))
+  (loop with history = (kill-history editor)
+        with yanked = (slide-items (find-slide editor :yank))
+        repeat (cluffer:line-count history)
+        for items = (smooth-get-kill-object history -1)
+        unless (or (zerop (length items)) (items-equal items yanked))
+          return items
+        finally (beep editor)))
 
 (defun edward-insert-input (editor string cursor)
   (declare (ignore editor))
@@ -214,14 +271,16 @@
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
-        repeat numeric-argument
+        for step from 0 below numeric-argument
+        until (and (plusp step) (cluffer:end-of-buffer-p cursor))
         do (smooth-forward-item cursor)))
 
 (defmethod ie-forward-word
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
-        repeat numeric-argument
+        for step from 0 below numeric-argument
+        until (and (plusp step) (cluffer:end-of-buffer-p cursor))
         do (loop do (smooth-forward-item cursor)
                  until (or (cluffer:end-of-line-p cursor)
                            (cluffer:end-of-buffer-p cursor)
@@ -232,19 +291,45 @@
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
-        repeat numeric-argument
+        for step from 0 below numeric-argument
+        until (and (plusp step) (cluffer:beginning-of-buffer-p cursor))
         do (smooth-backward-item cursor)))
 
 (defmethod ie-backward-word
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event))
   (loop with cursor = (edit-cursor sheet)
-        repeat numeric-argument
+        for step from 0 below numeric-argument
+        until (and (plusp step) (cluffer:beginning-of-buffer-p cursor))
         do (loop do (smooth-backward-item cursor)
                  until (or (cluffer:beginning-of-line-p cursor)
                            (cluffer:beginning-of-buffer-p cursor)
                            (not (characterp (cluffer:item-before-cursor cursor)))
                            (eql (cluffer:item-before-cursor cursor) #\space)))))
+
+(defun edward-scan (editor scanner count)
+  "The items, the edit cursor position, and the position COUNT things away."
+  (let* ((cursor (edit-cursor editor))
+         (items (buffer-items (cluffer:buffer cursor)))
+         (start (cursor-linear-position cursor)))
+    (values items start (scan-repeatedly scanner items start count))))
+
+(defun edward-move-over (editor scanner count)
+  (multiple-value-bind (items start end) (edward-scan editor scanner count)
+    (declare (ignore items))
+    (if (= start end)
+        (beep editor)
+        (setf (cursor-linear-position (edit-cursor editor)) end))))
+
+(defmethod ie-forward-sexp
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
+  (edward-move-over sheet #'scan-sexp numeric-argument))
+
+(defmethod ie-backward-sexp
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
+  (edward-move-over sheet #'scan-sexp (- numeric-argument)))
 
 (defmethod ie-beginning-of-line
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
@@ -286,28 +371,36 @@
   (declare (ignore event))
   (smooth-move-line buffer (edit-cursor sheet) (- (* 4 numeric-arg))))
 
-(defmethod ie-erase-object
-    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
-  (declare (ignore event))
-  (let ((cursor (edit-cursor sheet))
-        (item nil))
-    (loop repeat numeric-argument do (setf item (smooth-erase-item cursor)))
-    item))
-
-(defmethod ie-delete-object
-    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
-  (declare (ignore event))
-  (let ((cursor (edit-cursor sheet))
-        (item nil))
-    (loop repeat numeric-argument do (setf item (smooth-delete-item cursor)))
-    item))
-
 ;;; Killing commands
 
 (defun make-vector (intitial-contents)
   (let ((size (length intitial-contents)))
     (make-array size  :adjustable t :fill-pointer t
                       :initial-contents intitial-contents)))
+
+;;; More than one deleted object goes to the kill ring.
+(defun edward-delete-objects (editor count delete-item end-p merge)
+  (loop with cursor = (edit-cursor editor)
+        for step from 0 below count
+        until (and (plusp step) (funcall end-p cursor))
+        collect (funcall delete-item cursor) into deleted
+        finally (when-let ((killed (and (> count 1) (remove nil deleted))))
+                  (edward-kill-object
+                   editor
+                   (make-vector (if (eq merge :front) (reverse killed) killed))
+                   merge))))
+
+(defmethod ie-erase-object
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
+  (edward-delete-objects sheet numeric-argument #'smooth-erase-item
+                         #'cluffer:beginning-of-buffer-p :front))
+
+(defmethod ie-delete-object
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
+  (edward-delete-objects sheet numeric-argument #'smooth-delete-item
+                         #'cluffer:end-of-buffer-p :back))
 
 (defmethod ie-erase-word
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
@@ -336,6 +429,24 @@
                            (not (characterp (cluffer:item-after-cursor cursor)))
                            (eql (cluffer:item-after-cursor cursor) #\space)))
         finally (edward-kill-object sheet (make-vector (nreverse killed)) :back)))
+
+(defun edward-kill-over (editor scanner count)
+  (multiple-value-bind (items start end) (edward-scan editor scanner count)
+    (let ((from (min start end))
+          (to (max start end)))
+      (smooth-replace-region (edit-cursor editor) from to #())
+      (edward-kill-object editor (subseq items from to)
+                          (if (minusp count) :front :back)))))
+
+(defmethod ie-delete-sexp
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
+  (edward-kill-over sheet #'scan-sexp numeric-argument))
+
+(defmethod ie-erase-sexp
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
+  (edward-kill-over sheet #'scan-sexp (- numeric-argument)))
 
 (defmethod ie-kill-line
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
@@ -435,6 +546,13 @@
     (smooth-insert-item cursor #\newline)
     (smooth-set-position cursor initial-line initial-position)))
 
+(defmethod ie-insert-parentheses
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event numeric-argument))
+  (let ((cursor (edit-cursor sheet)))
+    (smooth-insert-input cursor "()")
+    (smooth-backward-item cursor)))
+
 (defmethod ie-transpose-objects
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
@@ -451,30 +569,87 @@
       (smooth-insert-item cursor next)
       (smooth-insert-item cursor previous))))
 
-#+ (or)                                 ; requires more work
+;;; Swaps the thing around or after the cursor with the one before it, and leaves
+;;; whatever separates them in place.
+(defun edward-transpose (editor scanner)
+  (let* ((cursor (edit-cursor editor))
+         (items (buffer-items (cluffer:buffer cursor)))
+         (end-2 (funcall scanner items (cursor-linear-position cursor) nil))
+         (start-2 (and end-2 (funcall scanner items end-2 t)))
+         (start-1 (and start-2 (funcall scanner items start-2 t)))
+         (end-1 (and start-1 (funcall scanner items start-1 nil))))
+    (if (and end-1 (<= end-1 start-2))
+        (smooth-replace-region cursor start-1 end-2
+                               (concatenate 'vector
+                                            (subseq items start-2 end-2)
+                                            (subseq items end-1 start-2)
+                                            (subseq items start-1 end-1)))
+        (beep editor))))
+
+(defmethod ie-transpose-sexps
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event numeric-argument))
+  (edward-transpose sheet #'scan-sexp))
+
 (defmethod ie-transpose-words
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
-  (let ((cursor (edit-cursor sheet))
-        word-start
-        word-end
-        word-items)
-    (ie-backward-word sheet buffer event 2)
-    (ie-forward-word sheet buffer event)
-    (setf word-start (cluffer:cursor-position cursor))
-    (ie-forward-word sheet buffer event)
-    (setf word-end (cluffer:cursor-position cursor))
-    (setf word-items (cluffer:items cursor :start word-start :end word-end))
-    (ie-backward-word sheet buffer event 2)
-    (ie-forward-word sheet buffer event)
-    (ie-delete-word sheet buffer event)
-    (ie-forward-word sheet buffer event numeric-argument)
-    (loop for item across word-items
-          do (cluffer:insert-item cursor item))))
+  (declare (ignore event numeric-argument))
+  (edward-transpose sheet #'scan-word))
+
+(defun edward-change-words (editor count function)
+  "Replaces COUNT words by the result of FUNCTION on their characters. FUNCTION
+also receives the character before, or NIL at the start."
+  (multiple-value-bind (items start end) (edward-scan editor #'scan-word count)
+    (if (= start end)
+        (beep editor)
+        (let ((from (min start end))
+              (to (max start end)))
+          (smooth-replace-region
+           (edit-cursor editor) from to
+           (loop with changed = (subseq items from to)
+                 for previous = nil then item
+                 for item across changed
+                 for index from 0
+                 when (characterp item)
+                   do (setf (aref changed index) (funcall function item previous))
+                 finally (return changed)))))))
+
+(macrolet ((define-case-command (name (character previous) form)
+             `(defmethod ,name
+                  ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+                (declare (ignore event))
+                (edward-change-words sheet numeric-argument
+                                     (lambda (,character ,previous)
+                                       (declare (ignorable ,previous))
+                                       ,form)))))
+  (define-case-command ie-upcase-word (character previous)
+    (char-upcase character))
+  (define-case-command ie-downcase-word (character previous)
+    (char-downcase character))
+  (define-case-command ie-capitalize-word (character previous)
+    (if (word-item-p previous)
+        (char-downcase character)
+        (char-upcase character))))
 
 (defmethod ie-numeric-argument
     ((sheet edward-mixin) buffer event numeric-argument)
   (declare (ignore buffer event numeric-argument))
-  (setf (numeric-argument sheet) 4))
+  (extend-numeric-argument sheet (* 4 (or (numeric-argument-magnitude sheet) 1))))
+
+(defmethod ie-digit-argument
+    ((sheet edward-mixin) buffer event numeric-argument)
+  (declare (ignore buffer numeric-argument))
+  (let ((digit (digit-char-p (char (string (or (keyboard-event-character event)
+                                               (keyboard-event-key-name event)))
+                                   0))))
+    (extend-numeric-argument
+     sheet (+ (* 10 (or (numeric-argument-magnitude sheet) 0)) digit))))
+
+(defmethod ie-negative-argument
+    ((sheet edward-mixin) buffer event numeric-argument)
+  (declare (ignore buffer event numeric-argument))
+  (setf (numeric-argument-sign sheet) (- (numeric-argument-sign sheet))
+        (numeric-argument-pending-p sheet) t))
 
 (defmethod ie-complete-object
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
@@ -486,7 +661,7 @@
                    (keyboard-event (event-char event))
                    (character event))))
     (let ((cursor (edit-cursor sheet)))
-      (loop repeat numeric-argument
+      (loop repeat (max 1 numeric-argument)
             do (smooth-insert-item cursor ch)))))
 
 (defmethod ie-select-object

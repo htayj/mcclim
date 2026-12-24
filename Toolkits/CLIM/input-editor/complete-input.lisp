@@ -42,10 +42,71 @@
   (with-output-as-presentation (stream possibility ptype)
     (format stream "~a" (first possibility))))
 
-(defun print-possibilities (function so-far action stream possibility-printer)
+;;; Help
+;;;
+;;; An element of *ACCEPT-HELP* is ((help-type mode) help), innermost first. HELP
+;;; is a string, or a function that writes to its first argument. The mode is as
+;;; in the specification, or :NORMAL when none was given, which means :APPEND
+;;; unless there is an outer :OVERRIDE.
+
+(defvar *accept-help* '())
+
+(defun extend-accept-help (clauses type mode help)
+  (flet ((same-type-p (clause)
+           (eq (caar clause) type))
+         (override-p (clause)
+           (equal (first clause) (list type :override))))
+    (if (ecase mode
+          (:append nil)
+          ((:normal :override) (some #'override-p clauses))
+          (:establish-unless-overridden (some #'same-type-p clauses)))
+        clauses
+        (cons (list (list type mode) help)
+              (if (eq mode :override)
+                  (remove-if #'same-type-p clauses)
+                  clauses)))))
+
+(defmacro with-accept-help (options &body body)
+  (flet ((extend (option clauses)
+           (destructuring-bind (help-option help) option
+             (destructuring-bind (type &optional (mode :normal)) (ensure-list help-option)
+               (check-type type (member :top-level-help :subhelp))
+               (check-type mode (member :normal :append :override
+                                        :establish-unless-overridden))
+               `(extend-accept-help ,clauses ,type ,mode ,help)))))
+    `(let ((*accept-help* ,(reduce #'extend options :from-end t
+                                                    :initial-value '*accept-help*)))
+       ,@body)))
+
+(defun ordered-accept-help ()
+  (flet ((help-of-type (type)
+           (loop for ((clause-type) help) in *accept-help*
+                 when (eq clause-type type)
+                   collect help)))
+    (append (reverse (help-of-type :top-level-help))
+            (reverse (help-of-type :subhelp)))))
+
+(defun print-accept-help (help stream action so-far)
+  (dolist (item help)
+    (fresh-line stream)
+    (if (stringp item)
+        (write-string item stream)
+        (funcall item stream action so-far)))
+  (fresh-line stream))
+
+(defun display-accept-help (stream action so-far)
+  (if-let ((help (ordered-accept-help)))
+    (with-input-editor-typeout (stream :erase t)
+      (print-accept-help help stream action so-far))
+    (beep stream)))
+
+(defun print-possibilities (function so-far action stream possibility-printer
+                            &aux (help (ordered-accept-help)))
   (with-input-editor-typeout (stream :erase t)
+    (when help
+      (print-accept-help help stream action so-far))
     (multiple-value-bind (string successp object nmatches possibilities)
-        (funcall function so-far action)
+        (funcall function so-far :possibilities)
       (declare (ignore string successp object))
       (if (or (null nmatches) (zerop nmatches))
           (with-text-face (stream :italic)
@@ -135,12 +196,14 @@
           (so-far (create-string "" 0 0)))
       (loop
         (block process-gesture
-          (labels ((toggle-possibilities ()
-                     (unless (notf (ref-property stream :show-possibilities))
+          (labels ((toggle-possibilities (&optional (action :possibilities))
+                     (setf possibilities-displayed-p
+                           (if possibilities-displayed-p nil action))
+                     (unless possibilities-displayed-p
                        (erase-typeout stream)))
                    (update-possibilities ()
                      (if possibilities-displayed-p
-                         (print-possibilities function so-far :possibilities
+                         (print-possibilities function so-far possibilities-displayed-p
                                               stream possibility-printer)
                          (redraw-input-buffer stream)))
                    (replace-input-string (string)
@@ -183,8 +246,9 @@
                           (toggle-possibilities)
                           (return-from process-gesture))
                          ((help-gesture-p gesture)
-                          (when help-displays-possibilities
-                            (toggle-possibilities))
+                          (if help-displays-possibilities
+                              (toggle-possibilities :help)
+                              (display-accept-help stream :help so-far))
                           (return-from process-gesture))
                          ((completion-gesture-p gesture)
                           (update-input-string :complete-maximal)
@@ -484,7 +548,14 @@
                              :action action
                              :predicate predicate)))
 
-(defmacro completing-from-suggestions ((stream &rest args) &body body)
+(defmacro completing-from-suggestions
+    ((stream &rest args &key partial-completers
+                             allow-any-input
+                             possibility-printer
+                             (help-displays-possibilities t))
+     &body body)
+  (declare (ignore partial-completers allow-any-input possibility-printer
+                   help-displays-possibilities))
   (with-stream-designator (stream '*standard-input*)
     (with-gensyms (completer user-input suggester)
       `(flet ((,completer (so-far action)
