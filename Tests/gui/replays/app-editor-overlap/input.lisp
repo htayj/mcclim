@@ -1,0 +1,11 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (settle)
+  (enter "Write")
+  (wait-for-log "EDITOR")
+  (snap "dialog")
+  (when (search "EDITOR COVERS" (app-log))
+    (error "The text editor of the dialog covers its exit box"))
+  (key "ctrl+bracketright")
+  (enter "Leave"))
