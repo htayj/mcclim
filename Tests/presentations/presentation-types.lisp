@@ -314,7 +314,41 @@
       "integers between 0 and 10" "three integers between 0 and 10")
      ((integer 5)   "an integer greater than or equal to 5")
      ((integer * 5) "an integer less than or equal to 5")
-     (((integer) :base 16) "an integer in base 16"))))
+     ((integer (0) (10))  "an integer between 0 and 10 (exclusive)")
+     ((integer (0) 10)    "an integer > 0 and <= 10")
+     ((integer 0 (10))    "an integer >= 0 and < 10")
+     ((integer (5))       "an integer greater than 5")
+     ((integer * (5))     "an integer less than 5")
+     (((integer) :base 16) "an integer in base 16")
+     (((integer 0 255) :base 16) "an integer between 0 and FF in base 16")
+     (real "a real number" "real number" "real numbers" "three real numbers")
+     (rational "a rational number")
+     (ratio "a ratio")
+     ((float 0 1) "a floating-point number between 0 and 1")
+     (complex "a complex number")
+     ((complex integer)
+      "a complex number whose components are integers"
+      "complex number whose components are integers"
+      "complex numbers whose components are integers"
+      "three complex numbers whose components are integers"))))
+
+(define-presentation-type described-row ()
+  :inherit-from '(sequence integer) :description "row")
+(define-presentation-type described-choice ()
+  :inherit-from '(completion (:a :b)) :description "letter")
+(define-presentation-type described-code ()
+  :inherit-from '(string 3) :description "code")
+
+(test presentations.describe.subtypes
+  "A type that inherits a primary method does not use its own description."
+  (%describe-cases
+   '((described-row    "a row of integers")
+     (described-choice "one of A or B")
+     (((described-choice) :description "option") "an option")
+     (described-code   "a string of length 3")
+     ((string 3)       "a string of length 3" "string of length 3"
+                       "strings of length 3" "three strings of length 3")
+     (t                "an object" "object" "objects" "three objects"))))
 
 (test presentations.describe.choices
   (%describe-cases

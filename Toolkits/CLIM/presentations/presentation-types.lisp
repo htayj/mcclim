@@ -198,7 +198,7 @@ presentation types."
   nil)
 
 (defmethod description ((class (eql *builtin-t-class*)))
-  "The supertype of all presentation types.")
+  "object")
 
 (defmethod history ((class (eql *builtin-t-class*)))
   t)

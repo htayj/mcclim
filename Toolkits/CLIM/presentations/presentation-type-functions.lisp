@@ -101,9 +101,11 @@
 (define-default-presentation-method describe-presentation-type
     (type stream plural-count)
   (declare (ignore type))
-  (default-describe-presentation-type (description (class-of type-key))
-                                      stream
-                                      plural-count))
+  (default-describe-presentation-type
+   (description (if (eq type-key *class-t-prototype*)
+                    *builtin-t-class*
+                    (class-of type-key)))
+   stream plural-count))
 
 (defun describe-presentation-type
     (type &optional (stream *standard-output*) (plural-count 1))

@@ -223,6 +223,7 @@
 ;;; Standard presentation type `complex'
 
 (define-presentation-type complex (&optional (part-type 'real))
+  :description "complex number"
   :inherit-from 'number)
 
 (define-presentation-method presentation-typep (object (type complex))
@@ -233,7 +234,7 @@
 (define-presentation-method describe-presentation-type :after
     ((type complex) stream plural-count)
   (declare (ignore plural-count))
-  (unless (eq part-type '*)
+  (when parameters
     (write-string " whose components are " stream)
     (describe-presentation-type part-type stream t)))
 
@@ -316,9 +317,10 @@
   t)
 
 (macrolet
-    ((define (type predicate supertype)
+    ((define (type predicate supertype description)
        `(progn
           (define-presentation-type ,type (&optional low high)
+            :description ,description
             :options ((base 10) radix)
             :inherit-from ,(if (eq supertype 'number)
                                `',supertype
@@ -345,11 +347,11 @@
                   (values (number-subtypep low high super-low super-high
                                            ,(eq type 'integer))
                           t))))))))
-  (define real     realp     number)
-  (define rational rationalp real)
-  (define integer  integerp  rational)
-  (define ratio    nil       rational)
-  (define float    floatp    real))
+  (define real     realp     number   "real number")
+  (define rational rationalp real     "rational number")
+  (define integer  integerp  rational "integer")
+  (define ratio    nil       rational "ratio")
+  (define float    floatp    real     "floating-point number"))
 
 (defun describe-number-range (low high base stream)
   (let ((low-number (alexandria:ensure-car low))
@@ -436,9 +438,9 @@
   (and (stringp object)
        (or (eq length '*) (eql (length object) length))))
 
-(define-presentation-method describe-presentation-type :after
+(define-presentation-method describe-presentation-type
     ((type string) stream plural-count)
-  (declare (ignore plural-count))
+  (default-describe-presentation-type "string" stream plural-count)
   (unless (eq length '*)
     (format stream " of length ~D" length)))
 
