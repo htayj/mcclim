@@ -38,7 +38,8 @@
                      :horizontal-spacing 2))
 
 (defmethod initialize-instance :after
-    ((stream standard-extended-output-stream) &rest args)
+    ((stream standard-extended-output-stream) &rest args &key text-margin)
+  (declare (ignore text-margin))
   (with-keywords-selected (args (:margins :text-margins :text-margin
                                  :line-direction :page-direction
                                  :end-of-line-action :end-of-page-action
