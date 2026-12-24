@@ -75,9 +75,6 @@ GENERA_ARGUMENTS = {
         "prompt present-p query-identifier activation-gestures additional-activation-"
         "gestures delimiter-gestures additional-delimiter-gestures active-p &allow-other-"
         "keys",
-    "accept-present-default":
-        "presentation-type stream view default default-supplied-p present-p query-"
-        "identifier &key prompt active-p",
     "accept-values-command-button":
         "(&optional stream &key documentation query-identifier cache-value cache-test view "
         "resynchronize) prompt &body body",
@@ -106,8 +103,6 @@ GENERA_ARGUMENTS = {
     "define-presentation-to-command-translator":
         "name (from-type command-name command-table &key gesture tester documentation "
         "pointer-documentation menu priority echo maintain-history) arglist &body body",
-    "display-command-menu":
-        "frame stream &rest keys &key command-table max-width max-height &allow-other-keys",
     "erase-output-record": "record stream &optional errorp x-offset y-offset",
     "event-matches-gesture-name-p": "event gesture-name &optional port",
     "filling-output":
@@ -115,7 +110,6 @@ GENERA_ARGUMENTS = {
         "after-line-break-initially) &body body",
     "find-pane-named": "frame pane-name &optional errorp",
     "frame-properties": "frame",
-    "highlight-presentation": "record presentation-type stream state",
     "lookup-keystroke-command-item": "keystroke command-table &key test numeric-argument",
     "menu-choose-from-drawer":
         "menu presentation-type drawer &key x-position y-position cache unique-id id-test "
@@ -132,7 +126,6 @@ GENERA_ARGUMENTS = {
         "object &optional presentation-type &rest present-args &key stream view modifier "
         "acceptably for-context-type single-box allow-sensitive-inferiors sensitive prompt "
         "query-identifier record-type &allow-other-keys",
-    "presentation-refined-position-test": "record presentation-type x y",
     "presentation-type-specifier-p": "object &optional environment",
     "propagate-output-record-changes-p":
         "record child mode &optional old-child-position old-child-extent",
@@ -269,7 +262,7 @@ class Implementation:
         issues, kind, actual = [], entry["kind"], found.get("type", "generic")
         if (kind in ("generic", "callback") and actual != "generic") or \
            (kind == "macro") != (actual == "macro") and kind != "predicate":
-            agrees = actual == "macro" and entry["name"] in GENERA_MACROS
+            agrees = self.genera_arguments and entry["name"] in GENERA_MACROS
             issues.append(("genera-agrees" if agrees else "operator-kind",
                            f"spec {kind}, here {actual}"))
         if actual == "generic" and kind != "presentation-method" and not found.get("methods"):

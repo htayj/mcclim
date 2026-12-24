@@ -100,6 +100,8 @@ class Ledger(unittest.TestCase):
             with self.subTest(name):
                 self.assertTrue({row["status"] for row in rows[name]}
                                 & {"genera-agrees", "keywords-unnamed"})
+        self.assertNotIn("genera-agrees", {row["franz"]["status"]
+                                           for row in self.ledger["entries"]})
         entry = {"name": "medium-draw-rectangles*"}
         tool = ledger.Implementation({}, None, set(), {}, None, (), ledger.GENERA_ARGUMENTS)
         for arglist, same in (("medium position-seq filled", True), ("medium position-seq", False)):
