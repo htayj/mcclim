@@ -3,13 +3,6 @@
 # fail: must fail with this text. may-fail: a race, may also pass.
 # The run * stands for every run. Its text is a regular expression.
 
-# Fonts are scaled for 72 dpi, on CLX for the dpi of the screen. The text is
-# smaller, and the coordinates of these cases miss.
-fail | command-output-buffered | No command ran after the click at 380,15
-fail | command-output-visible | No command ran after the click at 440,15
-fail | debugger-abort | Expected "Selected restart #1 ABORT" 1 times
-fail | fig-undo-redo | (<= 42500 (DIFF "drawn" "undo-button-exposed"))
-
 # Seen once, on the CI runner: the window stays black, keys do nothing, and the
 # event loop does not end. The cause is unknown.
 may-fail | app-debugger | The application was still running and was stopped by the driver

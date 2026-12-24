@@ -1,7 +1,6 @@
 (in-package #:mcclim-sdl2)
 
-(defclass sdl2-sw-port (sdl2-port mcclim-render:render-port-mixin) ()
-  (:default-initargs :dpi 72))
+(defclass sdl2-sw-port (sdl2-port mcclim-render:render-port-mixin) ())
 
 (defclass sdl2-sw-mirror (sdl2-mirror mcclim-render:image-mirror-mixin)
   ())
