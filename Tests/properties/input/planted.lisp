@@ -104,3 +104,9 @@
 (define-planted-defect input.kill-entries-are-never-equal
     (:suite :mcclim.properties.input :function climi::items-equal)
   (constantly nil))
+
+(define-planted-defect input.erased-objects-are-saved-reversed
+    (:suite :mcclim.properties.input :function climi::edward-delete-objects)
+  (lambda (editor count delete-item end-p merge)
+    (declare (ignore merge))
+    (call-original editor count delete-item end-p :back)))

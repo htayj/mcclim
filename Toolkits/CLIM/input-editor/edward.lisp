@@ -372,32 +372,36 @@
   (declare (ignore event))
   (smooth-move-line buffer (edit-cursor sheet) (- (* 4 numeric-arg))))
 
-(defmethod ie-erase-object
-    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
-  (declare (ignore event))
-  (let ((cursor (edit-cursor sheet))
-        (item nil))
-    (loop for step from 0 below numeric-argument
-          until (and (plusp step) (cluffer:beginning-of-buffer-p cursor))
-          do (setf item (smooth-erase-item cursor)))
-    item))
-
-(defmethod ie-delete-object
-    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
-  (declare (ignore event))
-  (let ((cursor (edit-cursor sheet))
-        (item nil))
-    (loop for step from 0 below numeric-argument
-          until (and (plusp step) (cluffer:end-of-buffer-p cursor))
-          do (setf item (smooth-delete-item cursor)))
-    item))
-
 ;;; Killing commands
 
 (defun make-vector (intitial-contents)
   (let ((size (length intitial-contents)))
     (make-array size  :adjustable t :fill-pointer t
                       :initial-contents intitial-contents)))
+
+;;; More than one deleted object goes to the kill ring.
+(defun edward-delete-objects (editor count delete-item end-p merge)
+  (loop with cursor = (edit-cursor editor)
+        for step from 0 below count
+        until (and (plusp step) (funcall end-p cursor))
+        collect (funcall delete-item cursor) into deleted
+        finally (when-let ((killed (and (> count 1) (remove nil deleted))))
+                  (edward-kill-object
+                   editor
+                   (make-vector (if (eq merge :front) (reverse killed) killed))
+                   merge))))
+
+(defmethod ie-erase-object
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
+  (edward-delete-objects sheet numeric-argument #'smooth-erase-item
+                         #'cluffer:beginning-of-buffer-p :front))
+
+(defmethod ie-delete-object
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event))
+  (edward-delete-objects sheet numeric-argument #'smooth-delete-item
+                         #'cluffer:end-of-buffer-p :back))
 
 (defmethod ie-erase-word
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)

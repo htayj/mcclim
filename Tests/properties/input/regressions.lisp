@@ -139,3 +139,11 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.yank-prefers-a-foreign-clipboard.own-kill
     input.editor.yank-prefers-a-foreign-clipboard
   nil)
+
+(define-regression input.editor.counted-kill-then-yank-restores.erase
+    input.editor.counted-kill-then-yank-restores
+  "ab ab" 5 :erase)
+
+(define-regression input.editor.counted-deletion-joins-the-kill-before-it.delete
+    input.editor.counted-deletion-joins-the-kill-before-it
+  "ab ab" 0 2 (:delete-word :delete))

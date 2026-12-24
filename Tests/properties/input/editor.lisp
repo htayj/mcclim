@@ -102,6 +102,7 @@
       (:counted
        (setf (input-model-killing model) nil)
        (case argument
+         ((:delete :erase) (input-model-delete-objects model argument 4))
          (:next-line (input-model-move-lines model 4))
          (:previous-line (input-model-move-lines model -4))
          (:kill-line (input-model-command model :kill-line))
@@ -347,9 +348,25 @@
 
 (defproperty input.editor.counted-kill-then-yank-restores
     ((text (gen-input-text)) (position (gen-natural))
-     (kill (gen-member :kill-line :delete-word :erase-word :delete-sexp :erase-sexp)))
+     (kill (gen-member :kill-line :delete-word :erase-word :delete-sexp :erase-sexp
+                       :delete :erase)))
     (:suite :mcclim.properties.input)
   (holds (string= (input-kill-then-yank text position kill t) text)))
+
+(defproperty input.editor.counted-deletion-joins-the-kill-before-it
+    ((text (gen-input-text)) (position (gen-natural)) (count (gen-integer-in 2 9))
+     (commands (gen-member '(:delete-word :delete) '(:erase-word :erase)
+                           '(:delete-word :delete-word))))
+    (:suite :mcclim.properties.input)
+  (input-call-with-editor
+   (lambda (editor)
+     (input-send-text editor text)
+     (setf (stream-insertion-pointer editor) (mod position (1+ (length text))))
+     (input-send-command editor (first commands))
+     (apply #'input-send editor (input-count-events editor (list count)))
+     (input-send-command editor (second commands))
+     (input-send-command editor :yank)
+     (holds (string= (input-editor-text editor) text)))))
 
 (defun input-kill-entries (editor count &optional (start 0))
   "Kill COUNT lines, each a different digit, as separate entries."
