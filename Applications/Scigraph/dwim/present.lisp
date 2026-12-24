@@ -269,7 +269,7 @@ advised of the possiblity of such damages.
    :printer ((window stream)
 	     (let ((*print-readably* nil))
                (format stream "~A" window)))
-   :description "a window")
+   :description "window")
 
 (clim:define-presentation-type-abbreviation alist-member
     (&key (alist (error "The :ALIST keyword argument is required"))

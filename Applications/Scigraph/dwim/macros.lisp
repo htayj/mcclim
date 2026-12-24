@@ -192,7 +192,7 @@ advised of the possiblity of such damages.
        (if abbreviation-for
            `(clim:define-presentation-type-abbreviation ,name ,arglist ,abbreviation-for)
            `(clim:define-presentation-type ,name ,arglist
-             :description ,description
+             ,@(when description `(:description ,description))
              :inherit-from ,(and superclasses `',superclasses))))
     ,(when parser
        (let ((args (canonicalize-argument-list (first parser)))

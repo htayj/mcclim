@@ -362,7 +362,7 @@ advised of the possiblity of such damages.
       (device-draw-circle stream u v radius :alu alu :filled nil))))
 
 (define-presentation-type moving-point ()
-  :description "a moving point"
+  :description "moving point"
   :printer ((object stream)
 	    (format stream "~S" object))
   :parser ((stream)
@@ -604,7 +604,7 @@ advised of the possiblity of such damages.
   (:documentation "Couple a polygon to an annotation")) 
 
 (define-presentation-type polygon-presentation ()
-  :description "a polygon"
+  :description "polygon"
   :printer ((object stream)
 	    (format stream "~S" object))
   :parser ((stream)
