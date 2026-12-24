@@ -106,6 +106,14 @@
           (when-let* ((history (presentation-type-history real-history-type))
                       (result (presentation-history-top history)))
             (setf rest-args (list* :default (accept-result-object result) rest-args))))
+        ;; As on Genera, ACCEPT-FROM-STRING does not process its default.
+        (unless (or (typep stream 'string-input-stream)
+                    (null (get-properties rest-args '(:default))))
+          (multiple-value-bind (default default-type)
+              (presentation-default-preprocessor
+               (getf rest-args :default) real-type :default-type real-default-type)
+            (setf rest-args
+                  (list* :default default :default-type default-type rest-args))))
         (when historyp
           (setf rest-args (list* :history real-history-type rest-args)))
         (when viewp

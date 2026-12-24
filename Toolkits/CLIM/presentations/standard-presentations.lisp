@@ -580,6 +580,18 @@
                                    :name-key #'namestring
                                    :value-key #'identity))))
 
+(define-presentation-method presentation-default-preprocessor
+    (default (type pathname) &key ((:default-type type-of-default) type))
+  (let ((default (if default (pathname default) *default-pathname-defaults*))
+        (type (translate-specifier-for-type (presentation-type-name type) 'pathname type)))
+    (values (with-presentation-type-options (pathname type)
+              (if merge-default
+                  (make-pathname :type (or default-type (pathname-type default))
+                                 :version default-version
+                                 :defaults default)
+                  default))
+            type-of-default)))
+
 (define-presentation-method accept ((type pathname) stream (view textual-view)
                                     &key (default *default-pathname-defaults*)
                                          ((:default-type accept-default-type) type))
@@ -948,6 +960,18 @@
                                     :acceptably acceptably)
       (when (< (incf index) length)
         (write-separator separator echo-space stream)))))
+
+;;; The default may also be a single element.
+(define-presentation-method presentation-default-preprocessor
+    (default (type sequence) &key (default-type type))
+  (cond ((or (presentation-typep default type)
+             (not (presentation-typep
+                   default (expand-presentation-type-abbreviation element-type))))
+         (values default default-type))
+        ((equal default-type type)
+         (values (list default) type))
+        (t
+         (values (list default) `(sequence ,default-type)))))
 
 (define-presentation-method accept ((type sequence) stream (view textual-view)
                                     &key (default nil defaultp)

@@ -101,3 +101,39 @@
 ;;; only when the generic function has specified PARAMETERS/OPTIONS.
 (test pgf-regression-test.1
   (finishes (funcall-presentation-generic-function pgf-regression-test.1 t)))
+
+(define-presentation-type even-default () :inherit-from 'integer)
+
+(define-presentation-method presentation-default-preprocessor
+    (default (type even-default) &key default-type)
+  (declare (ignore default-type))
+  (values (* 2 (floor default 2)) type))
+
+(test presentation-default-preprocessor.function
+  (flet ((check (expected &rest arguments)
+           (is (equal expected
+                      (multiple-value-list
+                       (apply #'presentation-default-preprocessor arguments))))))
+    (check '(5 integer) 5 'integer)
+    (check '(5 real) 5 'integer :default-type 'real)
+    (check '(4 even-default) 5 'even-default :default-type 'integer)
+    (check '((5) (sequence integer)) '(5) '(sequence integer))
+    (check '(nil (sequence integer)) nil '(sequence integer))
+    (check '((5) (sequence integer)) 5 '(sequence integer))
+    (check '((5) (sequence integer)) 5 '(sequence real) :default-type 'integer))
+  (let ((type '((pathname) :default-type "c")))
+    (is (string= "a.c" (file-namestring
+                        (presentation-default-preprocessor #p"a.b" type)))))
+  (is (string= "a.b" (file-namestring
+                      (presentation-default-preprocessor
+                       #p"a.b" '((pathname) :default-type "c" :merge-default nil))))))
+
+(test presentation-default-preprocessor.accept
+  "ACCEPT calls the method for a default, ACCEPT-FROM-STRING does not."
+  (flet ((accept-text (text &rest options)
+           (with-input-from-string (stream text)
+             (values (apply #'accept 'even-default :stream stream :prompt nil options)))))
+    (is (eql 4 (accept-text "" :default 5)))
+    (is (eql 7 (accept-text "7" :default 5)))
+    (is (eql 7 (accept-text "7"))))
+  (is (eql 5 (accept-from-string 'even-default "" :default 5))))
