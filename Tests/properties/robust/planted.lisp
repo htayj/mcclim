@@ -53,3 +53,10 @@
   (lambda (item frame)
     (let ((climi::*top-level-frame* frame))
       (call-original item frame))))
+
+(define-planted-defect robust.refused-text-becomes-a-value
+    (:suite :mcclim.properties.robust :function climi::update-query)
+  (lambda (query ptype default default-type view)
+    (when (climi::av-query-refused-text-p query)
+      (climi::av-update-query query (climi::query-current-value query) ptype))
+    (call-original query ptype default default-type view)))

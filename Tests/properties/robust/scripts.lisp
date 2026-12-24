@@ -189,61 +189,6 @@
                 (list :paced (lambda ()
                                (funcall (robust-finisher session) session))))))
 
-;;; Known defects. A trial that runs into one ends there and counts as passed, so
-;;; that the others are still found. Each has a property of its own that fails.
-
-(defstruct (robust-defect (:copier nil))
-  (name (error "required") :read-only t)
-  (matcher (error "required") :read-only t))
-
-(defvar *robust-defects* '())
-
-(defvar *robust-judged* nil
-  "The known defect that counts as a failure now, if any.")
-
-(defun robust-function-names ()
-  "The names of the functions on the stack as strings, innermost first."
-  (let ((names '()))
-    (sb-debug:map-backtrace
-     (lambda (frame)
-       (push (with-standard-io-syntax
-               (let ((*print-readably* nil))
-                 (prin1-to-string (sb-di:debug-fun-name (sb-di:frame-debug-fun frame)))))
-             names)))
-    (nreverse names)))
-
-(defun robust-called-p (name functions)
-  (some (lambda (function) (search name function)) functions))
-
-(defmacro define-robust-defect (name symptom (condition functions) matcher
-                                &rest descriptors)
-  "Register a defect that MATCHER recognizes from a condition and the names on the
-stack, a property that fails because of it, and the script DESCRIPTORS that shows it."
-  (let ((property (alexandria:symbolicate 'robust.known. name)))
-    `(progn
-       (alexandria:removef *robust-defects* ',name :key #'robust-defect-name)
-       (push (make-robust-defect :name ',name
-                                 :matcher (lambda (,condition ,functions)
-                                            (declare (ignorable ,condition ,functions))
-                                            ,matcher))
-             *robust-defects*)
-       (defproperty ,property ((kind (gen-robust-frame)) (steps (gen-robust-script)))
-           (:suite :mcclim.properties.robust :cost :stateful :known-failure ,symptom)
-         (let ((*robust-judged* ',name))
-           (robust-run '(:robust-null) kind steps)))
-       (define-regression ,(alexandria:symbolicate property '.pin-1) ,property
-         ,@descriptors))))
-
-(defun robust-end-at-known-defect (condition)
-  (unless (typep condition 'property-violation)
-    (let* ((functions (robust-function-names))
-           (defect (find-if (lambda (defect)
-                              (funcall (robust-defect-matcher defect) condition functions))
-                            *robust-defects*)))
-      (when (and defect (not (eq (robust-defect-name defect) *robust-judged*)))
-        (classify (robust-defect-name defect))
-        (throw 'robust-known-defect :known-defect)))))
-
 (defun robust-run (server-path kind steps &key (check (constantly nil))
                                             (finish (constantly nil)))
   "Run a frame of KIND from its creation to its end while STEPS arrive. CHECK is
@@ -260,12 +205,10 @@ when the pointer is outside of the window."
                                             :finisher finish)))
          (setf (sheets-port-script port) (robust-script session steps))
          (classify kind)
-         (classify (catch 'robust-known-defect
-                     (catch 'sheets-script-exhausted
-                       (handler-bind ((trapped-condition #'robust-end-at-known-defect))
-                         (let ((climi::*catch-presentation-translator-errors-p* nil))
-                           (run-frame-top-level frame)))
-                       :exited))))))))
+         (classify (catch 'sheets-script-exhausted
+                     (let ((climi::*catch-presentation-translator-errors-p* nil))
+                       (run-frame-top-level frame))
+                     :exited)))))))
 
 ;;; Pixels
 

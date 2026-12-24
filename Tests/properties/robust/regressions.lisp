@@ -1,10 +1,7 @@
 (cl:in-package #:clim-properties)
 
-(define-robust-defect missing-argument-is-presented
-    "the dialog for a missing argument presents NIL, which is not of its type"
-    (condition functions)
-    (and (typep condition 'type-error)
-         (robust-called-p "QUERY-FOR-ACCEPT" functions))
+(define-regression robust.null.input-is-handled.missing-argument
+  robust.null.input-is-handled
   :document (((:type 2) nil) ((:type 0) t)))
 
 (define-regression robust.null.input-is-handled.menu-bar-under-translator-menu
