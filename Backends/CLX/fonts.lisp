@@ -30,9 +30,10 @@
     (when fonts
       (xlib:open-font display (first fonts)))))
 
-(defmethod text-style-mapping ((port clx-port) (text-style text-style) &optional character-set
+(defmethod text-style-mapping ((port clx-port) (text-style text-style)
+                               &optional character-set window
                                &aux (text-style (climb:parse-text-style* text-style)))
-  (declare (ignore character-set))
+  (declare (ignore character-set window))
   (labels
       ((find-and-make-xlib-face (display family face size)
          (let* ((family-name (if (stringp family)

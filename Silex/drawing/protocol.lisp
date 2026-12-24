@@ -132,8 +132,9 @@
 (pledge :macro with-text-size ((medium size) &body body))
 
 ;;; 11.3 Controlling Text Style Mappings
-(defgeneric text-style-mapping (port text-style &optional character-set))
-(defgeneric (setf text-style-mapping) (mapping port text-style &optional character-set))
+(defgeneric text-style-mapping (port text-style &optional character-set window))
+(defgeneric (setf text-style-mapping)
+    (mapping port text-style &optional character-set window))
 (pledge :class device-font-text-style (text-style))
 (declfun device-font-text-style-p (object))
 (defgeneric make-device-font-text-style (display-device device-font-name))

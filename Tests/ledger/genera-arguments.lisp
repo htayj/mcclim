@@ -833,3 +833,19 @@
       (is (equal '(10 15 30 40) (input :stream near :rectangle (corner) :nonsense 1)))
       (let ((*standard-input* near))
         (is (equal '(10 15 30 40) (input :rectangle (corner))))))))
+
+(test ledger.genera-arguments.text-style-mapping
+  "A window is accepted, and the mapping does not depend on it."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((window (find-pane-named frame 'plain))
+          (style (make-text-style :fix :roman 13)))
+      (write-document
+       :pdf (lambda (stream)
+              (let ((port (port stream)))
+                (is (eq (text-style-mapping port style)
+                        (apply #'text-style-mapping port style (list nil window))))
+                (is (eq (text-style-mapping port style)
+                        (apply #'text-style-mapping port '(:fix :roman 13)
+                               (list nil window)))))))
+      (finishes (apply #'(setf text-style-mapping) "font" (port window) style
+                       (list nil window))))))

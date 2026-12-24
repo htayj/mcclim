@@ -217,7 +217,8 @@
 
 ;;; The document names the family, so a font file is needed only for the metrics.
 (defmethod text-style-mapping ((port svg-port) (text-style climi::standard-text-style)
-                               &optional charset)
+                               &optional charset window)
+  (declare (ignore window))
   (multiple-value-bind (family face size)
       (text-style-components (parse-text-style* text-style))
     (flet ((mapped-p (face family)
