@@ -2,3 +2,9 @@
 # KIND | RUN | TEXT IN THE OUTPUT OF THE RUN
 # fail: must fail with this text. may-fail: a race, may also pass.
 # The run * stands for every run. Its text is a regular expression.
+
+# WITH-BRUSHES in Extensions/render/utilities.lisp rounds a filled rectangle
+# outwards, so that a side of 100 pixels at a fractional coordinate covers 101.
+# A fix is in Documentation/Fork/reports/fix-sdl2.md.
+fail | command-output-buffered | Wrong number of red pixels: (("shown" 10100 10000))
+fail | command-output-visible | Wrong number of red pixels: (("menu-draw" 10100 10000)
