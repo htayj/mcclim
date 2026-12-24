@@ -233,13 +233,17 @@
               (when (presentation-subtypep typ type)
                 (return-from av-accept-from-stream
                   (values (accept-result-object event) typ))))))))
-    (let ((string (stream-input-buffer stream))
-          (default (query-default-value query))
-          (default-supplied-p (query-default-ptype query)))
-      (if default-supplied-p
-          (accept-from-string type string :default default
-                                          :default-type type)
-          (accept-from-string type string :default-type type)))))
+    (let ((string (stream-input-buffer stream)))
+      (cond ((and (emptyp string) (presentation-subtypep type 'string))
+             (values "" type))
+            ((query-current-ptype query)
+             (accept-from-string type string :default (query-current-value query)
+                                             :default-type type))
+            ((query-default-ptype query)
+             (accept-from-string type string :default (query-default-value query)
+                                             :default-type type))
+            (t
+             (accept-from-string type string :default-type type))))))
 
 (defun av-apply-stream (stream query)
   (handler-case
@@ -248,12 +252,7 @@
         (av-update-query query object object-type))
     (error (condition)
       (declare (ignore condition))
-      (let ((string (copy-seq (stream-input-buffer stream))))
-        (if (and (presentation-subtypep (query-ptype query) 'string)
-                 (equal string ""))
-            ;; When the input is empty we may end up here.
-            (av-update-query query string (query-ptype query))
-            (av-update-query query string nil))))))
+      (av-update-query query (copy-seq (stream-input-buffer stream)) nil))))
 
 ;;; stream <- (or string query)
 (defun av-reset-stream (stream query)
