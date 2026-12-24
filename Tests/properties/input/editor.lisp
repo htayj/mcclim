@@ -26,6 +26,7 @@
     (:transpose-sexps :|t| #\t ,(logior +control-key+ +meta-key+))
     (:yank :|y| #\y ,+control-key+)
     (:yank-next :|y| #\y ,+meta-key+)
+    (:insert-parentheses :|(| #\( ,+meta-key+)
     (:transpose :|t| #\t ,+control-key+)
     (:universal :|u| #\u ,+control-key+)
     (:activate :return #\Return 0)))
@@ -478,3 +479,13 @@
                     (1+ (length first)) :transpose-sexps)
     (holds (string= text (concatenate 'string "(" second separator first " b)")))
     (holds (= position (+ 1 (length first) (length separator) (length second))))))
+
+(defproperty input.editor.insert-parentheses-puts-the-cursor-inside
+    ((text (gen-input-text)) (position (gen-natural)))
+    (:suite :mcclim.properties.input)
+  (let ((position (mod position (1+ (length text)))))
+    (multiple-value-bind (edited point)
+        (input-edited text position :insert-parentheses)
+      (holds (string= edited (concatenate 'string (subseq text 0 position) "()"
+                                          (subseq text position))))
+      (holds (= point (1+ position))))))

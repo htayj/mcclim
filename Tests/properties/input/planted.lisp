@@ -73,3 +73,10 @@
   (lambda (editor scanner)
     (call-original editor scanner)
     (climi::smooth-backward-item (climi::edit-cursor editor))))
+
+(define-planted-defect input.parentheses-leave-the-cursor-outside
+    (:suite :mcclim.properties.input
+     :method (climi::ie-insert-parentheses (climi::edward-mixin cluffer:buffer t t)))
+  (lambda (sheet buffer event numeric-argument)
+    (call-original sheet buffer event numeric-argument)
+    (climi::smooth-forward-item (climi::edit-cursor sheet))))

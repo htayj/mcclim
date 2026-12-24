@@ -266,6 +266,9 @@ then resets the argument unless CONTINUATION has extended it."))
 (define-input-editor-command (ie-insert-newline-after-cursor :type :edit)
     ((:keyboard :o :control)))
 
+(define-input-editor-command (ie-insert-parentheses :type :edit)
+    ((:keyboard #\( :meta)))
+
 ;;; Transposition commands seem to be savoured by some Emacs users, so we'll
 ;;; leave them be. They don't seem to be present in the "cua" world.
 (define-input-editor-command (ie-transpose-objects :type :edit)

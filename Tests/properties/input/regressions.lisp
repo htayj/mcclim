@@ -111,3 +111,7 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.transpose-sexps-keeps-the-separator.two-spaces
     input.editor.transpose-sexps-keeps-the-separator
   "(a)" "ab" "  ")
+
+(define-regression input.editor.insert-parentheses-puts-the-cursor-inside.middle
+    input.editor.insert-parentheses-puts-the-cursor-inside
+  "ab" 1)

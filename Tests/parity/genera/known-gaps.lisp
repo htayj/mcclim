@@ -117,9 +117,6 @@
  "command.present.unnamed"
  "command.present.unknown")
 
-("Parenthesis insertion is missing from the input editor"
- "editor.make-parentheses")
-
 ("Word case commands are missing from the input editor"
  "editor.upcase-word"
  "editor.downcase-word"

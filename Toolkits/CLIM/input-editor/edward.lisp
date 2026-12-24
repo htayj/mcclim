@@ -538,6 +538,13 @@
     (smooth-insert-item cursor #\newline)
     (smooth-set-position cursor initial-line initial-position)))
 
+(defmethod ie-insert-parentheses
+    ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
+  (declare (ignore event numeric-argument))
+  (let ((cursor (edit-cursor sheet)))
+    (smooth-insert-input cursor "()")
+    (smooth-backward-item cursor)))
+
 (defmethod ie-transpose-objects
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
   (declare (ignore event numeric-argument))
