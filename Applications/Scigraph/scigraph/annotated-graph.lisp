@@ -40,7 +40,7 @@ advised of the possiblity of such damages.
 (define-presentation-type annotation ()
   ;; This has to be in a file separate from (defclass annotation ...) because
   ;; otherwise clim 1.0 complains.  jpm.
-  :description "an annotation"
+  :description "annotation"
   :printer ((object stream)
 	    (flet ((shorten-string
 		     (string &optional (longest 15))

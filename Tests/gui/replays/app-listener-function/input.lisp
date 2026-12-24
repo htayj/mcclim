@@ -1,0 +1,13 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (settle)
+  (enter ",Show Generic Function car")
+  (key "ctrl+alt+shift+BackSpace")
+  (enter "(note 'rejected)")
+  (wait-for-log "NOTE REJECTED")
+  (enter ",Show Generic Function print-object")
+  (enter "(note 'shown)")
+  (wait-for-log "NOTE SHOWN")
+  (snap "generic-function")
+  (enter ",Quit"))

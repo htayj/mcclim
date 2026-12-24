@@ -1,0 +1,15 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (settle)
+  (let ((windows (visible-windows)))
+    (click 60 60)
+    (wait-for-log "SHOWN")
+    (pause .3)
+    (snap "dialog" t)
+    (let ((dialog (first (set-difference (visible-windows) windows :test #'equal))))
+      (unless dialog
+        (error "The dialog opened no window"))
+      (xd "windowfocus" dialog))
+    (key "ctrl+bracketleft")
+    (wait-for-log "EDITED")))

@@ -269,154 +269,17 @@ advised of the possiblity of such damages.
    :printer ((window stream)
 	     (let ((*print-readably* nil))
                (format stream "~A" window)))
-   :description "a window")
+   :description "window")
 
 (clim:define-presentation-type-abbreviation alist-member
     (&key (alist (error "The :ALIST keyword argument is required"))
           (test 'eql))
   `(clim:member-alist ,alist :test ,test))
 
-(defun menu-execute-no-side-effects (item)
-  (cond ((atom item) item)
-	((atom (cdr item)) (cdr item))
-	((atom (cddr item)) (cadr item))
-	((eq (second item) :value) (third item))))
-
-(defun token-element-string (element)
-  (typecase element
-    (null (symbol-name element))
-    (cons (string (first element)))
-    (symbol (string-capitalize (symbol-name element)))
-    (string element)
-    (otherwise (present-to-string element))))
-
-(defun make-accept-values-choices (&key query-identifier sequence select-action)
-  (declare (ignorable sequence))
-  (clim-internals::make-accept-values-multiple-choices
-   :query-identifier query-identifier
-   :select-action select-action))
-
-(defun make-accept-values-choice (&key choices choice value documentation)
-  (declare (ignore documentation))
-  (declare (ignorable choice))
-  (clim-internals::make-accept-values-multiple-choice
-   :choices choices
-   :value value))
-
-(defun type-for-avv-choice ()
-  'clim-internals::accept-values-one-of)
-
-(defun accept-values-choose-from-sequence
-    (stream sequence selected-value query-identifier
-     &key
-     drawer select-action
-     n-columns n-rows
-     (selection-test #'eq)
-     (value-key #'menu-execute-no-side-effects)
-     (name-key #'token-element-string)
-     (choice-type (type-for-avv-choice))
-     (make-choices #'make-accept-values-choices)
-     (make-choice #'make-accept-values-choice))
-  "Used for the ACCEPT-VALUES method of some presentation types."
-  ;; This is how ALIST-MEMBER works.
-  ;; DRAWER: how to draw an element in the sequence.
-  ;; SELECT-ACTION: how to combine the selected choice with the default value.
-  (when (not drawer)
-    (setq drawer
-      #'(lambda (str obj name selected)
-	  (declare (ignore obj))
-	  (clim:formatting-cell (str)
-            (if selected
-                (with-text-face (:bold str) (write-string name str))
-                (write-string name str))))))
-  (when (not select-action)
-    (setq select-action
-      #'(lambda (choice default-val)
-	  (declare (ignore default-val))
-	  choice)))
-  (let ((choices (funcall make-choices
-			  :query-identifier query-identifier
-			  :sequence sequence
-			  :select-action select-action))
-	;;(width (- (stream-viewport-size stream) (stream-cursor-position* stream)))
-	)
-    (labels ((draw-one (item value pretty-name selected-p stream)
-	       (with-output-as-presentation
-		   (:type choice-type
-			  :stream stream
-			  :object (funcall make-choice
-					   :choices choices
-					   :choice item
-					   :value value
-					   :documentation pretty-name)
-			  :single-box t)
-		 (clim:with-room-for-graphics (stream)
-                   (clim:formatting-cell (stream)
-                     (funcall drawer stream value pretty-name selected-p)))))
-	     (draw-all (sequence stream)
-	       (dolist (item sequence)
-		 (let* ((value (funcall value-key item))
-			(pretty-name (funcall name-key item))
-			(selected-p (funcall selection-test value selected-value)))
-		   (draw-one item value pretty-name selected-p stream)))))
-      (with-output-as-presentation (:stream stream :single-box t)
-	(clim:formatting-item-list
-            (stream :n-columns n-columns
-                    :n-rows n-rows
-                    :x-spacing '(2 :character))
-	 (draw-all sequence stream))))))
-
-(define-presentation-type alist-subset
-    (&key (alist (error "The :ALIST keyword argument is required")))
-  ;; Yes, I know clim 1.0 has one of these, but it doesn't work in avv mode!.
-  :parser ((stream)
-	   (accept `(sequence (alist-member :alist ,alist))
-		   :stream stream :prompt nil))
-  :printer ((object stream)
-	    (do ((sequence object (cdr sequence)))
-		((null sequence))
-	      (let ((element (find (first sequence) alist
-				   :key #'menu-execute-no-side-effects)))
-		(write-string (token-element-string element) stream))
-	      (unless (= (length sequence) 1)
-		(write-string ", " stream))))
-  :typep ((object)
-	  (block testem
-	    (dolist (element object)
-	      (or (find element alist :key #'menu-execute-no-side-effects)
-		  (return-from testem nil)))
-	    t))
-  :describer ((stream)
-	      (write-string "any of " stream)
-	      ;; -- CLIM doesn't have a general list formatter yet
-	      (let (length)
-		(do ((rest-of-elements alist (rest rest-of-elements)))
-		    ((not rest-of-elements))
-		  (setq length (length rest-of-elements))
-		  (format stream "~A" (token-element-string (car rest-of-elements)))
-		  (cond ((> length 2)
-			 (write-string ", " stream))
-			((= length 2)
-			 (write-string " or " stream))))))
-  :accept-values-displayer
-  ((stream object query-identifier)
-   ;; OBJECT is the currently chosen subset.
-   ;; OBJECT is the currently chosen subset.
-   (accept-values-choose-from-sequence
-     stream alist object query-identifier
-     :select-action
-     #'(lambda (new list)
-	 (cond ((not (listp list)) (list new))
-	       ((member new list)  (remove new list))
-	       (t (adjoin new list))))
-     :selection-test #'member
-     :drawer
-     #'(lambda (stream object name selected-p)
-	 (declare (ignore object))
-	 (if selected-p
-	     (with-character-face (:bold stream)
-	       (format stream "~A" name))
-	     (format stream "~A" name))))))
+(clim:define-presentation-type-abbreviation alist-subset
+    (&key (alist (error "The :ALIST keyword argument is required"))
+          (test 'eql))
+  `(clim:subset-alist ,alist :test ,test))
 
 (defun all-characters (&optional (n (1+ (char-code #\rubout))))
   (let ((list nil))

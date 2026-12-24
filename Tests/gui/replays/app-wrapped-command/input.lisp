@@ -1,0 +1,17 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (settle)
+  (enter ",Long 12 30 40")
+  (wait-for-log "NUMBERS")
+  (snap "output")
+  (let* ((line (find "NUMBERS" (uiop:split-string (app-log) :separator '(#\Newline))
+                     :test #'uiop:string-prefix-p))
+         (words (uiop:split-string line))
+         (input (parse-integer (nth 5 words)))
+         (output (parse-integer (nth 7 words))))
+    (format t "~&~A~%" line)
+    (unless (>= output (- input 2))
+      (error "The output of the command starts at ~D, above the end of its input at ~D"
+             output input)))
+  (enter ",Quit"))
