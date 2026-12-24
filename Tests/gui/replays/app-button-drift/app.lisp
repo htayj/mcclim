@@ -23,7 +23,7 @@
 (defun note-positions (frame)
   "Log the positions of the buttons in hundredths of a pixel when they change."
   (loop with last = nil
-        for pane = (find-pane-named frame 'clim-demo.accepting-values::interactor)
+        for pane = (find-pane-named frame 'clim-demo.accepting-values::interactor nil)
         for positions = (ignore-errors
                          (loop for label in '("cheer" "Accept" "Cancel")
                                append (mapcar (lambda (x) (round (* 100 x)))

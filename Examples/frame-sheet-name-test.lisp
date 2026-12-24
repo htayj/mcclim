@@ -95,7 +95,7 @@
 (defmethod clime:note-frame-pretty-name-changed ((frame-manager t)
                                                  (frame frame-sheet-name-test)
                                                  (new-name t))
-  (alexandria:when-let* ((pane  (find-pane-named frame 'sheet-pretty-name))
+  (alexandria:when-let* ((pane  (find-pane-named frame 'sheet-pretty-name nil))
                          (sheet (frame-top-level-sheet frame)))
     (setf (gadget-value pane :invoke-callback nil)
           (clime:sheet-pretty-name sheet))))

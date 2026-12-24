@@ -345,12 +345,13 @@
   (let ((pane (find-pane-named frame pane-name)))
     (find-pane-of-type pane 'clim-stream-pane)))
 
-(defmethod find-pane-named ((frame application-frame) pane-name)
+(defmethod find-pane-named ((frame application-frame) pane-name &optional (errorp t))
   (map-over-sheets #'(lambda (p)
                        (when (eql pane-name (pane-name p))
                          (return-from find-pane-named p)))
                    (frame-panes frame))
-  nil)
+  (when errorp
+    (error "There is no pane named ~S in frame ~S" pane-name frame)))
 
 
 (defmethod redisplay-frame-panes ((frame application-frame) &key force-p)

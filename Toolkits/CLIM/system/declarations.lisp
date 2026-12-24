@@ -238,10 +238,11 @@ is exposed in the current layout."))
 (defgeneric frame-current-panes (frame))
 (defgeneric get-frame-pane (frame pane-name))
 
-(defgeneric find-pane-named (frame pane-name)
+(defgeneric find-pane-named (frame pane-name &optional errorp)
   (:documentation "Returns the pane in the frame `frame' whose name is
 `pane-name'. This can return any type of pane, not just CLIM stream
-panes."))
+panes. If there is no such pane, signals an error, or returns nil when
+`errorp' is supplied as nil."))
 
 (define-accessor frame-current-layout (layout frame))
 (defgeneric frame-all-layouts (frame))

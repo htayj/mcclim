@@ -20,7 +20,7 @@
 
 (defun note-overlap (frame)
   "Log once whether the editor of the dialog covers its exit box."
-  (loop for pane = (find-pane-named frame 'interactor)
+  (loop for pane = (find-pane-named frame 'interactor nil)
         for button = (ignore-errors (find-text "OK" pane))
         for editor = (and pane
                           (find-if (lambda (sheet) (typep sheet 'pane)) (sheet-children pane)))

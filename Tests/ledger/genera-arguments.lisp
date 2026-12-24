@@ -32,3 +32,12 @@
       (is (= 2 (getf (port-properties port) :x)))
       (setf (port-properties port) old)
       (is (null (port-properties port :x))))))
+
+(test ledger.genera-arguments.find-pane-named
+  "A missing pane is an error unless ERRORP is false."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (is (eq 'plain (pane-name (find-pane-named frame 'plain))))
+    (is (eq (find-pane-named frame 'plain) (find-pane-named frame 'plain nil)))
+    (is (null (find-pane-named frame 'missing nil)))
+    (signals error (find-pane-named frame 'missing t))
+    (signals error (find-pane-named frame 'missing))))

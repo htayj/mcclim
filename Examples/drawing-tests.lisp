@@ -345,7 +345,7 @@
                                                    :name 'server-path
                                                    :value ""
                                                    :activate-callback #'%run-in-separate-application-frame))))))
-          (when-let ((pane (find-pane-named *application-frame* 'server-port-pane)))
+          (when-let ((pane (find-pane-named *application-frame* 'server-port-pane nil)))
             (sheet-disown-child vbox pane))))))
 
 (defun %update-condition-option (this-gadget value)
