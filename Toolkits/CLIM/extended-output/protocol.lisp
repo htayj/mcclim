@@ -326,8 +326,7 @@ corresponding to a table cell within the column."))
      &optional x-offset y-offset old-x-offset old-y-offset))
 (defgeneric note-output-record-child-changed
     (record child mode old-position old-bounding-rectangle stream
-     &optional erases moves draws erase-overlapping move-overlapping
-     &key check-overlapping))
+     &optional erases moves draws erase-overlapping move-overlapping))
 
 (defgeneric propagate-output-record-changes-p
     (record child mode old-position old-bounding-rectangle))
@@ -335,8 +334,7 @@ corresponding to a table cell within the column."))
 (defgeneric propagate-output-record-changes
     (record child mode
      &optional old-position old-bounding-rectangle
-               erases moves draws erase-overlapping move-overlapping
-               check-overlapping))
+               erases moves draws erase-overlapping move-overlapping))
 
 (defgeneric match-output-records (record &rest args))
 

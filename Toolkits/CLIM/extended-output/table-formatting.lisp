@@ -221,31 +221,25 @@
 (defmethod note-output-record-child-changed :before
     ((record table-output-record)
      child mode old-position old-bounding-rectangle stream
-     &optional erases moves draws erase-overlapping move-overlapping
-     &key check-overlapping)
+     &optional erases moves draws erase-overlapping move-overlapping)
   (declare (ignore child mode old-position old-bounding-rectangle
-                   erases moves draws erase-overlapping move-overlapping
-                   check-overlapping))
+                   erases moves draws erase-overlapping move-overlapping))
   (format-output-record record stream))
 
 (defmethod note-output-record-child-changed :before
     ((record item-list-output-record)
      child mode old-position old-bounding-rectangle stream
-     &optional erases moves draws erase-overlapping move-overlapping
-     &key check-overlapping)
+     &optional erases moves draws erase-overlapping move-overlapping)
   (declare (ignore child mode old-position old-bounding-rectangle
-                   erases moves draws erase-overlapping move-overlapping
-                   check-overlapping))
+                   erases moves draws erase-overlapping move-overlapping))
   (format-output-record record stream))
 
 (defmethod note-output-record-child-changed :before
     ((record text-displayed-output-record)
      child mode old-position old-bounding-rectangle stream
-     &optional erases moves draws erase-overlapping move-overlapping
-     &key check-overlapping)
+     &optional erases moves draws erase-overlapping move-overlapping)
   (declare (ignore child mode old-position old-bounding-rectangle
-                   erases moves draws erase-overlapping move-overlapping
-                   check-overlapping))
+                   erases moves draws erase-overlapping move-overlapping))
   (rewrap-text-output-record stream record))
 
 

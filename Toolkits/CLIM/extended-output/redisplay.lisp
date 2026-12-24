@@ -456,8 +456,7 @@
         (note-output-record-child-changed
          (output-record-parent record) record :change
          nil (old-bounds record) stream
-         erases moves draws erase-overlapping move-overlapping
-         :check-overlapping check-overlapping))))
+         erases moves draws erase-overlapping move-overlapping))))
   (force-output stream))
 
 ;;; X and Y are relative to the parent of the record. PARENT-X and PARENT-Y stand in
@@ -589,9 +588,8 @@
 
 (defmethod propagate-output-record-changes
     (record child mode &optional old-position old-bounding-rectangle
-                                 erases moves draws erase-overlapping move-overlapping
-                                 check-overlapping)
-  (declare (ignore old-position check-overlapping))
+                                 erases moves draws erase-overlapping move-overlapping)
+  (declare (ignore old-position))
   (ecase mode
     (:none
      nil)
@@ -607,8 +605,7 @@
 
 (defmethod note-output-record-child-changed
     (record child mode old-position old-bounding-rectangle stream
-     &optional erases moves draws erase-overlapping move-overlapping
-     &key check-overlapping)
+     &optional erases moves draws erase-overlapping move-overlapping)
   (when (stream-redisplaying-p stream)
     (return-from note-output-record-child-changed))
   (if (propagate-output-record-changes-p
@@ -619,11 +616,9 @@
             (with-stream-history-locked (stream :propagate)
               (propagate-output-record-changes
                record child mode old-position old-bounding-rectangle
-               erases moves draws erase-overlapping move-overlapping
-               check-overlapping))
+               erases moves draws erase-overlapping move-overlapping))
           (note-output-record-child-changed
            (output-record-parent record) record mode nil old-bbox stream
-           erases moves draws erase-overlapping move-overlapping
-           :check-overlapping check-overlapping)))
+           erases moves draws erase-overlapping move-overlapping)))
       (incremental-redisplay stream nil erases moves draws
                              erase-overlapping move-overlapping)))
