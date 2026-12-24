@@ -56,8 +56,8 @@
     button-state))
 
 (defmethod pointer-position ((pointer sdl2-pointer))
-  (multiple-value-bind (x y button-state)
-      (port-pointer-state (port pointer) pointer)
+  (destructuring-bind (x y button-state)
+      (sdl2-get-global-mouse-state :synchronize t)
     (declare (ignore button-state))
     (values x y)))
 
