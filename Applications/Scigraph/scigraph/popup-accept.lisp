@@ -273,7 +273,7 @@ advised of the possiblity of such damages.
 		       (popup-accept-forms-warn (menu-menu-stream) ".")
 		       (popup-accept-forms-string
 			 (menu-menu-stream)
-			 "Or click on \"Abort\" to cancel all changes.~%"))
+			 "Or click on \"Cancel\" to cancel all changes.~%"))
 		     (pop-accept-items SELF MENU-MENU-STREAM GRAPH-WINDOW)
 		     ))
 	  while (pop-accept-unsatisfied-warnings SELF)

@@ -319,8 +319,8 @@ advised of the possiblity of such damages.
   `(clim:with-text-family (,stream ,family) ,@body))
 
 (defmacro accepting-values ((stream &key own-window label (abort-value :ABORT)
-				    (exit-boxes ''((:exit "   OK   ")
-						   (:abort "   Cancel   "))))
+				    (exit-boxes ''((:exit "Keep the changes" :label "OK")
+						   (:abort "Undo the changes" :label "Cancel"))))
 			    &body body)
   ;; add :exit-boxes arg
   `(if (eq :abort
@@ -334,9 +334,7 @@ advised of the possiblity of such damages.
                          ;; in some nonrandom location
                          :x-position 200
                          :y-position 200
-                         ,@(when (fboundp (intern "COLOR-STREAM-P" 'clim))
-                             ;; Scroll bars don't work till clim 2.0.beta2.
-                             `(:scroll-bars :both)))
+                         :scroll-bars :both)
               ,@body)
           (abort () :abort)))
     ;; If you quit using a keyboard accelerator, clim leaves the keystroke
