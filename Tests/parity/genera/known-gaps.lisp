@@ -154,3 +154,9 @@
  "accept-type.and"
  "accept-type.null-or-none"
  "accept.member-ambiguous")
+
+("The specification adds a :check-overlapping keyword that Genera does not take"
+ "arguments.note-output-record-child-changed")
+
+("Genera signals an array error when it copies the text of an empty history"
+ "copy-text.empty")
