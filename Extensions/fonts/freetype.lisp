@@ -362,7 +362,7 @@ or NIL if the current transformation is the identity transformation."
                     #+ (or) (:baseline y)                            ; OK
                     (:center (+ y ascent (- (/ text-height 2.0s0))))
                     (:bottom (- y descent))))))
-      (unless (eq align-x :left)
+      (unless (member align-x '(:left :baseline))
         ;; This is the worst case - we need to compute whole text width what
         ;; requires walking all lines char-by char.
         (let ((text-width (clim:text-size medium string :start start :end end)))
@@ -553,11 +553,11 @@ or NIL if the current transformation is the identity transformation."
         (declare (ignore xmin ymin xmax ymax left top descent linegap))
         (values width height cursor-dx cursor-dy ascent)))))
 
-(defun mcclim-truetype:font-ascent (font)
+(defmethod mcclim-truetype:font-ascent ((font freetype-font))
   (with-face-from-font (face font)
     (freetype2:face-ascender-pixels face)))
 
-(defun mcclim-truetype:font-descent (font)
+(defmethod mcclim-truetype:font-descent ((font freetype-font))
   (with-face-from-font (face font)
     (freetype2:face-descender-pixels face)))
 
@@ -689,19 +689,8 @@ or NIL if the current transformation is the identity transformation."
   (define-glyph-info-function font-glyph-height
       (glyph-attributes-height info)))
 
-(defun font-glyph-dx (font character)
-  (nth-value 2 (font-text-extents font (format nil "~c" (code-char character)))))
-
-(defun font-string-glyph-codes (font string &key (start 0) (end (length string)))
-  (let ((index-list (make-glyph-list font (subseq string start end) :ltr)))
-    (map 'vector #'glyph-entry-codepoint index-list)))
-
 (defmethod climb:text-style-character-width (text-style (medium clx-freetype-medium) char)
-  (let* ((font (climb:text-style-mapping (clim:port medium) text-style))
-         (codes (font-string-glyph-codes font (string char)))
-         (code (alexandria:first-elt codes)))
-    (assert (alexandria:length= 1 codes))
-    (font-glyph-dx font code)))
+  (values (climb:text-size medium (string char) :text-style text-style)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Font replacement code

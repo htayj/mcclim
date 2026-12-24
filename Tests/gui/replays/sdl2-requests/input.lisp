@@ -1,0 +1,12 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (enter "Requests")
+  (wait-for-log "SDL2-REQUESTS answered 1600, ")
+  (let* ((log (app-log))
+         (start (+ (search "answered 1600, " log) (length "answered 1600, ")))
+         (left (parse-integer log :start start :junk-allowed t)))
+    (when (> left 100)
+      (error "~D requests were kept after they were answered" left)))
+  (enter "Quit")
+  (wait-for-log "SDL2-REQUESTS stopped"))

@@ -133,8 +133,15 @@
 (defun %init-sdl2 ()
   (unless *initialized-p*
     (sdl2-ffi.functions:sdl-init (autowrap:mask-apply 'sdl-init-flags '(:everything)))
-    (setf *initialized-p* (clim-sys:current-process))
-    (clim-sys:condition-notify *initialized-cv*)
+    ;; Otherwise SDL2 drops a click that comes together with the focus.
+    (sdl2-ffi.functions:sdl-set-hint "SDL_MOUSE_FOCUS_CLICKTHROUGH" "1")
+    ;; Otherwise the first drawing replaces the X window by one for OpenGL, and
+    ;; the window is unmapped and mapped again. Wayland has no other way to draw.
+    (when (equal (sdl2-ffi.functions:sdl-get-current-video-driver) "x11")
+      (sdl2-ffi.functions:sdl-set-hint "SDL_FRAMEBUFFER_ACCELERATION" "0"))
+    (clim-sys:with-lock-held (*initialized-lock*)
+      (setf *initialized-p* (clim-sys:current-process))
+      (clim-sys:condition-notify *initialized-cv*))
     (log:info "Hello!")))
 
 (defun %quit-sdl2 ()
@@ -191,6 +198,11 @@
 ;;; When the request is not synchronized (default), then no queue is send and
 ;;; the return value is ignored.
 ;;;
+;;; Any thread may make a request, and CL-SDL2 keeps the user data of the events
+;;; in a table that is not synchronized.
+(unless (sb-ext:hash-table-synchronized-p sdl2::*user-events*)
+  (setf sdl2::*user-events* (make-hash-table :synchronized t)))
+
 ;;; FIXME ensure that the port is running.
 ;;; FIXME queues should be reused (make a pool).
 ;;; NIH implement our own "user events" similar to cl-sdl2
@@ -252,7 +264,8 @@
   `(if (listp ,event-var)
        ,event-var
        (let ((code (plus-c:c-ref ,event-var sdl2-ffi:sdl-event :user :code)))
-         (sdl2::get-user-data code))))
+         (prog1 (sdl2::get-user-data code)
+           (sdl2::free-user-data code)))))
 
 (defun expand-handler-for-user-event (event-var args body)
   (alx:with-gensyms (result condition queue)

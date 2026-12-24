@@ -1,7 +1,6 @@
 (in-package #:mcclim-sdl2)
 
-(defclass sdl2-sw-port (sdl2-port mcclim-render:render-port-mixin) ()
-  (:default-initargs :dpi 72))
+(defclass sdl2-sw-port (sdl2-port mcclim-render:render-port-mixin) ())
 
 (defclass sdl2-sw-mirror (sdl2-mirror mcclim-render:image-mirror-mixin)
   ())
@@ -18,10 +17,12 @@
 (defmethod realize-mirror ((port sdl2-sw-port) (sheet unmanaged-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title "(McCLIM)")
-           (flags '(:borderless))
+           (flags '(:hidden :borderless))
            (mirror (sdl2-create-mirror
                     'sdl2-sw-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
+      (when (sheet-enabled-p sheet)
+        (show-window mirror))
       mirror)))
 
 (defmethod realize-mirror ((port sdl2-sw-port) (sheet top-level-sheet-mixin))
@@ -61,12 +62,18 @@
   (let* ((window (sdl2-mirror-window mirror))
          (surface (sdl2:get-window-surface window))
          (width (sdl2:surface-width surface))
-         (height (sdl2:surface-height surface)))
-    (assert (and (>= (pattern-width pattern) width)
-                 (>= (pattern-height pattern) height)))
-    (with-bounding-rectangle* (x1 y1 x2 y2) (region-intersection dirty-region (bounding-rectangle pattern))
-      (update-surface-from-pattern surface pattern x1 y1 x2 y2)
-      (sdl2-ffi.functions:sdl-update-window-surface window))))
+         (height (sdl2:surface-height surface))
+         ;; The window and the image are resized at different times.
+         (visible-region
+           (region-intersection
+            dirty-region
+            (make-rectangle* 0 0
+                             (min width (pattern-width pattern))
+                             (min height (pattern-height pattern))))))
+    (unless (region-equal visible-region +nowhere+)
+      (with-bounding-rectangle* (x1 y1 x2 y2) visible-region
+        (update-surface-from-pattern surface pattern x1 y1 x2 y2)
+        (sdl2-ffi.functions:sdl-update-window-surface window)))))
 
 ;;; TODO Mention in the documentation that we lock the mirror /inside/ the
 ;;; handler, not over the request. Consider the alternative strategy:

@@ -56,11 +56,13 @@
   (sdl2:gl-set-attr sdl2-ffi:+sdl-gl-stencil-size+ 1)
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title "(McCLIM)")
-           (flags '(:borderless :opengl))
+           (flags '(:hidden :borderless :opengl))
            (mirror (sdl2-create-mirror
                     'sdl2-gl-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
       (create-gl-context mirror :synchronize t)
+      (when (sheet-enabled-p sheet)
+        (show-window mirror))
       mirror)))
 
 (defmethod realize-mirror ((port sdl2-gl-port) (sheet top-level-sheet-mixin))
@@ -136,8 +138,6 @@
       (gl:matrix-mode :modelview)
       (gl:load-identity))))
 
-;;; FIXME PUSH-USER-DATA (called by DEFINE-SDL2-REQUEST) calls ADD-USER-DATA
-;;; that accesses non-synchronized hash table. A bug in cl-sdl2 (not SDL2).
 (define-sdl2-request gl-draw-polygon (medium coords closed filled)
   (let* ((mirror (medium-drawable medium))
          (window (sdl2-mirror-window mirror))
