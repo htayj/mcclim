@@ -1,0 +1,8 @@
+(list :log (reverse *fault-log*)
+      :answers (fault-answers *fault-frame*)
+      :frame-state (clim:frame-state *fault-frame*)
+      :same-state (if (clim:frame-manager *fault-frame*)
+                      (or (equal *fault-before* (fault-state))
+                          (list *fault-before* (fault-state)))
+                      :no-manager)
+      :process (process:process-whostate *fault-process*))
