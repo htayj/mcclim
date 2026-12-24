@@ -3,13 +3,17 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/gui-replay-all [--output DIR] [--timeout SECONDS]
+Usage: scripts/gui-replay-all [--backend NAME] [--output DIR] [--timeout SECONDS]
 
 Runs scripts/gui-replay for every case in Tests/gui/replays and exits
 nonzero if any run fails. A case with a file named runs is run once for
 each nonblank line, with the words of the line as arguments. Other cases
 are run once without arguments.
 
+Failures listed in scripts/NAME-known-failures.txt are expected: a run listed
+as fail must fail with the listed text, one listed as may-fail may also pass.
+
+  --backend NAME     clx (default) or sdl2, passed to scripts/gui-replay
   --output DIR       write each run to DIR/CASE-N
   --timeout SECONDS  limit for each run, passed to scripts/gui-replay
 
@@ -17,9 +21,10 @@ MCCLIM_GUI_TIME_SCALE applies to each run; see scripts/gui-replay --help.
 USAGE
 }
 
-output= options=()
+backend=clx output= options=()
 while [ $# -gt 0 ]; do
   case "$1" in
+    --backend) backend=${2:?--backend needs a name}; shift 2 ;;
     --output) output=${2:?--output needs a directory}; shift 2 ;;
     --timeout) options+=(--timeout "${2:?--timeout needs a number}"); shift 2 ;;
     -h|--help) usage; exit 0 ;;
@@ -28,17 +33,43 @@ while [ $# -gt 0 ]; do
 done
 
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+source "$scripts/scratch.sh"
 results=() failures=0
+options+=(--backend "$backend")
+declare -A known_kind=() known_text=()
+known="$scripts/$backend-known-failures.txt"
+if [ -f "$known" ]; then
+  while IFS= read -r line; do
+    [[ $line =~ ^(fail|may-fail)\ \|\ ([^|]+)\ \|\ (.+)$ ]] || {
+      [[ -z $line || $line == \#* ]] && continue
+      echo "Cannot read this line of $known: $line" >&2
+      exit 2
+    }
+    known_kind[${BASH_REMATCH[2]}]=${BASH_REMATCH[1]}
+    known_text[${BASH_REMATCH[2]}]=${BASH_REMATCH[3]}
+  done < "$known"
+fi
 
 run_case() {
-  local case=$1 number=$2 status=0
+  local case=$1 number=$2 status=0 verdict=failed log
   shift 2
+  local key="$case${*:+ $*}"
   local run=("${options[@]}")
   [ -z "$output" ] || run+=(--output "$output/$case-$number")
+  log=$(mktemp "$TMPDIR/mcclim-replay.XXXXXX")
   echo "=== $case $*"
-  "$scripts/gui-replay" "${run[@]}" "$case" "$@" < /dev/null || status=$?
-  results+=("$status $case $*")
-  [ "$status" -eq 0 ] || failures=$((failures + 1))
+  "$scripts/gui-replay" "${run[@]}" "$case" "$@" < /dev/null 2>&1 | tee "$log" || status=$?
+  local kind=${known_kind[$key]:-}
+  if [ "$status" -eq 0 ]; then
+    verdict=passed
+    [ "$kind" != fail ] || verdict="passed, but listed as a failure"
+  elif [ -n "$kind" ] && grep -qF -- "${known_text[$key]}" "$log"; then
+    verdict="known failure"
+  fi
+  rm -f "$log"
+  unset "known_kind[$key]"
+  results+=("$status $key: $verdict")
+  [ "$verdict" = passed ] || [ "$verdict" = "known failure" ] || failures=$((failures + 1))
 }
 
 for directory in "$scripts"/../Tests/gui/replays/*/; do
@@ -57,6 +88,10 @@ for directory in "$scripts"/../Tests/gui/replays/*/; do
   fi
 done
 
+for key in "${!known_kind[@]}"; do
+  results+=("- $key: listed in $known, but no such run")
+  failures=$((failures + 1))
+done
 [ "${#results[@]}" -gt 0 ] || { echo "No cases in Tests/gui/replays" >&2; exit 2; }
 echo "=== Exit status of each run"
 printf '%s\n' "${results[@]}"

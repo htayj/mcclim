@@ -61,8 +61,6 @@ jobs:
       run: nix develop -c sbcl --version
     - name: Run the GUI smoke case
       run: nix develop -c scripts/gui-replay --output gui-output Tests/gui/smoke
-    - name: Run the GUI smoke case on SDL2
-      run: nix develop -c scripts/gui-replay --backend sdl2 --output gui-sdl2-output Tests/gui/smoke
     - name: Draw with the FreeType medium
       run: nix develop -c scripts/test-freetype
     - name: Run the GUI replays
@@ -74,5 +72,25 @@ jobs:
         name: gui-smoke
         path: |
           gui-output
-          gui-sdl2-output
+          gui-replays-output
+
+  gui-sdl2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@v31
+    - name: Build the development shell
+      run: nix develop -c sbcl --version
+    - name: Run the GUI smoke case on SDL2
+      run: nix develop -c scripts/gui-replay --backend sdl2 --output gui-output Tests/gui/smoke
+    - name: Run the GUI replays on SDL2
+      run: nix develop -c scripts/gui-replay-all --backend sdl2 --output gui-replays-output
+    - name: Keep logs and screenshots
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: gui-sdl2
+        path: |
+          gui-output
           gui-replays-output
