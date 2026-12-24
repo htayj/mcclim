@@ -6,8 +6,3 @@
 # Seen once, on the CI runner: the window stays black, keys do nothing, and the
 # event loop does not end. The cause is unknown.
 may-fail | app-debugger | The application was still running and was stopped by the driver
-
-# When the process exits, SBCL terminates the SDL2 thread wherever it is, and
-# the thread then calls SDL_Quit. It aborts in Xlib or waits there forever.
-may-fail | * | SIGABRT received
-may-fail | * | was stopped by the driver.*Good bye\.

@@ -117,6 +117,7 @@
     (setf (main-thread port) nil)))
 
 (defvar *ignore-loop-errors* nil)
+(defvar *process-exits-p* nil)
 
 (defun %loop-port (port)
   (float-features:with-float-traps-masked t
@@ -143,7 +144,26 @@
                  (process-next-event port)))))
       (setf (main-thread port) nil)
       (log:info "SDL2 loop stopped.")
-      (%quit-sdl2))))
+      (unless *process-exits-p*
+        (%quit-sdl2)))))
+
+;;; When the process exits, SBCL terminates the other threads wherever they
+;;; are. SDL2 calls Xlib, which is left in a broken state when a thread is
+;;; terminated inside it, and SDL_Quit then waits forever. So the loop is stopped
+;;; between two events, and SDL2 is left to the end of the process. The variable
+;;; *INITIALIZED-P* stays true: a thread that still makes a request waits until
+;;; it is terminated.
+(defun stop-loop-at-exit ()
+  (let ((thread *initialized-p*))
+    (setf *process-exits-p* t)
+    (when (and *multiprocessing-p*
+               thread
+               (bt:thread-alive-p thread)
+               (not (eq thread (bt:current-thread))))
+      (sdl2-exit-port)
+      (sb-thread:join-thread thread :timeout 10 :default nil))))
+
+(pushnew 'stop-loop-at-exit sb-ext:*exit-hooks*)
 
 
 ;;; User-requested exit - this event is usually signaled when the last window
