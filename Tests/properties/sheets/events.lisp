@@ -225,7 +225,7 @@ SHEETS.HYGIENE.TOP-LEVEL-FOCUS."
            (sheet (sheets-node-sheet node))
            (window (sheet-mirror sheet))
            (pointer (port-pointer port)))
-      (climi::with-pointer-grabbed (port sheet)
+      (climi::with-pointer-grabbed (sheet)
         (holds (eq (climi::port-grabbed-sheet port) sheet))
         (loop for (x y) in positions
               do (setf (sheets-pointer-x pointer) x

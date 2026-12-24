@@ -756,3 +756,24 @@
                      (eval '(block nil
                              (tracking-pointer ()
                                (:pointer-motion (&key window) (return window)))))))))))
+
+(defvar *genera-grabs* '())
+
+(defmethod climi::port-grab-pointer :before ((port mcclim-null::null-port) pointer sheet
+                                            &key multiple-window)
+  (push (list pointer sheet multiple-window) *genera-grabs*))
+
+(test ledger.genera-arguments.with-pointer-grabbed
+  "The macro takes the sheet and finds the port and the pointer."
+  (with-degraft-frame (frame near)
+    (let ((pointer (port-pointer (port near))))
+      (flet ((grabs (&rest options)
+               (let ((*genera-grabs* '()))
+                 (is (eql 1 (handler-bind ((warning #'muffle-warning))
+                              (funcall (eval `(lambda (sheet)
+                                                (climb:with-pointer-grabbed (sheet ,@options)
+                                                  1)))
+                                       near))))
+                 *genera-grabs*)))
+        (is (equal (list (list pointer near nil)) (grabs)))
+        (is (equal (list (list pointer near t)) (grabs :multiple-window t)))))))

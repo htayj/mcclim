@@ -606,13 +606,11 @@
                       (funcall cont))
       (port-ungrab-pointer port pointer sheet))))
 
-(defmacro with-pointer-grabbed ((port sheet &rest args &key pointer multiple-window)
-                                &body body)
-  (declare (ignore pointer multiple-window))
+(defmacro with-pointer-grabbed ((sheet &rest options) &body body)
   (with-gensyms (cont)
     `(flet ((,cont () ,@body))
        (declare (dynamic-extent (function ,cont)))
-       (invoke-with-pointer-grabbed (function ,cont) ,port ,sheet ,@args))))
+       (invoke-with-pointer-grabbed (function ,cont) nil ,sheet ,@options))))
 
 (defmethod set-sheet-pointer-cursor ((port basic-port) sheet cursor)
   (declare (ignore sheet cursor))
