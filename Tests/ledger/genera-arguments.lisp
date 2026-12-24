@@ -559,3 +559,12 @@
                      (presented #'climi::accept-present-default 'integer stream
                                 +textual-view+ 5 t present-p 'query
                                 :prompt "p" :active-p nil))))))))
+
+(test ledger.genera-arguments.present
+  "The arguments of a query and other keywords do not change a presentation."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((record (apply #'present 5 'integer
+                         :stream (find-pane-named frame 'plain)
+                         '(:prompt "p" :query-identifier q :nonsense 1))))
+      (is (eql 5 (presentation-object record)))
+      (is (eq 'integer (presentation-type record))))))
