@@ -147,10 +147,12 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
     :accessor context-medium)
    (save-p
     :dynamic :tls
+    :initarg :record
     :initform t
     :accessor context-save-p)
    (draw-p
     :dynamic :tls
+    :initarg :draw
     :initform t
     :accessor context-draw-p)
    (draw-output-record
@@ -231,10 +233,14 @@ add output recording facilities. It is not instantiable."))
     ((stream standard-output-recording-stream) &rest args
      &key ((:output-record history)
            (make-instance 'standard-tree-output-history :stream stream))
+          (draw t)
+          (record t)
      &allow-other-keys)
   (declare (ignore args))
   (let* ((tcursor (make-instance 'standard-text-cursor :sheet stream))
          (context (make-instance 'tls-record-context :stream stream
+                                                     :draw draw
+                                                     :record record
                                                      :draw-record history
                                                      :text-cursor tcursor)))
     (setf (slot-value stream 'record-context) context

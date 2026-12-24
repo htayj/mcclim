@@ -95,7 +95,6 @@ interface management system."
                 :components ((:file "package")
                              (:file "utils")
                              (:file "input-editing")
-                             (:file "commands")
                              (:file "text-selection")
                              (:file "degraft-toolkit")
                              (:file "frame-flush")
@@ -128,7 +127,12 @@ interface management system."
                                            (:file "standard-presentations")))
                              (:module "frames"
                               :depends-on ("package")
-                              :components ((:file "define-application-frame"))))))
+                              :components ((:file "define-application-frame")))
+                             (:module "ledger"
+                              :depends-on ("package")
+                              :serial t
+                              :components ((:file "support")
+                                           (:file "stream-options"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 
