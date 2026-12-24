@@ -155,63 +155,64 @@ outline.")
                    (when last-presentation
                      (maybe-funcall highlight-fn frame last-presentation
                                     window :unhighlight)))))))
-      (letf (((sheet-pointer-cursor (frame-top-level-sheet frame))
-              (translator-pointer-cursor translator)))
-        (block do-tracking
-          (tracking-pointer (window :context-type `(or ,@(mapcar #'destination-type translators))
-                                    ;; context-type should be T and we
-                                    ;; should do closer examination
-                                    ;; inside :presentation clause
-                                    :highlight nil
-                                    :multiple-window multiple-window)
-            (:presentation (&key presentation window event x y)
-              (let ((dest-translator (find-dest-translator presentation event window x y)))
-                (erase-old)
-                (if dest-translator
-                    (setf feedback-place (list window x y)
-                          last-presentation presentation
-                          feedback-fn (feedback dest-translator)
-                          highlight-fn (highlighting dest-translator))
-                    (setf feedback-place (list window x y)
-                          last-presentation nil
-                          feedback-fn (feedback translator)
-                          highlight-fn (highlighting translator)))
-                ;; Do not highlight the presentation if there is no
-                ;; applicable translator. -- jd 2019-08-20
-                (when dest-translator
-                  (maybe-funcall highlight-fn frame presentation window :highlight))
-                (maybe-funcall feedback-fn frame from-presentation
-                               window initial-x initial-y x y :highlight)
-                (document-drag-n-drop (or dest-translator translator) last-presentation
-                                      context-type frame event window x y)))
-            (:pointer-motion (&key event window x y)
-              (erase-old)
-              (setq feedback-place (list window x y)
-                    last-presentation nil)
-              (maybe-funcall feedback-fn frame from-presentation
-                             window initial-x initial-y x y :highlight)
-              (document-drag-n-drop translator nil
-                                    context-type frame event window
-                                    x y))
-            (:presentation-button-press (&key presentation event)
-              (unless finish-on-release
-                (setq destination-presentation presentation
-                      last-event event)
-                (return-from do-tracking nil)))
-            (:pointer-button-press (&key event)
-              (unless finish-on-release
-                (setq last-event event)
-                (return-from do-tracking nil)))
-            (:presentation-button-release (&key presentation event)
-              (when finish-on-release
-                (setq destination-presentation presentation
-                      last-event event)
-                (return-from do-tracking nil)))
-            (:pointer-button-release (&key event)
-              (when finish-on-release
-                (setq last-event event)
-                (return-from do-tracking nil))))))
-      (erase-old)
+      (unwind-protect
+           (letf (((sheet-pointer-cursor (frame-top-level-sheet frame))
+                   (translator-pointer-cursor translator)))
+             (block do-tracking
+               (tracking-pointer (window :context-type `(or ,@(mapcar #'destination-type translators))
+                                         ;; context-type should be T and we
+                                         ;; should do closer examination
+                                         ;; inside :presentation clause
+                                         :highlight nil
+                                         :multiple-window multiple-window)
+                 (:presentation (&key presentation window event x y)
+                   (let ((dest-translator (find-dest-translator presentation event window x y)))
+                     (erase-old)
+                     (if dest-translator
+                         (setf feedback-place (list window x y)
+                               last-presentation presentation
+                               feedback-fn (feedback dest-translator)
+                               highlight-fn (highlighting dest-translator))
+                         (setf feedback-place (list window x y)
+                               last-presentation nil
+                               feedback-fn (feedback translator)
+                               highlight-fn (highlighting translator)))
+                     ;; Do not highlight the presentation if there is no
+                     ;; applicable translator. -- jd 2019-08-20
+                     (when dest-translator
+                       (maybe-funcall highlight-fn frame presentation window :highlight))
+                     (maybe-funcall feedback-fn frame from-presentation
+                                    window initial-x initial-y x y :highlight)
+                     (document-drag-n-drop (or dest-translator translator) last-presentation
+                                           context-type frame event window x y)))
+                 (:pointer-motion (&key event window x y)
+                   (erase-old)
+                   (setq feedback-place (list window x y)
+                         last-presentation nil)
+                   (maybe-funcall feedback-fn frame from-presentation
+                                  window initial-x initial-y x y :highlight)
+                   (document-drag-n-drop translator nil
+                                         context-type frame event window
+                                         x y))
+                 (:presentation-button-press (&key presentation event)
+                   (unless finish-on-release
+                     (setq destination-presentation presentation
+                           last-event event)
+                     (return-from do-tracking nil)))
+                 (:pointer-button-press (&key event)
+                   (unless finish-on-release
+                     (setq last-event event)
+                     (return-from do-tracking nil)))
+                 (:presentation-button-release (&key presentation event)
+                   (when finish-on-release
+                     (setq destination-presentation presentation
+                           last-event event)
+                     (return-from do-tracking nil)))
+                 (:pointer-button-release (&key event)
+                   (when finish-on-release
+                     (setq last-event event)
+                     (return-from do-tracking nil))))))
+        (erase-old))
       (when-let ((stream *pointer-documentation-output*))
         (window-clear stream))
       (if-let ((final-translator (and destination-presentation

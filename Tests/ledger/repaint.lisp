@@ -106,3 +106,13 @@
                   (queue-pointer near 'pointer-button-release-event 150 50
                                  :button +pointer-left-button+)))))
     (is (feedback-erased-p calls) "~S" calls)))
+
+(test ledger.drag-feedback.non-local-exit
+  "Feedback is erased when something else than a button ends the drag."
+  (let ((calls (feedback-after-drag
+                'drag-until-release
+                (lambda (near far)
+                  (declare (ignore far))
+                  (queue-pointer near 'pointer-motion-event 150 50)
+                  (queue-thunk near (lambda () (throw 'leave-drag nil)))))))
+    (is (feedback-erased-p calls) "~S" calls)))
