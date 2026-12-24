@@ -434,8 +434,13 @@
   (letf (((frame-process frame) (current-process)))
     (funcall (frame-top-level-lambda frame) frame)))
 
+;;; The frame whose top level is running. INVOKE-CALLBACK binds *APPLICATION-FRAME* to
+;;; the frame of a gadget, which may be a frame that waits for this one.
+(defvar *top-level-frame* nil)
+
 (defmethod run-frame-top-level :around ((frame application-frame) &key port)
   (let ((*application-frame* frame)
+        (*top-level-frame* frame)
         (*input-context* nil)
         (*input-wait-test* #'input-context-wait-test)
         (*input-wait-handler* #'input-context-wait-handler)

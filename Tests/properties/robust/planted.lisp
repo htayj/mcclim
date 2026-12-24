@@ -44,5 +44,12 @@
 
 (define-planted-defect robust.menu-bar-answers-open-menus
     (:suite :mcclim.properties.robust :function climi::choose-menu-bar-item)
-  (lambda (item)
+  (lambda (item frame)
+    (declare (ignore frame))
     (climi::throw-object-ptype item 'climi::menu-item)))
+
+(define-planted-defect robust.menu-bar-answers-other-frames
+    (:suite :mcclim.properties.robust :function climi::choose-menu-bar-item)
+  (lambda (item frame)
+    (let ((climi::*top-level-frame* frame))
+      (call-original item frame))))
