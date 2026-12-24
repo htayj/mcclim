@@ -577,7 +577,8 @@ menu item to see if it is `:menu'."
 ;;; default test is event-matches-gesture-name-p.  Uh...
 
 (defun lookup-keystroke-command-item (gesture command-table
-                                      &key test (numeric-arg 1))
+                                      &key test (numeric-argument 1)
+                                        (numeric-arg numeric-argument))
   (when-let* ((item (lookup-keystroke-item
                      gesture command-table
                      :test (or test

@@ -323,3 +323,34 @@
             (signals error (copy-area stream 0 0 10 10 10 0 boole-xor))
             (signals error (copy-to-pixmap stream 0 0 10 10 pixmap 0 0 boole-xor))
             (signals error (copy-from-pixmap pixmap 0 0 10 10 stream 0 0 boole-xor))))))
+
+(define-gesture-name :genera-arguments :keyboard (#\j :control))
+
+(test ledger.genera-arguments.event-matches-gesture-name-p
+  "The answer does not depend on the port."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (flet ((event (key-name)
+             (make-instance 'key-press-event :sheet (find-pane-named frame 'plain)
+                                             :key-name key-name :key-character nil
+                                             :x 0 :y 0 :modifier-state +control-key+)))
+      (dolist (port (list nil (port frame)))
+        (is (not (null (event-matches-gesture-name-p (event :|j|) :genera-arguments port))))
+        (is (null (event-matches-gesture-name-p (event :|k|) :genera-arguments port)))))))
+
+(test ledger.genera-arguments.lookup-keystroke-command-item
+  "The numeric argument takes the place of its marker in the command."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((table (make-command-table nil))
+          (command (list 'com-genera-arguments *numeric-argument-marker*)))
+      (add-command-to-command-table 'com-genera-arguments (frame-command-table frame))
+      (unwind-protect
+           (progn
+             (add-keystroke-to-command-table table '(#\j :control) :command command)
+             (flet ((lookup (&rest arguments)
+                      (apply #'lookup-keystroke-command-item '(#\j :control) table
+                             :test #'equal arguments)))
+               (is (equal '(com-genera-arguments 1) (lookup)))
+               (is (equal '(com-genera-arguments 7) (lookup :numeric-argument 7)))
+               (is (equal '(com-genera-arguments 7) (lookup :numeric-arg 7)))))
+        (remove-command-from-command-table 'com-genera-arguments
+                                           (frame-command-table frame))))))
