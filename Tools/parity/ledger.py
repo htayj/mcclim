@@ -29,7 +29,8 @@ STATUSES = {
     "operator-kind": "exists as another kind of operator, such as a function for a generic function",
     "exported-elsewhere": "matches, but is exported from another package than the spec's",
     "keywords-unnamed": "accepts the spec's keywords without naming them in an argument list",
-    "genera-agrees": "differs from the spec and is the same as CLIM 2 on Genera, which decides",
+    "genera-agrees": "differs from the spec, or takes more than it, as CLIM 2 on Genera does, "
+                     "which decides",
     "extended": "accepts every call the spec allows, and more",
     "optional-absent": "the spec recommends it and does not require it",
     "conforms": "present, exported and matching in every measured respect",
@@ -47,8 +48,9 @@ MARKERS_NOT_STUBS = {
 }
 
 # Argument lists of CLIM 72.0 on Genera, for entries where it and the spec differ
-# and McCLIM has the Genera list. The probes named arguments.* in
-# Tests/parity/genera/probes/ledger.lisp hold the counts; the names are McCLIM's.
+# and McCLIM has the Genera list or takes every call that it allows. The probes in
+# Tests/parity/genera/probes/ledger.lisp (arguments.*) and arguments.lisp hold the
+# counts and the behaviour; the names are McCLIM's.
 GENERA_ARGUMENTS = {
     "medium-draw-polygon*": "medium position-seq closed filled",
     "medium-draw-rectangle*": "medium x1 y1 x2 y2 filled",
@@ -61,6 +63,93 @@ GENERA_ARGUMENTS = {
     "propagate-output-record-changes":
         "record child mode &optional old-position old-bounding-rectangle erases moves "
         "draws erase-overlapping move-overlapping",
+    "(setf frame-properties)": "new-value frame",
+    "(setf port-properties)": "properties port",
+    "accept":
+        "type &rest accept-args &key stream view default default-type history provide-"
+        "default prompt prompt-mode display-default query-identifier activation-gestures "
+        "additional-activation-gestures delimiter-gestures additional-delimiter-gestures "
+        "insert-default replace-input present-p active-p",
+    "accept-1":
+        "stream type &key view default default-type history insert-default replace-input "
+        "prompt present-p query-identifier activation-gestures additional-activation-"
+        "gestures delimiter-gestures additional-delimiter-gestures active-p &allow-other-"
+        "keys",
+    "accept-present-default":
+        "presentation-type stream view default default-supplied-p present-p query-"
+        "identifier &key prompt active-p",
+    "accept-values-command-button":
+        "(&optional stream &key documentation query-identifier cache-value cache-test view "
+        "resynchronize) prompt &body body",
+    "add-menu-item-to-command-table":
+        "command-table string type value &key documentation after keystroke mnemonic text-"
+        "style errorp",
+    "adjust-multiple-columns": "table stream &optional n-columns x-spacing",
+    "atomic-decf": "reference &optional delta",
+    "atomic-incf": "reference &optional delta",
+    "bounding-rectangle": "region &optional reuse-rectangle",
+    "cache-output-record": "output-record child uid id-test",
+    "command-enabled": "command-name frame &optional command-table",
+    "command-line-read-remaining-arguments-for-partial-command":
+        "partial-command command-table stream start-location &key for-accelerator",
+    "coordinate": "x &optional round-direction",
+    "copy-area": "medium from-x from-y width height to-x to-y &optional function",
+    "copy-from-pixmap":
+        "pixmap pixmap-x pixmap-y width height medium medium-x medium-y &optional function",
+    "copy-to-pixmap":
+        "medium medium-x medium-y width height &optional pixmap pixmap-x pixmap-y function",
+    "deallocate-resource": "name object &optional allocation-key",
+    "define-drag-and-drop-translator":
+        "name (from-type to-type destination-type command-table &key gesture tester "
+        "documentation menu priority feedback highlighting pointer-cursor) arglist &body "
+        "body",
+    "define-presentation-to-command-translator":
+        "name (from-type command-name command-table &key gesture tester documentation "
+        "pointer-documentation menu priority echo maintain-history) arglist &body body",
+    "display-command-menu":
+        "frame stream &rest keys &key command-table max-width max-height &allow-other-keys",
+    "erase-output-record": "record stream &optional errorp x-offset y-offset",
+    "event-matches-gesture-name-p": "event gesture-name &optional port",
+    "filling-output":
+        "(&optional stream &rest keys &key fill-width break-characters after-line-break "
+        "after-line-break-initially) &body body",
+    "find-pane-named": "frame pane-name &optional errorp",
+    "frame-properties": "frame",
+    "highlight-presentation": "record presentation-type stream state",
+    "lookup-keystroke-command-item": "keystroke command-table &key test numeric-argument",
+    "menu-choose-from-drawer":
+        "menu presentation-type drawer &key x-position y-position cache unique-id id-test "
+        "cache-value cache-test leave-menu-visible default-presentation pointer-"
+        "documentation menu-type",
+    "menu-command-parser": "command-table stream &key timeout",
+    "menu-read-remaining-arguments-for-partial-command":
+        "partial-command command-table stream start-location &key for-accelerator",
+    "note-sheet-region-changed": "sheet &key port-did-it",
+    "note-sheet-transformation-changed": "sheet &key port-did-it",
+    "notify-user": "frame message &rest options",
+    "port-properties": "port",
+    "present":
+        "object &optional presentation-type &rest present-args &key stream view modifier "
+        "acceptably for-context-type single-box allow-sensitive-inferiors sensitive prompt "
+        "query-identifier record-type &allow-other-keys",
+    "presentation-refined-position-test": "record presentation-type x y",
+    "presentation-type-specifier-p": "object &optional environment",
+    "propagate-output-record-changes-p":
+        "record child mode &optional old-child-position old-child-extent",
+    "queue-rescan": "istream &optional rescan-type",
+    "read-token":
+        "stream &key input-wait-handler pointer-button-press-handler click-only timeout",
+    "stream-character-width": "stream character &optional text-style",
+    "stream-close-text-output-record": "stream &optional wrapped",
+    "stream-line-height": "stream &optional text-style",
+    "stream-pointer-position": "stream &key timeout pointer",
+    "stream-text-output-record": "stream",
+    "tracking-pointer":
+        "(&optional stream &key pointer multiple-window transformp context-type highlight) "
+        "&body clauses",
+    "with-first-quadrant-coordinates": "(&optional stream x y) &body body",
+    "with-local-coordinates": "(&optional stream x y) &body body",
+    "with-look-and-feel-realization": "(&optional frame-manager frame) &body forms",
 }
 
 # Read from the port initialization methods, which take the server path apart.
@@ -95,6 +184,17 @@ def fact_kind(entry):
 
 # The Franz scan stops at classes of the host Lisp, all of them conditions.
 HOST_CONDITIONS = {"error", "parse-error", "simple-error", "simple-condition", "warning"}
+
+
+def union(spec, genera):
+    """The Genera list with the keywords that only the spec names."""
+    both = {**genera, "keys": sorted({*genera.get("keys", []), *spec.get("keys", [])})}
+    both["required"] = [union(s, g) if isinstance(s, dict) and isinstance(g, dict) else g
+                        for s, g in zip(spec["required"], genera["required"])]
+    both["required"] += genera["required"][len(both["required"]):]
+    if spec.get("has_key"):
+        both["has_key"] = True
+    return both
 
 
 class Implementation:
@@ -177,15 +277,28 @@ class Implementation:
             broken = "genera-agrees" if self.same_as_genera(entry, found) else "lambda-list"
             issues += [(broken, text) for text in breaks]
             issues += [("keywords-unnamed", text) for text in unnamed]
+            shared, adds = self.shared_with_genera(entry, found, adds)
+            issues += [("genera-agrees", text) for text in shared]
             issues += [("extended", text) for text in adds]
         return issues
 
+    def genera_facts(self, entry):
+        name = f"(setf {entry['name']})" if entry.get("setf") else entry["name"]
+        arglist = self.genera_arguments.get(name) if self.genera_arguments else None
+        return arglist and specification.lambda_facts(specification.read_arglist(arglist))
+
     def same_as_genera(self, entry, found):
-        if entry["name"] not in self.genera_arguments:
-            return False
-        genera = specification.lambda_facts(
-            specification.read_arglist(self.genera_arguments[entry["name"]]))
-        return not any(lambda_issues(genera, found["lambda"]))
+        genera = self.genera_facts(entry)
+        return bool(genera) and not any(lambda_issues(genera, found["lambda"]))
+
+    def shared_with_genera(self, entry, found, adds):
+        """The additions to the spec that Genera has too, and those it lacks."""
+        genera = self.genera_facts(entry)
+        if not genera or lambda_issues(genera, found["lambda"])[0]:
+            return [], adds
+        wanted = specification.lambda_facts(entry["form"])
+        return (lambda_issues(wanted, genera)[2],
+                lambda_issues(union(wanted, genera), found["lambda"])[2])
 
     def honoured_keys(self, entry, found):
         """Keywords taken without being in the lambda list. Drawing functions
