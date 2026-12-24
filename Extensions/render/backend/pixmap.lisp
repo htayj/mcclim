@@ -20,6 +20,36 @@
 (defmethod deallocate-pixmap ((pixmap image-pixmap-mixin))
   (setf (image-mirror-image pixmap) nil))
 
+(defmethod climi::copy-functions-supported-p ((medium render-medium-mixin))
+  t)
+
+(defun %combine-pixels (function from-array from-x from-y width height to-array to-x to-y)
+  "Applies FUNCTION to the color of the pixels. Their opacity does not change."
+  (let ((source (make-array (list height width))))
+    (dotimes (y height)
+      (dotimes (x width)
+        (setf (aref source y x) (aref from-array (+ from-y y) (+ from-x x)))))
+    (dotimes (y height)
+      (dotimes (x width)
+        (symbol-macrolet ((pixel (aref to-array (+ to-y y) (+ to-x x))))
+          (setf (ldb (byte 24 0) pixel)
+                (ldb (byte 24 0) (boole function (aref source y x) pixel))))))))
+
+(defun %combine-images (target source x y width height to-x to-y)
+  (if (eql climi::*copy-function* boole-1)
+      (%medium-draw-image target source x y width height to-x to-y)
+      (let ((x (round x)) (y (round y))
+            (width (round width)) (height (round height))
+            (to-x (round to-x)) (to-y (round to-y)))
+        (with-image-locked (target)
+          (let ((from-array (pattern-array (image-mirror-image source)))
+                (to-array (pattern-array (image-mirror-image target))))
+            (when (%check-coords from-array to-array x y to-x to-y width height)
+              (%combine-pixels climi::*copy-function* from-array x y width height
+                               to-array to-x to-y)
+              (%notify-image-updated
+               target (make-rectangle* to-x to-y (+ to-x width) (+ to-y height)))))))))
+
 (defmethod medium-copy-area ((from-drawable render-medium-mixin) from-x from-y
                              width height
                              (to-drawable render-medium-mixin) to-x to-y)
@@ -41,12 +71,12 @@
             (transform-position
              (medium-native-transformation from-drawable)
              from-x from-y)
-          (%medium-draw-image (medium-drawable to-drawable)
-                              (medium-drawable from-drawable)
-                              (+ x2 (- min-x x1))
-                              (+ y2 (- min-y y1))
-                              (- max-x min-x) (- max-y min-y)
-                              min-x min-y))))))
+          (%combine-images (medium-drawable to-drawable)
+                           (medium-drawable from-drawable)
+                           (+ x2 (- min-x x1))
+                           (+ y2 (- min-y y1))
+                           (- max-x min-x) (- max-y min-y)
+                           min-x min-y))))))
 
 (defmethod medium-copy-area ((from-drawable render-medium-mixin) from-x from-y
                              width height
@@ -64,12 +94,12 @@
           (transform-position
            (medium-native-transformation from-drawable)
            from-x from-y)
-        (%medium-draw-image to-drawable
-                            (medium-drawable from-drawable)
-                            (+ x2 (- min-x to-x))
-                            (+ y2 (- min-y to-y))
-                            (- max-x min-x) (- max-y min-y)
-                            min-x min-y)))))
+        (%combine-images to-drawable
+                         (medium-drawable from-drawable)
+                         (+ x2 (- min-x to-x))
+                         (+ y2 (- min-y to-y))
+                         (- max-x min-x) (- max-y min-y)
+                         min-x min-y)))))
 
 (defmethod medium-copy-area ((from-drawable image-pixmap-mixin) from-x from-y
                              width height
@@ -87,15 +117,15 @@
                                (make-rectangle* to-x to-y (+ to-x w) (+ to-y h))))
           (multiple-value-bind (x1 y1)
               (transform-position to-native to-x to-y)
-            (%medium-draw-image (medium-drawable to-drawable)
-                                from-drawable
-                                (+ from-x (- min-x x1))
-                                (+ from-y (- min-y y1))
-                                (- max-x min-x) (- max-y min-y)
-                                min-x min-y)))))))
+            (%combine-images (medium-drawable to-drawable)
+                             from-drawable
+                             (+ from-x (- min-x x1))
+                             (+ from-y (- min-y y1))
+                             (- max-x min-x) (- max-y min-y)
+                             min-x min-y)))))))
 
 (defmethod medium-copy-area ((from-drawable image-pixmap-mixin) from-x from-y
                              width height
                              (to-drawable image-pixmap-mixin) to-x to-y)
-  (%medium-draw-image to-drawable from-drawable
-                      from-x from-y width height to-x to-y))
+  (%combine-images to-drawable from-drawable
+                   from-x from-y width height to-x to-y))

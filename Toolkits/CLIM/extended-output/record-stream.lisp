@@ -742,22 +742,23 @@ add output recording facilities. It is not instantiable."))
 
 (defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
                              (self standard-output-recording-stream)
-                             sheet-x sheet-y)
-  (declare (ignore pixmap pixmap-x pixmap-y width height sheet-x sheet-y))
+                             sheet-x sheet-y &optional (function boole-1))
+  (declare (ignore pixmap pixmap-x pixmap-y width height sheet-x sheet-y function))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 (defmethod copy-to-pixmap ((self standard-output-recording-stream)
                            sheet-x sheet-y width height
-                           &optional pixmap (pixmap-x 0) (pixmap-y 0))
-  (declare (ignore sheet-x sheet-y width height pixmap pixmap-x pixmap-y))
+                           &optional pixmap (pixmap-x 0) (pixmap-y 0)
+                                     (function boole-1))
+  (declare (ignore sheet-x sheet-y width height pixmap pixmap-x pixmap-y function))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
 ;;; Self-copy
 (defmethod copy-area ((self standard-output-recording-stream) src-x src-y
-                      copy-ws copy-hs dst-x dst-y)
-  (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
+                      copy-ws copy-hs dst-x dst-y &optional (function boole-1))
+  (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y function))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 

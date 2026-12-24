@@ -187,9 +187,12 @@
 (defgeneric pixmap-width (instance))
 (defgeneric pixmap-height (instance))
 (defgeneric pixmap-depth (instance))
-(defgeneric copy-to-pixmap (source src-x src-y width height &optional pixmap dst-x dst-y))
-(defgeneric copy-from-pixmap (pixmap src-x src-y width height destination dst-x dst-y))
-(defgeneric copy-area (medium src-x src-y width height dst-x dst-y))
+(defgeneric copy-to-pixmap
+    (source src-x src-y width height &optional pixmap dst-x dst-y function))
+(defgeneric copy-from-pixmap
+    (pixmap src-x src-y width height destination dst-x dst-y &optional function))
+(defgeneric copy-area
+    (medium src-x src-y width height dst-x dst-y &optional function))
 (defgeneric medium-copy-area (source src-x src-y width height destination dst-x dst-y))
 (pledge :macro with-output-to-pixmap ((medium-var medium &key width height) &key body))
 (defgeneric invoke-with-output-to-pixmap (medium cont &key width height))

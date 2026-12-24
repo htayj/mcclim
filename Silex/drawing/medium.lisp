@@ -270,6 +270,30 @@
 
 ;;; Pixmaps
 
+(defvar *copy-function* boole-1
+  "The BOOLE operation that MEDIUM-COPY-AREA applies to the source and the
+destination pixels.")
+
+(defgeneric copy-functions-supported-p (drawable)
+  (:documentation "Whether MEDIUM-COPY-AREA uses *COPY-FUNCTION* for DRAWABLE. When
+it does not, an operation other than BOOLE-1 is an error.")
+  (:method (drawable)
+    (declare (ignore drawable))
+    nil))
+
+(defun check-copy-function (function drawable)
+  (unless (member function (list boole-clr boole-set boole-1 boole-2 boole-c1 boole-c2
+                                 boole-and boole-ior boole-xor boole-eqv boole-nand
+                                 boole-nor boole-andc1 boole-andc2 boole-orc1 boole-orc2))
+    (error "~S is not a BOOLE operation." function))
+  (unless (or (eql function boole-1) (copy-functions-supported-p drawable))
+    (error "~S can't combine the source with the destination." drawable))
+  function)
+
+(defmacro with-copy-function ((function drawable) &body body)
+  `(let ((*copy-function* (check-copy-function ,function ,drawable)))
+     ,@body))
+
 (defmethod medium-copy-area ((from-drawable basic-medium) from-x from-y width height
                              to-drawable to-x to-y)
   (declare (ignore from-x from-y width height to-drawable to-x to-y))

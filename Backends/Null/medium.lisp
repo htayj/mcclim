@@ -35,6 +35,9 @@
 (defmethod deallocate-pixmap ((pixmap null-pixmap))
   nil)
 
+(defmethod climi::copy-functions-supported-p ((medium null-medium))
+  t)
+
 (macrolet ((frob (from-class to-class)
              `(defmethod medium-copy-area ((from-drawable ,from-class)
                                            from-x from-y width height

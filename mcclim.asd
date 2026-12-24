@@ -89,6 +89,7 @@ interface management system."
 (defsystem "mcclim/test"
   :depends-on ("mcclim"
                "mcclim-svg"
+               "mcclim-raster-image"
                "fiveam"
                "mcclim/test-util")
   :components ((:module "Tests"

@@ -268,3 +268,58 @@
           (is (equal (positions (list :columns 2
                                       :spacing (* 2 (stream-character-width stream #\M))))
                      (positions '(:columns 2) nil '(2 :character)))))))))
+
+(test ledger.genera-arguments.copy-functions
+  "The function combines the source with the destination."
+  (let ((red #xFF0000) (white #xFFFFFF) (old #x00FFFF))
+    (flet ((copied (copy)
+             (let ((image (with-output-to-drawing-stream (stream :raster :pattern
+                                                                  :width 40 :height 40)
+                            (draw-rectangle* stream 0 0 40 40 :ink +white+)
+                            (draw-rectangle* stream 0 0 10 10 :ink +red+)
+                            (draw-rectangle* stream 10 0 20 10 :ink +cyan+)
+                            (with-sheet-medium (medium stream)
+                              (funcall copy medium)))))
+               (let ((array (climi::pattern-array image)))
+                 (is (= #xFF (ldb (byte 8 24) (aref array 5 15))))
+                 (list (ldb (byte 24 0) (aref array 5 15))
+                       (ldb (byte 24 0) (aref array 5 25)))))))
+      (dolist (function (list boole-1 boole-2 boole-xor boole-and boole-ior boole-andc2
+                              boole-c1 boole-clr boole-set))
+        (flet ((expected (destination)
+                 (ldb (byte 24 0) (boole function red destination))))
+          (is (equal (list (expected old) white)
+                     (copied (lambda (medium)
+                               (copy-area medium 0 0 10 10 10 0 function))))
+              "COPY-AREA with ~s" function)
+          (is (equal (list (expected old) (expected white))
+                     (copied (lambda (medium)
+                               (let ((pixmap (copy-to-pixmap medium 0 0 10 10)))
+                                 (copy-from-pixmap pixmap 0 0 10 10 medium 10 0 function)
+                                 (copy-from-pixmap pixmap 0 0 10 10 medium 20 0 function)))))
+              "COPY-FROM-PIXMAP with ~s" function)
+          (is (equal (list (expected old) white)
+                     (copied (lambda (medium)
+                               (let ((pixmap (copy-to-pixmap medium 10 0 10 10)))
+                                 (copy-to-pixmap medium 0 0 10 10 pixmap 0 0 function)
+                                 (copy-from-pixmap pixmap 0 0 10 10 medium 10 0)))))
+              "COPY-TO-PIXMAP with ~s" function)))
+      (is (equal (list red white)
+                 (copied (lambda (medium) (copy-area medium 0 0 10 10 10 0))))))))
+
+(test ledger.genera-arguments.copy-functions.refused
+  "Other values are errors, and so is a function that a document can't apply."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((stream (find-pane-named frame 'plain)))
+      (finishes (copy-area stream 0 0 10 10 10 0 boole-xor))
+      (dolist (function (list nil 99 'boole-1))
+        (signals error (copy-area stream 0 0 10 10 10 0 function))
+        (signals error (copy-to-pixmap stream 0 0 10 10 nil 0 0 function)))))
+  (write-document
+   :pdf (lambda (stream)
+          (let ((pixmap (copy-to-pixmap stream 0 0 10 10 nil 0 0 boole-1)))
+            (finishes (copy-area stream 0 0 10 10 10 0 boole-1))
+            (finishes (copy-from-pixmap pixmap 0 0 10 10 stream 0 0 boole-1))
+            (signals error (copy-area stream 0 0 10 10 10 0 boole-xor))
+            (signals error (copy-to-pixmap stream 0 0 10 10 pixmap 0 0 boole-xor))
+            (signals error (copy-from-pixmap pixmap 0 0 10 10 stream 0 0 boole-xor))))))
