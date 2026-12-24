@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/test-freetype
+
+Builds mcclim-fonts/clx-freetype from this checkout, draws with its medium on
+a private Xvfb and compares the pixels with the text extents. Exits nonzero on
+a failure, and when a case listed as a known failure passes.
+USAGE
+}
+
+case "${1:-}" in
+  '') ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
+trap 'rm -rf "$scratch"' EXIT
+checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
+use_build_directory "$build_cache/$checkout_id"
+export FONTCONFIG_FILE=$MCCLIM_FONTS_CONF
+
+lisp=(sbcl --noinform --no-sysinit --no-userinit --non-interactive
+      --load "$MCCLIM_ROOT/scripts/run-freetype.lisp")
+log="$scratch/build.log"
+MCCLIM_FREETYPE_STAGE=build flock "$build_cache/$checkout_id.lock" \
+  "${lisp[@]}" > "$log" 2>&1 || {
+  tail -n 80 "$log"
+  echo "FAIL: mcclim-fonts/clx-freetype did not load"
+  exit 1
+}
+
+if timeout --kill-after=10 300 \
+  xvfb-run --server-num=$((100 + $$ % 10000)) -a -s '-noreset -nolisten tcp -screen 0 1280x900x24' \
+  "${lisp[@]}"; then
+  echo "PASS"
+else
+  echo "FAIL"
+  exit 1
+fi

@@ -57,8 +57,12 @@
     in
     {
       devShells = forAllSystems (pkgs: {
-        default = pkgs.mkShellNoCC {
+        default = pkgs.mkShell {
           packages = [
+            pkgs.pkg-config
+            pkgs.fontconfig
+            pkgs.freetype
+            pkgs.harfbuzz
             (pkgs.sbcl.withPackages lispDependencies)
             pkgs.coreutils
             pkgs.diffutils
@@ -74,6 +78,16 @@
           ];
           LANG = "C.UTF-8";
           MCCLIM_DEVSHELL = "1";
+          MCCLIM_FONTS_CONF = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
+          shellHook = ''
+            export LD_LIBRARY_PATH=${
+              pkgs.lib.makeLibraryPath [
+                pkgs.fontconfig
+                pkgs.freetype
+                pkgs.harfbuzz
+              ]
+            }''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+          '';
         };
       });
     };
