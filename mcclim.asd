@@ -95,6 +95,7 @@ interface management system."
                 :components ((:file "package")
                              (:file "utils")
                              (:file "input-editing")
+                             (:file "commands")
                              (:file "text-selection")
                              (:file "degraft-toolkit")
                              (:file "frame-flush")
