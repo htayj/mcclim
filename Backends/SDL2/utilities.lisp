@@ -133,6 +133,8 @@
 (defun %init-sdl2 ()
   (unless *initialized-p*
     (sdl2-ffi.functions:sdl-init (autowrap:mask-apply 'sdl-init-flags '(:everything)))
+    ;; Otherwise SDL2 drops a click that comes together with the focus.
+    (sdl2-ffi.functions:sdl-set-hint "SDL_MOUSE_FOCUS_CLICKTHROUGH" "1")
     ;; Otherwise the first drawing replaces the X window by one for OpenGL, and
     ;; the window is unmapped and mapped again. Wayland has no other way to draw.
     (when (equal (sdl2-ffi.functions:sdl-get-current-video-driver) "x11")

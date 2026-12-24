@@ -248,11 +248,6 @@
                      :button (sdl2-button-to-clim-button button)
                      :modifier-state (port-modifier-state port)))))
 
-;;; FIXME for some reason SDL2 sometimes does not generate a MOUSEBUTTONDOWN
-;;; event that is the reason for the focus gain (but the focus gain event is
-;;; properly served) and requires to press the button again to have an event.
-;;; This behavior is not deterministic and requires further investigation and
-;;; confirmation against the newest libsdl2 version (my system has 2.0.0).
 (define-sdl2-handler (ev :mousebuttondown)
     (window-id which button state clicks x y)
   (declare (ignore state))
