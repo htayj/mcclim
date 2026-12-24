@@ -60,10 +60,6 @@
  "bounds.points"
  "bounds.lines")
 
-("Printed form of keywords"
- "present.keyword"
- "present-acceptably.keyword")
-
 ("Genera keeps the space that it prints after a separator, so it cannot read its own text for subsets and strings"
  "round-trip.subset"
  "accept.subset-spaces"
@@ -118,9 +114,6 @@
  "editor.control-parenthesis")
 
 ("Accepted values differ or accepting signals a parse error"
- "accept.keyword"
- "accept-type.keyword"
- "accept-position.keyword"
  "accept-type.and"
  "accept-type.null-or-none"
  "accept.member-ambiguous")

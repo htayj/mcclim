@@ -131,8 +131,18 @@
 (define-presentation-method present (object (type keyword) stream
                                      (view textual-view)
                                      &key acceptably for-context-type)
-  (declare (ignore acceptably for-context-type))
-  (prin1 object stream))
+  (declare (ignore for-context-type))
+  (let ((name (make-symbol (symbol-name object)))
+        (*print-gensym* nil)
+        (*print-readably* nil))
+    (if acceptably
+        (prin1 name stream)
+        (princ name stream))))
+
+(define-presentation-method accept
+    ((type keyword) stream (view textual-view) &rest args &key &allow-other-keys)
+  (let ((*package* (find-package '#:keyword)))
+    (apply #'accept-using-read stream type args)))
 
 ;;; The BLANK-AREA accepts POINTER-EVENTs as presented object and can
 ;;; optionally encode the sheet containing the blank area and a region

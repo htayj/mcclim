@@ -169,11 +169,18 @@
    '(() nil  nil)
    '(() :foo t))
   :present
-  ('(() :foo ":FOO"))
+  ('(() :foo   "FOO")
+   '(() :|a b| "|a b|"))
   :accept
   (;; Invalid
-   '(() "mod"  parse-error)
+   '(() "12"           parse-error)
+   '(() "clim:present" parse-error)
    ;; Valid
+   '(() "foo"         :foo)
+   '(() "Foo"         :foo)
+   '(() "|foo|"       :|foo|)
+   '(() "nil"         :nil)
+   '(() "keyword:foo" :foo)
    '(() ":foo" :foo)
    '(() ":FOO" :foo)))
 
