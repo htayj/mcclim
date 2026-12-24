@@ -348,7 +348,7 @@
                             (input-wait-handler *input-wait-handler*)
                             (pointer-button-press-handler
                              *pointer-button-press-handler*)
-                            click-only)
+                            click-only timeout)
   "Reads characters from the interactive stream STREAM until it
 encounters a delimiter or activation gesture, or a pointer
 gesture. Returns the accumulated string that was delimited by the
@@ -360,7 +360,8 @@ is seen. When the closing quotation mark is seen, READ-TOKEN will
 proceed as above.
 
 INPUT-WAIT-HANDLER and POINTER-BUTTON-PRESS-HANDLER are as for
-STREAM-READ-GESTURE."
+STREAM-READ-GESTURE. TIMEOUT counts only when CLICK-ONLY is true. When no
+gesture is read in that many seconds, READ-TOKEN returns :TIMEOUT."
   (let ((result (make-array 1
                             :adjustable t
                             :fill-pointer 0
@@ -370,12 +371,16 @@ STREAM-READ-GESTURE."
     ;; first character is #\", until it sees another.  OK... what about
     ;; other occurences of #\"?  Guess we'll just accumulate them.
     (loop for first-char = t then nil
-          for gesture = (read-gesture
-                         :stream stream
-                         :input-wait-handler input-wait-handler
-                         :pointer-button-press-handler
-                         pointer-button-press-handler)
-          do (cond ((or (null gesture)
+          for (gesture reason) = (multiple-value-list
+                                  (read-gesture
+                                   :stream stream
+                                   :timeout (and click-only timeout)
+                                   :input-wait-handler input-wait-handler
+                                   :pointer-button-press-handler
+                                   pointer-button-press-handler))
+          do (cond ((and (null gesture) (eq reason :timeout))
+                    (return :timeout))
+                   ((or (null gesture)
                         (activation-gesture-p gesture)
                         (typep gesture 'pointer-button-event)
                         (and (not in-quotes)

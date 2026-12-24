@@ -377,3 +377,28 @@
         (is (= 1 (pointer-after nil t)))
         (is (= 3 (pointer-after nil :activation)))
         (is (= 1 (pointer-after t :activation)))))))
+
+(define-command (com-genera-partial :command-table genera-arguments-table)
+    ((first 'integer) (second 'integer))
+  (list first second))
+
+(test ledger.genera-arguments.timeouts
+  "A token of clicks and a menu command are not waited for longer than the timeout."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((stream (find-pane-named frame 'plain)))
+      (is (eq :timeout (read-token stream :click-only t :timeout 0)))
+      (is (null (menu-command-parser 'genera-arguments-table stream :timeout 0)))
+      (is (equal (multiple-value-list (stream-pointer-position stream))
+                 (multiple-value-list (stream-pointer-position stream :timeout 1)))))))
+
+(test ledger.genera-arguments.for-accelerator
+  "The readers of partial commands take the keyword."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((stream (find-pane-named frame 'plain))
+          (command '(com-genera-partial 1 2)))
+      (is (equal command
+                 (menu-read-remaining-arguments-for-partial-command
+                  'genera-arguments-table stream command nil :for-accelerator t)))))
+  (is (member "FOR-ACCELERATOR"
+              (named-arguments 'command-line-read-remaining-arguments-for-partial-command)
+              :test #'string=)))

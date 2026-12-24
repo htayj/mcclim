@@ -14,7 +14,8 @@
 ;;; 22.2.1 The Extended Stream Input Protocol
 
 (define-accessor stream-input-buffer (buffer stream))
-(defgeneric stream-pointer-position (stream &key pointer))
+(defgeneric stream-pointer-position (stream &key pointer timeout)
+  (:documentation "The position is known at once, so that TIMEOUT has no effect."))
 (defgeneric* (setf stream-pointer-position) (x y stream &key pointer))
 (defgeneric stream-set-input-focus (stream))
 (defgeneric stream-read-gesture
