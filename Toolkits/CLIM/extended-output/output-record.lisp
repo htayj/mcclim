@@ -1931,6 +1931,47 @@ the associated sheet can be determined."
                      (map-over-output-records #'descend r))))
         (descend record)))))
 
+(defun copy-textual-output-history (window stream &optional region record)
+  (stream-close-text-output-record window)
+  (let ((segments '())
+        (char-width (stream-character-width window #\Space))
+        (line-height (stream-line-height window)))
+    (labels ((collect-segment (segment)
+               (when (and (typep segment 'draw-text-output-record)
+                          (or (null region)
+                              (region-intersects-region-p region segment)))
+                 (with-slots (string origin-x origin-y) segment
+                   (multiple-value-bind (x y)
+                       (transform-position (graphics-state-transformation segment)
+                                           origin-x origin-y)
+                     (push (list y x string (graphics-state-text-style segment))
+                           segments)))))
+             (visit (record)
+               (map-over-output-records (if (text-displayed-output-record-p record)
+                                            #'collect-segment
+                                            #'visit)
+                                        record))
+             (before-p (a b)
+               (destructuring-bind ((y1 x1 &rest r1) (y2 x2 &rest r2)) (list a b)
+                 (declare (ignore r1 r2))
+                 (or (< y1 y2) (and (= y1 y2) (< x1 x2))))))
+      (visit (or record (stream-output-history window)))
+      (setf segments (stable-sort (nreverse segments) #'before-p)))
+    (loop with left = (stream-cursor-initial-position window)
+          with column = left
+          for line = (first (first segments)) then y
+          for (y x string text-style) in segments
+          do (unless (= y line)
+               (loop repeat (max 1 (round (- y line) line-height))
+                     do (terpri stream))
+               (setf column left))
+             (when (plusp char-width)
+               (loop repeat (round (- x column) char-width)
+                     do (write-char #\Space stream)))
+             (write-string string stream)
+             (setf column (+ x (stream-string-width window string
+                                                    :text-style text-style))))))
+
 ;;; FIXME implement FROM-END?
 ;;;
 ;;; The 4th argument index is the index of the chunk beginning, so a real
