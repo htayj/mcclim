@@ -726,3 +726,20 @@
           (is (equal '(:enabled :enabled)
                      (state-after :leave-menu-visible t :menu-type :popup)))
           (is (equal '(:enabled :disabled) (state-after :leave-menu-visible nil))))))))
+
+(defclass genera-notifier () ())
+
+(defmethod frame-manager ((frame genera-notifier))
+  frame)
+
+(defmethod frame-manager-notify-user ((manager genera-notifier) message
+                                      &rest options &key &allow-other-keys)
+  (list* message options))
+
+(test ledger.genera-arguments.notify-user
+  "All options are handed to the frame manager."
+  (let ((frame (make-instance 'genera-notifier)))
+    (is (equal (list "message" :frame frame :title "title" :nonsense 1)
+               (apply #'notify-user frame "message" '(:title "title" :nonsense 1)))))
+  (is (equal '("FRAME" "MESSAGE" "&REST" "OPTIONS")
+             (mapcar #'symbol-name (sb-introspect:function-lambda-list #'notify-user)))))

@@ -255,8 +255,7 @@ panes. If there is no such pane, signals an error, or returns nil when
 (defgeneric redisplay-frame-pane (frame pane &key force-p))
 (defgeneric redisplay-frame-panes (frame &key force-p))
 (defgeneric frame-replay (frame stream &optional region))
-(defgeneric notify-user (frame message &key associated-window title
-                               documentation exit-boxes name style text-style))
+(defgeneric notify-user (frame message &rest options))
 (defgeneric frame-properties (frame &optional property))
 (defgeneric (setf frame-properties) (value frame &optional property))
 
