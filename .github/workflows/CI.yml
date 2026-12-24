@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [ master ]
+    branches: [ master, 'w/**' ]
   pull_request:
     branches: [ master ]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,6 +19,8 @@ jobs:
     - uses: cachix/install-nix-action@v31
     - name: Build the development shell
       run: nix develop -c sbcl --version
+    - name: Check where scratch files go
+      run: scripts/test-scratch
     - name: Run the unit tests
       run: nix develop -c scripts/test
 
@@ -58,6 +61,10 @@ jobs:
       run: nix develop -c sbcl --version
     - name: Run the GUI smoke case
       run: nix develop -c scripts/gui-replay --output gui-output Tests/gui/smoke
+    - name: Run the GUI smoke case on SDL2
+      run: nix develop -c scripts/gui-replay --backend sdl2 --output gui-sdl2-output Tests/gui/smoke
+    - name: Draw with the FreeType medium
+      run: nix develop -c scripts/test-freetype
     - name: Run the GUI replays
       run: nix develop -c scripts/gui-replay-all --output gui-replays-output
     - name: Keep logs and screenshots
@@ -67,4 +74,5 @@ jobs:
         name: gui-smoke
         path: |
           gui-output
+          gui-sdl2-output
           gui-replays-output
