@@ -6,7 +6,12 @@
            #:defclass
            #:describe
            #:describe-object
-           #:interactive-stream-p))
+           #:interactive-stream-p
+           #:streamp))
+
+(defgeneric clim-lisp-patch:streamp (object)
+  (:method (object)
+    (cl:streamp object)))
 
 ;;; Not a DEFCONSTANT that we want, but a DEFCONSTANT that we need.
 ;;;
