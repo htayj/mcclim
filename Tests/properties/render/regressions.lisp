@@ -1,12 +1,12 @@
 (cl:in-package #:clim-properties)
 
-(define-regression render.outline-covers-its-segments.pin-1
-    render.outline-covers-its-segments
-  (2 0) (3 0) (0 0) ((0 1)) 5 :miter :butt nil)
+(define-regression render.outline-has-no-large-hole.pin-1
+    render.outline-has-no-large-hole
+  (2 0) (3 0) (0 0) ((0 1)) 5 :miter :butt nil 0)
 
-(define-regression render.outline-covers-its-segments.pin-2
-    render.outline-covers-its-segments
-  (0 0) (3 0) (3 3) ((0 3)) 5 :miter :butt t)
+(define-regression render.outline-has-no-large-hole.pin-2
+    render.outline-has-no-large-hole
+  (0 0) (3 0) (3 3) ((0 3)) 5 :miter :butt t 0)
 
 (define-regression render.ellipse-outline-is-an-even-band.pin-1
     render.ellipse-outline-is-an-even-band
@@ -38,3 +38,23 @@
     render.image-has-the-requested-size
   ((:draw-line (:line 0 0 0 1) (:rgb 0 0 0) (:line-style 3 :butt :miter nil)))
   :compute :compute)
+
+(define-regression render.empty-image-has-the-requested-size.left
+    render.empty-image-has-the-requested-size
+  1 :left 1)
+
+(define-regression render.empty-image-has-the-requested-size.above
+    render.empty-image-has-the-requested-size
+  1 :above 1)
+
+(define-regression render.image-has-the-requested-size.point-to-the-left
+    render.image-has-the-requested-size
+  ((:draw-point (:point -2 35) (:rgb 1 1 0) (:line-style 2 :butt :round 3))) :compute 30)
+
+(define-regression render.outline-covers-its-segments.open
+    render.outline-covers-its-segments
+  (0 1) (2 5) (5 4) ((6 1)) 12 :miter :butt nil)
+
+(define-regression render.outline-covers-its-segments.closed
+    render.outline-covers-its-segments
+  (1 0) (3 10) (9 4) ((9 2)) 9 :bevel :round t)
