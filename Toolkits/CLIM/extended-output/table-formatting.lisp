@@ -483,28 +483,6 @@
 
 ;;; KLUDGE this function is later redefined to handle the argument
 ;;; PRESENTATION-TYPE.
-(defun format-items (items &rest args
-                     &key (stream *standard-output*)
-                          (printer #'prin1) presentation-type
-                          x-spacing y-spacing n-columns n-rows
-                          max-width max-height
-                          cell-align-x cell-align-y
-                          initial-spacing (row-wise t) (move-cursor t)
-                          record-type
-                     &allow-other-keys)
-  (declare (ignore presentation-type x-spacing y-spacing n-columns n-rows
-                   max-width max-height initial-spacing row-wise move-cursor
-                   record-type))
-  (with-keywords-removed
-      (args (:stream :printer :presentation-type :cell-align-x :cell-align-y))
-    (apply #'invoke-formatting-item-list stream
-           (lambda (stream)
-             (dolist (item items)
-               (formatting-cell (stream :align-x cell-align-x
-                                        :align-y cell-align-y)
-                 (funcall printer item stream))))
-           args)))
-
 ;;; Helper function
 
 (defun make-table-array (table-record)

@@ -30,7 +30,11 @@
     (outlining thickness)
     (labelling label label-alignment)
     (make-clim-stream-pane display-after-commands)
-    (formatting-item-list stream-width stream-height)))
+    (formatting-item-list stream-width stream-height)
+    (format-items
+     stream printer presentation-type x-spacing y-spacing n-columns n-rows
+     max-width max-height cell-align-x cell-align-y initial-spacing row-wise
+     move-cursor record-type)))
 
 (test ledger.named-arguments
   "Operators name the keywords that the specification gives them."
