@@ -102,8 +102,6 @@
 (test pgf-regression-test.1
   (finishes (funcall-presentation-generic-function pgf-regression-test.1 t)))
 
-(define-presentation-type even-default () :inherit-from 'integer)
-
 (define-presentation-method presentation-default-preprocessor
     (default (type even-default) &key default-type)
   (declare (ignore default-type))
@@ -140,7 +138,8 @@
 
 (define-application-frame presentation-parent-frame () ()
   (:menu-bar nil)
-  (:pane :application :name 'canvas :scroll-bars nil))
+  (:panes (canvas :application :scroll-bars nil))
+  (:layouts (default canvas)))
 
 (test with-output-as-presentation.parent
   (let* ((port (find-port :server-path '(:null)))
@@ -153,8 +152,7 @@
              (let ((stream (find-pane-named frame 'canvas))
                    (parent (make-instance 'standard-sequence-output-record))
                    (climi::*allow-sensitive-inferiors* sensitivep))
-               (with-output-as-presentation (stream 1 'integer :parent parent)
-                 (draw-point* stream 5 5))
+               (with-output-as-presentation (stream 1 'integer :parent parent))
                (is (= 1 (output-record-count parent))))))
       (destroy-frame frame)
       (destroy-port port))))

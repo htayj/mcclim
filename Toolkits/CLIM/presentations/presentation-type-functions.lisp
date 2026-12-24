@@ -77,14 +77,6 @@
             ((ends-in "child") (replace-end 0 "ren"))
             (t (replace-end 0 "s"))))))
 
-(defun write-enumeration (items conjunction stream writer)
-  (loop with last = (1- (length items))
-        for index from 0 to last
-        do (cond ((zerop index))
-                 ((< index last) (write-string ", " stream))
-                 (t (format stream "~:[,~;~] ~A " (= last 1) conjunction)))
-           (funcall writer (elt items index))))
-
 (defun default-describe-presentation-type (description stream plural-count)
   (let ((noun (string description)))
     (case plural-count

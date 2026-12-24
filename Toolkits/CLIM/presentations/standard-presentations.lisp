@@ -46,11 +46,6 @@
 (define-presentation-method presentation-typep (object (type null))
   (eq object nil))
 
-(define-presentation-method describe-presentation-type
-    ((type null) stream plural-count)
-  (declare (ignore plural-count))
-  (write-string "None" stream))
-
 (define-presentation-method present (object (type null)
                                      stream
                                      (view textual-view)
@@ -124,11 +119,6 @@
     (if acceptably
         (prin1 name stream)
         (princ name stream))))
-
-(define-presentation-method accept
-    ((type keyword) stream (view textual-view) &rest args &key &allow-other-keys)
-  (let ((*package* (find-package '#:keyword)))
-    (apply #'accept-using-read stream type args)))
 
 ;;; The BLANK-AREA accepts POINTER-EVENTs as presented object and can
 ;;; optionally encode the sheet containing the blank area and a region
@@ -226,13 +216,6 @@
   (and (complexp object)
        (typep (realpart object) part-type)
        (typep (imagpart object) part-type)))
-
-(define-presentation-method describe-presentation-type :after
-    ((type complex) stream plural-count)
-  (declare (ignore plural-count))
-  (when parameters
-    (write-string " whose components are " stream)
-    (describe-presentation-type part-type stream t)))
 
 (define-presentation-method presentation-subtypep ((type complex)
                                                    maybe-supertype)
@@ -349,29 +332,6 @@
   (define ratio    nil       rational "ratio")
   (define float    floatp    real     "floating-point number"))
 
-(defun describe-number-range (low high base stream)
-  (let ((low-number (alexandria:ensure-car low))
-        (high-number (alexandria:ensure-car high))
-        (*print-base* base))
-    (cond ((and (eq low '*) (eq high '*)))
-          ((eq low '*)
-           (format stream " less than ~:[~;or equal to ~]~S" (atom high) high-number))
-          ((eq high '*)
-           (format stream " greater than ~:[~;or equal to ~]~S" (atom low) low-number))
-          ((eq (atom low) (atom high))
-           (format stream " between ~S and ~S~:[ (exclusive)~;~]"
-                   low-number high-number (atom low)))
-          (t
-           (format stream " ~:[>~;>=~] ~S and ~:[<~;<=~] ~S"
-                   (atom low) low-number (atom high) high-number)))))
-
-(define-presentation-method describe-presentation-type :after
-    ((type real) stream plural-count)
-  (declare (ignore plural-count))
-  (describe-number-range low high base stream)
-  (unless (= base 10)
-    (format stream " in base ~D" base)))
-
 (define-presentation-method present (object (type real) stream (view textual-view)
                                      &key acceptably for-context-type)
   (declare (ignore for-context-type))
@@ -379,15 +339,24 @@
         (*print-radix* radix))
     (write-token (princ-to-string object) stream :acceptably acceptably)))
 
-(defun accept-number (type stream &optional (convert #'identity))
+(define-presentation-method accept
+    ((type number) stream (view textual-view) &key &allow-other-keys)
   (let ((token (read-token stream))
         (*read-base* (getf (decode-options type) :base 10))
         (*read-eval* nil))
     (when (emptyp token)
       (empty-input-for-type type))
     (multiple-value-bind (object end)
-        (handler-case (multiple-value-bind (object end) (read-from-string token)
-                        (values (funcall convert object) end))
+        (handler-case
+            (multiple-value-bind (object end) (read-from-string token)
+              ;; A FLOAT may be written as an integer or as a ratio.
+              (let ((float (when (and (rationalp object)
+                                      (not (presentation-typep object type)))
+                             (coerce object *read-default-float-format*))))
+                (values (if (and float (presentation-typep float type))
+                            float
+                            object)
+                        end)))
           (error (condition)
             (simple-parse-error "~a" (princ-to-string condition))))
       (cond ((find-if-not (lambda (character)
@@ -398,18 +367,6 @@
              (values object type))
             (t
              (input-not-of-required-type object type))))))
-
-(define-presentation-method accept
-    ((type number) stream (view textual-view) &key &allow-other-keys)
-  (accept-number type stream))
-
-(define-presentation-method accept
-    ((type float) stream (view textual-view) &key &allow-other-keys)
-  (accept-number type stream
-                 (lambda (object)
-                   (if (rationalp object)
-                       (coerce object *read-default-float-format*)
-                       object))))
 
 ;;; Standard presentation type `character'
 
@@ -445,12 +402,6 @@
 (define-presentation-method presentation-typep (object (type string))
   (and (stringp object)
        (or (eq length '*) (eql (length object) length))))
-
-(define-presentation-method describe-presentation-type
-    ((type string) stream plural-count)
-  (default-describe-presentation-type "string" stream plural-count)
-  (unless (eq length '*)
-    (format stream " of length ~D" length)))
 
 (define-presentation-method presentation-subtypep ((type string)
                                                    maybe-supertype)
@@ -580,18 +531,6 @@
                                    :name-key #'namestring
                                    :value-key #'identity))))
 
-(define-presentation-method presentation-default-preprocessor
-    (default (type pathname) &key ((:default-type type-of-default) type))
-  (let ((default (if default (pathname default) *default-pathname-defaults*))
-        (type (translate-specifier-for-type (presentation-type-name type) 'pathname type)))
-    (values (with-presentation-type-options (pathname type)
-              (if merge-default
-                  (make-pathname :type (or default-type (pathname-type default))
-                                 :version default-version
-                                 :defaults default)
-                  default))
-            type-of-default)))
-
 (define-presentation-method accept ((type pathname) stream (view textual-view)
                                     &key (default *default-pathname-defaults*)
                                          ((:default-type accept-default-type) type))
@@ -654,22 +593,6 @@
   (some (lambda (element)
           (funcall test object (funcall value-key element)))
         sequence))
-
-(define-presentation-method describe-presentation-type
-    ((type completion) stream plural-count)
-  (flet ((name (element)
-           (funcall name-key element)))
-    (if (= (length sequence) 1)
-        (default-describe-presentation-type
-         (name (elt sequence 0)) stream (if (eql plural-count 1) nil plural-count))
-        (progn
-          (case plural-count
-            ((nil 1)   (write-string "one of " stream))
-            ((t)       (write-string "one or more of " stream))
-            (otherwise (format stream "~R of " plural-count)))
-          (write-enumeration sequence "or" stream
-                             (lambda (element)
-                               (write-string (name element) stream)))))))
 
 ;;; Useful for subtype comparisons for several of the "member" style types
 
@@ -819,14 +742,6 @@
                 (find element sequence :test test :key value-key))
               object)))
 
-(define-presentation-method describe-presentation-type
-    ((type subset-completion) stream plural-count)
-  (default-describe-presentation-type "subset" stream plural-count)
-  (write-string " of " stream)
-  (write-enumeration sequence "and" stream
-                     (lambda (element)
-                       (write-string (funcall name-key element) stream))))
-
 (define-presentation-method presentation-subtypep ((type subset-completion)
                                                    maybe-supertype)
   (when (and (eql (presentation-type-name maybe-supertype) 'subset-completion)
@@ -927,12 +842,6 @@
        (consp (rest type))
        (presentation-type-specifier-p (second type))))
 
-(define-presentation-method describe-presentation-type :after
-    ((type sequence) stream plural-count)
-  (declare (ignore plural-count))
-  (write-string " of " stream)
-  (describe-presentation-type element-type stream t))
-
 (define-presentation-method presentation-typep (object (type sequence))
   (and (typep object 'sequence)
        (let ((element-type (expand-presentation-type-abbreviation element-type)))
@@ -960,18 +869,6 @@
                                     :acceptably acceptably)
       (when (< (incf index) length)
         (write-separator separator echo-space stream)))))
-
-;;; The default may also be a single element.
-(define-presentation-method presentation-default-preprocessor
-    (default (type sequence) &key (default-type type))
-  (cond ((or (presentation-typep default type)
-             (not (presentation-typep
-                   default (expand-presentation-type-abbreviation element-type))))
-         (values default default-type))
-        ((equal default-type type)
-         (values (list default) type))
-        (t
-         (values (list default) `(sequence ,default-type)))))
 
 (define-presentation-method accept ((type sequence) stream (view textual-view)
                                     &key (default nil defaultp)
@@ -1003,15 +900,6 @@
                 (let ((real-type (expand-presentation-type-abbreviation type)))
                   (presentation-typep obj real-type)))
               object types)))
-
-(define-presentation-method describe-presentation-type
-    ((type sequence-enumerated) stream plural-count)
-  (declare (ignore plural-count))
-  (if (and types (every (alexandria:curry #'equal (first types)) (rest types)))
-      (describe-presentation-type (first types) stream (length types))
-      (write-enumeration types "and" stream
-                         (lambda (type)
-                           (describe-presentation-type type stream 1)))))
 
 (define-presentation-method presentation-subtypep ((type sequence-enumerated)
                                                    maybe-supertype)
@@ -1086,12 +974,6 @@
              (return-from presentation-typep t)))
   nil)
 
-(define-presentation-method describe-presentation-type
-    ((type or) stream plural-count)
-  (write-enumeration types "or" stream
-                     (lambda (type)
-                       (describe-presentation-type type stream plural-count))))
-
 (define-presentation-method present (object (type or) stream (view textual-view)
                                      &key acceptably for-context-type)
   (loop for or-type in types
@@ -1135,25 +1017,6 @@
 
 (define-presentation-method presentation-typep (object (type and))
   (every (lambda (type) (and-element-typep object type)) types))
-
-(define-presentation-method describe-presentation-type
-    ((type and) stream plural-count)
-  (labels ((describe-condition (type negatedp)
-             (with-presentation-type-decoded (name parameters) type
-               (case name
-                 (not
-                  (describe-condition (first parameters) (not negatedp)))
-                 (satisfies
-                  (format stream " that ~:[satisfies~;doesn't satisfy~] ~S"
-                          negatedp (first parameters)))
-                 (otherwise
-                  (format stream " that is~:[~; not~] " negatedp)
-                  (describe-presentation-type type stream 1))))))
-    (describe-presentation-type (first types) stream plural-count)
-    (loop for (type . more) on (rest types)
-          do (describe-condition type nil)
-             (when more
-               (write-string " and" stream)))))
 
 (define-presentation-method present (object (type and)
                                      stream

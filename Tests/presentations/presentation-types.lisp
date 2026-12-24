@@ -417,6 +417,8 @@
              (is (string= singular (text 1)))
              (is (string= plural (text t))))))
 
+(define-presentation-type even-default () :inherit-from 'integer)
+
 (test presentations.type-of
   (loop for (type . objects) in `((symbol :a foo t)
                                   (null nil)
