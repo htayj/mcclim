@@ -568,3 +568,43 @@
                          '(:prompt "p" :query-identifier q :nonsense 1))))
       (is (eql 5 (presentation-object record)))
       (is (eq 'integer (presentation-type record))))))
+
+(defclass genera-button-view (textual-view) ())
+
+(defvar *genera-button-display* nil)
+(defvar *genera-button-views* '())
+
+(defun display-genera-buttons (frame stream)
+  (declare (ignore frame))
+  (funcall *genera-button-display* stream))
+
+(define-presentation-method present
+    (object (type climi::accept-values-command-button) stream (view genera-button-view)
+     &key)
+  (declare (ignore object))
+  (push view *genera-button-views*)
+  (write-string "button" stream))
+
+(define-application-frame genera-buttons-frame ()
+  ()
+  (:menu-bar nil)
+  (:command-table (genera-buttons-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer display-genera-buttons)))
+  (:layouts (default dialog)))
+
+(test ledger.genera-arguments.accept-values-command-button
+  "The button is presented with the given view."
+  (let* ((view (make-instance 'genera-button-view))
+         (*genera-button-views* '())
+         (*genera-button-display*
+           (eval `(lambda (stream)
+                    (accept-values-command-button (stream :query-identifier 'plain)
+                        "Plain")
+                    (accept-values-command-button (stream :view ,view
+                                                          :query-identifier 'given)
+                        "Given")))))
+    (with-ledger-frame (frame 'genera-buttons-frame)
+      (redisplay-frame-pane frame (find-pane-named frame 'dialog) :force-p t)
+      (is (equal (list view) (remove-duplicates *genera-button-views*))))))

@@ -584,6 +584,7 @@
    (prompt :accessor av-command-button-prompt :initarg :prompt)
    (stream :accessor av-command-button-stream :initarg :stream)
    (documentation :accessor av-command-button-documentation :initarg :documentation)
+   (view :reader av-command-button-view :initarg :view)
    (cache-value :reader av-command-button-cache-value :initarg :cache-value)
    (cache-test :reader av-command-button-cache-test :initarg :cache-test)
    (resynchronize :accessor av-command-button-resynchronize :initarg :resynchronize)))
@@ -608,7 +609,7 @@
                                  :id-test #'equal
                                  :cache-value (av-command-button-cache-value button)
                                  :cache-test (av-command-button-cache-test button))
-            (present* button stream)))))))
+            (present* button stream :view (av-command-button-view button))))))))
 
 (define-presentation-method present
     (object (type accept-values-command-button) stream view &rest args)
@@ -640,7 +641,6 @@
     ((stream accept-values-mixin) continuation view prompt
      &key (documentation prompt) (query-identifier prompt)
           (cache-value t) (cache-test #'eql) resynchronize)
-  (declare (ignore view))
   (let ((pval (if (functionp prompt)
                   prompt
                   (lambda (stream)
@@ -654,6 +654,7 @@
                                   :action continuation
                                   :prompt pval
                                   :documentation dval
+                                  :view view
                                   :cache-value cache-value
                                   :cache-test cache-test
                                   :resynchronize resynchronize)))
@@ -661,14 +662,17 @@
 (defmacro accept-values-command-button
     ((&optional (stream t) &rest args
       &key documentation query-identifier (cache-value t) (cache-test '#'eql)
-           resynchronize)
+           (view nil viewp) resynchronize)
      prompt &body body)
   (declare (ignore documentation query-identifier cache-value cache-test
                    resynchronize))
   (with-stream-designator (stream '*standard-input*)
-    (with-gensyms (cont)
-      `(flet ((,cont () ,@body))
-         (invoke-accept-values-command-button ,stream (function ,cont)
-                                              (stream-default-view ,stream)
-                                              ,prompt
-                                              ,@args)))))
+    (with-keywords-removed (args (:view))
+      (with-gensyms (cont)
+        `(flet ((,cont () ,@body))
+           (invoke-accept-values-command-button ,stream (function ,cont)
+                                                ,(if viewp
+                                                     view
+                                                     `(stream-default-view ,stream))
+                                                ,prompt
+                                                ,@args))))))
