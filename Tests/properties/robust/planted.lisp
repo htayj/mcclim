@@ -41,3 +41,8 @@
     (:suite :mcclim.properties.robust :function erase-output-record)
   (lambda (record stream &optional errorp)
     (declare (ignore record stream errorp))))
+
+(define-planted-defect robust.menu-bar-answers-open-menus
+    (:suite :mcclim.properties.robust :function climi::choose-menu-bar-item)
+  (lambda (item)
+    (climi::throw-object-ptype item 'climi::menu-item)))

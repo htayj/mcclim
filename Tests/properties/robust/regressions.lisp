@@ -16,14 +16,8 @@
          (robust-called-p "QUERY-FOR-ACCEPT" functions))
   :document (((:type 2) nil) ((:type 0) t)))
 
-;;; THROW-OBJECT-PTYPE in Toolkits/CLIM/gadgets/menu.lisp hands the menu bar's item to
-;;; the innermost input context, which is the one of the open menu.
-(define-robust-defect translator-menu-takes-command
-    "an item of the menu bar is taken for a choice of the open translator menu"
-    (condition functions)
-    (and (typep condition 'type-error)
-         (search "PRESENTATION-TRANSLATOR-MENU-ITEM"
-                 (prin1-to-string (type-error-expected-type condition))))
+(define-regression robust.null.input-is-handled.menu-bar-under-translator-menu
+  robust.null.input-is-handled
   :document (((:click (4 10 8) :right) nil) ((:click (0 50 50) :left) nil)))
 
 (define-regression robust.raster.hidden-document-is-redisplayed.pin-1
