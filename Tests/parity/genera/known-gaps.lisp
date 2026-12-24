@@ -71,11 +71,6 @@
  "subtype.(or integer string).integer"
  "subtype.(sequence integer).sequence")
 
-("Presentation type of an object"
- "type-of.keyword"
- "type-of.null"
- "type-of.list")
-
 ("Genera signals an error for the name of a command table, against the specification"
  "command.present.base"
  "command.present.show"

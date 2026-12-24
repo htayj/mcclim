@@ -416,3 +416,13 @@
                        description stream plural-count))))
              (is (string= singular (text 1)))
              (is (string= plural (text t))))))
+
+(test presentations.type-of
+  (loop for (type . objects) in `((symbol :a foo t)
+                                  (null nil)
+                                  (expression (1 2) (1 . 2) ,(vector 1 2) #*01)
+                                  (string "a")
+                                  (integer 1) (ratio 1/2) (float 1.0) (complex #c(1 2))
+                                  (character #\a) (pathname #p"a"))
+        do (dolist (object objects)
+             (is (eq type (presentation-type-of object))))))
