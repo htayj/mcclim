@@ -3,4 +3,3 @@ fail | app-wrapped-command | The output of the command starts at
 fail | app-sequence-default | did not log "ACCEPTED (1 2)"
 fail | app-editor-overlap | The text editor of the dialog covers its exit box
 fail | app-dialog-cancel | The cancelled dialog returned to its caller
-fail | app-button-drift | The buttons moved from

@@ -82,3 +82,13 @@
      :function climi::stream-split-text-output-record)
   (lambda (stream)
     (stream-close-text-output-record stream)))
+
+(define-planted-defect formatting.border-bounds-are-rounded
+    (:suite :mcclim.properties.formatting
+     :function climi::%prepare-bordered-output-record)
+  (lambda (border)
+    (call-original border)
+    (with-bounding-rectangle* (left top right bottom) border
+      (setf (climi::rectangle-edges* border)
+            (values (floor left) (floor top) (ceiling right) (ceiling bottom))))
+    border))

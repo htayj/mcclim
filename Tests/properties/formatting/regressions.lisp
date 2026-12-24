@@ -167,3 +167,7 @@
     formatting.table.multiple-columns-keep-rows
     (:table (:options 1 0 nil)
      (:row (:cell "a" :left :baseline) (:cell "a" :left :baseline))) 1)
+
+(define-regression formatting.border.highlighting-keeps-the-bounds.pin-1
+  formatting.border.highlighting-keeps-the-bounds
+  "a" :rounded 0 43)
