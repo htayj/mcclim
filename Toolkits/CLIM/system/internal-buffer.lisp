@@ -64,16 +64,13 @@
 (defun smooth-newest-kill-object (buffer)
   (cluffer:items (cluffer:find-line buffer (1- (cluffer:line-count buffer)))))
 
-;;; This function adds the object in a fresh line at the end of the buffer. An
-;;; object that equals the newest one is not added again.
+;;; This function adds the object in a fresh line at the end of the buffer.
 (defun smooth-add-kill-object (buffer object merge)
   ;; The cursor is always located at the end of the line.
   (let ((cursor (internal-buffer-cursor buffer)))
     (ecase merge
       ((nil)
        (smooth-end-of-buffer buffer cursor)
-       (when (items-equal object (smooth-newest-kill-object buffer))
-         (return-from smooth-add-kill-object))
        (unless (cluffer:beginning-of-buffer-p cursor)
          (cluffer:split-line cursor)))
       (:front

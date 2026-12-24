@@ -85,6 +85,7 @@
     (:suite :mcclim.properties.input
      :method (climi::ie-capitalize-word (climi::edward-mixin cluffer:buffer t t)))
   (lambda (sheet buffer event numeric-argument)
+    (declare (ignore buffer event))
     (climi::edward-change-words sheet numeric-argument
                                 (lambda (character previous)
                                   (declare (ignore previous))
