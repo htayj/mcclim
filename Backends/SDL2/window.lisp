@@ -229,17 +229,23 @@
   (log:info "Window exposed")
   (make-instance 'window-repaint-event :sheet sheet :region +everywhere+))
 
-;;; FIXME When the window is created we don't receive :moved: or :size-changed
-;;; event. That means that the native transformation and the native region are
-;;; not set.
+;;; SDL2 sends no :MOVED or :SIZE-CHANGED event when the window is created, so
+;;; the geometry is reported when the window is shown.
 (defmethod handle-sdl2-window-event ((key (eql :shown)) sheet stamp d1 d2)
   (log:info "Window shown")
   (alx:when-let ((mirror (sheet-mirror sheet)))
     (multiple-value-bind (x y w h) (get-window-dimensions mirror)
       (log:info "Window is shown at [~a ~a] with size [~a ~a]" x y w h)
-      (make-instance 'window-configuration-event
-                     :sheet sheet
-                     :region (make-bounding-rectangle x y (+ x w) (+ y h))))))
+      (distribute-event *sdl2-port*
+                        (make-instance 'window-configuration-event
+                                       :sheet sheet
+                                       :region (make-bounding-rectangle
+                                                x y (+ x w) (+ y h))))))
+  (make-instance 'window-map-event :sheet sheet))
+
+(defmethod handle-sdl2-window-event ((key (eql :hidden)) sheet stamp d1 d2)
+  (log:info "Window hidden")
+  (make-instance 'window-unmap-event :sheet sheet))
 
 ;;; FIXME we access the internal interface sheet-mirror-geometry - we should
 ;;; either query the window position with sdl2 interfaces, export the

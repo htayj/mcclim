@@ -10,9 +10,6 @@ fail | command-output-visible | No command ran after the click at 440,15
 fail | debugger-abort | Expected "Selected restart #1 ABORT" 1 times
 fail | fig-undo-redo | (<= 42500 (DIFF "drawn" "undo-button-exposed"))
 
-# The backend makes no window-map-event and no window-unmap-event.
-fail | frame-disable-enable | Expected 2 map and unmap events, got 0
-
 # Seen once, on the CI runner: the window stays black, keys do nothing, and the
 # event loop does not end. The cause is unknown.
 may-fail | app-debugger | The application was still running and was stopped by the driver
