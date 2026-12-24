@@ -35,3 +35,10 @@
   (lambda (contours &rest arguments)
     (dolist (contour contours)
       (apply #'call-original (list contour) arguments))))
+
+(define-planted-defect render.miters-are-cut-off
+    (:suite :mcclim.properties.render :function mcclim-render::outer-joint-points)
+  (lambda (corner in out half angle joint)
+    (if (and (eq joint :miter) (< 2.6 angle))
+        '()
+        (call-original corner in out half angle joint))))

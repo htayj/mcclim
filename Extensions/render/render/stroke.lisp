@@ -10,9 +10,9 @@
 ;;; short for that, the run ends at the corner, the next one starts there, and the
 ;;; joint gets a contour of its own.
 
-(defparameter *miter-limit* 4
-  "The largest distance from a corner to the tip of its miter, in multiples of half
-the thickness. What sticks out farther is cut off.")
+(defconstant +miter-limit+ (* pi (/ 11 180))
+  "The least angle between two segments whose joint can be a miter, as in X. A sharper
+corner has a bevel.")
 
 (defun offset-point (point direction left forward)
   "The point LEFT to the side of and FORWARD from POINT, seen along DIRECTION."
@@ -42,13 +42,8 @@ the thickness. What sticks out farther is cut off.")
     ((:bevel :none) '())
     (:round (arc-points corner in half angle))
     (:miter
-     (let* ((tip (/ half (cos (/ angle 2))))
-            (limit (* half *miter-limit*)))
-       (if (<= tip limit)
-           (list (offset-point corner in half (* half (tan (/ angle 2)))))
-           (let ((forward (/ (- limit (* half (cos (/ angle 2)))) (sin (/ angle 2)))))
-             (list (offset-point corner in half forward)
-                   (offset-point corner out half (- forward)))))))))
+     (when (<= (+ angle +miter-limit+) (+ pi 1d-9))
+       (list (offset-point corner in half (* half (tan (/ angle 2)))))))))
 
 (defun corner-turn (in out)
   "The angle between two directions, and true if the turn is to the left."

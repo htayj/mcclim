@@ -173,6 +173,37 @@ the distance from a place to the ink, or minus the distance to its edge."
              (list (+ 28 width) (+ 28 height)) (list 28 (+ 28 height)))
        thickness joint))))
 
+;;; Genera and X draw a miter down to 11 degrees; see genera/joints.lisp.
+(defproperty render.miter-is-whole-or-a-bevel
+    ((degrees (gen-integer-in 4 170)) (thickness (gen-integer-in 1 5)))
+    (:suite :mcclim.properties.render :cost :heavy)
+  (let* ((angle (* pi (/ degrees 360)))
+         (dx (* 28 (cos angle)))
+         (dy (* 28 (sin angle)))
+         (half (/ thickness 2))
+         (tip (if (< degrees 11) (* half (sin angle)) (/ half (sin angle))))
+         (last nil)
+         (bounds nil)
+         (image (render-stroke-image
+                 (lambda (stream line-style)
+                   (flet ((draw (stream)
+                            (draw-polygon* stream (list (- 32 dx) (- 32 dy) 32 32
+                                                        (- 32 dx) (+ 32 dy))
+                                           :closed nil :filled nil :line-style line-style)))
+                     (setf bounds (bounding-rectangle-max-x
+                                   (with-output-to-output-record (stream) (draw stream))))
+                     (draw stream)))
+                 :thickness thickness)))
+    (classify (if (< degrees 11) :bevel :miter))
+    (dotimes (x +canvas-size+)
+      (dotimes (y +canvas-size+)
+        (when (< (logand 255 (pixel image x y)) 255)
+          (setf last x))))
+    ;; The point of a sharp miter has too little ink to darken a pixel.
+    (holds (<= (- tip 3) (- (1+ last) 32) (+ tip 1)) "the ink ends at ~D, the tip at ~D"
+           (- last 31) tip)
+    (holds (<= (+ 32 tip) (+ bounds 1/100)) "the record ends at ~D" bounds)))
+
 (defun render-ellipse-points (cx cy rx slant ry count)
   (loop for index below count
         for angle = (/ (* 2 pi index) count)

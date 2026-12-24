@@ -66,3 +66,11 @@
 (define-regression render.ink-is-the-covered-area.closed
     render.ink-is-the-covered-area
   (0 0) (10 7) ((10 0) (0 8)) 3 3 t 40)
+
+(define-regression render.miter-is-whole-or-a-bevel.limit
+    render.miter-is-whole-or-a-bevel
+  11 4)
+
+(define-regression render.miter-is-whole-or-a-bevel.sharper
+    render.miter-is-whole-or-a-bevel
+  10 4)
