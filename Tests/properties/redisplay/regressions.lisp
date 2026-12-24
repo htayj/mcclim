@@ -50,3 +50,7 @@
 (define-regression redisplay.unnamed-bodies-are-numbered.pin-1
     redisplay.unnamed-bodies-are-numbered
   (0 1 2) (0 3 2))
+
+(define-regression redisplay.cursor-matches-full-display.cached-record-not-moved
+    redisplay.cursor-matches-full-display
+    (:document (:row 0 :text 0) (:row 1 :text 0)) (:script ((:delete 2))))

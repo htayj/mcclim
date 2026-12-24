@@ -70,3 +70,21 @@
   ((:add-command 4 3 nil "Three" nil nil nil)
    (:add-menu-item 2 "Three" :command 0 nil nil nil)
    (:add-command 4 3 nil "Three" nil nil nil)))
+
+(define-regression commands.menu.after-ignores-case.after-ignored
+    commands.menu.after-ignores-case
+    :same t)
+
+(define-regression commands.tables.model.inheritance-depth-one
+    commands.tables.model
+    (:command-forest (:table nil nil) (:table (0) nil) (:table (5) nil))
+    ((:add-command 0 0 nil nil nil nil nil)))
+
+(define-regression commands.keystrokes.events.lookup-ignores-modifiers
+    commands.keystrokes.events
+    (:command-forest (:table nil nil)) ((:add-keystroke 0 :commands-x :command 0 nil)))
+
+(define-regression commands.keystrokes.events.remove-leaves-menu-item
+    commands.keystrokes.events
+    (:command-forest (:table nil nil))
+    ((:add-command 0 0 nil nil :commands-x nil nil) (:remove-command 0 0 nil)))

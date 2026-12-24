@@ -337,6 +337,24 @@ DOMAIN with its trial."
     (:suite :mcclim.properties.self-test :method (describe-number (integer)))
   (lambda (n) (rest (call-original n))))
 
+(define-regression self-test.clamped-numbers.eleven self-test.clamped-numbers 11)
+(define-regression self-test.described-integers.zero self-test.described-integers 0)
+
+(5am:test self-test.planted-defects-need-a-pin
+  (let ((defect (find-planted-defect 'self-test.clamp-to-eleven))
+        (property (find-property 'self-test.clamped-numbers)))
+    (loop for (pinned properties . expected) in `((11 (,property) t t)
+                                                  (10 (,property) nil t)
+                                                  (11 () t nil)
+                                                  (10 () nil nil))
+          for results = (let ((*standard-output* (make-broadcast-stream)))
+                          (multiple-value-list
+                           (check-planted-defect defect (list (list property pinned))
+                                                 properties *self-test-seed*)))
+          do (5am:is (equal expected results)))
+    (5am:is (find 11 (sound-pins :mcclim.properties.self-test) :key #'second))
+    (5am:is-false (find 1000 (sound-pins :mcclim.property-fixtures) :key #'second))))
+
 (5am:test self-test.planted-defects-install-and-restore
   (let ((function #'clamp-to-ten)
         (method (find-designated-method '(describe-number (integer)))))

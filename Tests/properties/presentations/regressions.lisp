@@ -106,3 +106,35 @@
   (:ptranslator (:ptype :integer) (:ptype :integer) 0 :select t nil 0)
   (:ptyped (:ptype-range :integer nil 2) 1 2)
   0)
+
+(define-regression presentations.subtypep.implies-typep.integer-ignores-high-bound
+    presentations.subtypep.implies-typep
+    (:ptyped (:ptype :real) 0.0d0) (:ptyped (:ptype-range :real nil -1) -2 -1))
+
+(define-regression presentations.translators.applicable.low-order-priority-ignored
+    presentations.translators.applicable
+    ((:ptranslator (:ptype :t) (:ptype :integer) 0 :select t nil 0))
+    ((:ptranslator (:ptype :t) (:ptype :integer) 1 :select t nil 0)) 0 :integer :integer
+    :integer)
+
+(define-regression presentations.specifier.expansion-idempotent.member-tested-with-eq
+    presentations.specifier.expansion-idempotent
+    (:ptyped (:ptype-choice :member-sequence "a") "a"))
+
+(define-regression presentations.round-trip.expression.numbers-read-in-octal
+    presentations.round-trip.expression
+    8 :t)
+
+(define-regression presentations.round-trip.nested-sequence.sequence-printed-with-semicolons
+    presentations.round-trip.nested-sequence
+    (:ptyped (:ptype-sequence (:ptype-sequence (:ptype-range :integer nil nil)))
+     (:pvalue-list (:pvalue-list 1 1))))
+
+(define-regression presentations.translators.applicable.tester-ignored
+    presentations.translators.applicable
+    nil ((:ptranslator (:ptype :integer) (:ptype :integer) 0 :select nil nil 0)) 0 :integer
+    :integer :integer)
+
+(define-regression presentations.translators.find-meta-types.translator-cache-kept
+    presentations.translators.find-meta-types
+    (:ptyped (:ptype :string) "") (:ptyped (:ptype :float) 0.0d0))

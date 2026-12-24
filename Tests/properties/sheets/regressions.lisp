@@ -61,3 +61,23 @@
 ;;; item, Second, the item below Second and First, faster than the events are read.
 (define-regression sheets.tracking.menu-crossing.pin-1 sheets.tracking.menu-crossing
   ((:first-action nil) (:second nil) (:second-action nil) (:first nil)))
+
+(define-regression sheets.genealogy.model.degraft-stops-at-children
+    sheets.genealogy.model
+    t ((:disown-from-parent 5)))
+
+(define-regression sheets.hygiene.cursors.destroy-keeps-cursor
+    sheets.hygiene.cursors
+    nil 2)
+
+(define-regression sheets.events.distribution.disabled-child-gets-events
+    sheets.events.distribution
+    ((:disable 1) (:motion 5 5)))
+
+(define-regression sheets.events.distribution.exits-outermost-first
+    sheets.events.distribution
+    ((:motion 5 5) (:adopt 0 0)))
+
+(define-regression sheets.mirrors.stacking.raise-leaves-mirror
+    sheets.mirrors.stacking
+    ((:raise 1)))

@@ -118,3 +118,18 @@
 (define-regression layout.text-gadget.follows-the-frame.pin-2
     layout.text-gadget.follows-the-frame
   :text-editor 0 1 nil)
+
+(define-regression layout.allocate.fill-deficit.allocation-ignores-maximum
+    layout.allocate.fill-deficit
+    (:vbox 0 :left :top (:stretch (:leaf 0 0 0 0 0 0))) 0 1/8)
+
+(define-regression layout.allocate.tree.horizontal-box-sums-heights
+    layout.allocate.tree
+    (:restraining
+     (:hbox 0 :left :top
+      (:hbox 0 :left :top (:leaf 0 0 0 0 0 0) (:leaf 0 0 0 1 1 1) (:leaf 0 0 0 1 1 1)))) 0 0)
+
+(define-regression layout.compose.after-change.vertical-spacing-once-less
+    layout.compose.after-change
+    (:vbox 1 :left :top (:leaf 0 0 0 0 0 0) (:spacing 0 :left :top (:leaf 0 0 0 0 0 0))) 0
+    (:leaf 0 0 0 0 0 0))

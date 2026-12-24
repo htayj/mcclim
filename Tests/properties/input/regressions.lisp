@@ -53,3 +53,33 @@ a" 2)
 (define-regression input.queue.typed-peek-discards-other-events.one
     input.queue.typed-peek-discards-other-events
   1)
+
+(define-regression input.buffer.marks-track-edits.backward-stops-at-line-start
+    input.buffer.marks-track-edits
+    "
+a" 0 0 ((:set-position 4) (:buffer-command :backward)))
+
+(define-regression input.gestures.match-their-specifications.gesture-match-ignores-shift
+    input.gestures.match-their-specifications
+    ((:gesture :keyboard #\a 0)) 0 0)
+
+(define-regression input.queue.appended-events-keep-their-order.motion-compression-ignores-sheet
+    input.queue.appended-events-keep-their-order
+    :simple ((:event :motion 1 0 0) (:event :motion 0 0 0)))
+
+(define-regression input.buffer.marks-track-edits.position-off-by-one-after-first-line
+    input.buffer.marks-track-edits
+    "
+" 0 1 ((:insert #\a)))
+
+(define-regression input.queue.matches-model.prepend-appends
+    input.queue.matches-model
+    :simple ((:append (:event :key 0 0 0)) (:prepend (:event :key 0 0 0))))
+
+(define-regression input.slides.extend-and-edit.slide-forgets-its-anchor
+    input.slides.extend-and-edit
+    "a" 1 (2 2) "")
+
+(define-regression input.editor.rescan-ignores-corrected-errors.unparse-drops-the-last-item
+    input.editor.rescan-ignores-corrected-errors
+    (0) ((:mistake 5 ",")))

@@ -109,37 +109,77 @@ the new function and may call the original with CALL-ORIGINAL."
         else
           collect property))
 
+(defun sound-pins (suite)
+  "The pinned cases of SUITE that pass on the unmodified code, whatever the seed,
+as lists of a property and its descriptors."
+  (loop for property in (suite-properties suite)
+        unless (or (property-known-failure property)
+                   (funcall (property-skip-reason property)))
+          append (loop for descriptors in (pinned-descriptors property)
+                       unless (run-pinned property descriptors)
+                         collect (cons property descriptors))))
+
+(defun catching-pin (pins)
+  "The first of PINS that fails and its condition. A timeout does not count,
+because it depends on the machine."
+  (loop for pin in pins
+        for condition = (run-pinned (first pin) (rest pin))
+        when (and condition (not (typep condition 'sb-ext:timeout)))
+          return (values pin condition)))
+
+(defun check-planted-defect (defect pins properties seed)
+  "Return true if a pinned case catches DEFECT. The random trials of SEED run as
+well and are reported, but whether they catch it depends on the seed."
+  (let ((name (planted-defect-name defect)))
+    (multiple-value-bind (pin condition failure)
+        (call-with-planted-defect
+         name
+         (lambda ()
+           (multiple-value-bind (pin condition) (catching-pin pins)
+             (values pin condition (failing-property properties seed)))))
+      (when pin
+        (with-descriptor-syntax
+          (format t "~&PLANTED-CAUGHT ~(~A~) by ~(~A~)~{ ~S~}~%  condition: ~A~%"
+                  name (property-name (first pin)) (rest pin)
+                  (describe-condition condition))))
+      (cond ((null failure)
+             (format t "~&PLANTED-MISSED ~(~A~) by the random trials of seed ~D~%"
+                     name seed))
+            (pin
+             (format t "  random:    ~A~%" (failure-line failure)))
+            (t
+             (format t "~&PLANTED-UNPINNED ~(~A~): only random trials catch it~%" name)
+             (report-failure failure)))
+      (unless (or pin failure)
+        (format t "~&PLANTED-SURVIVED ~(~A~)~%" name))
+      (finish-output)
+      (values (and pin t) (and failure t)))))
+
 (defun check-planted-defects (suite &key (seed (default-seed)))
-  "Install each defect of SUITE in turn and run the properties of the defect's
-own suite, quick budget, until one fails. Return true if every defect was
-caught. Needs MCCLIM_PROPERTY_PLANTED=1 and an image without a normal run."
+  "Install each defect of SUITE in turn and run the pinned cases of the defect's
+own suite, then its random trials, quick budget. Return true if a pinned case
+caught every defect. Needs MCCLIM_PROPERTY_PLANTED=1 and an image without a
+normal run."
   (unless (equal (environment-value "MCCLIM_PROPERTY_PLANTED") "1")
     (error "CHECK-PLANTED-DEFECTS runs only with MCCLIM_PROPERTY_PLANTED=1."))
   (claim-image :planted)
   (print-run-line seed (find-budget :quick))
   (let* ((suite (find-suite suite))
          (defects (suite-planted-defects suite))
-         (sound (alexandria:alist-hash-table
-                 (loop for name in (remove-duplicates
-                                    (mapcar #'planted-defect-suite defects))
-                       collect (cons name (sound-properties name seed)))))
-         (survivors '()))
+         (suites (remove-duplicates (mapcar #'planted-defect-suite defects)))
+         (pins (loop for name in suites collect (cons name (sound-pins name))))
+         (sound (loop for name in suites
+                      collect (cons name (sound-properties name seed))))
+         (pinned 0)
+         (by-trials 0))
     (dolist (defect defects)
-      (let* ((name (planted-defect-name defect))
-             (failure (call-with-planted-defect
-                       name
-                       (lambda ()
-                         (failing-property (gethash (planted-defect-suite defect) sound)
-                                           seed)))))
-        (cond (failure
-               (format t "~&PLANTED-CAUGHT ~(~A~) by ~(~A~)~%" name
-                       (property-name (failure-property failure)))
-               (report-failure failure))
-              (t
-               (format t "~&PLANTED-SURVIVED ~(~A~)~%" name)
-               (push name survivors)))))
-    (format t "~&PLANTED-SUMMARY defects=~D caught=~D survived=~D~%"
-            (length defects) (- (length defects) (length survivors))
-            (length survivors))
+      (multiple-value-bind (pinned-p random-p)
+          (let ((suite (planted-defect-suite defect)))
+            (check-planted-defect defect (cdr (assoc suite pins))
+                                  (cdr (assoc suite sound)) seed))
+        (when pinned-p (incf pinned))
+        (when random-p (incf by-trials))))
+    (format t "~&PLANTED-SUMMARY defects=~D pinned=~D random=~D~%"
+            (length defects) pinned by-trials)
     (finish-output)
-    (and defects (null survivors))))
+    (and defects (= pinned (length defects)))))

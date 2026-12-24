@@ -106,3 +106,23 @@
 (define-regression drawing.backend.pdf-fills-without-stroking.pin-1
   drawing.backend.pdf-fills-without-stroking
   (:ellipse 20 20 11 0 0 6 nil nil) (:rgb 1 0 1) (:line-style 6 :butt :round nil))
+
+(define-regression drawing.options.are-restored.ink-not-restored
+    drawing.options.are-restored
+    (:drawing-options nil (:line-style 1 :butt :miter nil) (:text-style :fix :roman 8) nil
+     (:rect 0 0 1 1)) ((:drawing-options (:rgb 0 0 0) nil nil (:tr 1 0 0 1 0 0) nil))
+    :normal)
+
+(define-regression drawing.color.colored-over-any.over-swaps-colors
+    drawing.color.colored-over-any
+    (:drawing-uniform (:rgb 1 0 0) 1/16) (:drawing-uniform (:rgb 0 0 0) 1/16))
+
+(define-regression drawing.scene.last-shape-wins.painters-order-reversed
+    drawing.scene.last-shape-wins
+    ((:draw-rectangle (:rect 0 0 2 2) t (:rgb 1 0 0) (:line-style 1 :butt :miter nil))
+     (:draw-polygon (:polygon (0 0) (8 0) (0 8)) t (:rgb 0 0 0)
+      (:line-style 1 :butt :miter 0))))
+
+(define-regression drawing.text.cursor-motion-is-additive.text-measured-short
+    drawing.text.cursor-motion-is-additive
+    "a" "aa" (:text-style :fix :roman 8))

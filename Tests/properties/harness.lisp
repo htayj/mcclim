@@ -500,13 +500,16 @@ trial was classified under."
              :test #'equal)
     (5am:get-test (property-suite property))))
 
+(defun pinned-descriptors (property)
+  (gethash (symbol-name (property-name property)) *pinned-descriptors*))
+
 (defun run-pinned (property descriptors)
   (values (run-body property descriptors (sb-ext:seed-random-state 0)
                     (budget-time-cap (find-budget :quick)))))
 
 (defun pinned-failure-p (property)
   (some (lambda (descriptors) (run-pinned property descriptors))
-        (gethash (symbol-name (property-name property)) *pinned-descriptors*)))
+        (pinned-descriptors property)))
 
 (defun run-regression (name property-name descriptors)
   (let* ((property (find-property property-name))

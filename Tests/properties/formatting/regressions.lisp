@@ -145,3 +145,25 @@
 (define-regression formatting.table.nested-tables-align-on-their-text.pin-2
   formatting.table.nested-tables-align-on-their-text
   ((:box 1 1)) "a" t 0)
+
+(define-regression formatting.border.surrounds-the-padded-output.border-padding-dropped
+    formatting.border.surrounds-the-padded-output
+    "a" :rectangle 2 nil)
+
+(define-regression formatting.textual-list.matches-the-specification.conjunction-dropped
+    formatting.textual-list.matches-the-specification
+    ("" "") nil nil "and")
+
+(define-regression formatting.filling.breaks-between-words.fills-one-word-too-few
+    formatting.filling.breaks-between-words
+    (:words "a" "aaaaaa" "aaaaaa") 80)
+
+(define-regression formatting.table.multiple-columns-keep-rows.widths-from-the-first-row
+    formatting.table.multiple-columns-keep-rows
+    (:table (:options 0 0 t)
+     (:row (:cell "a" :left :baseline) (:cell "aa" :left :baseline))) 1)
+
+(define-regression formatting.table.multiple-columns-keep-rows.x-spacing-ignored
+    formatting.table.multiple-columns-keep-rows
+    (:table (:options 1 0 nil)
+     (:row (:cell "a" :left :baseline) (:cell "a" :left :baseline))) 1)

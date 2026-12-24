@@ -14,7 +14,7 @@ property system or a failure.
   --deep          use the deep budget instead of the quick one
   --suite NAME    run one module, for example geometry
   --seed N        use this master seed instead of a random one
-  --planted       check that every planted defect makes a property fail
+  --planted       check that a pinned case catches every planted defect
   --replay SPEC   run one trial again; exits nonzero if it still fails
   --defect NAME   install this planted defect during the replay
 USAGE

@@ -124,10 +124,22 @@ replaces a whole generic function if that is what the name denotes. `:method`
 takes `(name qualifier... (specializer...))` with one specializer for each
 required argument, `t` included, and `(eql form)` where needed.
 
-`--planted` runs the module's properties without a defect, leaves out those that
-fail or skip, then installs each defect in turn and runs the rest until one
-fails. It exits nonzero if a defect survives or if there are none. Two things
-to check in its output:
+Every defect needs a pinned case that catches it. Random trials alone may miss a
+defect on some seeds, but a pin catches it on all of them.
+
+`--planted` installs each defect in turn. It runs the pinned cases of the module
+until one fails, then the random trials of one seed. Pins and properties that
+already fail without a defect are left out. For each defect it prints:
+
+| Line | Meaning | Exit |
+|---|---|---|
+| `PLANTED-CAUGHT` | a pinned case fails | zero |
+| `PLANTED-UNPINNED` | only random trials fail; paste the `pin` line it prints into `regressions.lisp` | nonzero |
+| `PLANTED-SURVIVED` | nothing fails | nonzero |
+| `PLANTED-MISSED` | the random trials of this seed pass; the pin decides the result | |
+
+It also exits nonzero if there are no defects. A pinned case that only times out
+does not count. Two things to check in its output:
 
 - The condition should be the law failing. SBCL may instead signal a
   `type-error` because it derived the original's return type for callers in the

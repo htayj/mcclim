@@ -143,3 +143,29 @@
     records.offset-replay-is-complete
   :table ((:draw-rectangle (:rect 2 2 1 1) t (:rgb 0 0 0) (:line-style 1 :butt :miter nil)))
   0 2)
+
+(define-regression records.output-to-record-leaves-stream-alone.diverted-output-moves-cursor
+    records.output-to-record-leaves-stream-alone
+    (:scene ((:draw-text "" 0 0 (:rgb 0 0 0) (:text-style :fix :roman 8))) nil
+     (:rect 0 0 1 1)) "" "" (:rgb 0 0 0) (:text-style :fix :roman 8) 0)
+
+(define-regression records.erase-checks-membership.erase-keeps-record
+    records.erase-checks-membership
+    nil (:draw-rectangle (:rect 2 2 1 1) t (:rgb 0 0 0) (:line-style 1 :butt :miter nil)))
+
+(define-regression records.extent-contains-children.move-leaves-children
+    records.extent-contains-children
+    ((:add 0 0 0 0 1) (:move 2 1 0) (:move 1 0 0)))
+
+(define-regression records.position-query-matches-brute-force.sequence-position-query-strict
+    records.position-query-matches-brute-force
+    ((:add 0 0 0 0 0)) ((0 0 0 0)))
+
+(define-regression records.output-to-record-leaves-stream-alone.text-record-drops-last-character
+    records.output-to-record-leaves-stream-alone
+    (:scene ((:draw-text "" 0 0 (:rgb 0 0 0) (:text-style :fix :roman 8))) nil
+     (:rect 0 0 1 1)) "" "a" (:rgb 0 0 0) (:text-style :fix :roman 8) 0)
+
+(define-regression records.structure-matches-model.tree-delete-keeps-count
+    records.structure-matches-model
+    ((:add 0 0 0 0 0) (:delete 0)))

@@ -123,3 +123,23 @@
     geometry.predicates.rectangles-intersect (:rect 1 0 1 1) (:rect 0 0 1 1))
 (define-regression geometry.region-set.normalize-leaves-other-sets-alone.pin-1
     geometry.region-set.normalize-leaves-other-sets-alone (:line 0 0 1 0) 1 :x-banding)
+
+(define-regression geometry.transform.compose-applies-second-first.compose-swapped
+    geometry.transform.compose-applies-second-first
+    (:tr 0 0 0 0 0 1) (:tr 1 1 0 1 0 0) (:point 0 0))
+
+(define-regression geometry.transform.distance-is-linear.inverse-is-transpose
+    geometry.transform.distance-is-linear
+    (:tr 1 0 1 1 0 0) (:point 0 1) (:point 0 0) 0)
+
+(define-regression geometry.bounds.arbitrary-polygon-is-tight.polygon-bounds-skip-last-vertex
+    geometry.bounds.arbitrary-polygon-is-tight
+    (:polygon (0 1) (0 0) (1 0)))
+
+(define-regression geometry.algebra.polygons.polygon-difference-swapped
+    geometry.algebra.polygons
+    (:polygon (1 4) (0 1) (1 2) (2 2)) (:polygon (0 1) (0 0) (1 0)))
+
+(define-regression geometry.membership.boundaries-are-closed.strict-rectangle
+    geometry.membership.boundaries-are-closed
+    (:rect 0 0 1 1) (:tr 1 0 0 1 0 0))
