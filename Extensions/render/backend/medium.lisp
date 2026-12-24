@@ -62,6 +62,9 @@
 
 ;;; standard medium protocol
 
+(defmethod medium-miter-limit ((medium render-medium-mixin))
+  +miter-limit+)
+
 (defmethod medium-clear-area ((medium render-medium-mixin) x1 y1 x2 y2)
   (when-let* ((mirror (medium-drawable medium))
               (image (image-mirror-image mirror)))

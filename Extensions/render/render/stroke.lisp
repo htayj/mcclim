@@ -1,18 +1,18 @@
 (in-package #:mcclim-render)
 
-;;; STROKE-CONTOURS returns closed contours whose winding numbers add up to a
-;;; positive number wherever the line has ink: within half the thickness of a
-;;; segment, in a joint or in a cap. Each side of the path is offset by half the
-;;; thickness. On the inner side of a corner the offset edges cross and the
-;;; contour turns at the crossing. If a segment ends before the crossing, the
-;;; contour goes back to the corner of the path instead. Cutting the corner short
-;;; would make a loop there that takes ink away. For the same reason one corner of
-;;; a closed path has to do so if the crossings leave nothing of any segment, as
-;;; the whole contour is such a loop then.
+;;; STROKE-CONTOURS returns contours that together cover the ink of a line: all that is
+;;; within half the thickness of a segment, in a joint or in a cap. They may overlap,
+;;; but none of them winds around a place in both directions, so no ink is lost.
+;;;
+;;; Several segments share one contour, a run. On the inner side of a corner the offset
+;;; edges cross, and the contour turns at the crossing. That cuts a triangle off each
+;;; of the two segments, which has to lie within the other one. If a segment is too
+;;; short for that, the run ends at the corner, the next one starts there, and the
+;;; joint gets a contour of its own.
 
-(defparameter *miter-limit* 4
-  "The largest distance from a corner to the tip of its miter, in multiples of half
-the thickness. What sticks out farther is cut off.")
+(defconstant +miter-limit+ (* pi (/ 11 180))
+  "The least angle between two segments whose joint can be a miter, as in X. A sharper
+corner has a bevel.")
 
 (defun offset-point (point direction left forward)
   "The point LEFT to the side of and FORWARD from POINT, seen along DIRECTION."
@@ -36,84 +36,89 @@ the thickness. What sticks out farther is cut off.")
         collect (offset-point center direction
                               (* radius (cos turn)) (* radius (sin turn)))))
 
-(defun outer-joint-points (corner in out half angle joint)
+(defun outer-joint-points (corner in half angle joint)
   "Points between the offset edges on the outer side of a corner."
   (ecase joint
     ((:bevel :none) '())
     (:round (arc-points corner in half angle))
     (:miter
-     (let* ((tip (/ half (cos (/ angle 2))))
-            (limit (* half *miter-limit*)))
-       (if (<= tip limit)
-           (list (offset-point corner in half (* half (tan (/ angle 2)))))
-           (let ((forward (/ (- limit (* half (cos (/ angle 2)))) (sin (/ angle 2)))))
-             (list (offset-point corner in half forward)
-                   (offset-point corner out half (- forward)))))))))
+     (when (<= (+ angle +miter-limit+) (+ pi 1d-9))
+       (list (offset-point corner in half (* half (tan (/ angle 2)))))))))
 
-(defun side-points (points closed half joint &key round-reversals keep-corner)
-  "The left side of the path through POINTS, which are distinct from their neighbors.
-A closed path has its first two points at its end again. A corner where the path
-turns back on itself is an outer one on both sides, so only one of them may have
-the round joint. With KEEP-CORNER, the first corner is no crossing. The second
-value is true if the crossings leave nothing of any segment of a closed path."
-  (let ((side '())
-        (corner (first points))
-        (used-up closed)
-        (first-back nil)
-        (last-back 0))
-    (multiple-value-bind (in in-length) (segment-direction corner (second points))
-      (let ((first-length in-length))
-        (flet ((add (direction forward)
-                 (push (offset-point corner direction half forward) side))
-               (cut (back)
-                 (if first-back
-                     (when (<= (+ last-back back) in-length)
-                       (setf used-up nil))
-                     (setf first-back back))
-                 (setf last-back back)))
-          (unless closed
-            (add in 0))
-          (loop for (point next) on (rest points)
-                do (setf corner point)
-                while next
-                do (multiple-value-bind (out out-length) (segment-direction corner next)
-                     (let* ((cross (- (* (car in) (cdr out)) (* (cdr in) (car out))))
-                            (dot (+ (* (car in) (car out)) (* (cdr in) (cdr out))))
-                            (angle (atan (abs cross) dot))
-                            (back (* half (tan (/ angle 2))))
-                            (reversal (and (zerop cross) (minusp dot))))
-                       (cond ((or (minusp cross)
-                                  (and reversal round-reversals (eq joint :round)))
-                              (cut 0)
-                              (add in 0)
-                              (setf side (revappend (outer-joint-points corner in out half
-                                                                        angle joint)
-                                                    side))
-                              (add out 0))
-                             ((and (not reversal) (not keep-corner)
-                                   (<= back (min in-length out-length)))
-                              (cut back)
-                              (add in (- back)))
+(defun corner-turn (in out)
+  "The angle between two directions, and true if the turn is to the left."
+  (let ((cross (- (* (car in) (cdr out)) (* (cdr in) (car out))))
+        (dot (+ (* (car in) (car out)) (* (cdr in) (cdr out)))))
+    (values (atan (abs cross) dot) (plusp cross))))
+
+(defun joint-points (corner in out half joint)
+  "The offset points on the outer side of a corner in the order of the line, and true
+if that is the left side."
+  (multiple-value-bind (angle left-turn) (corner-turn in out)
+    (if left-turn
+        ;; Seen from the other end of the line, the outer side is the left one.
+        (flet ((back (direction)
+                 (cons (- (car direction)) (- (cdr direction)))))
+          (values (nreverse (outer-points corner (back out) (back in) half angle joint))
+                  nil))
+        (values (outer-points corner in out half angle joint) t))))
+
+(defun outer-points (corner in out half angle joint)
+  (append (list (offset-point corner in half 0))
+          (outer-joint-points corner in half angle joint)
+          (list (offset-point corner out half 0))))
+
+(defun joint-contour (corner in out half joint)
+  (multiple-value-bind (points left) (joint-points corner in out half joint)
+    (cons corner (if left points (nreverse points)))))
+
+(defun crossing-reach (half angle)
+  "How far the triangles that the crossing at a corner cuts off reach along both
+segments."
+  (max (* half (tan (/ angle 2))) (* half (sin angle))))
+
+(defun run-contours (points half joint)
+  "Contours of the segments between POINTS and of the joints between them."
+  (let ((contours '())
+        (left '())
+        (right '())
+        (used 0d0))
+    (multiple-value-bind (in in-length)
+        (segment-direction (first points) (second points))
+      (flet ((start-run (point direction)
+               (setf left (list (offset-point point direction half 0) point)
+                     right (list (offset-point point direction (- half) 0))
+                     used 0d0))
+             (finish-run (point direction)
+               (push (offset-point point direction half 0) left)
+               (push point left)
+               (push (offset-point point direction (- half) 0) right)
+               (push (append (reverse left) right) contours)))
+        (start-run (first points) in)
+        (loop for (corner next) on (rest points)
+              while next
+              do (multiple-value-bind (out out-length) (segment-direction corner next)
+                   (multiple-value-bind (angle left-turn) (corner-turn in out)
+                     (let ((back (* half (tan (/ angle 2))))
+                           (reach (crossing-reach half angle)))
+                       (cond ((and (<= (+ used reach) in-length) (<= reach out-length))
+                              (let ((outer (joint-points corner in out half joint))
+                                    (inner (offset-point corner in (if left-turn half (- half))
+                                                         (- back))))
+                                (if left-turn
+                                    (setf left (cons inner left)
+                                          right (revappend outer right))
+                                    (setf left (revappend outer left)
+                                          right (cons inner right))))
+                              (setf used reach))
                              (t
-                              (cut 0)
-                              (add in 0)
-                              (push corner side)
-                              (add out 0)))
-                       (setf in out
-                             in-length out-length
-                             keep-corner nil))))
-          (unless closed
-            (add in 0))
-          (values (nreverse side)
-                  (and used-up (< first-length (+ last-back first-back)))))))))
-
-(defun closed-side-points (points half joint &rest options)
-  (let ((points (append points (list (first points) (second points)))))
-    (multiple-value-bind (side used-up)
-        (apply #'side-points points t half joint options)
-      (if used-up
-          (apply #'side-points points t half joint :keep-corner t options)
-          side))))
+                              (finish-run corner in)
+                              (push (joint-contour corner in out half joint) contours)
+                              (start-run corner out)))))
+                   (setf in out
+                         in-length out-length))
+              finally (finish-run corner in))))
+    contours))
 
 (defun cap-points (end direction half cap)
   "Points between the two sides of a line that arrives at END."
@@ -122,6 +127,12 @@ value is true if the crossings leave nothing of any segment of a closed path."
     (:square (list (offset-point end direction half half)
                    (offset-point end direction (- half) half)))
     (:round (arc-points end direction half pi))))
+
+(defun cap-contour (end direction half cap)
+  (list* end
+         (offset-point end direction half 0)
+         (append (cap-points end direction half cap)
+                 (list (offset-point end direction (- half) 0)))))
 
 (defun dot-contours (point half cap)
   "The caps of a line without length."
@@ -135,21 +146,21 @@ value is true if the crossings leave nothing of any segment of a closed path."
 
 (defun stroke-contours (path thickness joint cap)
   (let* ((half (/ thickness 2d0))
-         (closed (path-closed path))
          (joint (if (path-curved path) :round joint))
          (points (path-distinct-points path))
-         (back (reverse points)))
-    (cond ((null (rest points))
-           (dot-contours (first points) half cap))
-          (closed
-           (list (closed-side-points points half joint :round-reversals t)
-                 (closed-side-points back half joint)))
+         (first (first points))
+         (second (second points)))
+    (cond ((null second)
+           (dot-contours first half cap))
+          ((path-closed path)
+           (list* (joint-contour first
+                                 (segment-direction (first (last points)) first)
+                                 (segment-direction first second)
+                                 half joint)
+                  (run-contours (append points (list first)) half joint)))
           (t
-           (flet ((cap (points)
-                    (cap-points (first points)
-                                (segment-direction (second points) (first points))
-                                half cap)))
-             (list (append (side-points points nil half joint :round-reversals t)
-                           (cap back)
-                           (side-points back nil half joint)
-                           (cap points))))))))
+           (destructuring-bind (last before &rest others) (reverse points)
+             (declare (ignore others))
+             (list* (cap-contour first (segment-direction second first) half cap)
+                    (cap-contour last (segment-direction before last) half cap)
+                    (run-contours points half joint)))))))
