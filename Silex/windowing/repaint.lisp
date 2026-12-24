@@ -101,16 +101,14 @@
 
 (defmethod queue-repaint
     ((sheet standard-repainting-mixin) (region region))
-  (when-let ((msheet (sheet-mirrored-ancestor sheet)))
-    (error "Not implemented yet!")
-    ;; Only repaint when the sheet has a mirror. Repaint directly from the
-    ;; mirror to ensure, that transparent parts are rendered correctly.
-    #+ (or)
-    (if (eq msheet sheet)
-        (error "IMPLEMENTME")
-        (let* ((delta (sheet-delta-transformation sheet msheet))
-               (mregion (transform-region delta region)))
-          (error "IMPLEMENTME")))))
+  (when (sheet-mirrored-ancestor sheet)
+    (let ((native (transform-region (sheet-native-transformation sheet) region)))
+      (queue-event sheet (make-instance 'window-repaint-event
+                                        :sheet sheet :region native)))))
+
+(defmethod handle-event
+    ((sheet standard-repainting-mixin) (event window-repaint-event))
+  (repaint-from-mirror sheet (window-event-region event)))
 
 (defmethod dispatch-repaint ((sheet standard-repainting-mixin) region)
   (queue-repaint sheet region))
@@ -129,6 +127,9 @@
   (dispatch-repaint sheet region))
 
 (defmethod dispatch-repaint ((sheet immediate-repainting-mixin) region)
+  (repaint-from-mirror sheet region))
+
+(defun repaint-from-mirror (sheet region)
   ;; Only repaint when the sheet has a mirror. Repaint directly from the mirror
   ;; to ensure, that transparent parts are rendered correctly.
   (when-let ((msheet (sheet-mirrored-ancestor sheet)))
