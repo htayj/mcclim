@@ -60,55 +60,16 @@
  "bounds.points"
  "bounds.lines")
 
-("Printed form of keywords, subsets, sequences and enumerated sequences"
- "present.keyword"
- "present-acceptably.keyword"
- "present.subset"
- "present-acceptably.subset"
- "present.sequence"
- "present-acceptably.sequence"
- "present.sequence-semicolon"
- "present-acceptably.sequence-semicolon"
- "present.enumerated"
- "present-acceptably.enumerated")
-
-("Round trips of subsets and enumerated sequences"
+("Genera keeps the space that it prints after a separator, so it cannot read its own text for subsets and strings"
  "round-trip.subset"
+ "accept.subset-spaces"
+ "accept-position.subset-spaces"
+ "accept-type.subset-spaces"
  "round-trip.enumerated")
 
 ("Presentation type predicates"
  "subtype.(or integer string).integer"
  "subtype.(sequence integer).sequence")
-
-("Presentation type of an object"
- "type-of.keyword"
- "type-of.null"
- "type-of.list")
-
-("Type descriptions omit ranges, bases and elements, print numerals, or signal an error for abbreviations"
- "describe-plural.integer"
- "describe.range"
- "describe-plural.range"
- "describe.from"
- "describe-plural.from"
- "describe.up-to"
- "describe-plural.up-to"
- "describe.hex"
- "describe-plural.hex"
- "describe-plural.string"
- "describe-plural.boolean"
- "describe.member"
- "describe-plural.member"
- "describe.sequence"
- "describe-plural.sequence"
- "describe.or"
- "describe-plural.or"
- "describe.subset"
- "describe-plural.subset"
- "describe.null-or"
- "describe-plural.null-or"
- "describe-plural.described"
- "describe-plural.user")
 
 ("Genera signals an error for the name of a command table, against the specification"
  "command.present.base"
@@ -117,40 +78,33 @@
  "command.present.unnamed"
  "command.present.unknown")
 
-("S-expression commands and parenthesis insertion are missing from the input editor"
- "editor.forward-sexp"
- "editor.backward-sexp"
- "editor.delete-sexp"
- "editor.rubout-sexp"
- "editor.make-parentheses"
- "editor.transpose-sexps")
-
-("Word case commands are missing from the input editor"
- "editor.upcase-word"
- "editor.downcase-word"
- "editor.capitalize-word")
-
-("Input editor transposition of words, yank-next and scrolling behave differently"
- "editor.transpose-words"
- "editor.yank-next"
- "editor.scroll-forward")
-
-("Digits and minus with Control are not numeric arguments in the fork"
- "editor.numeric-forward"
- "editor.numeric-delete"
+("Genera takes a minus sign typed first for the first digit, so that minus and two make minus eight"
  "editor.numeric-backward")
+
+("Genera stops inside a vector and at a parenthesis in a string going forward, though not going backward"
+ "editor.forward-sexp-vector"
+ "editor.forward-sexp-parenthesis-in-string")
+
+("Genera swaps the last separator character with the separators before it, or splits an expression, when it transposes things that are not exactly one character apart"
+ "editor.transpose-sexps-adjacent"
+ "editor.transpose-sexps-two-spaces"
+ "editor.transpose-words-comma")
+
+("Genera changes no word when the count is too large for Meta-U, though Meta-C changes those there are, and Meta-C ignores the sign"
+ "editor.upcase-word-count-too-large"
+ "editor.capitalize-word-minus")
+
+("Genera enters a character typed after a count below one at the end instead of at the cursor"
+ "editor.numeric-typed-minus")
+
+("A single deletion joins the kill before it, a count selects a kill to yank, and words end at punctuation in Genera"
+ "editor.delete-after-kill"
+ "editor.yank-count"
+ "editor.forward-word-punctuation")
 
 ("An unbound control key ends the input in Genera and is ignored in the fork"
  "editor.control-meta-d"
  "editor.control-parenthesis")
 
-("Accepted values differ or accepting signals a parse error"
- "accept.float-integer"
- "accept-type.float-integer"
- "accept-position.float-integer"
- "accept.keyword"
- "accept-type.keyword"
- "accept-position.keyword"
- "accept-type.and"
- "accept-type.null-or-none"
+("Genera does not return from an ambiguous choice"
  "accept.member-ambiguous")

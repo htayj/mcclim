@@ -124,9 +124,9 @@
   ('(() nil "None"))
   :accept
   (;; Invalid
+   '(() ""     parse-error)
    '(() "1"    parse-error)
    ;; Valid
-   ;; '(() ""     nil)
    '(() "None" nil)))
 
 (define-presentation-type-tests (boolean)
@@ -169,11 +169,18 @@
    '(() nil  nil)
    '(() :foo t))
   :present
-  ('(() :foo ":FOO"))
+  ('(() :foo   "FOO")
+   '(() :|a b| "|a b|"))
   :accept
   (;; Invalid
-   '(() "mod"  parse-error)
+   '(() "12"           parse-error)
+   '(() "clim:present" parse-error)
    ;; Valid
+   '(() "foo"         :foo)
+   '(() "Foo"         :foo)
+   '(() "|foo|"       :|foo|)
+   '(() "nil"         :nil)
+   '(() "keyword:foo" :foo)
    '(() ":foo" :foo)
    '(() ":FOO" :foo)))
 
@@ -310,6 +317,23 @@
    '(()            "#xf" 15)
    '((() :base 16) "f"   15)))
 
+(define-presentation-type-tests (float)
+  :typep
+  ('(() 1   nil)
+   '(() 1.0 t))
+  :accept
+  (;; Invalid
+   '(()      "foo"      parse-error)
+   '(()      "1e999999" parse-error)
+   '((0 1)   "2"        parse-error)
+   ;; Valid
+   '(()      "2"        2.0f0)
+   '(()      "-3"       -3.0f0)
+   '(()      "1/2"      0.5f0)
+   '(()      " 2 "      2.0f0)
+   '((0 1)   "1"        1.0f0)
+   '((1/2 *) "1/2"      0.5f0)))
+
 (define-presentation-type-tests (character)
   :typep
   ('(() nil nil)
@@ -394,11 +418,11 @@
    '((((("a" . 1) ("b" . 2)) :value-key cdr) :name-key car) (1)   t))
   :present
   ('((((1 2 3)))                               ()     "")
-   '((((1 2 3)))                               (1 3)  "1,3")
+   '((((1 2 3)))                               (1 3)  "1, 3")
    '((((:foo :bar)))                           (:foo) "Foo")
    '((((:foo :bar)) :name-key string-downcase) (:foo) "foo")
-   '((((-1 -2) :value-key abs))                (1 2)  "-1,-2")
-   '((((("a" . 1) ("b" . 2)) :value-key cdr) :name-key car) (1 2) "a,b"))
+   '((((-1 -2) :value-key abs))                (1 2)  "-1, -2")
+   '((((("a" . 1) ("b" . 2)) :value-key cdr) :name-key car) (1 2) "a, b"))
   #+not-implemented :accept
   #+not-implemented (;; Invalid
                      '((((1 2 3)))                                            "4"   parse-error)
@@ -422,8 +446,8 @@
    '((number)  #()      "")
    '((number)  (1)      "1")
    '((number)  #(1)     "1")
-   '((boolean) (nil t)  "No,Yes")
-   '((boolean) #(nil t) "No,Yes"))
+   '((boolean) (nil t)  "No, Yes")
+   '((boolean) #(nil t) "No, Yes"))
   :accept
   (;; Invalid
    '((boolean)        "1"       parse-error)
@@ -435,6 +459,11 @@
    '((number)         "1,2"     (1 2))
    '((((number)) :separator #\Space) "1 2" (1 2))
    '((((number)) :separator #\|)     "1|2" (1 2))
+   '((((string)) :separator #\;)     "a; b" ("a" "b"))
+   '((((string)) :echo-space nil)    "a, b" ("a" " b"))
+   '((string)         "a, b"    ("a" "b"))
+   '((string)         "a,b"     ("a" "b"))
+   '((string)         "a,  b"   ("a" " b"))
    '((t)              "1, :foo" (1 :foo))))
 
 (define-presentation-type-tests (sequence-enumerated)
@@ -451,10 +480,10 @@
    '(()               #()    "")
    '((number)         (1)    "1")
    '((number)         #(1)   "1")
-   '((number boolean) (1 t)  "1,Yes")
-   '((number boolean) #(1 t) "1,Yes")
-   '((number number)  (1 2)  "1,2")
-   '((number number)  #(1 2) "1,2"))
+   '((number boolean) (1 t)  "1, Yes")
+   '((number boolean) #(1 t) "1, Yes")
+   '((number number)  (1 2)  "1, 2")
+   '((number number)  #(1 2) "1, 2"))
   :accept
   (;; Invalid
    '((boolean)        "1"     parse-error)
@@ -463,7 +492,24 @@
    ;; Valid
    '((number)         "1"     (1))
    '((number boolean) "1,yes" (1 t))
-   '((number number)  "1, 2"  (1 2))))
+   '((number number)  "1, 2"  (1 2))
+   '((number string)  "1, b"  (1 "b"))))
+
+(test standard-presentations.separators
+  "The elements are separated alike whether or not the text is acceptable."
+  (loop for (type object expected)
+          in '(((sequence integer) (1 2 3) "1, 2, 3")
+               (((sequence integer) :separator #\;) (1 2 3) "1; 2; 3")
+               (((sequence integer) :separator #\Space) (1 2 3) "1 2 3")
+               (((sequence integer) :echo-space nil) (1 2 3) "1,2,3")
+               ((sequence-enumerated integer ratio) (1 2/3) "1, 2/3")
+               (((sequence-enumerated integer ratio) :separator #\;) (1 2/3) "1; 2/3")
+               ((subset :red :green :blue) (:red :blue) "Red, Blue")
+               (((subset-completion (:red :green)) :echo-space nil)
+                (:red :green) "Red,Green"))
+        do (dolist (acceptably '(nil t))
+             (is (string= expected
+                          (present-to-string object type :acceptably acceptably))))))
 
 (define-presentation-type-tests (or)
   :typep
@@ -515,7 +561,32 @@
    '((number)         "T"     parse-error)
    '((number integer) "1.2"   parse-error)
    ;; Valid
-   '((number)         "1"    1)
-   '((number integer) "1"    1)
-   '((boolean symbol) "Yes"  t)
-   '((symbol boolean) "T"    t)))
+   '((number)         "1"    1 1 number)
+   '((number integer) "1"    1 1 number)
+   '((boolean symbol) "Yes"  t 3 boolean)
+   '((symbol boolean) "T"    t 1 symbol)
+   '((((integer 0 9) (satisfies evenp)))       "4" 4 1 (integer 0 9))
+   '((((or integer string) (satisfies atom))) "4" 4 1 integer)))
+
+(test standard-presentations.null-or-type
+  (is (string= "None" (present-to-string nil '(null-or-type integer))))
+  (is (eql 6 (accept-from-string '(null-or-type integer) "6")))
+  (multiple-value-bind (object type)
+      (accept-from-string '(null-or-type integer) "none")
+    (is (null object))
+    (is (eq 'completion (presentation-type-name type)))))
+
+(test standard-presentations.accept-empty-string
+  (loop for (type default)
+          in '((integer 5) (integer nil) (symbol foo) (keyword :zip) (null 5)
+               (boolean nil) ((member :red) :red) ((member :red :green) :green)
+               ((member "" "a") "a") ((null-or-type integer) 5)
+               ((null-or-type integer) nil) ((subset :red :green) (:red))
+               ((sequence integer) (1 2)) ((sequence integer) nil)
+               ((sequence-enumerated integer string) (1 "a"))
+               ((and integer (satisfies evenp)) 4) (expression foo))
+        do (is (equal (list default (expand-presentation-type-abbreviation type) 0)
+                      (multiple-value-list
+                       (accept-from-string type "" :default default)))
+               "~S does not return the default ~S" type default)
+           (signals parse-error (accept-from-string type ""))))

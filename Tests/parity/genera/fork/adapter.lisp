@@ -31,7 +31,7 @@
 
 (defparameter *key-translations*
   '((:rubout :backspace #\Backspace)
-    (:clear-input :backspace #\Backspace :control :meta)))
+    (:clear-input :clear nil)))
 
 (defun key-event (stream key)
   (destructuring-bind (name &rest modifiers) key

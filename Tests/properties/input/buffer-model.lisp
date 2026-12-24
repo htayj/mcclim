@@ -88,6 +88,17 @@
             (:bob 0)
             (:eob (length text))))))
 
+(defun input-model-save (model killed in-front)
+  (cond ((string= killed ""))
+        ((not (and (input-model-killing model) (input-model-ring model)))
+         (push killed (input-model-ring model)))
+        (in-front
+         (setf (first (input-model-ring model))
+               (concatenate 'string killed (first (input-model-ring model)))))
+        (t
+         (setf (first (input-model-ring model))
+               (concatenate 'string (first (input-model-ring model)) killed)))))
+
 (defun input-model-kill (model command)
   "Kill as COMMAND does. Consecutive kills make one entry of the kill ring."
   (let* ((text (input-model-text model))
@@ -99,16 +110,18 @@
                     (input-model-splice model point (input-word-end text point) ""))
                    (:erase-word
                     (input-model-splice model (input-word-start text point) point "")))))
-    (cond ((string= killed ""))
-          ((not (and (input-model-killing model) (input-model-ring model)))
-           (push killed (input-model-ring model)))
-          ((eq command :erase-word)
-           (setf (first (input-model-ring model))
-                 (concatenate 'string killed (first (input-model-ring model)))))
-          (t
-           (setf (first (input-model-ring model))
-                 (concatenate 'string (first (input-model-ring model)) killed))))
+    (input-model-save model killed (eq command :erase-word))
     killed))
+
+(defun input-model-delete-objects (model command count)
+  "Delete COUNT characters, which is more than one, into the kill ring."
+  (let* ((point (input-model-point model))
+         (other (if (eq command :erase)
+                    (max 0 (- point count))
+                    (min (input-model-end model) (+ point count))))
+         (killed (input-model-splice model (min point other) (max point other) "")))
+    (input-model-save model killed (eq command :erase))
+    (setf (input-model-killing model) nil)))
 
 (defun input-model-insert (model string)
   (let ((point (input-model-point model)))

@@ -55,25 +55,11 @@
 
 (define-presentation-method accept ((type null) stream (view textual-view)
                                     &key &allow-other-keys)
-  #+ (or) ;; this macro is not defined yet, so we opencode the expansion.
-  (values (completing-from-suggestions (stream)
-            (suggest "None" nil)
-            (suggest "" nil)))
-  (flet ((completer (so-far action)
-           (flet ((generator (user-input suggester)
-                    (declare (ignore user-input))
-                    (flet ((suggest (completion &optional (object completion))
-                             (funcall suggester completion object)))
-                      (suggest "None" nil)
-                      (suggest "" nil))))
-             (complete-from-generator so-far #'generator
-                                      *partial-completion-gestures* :action action))))
-    (multiple-value-bind (object successp string)
-        (complete-input stream (function completer))
-      (declare (ignore object))
-      (unless successp
-        (simple-parse-error "~S is not of type ~S" string type))
-      (values nil type))))
+  (accept-using-completion
+   type stream (lambda (input-string mode)
+                 (complete-from-possibilities
+                  input-string '(("None" nil)) *partial-completion-gestures*
+                  :action mode))))
 
 ;;; Standard presentation type `boolean'
 
@@ -126,8 +112,13 @@
 (define-presentation-method present (object (type keyword) stream
                                      (view textual-view)
                                      &key acceptably for-context-type)
-  (declare (ignore acceptably for-context-type))
-  (prin1 object stream))
+  (declare (ignore for-context-type))
+  (let ((name (make-symbol (symbol-name object)))
+        (*print-gensym* nil)
+        (*print-readably* nil))
+    (if acceptably
+        (prin1 name stream)
+        (princ name stream))))
 
 ;;; The BLANK-AREA accepts POINTER-EVENTs as presented object and can
 ;;; optionally encode the sheet containing the blank area and a region
@@ -218,6 +209,7 @@
 ;;; Standard presentation type `complex'
 
 (define-presentation-type complex (&optional (part-type 'real))
+  :description "complex number"
   :inherit-from 'number)
 
 (define-presentation-method presentation-typep (object (type complex))
@@ -304,9 +296,10 @@
   t)
 
 (macrolet
-    ((define (type predicate supertype)
+    ((define (type predicate supertype description)
        `(progn
           (define-presentation-type ,type (&optional low high)
+            :description ,description
             :options ((base 10) radix)
             :inherit-from ,(if (eq supertype 'number)
                                `',supertype
@@ -333,11 +326,11 @@
                   (values (number-subtypep low high super-low super-high
                                            ,(eq type 'integer))
                           t))))))))
-  (define real     realp     number)
-  (define rational rationalp real)
-  (define integer  integerp  rational)
-  (define ratio    nil       rational)
-  (define float    floatp    real))
+  (define real     realp     number   "real number")
+  (define rational rationalp real     "rational number")
+  (define integer  integerp  rational "integer")
+  (define ratio    nil       rational "ratio")
+  (define float    floatp    real     "floating-point number"))
 
 (define-presentation-method present (object (type real) stream (view textual-view)
                                      &key acceptably for-context-type)
@@ -354,7 +347,16 @@
     (when (emptyp token)
       (empty-input-for-type type))
     (multiple-value-bind (object end)
-        (handler-case (read-from-string token)
+        (handler-case
+            (multiple-value-bind (object end) (read-from-string token)
+              ;; A FLOAT may be written as an integer or as a ratio.
+              (let ((float (when (and (rationalp object)
+                                      (not (presentation-typep object type)))
+                             (coerce object *read-default-float-format*))))
+                (values (if (and float (presentation-typep float type))
+                            float
+                            object)
+                        end)))
           (error (condition)
             (simple-parse-error "~a" (princ-to-string condition))))
       (cond ((find-if-not (lambda (character)
@@ -698,6 +700,27 @@
             (printer #'write-token)
             (highlighter #'highlight-completion-choice)))
 
+;;; Separators of the elements of `subset-completion', `sequence' and
+;;; `sequence-enumerated'
+
+(defun write-separator (separator echo-space stream)
+  (write-char separator stream)
+  (when (and echo-space (not (eql separator #\Space)))
+    (write-char #\Space stream)))
+
+(defun accept-separator (separator echo-space stream)
+  "Return true after reading SEPARATOR, and false at any other gesture."
+  (when (eql (stream-read-gesture stream :peek-p t) separator)
+    (stream-read-gesture stream)
+    (when echo-space
+      (cond ((input-editing-stream-p stream)
+             ;; Make the space a noise string
+             (input-editor-format stream " "))
+            ((and (not (eql separator #\Space))
+                  (eql (stream-read-gesture stream :peek-p t) #\Space))
+             (stream-read-gesture stream))))
+    t))
+
 ;;; Standard presentation type `subset-completion'
 
 (define-presentation-type subset-completion (sequence
@@ -746,13 +769,14 @@
             (stream element (presentation-type-of element) :view view)
           (funcall printer name stream :acceptably acceptably)))
       (when (< (incf index) length)
-        (if acceptably
-            (princ separator stream)
-            (terpri stream))))))
+        (write-separator separator echo-space stream)))))
 
 (define-presentation-method accept ((type subset-completion) stream (view textual-view)
-                                    &key default default-type)
-  (declare (ignore default default-type))
+                                    &key (default nil defaultp)
+                                    &allow-other-keys)
+  (declare (ignore default))
+  (when defaultp
+    (check-for-empty-input type stream))
   (let ((element-type `((completion ,sequence :test ,test :value-key ,value-key)
                         :name-key ,name-key
                         :partial-completers ,partial-completers)))
@@ -764,13 +788,7 @@
                             :prompt nil
                             :additional-delimiter-gestures separators)
       collect element
-      do (progn
-           (when (not (eql (peek-char nil stream nil nil) separator))
-             (loop-finish))
-           (read-char stream)
-           (when echo-space
-             ;; Make the space a noise string
-             (input-editor-format stream " "))))))
+      while (accept-separator separator echo-space stream))))
 
 
 ;;; XXX is it a typo in the spec that subset, subset-sequence and subset-alist
@@ -850,10 +868,14 @@
       (present element element-type :stream stream :view view
                                     :acceptably acceptably)
       (when (< (incf index) length)
-        (write-char separator stream)))))
+        (write-separator separator echo-space stream)))))
 
 (define-presentation-method accept ((type sequence) stream (view textual-view)
-                                    &key &allow-other-keys)
+                                    &key (default nil defaultp)
+                                    &allow-other-keys)
+  (declare (ignore default))
+  (when defaultp
+    (check-for-empty-input type stream))
   (loop with separators = (list separator)
         for element = (accept element-type
                               :stream stream
@@ -861,13 +883,7 @@
                               :prompt nil
                               :additional-delimiter-gestures separators)
         collect element
-        do (let ((gesture (stream-read-gesture stream :peek-p t)))
-             (when (not (eql gesture separator))
-               (loop-finish))
-             (stream-read-gesture stream)
-             (when echo-space
-               ;; Make the space a noise string
-               (input-editor-format stream " ")))))
+        while (accept-separator separator echo-space stream)))
 
 ;;; Standard presentation type `sequence-enumerated'
 
@@ -921,14 +937,16 @@
         (present element type :stream stream :view view
                               :acceptably acceptably :sensitive nil))
       (when (< (incf index) length)
-        (if acceptably
-            (princ separator stream)
-            (terpri stream))))))
+        (write-separator separator echo-space stream)))))
 
 (define-presentation-method accept ((type sequence-enumerated)
                                     stream
                                     (view textual-view)
-                                    &key &allow-other-keys)
+                                    &key (default nil defaultp)
+                                    &allow-other-keys)
+  (declare (ignore default))
+  (when defaultp
+    (check-for-empty-input type stream))
   (loop with separators = (list separator)
         for (first-type . rest-types) on types
         for (element nil)
@@ -937,13 +955,7 @@
                                  :prompt t :display-default nil
                                  :additional-delimiter-gestures separators))
         collect element into sequence-val
-        do (let ((gesture (stream-read-gesture stream :peek-p t)))
-             (when (not (eql gesture separator))
-               (loop-finish))
-             (stream-read-gesture stream)
-             (when echo-space
-               ;; Make the space a noise string
-               (input-editor-format stream " ")))
+        while (accept-separator separator echo-space stream)
         finally (if rest-types
                     (simple-parse-error "Input ~S too short for ~S."
                                         sequence-val types)
@@ -1019,16 +1031,15 @@
   (let ((subtype (first types)))
     (multiple-value-bind (obj ptype)
         (apply-presentation-generic-function accept subtype stream view args)
-      (declare (ignore ptype))
       (unless (presentation-typep obj type)
         (simple-parse-error "Input object ~S is not of type ~S" obj type))
-      obj)))
+      (values obj (or ptype subtype)))))
 
 (define-presentation-type-abbreviation token-or-type (tokens type)
   `(or (member-alist ,tokens) ,type))
 
 (define-presentation-type-abbreviation null-or-type (type)
-  `(or null ,type))
+  `(or (member-alist (("None" nil))) ,type))
 
 (define-presentation-type-abbreviation type-or-string (type)
   `(or ,type string))
@@ -1045,6 +1056,7 @@
 ;;; handles its END-OF-FILE. Text on any other stream is incomplete for good.
 (define-presentation-method accept :around
     ((type expression) stream (view textual-view) &key &allow-other-keys)
+  (check-for-empty-input type stream)
   (if (input-editing-stream-p stream)
       (call-next-method)
       (handler-case (call-next-method)

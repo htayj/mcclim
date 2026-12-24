@@ -8,4 +8,9 @@
   (let ((text (present-to-string object type :acceptably t)))
     (list text (probe-call #'(lambda () (accept-from-string type text))))))
 (defun probe-odd-p (object) (and (integerp object) (oddp object)))
+(defun probe-describe (type &rest counts)
+  (mapcar #'(lambda (count)
+              (handler-case (describe-presentation-type type nil count)
+                (error (condition) (list :signals (type-of condition)))))
+          (or counts '(1 nil t 2))))
 :ready

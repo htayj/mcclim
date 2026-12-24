@@ -63,13 +63,17 @@
 (defun handle-input-editor-event (client event)
   "This function returns true when the editor command was executed."
   (if-let ((command (find-input-editor-command event (input-editor-table client))))
-    (let ((buffer (input-editor-buffer client))
-          (numarg (numeric-argument client)))
-      ;; Reset the numarg before invoking a command - it may set it itself.
-      (setf (numeric-argument client) 1)
-      (funcall command client buffer event numarg)
+    (let ((buffer (input-editor-buffer client)))
+      (invoke-with-numeric-argument
+       client (lambda (numarg) (funcall command client buffer event numarg)))
       t)
     nil))
+
+(defgeneric invoke-with-numeric-argument (editor continuation)
+  (:documentation "Calls CONTINUATION with the accumulated numeric argument, and
+then resets the argument unless CONTINUATION has extended it."))
+
+(defgeneric reset-numeric-argument (editor))
 
 (defgeneric note-input-editor-command-executed (editor type)
   (:method (editor type)
@@ -79,7 +83,7 @@
   (destructuring-bind (name &key type) (ensure-list name-and-options)
     (let ((gesture-name (make-keyword name))
           (rescan (ecase type
-                    ((:motion nil) nil)
+                    ((:motion :scroll :argument nil) nil)
                     ((:edit :kill :yank :abort) t)
                     ;; When we push after the scan pointer, then there is no
                     ;; need to trigger the rescan because we've not reached yet
@@ -96,13 +100,14 @@
                      numeric-argument))
            (:method ((stream encapsulating-stream) buffer event num-arg)
              (,name (encapsulating-stream-stream stream) buffer event num-arg))
-           (:method :after ((sheet edward-mixin) buffer event numeric-argument)
-             (declare (ignore buffer event numeric-argument))
-             (if (eq (last-command sheet) :abort)
-                 (setf (last-command sheet) nil)
-                 (setf (last-command sheet) ,type))
-             (when (last-command sheet)
-               (note-input-editor-command-executed sheet ,type)))
+           ,@(unless (eq type :argument)
+               `((:method :after ((sheet edward-mixin) buffer event numeric-argument)
+                   (declare (ignore buffer event numeric-argument))
+                   (if (eq (last-command sheet) :abort)
+                       (setf (last-command sheet) nil)
+                       (setf (last-command sheet) ,type))
+                   (when (last-command sheet)
+                     (note-input-editor-command-executed sheet ,type)))))
            (:method :after ((stream input-editing-stream) buffer event num-arg)
              (declare (ignorable stream buffer event num-arg))
              ,@(ecase rescan
@@ -140,6 +145,12 @@
     ((:keyboard :b :meta)
      (:keyboard :left :control)))
 
+(define-input-editor-command (ie-forward-sexp :type :motion)
+    ((:keyboard :f :control :meta)))
+
+(define-input-editor-command (ie-backward-sexp :type :motion)
+    ((:keyboard :b :control :meta)))
+
 (define-input-editor-command (ie-beginning-of-line :type :motion)
     ((:keyboard :a :control)
      (:keyboard :home)))
@@ -167,15 +178,15 @@
 ;;; I'd like to have a different _default_ numeric argument for each gesture:
 ;;; for the keyboard gesture and C-wheel_down it would be one page, and for
 ;;; :wheel-down it would be four lines.
-(define-input-editor-command (ie-scroll-forward :type :motion)
+(define-input-editor-command (ie-scroll-forward :type :scroll)
     ((:pointer-scroll :wheel-down :control)
-     ;; (:keyboard #\v :control)
+     (:keyboard #\v :control)
      (:keyboard :page-down)
      (:keyboard :next)))
 
-(define-input-editor-command (ie-scroll-backward :type :motion)
+(define-input-editor-command (ie-scroll-backward :type :scroll)
     ((:pointer-scroll :wheel-up :control)
-     ;; (:keyboard #\v :meta)
+     (:keyboard #\v :meta)
      (:keyboard :page-up)
      (:keyboard :prior)))
 
@@ -211,7 +222,8 @@
 
 ;;; XXX Should this put contents in the kill ring?  :type :kill
 (define-input-editor-command (ie-clear-input-buffer :type :edit)
-    ((:keyboard #\backspace :control :meta)))
+    ((:keyboard :clear)
+     (:keyboard #\backspace :control :meta :shift)))
 
 ;;; Killing spree
 
@@ -226,6 +238,12 @@
      (:keyboard #\Backspace :control)
      (:keyboard #\Backspace :meta :shift)
      (:keyboard #\Backspace :control :shift)))
+
+(define-input-editor-command (ie-delete-sexp :type :kill)
+    ((:keyboard :k :control :meta)))
+
+(define-input-editor-command (ie-erase-sexp :type :kill)
+    ((:keyboard #\Backspace :control :meta)))
 
 (define-input-editor-command (ie-kill-line :type :kill)
     ((:keyboard :k :control)))
@@ -248,6 +266,9 @@
 (define-input-editor-command (ie-insert-newline-after-cursor :type :edit)
     ((:keyboard :o :control)))
 
+(define-input-editor-command (ie-insert-parentheses :type :edit)
+    ((:keyboard #\( :meta)))
+
 ;;; Transposition commands seem to be savoured by some Emacs users, so we'll
 ;;; leave them be. They don't seem to be present in the "cua" world.
 (define-input-editor-command (ie-transpose-objects :type :edit)
@@ -255,6 +276,18 @@
 
 (define-input-editor-command (ie-transpose-words :type :edit)
     ((:keyboard :t :meta)))
+
+(define-input-editor-command (ie-transpose-sexps :type :edit)
+    ((:keyboard :t :control :meta)))
+
+(define-input-editor-command (ie-upcase-word :type :edit)
+    ((:keyboard :u :meta)))
+
+(define-input-editor-command (ie-downcase-word :type :edit)
+    ((:keyboard :l :meta)))
+
+(define-input-editor-command (ie-capitalize-word :type :edit)
+    ((:keyboard :c :meta)))
 
 ;;; IE-YANK-HISTORY is for input editing streams. Should IE-YANK-KILL-RING
 ;;; first look in the clipboard? Should IE-KILL-* put killed content in the
@@ -279,8 +312,9 @@
 (define-input-editor-command (ie-copy :type nil)
     ((:keyboard :c :control)))
 
-(define-input-editor-command (ie-paste :type :edit)
-    ((:keyboard :v :control)))
+;;; Control-V scrolls. Control-Y yanks what another application put in the
+;;; clipboard, and IE-PASTE is in the context menu.
+(define-input-editor-command (ie-paste :type :edit) ())
 
 ;;;
 (define-input-editor-command (ie-abort :type :abort)
@@ -290,26 +324,21 @@
 
 ;;; Numeric arguments.
 
-;;; FIXME this does not accept the integer - good enough for testing.
 ;;; FIXME do we really want to handle universal arguments as commands?
 (define-input-editor-command (ie-numeric-argument :type nil)
     ((:keyboard :u :control)))
 
-;;; TODO predicate gesture qualifiers (digit-char-p)
-;;; TODO input editor command arguments (read with accept or lower?)
-;;; TODO do we want to allow providing a default implementation?
-#+ (or)
-(progn ;; mind that both arglists are incorrect and mutually exclusive (!).
+;;; Unlike the universal argument these leave LAST-COMMAND alone, so that kills
+;;; merge across a count.
+(define-input-editor-command (ie-digit-argument :type :argument)
+    #.(loop for digit across "0123456789"
+            append (loop for modifiers in '((:control) (:meta) (:control :meta))
+                         collect `(:keyboard ,digit ,@modifiers))))
 
-  (define-input-editor-command (ie-numeric-argument :type nil)
-      ((:keyboard #'digit-char-p :control))
-    (stream buffer event numeric-argument)
-    (setf (numeric-argument stream) (parse-integer event)))
-
-  (define-input-editor-command (ie-read-numeric-argument :type nil)
-      ((:keyboard :u :control))
-      ((value 'integer :default 4))
-    (setf (numeric-argument stream) value)))
+(define-input-editor-command (ie-negative-argument :type :argument)
+    ((:keyboard #\- :control)
+     (:keyboard #\- :meta)
+     (:keyboard #\- :control :meta)))
 
 ;;; FIXME we should put here something meaningful. Then use (:TYPE :EDIT).
 (define-input-editor-command (ie-complete-object :type nil)
