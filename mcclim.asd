@@ -135,7 +135,8 @@ interface management system."
                               :components ((:file "support")
                                            (:file "stream-options")
                                            (:file "gadgets")
-                                           (:file "commands"))))))
+                                           (:file "commands")
+                                           (:file "menus"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 
