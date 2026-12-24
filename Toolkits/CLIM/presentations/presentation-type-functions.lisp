@@ -28,39 +28,95 @@
       (description ptype)
       (make-default-description name))))
 
+(defun indefinite-article (noun)
+  (flet ((starts-with (letters)
+           (find (char noun 0) letters :test #'char-equal))
+         (prefixp (prefix)
+           (alexandria:starts-with-subseq prefix noun :test #'char-equal)))
+    (cond ((digit-char-p (char noun 0))
+           (indefinite-article
+            (format nil "~:R" (parse-integer noun :junk-allowed t))))
+          ((or (string-equal noun "one") (prefixp "one "))
+           "a")
+          ;; An abbreviation is spelled out, so the name of its first letter
+          ;; decides.
+          ((or (= (length noun) 1)
+               (notany (lambda (char) (find char "aeiou" :test #'char-equal)) noun)
+               (some #'digit-char-p noun))
+           (if (starts-with "aefhilmnorsx") "an" "a"))
+          ((prefixp "eu")
+           "a")
+          ((prefixp "uni")
+           (if (and (> (length noun) 4)
+                    (find (char noun 4) "bcdfghjklmnpqrstvwxz" :test #'char-equal))
+               "an"
+               "a"))
+          (t
+           (if (starts-with "aeiou") "an" "a")))))
+
+(defun pluralize-noun (noun)
+  (let ((last-word (subseq noun (1+ (or (position-if (lambda (char)
+                                                       (find char '(#\Space #\Tab)))
+                                                     noun :from-end t)
+                                        -1)))))
+    (flet ((ends-in (&rest suffixes)
+             (some (lambda (suffix)
+                     (alexandria:ends-with-subseq suffix noun :test #'char-equal))
+                   suffixes))
+           (wordp (&rest words)
+             (member last-word words :test #'string-equal))
+           (replace-end (count suffix)
+             (concatenate 'string (subseq noun 0 (- (length noun) count)) suffix)))
+      (cond ((emptyp noun) noun)
+            ((and (ends-in "y") (not (ends-in "ay" "ey" "iy" "oy" "uy")))
+             (replace-end 1 "ies"))
+            ((wordp "ox" "vax") (replace-end 0 "en"))
+            ((ends-in "ch" "sh" "s" "z" "x") (replace-end 0 "es"))
+            ((and (ends-in "man") (not (wordp "human"))) (replace-end 2 "en"))
+            ((ends-in "ife") (replace-end 2 "ves"))
+            ((ends-in "child") (replace-end 0 "ren"))
+            (t (replace-end 0 "s"))))))
+
+(defun write-enumeration (items conjunction stream writer)
+  (loop with last = (1- (length items))
+        for index from 0 to last
+        do (cond ((zerop index))
+                 ((< index last) (write-string ", " stream))
+                 (t (format stream "~:[,~;~] ~A " (= last 1) conjunction)))
+           (funcall writer (elt items index))))
+
 (defun default-describe-presentation-type (description stream plural-count)
-  (when (symbolp description)
-    (setq description (make-default-description (symbol-name description))))
-  (cond ((eql 1 plural-count)
-         (format stream "~:[a~;an~] ~A"
-                   (find (char description 0) "aeiouAEIOU")
-                   description))
-        ((numberp plural-count)
-         (format stream "~D ~A~P" plural-count description plural-count))
-        (plural-count
-         (format stream "~As" description))
-        (t (write-string description stream))))
+  (let ((noun (string description)))
+    (case plural-count
+      ((nil)
+       (write-string noun stream))
+      (1
+       (unless (emptyp noun)
+         (format stream "~A ~A" (indefinite-article noun) noun)))
+      (otherwise
+       (format stream "~@[~R ~]~A"
+               (and (integerp plural-count) plural-count)
+               (pluralize-noun noun))))))
 
 (define-default-presentation-method describe-presentation-type
     (type stream plural-count)
-  (with-presentation-type-decoded (name parameters options)
-      type
-    (declare (ignore name parameters))
-    (let ((description (or (getf options :description)
-                           (description (class-of type-key)))))
-      (default-describe-presentation-type description
-                                          stream
-                                          plural-count))))
+  (declare (ignore type))
+  (default-describe-presentation-type (description (class-of type-key))
+                                      stream
+                                      plural-count))
 
 (defun describe-presentation-type
     (type &optional (stream *standard-output*) (plural-count 1))
-  (flet ((describe-it (stream)
-           (funcall-presentation-generic-function
-            describe-presentation-type type stream plural-count)))
-    (if stream
-        (describe-it stream)
-        (with-output-to-string (s)
-          (describe-it s)))))
+  (let ((type (expand-presentation-type-abbreviation type)))
+    (flet ((describe-it (stream)
+             (if-let ((description (getf (decode-options type) :description)))
+               (default-describe-presentation-type description stream plural-count)
+               (funcall-presentation-generic-function
+                describe-presentation-type type stream plural-count))))
+      (if stream
+          (describe-it stream)
+          (with-output-to-string (s)
+            (describe-it s))))))
 
 (define-presentation-generic-function
     %presentation-type-specifier-p

@@ -280,3 +280,103 @@
       #+ (or) (do-test :class :class)
       ;; Standard classes does not inherit from the presentation-type classes.
       #+ (or) (do-test :ptype :class))))
+
+;;; Descriptions
+;;;
+;;; The expected texts are those of CLIM 72 on Genera, see
+;;; Tests/properties/presentations/genera/7*.expected.
+
+(defun %describe-cases (cases)
+  (loop for (type . descriptions) in cases
+        do (loop for expected in descriptions
+                 for plural-count in '(1 nil t 3)
+                 for actual = (describe-presentation-type type nil plural-count)
+                 do (is (string= expected actual)
+                        "The description of ~S with plural count ~S is ~S, not ~S"
+                        type plural-count actual expected))))
+
+(test presentations.describe.plural-count
+  (%describe-cases
+   '((integer "an integer" "integer" "integers" "three integers")
+     (string  "a string"   "string"  "strings"  "three strings")
+     (null    "None"       "None"    "None"     "None")
+     (((integer 0 255) :description "octet")
+      "an octet" "octet" "octets" "three octets")
+     (((member :red :green) :description "colour")
+      "a colour" "colour" "colours" "three colours")
+     (((sequence integer) :description "row")
+      "a row" "row" "rows" "three rows"))))
+
+(test presentations.describe.number-ranges
+  (%describe-cases
+   '(((integer 0 10)
+      "an integer between 0 and 10" "integer between 0 and 10"
+      "integers between 0 and 10" "three integers between 0 and 10")
+     ((integer 5)   "an integer greater than or equal to 5")
+     ((integer * 5) "an integer less than or equal to 5")
+     (((integer) :base 16) "an integer in base 16"))))
+
+(test presentations.describe.choices
+  (%describe-cases
+   '(((member :red :green :blue)
+      "one of Red, Green, or Blue" "one of Red, Green, or Blue"
+      "one or more of Red, Green, or Blue" "three of Red, Green, or Blue")
+     ((member :red :green)          "one of Red or Green")
+     ((member :apple)               "Apple" "Apple" "Apples" "three Apples")
+     ((member-sequence (1 2 3))     "one of 1, 2, or 3")
+     ((member-alist (("One" 1) ("Two" 2))) "one of One or Two")
+     ((completion #(:x :y))         "one of X or Y")
+     ((subset :red :green)
+      "a subset of Red and Green" "subset of Red and Green"
+      "subsets of Red and Green" "three subsets of Red and Green")
+     ((subset :red :green :blue)    "a subset of Red, Green, and Blue")
+     ((subset-alist (("One" 1) ("Two" 2))) "a subset of One and Two"))))
+
+(test presentations.describe.sequences
+  (%describe-cases
+   '(((sequence integer)
+      "a sequence of integers" "sequence of integers"
+      "sequences of integers" "three sequences of integers")
+     ((sequence (member :a :b :c)) "a sequence of one or more of A, B, or C")
+     ((sequence (sequence string)) "a sequence of sequences of strings")
+     ((sequence-enumerated integer string) "an integer and a string")
+     ((sequence-enumerated integer string (member :a :b))
+      "an integer, a string, and one of A or B")
+     ;; Genera prints "2 two integers".
+     ((sequence-enumerated integer integer) "two integers"))))
+
+(test presentations.describe.meta-types
+  (%describe-cases
+   '(((or integer string)
+      "an integer or a string" "integer or string"
+      "integers or strings" "three integers or three strings")
+     ((or integer string symbol) "an integer, a string, or a symbol")
+     ((null-or-type integer)     "None or an integer" "None or integer")
+     ((type-or-string integer)   "an integer or a string")
+     ((token-or-type (("All" :all)) integer) "All or an integer")
+     ((and integer (satisfies oddp)) "an integer that satisfies ODDP")
+     ((and integer (not (satisfies oddp)))
+      "an integer that doesn't satisfy ODDP")
+     ((and integer (not (integer 0 5)) (satisfies oddp))
+      "an integer that is not an integer between 0 and 5 and that satisfies ODDP"))))
+
+(test presentations.describe.articles-and-plurals
+  (loop for (description singular plural)
+          in '(("city" "a city" "cities") ("day" "a day" "days")
+               ("small box" "a small box" "small boxes") ("ox" "an ox" "oxen")
+               ("church" "a church" "churches") ("wife" "a wife" "wives")
+               ("woman" "a woman" "women") ("human" "a human" "humans")
+               ("child" "a child" "children") ("path" "a path" "paths")
+               ("8" "an 8" "8s") ("11th item" "an 11th item" "11th items")
+               ("one item" "a one item" "one items")
+               ("unicorn" "a unicorn" "unicorns")
+               ("uninformed" "an uninformed" "uninformeds")
+               ("umbrella" "an umbrella" "umbrellas")
+               ("eunuch" "a eunuch" "eunuches") ("xl400" "an xl400" "xl400s")
+               ("" "" ""))
+        do (flet ((text (plural-count)
+                    (with-output-to-string (stream)
+                      (default-describe-presentation-type
+                       description stream plural-count))))
+             (is (string= singular (text 1)))
+             (is (string= plural (text t))))))

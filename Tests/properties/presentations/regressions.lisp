@@ -138,3 +138,7 @@
 (define-regression presentations.translators.find-meta-types.translator-cache-kept
     presentations.translators.find-meta-types
     (:ptyped (:ptype :string) "") (:ptyped (:ptype :float) 0.0d0))
+
+(define-regression presentations.describe.names-the-bounds.description-drops-the-high-bound
+    presentations.describe.names-the-bounds
+    (:ptyped (:ptype-range :integer nil 2) 1 2))

@@ -85,30 +85,8 @@
  "type-of.null"
  "type-of.list")
 
-("Type descriptions omit ranges, bases and elements, print numerals, or signal an error for abbreviations"
- "describe-plural.integer"
- "describe.range"
- "describe-plural.range"
- "describe.from"
- "describe-plural.from"
- "describe.up-to"
- "describe-plural.up-to"
- "describe.hex"
- "describe-plural.hex"
- "describe-plural.string"
- "describe-plural.boolean"
- "describe.member"
- "describe-plural.member"
- "describe.sequence"
- "describe-plural.sequence"
- "describe.or"
- "describe-plural.or"
- "describe.subset"
- "describe-plural.subset"
- "describe.null-or"
- "describe-plural.null-or"
- "describe-plural.described"
- "describe-plural.user")
+("NULL-OR-TYPE is not a choice of the one name None"
+ "describe-plural.null-or")
 
 ("Genera signals an error for the name of a command table, against the specification"
  "command.present.base"

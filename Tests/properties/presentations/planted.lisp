@@ -47,3 +47,9 @@
     (:suite :mcclim.properties.presentations :function climi::invalidate-translator-caches)
   (lambda ()
     0))
+
+(define-planted-defect presentations.description-drops-the-high-bound
+    (:suite :mcclim.properties.presentations :function climi::describe-number-range)
+  (lambda (low high base stream)
+    (declare (ignore high))
+    (call-original low '* base stream)))
