@@ -131,3 +131,26 @@
       (is (eq object (clim-sys:allocate-resource 'genera-arguments-resource)))
       (finishes (clim-sys:deallocate-resource 'genera-arguments-resource other))
       (signals error (clim-sys:deallocate-resource 'genera-arguments-resource (list 1))))))
+
+(test ledger.genera-arguments.stream-measures
+  "The text style follows the stream or the character, or is a keyword argument."
+  (flet ((check (stream)
+           (let* ((spec '(:fix :bold 40))
+                  (style (parse-text-style spec))
+                  (height (+ (text-style-height style stream)
+                             (stream-vertical-spacing stream)))
+                  (width (climi::text-style-character-width style stream #\W)))
+             (is (< (stream-line-height stream) height))
+             (is (< (stream-character-width stream #\W) width))
+             (dolist (arguments (list (list style) (list spec) (list :text-style style)))
+               (is (= height (apply #'stream-line-height stream arguments)))
+               (is (= width (apply #'stream-character-width stream #\W arguments))))
+             (is (= (stream-line-height stream) (stream-line-height stream nil)))
+             (is (= (stream-character-width stream #\W)
+                    (stream-character-width stream #\W nil)))
+             (signals error (stream-line-height stream style 1))
+             (signals error (stream-character-width stream #\W :size 1)))))
+    (write-document
+     :ps (lambda (stream)
+           (check stream)
+           (check (make-instance 'standard-encapsulating-stream :stream stream))))))

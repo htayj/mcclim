@@ -46,10 +46,14 @@
 
 ;;; 15.4 Text Protocol [complete]
 
-(defgeneric stream-character-width (stream character &key text-style))
+(defgeneric stream-character-width (stream character &rest text-style)
+  (:documentation "The text style is given after the character or as the
+keyword argument :TEXT-STYLE."))
 (defgeneric stream-string-width (stream character &key start end text-style))
 (define-accessor stream-text-margin (margin stream))
-(defgeneric stream-line-height (stream &key text-style))
+(defgeneric stream-line-height (stream &rest text-style)
+  (:documentation "The text style is given after the stream or as the keyword
+argument :TEXT-STYLE."))
 (defgeneric stream-line-width (stream)
   (:documentation "McCLIM extension which returns a space between left and right margin for text output."))
 

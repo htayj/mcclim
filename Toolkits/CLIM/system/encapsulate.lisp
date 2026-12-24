@@ -354,7 +354,7 @@
 (def-stream-method stream-character-width
     ((stream standard-encapsulating-stream)
      character
-     &key text-style))
+     &rest text-style))
 
 (def-stream-method stream-string-width
     ((stream standard-encapsulating-stream)
@@ -367,7 +367,7 @@
     (margin (stream standard-encapsulating-stream)))
 
 (def-stream-method stream-line-height ((stream standard-encapsulating-stream)
-                                       &key text-style))
+                                       &rest text-style))
 
 (def-stream-method stream-vertical-spacing
     ((stream standard-encapsulating-stream)))
