@@ -6,8 +6,9 @@ Branch `w/gap-ptypes`, based on master `7d83fd7f`, with master `d707922e` merged
   115 entries to 74. What it still lists for these groups is under "Open".
 - **The three extra items are done**: `presentation-default-preprocessor` is defined, and
   `present` and `with-output-as-presentation` name their keyword arguments.
-- **Not done: the default help of `accept`.** It needs `with-accept-help` from
-  `w/gap-editor`, which was not on master. See "Open".
+- **`accept` has a default help** (`902a96b0`, on top of master `66e4229b`). The Help key
+  shows "You are being asked to enter an integer.", as in Franz. Help from an application
+  or from an enclosing `accept` replaces it. Genera was not asked about the wording.
 - **Prompts and printed lists change in applications.** See "What applications will notice".
 
 ## Changes
@@ -93,7 +94,7 @@ Forms and answers: `Tests/properties/presentations/genera/`, files 70 to 82, CLI
 
 ## Runs
 
-All on `4c627ac6`, which includes master `d707922e`. Only this report was committed later.
+All on `4c627ac6`, which includes master `d707922e`. The default help came later; see below the table.
 
 | Command | Result |
 |---|---|
@@ -103,14 +104,12 @@ All on `4c627ac6`, which includes master `d707922e`. Only this report was commit
 | `scripts/properties --planted --seed N`, N from 1 to 3 | Exit 0 on all 3: `defects=87 pinned=87 random=86` |
 | `scripts/gui-replay-all` | Exit 0, `PASS: 19 runs` |
 
-An earlier run of the same gates before the merge also passed.
+The same gates ran again on `902a96b0`, which adds the default help. All of them exit 0
+again: 87 warnings, 12 seeds, 3 planted seeds and 19 replays. The two tests of the help,
+`accept.default-help` and `accept.help-gesture`, fail without the form.
 
 ## Open
 
-- **Default help of `accept`**: once `w/gap-editor` is on master, the
-  `:top-level-help` form that its worker sent goes into `accept-1`, before
-  `with-input-context`. Franz's `accept-1` has the same form. It has not been compiled
-  here and has no test.
 - **Round trips** of strings with quotes, quoted digits and empty sequences are unchanged,
   because a user decision is pending.
 - **Subsets with spaces**: five probes stay listed, because Genera keeps the space that it
