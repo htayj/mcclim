@@ -133,8 +133,9 @@
 (defun %init-sdl2 ()
   (unless *initialized-p*
     (sdl2-ffi.functions:sdl-init (autowrap:mask-apply 'sdl-init-flags '(:everything)))
-    (setf *initialized-p* (clim-sys:current-process))
-    (clim-sys:condition-notify *initialized-cv*)
+    (clim-sys:with-lock-held (*initialized-lock*)
+      (setf *initialized-p* (clim-sys:current-process))
+      (clim-sys:condition-notify *initialized-cv*))
     (log:info "Hello!")))
 
 (defun %quit-sdl2 ()

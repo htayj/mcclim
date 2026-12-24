@@ -97,9 +97,9 @@
       (unless (main-thread port)
         (setf (main-thread port)
               (clim-sys:make-process (alx:curry #'%loop-port port)))
-        (loop until *initialized-p*
-              do (clim-sys:with-lock-held (*initialized-lock*)
-                   (clim-sys:condition-wait *initialized-cv* *initialized-lock*))))
+        (clim-sys:with-lock-held (*initialized-lock*)
+          (loop until *initialized-p*
+                do (clim-sys:condition-wait *initialized-cv* *initialized-lock*))))
       (%init-sdl2)))
 
 (defun %quit-port (port)
