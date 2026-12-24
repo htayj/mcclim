@@ -527,6 +527,18 @@
       (declare (ignore values))
       (fail "SUGGEST did not signal an error"))))
 
+(test ledger.genera-arguments.suggest.presentation-type
+  "A suggestion may name the type of its object."
+  (flet ((generated (&rest arguments)
+           (multiple-value-list
+            (complete-from-generator "ab" (lambda (string suggester)
+                                            (declare (ignore string))
+                                            (apply suggester arguments))
+                                     nil))))
+    (is (equal '("abc" t 1 1) (subseq (generated "abc" 1 'integer) 0 4)))
+    (is (equal (generated "abc" 1) (generated "abc" 1 'integer)))
+    (signals error (generated "abc" 1 'integer 2))))
+
 (test ledger.genera-arguments.accept-present-p
   "With :PRESENT-P a presentation of the default takes the place of the input."
   (with-ledger-frame (frame 'genera-arguments-frame)

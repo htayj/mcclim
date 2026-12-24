@@ -268,4 +268,14 @@
 (probe "argument.suggest"
   (failed #'(lambda () (eval '(suggest "one" 1)))))
 
+(probe "argument.suggest.presentation-type"
+  (flet ((generated (&rest arguments)
+           (complete-from-generator "ab"
+                                    #'(lambda (string suggester)
+                                        string
+                                        (apply suggester arguments))
+                                    nil)))
+    (list (multiple-value-list (generated "abc" 1 'integer))
+          (failed #'(lambda () (generated "abc" 1 'integer 2))))))
+
 (take-results)
