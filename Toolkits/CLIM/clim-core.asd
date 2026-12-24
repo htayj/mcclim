@@ -64,7 +64,8 @@
                  (:file "translators")
                  (:file "drag-and-drop")
                  (:file "selection-object")
-                 (:file "standard-presentations")))
+                 (:file "standard-presentations")
+                 (:file "descriptions")))
    (:module "input-editor" :depends-on ("presentations")
     :serial t
     :components ((:file "parsing-conditions")

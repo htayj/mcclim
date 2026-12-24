@@ -222,7 +222,8 @@
       (setf (%stream-redraw-queued-p stream) nil))
   (with-overflow-actions (stream :allow :allow)
     (redisplay-output-record (%stream-editor-record stream) stream))
-  (scroll-extent* (encapsulating-stream-stream* stream) (editing-cursor stream)))
+  (unless (eq (last-command stream) :scroll)
+    (scroll-extent* (encapsulating-stream-stream* stream) (editing-cursor stream))))
 
 (defmethod erase-input-buffer
     ((stream standard-input-editing-stream) &optional (start-position 0))
@@ -501,6 +502,27 @@
       (t
        (call-next-method)))))
 
+;;; Scrolling moves the output of the frame and leaves the edit cursor alone.
+;;; Without a count the distance is a page, otherwise it is that many lines.
+(defun scroll-frame-output (count direction)
+  (let ((window (frame-standard-output *application-frame*)))
+    (when (and (typep window 'extended-output-stream) (pane-viewport window))
+      (with-bounding-rectangle* (x1 y1 :height height) (pane-viewport-region window)
+        (let ((distance (if (= count 1) height (* count (stream-line-height window)))))
+          (scroll-extent window x1 (+ y1 (* direction distance))))))))
+
+(defmethod ie-scroll-forward ((self standard-input-editing-stream)
+                              (buffer cluffer:buffer)
+                              event numeric-argument)
+  (declare (ignore event))
+  (scroll-frame-output numeric-argument +1))
+
+(defmethod ie-scroll-backward ((self standard-input-editing-stream)
+                               (buffer cluffer:buffer)
+                               event numeric-argument)
+  (declare (ignore event))
+  (scroll-frame-output numeric-argument -1))
+
 ;;; Handling selection
 (defmethod ie-select-object ((self standard-input-editing-stream)
                              (buffer cluffer:buffer)
@@ -549,7 +571,16 @@
              (not (eql (event-sheet gesture)
                        (encapsulating-stream-stream* stream))))
     (return-from stream-process-gesture nil))
-  (handle-input-editor-event stream gesture))
+  ;; Showing help does not change the buffer. NIL avoids the rescan that would
+  ;; erase it.
+  (cond ((help-gesture-p gesture)
+         (display-accept-help stream :help "")
+         nil)
+        ((possibilities-gesture-p gesture)
+         (display-accept-help stream :possibilities "")
+         nil)
+        (t
+         (handle-input-editor-event stream gesture))))
 
 (defmethod stream-read-gesture :around
     ((stream standard-input-editing-stream) &rest args &key peek-p &allow-other-keys)

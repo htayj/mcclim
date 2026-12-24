@@ -101,3 +101,74 @@
 ;;; only when the generic function has specified PARAMETERS/OPTIONS.
 (test pgf-regression-test.1
   (finishes (funcall-presentation-generic-function pgf-regression-test.1 t)))
+
+(define-presentation-method presentation-default-preprocessor
+    (default (type even-default) &key default-type)
+  (declare (ignore default-type))
+  (values (* 2 (floor default 2)) type))
+
+(test presentation-default-preprocessor.function
+  (flet ((check (expected &rest arguments)
+           (is (equal expected
+                      (multiple-value-list
+                       (apply #'presentation-default-preprocessor arguments))))))
+    (check '(5 integer) 5 'integer)
+    (check '(5 real) 5 'integer :default-type 'real)
+    (check '(4 even-default) 5 'even-default :default-type 'integer)
+    (check '((5) (sequence integer)) '(5) '(sequence integer))
+    (check '(nil (sequence integer)) nil '(sequence integer))
+    (check '((5) (sequence integer)) 5 '(sequence integer))
+    (check '((5) (sequence integer)) 5 '(sequence real) :default-type 'integer))
+  (let ((type '((pathname) :default-type "c")))
+    (is (string= "a.c" (file-namestring
+                        (presentation-default-preprocessor #p"a.b" type)))))
+  (is (string= "a.b" (file-namestring
+                      (presentation-default-preprocessor
+                       #p"a.b" '((pathname) :default-type "c" :merge-default nil))))))
+
+(test presentation-default-preprocessor.accept
+  "ACCEPT calls the method for a default, ACCEPT-FROM-STRING does not."
+  (flet ((accept-text (text &rest options)
+           (with-input-from-string (stream text)
+             (values (apply #'accept 'even-default :stream stream :prompt nil options)))))
+    (is (eql 4 (accept-text "" :default 5)))
+    (is (eql 7 (accept-text "7" :default 5)))
+    (is (eql 7 (accept-text "7"))))
+  (is (eql 5 (accept-from-string 'even-default "" :default 5))))
+
+(define-application-frame presentation-parent-frame () ()
+  (:menu-bar nil)
+  (:panes (canvas :application :scroll-bars nil))
+  (:layouts (default canvas)))
+
+(test with-output-as-presentation.parent
+  (let* ((port (find-port :server-path '(:null)))
+         (frame (make-application-frame 'presentation-parent-frame
+                                        :frame-manager (find-frame-manager :port port))))
+    (unwind-protect
+         (progn
+           (enable-frame frame)
+           (dolist (sensitivep '(t nil))
+             (let ((stream (find-pane-named frame 'canvas))
+                   (parent (make-instance 'standard-sequence-output-record))
+                   (climi::*allow-sensitive-inferiors* sensitivep))
+               (with-output-as-presentation (stream 1 'integer :parent parent))
+               (is (= 1 (output-record-count parent))))))
+      (destroy-frame frame)
+      (destroy-port port))))
+
+(define-presentation-type quiet-type ())
+
+(test presentation-methods.keyword-arguments
+  "A method need not name the keyword arguments of the generic function."
+  (finishes
+    (eval '(define-presentation-method present
+            (object (type quiet-type) stream (view textual-view) &key)
+            (format stream "<~A>" object)))
+    (eval '(define-presentation-method accept
+            ((type quiet-type) stream (view textual-view) &key)
+            (read-char stream))))
+  (is (string= "<1>" (present-to-string 1 'quiet-type :acceptably t)))
+  (is (eql #\a (accept-from-string 'quiet-type "a" :default 1)))
+  (is (subsetp '(climi::acceptably climi::for-context-type)
+               (c2mop:generic-function-lambda-list #'climi::%present))))

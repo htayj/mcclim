@@ -198,7 +198,7 @@ presentation types."
   nil)
 
 (defmethod description ((class (eql *builtin-t-class*)))
-  "The supertype of all presentation types.")
+  "object")
 
 (defmethod history ((class (eql *builtin-t-class*)))
   t)
@@ -971,8 +971,8 @@ suitable for SUPER-NAME"))
           (call-next-method)))))
 
 (defmethod presentation-type-of ((object symbol))
-  (if (eq (symbol-package object) (find-package :keyword))
-      'keyword
+  (if (null object)
+      'null
       'symbol))
 
 (defmethod presentation-type-of ((object number))
@@ -1006,13 +1006,3 @@ suitable for SUPER-NAME"))
 
 (defmethod presentation-type-of ((object pathname))
   'pathname)
-
-(defmethod presentation-type-of ((object cons))
-  (handler-case (if (null (list-length object))
-                    'expression
-                    '(sequence t))
-    (type-error () 'expression)))
-
-;;; Do something interesting with the array-element-type
-(defmethod presentation-type-of ((object vector))
-  '(sequence t))

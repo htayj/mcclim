@@ -106,6 +106,14 @@
           (when-let* ((history (presentation-type-history real-history-type))
                       (result (presentation-history-top history)))
             (setf rest-args (list* :default (accept-result-object result) rest-args))))
+        ;; As on Genera, ACCEPT-FROM-STRING does not process its default.
+        (unless (or (typep stream 'string-input-stream)
+                    (null (get-properties rest-args '(:default))))
+          (multiple-value-bind (default default-type)
+              (presentation-default-preprocessor
+               (getf rest-args :default) real-type :default-type real-default-type)
+            (setf rest-args
+                  (list* :default default :default-type default-type rest-args))))
         (when historyp
           (setf rest-args (list* :history real-history-type rest-args)))
         (when viewp
@@ -225,8 +233,15 @@
       (values object type (min (stream-scan-pointer stream)
                                (length (stream-input-buffer stream)))))))
 
+(defun check-for-empty-input (type stream)
+  "Make ACCEPT return its default when STREAM reads a string and is at its end."
+  (when (and (typep stream 'string-input-stream)
+             (not (stream-listen stream)))
+    (empty-input-for-type type)))
+
 (defun accept-using-read
     (stream ptype &key ((:read-eval *read-eval*) nil) &allow-other-keys)
+  (check-for-empty-input ptype stream)
   (let ((result (handler-case (read-preserving-whitespace stream)
                   (error (c)
                     (simple-parse-error "~a" (princ-to-string c))))))
@@ -238,13 +253,17 @@
                                 &rest complete-with-input-key-args)
   "A wrapper around complete-with-input that returns the presentation type with
   the completed object."
+  (check-for-empty-input type stream)
   (multiple-value-bind (object success input)
       (apply #'complete-input stream func complete-with-input-key-args)
-    (if success
-        (values object type)
-        (simple-parse-error "Error parsing ~S for presentation type ~S"
-                            input
-                            type))))
+    (cond (success
+           (values object type))
+          ((emptyp input)
+           (empty-input-for-type type))
+          (t
+           (simple-parse-error "Error parsing ~S for presentation type ~S"
+                               input
+                               type)))))
 
 (defmethod stream-accept ((stream standard-extended-input-stream)
                           type &rest args)
@@ -310,6 +329,35 @@
              nil)
             (t
              (display-using-mode stream prompt-string default-string))))))
+
+(define-presentation-method accept
+    ((type keyword) stream (view textual-view) &rest args &key &allow-other-keys)
+  (let ((*package* (find-package '#:keyword)))
+    (apply #'accept-using-read stream type args)))
+
+(define-presentation-method presentation-default-preprocessor
+    (default (type pathname) &key ((:default-type type-of-default) type))
+  (let ((default (if default (pathname default) *default-pathname-defaults*))
+        (type (translate-specifier-for-type (presentation-type-name type) 'pathname type)))
+    (values (with-presentation-type-options (pathname type)
+              (if merge-default
+                  (make-pathname :type (or default-type (pathname-type default))
+                                 :version default-version
+                                 :defaults default)
+                  default))
+            type-of-default)))
+
+;;; The default may also be a single element.
+(define-presentation-method presentation-default-preprocessor
+    (default (type sequence) &key (default-type type))
+  (cond ((or (presentation-typep default type)
+             (not (presentation-typep
+                   default (expand-presentation-type-abbreviation element-type))))
+         (values default default-type))
+        ((equal default-type type)
+         (values (list default) type))
+        (t
+         (values (list default) `(sequence ,default-type)))))
 
 ;;; When no accept method has been defined for a type, allow some kind of
 ;;; input.  The accept can be satisfied with pointer input, of course, and this

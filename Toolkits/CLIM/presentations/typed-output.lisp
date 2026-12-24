@@ -14,7 +14,12 @@
 (in-package #:clim-internals)
 
 (defmacro with-output-as-presentation
-    ((stream object type &rest key-args) &body body)
+    ((stream object type
+      &rest key-args
+      &key modifier single-box allow-sensitive-inferiors parent record-type
+      &allow-other-keys)
+     &body body)
+  (declare (ignore modifier single-box allow-sensitive-inferiors parent record-type))
   (with-stream-designator (stream '*standard-output*)
     (multiple-value-bind (decls with-body)
         (get-body-declarations body)
@@ -30,7 +35,7 @@
 
 (defmethod invoke-with-output-as-presentation
     (continuation (stream output-recording-stream) object type &rest key-args
-     &key (allow-sensitive-inferiors t) (record-type 'standard-presentation)
+     &key (allow-sensitive-inferiors t) (record-type 'standard-presentation) parent
      &allow-other-keys)
   (if *allow-sensitive-inferiors*
       (with-keywords-removed (key-args (:record-type :allow-sensitive-inferiors))
@@ -40,16 +45,12 @@
                    (funcall continuation))))
           (apply #'invoke-with-new-output-record stream #'continuation
                  record-type :object object :type type key-args)))
-      (with-new-output-record (stream)
+      (with-new-output-record (stream nil nil :parent parent)
         (funcall continuation))))
 
-;;; XXX The spec calls out that the presentation generic function has keyword
-;;; arguments acceptably and for-context-type, but the examples I've seen don't
-;;; mention them at all in the methods defined for present.  So, leave them out
-;;; of the generic function lambda list...
 (define-presentation-generic-function %present present
   (type-key parameters options object type stream view
-   &key &allow-other-keys))
+   &key acceptably for-context-type &allow-other-keys))
 
 (define-default-presentation-method present
     (object type stream (view textual-view) &key acceptably for-context-type)

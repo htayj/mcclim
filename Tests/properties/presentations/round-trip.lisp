@@ -3,6 +3,11 @@
 (defun presentations-print (value type)
   (present-to-string value type :acceptably t))
 
+(defun presentations-accepted-type (type)
+  (if (eq (presentation-type-name type) 'and)
+      (presentations-accepted-type (presentations-expand (second type)))
+      type))
+
 (defun check-presentations-round-trip (typed &key (test #'presentations-equal))
   (destructuring-bind (type . values) (realize typed)
     (with-presentations-syntax ()
@@ -13,7 +18,7 @@
             (holds (funcall test value object) "from ~S" string)
             (holds (<= (length string) position) "stopped inside ~S" string)
             (let ((returned (presentations-expand returned-type))
-                  (wanted (presentations-expand type)))
+                  (wanted (presentations-accepted-type (presentations-expand type))))
               (holds (or (equal returned wanted)
                          (eq :yes (presentations-relation returned wanted)))
                      "~S from ~S" returned string))))))))

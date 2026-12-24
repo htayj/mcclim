@@ -1,0 +1,6 @@
+(:ID 3
+ :STATUS :OK
+ :VALUES ((((CLIM-USER::PROBE-DESCRIBE (QUOTE CLIM-USER::PROBE-CHOICE)) (("one of A or B" "one of A or B" "one or more of A or B" "two of A or B"))) ((CLIM-USER::PROBE-DESCRIBE (QUOTE CLIM-USER::PROBE-NAMED-CHOICE)) (("one of A or B" "one of A or B" "one or more of A or B" "two of A or B"))) ((CLIM-USER::PROBE-DESCRIBE (QUOTE ((CLIM-USER::PROBE-NAMED-CHOICE) :DESCRIPTION "option"))) (("an option" "option" "options" "two options"))) ((CLIM-USER::PROBE-DESCRIBE (QUOTE CLIM-USER::PROBE-ROW)) (("a row of integers" "row of integers" "rows of integers" "two rows of integers"))) ((CLIM-USER::PROBE-DESCRIBE (QUOTE CLIM-USER::PROBE-CODE)) (("a string of length 3" "string of length 3" "strings of length 3" "two strings of length 3")))))
+ :OUTPUT ""
+ :CLIM-VERSION (72 0)
+ :LISP-VERSION "System 452.22, Ivory revision 5")

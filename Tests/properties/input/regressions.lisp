@@ -83,3 +83,91 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.rescan-ignores-corrected-errors.unparse-drops-the-last-item
     input.editor.rescan-ignores-corrected-errors
     (0) ((:mistake 5 ",")))
+
+(define-regression input.editor.counts-repeat-commands.minus-two
+    input.editor.counts-repeat-commands
+  "abab" 4 (:count (:minus 2)) :forward)
+
+(define-regression input.editor.counts-repeat-commands.two-digits
+    input.editor.counts-repeat-commands
+  "aaaaaaaaaaaaaaa" 0 (:count (1 2)) :forward)
+
+(define-regression input.editor.counts-repeat-characters.three
+    input.editor.counts-repeat-characters
+  (:count (3)))
+
+(define-regression input.editor.sexp-commands-treat-a-list-as-one-thing.parenthesis-in-string
+    input.editor.sexp-commands-treat-a-list-as-one-thing
+  (:list "" ("\"a) b\"")))
+
+(define-regression input.editor.sexp-commands-treat-a-list-as-one-thing.vector
+    input.editor.sexp-commands-treat-a-list-as-one-thing
+  (:list "#" ("ab" "()")))
+
+(define-regression input.editor.sexp-commands-accept-any-text.unterminated-string
+    input.editor.sexp-commands-accept-any-text
+  "\"(a" 0 :delete-sexp)
+
+(define-regression input.editor.transpose-sexps-keeps-the-separator.two-spaces
+    input.editor.transpose-sexps-keeps-the-separator
+  "(a)" "ab" "  ")
+
+(define-regression input.editor.insert-parentheses-puts-the-cursor-inside.middle
+    input.editor.insert-parentheses-puts-the-cursor-inside
+  "ab" 1)
+
+(define-regression input.editor.word-case-commands.capitalize-two
+    input.editor.word-case-commands
+  "aB-aB a" 0 (:count (2)) :capitalize-word)
+
+(define-regression input.editor.word-case-commands.more-words-than-there-are
+    input.editor.word-case-commands
+  "aB aB" 0 (:count (9)) :upcase-word)
+
+(define-regression input.editor.transpose-words-keeps-the-separator.comma-and-space
+    input.editor.transpose-words-keeps-the-separator
+  "abc" "b" ", " 2)
+
+(define-regression input.editor.scrolling-moves-the-output.three-lines
+    input.editor.scrolling-moves-the-output
+  3)
+
+(define-regression input.editor.yank-next-skips-equal-entries.two-equal-kills
+    input.editor.yank-next-skips-equal-entries
+  ("b" "a" "a") 1)
+
+(define-regression input.editor.yank-prefers-a-foreign-clipboard.own-kill
+    input.editor.yank-prefers-a-foreign-clipboard
+  nil)
+
+(define-regression input.editor.counted-kill-then-yank-restores.erase
+    input.editor.counted-kill-then-yank-restores
+  "ab ab" 5 :erase)
+
+(define-regression input.editor.counted-deletion-joins-the-kill-before-it.delete
+    input.editor.counted-deletion-joins-the-kill-before-it
+  "ab ab" 0 2 (:delete-word :delete))
+
+(define-regression input.accept-help.nested-forms-combine-as-on-genera.override
+    input.accept-help.nested-forms-combine-as-on-genera
+  3)
+
+(define-regression input.accept-help.help-gesture-calls-the-help.help
+    input.accept-help.help-gesture-calls-the-help
+  nil)
+
+(define-regression input.completion.suggestions-pass-on-their-keywords.any-input
+    input.completion.suggestions-pass-on-their-keywords
+  "ba" t)
+
+(define-regression input.editor.sexp-commands-accept-any-text.two-atoms
+    input.editor.sexp-commands-accept-any-text
+  "a b" 0 :delete-sexp)
+
+(define-regression input.editor.transpose-words-needs-two-words.first-word
+    input.editor.transpose-words-needs-two-words
+  "abc" 0)
+
+(define-regression input.editor.sexp-commands-treat-a-list-as-one-thing.parenthesis-in-symbol
+    input.editor.sexp-commands-treat-a-list-as-one-thing
+  (:list "" ("|a (b|")))

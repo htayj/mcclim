@@ -1,0 +1,11 @@
+(define-presentation-type probe-choice () :inherit-from '(completion (:a :b)))
+(define-presentation-type probe-named-choice ()
+  :inherit-from '(completion (:a :b)) :description "letter")
+(define-presentation-type probe-row () :inherit-from '(sequence integer) :description "row")
+(define-presentation-type probe-code () :inherit-from '(string 3) :description "code")
+(probe
+ (probe-describe 'probe-choice)
+ (probe-describe 'probe-named-choice)
+ (probe-describe '((probe-named-choice) :description "option"))
+ (probe-describe 'probe-row)
+ (probe-describe 'probe-code))
