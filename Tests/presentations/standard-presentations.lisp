@@ -567,3 +567,11 @@
    '((symbol boolean) "T"    t 1 symbol)
    '(((integer 0 9) (satisfies evenp))       "4" 4 1 (integer 0 9))
    '(((or integer string) (satisfies atom)) "4" 4 1 integer)))
+
+(test standard-presentations.null-or-type
+  (is (string= "None" (present-to-string nil '(null-or-type integer))))
+  (is (eql 6 (accept-from-string '(null-or-type integer) "6")))
+  (multiple-value-bind (object type)
+      (accept-from-string '(null-or-type integer) "none")
+    (is (null object))
+    (is (eq 'completion (presentation-type-name type)))))

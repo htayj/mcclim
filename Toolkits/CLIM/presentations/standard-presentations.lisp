@@ -1155,7 +1155,7 @@
   `(or (member-alist ,tokens) ,type))
 
 (define-presentation-type-abbreviation null-or-type (type)
-  `(or null ,type))
+  `(or (member-alist (("None" nil))) ,type))
 
 (define-presentation-type-abbreviation type-or-string (type)
   `(or ,type string))

@@ -76,9 +76,6 @@
  "type-of.null"
  "type-of.list")
 
-("NULL-OR-TYPE is not a choice of the one name None"
- "describe-plural.null-or")
-
 ("Genera signals an error for the name of a command table, against the specification"
  "command.present.base"
  "command.present.show"
@@ -114,5 +111,4 @@
  "editor.control-parenthesis")
 
 ("Accepted values differ or accepting signals a parse error"
- "accept-type.null-or-none"
  "accept.member-ambiguous")

@@ -385,7 +385,9 @@
       "an integer or a string" "integer or string"
       "integers or strings" "three integers or three strings")
      ((or integer string symbol) "an integer, a string, or a symbol")
-     ((null-or-type integer)     "None or an integer" "None or integer")
+     ((null-or-type integer)
+      "None or an integer" "None or integer"
+      "Nones or integers" "three Nones or three integers")
      ((type-or-string integer)   "an integer or a string")
      ((token-or-type (("All" :all)) integer) "All or an integer")
      ((and integer (satisfies oddp)) "an integer that satisfies ODDP")
