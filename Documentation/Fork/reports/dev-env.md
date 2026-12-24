@@ -1,6 +1,6 @@
 # Development environment: FreeType, SDL2, CI and scratch files
 
-Branch `w/dev-env`, with master `d707922e` merged in. No product code was changed.
+Branch `w/dev-env`, with master `54f3d505` merged in. No product code was changed.
 
 ## Summary
 
@@ -122,8 +122,9 @@ Results on GitHub, all jobs on `ubuntu-latest`:
 | 51489406434 | `342a72a2` | `gui-sdl2` fails in the smoke case, `BadWindow` in the driver; 4 jobs pass |
 | 51491785876 | `83666a18` | `gui-sdl2` fails, `app-debugger` hangs at exit; 4 jobs pass |
 | 51501537469 | `4e494493` | all 5 jobs pass |
-| 51515020516 | `69c03402`, the merge | `gui-sdl2` fails, `app-debugger` stays black; 4 jobs pass |
+| 51515020516 | `69c03402`, the first merge | `gui-sdl2` fails, `app-debugger` stays black; 4 jobs pass |
 | 51519448674 | `b3bf1f75` | all 5 jobs pass; `app-indentation` hung at exit |
+| 51522395446 | `acf9ddec`, the final merge | all 5 jobs pass; 3 runs hung at exit |
 
 **The green `gui-sdl2` job hides hangs.** In run 51501537469, 5 of its 20 runs, the smoke
 case among them, ended with status 124 and count as known failure 5: `exercise` finished without
@@ -131,8 +132,9 @@ an error, and then the process did not exit.
 
 ## Gates
 
-All gates ran on the merge `69c03402`, as `flock ... agent-job --memory-max 4G -- nix develop
--c ...`. The only later change is the pin for failure 6. CI passes with it.
+All gates ran on the merge `acf9ddec`, as `flock ... agent-job --memory-max 4G -- nix develop
+-c ...`. Only this report changed
+afterwards. The same commands also passed on `69c03402`, with master `d707922e`.
 
 | Command | Exit | Result |
 |---|---|---|
