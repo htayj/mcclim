@@ -528,3 +528,34 @@
     (:no-error (&rest values)
       (declare (ignore values))
       (fail "SUGGEST did not signal an error"))))
+
+(test ledger.genera-arguments.accept-present-p
+  "With :PRESENT-P a presentation of the default takes the place of the input."
+  (with-ledger-frame (frame 'genera-arguments-frame)
+    (let ((stream (find-pane-named frame 'plain)))
+      (labels ((presented (function &rest arguments)
+               (let ((record (apply function arguments)))
+                 (list (presentation-object record) (presentation-type record)
+                       (truth (find-if (lambda (child)
+                                         (and (presentationp child)
+                                              (eql 5 (presentation-object child))))
+                                       (output-record-children record))))))
+             (truth (object) (if object t nil)))
+        (let ((present-p '(genera-arguments-type query)))
+          (is (equal '(query genera-arguments-type t)
+                     (presented #'accept 'integer :stream stream :default 5
+                                                  :prompt nil :present-p present-p)))
+          (is (equal '(query genera-arguments-type t)
+                     (presented #'accept 'integer :stream stream :default 5
+                                                  :present-p present-p
+                                                  :view +gadget-view+)))
+          (is (equal '(query genera-arguments-type nil)
+                     (presented #'accept 'integer :stream stream :present-p present-p)))
+          (is (equal '(query genera-arguments-type t)
+                     (presented #'climi::accept-1 stream 'integer :default 5
+                                                                  :present-p present-p
+                                                                  :nonsense 1)))
+          (is (equal '(query genera-arguments-type t)
+                     (presented #'climi::accept-present-default 'integer stream
+                                +textual-view+ 5 t present-p 'query
+                                :prompt "p" :active-p nil))))))))

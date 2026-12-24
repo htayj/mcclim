@@ -196,6 +196,9 @@
     (type stream (view textual-dialog-view)
      default default-supplied-p present-p query-identifier)
   (declare (ignore query-identifier))
+  (when (consp present-p)
+    (return-from accept-present-default
+      (present-instead-of-accept type stream view default default-supplied-p present-p)))
   (labels ((ensure-min (ie-stream)
              ;; Ensure a minimal size of the editor.
              (multiple-value-bind (cx cy) (stream-cursor-position ie-stream)

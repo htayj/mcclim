@@ -49,10 +49,24 @@
 ;;; A convenience trampoline. This function is not specified.
 (defun accept-present-default (ptype stream view
                                default default-supplied-p
-                               present-p query-identifier)
-  (funcall-presentation-generic-function
-   accept-present-default ptype stream view
-   default default-supplied-p present-p query-identifier))
+                               present-p query-identifier
+                               &key (prompt t) (active-p t))
+  (declare (ignore prompt active-p))
+  (if (and (consp present-p) (typep view 'gadget-view))
+      (present-instead-of-accept ptype stream view default default-supplied-p present-p)
+      (funcall-presentation-generic-function
+       accept-present-default ptype stream view
+       default default-supplied-p present-p query-identifier)))
+
+;;; PRESENT-P is a list of the presentation type and the object of the
+;;; presentation that takes the place of the input.
+(defun present-instead-of-accept (ptype stream view default default-supplied-p present-p)
+  (destructuring-bind (type object) present-p
+    (with-output-as-presentation (stream object type)
+      (if default-supplied-p
+          (present default ptype :stream stream :view view)
+          (with-text-face (stream :italic)
+            (describe-presentation-type ptype stream 1))))))
 
 ;;; The spec says "default-type most be a presentation type specifier", but the
 ;;; examples we have imply that default-type is optional, so we'll be liberal in
@@ -68,6 +82,7 @@
                (default-type nil default-type-p)
                provide-default insert-default replace-input
                (history nil historyp)   ; true default supplied below
+               present-p
                active-p                 ; Don't think this will be used
                prompt prompt-mode display-default
                query-identifier
@@ -75,7 +90,7 @@
                (additional-activation-gestures nil additional-activators-p)
                (delimiter-gestures nil delimitersp)
                (additional-delimiter-gestures nil additional-delimiters-p))
-  (declare (ignore default insert-default replace-input active-p
+  (declare (ignore default insert-default replace-input present-p active-p
                    prompt prompt-mode display-default query-identifier))
   (handler-bind ((abort-gesture
                    (lambda (condition)
@@ -143,14 +158,21 @@
                  &key (view (stream-default-view stream))
                       (default nil defaultp) (default-type type) display-default
                       provide-default insert-default (replace-input t)
-                      history active-p prompt prompt-mode query-identifier
+                      history present-p (active-p t) (prompt t) prompt-mode
+                      query-identifier
                       activation-gestures additional-activation-gestures
-                      delimiter-gestures additional-delimiter-gestures)
-  (declare (ignore args provide-default history active-p
-                   prompt prompt-mode
-                   display-default query-identifier
+                      delimiter-gestures additional-delimiter-gestures
+                 &allow-other-keys)
+  (declare (ignore args provide-default history
+                   prompt-mode
+                   display-default
                    activation-gestures additional-activation-gestures
                    delimiter-gestures additional-delimiter-gestures))
+  (when present-p
+    (return-from accept-1
+      (accept-present-default type stream view default defaultp
+                              present-p query-identifier
+                              :prompt prompt :active-p active-p)))
   (let ((accepted-object nil)
         (accepted-type 'null)
         (own-delimiter-gestures *delimiter-gestures*)
@@ -302,11 +324,18 @@
                                type)))))
 
 (defmethod stream-accept ((stream standard-extended-input-stream)
-                          type &rest args)
-  (if (interactive-stream-p stream)
-      (with-input-editing (stream)
-        (apply #'stream-accept stream type args))
-      (call-next-method)))
+                          type
+                          &rest args
+                          &key present-p (view (stream-default-view stream))
+                          &allow-other-keys)
+  (cond (present-p
+         (apply #'prompt-for-accept stream type view args)
+         (apply #'accept-1 stream type args))
+        ((interactive-stream-p stream)
+         (with-input-editing (stream)
+           (apply #'stream-accept stream type args)))
+        (t
+         (call-next-method))))
 
 (defmethod stream-accept ((stream string-input-stream) type &rest args)
   (apply #'accept-1 stream type args))
