@@ -105,6 +105,9 @@
 (defvar *thread*
   (clim-sys:make-process (lambda () (run-frame-top-level *bystander*)) :name "bystander"))
 
+(clim-sys:process-wait "bystander"
+                       (lambda () (eq (frame-state *bystander*) :enabled)))
+
 (defmethod run-frame-top-level :before ((frame victim) &key)
   (note-place "fail" (find-pane-named frame 'button)))
 

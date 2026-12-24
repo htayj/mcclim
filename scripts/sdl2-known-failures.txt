@@ -8,3 +8,7 @@
 # A fix is in Documentation/Fork/reports/fix-sdl2.md.
 fail | command-output-buffered | Wrong number of red pixels: (("shown" 10100 10000))
 fail | command-output-visible | Wrong number of red pixels: (("menu-draw" 10100 10000)
+
+# Causes and locations are in Documentation/Fork/reports/robust-faults.md.
+fail | fault-closed-caller | did not log "CALLER ENDED"
+fail | fault-lost-connection | X connection to
