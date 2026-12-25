@@ -3,9 +3,12 @@
 
 (in-package #:frame-disable-enable)
 
+(defvar *report-lock* (clim-sys:make-lock "report"))
+
 (defun report (control &rest arguments)
-  (format *trace-output* "~&FRAME-VISIBILITY ~?~%" control arguments)
-  (finish-output *trace-output*))
+  (clim-sys:with-lock-held (*report-lock*)
+    (format *trace-output* "~&FRAME-VISIBILITY ~?~%" control arguments)
+    (finish-output *trace-output*)))
 
 (defmethod dispatch-event :before
     ((sheet climi::top-level-sheet-pane) (event climb:window-map-event))
