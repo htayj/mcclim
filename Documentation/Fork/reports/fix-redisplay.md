@@ -1,6 +1,6 @@
 # Report: fix-redisplay
 
-Branch `w/fix-redisplay`, based on master `14768cda`. All five assigned defects of
+Branch `w/fix-redisplay`, with master `ee8e89d1` merged in as `f2917f88`. All five assigned defects of
 `robust-faults.md` are fixed, and both items of `fix-drag.md`. Their known-failure marks and
 the line in `scripts/clx-known-failures.txt` are gone.
 
@@ -97,7 +97,8 @@ SDL2 has no such function to plant a defect in. The planted runs pass there with
 - **Stream text ignores the user transformation.** `write-string`, `format` and presenting as
   text inside `with-translation`, `with-scaling` or `with-rotation` go to the cursor. Before,
   they were drawn displaced, and cut off until a repaint. Use `draw-text*` or move the cursor
-  to place text. By reading, no example in the tree depends on the old behavior.
+  to place text. A search of `Examples`, `Toolkits` and `Extensions` for such text found no
+  place that depends on the old behavior.
 - **`replay` no longer records.** Code that used it to copy a record into a history must add the
   record itself. With drawing off it does nothing.
 - `medium-clear-area` on a pane has an effect now.
@@ -110,3 +111,18 @@ SDL2 has no such function to plant a defect in. The planted runs pass there with
 ## Not done
 
 - The unsafe concurrent hash table access of `robust-faults.md` did not appear in these runs.
+
+## Gates
+
+On `f2917f88`, one job at a time, each on its first try. Only this report changed after it.
+
+| Check | Result |
+|---|---|
+| `scripts/test` | Exit 0, 49 and 3422 checks, 87 warnings (baseline 87) |
+| `scripts/parity-genera` | Exit 0, 856 of 856 |
+| `scripts/properties`, seeds 401 to 406 | Exit 0 each |
+| `scripts/properties --planted --seed 407` | Exit 0, 151 defects, all caught by a pin, 146 also by random trials |
+| `scripts/gui-replay-all` | Exit 0, 64 runs, of which `fault-lost-connection` is a known failure |
+| `scripts/gui-replay-all --backend sdl2` | Exit 0, 64 runs, the same known failure |
+
+The separate commits were not run through the gates one by one.
