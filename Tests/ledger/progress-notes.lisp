@@ -103,4 +103,5 @@
         (is (string= "Count" (first (pane-text-and-bar pane)))))
       (is (string= "" (first (pane-text-and-bar pane))))))
   (with-ledger-frame (frame 'progress-frame)
+    (declare (ignore frame))
     (is (eql 3 (noting-progress (nil "Count") (note-progress 1 2) 3)))))
