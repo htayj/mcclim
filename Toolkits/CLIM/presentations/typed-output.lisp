@@ -48,7 +48,16 @@
       (with-new-output-record (stream nil nil :parent parent)
         (funcall continuation))))
 
-(define-presentation-generic-function %present present
+(defmacro with-presentations-to-string
+    ((stream &optional string
+      &key (element-type ''character) end-of-line-action end-of-page-action)
+     &body body)
+  (declare (ignore end-of-line-action end-of-page-action))
+  (with-stream-designator (stream '*standard-output*)
+    `(with-output-to-string (,stream ,string :element-type ,element-type)
+       ,@body)))
+
+(define-presentation-generic-function present-method present
   (type-key parameters options object type stream view
    &key acceptably for-context-type &allow-other-keys))
 
@@ -198,7 +207,7 @@
             (values string (fill-pointer string))
             result)))))
 
-(define-presentation-generic-function %highlight-presentation
+(define-presentation-generic-function highlight-presentation-method
     highlight-presentation
   (type-key parameters options type record stream state))
 

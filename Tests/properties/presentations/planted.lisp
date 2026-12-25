@@ -13,24 +13,23 @@
       (apply #'call-original stream type arguments))))
 
 (define-planted-defect presentations.sequence-printed-with-semicolons
-    (:suite :mcclim.properties.presentations :function climi::%present)
-  (lambda (type-key object type &rest arguments)
-    (apply #'call-original type-key object
+    (:suite :mcclim.properties.presentations :function climi::present-method)
+  (lambda (type-key parameters options object type &rest arguments)
+    (apply #'call-original type-key parameters
            (if (typep type '(cons (eql sequence)))
-               (list type :separator #\;)
-               type)
-           arguments)))
+               '(:separator #\;)
+               options)
+           object type arguments)))
 
 (define-planted-defect presentations.member-tested-with-eq
-    (:suite :mcclim.properties.presentations :function climi::%presentation-typep)
-  (lambda (type-key object type)
+    (:suite :mcclim.properties.presentations :function climi::presentation-typep-method)
+  (lambda (type-key parameters object type)
     (call-original
-     type-key object
+     type-key
      (if (and (stringp object) (eq (presentation-type-name type) 'completion))
-         (climi::with-presentation-type-decoded (name parameters options) type
-           (destructuring-bind (sequence &rest keys) parameters
-             `((,name ,sequence :test eq ,@keys) ,@options)))
-         type))))
+         `(,(first parameters) :test eq ,@(rest parameters))
+         parameters)
+     object type)))
 
 (define-planted-defect presentations.tester-ignored
     (:suite :mcclim.properties.presentations :function climi::tester)
