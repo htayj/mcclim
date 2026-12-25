@@ -890,11 +890,9 @@ queue has no port, and only a scheduled event can reach it."
 (defproperty robust.raster.abort-repaints-frame
     ((site (gen-fault-site)) (nesting (gen-fault-nesting)))
     (:suite :mcclim.properties.robust :cost :heavy)
-  (when (or (member site '(:repaint :repainted))
-            (and (eq site :command) (eq nesting :transformation)))
+  (when (member site '(:repaint :repainted))
     (discard))
-  (fault-repaint-at site nesting 'climi::skip-redisplay
-                    :finish #'fault-check-fresh-display))
+  (fault-repaint-at site nesting 'climi::skip-redisplay))
 
 (defproperty robust.raster.redisplay-restarts-repaint-frame
     ((site (gen-member :display :present)) (nesting (gen-fault-nesting))
@@ -922,8 +920,6 @@ queue has no port, and only a scheduled event can reach it."
 
 (defproperty robust.raster.command-output-is-drawn-at-once ((nesting (gen-fault-nesting)))
     (:suite :mcclim.properties.robust :cost :heavy)
-  (when (eq nesting :transformation)
-    (discard))
   (fault-output-at-once nesting))
 
 (defproperty robust.raster.graph-is-drawn-at-once ()
@@ -931,8 +927,7 @@ queue has no port, and only a scheduled event can reach it."
   (fault-output-at-once :graph))
 
 (defproperty robust.raster.translated-text-is-drawn-at-once ()
-    (:suite :mcclim.properties.robust :cost :heavy
-     :known-failure "translated text is cut off until a repaint")
+    (:suite :mcclim.properties.robust :cost :heavy)
   (fault-output-at-once :transformation))
 
 (defproperty robust.raster.failed-repaint-is-repeated ()

@@ -30,8 +30,6 @@
   robust.null.destroyed-frame-ends :dialog)
 (define-regression robust.null.destroyed-frame-ends.accept
   robust.null.destroyed-frame-ends :accept)
-(define-regression robust.raster.translated-text-is-drawn-at-once.pin-1
-  robust.raster.translated-text-is-drawn-at-once)
 (define-regression robust.raster.failed-repaint-is-repeated.pin-1
   robust.raster.failed-repaint-is-repeated)
 
@@ -269,3 +267,7 @@
   robust.raster.failed-incremental-display-is-completed)
 (define-regression robust.raster.graph-is-drawn-at-once.pin-1
   robust.raster.graph-is-drawn-at-once)
+(define-regression robust.raster.translated-text-is-drawn-at-once.pin-1
+  robust.raster.translated-text-is-drawn-at-once)
+(define-regression robust.raster.abort-repaints-frame.command-transformation
+  robust.raster.abort-repaints-frame :command :transformation)

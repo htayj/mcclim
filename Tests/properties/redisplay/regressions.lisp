@@ -62,3 +62,7 @@
 (define-regression redisplay.interrupted-redisplay-is-completed.pin-2
     redisplay.interrupted-redisplay-is-completed
   (0 0) (1 1) (1 1) 0 :end)
+
+(define-regression redisplay.text.transformation-does-not-move-stream-text.pin-1
+    redisplay.text.transformation-does-not-move-stream-text
+  "aW" 7 5 1 0)

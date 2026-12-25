@@ -364,3 +364,33 @@ to the right and lower side."
              (holds (images-equal (redisplay-image full) (redisplay-image stream))))
         (destroy-redisplay-stream full)
         (destroy-redisplay-stream stream)))))
+
+(defproperty redisplay.text.transformation-does-not-move-stream-text
+    ((string (gen-string-of *redisplay-letters*))
+     (dx (gen-integer-in -20 20)) (dy (gen-integer-in -20 20))
+     (scale (gen-member 1 2 1/2)) (quarters (gen-integer-in 0 3)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (flet ((show (transformation)
+             (let ((stream (make-redisplay-stream port '(64 64))))
+               (unwind-protect
+                    (progn
+                      (setf (stream-cursor-position stream) (values 20 30))
+                      (with-drawing-options (stream :transformation transformation
+                                                    :text-style *redisplay-text-style*)
+                        (write-string string stream))
+                      (list (redisplay-image stream)
+                            (multiple-value-list
+                             (bounding-rectangle* (stream-output-history stream)))
+                            (redisplay-cursor stream)))
+                 (destroy-redisplay-stream stream)))))
+      (destructuring-bind (image bounds cursor) (show +identity-transformation+)
+        (destructuring-bind (moved-image moved-bounds moved-cursor)
+            (show (compose-transformations
+                   (make-translation-transformation dx dy)
+                   (compose-transformations
+                    (make-scaling-transformation scale scale)
+                    (make-rotation-transformation (* quarters pi 1/2)))))
+          (holds (equal bounds moved-bounds))
+          (holds (equal cursor moved-cursor))
+          (holds (images-equal image moved-image)))))))

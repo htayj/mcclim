@@ -104,3 +104,10 @@
                    (if (typep region 'climi::standard-graph-output-record)
                        (make-rectangle* 0 0 6 6)
                        region))))
+
+(define-planted-defect robust.stream-text-is-transformed
+    (:suite :mcclim.properties.robust :function climi::make-draw-text-output-record)
+  (lambda (stream &rest arguments)
+    (let ((record (apply #'call-original stream arguments)))
+      (setf (climi::graphics-state-transformation record) (medium-transformation stream))
+      record)))

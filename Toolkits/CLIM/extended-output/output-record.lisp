@@ -1693,17 +1693,18 @@ the associated sheet can be determined."
         (ecase (medium-line-direction stream)
           ((:left-to-right :right-to-left) (values (1+ x) y))
           ((:top-to-bottom :bottom-to-top) (values x (1- y))))
-      (make-instance 'draw-text-output-record
-                     :stream stream
-                     :string string
-                     :start 0 :end nil
-                     :origin-x x :origin-y y
-                     :toward-x tx :toward-y ty
-                     :align-x :baseline :align-y :baseline
-                     :transform-glyphs nil
-                     :ink ink :text-style text-style
-                     :line-direction ldir
-                     :page-direction pdir))))
+      (with-identity-transformation (stream)
+        (make-instance 'draw-text-output-record
+                       :stream stream
+                       :string string
+                       :start 0 :end nil
+                       :origin-x x :origin-y y
+                       :toward-x tx :toward-y ty
+                       :align-x :baseline :align-y :baseline
+                       :transform-glyphs nil
+                       :ink ink :text-style text-style
+                       :line-direction ldir
+                       :page-direction pdir)))))
 
 (defrecord-predicate draw-text-output-record
     (string start end
@@ -1860,7 +1861,8 @@ the associated sheet can be determined."
                                    :page-direction page-direction))
         (let ((record-string (slot-value last-object 'string)))
           (append-string record-string string start end)
-          (reinitialize-instance last-object))
+          (with-identity-transformation (stream)
+            (reinitialize-instance last-object)))
         (let* ((new-string (create-string string start end))
                (record (make-draw-text-output-record
                         stream new-string 0 0 text-style ink)))

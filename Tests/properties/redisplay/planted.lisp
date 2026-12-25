@@ -45,3 +45,10 @@
   (lambda (record)
     (declare (ignore record))
     t))
+
+(define-planted-defect redisplay.stream-text-is-transformed
+    (:suite :mcclim.properties.redisplay :function climi::make-draw-text-output-record)
+  (lambda (stream &rest arguments)
+    (let ((record (apply #'call-original stream arguments)))
+      (setf (climi::graphics-state-transformation record) (medium-transformation stream))
+      record)))
