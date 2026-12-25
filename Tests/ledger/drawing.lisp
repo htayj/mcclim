@@ -54,3 +54,61 @@
                     (edges (lambda ()
                              (clim:draw-triangle stream (make-point 1 2) (make-point 30 4)
                                                  (make-point 5 60) :filled nil)))))))))
+
+(defun pixmap-colors (function points)
+  "The colors that FUNCTION leaves at POINTS of a white image of 100 by 100."
+  (let ((image (with-output-to-drawing-stream (stream :raster :pattern :width 100 :height 100)
+                 (draw-rectangle* stream 0 0 100 100 :ink +white+)
+                 (funcall function stream
+                          (with-output-to-pixmap (medium stream :width 30 :height 20)
+                            (draw-rectangle* medium 0 0 30 20 :ink +blue+))))))
+    (loop for (x y) in points
+          collect (loop for color in (list +white+ +blue+ +red+)
+                        for name in '(:white :blue :red)
+                        when (equalp (multiple-value-list (color-rgb color))
+                                     (mapcar #'float
+                                             (multiple-value-list
+                                              (color-rgb (climi::design-ink image x y)))))
+                          return name))))
+
+(test ledger.draw-pixmap
+  "The transformation moves the pixmap, the clipping region cuts it."
+  (flet ((colors (points &rest options)
+           (pixmap-colors (lambda (stream pixmap)
+                            (apply #'clim:draw-pixmap stream pixmap (make-point 10 20) options))
+                          points)))
+    (is (equal '(:white :blue :blue :white) (colors '((9 20) (10 20) (39 39) (40 39)))))
+    (is (equal '(:white :blue :blue)
+               (colors '((10 20) (30 20) (59 39))
+                       :transformation (make-translation-transformation 20 0))))
+    (is (equal '(:white :blue :blue :white)
+               (colors '((10 20) (20 40) (49 59) (50 60))
+                       :transformation (make-scaling-transformation 2 2))))
+    (is (equal '(:blue :white)
+               (colors '((10 20) (25 20)) :clipping-region (make-rectangle* 0 0 20 100))))))
+
+(test ledger.draw-pixmap.record
+  "The record of a pixmap holds the pixmap, its place and the function."
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let* ((stream (find-pane-named frame 'plain))
+           (pixmap (with-output-to-pixmap (medium stream :width 30 :height 20)
+                     (draw-point* medium 1 1)))
+           (other (with-output-to-pixmap (medium stream :width 30 :height 20)
+                    (draw-point* medium 1 1))))
+      (flet ((record (pixmap &rest options)
+               (let ((parent (with-output-to-output-record (stream)
+                               (apply #'clim:draw-pixmap stream pixmap (make-point 40 50)
+                                      options))))
+                 (elt (output-record-children parent) 0))))
+        (is (equalp '(40 50 70 70) (edges (record pixmap))))
+        (is (equalp '(140 50 170 70)
+                    (edges (record pixmap :transformation
+                                   (make-translation-transformation 100 0)))))
+        (is (eq +red+ (displayed-output-record-ink (record pixmap :ink +red+))))
+        (is (climi::output-record-equal (record pixmap) (record pixmap)))
+        (is (not (climi::output-record-equal (record pixmap) (record other))))
+        (is (eql boole-xor (climi::pixmap-output-record-function
+                            (record pixmap :function boole-xor))))
+        (signals error (record pixmap :function nil))
+        (with-output-recording-options (stream :record nil)
+          (is (null (clim:draw-pixmap stream pixmap (make-point 1 1)))))))))

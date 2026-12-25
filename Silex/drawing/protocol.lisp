@@ -176,7 +176,8 @@
 (declfun draw-bezigon* (sheet position-seq &rest drawing-args &key (filled t) (closed t) &allow-other-keys))
 (declfun draw-image (sheet pattern point &rest drawing-options))
 (declfun draw-image* (sheet pattern x y &rest drawing-options &key clipping-region transformation))
-(declfun draw-pixmap* (sheet pixmap x y &rest copy-from-options))
+(declfun draw-pixmap (sheet pixmap point &rest drawing-options &key &allow-other-keys))
+(declfun draw-pixmap* (sheet pixmap x y &rest drawing-args &key (function boole-1) from-x from-y copy-ws copy-hs &allow-other-keys))
 
 ;;; 12.5.2 Compound Drawing Functions
 (declfun draw-arrow (medium point1 point2 &rest drawing-options &key (to-head t) from-head (head-length 10) (head-width 5) (head-filled nil) angle &allow-other-keys))
@@ -220,6 +221,7 @@
 (defgeneric medium-draw-bezigon* (medium coord-seq closed filled))
 (pledge :macro with-medium-state-cached ((medium) &body body))
 (defgeneric medium-draw-pattern* (medium pattern x y))
+(defgeneric medium-draw-pixmap* (medium pixmap x y function))
 
 ;;; 12.7.3 Other Medium-specific Output Functions
 (defgeneric medium-finish-output (medium))

@@ -1668,11 +1668,13 @@
    #:convert-from-ancestor-to-descendant-coordinates ;function
    #:convert-from-descendant-to-ancestor-coordinates ;function
    #:convert-from-relative-to-absolute-coordinates ;function
+   #:draw-pixmap                        ;function
    #:draw-triangle                      ;function
    #:draw-triangle*                     ;function
    #:fix-coordinate                     ;function
    #:fix-coordinates                    ;macro
    #:medium-draw-character*             ;generic function
+   #:medium-draw-pixmap*                ;generic function
    #:medium-draw-string*                ;generic function
    #:note-cursor-change                 ;generic function
    #:output-record-set-end-cursor-position ;generic function

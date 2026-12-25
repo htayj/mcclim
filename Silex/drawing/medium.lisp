@@ -487,6 +487,10 @@ it does not, an operation other than BOOLE-1 is an error.")
   (medium-draw-string* medium (string character) x y 0 1 align-x align-y
                        toward-x toward-y transform-glyphs))
 
+(defmethod medium-draw-pixmap* ((medium basic-medium) pixmap x y function)
+  (copy-from-pixmap pixmap 0 0 (pixmap-width pixmap) (pixmap-height pixmap)
+                    medium x y function))
+
 ;;; Other fallback methods
 (defmethod medium-draw-pattern* ((medium basic-medium) pattern x y)
   (let ((new (transform-region (make-translation-transformation x y) pattern)))
