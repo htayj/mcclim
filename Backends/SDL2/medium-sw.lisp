@@ -89,7 +89,8 @@
 ;;; Now consider that first we enqueue 2, then we lock in 1 and enqueue it,
 ;;; then we handle 2 - a classic deadlock.
 (define-sdl2-request %mirror-force-output (mirror)
-  (unless (region-equal (mcclim-render:image-dirty-region mirror) +nowhere+)
+  (unless (or (sdl2-resource-deallocated-p mirror)
+              (region-equal (mcclim-render:image-dirty-region mirror) +nowhere+))
     (mcclim-render:with-image-locked (mirror)
       (let* ((dirty (mcclim-render:image-dirty-region mirror))
              (image (mcclim-render:image-mirror-image mirror)))
