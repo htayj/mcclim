@@ -698,7 +698,8 @@ queue has no port, and only a scheduled event can reach it."
     (:delete '(:delete))
     (:exit `(:do ,(lambda () (fault-map-frames #'frame-exit))))
     (:exit-from-outside '(:end-from-outside :exit))
-    (:destroy `(:do ,(lambda () (fault-map-frames #'destroy-frame))))))
+    (:destroy `(:do ,(lambda () (fault-map-frames #'destroy-frame))))
+    (:destroy-from-outside '(:end-from-outside :destroy))))
 
 (defproperty robust.null.ending-frame-leaves-nothing
     ((context (gen-fault-context)) (exit (gen-member :delete :exit)))
@@ -1059,6 +1060,20 @@ is entered. Return how often that was."
              :first-site site :restarts '(climi::skip-redisplay)))
 
 (defproperty robust.null.destroyed-frame-ends ((context (gen-fault-context)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "the top level of a destroyed frame waits forever")
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify context)
   (fault-end-in context :destroy))
+
+(defproperty robust.null.frame-destroyed-from-outside-ends ((context (gen-fault-context)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify context)
+  (fault-end-in context :destroy-from-outside))
+
+(defproperty robust.null.frame-may-destroy-itself
+    ((site (gen-member :command :event :activate :value-changed)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (fault-signal-at '(:robust-null) site :plain
+                   :action (lambda (site)
+                             (declare (ignore site))
+                             (destroy-frame *application-frame*))
+                   :debugged 0 :outcome :exited))

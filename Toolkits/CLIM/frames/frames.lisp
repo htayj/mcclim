@@ -389,7 +389,8 @@
 
 (defun frame-ended-p (frame)
   (and (frame-process frame)
-       (frame-ending-p frame)))
+       (or (frame-ending-p frame)
+           (eq (frame-state frame) :disowned))))
 
 (defun leave-ended-frame (frame)
   (when (and (frame-ended-p frame)
@@ -581,6 +582,7 @@
   ;; Give each pane a fresh start first time through.
   (let ((needs-redisplay t))
     (loop
+      (leave-ended-frame frame)
       ;; The variables are rebound each time through the loop because the
       ;; values of frame-standard-input et al. might be changed by a command.
       ;;
@@ -669,11 +671,13 @@
       (let ((*application-frame* frame)
             (name (command-name command))
             (args (command-arguments command)))
-        (restart-case (apply name args)
-          (try-again ()
-            :report (lambda (stream)
-                      (format stream "Try executing the command ~S again." name))
-            (execute-frame-command frame command))))
+        (multiple-value-prog1
+            (restart-case (apply name args)
+              (try-again ()
+                :report (lambda (stream)
+                          (format stream "Try executing the command ~S again." name))
+                (execute-frame-command frame command)))
+          (leave-ended-frame frame)))
       (let* ((sheet (frame-top-level-sheet frame))
              (queue (sheet-event-queue sheet)))
         (queue-append queue (make-instance 'execute-command-event

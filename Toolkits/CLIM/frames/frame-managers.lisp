@@ -157,6 +157,7 @@
   (setf (frame-panes-for-layout frame) nil)
   (setf (%frame-manager frame) nil)
   (setf (slot-value frame 'state) :disowned)
+  (wake-ended-frame frame)
   frame)
 
 (defmethod make-pane-1

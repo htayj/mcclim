@@ -36,6 +36,12 @@
   robust.null.destroyed-frame-ends :dialog)
 (define-regression robust.null.destroyed-frame-ends.accept
   robust.null.destroyed-frame-ends :accept)
+(define-regression robust.null.destroyed-frame-ends.own-window
+  robust.null.destroyed-frame-ends :own-window)
+(define-regression robust.null.frame-destroyed-from-outside-ends.accept
+  robust.null.frame-destroyed-from-outside-ends :accept)
+(define-regression robust.null.frame-may-destroy-itself.command
+  robust.null.frame-may-destroy-itself :command)
 (define-regression robust.raster.failed-incremental-display-is-completed.pin-1
   robust.raster.failed-incremental-display-is-completed)
 (define-regression robust.raster.cleared-pane-is-redisplayed.outline
