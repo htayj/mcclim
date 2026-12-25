@@ -1,6 +1,11 @@
 (require :sb-posix)
 (require :asdf)
 
+(sb-sys:enable-interrupt sb-unix:sigterm
+  (lambda (signal info context)
+    (declare (ignore signal info context))
+    (sb-ext:exit :code 143 :abort t)))
+
 (defpackage "GUI-DRIVER"
   (:use "COMMON-LISP"))
 
