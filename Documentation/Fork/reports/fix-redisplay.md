@@ -1,6 +1,6 @@
 # Report: fix-redisplay
 
-Branch `w/fix-redisplay`, with master `ee8e89d1` merged in as `f2917f88`. All five assigned defects of
+Branch `w/fix-redisplay`, with master `b73f7b1c` merged in as `4f8c1bd8`. All five assigned defects of
 `robust-faults.md` are fixed, and both items of `fix-drag.md`. Their known-failure marks and
 the line in `scripts/clx-known-failures.txt` are gone.
 
@@ -92,13 +92,64 @@ The forms and answers are in `Tests/properties/redisplay/genera/transformed-text
 
 SDL2 has no such function to plant a defect in. The planted runs pass there without one.
 
+## Who depended on the old behavior
+
+I searched `Applications`, `Examples`, `Extensions`, `Libraries`, `Toolkits` and `Backends`
+for transformations around output, and followed the functions and presentation methods that
+are called inside them.
+
+**Stream text under a transformation: nothing.**
+
+- Clouseau, Functional-Geometry, Scigraph and the graphs and images of the Listener draw shapes
+  or use `draw-text*` there. The Debugger uses no transformation.
+- The labels of `Extensions/dot` are written before the transformation is set, and are moved
+  as records.
+- `Examples/seos-wrfg.lisp` writes text in first quadrant coordinates. The baseline is at 0
+  there, so the text was not displaced. Screenshots of master and of this branch show it in
+  the same place.
+
+**`replay`: Drei, fixed in `da654924`.** A Drei pane drew its cursors through `replay`, into the
+output record of the cursor, and measured that record to make the pane large enough. With
+the new `replay` the record stayed empty:
+
+| On CLX | Master `ee8e89d1` | `432b71fc` | Now |
+|---|---|---|---|
+| Cursor recorded after "hello" | At 46 | Not at all | At 46 |
+| Width of the pane when the cursor passes its edge | 288 | 285 | 288 |
+
+The cursor on the window was right in all three, because a repaint draws it again. Drei calls
+`display-drei-view-cursor` now, as its documentation says. The other callers of `replay` and
+`stream-replay` draw with recording off already: PDF, PostScript, SVG, the raster image,
+`Examples/stopwatch.lisp` and Scigraph.
+
+No check loaded Drei before. The replay `drei-cursor` types into a Drei pane, moves the cursor
+and erases. It passes on both backends and fails on `432b71fc` on both. On SDL2 it failed there
+because of the typing, so I also ran `432b71fc` with only the typing fixed: it fails because of
+the cursor.
+
+**Typing into Drei on SDL2, fixed in `55e6c198`.** SDL2 reports typed characters as committed
+text, which a Drei gadget ignored. This was so on master too.
+
+**The input editor of Drei is not in use.** The fork uses `standard-input-editing-stream`. No
+class in the tree is built on `drei-input-editing-mixin`.
+
+### Found in Drei and not fixed
+
+- A line that is wider than the pane ends the application with an index error in
+  `bounding-rectangle*` of the view. Master does the same. `draw-stroke` changes the size of the
+  pane while the lines are being counted, which seems to start a second display inside the
+  first one.
+- Seven checks of `drei-mcclim/test` fail, the same ones on master: `forward-delete-paragraph`
+  and `forward-kill-paragraph` (two each), `indent-form-3`, `indent-form-4` and
+  `lisp-syntax-comment-region`. No gate runs this suite. It has two new tests,
+  `displayed-cursor-is-recorded` and `committed-text-is-inserted`, which fail on `432b71fc`.
+
 ## What applications will notice
 
 - **Stream text ignores the user transformation.** `write-string`, `format` and presenting as
   text inside `with-translation`, `with-scaling` or `with-rotation` go to the cursor. Before,
   they were drawn displaced, and cut off until a repaint. Use `draw-text*` or move the cursor
-  to place text. A search of `Examples`, `Toolkits` and `Extensions` for such text found no
-  place that depends on the old behavior.
+  to place text. Nothing in the tree depends on the old behavior, see below.
 - **`replay` no longer records.** Code that used it to copy a record into a history must add the
   record itself. With drawing off it does nothing.
 - `medium-clear-area` on a pane has an effect now.
@@ -110,19 +161,20 @@ SDL2 has no such function to plant a defect in. The planted runs pass there with
 
 ## Not done
 
-- The unsafe concurrent hash table access of `robust-faults.md` did not appear in these runs.
+- The unsafe concurrent hash table access of `robust-faults.md` did not appear in the logs of the final gate.
+- The suite of Drei was not run again after `b73f7b1c` was merged.
 
 ## Gates
 
-On `f2917f88`, one job at a time, each on its first try. Only this report changed after it.
+On `4f8c1bd8`, one job at a time, each on its first try. Only this report changed after it.
 
 | Check | Result |
 |---|---|
 | `scripts/test` | Exit 0, 49 and 3422 checks, 87 warnings (baseline 87) |
 | `scripts/parity-genera` | Exit 0, 856 of 856 |
 | `scripts/properties`, seeds 401 to 406 | Exit 0 each |
-| `scripts/properties --planted --seed 407` | Exit 0, 151 defects, all caught by a pin, 146 also by random trials |
-| `scripts/gui-replay-all` | Exit 0, 64 runs, of which `fault-lost-connection` is a known failure |
-| `scripts/gui-replay-all --backend sdl2` | Exit 0, 64 runs, the same known failure |
+| `scripts/properties --planted --seed 407` | Exit 0, 161 defects, all caught by a pin, 156 also by random trials |
+| `scripts/gui-replay-all` | Exit 0, 66 runs, no known failures |
+| `scripts/gui-replay-all --backend sdl2` | Exit 0, 66 runs, no known failures |
 
 The separate commits were not run through the gates one by one.
