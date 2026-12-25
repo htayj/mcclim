@@ -96,3 +96,11 @@
              (setf completed t))
         (unless completed
           (setf (climi::stream-current-text-output-record stream) open))))))
+
+(define-planted-defect robust.graphs-are-announced-elsewhere
+    (:suite :mcclim.properties.robust :function climi::stream-add-dirty-region)
+  (lambda (stream region)
+    (call-original stream
+                   (if (typep region 'climi::standard-graph-output-record)
+                       (make-rectangle* 0 0 6 6)
+                       region))))

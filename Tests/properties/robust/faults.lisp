@@ -922,13 +922,12 @@ queue has no port, and only a scheduled event can reach it."
 
 (defproperty robust.raster.command-output-is-drawn-at-once ((nesting (gen-fault-nesting)))
     (:suite :mcclim.properties.robust :cost :heavy)
-  (when (member nesting '(:graph :transformation))
+  (when (eq nesting :transformation)
     (discard))
   (fault-output-at-once nesting))
 
 (defproperty robust.raster.graph-is-drawn-at-once ()
-    (:suite :mcclim.properties.robust :cost :heavy
-     :known-failure "a graph drawn by a command appears only after a repaint")
+    (:suite :mcclim.properties.robust :cost :heavy)
   (fault-output-at-once :graph))
 
 (defproperty robust.raster.translated-text-is-drawn-at-once ()
