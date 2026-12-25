@@ -129,3 +129,7 @@
 
 ("Genera places the bounding rectangle of the record of a pixmap at the origin instead of where the pixmap is drawn"
  "shape.pixmap")
+
+("The bounding rectangle of a Bezier curve holds its control points in Genera and only the curve in the fork"
+ "shape.bezier.filled"
+ "shape.bezier.moved")
