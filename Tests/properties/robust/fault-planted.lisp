@@ -143,5 +143,5 @@
      :method (adopt-frame :after (climi::headless-frame-manager application-frame)))
   (lambda (manager frame)
     (let ((frames (frame-manager-frames manager)))
-      (sb-thread:thread-yield)
+      (sleep 1/100000)
       (setf (slot-value manager 'climi::frames) (cons frame frames)))))

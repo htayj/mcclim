@@ -1134,19 +1134,22 @@ is entered. Return how often that was."
 (defproperty robust.null.frames-come-and-go-at-once ()
     (:suite :mcclim.properties.robust :cost :stateful)
   (let ((manager (make-instance 'climi::headless-frame-manager))
-        (kept (loop repeat 4 collect (make-instance 'climi::standard-application-frame)))
+        (frames (loop repeat 4 collect (make-instance 'climi::standard-application-frame)))
         (start (sb-thread:make-semaphore)))
     (let ((threads
-            (loop for frame in kept
+            (loop for frame in frames
                   collect (let ((frame frame))
                             (sb-thread:make-thread
                              (lambda ()
                                (sb-thread:wait-on-semaphore start)
-                               (loop repeat 200
-                                     do (adopt-frame manager frame)
-                                        (disown-frame manager frame))
-                               (adopt-frame manager frame)))))))
+                               (flet ((count-frame ()
+                                        (count frame (frame-manager-frames manager))))
+                                 (loop repeat 2000
+                                       do (adopt-frame manager frame)
+                                       count (/= (count-frame) 1)
+                                       do (disown-frame manager frame)
+                                       count (/= (count-frame) 0)))))))))
       (sb-thread:signal-semaphore start (length threads))
-      (mapc #'sb-thread:join-thread threads))
-    (holds (alexandria:set-equal kept (frame-manager-frames manager)))
-    (holds (= (length kept) (length (frame-manager-frames manager))))))
+      (holds (every #'zerop (mapcar #'sb-thread:join-thread threads))
+             "a frame is missing after it was adopted, or listed after it was disowned"))
+    (holds (null (frame-manager-frames manager)))))
