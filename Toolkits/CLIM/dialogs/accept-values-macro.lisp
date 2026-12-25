@@ -300,19 +300,18 @@
         (labels (frame-manager-exit-box-labels (dialog-frame-manager) frame view))
         (av-stream frame))
     (flet ((draw-exit (exit-button)
-             (destructuring-bind (button
-                                  &optional pdoc
-                                  &key (label (or (second (assoc button labels))
-                                                  (string-capitalize button))))
-                 exit-button
-               (accept-values-command-button
-                   (av-stream :documentation pdoc
-                              :query-identifier `(av ,button)
-                              :resynchronize t)
-                   label
-                 (ecase button
-                   (:exit (av-macro-submit))
-                   (:abort (av-macro-cancel)))))))
+             (destructuring-bind (button &rest arguments) exit-button
+               (destructuring-bind (&key (label (or (second (assoc button labels))
+                                                    (string-capitalize button))))
+                   (rest arguments)
+                 (accept-values-command-button
+                     (av-stream :documentation (first arguments)
+                                :query-identifier `(av ,button)
+                                :resynchronize t)
+                     label
+                   (ecase button
+                     (:exit (av-macro-submit))
+                     (:abort (av-macro-cancel))))))))
       (loop for button in exits
             when button do
               (draw-exit button)))))

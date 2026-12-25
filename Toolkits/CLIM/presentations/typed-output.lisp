@@ -48,14 +48,15 @@
       (with-new-output-record (stream nil nil :parent parent)
         (funcall continuation))))
 
-(defmacro with-presentations-to-string
-    ((stream &optional string
-      &key (element-type ''character) end-of-line-action end-of-page-action)
-     &body body)
-  (declare (ignore end-of-line-action end-of-page-action))
-  (with-stream-designator (stream '*standard-output*)
-    `(with-output-to-string (,stream ,string :element-type ,element-type)
-       ,@body)))
+(defmacro with-presentations-to-string ((stream &rest arguments) &body body)
+  "ARGUMENTS are an optional string to put the text in, and options."
+  (destructuring-bind (&key (element-type ''character)
+                            end-of-line-action end-of-page-action)
+      (rest arguments)
+    (declare (ignore end-of-line-action end-of-page-action))
+    (with-stream-designator (stream '*standard-output*)
+      `(with-output-to-string (,stream ,(first arguments) :element-type ,element-type)
+         ,@body))))
 
 (define-presentation-generic-function present-method present
   (type-key parameters options object type stream view
