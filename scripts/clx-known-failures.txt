@@ -2,4 +2,3 @@
 # Documentation/Fork/reports/robust-faults.md.
 fail | fault-closed-caller | did not log "CALLER ENDED"
 fail | fault-lost-connection | The frame waits though its connection is lost
-fail | fault-two-frames scrolled | The window differs from its repaint
