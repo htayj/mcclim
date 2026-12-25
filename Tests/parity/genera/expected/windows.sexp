@@ -1,0 +1,6 @@
+(:ID 6
+ :STATUS :OK
+ :VALUES ((("window.windowp" ((NIL NIL NIL T T NIL NIL NIL))) ("window.stream-p" ((NIL NIL NIL T NIL NIL NIL NIL))) ("window.tree" ((T T T T T NIL))) ("window.classes" (((T NIL) (NIL T) (NIL NIL)))) ("window.inside" ((T T (0 0 0 0)))) ("window.set-viewport-position" ((0 0))) ("record.absolute-edges" (((20 30 150 170) (100 120 150 170) (100 120 150 170)))) ("record.offsets-cancel" (((0 0) (0 0)))) ("record.not-ancestor" ((T T))) ("record.set-position" ((7 9 137 149))) ("record.bounding-rectangle-set-position" ((7 9 137 149))) ("record.set-start-cursor-position" ((27 39 157 179))) ("record.set-end-cursor-position" ((20 30 150 170))) ("record.r-tree" ((12 4 T T))) ("draw.triangle" ((1 2 30 60))) ("draw.triangle.points" ((1 2 30 60))) ("draw.contrasting-dash-patterns-limit" ((T T T))) ("draw.medium-string" ((NIL NIL))) ("draw.with-medium-state-cached" (((1 2) T :AGAIN))) ("text.string-output-size" ((T T T))) ("text.style-mapping-exists-p" ((T T T NIL T T))) ("text.style-mapping-exists-p.size" (NIL)) ("cursor.note-change" ((((:SYMBOL "CURSOR-ACTIVE") NIL T) ((:SYMBOL "CURSOR-STATE") NIL T) ((:SYMBOL "CURSOR-STATE") T NIL) ((:SYMBOL "CURSOR-ACTIVE") T NIL)))) ("graph.default-separations" ((20 10)))))
+ :OUTPUT ""
+ :CLIM-VERSION (72 0)
+ :LISP-VERSION "System 452.22, Ivory revision 5")

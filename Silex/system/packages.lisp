@@ -1662,6 +1662,7 @@
    #:bounding-rectangle-right           ;function
    #:bounding-rectangle-set-position    ;generic function
    #:bounding-rectangle-top             ;function
+   #:clim-stream-sheet                  ;class
    #:contrasting-dash-patterns-limit    ;function
    #:convert-from-absolute-to-relative-coordinates ;function
    #:convert-from-ancestor-to-descendant-coordinates ;function
@@ -1678,6 +1679,8 @@
    #:output-record-set-position         ;generic function
    #:output-record-set-start-cursor-position ;generic function
    #:port-alive-p                       ;function
+   #:position-sheet-carefully           ;function
+   #:position-sheet-near-pointer        ;function
    #:r-tree-output-history              ;class
    #:r-tree-output-record               ;class
    #:stream-primary-pointer             ;function
@@ -1685,8 +1688,26 @@
    #:stream-set-pointer-position        ;generic function
    #:stream-string-output-size          ;generic function
    #:text-style-mapping-exists-p        ;generic function
+   #:top-level-sheet                    ;class
    #:translate-coordinates              ;macro
    #:translate-positions                ;macro
+   #:viewport                           ;class
+   #:viewport-viewport-region           ;function
+   #:window-children                    ;function
+   #:window-inside-bottom               ;function
+   #:window-inside-height               ;function
+   #:window-inside-left                 ;function
+   #:window-inside-right                ;function
+   #:window-inside-top                  ;function
+   #:window-inside-width                ;function
+   #:window-margins                     ;generic function
+   #:window-parent                      ;function
+   #:window-root                        ;function
+   #:window-set-inside-size             ;generic function
+   #:window-set-viewport-position       ;generic function
+   #:window-stream-p                    ;function
+   #:window-top-level-window            ;function
+   #:windowp                            ;function
    #:with-medium-state-cached)          ;macro
 
    ;;; x11 color names - some are not in the spec - mikemac

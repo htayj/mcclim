@@ -181,14 +181,6 @@ rectangle instead of coordinates."
   (:method (new-value window)
     (setf (sheet-enabled-p window) new-value)))
 
-(defgeneric window-inside-edges (window)
-  (:method (window)
-    (bounding-rectangle* (sheet-region window))))
-
-(defgeneric window-inside-size (window)
-  (:method (window)
-    (bounding-rectangle-size (sheet-region window))))
-
 ;;; FIXME this should be way nicer and included as a first-class extension.
 (defgeneric select-file (frame &rest options)
   (:method (frame &rest options)

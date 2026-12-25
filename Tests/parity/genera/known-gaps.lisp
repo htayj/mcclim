@@ -117,3 +117,9 @@
 
 ("MAKE-RECTANGLE* returns a standard bounding rectangle in the fork, which can be moved"
  "geometry.set-position.rectangle")
+
+("Genera moves the record with its starting cursor position, against the specification"
+ "record.set-start-cursor-position")
+
+("Fonts are scaled to any size in the fork"
+ "text.style-mapping-exists-p.size")
