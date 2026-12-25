@@ -135,6 +135,8 @@
 (defgeneric text-style-mapping (port text-style &optional character-set window))
 (defgeneric (setf text-style-mapping)
     (mapping port text-style &optional character-set window))
+(defgeneric text-style-mapping-exists-p
+    (port text-style &optional character-set exact-size-required))
 (pledge :class device-font-text-style (text-style))
 (declfun device-font-text-style-p (object))
 (defgeneric make-device-font-text-style (display-device device-font-name))

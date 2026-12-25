@@ -95,6 +95,11 @@
      (setf (cursor-position cursor)
            (values (+ x dx) (+ y dy))))))
 
+(defmethod note-input-focus-changed :after
+    ((stream standard-extended-output-stream) state)
+  (when-let ((cursor (stream-text-cursor stream)))
+    (note-cursor-change cursor 'cursor-focus (not state) state)))
+
 (defun reset-stream-cursor (stream cursor)
   (setf (cursor-position cursor) (stream-cursor-initial-position stream)
         (cursor-offset cursor) (values 0 0)

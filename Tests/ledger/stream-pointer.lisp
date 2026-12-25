@@ -26,3 +26,16 @@
         (setf (stream-pointer-position pane :pointer other) (values 5 6))
         (is (= 1 (pointer-moves mine)))
         (is (= 1 (pointer-moves other)))))))
+
+(test ledger.stream-set-pointer-position
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let* ((pane (find-pane-named frame 'plain))
+           (port (port pane))
+           (mine (make-instance 'ledger-pointer :port port))
+           (other (make-instance 'ledger-pointer :port port)))
+      (climi::letf (((port-pointer port) mine))
+        (is (eq mine (clim:stream-primary-pointer pane)))
+        (clim:stream-set-pointer-position pane 3 4)
+        (is (equal '(1 0) (list (pointer-moves mine) (pointer-moves other))))
+        (clim:stream-set-pointer-position pane 3 4 :pointer other)
+        (is (equal '(1 1) (list (pointer-moves mine) (pointer-moves other))))))))

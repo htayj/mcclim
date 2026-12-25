@@ -1666,11 +1666,18 @@
    #:convert-from-relative-to-absolute-coordinates ;function
    #:fix-coordinate                     ;function
    #:fix-coordinates                    ;macro
+   #:note-cursor-change                 ;generic function
    #:output-record-set-end-cursor-position ;generic function
    #:output-record-set-position         ;generic function
    #:output-record-set-start-cursor-position ;generic function
+   #:port-alive-p                       ;function
    #:r-tree-output-history              ;class
    #:r-tree-output-record               ;class
+   #:stream-primary-pointer             ;function
+   #:stream-restore-input-focus         ;generic function
+   #:stream-set-pointer-position        ;generic function
+   #:stream-string-output-size          ;generic function
+   #:text-style-mapping-exists-p        ;generic function
    #:translate-coordinates              ;macro
    #:translate-positions)               ;macro
 
