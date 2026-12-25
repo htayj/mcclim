@@ -119,3 +119,33 @@
                   (queue-pointer near 'pointer-motion-event 150 50)
                   (queue-thunk near (lambda () (throw 'leave-drag nil)))))))
     (is (feedback-erased-p calls) "~S" calls)))
+
+(define-application-frame ledger-canvas-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (canvas :application :scroll-bars nil))
+  (:layouts (default canvas)))
+
+(test ledger.replay
+  "Replaying a record draws it, does not record it again, and obeys the drawing switch."
+  (with-ledger-frame (frame 'ledger-canvas-frame :width 100 :height 100)
+    (let* ((stream (find-pane-named frame 'canvas))
+           (history (stream-output-history stream))
+           (record (with-new-output-record (stream)
+                     (draw-rectangle* stream 0 0 50 50)))
+           (*filled-areas* (make-array 0 :adjustable t :fill-pointer t)))
+      (declare (special *filled-areas*))
+      (flet ((drawn-p ()
+               (prog1 (not (null (find '(0 0 50 50) *filled-areas*
+                                       :key #'first :test #'equal)))
+                 (setf (fill-pointer *filled-areas*) 0))))
+        (finish-output stream)
+        (drawn-p)
+        (replay record stream)
+        (is (drawn-p))
+        (is (= 1 (output-record-count history)))
+        (is (stream-recording-p stream))
+        (with-output-recording-options (stream :draw nil)
+          (replay record stream))
+        (is (not (drawn-p)))
+        (is (= 1 (output-record-count history)))))))

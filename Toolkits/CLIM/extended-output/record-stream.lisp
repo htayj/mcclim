@@ -93,13 +93,14 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
 (defun replay (record stream &optional region)
   (when (typep stream 'encapsulating-stream)
     (return-from replay (replay record (encapsulating-stream-stream stream) region)))
-  (unless region
-    (setf region (sheet-visible-region stream)))
   (stream-close-text-output-record stream)
-  (with-cursor-off ((stream-text-cursor stream))
-    (reset-stream-cursor stream (stream-text-cursor stream))
-    (with-identity-transformation (stream)
-      (replay-output-record record stream region))))
+  (when (stream-drawing-p stream)
+    (with-output-recording-options (stream :record nil)
+      (with-cursor-off ((stream-text-cursor stream))
+        (reset-stream-cursor stream (stream-text-cursor stream))
+        (with-identity-transformation (stream)
+          (replay-output-record record stream
+                                (or region (sheet-visible-region stream))))))))
 
 (defmethod replay-output-record
     ((record compound-output-record) (stream encapsulating-stream)
