@@ -214,6 +214,55 @@ one on top."
                           (ldiff (sheets-node-children parent)
                                  (member child (sheets-node-children parent))))))))))))
 
+;;; A graft is shared by the processes of all frames.
+
+(defun sheets-map-subclasses (function class)
+  (funcall function class)
+  (dolist (subclass (sb-mop:class-direct-subclasses class))
+    (sheets-map-subclasses function subclass)))
+
+(defun sheets-check-swappable-children ()
+  "Every class with a list of children compares and swaps its slot."
+  (sheets-map-subclasses
+   (lambda (class)
+     (sb-mop:finalize-inheritance class)
+     (let ((sheet (allocate-instance class)) (children (list :old)))
+       (setf (slot-value sheet 'climi::children) children)
+       (holds (eq (sb-ext:compare-and-swap (slot-value sheet 'climi::children)
+                                           (list :old) (list :new))
+                  children))
+       (holds (eq (slot-value sheet 'climi::children) children) "~A swaps without comparing" class)
+       (sb-ext:compare-and-swap (slot-value sheet 'climi::children) children (list :new))
+       (holds (equal (slot-value sheet 'climi::children) '(:new)) "~A does not swap" class)))
+   (find-class 'sheet-multiple-child-mixin)))
+
+(defparameter *sheets-shared-rounds* 3000)
+
+(defun sheets-use-shared-parent (parent child)
+  "Adopt and disown CHILD many times. Return the condition that ends this early."
+  (handler-case
+      (loop repeat *sheets-shared-rounds*
+            do (sheet-adopt-child parent child)
+               (bury-sheet child)
+               (raise-sheet child)
+               (sheet-disown-child parent child))
+    (error (condition) condition)))
+
+(defproperty sheets.genealogy.shared-parent ((processes (gen-integer-in 2 4)))
+    (:suite :mcclim.properties.sheets :cost :stateful)
+  (sheets-check-swappable-children)
+  (with-sheets-world (world)
+    (let* ((graft (sheets-node-sheet (sheets-world-graft world)))
+           (others (loop repeat 3 collect (make-instance 'sheets-affine))))
+      (dolist (other others)
+        (sheet-adopt-child graft other))
+      (dolist (thread (loop repeat processes
+                            collect (sb-thread:make-thread
+                                     #'sheets-use-shared-parent
+                                     :arguments (list graft (make-instance 'sheets-affine)))))
+        (holds (null (sb-thread:join-thread thread))))
+      (holds (equal (sheet-children graft) (reverse others))))))
+
 ;;; Geometry
 
 (defclass sheets-affine (sheet-parent-mixin sheet-multiple-child-mixin

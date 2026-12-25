@@ -636,21 +636,23 @@ infinite recursion on (setf sheet-*).")
 
 (defmethod sheet-adopt-child ((sheet sheet-multiple-child-mixin)
                               (child sheet-parent-mixin))
-  (push child (sheet-children sheet)))
+  (sb-ext:atomic-update (slot-value sheet 'children) #'cons child))
 
 (defmethod sheet-disown-child ((sheet sheet-multiple-child-mixin)
                                (child sheet-parent-mixin)
                                &key (errorp t))
   (declare (ignore errorp))
-  (setf (sheet-children sheet) (delete child (sheet-children sheet))))
+  (sb-ext:atomic-update (slot-value sheet 'children) #'remove child))
 
 (defmethod raise-sheet-internal (sheet (parent sheet-multiple-child-mixin))
-  (setf (sheet-children parent)
-        (cons sheet (delete sheet (sheet-children parent)))))
+  (sb-ext:atomic-update (slot-value parent 'children)
+                        (lambda (children)
+                          (cons sheet (remove sheet children)))))
 
 (defmethod bury-sheet-internal (sheet (parent sheet-multiple-child-mixin))
-  (setf (sheet-children parent)
-        (append (delete sheet (sheet-children parent)) (list  sheet))))
+  (sb-ext:atomic-update (slot-value parent 'children)
+                        (lambda (children)
+                          (append (remove sheet children) (list sheet)))))
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
