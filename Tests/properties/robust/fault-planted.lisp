@@ -192,3 +192,9 @@
     (let ((frames (frame-manager-frames manager)))
       (sleep 1/100000)
       (setf (slot-value manager 'climi::frames) (cons frame frames)))))
+
+(define-planted-defect robust.frames-ignore-their-dead-port
+    (:suite :mcclim.properties.robust
+     :method (handle-event (climi::top-level-sheet-mixin climi::port-terminated-event)))
+  (lambda (sheet event)
+    (declare (ignore sheet event))))

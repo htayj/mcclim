@@ -319,3 +319,15 @@
   robust.raster.redisplay-restarts-repaint-frame :display :table :skip-redisplay)
 (define-regression robust.raster.command-output-is-drawn-at-once.border
   robust.raster.command-output-is-drawn-at-once :border)
+(define-regression robust.null.lost-connection-ends-frame.events
+  robust.null.lost-connection-ends-frame :events)
+(define-regression robust.null.lost-connection-ends-frame.draw
+  robust.null.lost-connection-ends-frame :draw)
+(define-regression robust.null.lost-connection-ends-frame.realize
+  robust.null.lost-connection-ends-frame :realize)
+(define-regression robust.null.lost-connection-ends-frame.enable
+  robust.null.lost-connection-ends-frame :enable)
+(define-regression robust.null.lost-connection-ends-frame.geometry
+  robust.null.lost-connection-ends-frame :geometry)
+(define-regression robust.null.lost-connection-ends-frame.grab
+  robust.null.lost-connection-ends-frame :grab)

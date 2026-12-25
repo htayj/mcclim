@@ -982,19 +982,21 @@ queue has no port, and only a scheduled event can reach it."
 
 ;;; A lost connection
 
-(defun fault-lose (request)
-  "Lose the connection at REQUEST. The user leaves the program each time the debugger
-is entered. Return how often that was."
+(defun fault-lose (request &optional abort)
+  "Lose the connection at REQUEST. Each time the debugger is entered, the user leaves
+the program, or takes the innermost abort restart if ABORT is true. Return the types of
+the conditions that were reported."
   (let ((*fault-connection-lost-p* nil)
         (*fault-site* nil)
-        (entered 0))
+        (reported '()))
     (robust-call-with-port
      '(:robust-null)
      (lambda (port)
        (let* ((*fault-action* #'fault-lose-connection)
               (manager (find-frame-manager :port port))
               (frame (make-application-frame 'robust-fault :frame-manager manager))
-              (session (make-robust-session :port port :frame frame)))
+              (session (make-robust-session :port port :frame frame))
+              (outside (compute-restarts)))
          (setf (sheets-port-script port)
                (cons (fault-paced (lambda () (setf *fault-site* request)))
                      (loop for operation in (append (rest (assoc request *fault-requests*))
@@ -1005,20 +1007,30 @@ is entered. Return how often that was."
          (holds (eq (catch 'fault-leave
                       (let ((sb-ext:*invoke-debugger-hook*
                               (lambda (condition hook)
-                                (declare (ignore condition hook))
-                                (incf entered)
-                                (holds (<= entered 20) "the program cannot be left")
-                                (throw 'fault-leave :left))))
-                        (handler-bind (((or fault-connection-lost climi::port-is-terminated)
+                                (declare (ignore hook))
+                                (push (type-of condition) reported)
+                                (holds (<= (length reported) 20)
+                                       "the program cannot be left")
+                                (let ((restart (find 'abort
+                                                     (remove-if (lambda (restart)
+                                                                  (member restart outside))
+                                                                (compute-restarts condition))
+                                                     :key #'restart-name)))
+                                  (if (and abort restart)
+                                      (invoke-restart restart)
+                                      (throw 'fault-leave :left))))))
+                        (handler-bind (((or fault-connection-lost climi::port-is-terminated
+                                            climi::frame-port-terminated)
                                          #'invoke-debugger))
                           (catch 'sheets-script-exhausted
-                            (run-frame-top-level frame))
-                          :ended)))
-                    :left))
+                            (run-frame-top-level frame)
+                            (throw 'fault-leave :ended))
+                          :exhausted)))
+                    (if abort :ended :left)))
          (setf *fault-site* nil)
          (destroy-port port)
          (holds (null climi::*all-ports*)))))
-    entered))
+    reported))
 
 (defproperty robust.null.lost-connection-can-be-left ((request (gen-fault-request)))
     (:suite :mcclim.properties.robust :cost :stateful)
@@ -1028,7 +1040,13 @@ is entered. Return how often that was."
 
 (defproperty robust.null.lost-connection-is-reported-once ((request (gen-fault-request)))
     (:suite :mcclim.properties.robust :cost :stateful)
-  (holds (= (fault-lose request) 1)))
+  (holds (= (length (fault-lose request)) 1)))
+
+(defproperty robust.null.lost-connection-ends-frame ((request (gen-fault-request)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (let ((reported (fault-lose request t)))
+    (holds (= (count 'climi::frame-port-terminated reported) 1))
+    (holds (not (member 'climi::port-is-terminated reported)))))
 
 (defproperty robust.null.destroyed-port-is-forgotten ()
     (:suite :mcclim.properties.robust)
