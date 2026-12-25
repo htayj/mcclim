@@ -6,8 +6,7 @@
 (defclass click-pane (basic-pane) ())
 
 (defmethod handle-event ((pane click-pane) (event pointer-button-press-event))
-  (format *trace-output* "~&FOCUS-CLICK pressed~%")
-  (finish-output *trace-output*)
+  (gui-log:note "FOCUS-CLICK pressed")
   (when (eql (pointer-event-button event) +pointer-right-button+)
     (frame-exit (pane-frame pane))))
 

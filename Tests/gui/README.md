@@ -24,8 +24,9 @@ Create `Tests/gui/replays/CASE/` with these files:
 
 `app.lisp` must run the frame in the main thread and return when the frame
 exits; SBCL then exits 0. An unhandled condition makes it exit 1. Log with
-`*trace-output*` and `finish-output`: inside a command, `*standard-output*` is
-a CLIM pane and does not reach `app.log`.
+`(gui-log:note control arguments...)`, which writes one line to `app.log`. The
+standard streams are shared with other threads, such as the logger of the SDL2
+loop, which damage lines. Inside a command, `*standard-output*` is a CLIM pane.
 
 `input.lisp` starts with `(in-package "GUI-DRIVER")` and defines a function
 `exercise` of no arguments. It should end by making the application quit.

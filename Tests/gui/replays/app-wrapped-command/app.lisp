@@ -1,7 +1,5 @@
 (in-package "CLIM-USER")
 
-(defvar *log* *trace-output*)
-
 (defun input-bottom (pane)
   "The lowest edge of any text in PANE."
   (let ((bottom 0))
@@ -18,9 +16,8 @@
      (third 'integer :prompt "the third of the three numbers to add"))
   (let ((bottom (round (input-bottom *standard-output*))))
     (fresh-line)
-    (format *log* "~&NUMBERS ~D ~D ~D INPUT ~D OUTPUT ~D~%" first second third bottom
-            (round (nth-value 1 (stream-cursor-position *standard-output*))))
-    (finish-output *log*)
+    (gui-log:note "NUMBERS ~D ~D ~D INPUT ~D OUTPUT ~D" first second third bottom
+                  (round (nth-value 1 (stream-cursor-position *standard-output*))))
     (format t "The sum is ~D.~%" (+ first second third))))
 
 (clim-listener:run-listener :debugger nil)

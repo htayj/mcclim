@@ -9,5 +9,6 @@
     (handler-bind ((sb-kernel:redefinition-warning #'muffle-warning))
       (asdf:load-system system))))
 (assert-loaded-from-checkout)
+(load (merge-pathnames "log.lisp" *load-truename*))
 (finish-output)
 (in-package "COMMON-LISP-USER")

@@ -4,8 +4,7 @@
 (in-package #:menu-boundary-probe)
 
 (defun record-probe (name &rest fields)
-  (format *trace-output* "~&MENU-BOUNDARY-PROBE ~S ~S~%" name fields)
-  (finish-output *trace-output*))
+  (gui-log:note "MENU-BOUNDARY-PROBE ~S ~S" name fields))
 
 (define-application-frame menu-boundary-probe ()
     ()

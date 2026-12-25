@@ -1,10 +1,7 @@
 (in-package "CLIM-DEMO.ADDRESS-BOOK")
 
-(defvar *log* *trace-output*)
-
 (defun note (control &rest arguments)
-  (format *log* "~&~?~%" control arguments)
-  (finish-output *log*))
+  (gui-log:note "~?" control arguments))
 
 (defmethod execute-frame-command :around ((frame address-book) command)
   (let ((outcome "ABORTED"))

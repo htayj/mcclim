@@ -4,8 +4,7 @@
 (in-package "GUI-SMOKE")
 
 (defun report (control &rest arguments)
-  (format *trace-output* "~&SMOKE ~?~%" control arguments)
-  (finish-output *trace-output*))
+  (gui-log:note "SMOKE ~?" control arguments))
 
 (define-application-frame smoke ()
   ((colour :initform +red+ :accessor colour))

@@ -1,15 +1,12 @@
 (in-package "CLIM-USER")
 
-(defvar *log* *trace-output*)
-
 (define-application-frame scigraph-types () ()
   (:panes (interactor :interactor))
   (:layouts (default interactor))
   (:geometry :width 500 :height 300))
 
 (defun note-result (name result)
-  (format *log* "~&~A = ~S~%" name result)
-  (finish-output *log*))
+  (gui-log:note "~A = ~S" name result))
 
 (define-scigraph-types-command (com-describe :name t) ()
   (loop for (name . type) in '(("GRAPH" . graph::graph)

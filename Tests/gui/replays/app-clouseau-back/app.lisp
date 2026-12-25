@@ -1,6 +1,5 @@
 (in-package "CLOUSEAU")
 
-(defvar *log* *trace-output*)
 (defvar *commands* 0)
 
 (defun presentation-position (pane name)
@@ -23,12 +22,11 @@
 (defmethod clim:read-frame-command :before ((frame inspector) &key &allow-other-keys)
   (let ((root (value (root-place frame)))
         (history (history (find-pane-named frame 'history))))
-    (format *log* "~&ROOT ~D ~A history ~D next ~S~%" (incf *commands*)
-            (if (consp root) (first root) root)
-            (length (elements history))
-            (and (consp root)
-                 (presentation-position (find-pane-named frame 'inspector)
-                                        (princ-to-string (second root)))))
-    (finish-output *log*)))
+    (gui-log:note "ROOT ~D ~A history ~D next ~S" (incf *commands*)
+                  (if (consp root) (first root) root)
+                  (length (elements history))
+                  (and (consp root)
+                       (presentation-position (find-pane-named frame 'inspector)
+                                              (princ-to-string (second root)))))))
 
 (clouseau:inspect '(outer (middle (inner))))

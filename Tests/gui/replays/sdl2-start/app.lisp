@@ -27,5 +27,4 @@ thread that opens the port waits for it."
 
 (run-frame-top-level
  (make-application-frame 'sdl2-start :width 300 :height 200))
-(format *trace-output* "~&SDL2-START stopped~%")
-(finish-output *trace-output*)
+(gui-log:note "SDL2-START stopped")

@@ -4,8 +4,6 @@
   (:use "CLIM-LISP" "CLIM"))
 (in-package "FUZZ-EXAMPLES")
 
-(defvar *log* *trace-output*)
-
 (defvar cl-user::*fuzz-known-failure* nil
   "What the condition or the backtrace contains when a case with a known failure
 ends as expected.")
@@ -14,8 +12,7 @@ ends as expected.")
   "The example of a case with a known failure.")
 
 (defun report (control &rest arguments)
-  (format *log* "~&~?~%" control arguments)
-  (finish-output *log*))
+  (gui-log:note "~?" control arguments))
 
 ;;; Printing the frame that SIGINT interrupted can fail.
 (defun print-stack (stream)

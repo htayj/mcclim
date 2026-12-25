@@ -4,8 +4,7 @@
 (in-package #:command-output-probe)
 
 (defun log-probe (control &rest arguments)
-  (format *trace-output* "~&PROBE ~?~%" control arguments)
-  (finish-output *trace-output*))
+  (gui-log:note "PROBE ~?" control arguments))
 
 (defun button (label function)
   (make-pane 'push-button :label label

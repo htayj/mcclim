@@ -18,8 +18,7 @@
   (loop with last = nil
         for captured = (and *initialized-p* (captured-window-p :synchronize t))
         do (unless (eq captured last)
-             (format *trace-output* "~&MOUSE ~:[free~;captured~]~%" captured)
-             (finish-output *trace-output*)
+             (gui-log:note "MOUSE ~:[free~;captured~]" captured)
              (setf last captured))
            (sleep .02)))
 

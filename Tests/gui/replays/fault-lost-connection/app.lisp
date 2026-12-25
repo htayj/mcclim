@@ -1,13 +1,11 @@
 (in-package "CLIM-USER")
 
-(defvar *log* *trace-output*)
 (defvar *main* (clim-sys:current-process))
 (defvar *lost* nil)
 (defvar *failures* 0)
 
 (defun note (control &rest arguments)
-  (format *log* "~&~?~%" control arguments)
-  (finish-output *log*))
+  (gui-log:note "~?" control arguments))
 
 (defun leave-program (condition hook)
   (declare (ignore hook))

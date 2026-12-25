@@ -7,8 +7,7 @@
 (defconstant +rounds+ 400)
 
 (defun report (control &rest arguments)
-  (format *trace-output* "~&SDL2-REQUESTS ~?~%" control arguments)
-  (finish-output *trace-output*))
+  (gui-log:note "SDL2-REQUESTS ~?" control arguments))
 
 (defun make-requests (query)
   (loop repeat +rounds+

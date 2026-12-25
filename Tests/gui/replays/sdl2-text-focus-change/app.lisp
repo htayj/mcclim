@@ -5,8 +5,7 @@
 (in-package #:sdl2-text-probe)
 
 (defun log-probe (control &rest arguments)
-  (format *trace-output* "~&PROBE ~?~%" control arguments)
-  (finish-output *trace-output*))
+  (gui-log:note "PROBE ~?" control arguments))
 
 (defun hold-events ()
   (log-probe "holding"))

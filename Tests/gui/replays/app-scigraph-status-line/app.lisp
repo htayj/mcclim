@@ -4,8 +4,7 @@
 (in-package #:status-line-probe)
 
 (defun log-probe (control &rest arguments)
-  (format *trace-output* "~&PROBE ~?~%" control arguments)
-  (finish-output *trace-output*))
+  (gui-log:note "PROBE ~?" control arguments))
 
 (define-application-frame status-line-probe ()
   ((status-line :initform (dwim::make-status-line nil) :accessor dwim::status-line))
