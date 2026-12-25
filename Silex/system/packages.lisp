@@ -1682,7 +1682,11 @@
    #:output-record-set-position         ;generic function
    #:output-record-set-start-cursor-position ;generic function
    #:pointer-click-hold-event           ;class
+   #:pointer-native-position            ;generic function
+   #:pointer-set-native-position        ;generic function
+   #:pointer-set-position               ;generic function
    #:port-alive-p                       ;function
+   #:port-set-pointer-cursor            ;generic function
    #:position-sheet-carefully           ;function
    #:position-sheet-near-pointer        ;function
    #:r-tree-output-history              ;class
