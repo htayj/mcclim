@@ -1,3 +1,8 @@
+(sb-sys:enable-interrupt sb-unix:sigterm
+  (lambda (signal info context)
+    (declare (ignore signal info context))
+    (sb-ext:exit :code 143 :abort t)))
+
 (load (sb-ext:posix-getenv "ASDF"))
 
 (defpackage "FORK-SCRIPTS"
