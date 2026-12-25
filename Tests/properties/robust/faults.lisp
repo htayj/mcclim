@@ -727,20 +727,19 @@ queue has no port, and only a scheduled event can reach it."
   (when *fault-connection-lost-p*
     (error 'fault-connection-lost)))
 
-(defmethod process-next-event :around ((port robust-port-mixin) &key wait-function timeout)
+(defmethod climi::port-connection-lost-p ((port robust-port-mixin)
+                                          (condition fault-connection-lost))
+  t)
+
+(defmethod process-next-event :before ((port robust-port-mixin) &key wait-function timeout)
   (declare (ignore wait-function timeout))
-  (fault-port-request :events)
-  (call-next-method))
+  (fault-port-request :events))
 
-(defmethod realize-mirror :around ((port robust-port-mixin) (sheet mirrored-sheet-mixin))
-  (unless (sheet-direct-mirror sheet)
-    (fault-port-request :realize))
-  (call-next-method))
+(defmethod realize-mirror :before ((port robust-port-mixin) (sheet mirrored-sheet-mixin))
+  (fault-port-request :realize))
 
-(defmethod destroy-mirror :around ((port robust-port-mixin) (sheet mirrored-sheet-mixin))
-  (when (sheet-direct-mirror sheet)
-    (fault-port-request :destroy))
-  (call-next-method))
+(defmethod destroy-mirror :before ((port robust-port-mixin) (sheet mirrored-sheet-mixin))
+  (fault-port-request :destroy))
 
 (defmethod climb:enable-mirror :before ((port robust-port-mixin) (sheet mirrored-sheet-mixin))
   (fault-port-request :enable))
@@ -997,7 +996,8 @@ is entered. Return how often that was."
                                 (incf entered)
                                 (holds (<= entered 20) "the program cannot be left")
                                 (throw 'fault-leave :left))))
-                        (handler-bind ((fault-connection-lost #'invoke-debugger))
+                        (handler-bind (((or fault-connection-lost climi::port-is-terminated)
+                                         #'invoke-debugger))
                           (catch 'sheets-script-exhausted
                             (run-frame-top-level frame))
                           :ended)))
@@ -1014,9 +1014,16 @@ is entered. Return how often that was."
   (fault-signal-at '(:robust-null) :command :plain))
 
 (defproperty robust.null.lost-connection-is-reported-once ((request (gen-fault-request)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "leaving a frame on a lost connection enters the debugger again")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (holds (= (fault-lose request) 1)))
+
+(defproperty robust.null.destroyed-port-is-forgotten ()
+    (:suite :mcclim.properties.robust)
+  (robust-call-with-port '(:robust-null)
+                         (lambda (port)
+                           (holds (equal climi::*all-ports* (list port)))
+                           (destroy-port port)
+                           (holds (null climi::*all-ports*)))))
 
 ;;; Dialogs in their own window
 

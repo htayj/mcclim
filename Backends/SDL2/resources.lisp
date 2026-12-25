@@ -111,6 +111,7 @@
          (window (sdl2-ffi.functions:sdl-create-window
                   title x y width height flags))
          (id (sdl2-ffi.functions:sdl-get-window-id window)))
+    (watch-connection window)
     (make-sdl2-mirror class :window-id id :window window :sheet sheet)))
 
 (defmethod free-sdl2-resource ((object sdl2-mirror))

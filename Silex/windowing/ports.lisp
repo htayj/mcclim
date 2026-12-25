@@ -131,13 +131,98 @@
     :initform +nowhere+
     :accessor ime-anchor-region
     :documentation
-    "Region on the mirror of the focused sheet where an IME completion menu should align.")))
+    "Region on the mirror of the focused sheet where an IME completion menu should align.")
+   (termination
+    :initform nil
+    :accessor port-termination
+    :documentation "The condition that ended the connection, or NIL.")))
 
 (defmethod port-type ((port basic-port))
   (car (port-server-path port)))
 
 (defmethod port-name ((port basic-port))
   (format nil "~{~s~^ ~}" (cdr (port-server-path port))))
+
+(defmacro with-port-locked ((port) &body body)
+  (let ((fn (gensym "CONT.")))
+    `(flet ((,fn () ,@body))
+       (declare (dynamic-extent (function ,fn)))
+       (invoke-with-port-locked ,port (function ,fn)))))
+
+(defmethod invoke-with-port-locked ((port basic-port) continuation)
+  (with-recursive-lock-held ((port-lock port))
+    (funcall continuation)))
+
+(define-event-class port-terminated-event (window-manager-event)
+  ((condition :initarg :condition :reader port-terminated-condition)))
+
+(define-condition port-is-terminated (error)
+  ((port :initarg :port :reader port-is-terminated-port)
+   (condition :initarg :condition :reader port-is-terminated-condition))
+  (:report (lambda (condition stream)
+             (format stream "~A has died: ~A"
+                     (port-is-terminated-port condition)
+                     (port-is-terminated-condition condition)))))
+
+(defun port-alive-p (port)
+  (null (port-termination port)))
+
+(defgeneric port-connection-lost-p (port condition)
+  (:documentation "Whether CONDITION means that the connection of PORT is lost.")
+  (:method ((port basic-port) condition)
+    (declare (ignore condition))
+    nil))
+
+(defgeneric port-terminated (port condition)
+  (:documentation "Note that the connection of PORT is lost and wake up its frames.")
+  (:method ((port basic-port) condition)
+    (when (with-port-locked (port)
+            (when (port-alive-p port)
+              (setf (port-termination port) condition)))
+      (with-lock-held (*all-ports-lock*)
+        (setf *all-ports* (remove port *all-ports*)))
+      (let ((queues '()))
+        (map-over-grafts
+         (lambda (graft)
+           (dolist (sheet (copy-list (sheet-children graft)))
+             (when (typep sheet 'standard-sheet-input-mixin)
+               (let ((queue (sheet-event-queue sheet)))
+                 (unless (member queue queues)
+                   (push queue queues)
+                   (queue-prepend queue (make-instance 'port-terminated-event
+                                                       :sheet sheet
+                                                       :condition condition)))))))
+         port)))))
+
+(defun call-until-port-terminates (port function)
+  "Call FUNCTION. Return no values if the connection of PORT is lost."
+  (block nil
+    (handler-bind ((error (lambda (condition)
+                            (when (port-connection-lost-p port condition)
+                              (port-terminated port condition)
+                              (return (values))))))
+      (funcall function))))
+
+(defmacro when-port-alive ((port) &body body)
+  `(when (port-alive-p ,port)
+     (call-until-port-terminates ,port (lambda () ,@body))))
+
+(defmethod handle-event ((sheet basic-sheet) (event port-terminated-event))
+  (error 'port-is-terminated :port (port sheet)
+                             :condition (port-terminated-condition event)))
+
+(defmethod process-next-event :around ((port basic-port) &key wait-function timeout)
+  (declare (ignore wait-function))
+  (cond ((port-alive-p port)
+         (let ((results (multiple-value-list
+                         (call-until-port-terminates port #'call-next-method))))
+           (if (port-alive-p port)
+               (values-list results)
+               t)))
+        ((eql timeout 0)
+         (values nil :timeout))
+        (t
+         (error 'port-is-terminated :port port :condition (port-termination port)))))
 
 (defmethod note-input-focus-changed (sheet state)
   (declare (ignore sheet state)))
@@ -198,8 +283,13 @@
 (defmethod destroy-mirror :around
     ((port basic-port) (sheet mirrored-sheet-mixin))
   (when-let ((mirror (sheet-direct-mirror sheet)))
-    (call-next-method)
+    (when-port-alive (port)
+      (call-next-method))
     (setf (sheet-direct-mirror sheet) nil)))
+
+(defmethod disable-mirror :around ((port basic-port) (sheet mirrored-sheet-mixin))
+  (when-port-alive (port)
+    (call-next-method)))
 
 (defmethod port-properties ((port basic-port)
                             &optional (indicator nil indicatorp))
@@ -494,23 +584,15 @@
       (when pointer-sheet
         (dispatch-event-copy pointer-sheet event)))))
 
-(defmacro with-port-locked ((port) &body body)
-  (let ((fn (gensym "CONT.")))
-    `(flet ((,fn () ,@body))
-       (declare (dynamic-extent (function ,fn)))
-       (invoke-with-port-locked ,port (function ,fn)))))
-
-(defmethod invoke-with-port-locked ((port basic-port) continuation)
-  (with-recursive-lock-held ((port-lock port))
-    (funcall continuation)))
-
 (defun map-over-ports (function)
   (mapc function *all-ports*))
 
 (defun port-io-loop (port)
-  (loop (with-simple-restart
-            (restart-event-loop "Restart CLIM's I/O loop.")
-          (loop (process-next-event port)) )))
+  (loop while (port-alive-p port)
+        do (with-simple-restart
+               (restart-event-loop "Restart CLIM's I/O loop.")
+             (loop while (port-alive-p port)
+                   do (process-next-event port)))))
 
 (defmethod restart-port ((port basic-port))
   (when-let ((process (port-event-process port)))
@@ -532,7 +614,8 @@
   t)
 
 (defmethod destroy-port :after ((port basic-port))
-  (setf *all-ports* (remove port *all-ports*)))
+  (with-lock-held (*all-ports-lock*)
+    (setf *all-ports* (remove port *all-ports*))))
 
 ;;; Graft
 
@@ -566,6 +649,10 @@
 (defmethod port-force-output ((port basic-port))
   (values))
 
+(defmethod port-force-output :around ((port basic-port))
+  (when-port-alive (port)
+    (call-next-method)))
+
 ;;; Design decision: Recursive grabs are a no-op.
 
 (defmethod port-grab-pointer ((port basic-port) pointer sheet &key multiple-window)
@@ -589,7 +676,8 @@
   (declare (ignore pointer sheet))
   (when (port-grabbed-sheet port)
     (setf (port-grabbed-sheet port) nil)
-    (call-next-method)))
+    (when-port-alive (port)
+      (call-next-method))))
 
 (defun invoke-with-pointer-grabbed (cont port sheet &key pointer multiple-window)
   (let* ((port (or port (port sheet)))

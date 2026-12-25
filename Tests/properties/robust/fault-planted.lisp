@@ -68,3 +68,9 @@
     (apply #'call-original parent child arguments)
     (when (sheet-grafted-p parent)
       (setf (climi::port-focused-sheet (port parent)) child))))
+
+(define-planted-defect robust.lost-connections-are-not-noticed
+    (:suite :mcclim.properties.robust :function climi::call-until-port-terminates)
+  (lambda (port function)
+    (declare (ignore port))
+    (funcall function)))

@@ -18,10 +18,6 @@
   robust.null.continued-error-keeps-grab)
 (define-regression robust.null.repaint-may-remove-sheet.sheet
   robust.null.repaint-may-remove-sheet :sheet)
-(define-regression robust.null.lost-connection-is-reported-once.events
-  robust.null.lost-connection-is-reported-once :events)
-(define-regression robust.null.lost-connection-is-reported-once.realize
-  robust.null.lost-connection-is-reported-once :realize)
 (define-regression robust.null.ending-caller-ends-dialog.delete
   robust.null.ending-caller-ends-dialog :delete)
 (define-regression robust.null.refused-window-leaves-no-dialog.pin-1
@@ -43,6 +39,20 @@
 
 ;;; Pins for the planted defects, and one for each place and context
 
+(define-regression robust.null.destroyed-port-is-forgotten.pin-1
+  robust.null.destroyed-port-is-forgotten)
+(define-regression robust.null.lost-connection-is-reported-once.events
+  robust.null.lost-connection-is-reported-once :events)
+(define-regression robust.null.lost-connection-is-reported-once.draw
+  robust.null.lost-connection-is-reported-once :draw)
+(define-regression robust.null.lost-connection-is-reported-once.realize
+  robust.null.lost-connection-is-reported-once :realize)
+(define-regression robust.null.lost-connection-is-reported-once.enable
+  robust.null.lost-connection-is-reported-once :enable)
+(define-regression robust.null.lost-connection-is-reported-once.geometry
+  robust.null.lost-connection-is-reported-once :geometry)
+(define-regression robust.null.lost-connection-is-reported-once.grab
+  robust.null.lost-connection-is-reported-once :grab)
 (define-regression robust.null.abort-restores-frame.display-plain
   robust.null.abort-restores-frame :display :plain)
 (define-regression robust.null.abort-restores-frame.present-plain

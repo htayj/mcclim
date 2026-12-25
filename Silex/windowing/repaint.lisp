@@ -36,7 +36,8 @@
   (declare (ignore region))
   (when (and (sheet-mirror sheet)
              (sheet-viewable-p sheet))
-    (call-next-method)))
+    (when-port-alive ((port sheet))
+      (call-next-method))))
 
 (defmethod handle-repaint :around ((sheet sheet-with-medium-mixin) region)
   (typecase region

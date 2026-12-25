@@ -123,6 +123,55 @@
 (defvar *initialized-cv* (clim-sys:make-condition-variable))
 (defvar *initialized-lock* (clim-sys:make-lock "SDL2 init cv lock"))
 
+(defvar *connection-lost-p* nil)
+(defvar *x11-display* nil)
+(defvar *half-quit-p* nil)
+
+(define-condition sdl2-connection-lost (error) ()
+  (:report "The connection to the window system is lost."))
+
+(defun call-x11 (name &rest pointers)
+  (alx:when-let ((function (cffi:foreign-symbol-pointer name)))
+    (destructuring-bind (&optional (a (cffi:null-pointer)) (b (cffi:null-pointer))
+                           (c (cffi:null-pointer)))
+        pointers
+      (cffi:foreign-funcall-pointer function () :pointer a :pointer b :pointer c :pointer))))
+
+(cffi:defcallback handle-connection-error :int ((display :pointer))
+  (unless (and *x11-display* (cffi:pointer-eq display *x11-display*))
+    (error 'sdl2-connection-lost))
+  0)
+
+(cffi:defcallback ignore-request-error :int ((display :pointer) (event :pointer))
+  (declare (ignore display event))
+  0)
+
+(cffi:defcallback note-lost-connection :void ((display :pointer) (data :pointer))
+  (declare (ignore display data))
+  (unless *connection-lost-p*
+    (setf *connection-lost-p* t)
+    (call-x11 "XSetErrorHandler" (cffi:callback ignore-request-error))
+    (sdl2:push-user-event :clim-sdl2-connection-lost nil)))
+
+(defconstant +sdl-syswm-x11+ 2)
+
+(defun find-x11-display (window)
+  (cffi:with-foreign-object (info :uint8 256)
+    (cffi:foreign-funcall "SDL_GetVersion" :pointer info :void)
+    (when (and (= 1 (cffi:foreign-funcall "SDL_GetWindowWMInfo"
+                                          :pointer (autowrap:ptr window) :pointer info :int))
+               (= +sdl-syswm-x11+ (cffi:mem-ref info :int 4)))
+      (cffi:mem-ref info :pointer 8))))
+
+(defun watch-connection (window)
+  (unless *x11-display*
+    (alx:when-let ((display (find-x11-display window)))
+      (sb-alien:load-shared-object "libX11.so.6" :dont-save t)
+      (when (cffi:foreign-symbol-pointer "XSetIOErrorExitHandler")
+        (setf *x11-display* display)
+        (call-x11 "XSetIOErrorHandler" (cffi:callback handle-connection-error))
+        (call-x11 "XSetIOErrorExitHandler" display (cffi:callback note-lost-connection))))))
+
 (defun sdl2-thread-p ()
   (or (and (null *multiprocessing-p*) *initialized-p*)
       (eq (clim-sys:current-process) *initialized-p*)))
@@ -132,6 +181,10 @@
 
 (defun %init-sdl2 ()
   (unless *initialized-p*
+    (when *half-quit-p*
+      (error "SDL2 cannot be started again after its server was shut down."))
+    (setf *connection-lost-p* nil
+          *x11-display* nil)
     (sdl2-ffi.functions:sdl-init (autowrap:mask-apply 'sdl-init-flags '(:everything)))
     ;; Otherwise SDL2 drops a click that comes together with the focus.
     (sdl2-ffi.functions:sdl-set-hint "SDL_MOUSE_FOCUS_CLICKTHROUGH" "1")
@@ -148,7 +201,11 @@
   (when *initialized-p*
     (log:info "Good bye.")
     (setf *initialized-p* nil)
-    (sdl2-ffi.functions:sdl-quit)))
+    (handler-case (sdl2-ffi.functions:sdl-quit)
+      (sdl2-connection-lost ()
+        (setf *half-quit-p* t)))
+    (when *connection-lost-p*
+      (call-x11 "XSetErrorHandler"))))
 
 (defun %read-sdl2 (event timeout)
   (let ((rc (if (null timeout)
@@ -203,6 +260,14 @@
 (unless (sb-ext:hash-table-synchronized-p sdl2::*user-events*)
   (setf sdl2::*user-events* (make-hash-table :synchronized t)))
 
+(defun await-reply (queue)
+  (loop
+    (multiple-value-bind (reply answeredp) (tch:try-pop-queue queue :timeout 0.5)
+      (cond (answeredp
+             (return reply))
+            (*connection-lost-p*
+             (error 'sdl2-connection-lost))))))
+
 ;;; FIXME ensure that the port is running.
 ;;; FIXME queues should be reused (make a pool).
 ;;; NIH implement our own "user events" similar to cl-sdl2
@@ -219,6 +284,8 @@
            (cond
              ((sdl2-thread-p)
               (handle-sdl2-event ,event-type ,user-data-no-sync))
+             (*connection-lost-p*
+              (error 'sdl2-connection-lost))
              ((null *initialized-p*)
               (cerror "Ignore request"
                       "Request ~s called, but SDL2 is not initialized." ',name))
@@ -230,7 +297,7 @@
                 (sdl2:push-user-event ,event-type ,user-data)
                 (if ,timeout
                     (values (tch:try-pop-queue ,queue :timeout ,timeout))
-                    (tch:pop-queue ,queue))))))
+                    (await-reply ,queue))))))
          (define-sdl2-handler (^event ,event-type) ,args
            (assert-sdl2-thread)
            (block ,name ,@body))))))
