@@ -30,8 +30,10 @@
   robust.null.exit-reaches-other-process :own-window)
 (define-regression robust.null.exit-reaches-other-process.accept
   robust.null.exit-reaches-other-process :accept)
-(define-regression robust.null.refused-window-leaves-no-dialog.pin-1
-  robust.null.refused-window-leaves-no-dialog)
+(define-regression robust.null.refused-window-leaves-no-dialog.enable
+  robust.null.refused-window-leaves-no-dialog :enable)
+(define-regression robust.null.refused-window-leaves-no-dialog.realize
+  robust.null.refused-window-leaves-no-dialog :realize)
 (define-regression robust.null.destroyed-frame-ends.dialog
   robust.null.destroyed-frame-ends :dialog)
 (define-regression robust.null.destroyed-frame-ends.accept

@@ -1049,10 +1049,10 @@ is entered. Return how often that was."
   (classify context)
   (fault-end-in context :exit-from-outside))
 
-(defproperty robust.null.refused-window-leaves-no-dialog ()
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "a dialog whose window cannot be shown stays adopted")
-  (fault-run '(:robust-null) :enable '((:command com-fault-wait :own-window))))
+(defproperty robust.null.refused-window-leaves-no-dialog
+    ((request (gen-member :enable :realize)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (fault-run '(:robust-null) request '((:command com-fault-wait :own-window))))
 
 (defproperty robust.null.first-display-may-fail ((site (gen-fault-site *fault-display-sites*)))
     (:suite :mcclim.properties.robust :cost :stateful)

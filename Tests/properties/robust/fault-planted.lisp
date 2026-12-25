@@ -80,3 +80,12 @@
     (:suite :mcclim.properties.robust :function climi::wake-ended-frame)
   (lambda (frame)
     (declare (ignore frame))))
+
+(define-planted-defect robust.refused-frames-stay-adopted
+    (:suite :mcclim.properties.robust
+     :method (enable-frame (application-frame)))
+  (lambda (frame)
+    (handler-bind ((error (lambda (condition)
+                            (declare (ignore condition))
+                            (setf (climi::%frame-manager frame) nil))))
+      (call-original frame))))
