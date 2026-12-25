@@ -71,3 +71,7 @@
 (defun type-key (name) (climi::prototype-or-error name))
 
 (defun parity-application-frame () (pane-frame (parity-window)))
+
+(defun call-in-activity-process (function)
+  (let ((*default-frame-manager* (frame-manager (parity-application-frame))))
+    (sb-ext:with-timeout 10 (funcall function))))

@@ -123,3 +123,6 @@
 
 ("Genera keeps the first items of a list pane as objects of its own, the fork as they were given"
  "name.set-gadget-items")
+
+("ACTIVITY-QUIT on Genera stops one frame and runs the next, the fork stops all frames and ends the activity"
+ "activity.quit")

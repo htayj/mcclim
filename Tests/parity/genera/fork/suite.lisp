@@ -13,7 +13,7 @@
   '(("regions" 1/1000) ("transformations" 1/1000) ("layout" 1/1000)
     ("presentations" nil) ("types" nil) ("commands" nil) ("editor" nil)
     ("accept" nil) ("ledger" nil) ("arguments" nil)
-    ("names" nil)))
+    ("names" nil) ("activities" nil)))
 
 (defun read-forms (name)
   (let ((*package* (find-package "CLIM-USER"))

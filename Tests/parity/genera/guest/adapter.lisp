@@ -107,3 +107,18 @@
   (clos:class-prototype (clim-internals::find-presentation-type-class name)))
 
 (defun parity-application-frame () *parity-frame*)
+
+(defun call-in-activity-process (function)
+  (let* ((done nil)
+         (failure nil)
+         (process (process:process-run-function
+                   "Probed activity"
+                   #'(lambda ()
+                       (with-quiet-streams
+                         (handler-case (funcall function)
+                           (error (condition) (setq failure (princ-to-string condition)))))
+                       (setq done t)))))
+    (unless (wait-until #'(lambda () done) 12)
+      (process:kill process)
+      (error "The activity did not end"))
+    (when failure (error "~A" failure))))
