@@ -1651,6 +1651,62 @@
    #:+toggle-button-view+               ;constant
    #:sheet-pointer-cursor)
 
+  ;;; Names that CLIM 2 on Genera exports and the specification does not define.
+  (:export
+   #:accept-method
+   #:accept-present-default-method
+   #:accept-values-command-parser
+   #:*asynchronous-abort-gestures*
+   #:catch-abort-gestures
+   #:command-menu-enabled
+   #:decode-indirect-view
+   #:define-frame-command
+   #:define-pane-type
+   #:deiconify-frame
+   #:describe-presentation-type-method
+   #:execute-command-in-frame
+   #:frame-manager-default-exit-boxes
+   #:frame-manager-dialog-view
+   #:frame-manager-display-help
+   #:frame-manager-display-pointer-documentation
+   #:frame-manager-display-pointer-documentation-string
+   #:frame-manager-exit-box-labels
+   #:frame-manager-pointer-documentation-stream
+   #:gadget-indicator-type
+   #:hierarchical-menu-choose
+   #:highlight-presentation-method
+   #:iconify-frame
+   #:input-editor-buffer
+   #:invoke-accept-values-command-button
+   #:list-pane-mode
+   #:make-accept-result
+   #:make-noise-string
+   #:map-over-presentation-type-supertypes-method
+   #:menu-bar
+   #:menu-bar-command-table
+   #:menu-bar-text-style
+   #:note-frame-layout-changed
+   #:note-viewport-position-changed
+   #:present-method
+   #:presentation-default-preprocessor-method
+   #:presentation-event
+   #:presentation-refined-position-test-method
+   #:presentation-subtypep-method
+   #:presentation-type-history-method
+   #:presentation-type-specifier-p-method
+   #:presentation-typep-method
+   #:relayout-frame
+   #:scroll-bar-current-size
+   #:scroll-bar-current-value
+   #:set-gadget-items
+   #:set-gadget-name-key
+   #:set-gadget-test
+   #:set-gadget-value-key
+   #:size-frame-from-contents
+   #:slider-decimal-places
+   #:with-aligned-prompts
+   #:with-presentations-to-string)
+
    ;;; x11 color names - some are not in the spec - mikemac
   (:export
    #:+snow+ #:+ghost-white+ #:+ghostwhite+ #:+white-smoke+
