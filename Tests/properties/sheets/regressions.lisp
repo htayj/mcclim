@@ -12,6 +12,8 @@
 (define-regression sheets.genealogy.occluding-sheets.pin-2 sheets.genealogy.occluding-sheets
   ((0 6 2 8 nil) (0 14 2 2 nil)))
 (define-regression sheets.genealogy.shared-parent.pin-1 sheets.genealogy.shared-parent 4)
+(define-regression sheets.genealogy.reorder-shared-parent.pin-1
+  sheets.genealogy.reorder-shared-parent 3)
 
 (define-regression sheets.geometry.delta-transformation.pin-1
   sheets.geometry.delta-transformation

@@ -263,6 +263,30 @@ one on top."
         (holds (null (sb-thread:join-thread thread))))
       (holds (equal (sheet-children graft) (reverse others))))))
 
+(defun sheets-reorder-shared-parent (parent processes)
+  "Reverse the children of PARENT until PROCESSES have ended. An ordering that another
+process has overtaken is refused."
+  (loop while (some #'sb-thread:thread-alive-p processes)
+        do (handler-case (reorder-sheets parent (reverse (sheet-children parent)))
+             ((or climi::sheet-ordering-underspecified climi::sheet-is-not-child) ()))))
+
+(defproperty sheets.genealogy.reorder-shared-parent ((processes (gen-integer-in 1 3)))
+    (:suite :mcclim.properties.sheets :cost :stateful)
+  (with-sheets-world (world)
+    (let* ((graft (sheets-node-sheet (sheets-world-graft world)))
+           (others (loop repeat 3 collect (make-instance 'sheets-affine))))
+      (dolist (other others)
+        (sheet-adopt-child graft other))
+      (let ((threads (loop repeat processes
+                           collect (sb-thread:make-thread
+                                    #'sheets-use-shared-parent
+                                    :arguments (list graft (make-instance 'sheets-affine))))))
+        (sheets-reorder-shared-parent graft threads)
+        (dolist (thread threads)
+          (holds (null (sb-thread:join-thread thread)))))
+      (holds (= (length (sheet-children graft)) (length others)))
+      (holds (null (set-exclusive-or (sheet-children graft) others))))))
+
 ;;; Geometry
 
 (defclass sheets-affine (sheet-parent-mixin sheet-multiple-child-mixin
