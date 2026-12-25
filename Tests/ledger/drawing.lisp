@@ -112,3 +112,43 @@
         (signals error (record pixmap :function nil))
         (with-output-recording-options (stream :record nil)
           (is (null (clim:draw-pixmap stream pixmap (make-point 1 1)))))))))
+
+(defun drawn-edges (function)
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let ((stream (find-pane-named frame 'plain)))
+      (mapcar #'round (edges (with-output-to-output-record (stream)
+                               (funcall function stream)))))))
+
+(test ledger.draw-regular-polygon
+  "The first side is given; the others lie to its left or right."
+  (flet ((drawn (sides &rest options)
+           (drawn-edges (lambda (stream)
+                          (apply #'clim:draw-regular-polygon* stream 100 100 140 100 sides
+                                 options)))))
+    (is (equal '(100 100 140 140) (drawn 4)))
+    (is (equal '(100 60 140 100) (drawn 4 :handedness :right)))
+    (is (equal '(80 100 160 170) (drawn 6)))
+    (is (equal '(100 100 140 135) (drawn 3)))
+    (signals error (drawn 4 :handedness :up)))
+  (is (equal '(100 100 140 140)
+             (drawn-edges (lambda (stream)
+                            (clim:draw-regular-polygon stream (make-point 100 100)
+                                                       (make-point 140 100) 4))))))
+
+(test ledger.draw-bezier-curve
+  "A curve has 3n+1 points and is a line unless it is filled."
+  (flet ((drawn (count)
+           (drawn-edges (lambda (stream)
+                          (clim:draw-bezier-curve*
+                           stream (loop for i below (* 2 count) collect (+ 10 (* 7 i))))))))
+    (dolist (count '(1 4 7 10)) (finishes (drawn count)))
+    (dolist (count '(0 2 3 5 6 8)) (signals error (drawn count))))
+  (let ((points (mapcar (lambda (place) (apply #'make-point place))
+                        '((10 10) (20 60) (60 60) (70 10)))))
+    (flet ((colors (places &rest options)
+             (pixmap-colors (lambda (stream pixmap)
+                              (declare (ignore pixmap))
+                              (apply #'clim:draw-bezier-curve stream points :ink +red+ options))
+                            places)))
+      (is (equal '(:white :red) (colors '((40 30) (40 47)) :line-thickness 5)))
+      (is (equal '(:red :white) (colors '((40 30) (40 52)) :filled t))))))

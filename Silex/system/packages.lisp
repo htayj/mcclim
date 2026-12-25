@@ -1668,12 +1668,17 @@
    #:convert-from-ancestor-to-descendant-coordinates ;function
    #:convert-from-descendant-to-ancestor-coordinates ;function
    #:convert-from-relative-to-absolute-coordinates ;function
+   #:draw-bezier-curve                  ;function
+   #:draw-bezier-curve*                 ;function
    #:draw-pixmap                        ;function
+   #:draw-regular-polygon               ;function
+   #:draw-regular-polygon*              ;function
    #:draw-triangle                      ;function
    #:draw-triangle*                     ;function
    #:fix-coordinate                     ;function
    #:fix-coordinates                    ;macro
    #:graft-pixels-per-point             ;function
+   #:medium-draw-bezier-curve*          ;function
    #:medium-draw-character*             ;generic function
    #:medium-draw-pixmap*                ;generic function
    #:medium-draw-string*                ;generic function

@@ -266,6 +266,49 @@ process has degrafted SHEET."
     ((filled t))
   (medium-draw-polygon* sheet (list x1 y1 x2 y2 x3 y3) t filled))
 
+;;; Single floats absorb the rounding errors of the turns, which otherwise make the
+;;; bounding rectangle of a square one pixel larger.
+(defun regular-polygon-coordinates (x1 y1 x2 y2 nsides handedness)
+  (check-type nsides (integer 1))
+  (let ((step (* (/ (* 2 pi) nsides)
+                 (ecase handedness (:left 1) (:right -1))))
+        (dx (- x2 x1))
+        (dy (- y2 y1))
+        (x x2)
+        (y y2))
+    (list* x1 y1 x2 y2
+           (loop for i from 1 to (- nsides 2)
+                 for cos = (cos (* i step))
+                 for sin = (sin (* i step))
+                 do (incf x (- (* dx cos) (* dy sin)))
+                    (incf y (+ (* dx sin) (* dy cos)))
+                 collect (coerce x 'single-float)
+                 collect (coerce y 'single-float)))))
+
+(define-drawing-function (draw-regular-polygon sheet point1 point2 nsides)
+    ((filled t)
+     (closed t)
+     (handedness :left))
+  (multiple-value-bind (x1 y1) (point-position point1)
+    (multiple-value-bind (x2 y2) (point-position point2)
+      (medium-draw-polygon*
+       sheet (regular-polygon-coordinates x1 y1 x2 y2 nsides handedness) closed filled))))
+
+(define-drawing-function (draw-regular-polygon* sheet x1 y1 x2 y2 nsides)
+    ((filled t)
+     (closed t)
+     (handedness :left))
+  (medium-draw-polygon*
+   sheet (regular-polygon-coordinates x1 y1 x2 y2 nsides handedness) closed filled))
+
+(define-drawing-function (draw-bezier-curve sheet point-seq)
+    ((filled nil))
+  (medium-draw-bezier-curve* sheet (expand-point-seq point-seq) filled))
+
+(define-drawing-function (draw-bezier-curve* sheet coord-seq)
+    ((filled nil))
+  (medium-draw-bezier-curve* sheet coord-seq filled))
+
 (define-drawing-function (draw-ellipse sheet center-point
                                        radius-1-dx radius-1-dy radius-2-dx radius-2-dy)
     ((filled t)

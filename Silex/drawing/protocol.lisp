@@ -174,6 +174,10 @@
 (declfun draw-triangle* (sheet x1 y1 x2 y2 x3 y3 &rest drawing-options &key (filled t) &allow-other-keys))
 (declfun draw-bezigon (sheet point-seq &rest drawing-args &key (filled t) (closed t) &allow-other-keys))
 (declfun draw-bezigon* (sheet position-seq &rest drawing-args &key (filled t) (closed t) &allow-other-keys))
+(declfun draw-bezier-curve (sheet point-seq &rest drawing-args &key (filled nil) &allow-other-keys))
+(declfun draw-bezier-curve* (sheet position-seq &rest drawing-args &key (filled nil) &allow-other-keys))
+(declfun draw-regular-polygon (sheet point1 point2 nsides &rest drawing-args &key (filled t) (closed t) (handedness :left) &allow-other-keys))
+(declfun draw-regular-polygon* (sheet x1 y1 x2 y2 nsides &rest drawing-args &key (filled t) (closed t) (handedness :left) &allow-other-keys))
 (declfun draw-image (sheet pattern point &rest drawing-options))
 (declfun draw-image* (sheet pattern x y &rest drawing-options &key clipping-region transformation))
 (declfun draw-pixmap (sheet pixmap point &rest drawing-options &key &allow-other-keys))
@@ -220,6 +224,7 @@
     (medium character x y align-x align-y toward-x toward-y transform-glyphs))
 (defgeneric medium-draw-bezigon* (medium coord-seq closed filled))
 (pledge :macro with-medium-state-cached ((medium) &body body))
+(declfun medium-draw-bezier-curve* (medium coord-seq filled))
 (defgeneric medium-draw-pattern* (medium pattern x y))
 (defgeneric medium-draw-pixmap* (medium pixmap x y function))
 

@@ -459,6 +459,11 @@ it does not, an operation other than BOOLE-1 is an error.")
 (defmethod medium-draw-circle* ((medium basic-medium) cx cy radius eta1 eta2 filled)
   (medium-draw-ellipse* medium cx cy radius 0 0 radius eta1 eta2 filled))
 
+(defun medium-draw-bezier-curve* (medium coord-seq filled)
+  (unless (= 2 (mod (length coord-seq) 6))
+    (error "A Bezier curve has 3n+1 points, not ~D coordinates." (length coord-seq)))
+  (medium-draw-bezigon* medium coord-seq filled filled))
+
 (defmethod medium-draw-bezigon* ((medium basic-medium) coord-seq closed filled)
   (let ((polygon-coord-seq (polygonalize-bezigon coord-seq)))
     (medium-draw-polygon* medium polygon-coord-seq closed filled)))
