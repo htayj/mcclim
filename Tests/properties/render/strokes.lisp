@@ -360,7 +360,6 @@ the distance from a place to the ink, or minus the distance to its edge."
       (:left (holds (= size (image-height (image (- distance) 0 :compute size)))))
       (:above (holds (= size (image-width (image 0 (- distance) size :compute))))))))
 
-;;; Filled rectangles, with coordinates in eighths of a pixel
 
 (defun render-eighths (count)
   (/ count 8))
@@ -413,9 +412,6 @@ the distance from a place to the ink, or minus the distance to its edge."
      (lambda (column row)
        (and (inside-p x width column) (inside-p y height row))))))
 
-;;; A polygon shades a pixel by the covered area, which is the covered part of its column
-;;; times that of its row. With sides of two pixels or more, some row is covered from top
-;;; to bottom and shows the parts of the columns, and some column those of the rows.
 (defproperty render.rectangle-covers-the-pixels-of-its-polygon
     ((kind (gen-member :rectangle :rectangles :clear))
      (offset (gen-member 0 1/8 1/2 7/8 3))
