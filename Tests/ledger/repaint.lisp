@@ -34,3 +34,88 @@
           (is (region-equal region (window-event-region event)))
           (handle-event sheet event)
           (is (= 1 (length (repainted sheet)))))))))
+
+(defvar *drag-feedback* '())
+
+(defun note-drag-feedback (frame presentation stream initial-x initial-y x y state)
+  (declare (ignore frame presentation initial-x initial-y))
+  (push (list state stream x y) *drag-feedback*))
+
+(define-command-table drag-feedback-table)
+
+(define-drag-and-drop-translator drag-until-release
+    (integer string string drag-feedback-table
+     :multiple-window t :finish-on-release t :feedback note-drag-feedback)
+    (object)
+  object)
+
+(define-drag-and-drop-translator drag-until-press
+    (integer string string drag-feedback-table
+     :multiple-window t :finish-on-release nil :feedback note-drag-feedback)
+    (object)
+  object)
+
+(defun feedback-after-drag (translator queue-events)
+  "The calls of the feedback function in a drag that the events end."
+  (with-degraft-frame (frame near far)
+    (let ((*drag-feedback* '())
+          (source (present-box 42 'integer near)))
+      (setf (frame-command-table frame) 'drag-feedback-table)
+      (queue-pointer near 'pointer-enter-event 150 50)
+      (funcall queue-events near far)
+      (catch 'leave-drag
+        (within-seconds (10)
+          (climi::invoke-drag-and-drop translator 'drag-feedback-table source 'string
+                                       frame nil t near 5 5)))
+      (reverse *drag-feedback*))))
+
+(defun feedback-erased-p (calls)
+  "Whether each call that shows feedback is followed by one that erases it there."
+  (and calls
+       (evenp (length calls))
+       (loop for (shown erased) on calls by #'cddr
+             always (and (eq :highlight (first shown))
+                         (eq :unhighlight (first erased))
+                         (equal (rest shown) (rest erased))))))
+
+(test ledger.drag-feedback.release
+  "Feedback is erased where it was drawn, not where the button was released."
+  (let ((calls (feedback-after-drag
+                'drag-until-release
+                (lambda (near far)
+                  (declare (ignore far))
+                  (queue-pointer near 'pointer-motion-event 150 50)
+                  (queue-pointer near 'pointer-button-release-event 170 60
+                                 :button +pointer-left-button+)))))
+    (is (feedback-erased-p calls) "~S" calls)))
+
+(test ledger.drag-feedback.press
+  "A press that ends a drag erases the feedback where it was drawn."
+  (let ((calls (feedback-after-drag
+                'drag-until-press
+                (lambda (near far)
+                  (declare (ignore far))
+                  (queue-pointer near 'pointer-motion-event 150 50)
+                  (queue-pointer near 'pointer-button-press-event 150 50
+                                 :button +pointer-left-button+)))))
+    (is (feedback-erased-p calls) "~S" calls)))
+
+(test ledger.drag-feedback.other-window
+  "Feedback is erased on the window that shows it."
+  (let ((calls (feedback-after-drag
+                'drag-until-release
+                (lambda (near far)
+                  (queue-pointer far 'pointer-motion-event 150 50)
+                  (queue-pointer near 'pointer-button-release-event 150 50
+                                 :button +pointer-left-button+)))))
+    (is (feedback-erased-p calls) "~S" calls)))
+
+(test ledger.drag-feedback.non-local-exit
+  "Feedback is erased when something else than a button ends the drag."
+  (let ((calls (feedback-after-drag
+                'drag-until-release
+                (lambda (near far)
+                  (declare (ignore far))
+                  (queue-pointer near 'pointer-motion-event 150 50)
+                  (queue-thunk near (lambda () (throw 'leave-drag nil)))))))
+    (is (feedback-erased-p calls) "~S" calls)))
