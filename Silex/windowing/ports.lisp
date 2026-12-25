@@ -527,7 +527,7 @@
   ;; When we receive pointer event we need to take into account
   ;; unmirrored sheets and grabbed/pressed sheets.
   ;;
-  ;; - Grabbed sheet steals all pointer events (non-local exit)
+  ;; - Grabbed sheet steals all pointer events, but a release ends the press
   ;; - Pressed sheet receives replicated motion events
   ;; - Pressing/releasing the button assigns pressed-sheet
   ;; - Pressing the button sends the focus event
@@ -549,6 +549,8 @@
         (update-pointer-cursor grabbed-sheet)
         (unless (typep event 'pointer-boundary-event)
           (dispatch-event-copy grabbed-sheet event)))
+      (when (typep event 'pointer-button-release-event)
+        (setf (port-pressed-sheet port) nil))
       (return-from distribute-event))
     ;; Synthesize boundary events and update the port-pointer-sheet.
     (let ((pressed-sheet (port-pressed-sheet port))

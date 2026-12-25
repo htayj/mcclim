@@ -481,9 +481,9 @@
 (defun fault-paced (function)
   (list :paced function))
 
-(defun fault-script (session neighbour site action operations restores ignored finish)
+(defun fault-script (session neighbour site action operations restores finish)
   "Check that the application is idle, arm SITE, perform OPERATIONS and, if RESTORES
-is true, check that nothing is left of the fault. IGNORED are paths of the state.
+is true, check that nothing is left of the fault.
 FINISH is called with the session at the end, after one more command."
   (let ((before nil) (port (robust-port session)) (frame (robust-frame session)))
     (flet ((leave ()
@@ -516,10 +516,8 @@ FINISH is called with the session at the end, after one more command."
                                      "the application does not run commands")
                               (let ((changes (fault-state-changes
                                               before (fault-state session neighbour))))
-                                (dolist (path (if (assoc :press operations)
-                                                  (list* '(:port :focus) ignored)
-                                                  ignored))
-                                  (setf changes (remove path changes
+                                (when (assoc :press operations)
+                                  (setf changes (remove '(:port :focus) changes
                                                         :key #'first :test #'equal)))
                                 (holds (null changes)))
                               (holds (sheet-ancestor-p (port-keyboard-input-focus port)
@@ -547,7 +545,7 @@ FINISH is called with the session at the end, after one more command."
 (defun fault-run (server-path site operations
                   &key (action #'fault-signal) (restarts '(abort)) (nesting :plain)
                     (check (constantly nil)) (debugged 1) (outcome :exhausted)
-                    (catch-errors nil) (ignored '()) (first-site nil) (finish (constantly nil)))
+                    (catch-errors nil) (first-site nil) (finish (constantly nil)))
   "Run the frame and a neighbour. Return the report after all checks."
   (robust-call-with-port
    server-path
@@ -566,7 +564,7 @@ FINISH is called with the session at the end, after one more command."
        (setf (fault-nesting frame) nesting
              (sheets-port-script port)
              (fault-script session neighbour site action operations
-                           (eq outcome :exhausted) ignored finish)
+                           (eq outcome :exhausted) finish)
              (fault-report-outcome report)
              (catch 'sheets-script-exhausted
                (handler-bind ((fault-injected #'invoke-debugger))
@@ -636,15 +634,10 @@ FINISH is called with the session at the end, after one more command."
   (or (rest (assoc context *fault-gestures*))
       `((:command com-fault-wait ,context) (:pane document) (:row 2))))
 
-(defparameter *fault-stale-press* '((:port :pressed))
-  "What ROBUST.NULL.RELEASE-ENDS-PRESS shows to be wrong after a drag or a popup.")
-
 (defun fault-signal-at (server-path site nesting &rest arguments)
   (classify site)
   (apply #'fault-run server-path site (rest (assoc site *fault-sites*))
          :nesting nesting
-         :ignored (when (member site '(:drag-feedback :drag-tester :drag-body))
-                    *fault-stale-press*)
          arguments))
 
 (defproperty robust.null.abort-restores-frame
@@ -668,7 +661,6 @@ FINISH is called with the session at the end, after one more command."
     (discard))
   (fault-run '(:robust-null) nil
              `(,@(fault-enter context) (:do ,(fault-leave exit)))
-             :ignored (when (member context '(:drag :option)) *fault-stale-press*)
              :debugged (if (eq exit :error) 1 0)))
 
 ;;; Ending the frame while it waits for input
@@ -832,8 +824,7 @@ queue has no port, and only a scheduled event can reach it."
   (fault-signal-at '(:robust-null) site :plain :action (constantly nil) :debugged 0))
 
 (defproperty robust.null.release-ends-press ((gesture (gen-member :drag :option)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "a release during a pointer grab leaves the pressed sheet")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (fault-run '(:robust-null) nil
              (ecase gesture
                (:drag '((:row 1) (:press :middle) (:row 2) (:release :middle)))

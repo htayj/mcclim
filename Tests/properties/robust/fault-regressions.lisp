@@ -10,10 +10,6 @@
   robust.null.translator-error-reaches-debugger :translator)
 (define-regression robust.null.translator-error-reaches-debugger.drag-body
   robust.null.translator-error-reaches-debugger :drag-body)
-(define-regression robust.null.release-ends-press.drag
-  robust.null.release-ends-press :drag)
-(define-regression robust.null.release-ends-press.option
-  robust.null.release-ends-press :option)
 (define-regression robust.null.repaint-may-remove-sheet.sheet
   robust.null.repaint-may-remove-sheet :sheet)
 (define-regression robust.null.ending-caller-ends-dialog.delete
@@ -37,6 +33,10 @@
 
 ;;; Pins for the planted defects, and one for each place and context
 
+(define-regression robust.null.release-ends-press.drag
+  robust.null.release-ends-press :drag)
+(define-regression robust.null.release-ends-press.option
+  robust.null.release-ends-press :option)
 (define-regression robust.null.continued-error-keeps-grab.pin-1
   robust.null.continued-error-keeps-grab)
 (define-regression robust.null.destroyed-port-is-forgotten.pin-1

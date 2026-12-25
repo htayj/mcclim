@@ -82,6 +82,16 @@
                           (funcall function))
           (ungrab))))))
 
+(define-planted-defect robust.grabbed-releases-keep-the-press
+    (:suite :mcclim.properties.robust
+     :method (distribute-event (climi::basic-port pointer-event)))
+  (lambda (port event)
+    (let ((pressed (climi::port-pressed-sheet port))
+          (grabbed (climi::port-grabbed-sheet port)))
+      (call-original port event)
+      (when grabbed
+        (setf (climi::port-pressed-sheet port) pressed)))))
+
 (define-planted-defect robust.lost-connections-are-not-noticed
     (:suite :mcclim.properties.robust :function climi::call-until-port-terminates)
   (lambda (port function)
