@@ -888,10 +888,10 @@ comment |#")
 
 (test in-character-p
   "Test the `in-character-p' function of Lisp syntax."
-  (testing-lisp-syntax ("#\\C #\\(
+  (testing-lisp-syntax (#.(format nil "#\\C #\\(
 #\\#
-#\\
-hello")
+#\\~A
+hello" #\Space))
     (is-false (in-character-p (current-syntax) 0))
     (is-false (in-character-p (current-syntax) 1))
     (is-true (in-character-p (current-syntax) 2))
@@ -1584,11 +1584,11 @@ of lambda expressions."
   (test-indentations
    "
 '()"
-   "
+   #.(format nil "
 '(
-
-
-  a)"
+~A
+~:*~A
+  a)" "  ")
    "
 '(list 1
   2
@@ -1613,11 +1613,11 @@ of lambda expressions."
   (test-indentations
    "
 `()"
-   "
+   #.(format nil "
 `(
-
-
-  ,a)"
+~A
+~:*~A
+  ,a)" "  ")
    "
 `(list 1
        2
@@ -1665,10 +1665,10 @@ of lambda expressions."
 
 
 \" "
-   "
-\"foobar!
-Foo
-Foo\" "))
+   #.(format nil "
+\"foobar!~A
+Foo~:*~A
+Foo\" " #\Space)))
 
 (indentation-test indent-form-progn
   "Test the indentation rules for the `progn' special form."
@@ -1841,10 +1841,7 @@ baz
     (let ((begin (beginning-of-buffer (clone-mark (point))))
           (end (end-of-buffer (clone-mark (point)))))
       (comment-region (current-syntax) begin end)
-      (buffer-is ";;; foo bar
-;;;
-;;; baz
-")))
+      (buffer-is (format nil ";;; foo bar~%;;; ~%;;; baz~%"))))
   (testing-lisp-syntax ("")
     (let ((begin (beginning-of-buffer (clone-mark (point))))
           (end (end-of-buffer (clone-mark (point)))))
