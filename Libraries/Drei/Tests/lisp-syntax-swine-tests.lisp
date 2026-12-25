@@ -316,7 +316,7 @@ lambda lists."
     (flet ((find-possible-completions (string &optional operator operands indices)
              (drei-lisp-syntax::possible-completions (current-syntax) operator
                                                      string #.(find-package :common-lisp) operands indices)))
-      (is (equal '("clim:clim-stream-pane")
+      (is (equal '("clim:clim-stream-pane" "clim:clim-stream-sheet")
                  (find-possible-completions "clim:c-s-" 'make-instance '('#:c-s-) '((0)))))
       (is (equal '("lisp-implementation-type" "lisp-implementation-version" "list" "list*"
                    "list-all-packages" "list-length" "listen" "listp")
@@ -335,7 +335,7 @@ lambda lists."
     (flet ((find-possible-completions (string &optional operator operands indices)
              (drei-lisp-syntax::possible-completions (current-syntax) operator
                                                      string #.(find-package :common-lisp) operands indices)))
-      (is (equal '("clim:clim-stream-pane")
+      (is (equal '("clim:clim-stream-pane" "clim:clim-stream-sheet")
                  (find-possible-completions "clim:c-s-" 'find-class '('#:c-s-) '((0)))))
       (is (equal '("lisp-implementation-type" "lisp-implementation-version" "list" "list*"
                    "list-all-packages" "list-length" "listen" "listp")
