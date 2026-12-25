@@ -139,13 +139,13 @@
                                                object-printer inferior-producer
                                                :duplicate-key duplicate-key
                                                :duplicate-test duplicate-test)
-                         (format-output-record graph-output-record stream)))
+                         (format-output-record graph-output-record stream)
+                         (setf (output-record-position graph-output-record)
+                               (values cursor-old-x cursor-old-y))))
                 (apply #'invoke-with-new-output-record stream
                        #'cont
                        (find-graph-type graph-type)
                        graph-options))))
-        (setf (output-record-position graph-output-record)
-              (values cursor-old-x cursor-old-y))
         (when move-cursor
           (setf (stream-cursor-position stream)
                 (values (bounding-rectangle-max-x graph-output-record)

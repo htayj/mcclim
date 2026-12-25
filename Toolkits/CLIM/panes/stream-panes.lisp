@@ -35,13 +35,19 @@
    "This class implements a pane that supports the CLIM graphics,
     extended input and output, and output recording protocols."))
 
+(defun recorded-updating-record (pane)
+  "The top level updating output record of PANE, unless it was cleared or erased."
+  (when-let ((record (updating-record pane)))
+    (when (output-record-ancestor-p (stream-output-history pane) record)
+      record)))
+
 (defmethod redisplay-frame-pane
     ((frame application-frame) (pane clim-stream-pane) &key force-p)
   ;; The stream cursor should be reset when the pane is cleared (not here).
   (let ((incremental-redisplay (pane-incremental-redisplay pane)))
     (cond ((not incremental-redisplay)
            (invoke-display-function frame pane))
-          ((or (null (updating-record pane)) force-p)
+          ((or (null (recorded-updating-record pane)) force-p)
            (window-clear pane)
            (setf (updating-record pane)
                  (updating-output (pane :unique-id 'top-level)

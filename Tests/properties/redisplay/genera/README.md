@@ -17,3 +17,6 @@ on Genera 8.5 answered. Nothing runs them automatically.
   redisplay. The bodies have a cache value and no unique id.
 - `advance`: `text-size`, `stream-string-width` and the cursor after writing a
   string at 50,60.
+- `transformed-text`: the bounds of the history and the cursor after writing text at
+  50,60 under a transformation. It opens its own window and needs no `start`. After
+  `:abandoned` the text of a record that was left by a throw is still there.

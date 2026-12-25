@@ -398,16 +398,15 @@ translated, so they begin at different position than [0,0])."))
 ;;;;
 
 (defun region->clipping-values (region)
-  (with-bounding-rectangle* (min-x min-y max-x max-y) region
-    ;; We don't use here round-coordinate because clipping rectangle
-    ;; must cover the whole region. It is especially important when we
-    ;; draw arcs (ellipses without filling) which are not drawn if any
-    ;; part is outside the clipped area. -- jd 2019-06-17
-    (let* ((x0 (max 0 (floor min-x)))
-           (y0 (max 0 (floor min-y)))
-           (ws (max 0 (- (ceiling max-x) x0)))
-           (hs (max 0 (- (ceiling max-y) y0))))
-      (values x0 y0 ws hs))))
+  (flet ((clipping-values (x1 y1 x2 y2)
+           (let ((x0 (max 0 x1))
+                 (y0 (max 0 y1)))
+             (values x0 y0 (max 0 (- x2 x0)) (max 0 (- y2 y0))))))
+    (with-bounding-rectangle* (x1 y1 x2 y2) region
+      (if (rectanglep region)
+          (clipping-values (round-coordinate x1) (round-coordinate y1)
+                           (round-coordinate x2) (round-coordinate y2))
+          (clipping-values (floor x1) (floor y1) (ceiling x2) (ceiling y2))))))
 
 ;;; This seems to work, but find out why all of these +nowhere+s are
 ;;; coming from and kill them at the source...

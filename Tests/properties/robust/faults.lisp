@@ -903,13 +903,9 @@ queue has no port, and only a scheduled event can reach it."
 (defproperty robust.raster.abort-repaints-frame
     ((site (gen-fault-site)) (nesting (gen-fault-nesting)))
     (:suite :mcclim.properties.robust :cost :heavy)
-  (when (or (member site '(:repaint :repainted))
-            (and (eq site :command) (eq nesting :transformation)))
+  (when (member site '(:repaint :repainted))
     (discard))
-  (fault-repaint-at site nesting 'climi::skip-redisplay
-                    :finish (if (eq site :outline)
-                                (constantly nil)
-                                #'fault-check-fresh-display)))
+  (fault-repaint-at site nesting 'climi::skip-redisplay))
 
 (defproperty robust.raster.redisplay-restarts-repaint-frame
     ((site (gen-member :display :present)) (nesting (gen-fault-nesting))
@@ -918,14 +914,12 @@ queue has no port, and only a scheduled event can reach it."
   (fault-repaint-at site nesting (find-symbol (string restart) '#:climi)))
 
 (defproperty robust.raster.failed-incremental-display-is-completed ()
-    (:suite :mcclim.properties.robust :cost :heavy
-     :known-failure "an interrupted incremental redisplay leaves output in the wrong place")
+    (:suite :mcclim.properties.robust :cost :heavy)
   (fault-repaint-at :outline :plain 'climi::skip-redisplay))
 
 (defproperty robust.raster.cleared-pane-is-redisplayed
     ((pane (gen-member 'document 'outline)))
-    (:suite :mcclim.properties.robust :cost :heavy
-     :known-failure "a cleared pane with incremental redisplay stays empty")
+    (:suite :mcclim.properties.robust :cost :heavy)
   (fault-run '(:robust-raster) nil
              `((:do ,(lambda ()
                        (window-clear (find-pane-named *application-frame* pane)))))
@@ -939,18 +933,14 @@ queue has no port, and only a scheduled event can reach it."
 
 (defproperty robust.raster.command-output-is-drawn-at-once ((nesting (gen-fault-nesting)))
     (:suite :mcclim.properties.robust :cost :heavy)
-  (when (member nesting '(:graph :transformation))
-    (discard))
   (fault-output-at-once nesting))
 
 (defproperty robust.raster.graph-is-drawn-at-once ()
-    (:suite :mcclim.properties.robust :cost :heavy
-     :known-failure "a graph drawn by a command appears only after a repaint")
+    (:suite :mcclim.properties.robust :cost :heavy)
   (fault-output-at-once :graph))
 
 (defproperty robust.raster.translated-text-is-drawn-at-once ()
-    (:suite :mcclim.properties.robust :cost :heavy
-     :known-failure "translated text is cut off until a repaint")
+    (:suite :mcclim.properties.robust :cost :heavy)
   (fault-output-at-once :transformation))
 
 (defproperty robust.raster.failed-repaint-is-repeated ()

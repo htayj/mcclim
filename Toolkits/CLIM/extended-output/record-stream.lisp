@@ -93,13 +93,14 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
 (defun replay (record stream &optional region)
   (when (typep stream 'encapsulating-stream)
     (return-from replay (replay record (encapsulating-stream-stream stream) region)))
-  (unless region
-    (setf region (sheet-visible-region stream)))
   (stream-close-text-output-record stream)
-  (with-cursor-off ((stream-text-cursor stream))
-    (reset-stream-cursor stream (stream-text-cursor stream))
-    (with-identity-transformation (stream)
-      (replay-output-record record stream region))))
+  (when (stream-drawing-p stream)
+    (with-output-recording-options (stream :record nil)
+      (with-cursor-off ((stream-text-cursor stream))
+        (reset-stream-cursor stream (stream-text-cursor stream))
+        (with-identity-transformation (stream)
+          (replay-output-record record stream
+                                (or region (sheet-visible-region stream))))))))
 
 (defmethod replay-output-record
     ((record compound-output-record) (stream encapsulating-stream)
@@ -629,8 +630,11 @@ add output recording facilities. It is not instantiable."))
         (stream-close-text-output-record stream)
         (with-stream-context stream
             ((draw-output-record new-record))
-          (funcall continuation stream new-record)
-          (stream-close-text-output-record stream))
+          (unwind-protect
+               (progn
+                 (funcall continuation stream new-record)
+                 (stream-close-text-output-record stream))
+            (setf (stream-current-text-output-record stream) nil)))
         (if parent
             (add-output-record new-record parent)
             (stream-add-output-record stream new-record)))
@@ -782,6 +786,15 @@ add output recording facilities. It is not instantiable."))
   (with-output-recording-options (self1 :record nil :draw t)
     (with-output-recording-options (self2 :record nil :draw t)
       (call-next-method))))
+
+(defmethod medium-clear-area ((stream output-recording-stream) left top right bottom)
+  (declare (ignore left top right bottom))
+  (when (stream-drawing-p stream)
+    (force-output stream)
+    (let ((transformation (medium-transformation stream)))
+      (with-output-recording-options (stream :record nil)
+        (letf (((medium-transformation stream) transformation))
+          (call-next-method))))))
 
 ;;; Text metrics are heavily dependent on the port, so we must use the
 ;;; specialized medium allocated by it. -- jd 2024-11-13

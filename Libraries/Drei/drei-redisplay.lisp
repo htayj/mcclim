@@ -1135,7 +1135,7 @@ on `region' and call the default method, which will in turn call
           (display-drei-pane frame drei-pane)
           ;; Point must be on top of all other cursors.
           (dolist (cursor (cursors drei-pane))
-            (replay cursor drei-pane))))))
+            (display-drei-view-cursor drei-pane view cursor))))))
 
 (defmethod handle-redisplay ((pane drei-pane) (view drei-buffer-view) (region region))
   (invalidate-all-strokes (view pane) :cleared t)
@@ -1217,7 +1217,7 @@ non-NIL."
           (display-drei-pane frame drei-pane)
           ;; Point must be on top of all other cursors.
           (dolist (cursor (cursors drei-pane))
-            (replay cursor drei-pane))))))
+            (display-drei-view-cursor drei-pane view cursor))))))
 
 (defgeneric full-redisplay (pane)
   (:documentation "Queue a full redisplay for `pane'."))

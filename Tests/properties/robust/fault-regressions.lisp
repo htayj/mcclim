@@ -54,14 +54,6 @@
   robust.null.closed-window-stream-ends-its-loop)
 (define-regression robust.null.frames-come-and-go-at-once.pin-1
   robust.null.frames-come-and-go-at-once)
-(define-regression robust.raster.failed-incremental-display-is-completed.pin-1
-  robust.raster.failed-incremental-display-is-completed)
-(define-regression robust.raster.cleared-pane-is-redisplayed.outline
-  robust.raster.cleared-pane-is-redisplayed outline)
-(define-regression robust.raster.graph-is-drawn-at-once.pin-1
-  robust.raster.graph-is-drawn-at-once)
-(define-regression robust.raster.translated-text-is-drawn-at-once.pin-1
-  robust.raster.translated-text-is-drawn-at-once)
 
 ;;; Pins for the planted defects, and one for each place and context
 
@@ -331,3 +323,13 @@
   robust.null.lost-connection-ends-frame :geometry)
 (define-regression robust.null.lost-connection-ends-frame.grab
   robust.null.lost-connection-ends-frame :grab)
+(define-regression robust.raster.failed-incremental-display-is-completed.pin-1
+  robust.raster.failed-incremental-display-is-completed)
+(define-regression robust.raster.cleared-pane-is-redisplayed.outline
+  robust.raster.cleared-pane-is-redisplayed outline)
+(define-regression robust.raster.graph-is-drawn-at-once.pin-1
+  robust.raster.graph-is-drawn-at-once)
+(define-regression robust.raster.translated-text-is-drawn-at-once.pin-1
+  robust.raster.translated-text-is-drawn-at-once)
+(define-regression robust.raster.abort-repaints-frame.command-transformation
+  robust.raster.abort-repaints-frame :command :transformation)

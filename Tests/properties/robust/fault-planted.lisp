@@ -69,6 +69,49 @@
     (when (sheet-grafted-p parent)
       (setf (climi::port-focused-sheet (port parent)) child))))
 
+(define-planted-defect robust.cleared-panes-keep-their-updating-record
+    (:suite :mcclim.properties.robust :function climi::recorded-updating-record)
+  (lambda (pane)
+    (climi::updating-record pane)))
+
+(define-planted-defect robust.interrupted-output-counts-as-displayed
+    (:suite :mcclim.properties.robust
+     :method (climi::output-record-complete-p (standard-updating-output-record)))
+  (lambda (record)
+    (declare (ignore record))
+    t))
+
+(define-planted-defect robust.abandoned-text-stays-open
+    (:suite :mcclim.properties.robust
+     :method (invoke-with-new-output-record (output-recording-stream t t)))
+  (lambda (stream continuation record-type &rest arguments)
+    (let ((open nil) (completed nil))
+      (unwind-protect
+           (multiple-value-prog1
+               (apply #'call-original stream
+                      (lambda (&rest arguments)
+                        (unwind-protect (apply continuation arguments)
+                          (setf open (climi::stream-current-text-output-record stream))))
+                      record-type arguments)
+             (setf completed t))
+        (unless completed
+          (setf (climi::stream-current-text-output-record stream) open))))))
+
+(define-planted-defect robust.graphs-are-announced-elsewhere
+    (:suite :mcclim.properties.robust :function climi::stream-add-dirty-region)
+  (lambda (stream region)
+    (call-original stream
+                   (if (typep region 'climi::standard-graph-output-record)
+                       (make-rectangle* 0 0 6 6)
+                       region))))
+
+(define-planted-defect robust.stream-text-is-transformed
+    (:suite :mcclim.properties.robust :function climi::make-draw-text-output-record)
+  (lambda (stream &rest arguments)
+    (let ((record (apply #'call-original stream arguments)))
+      (setf (climi::graphics-state-transformation record) (medium-transformation stream))
+      record)))
+
 (define-planted-defect robust.debugger-ends-the-grab
     (:suite :mcclim.properties.robust :function climi::invoke-with-pointer-grabbed)
   (lambda (function port sheet &key pointer multiple-window)

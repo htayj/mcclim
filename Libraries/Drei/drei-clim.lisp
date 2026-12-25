@@ -299,15 +299,21 @@ modifier key."))
 (defmethod climi::stream-append-gesture ((stream drei-gadget-pane) gesture)
   (declare (ignore stream gesture)))
 
-;;; This is the method that functions as the entry point for all Drei
+;;; This is the function that serves as the entry point for all Drei
 ;;; gadget logic.
-(defmethod handle-event ((gadget drei-gadget-pane) (event key-press-event))
+(defun handle-gadget-gesture (gadget gesture)
   (unless (and (currently-processing-p gadget) (directly-processing-p gadget))
     (letf (((currently-processing-p gadget) t))
-      (let ((gesture (convert-to-gesture event)))
-        (when (proper-gesture-p gesture)
-          (with-bound-drei-special-variables (gadget :prompt (format nil "~A " (gesture-name gesture)))
-            (handle-gesture gadget gesture)))))))
+      (when (proper-gesture-p gesture)
+        (with-bound-drei-special-variables (gadget :prompt (format nil "~A " (gesture-name gesture)))
+          (handle-gesture gadget gesture))))))
+
+(defmethod handle-event ((gadget drei-gadget-pane) (event key-press-event))
+  (handle-gadget-gesture gadget (convert-to-gesture event)))
+
+(defmethod handle-event ((gadget drei-gadget-pane) (event clime:window-ime-commit-event))
+  (loop for character across (clime:ime-text event)
+        do (handle-gadget-gesture gadget character)))
 
 (defmethod handle-event ((gadget drei-gadget-pane) (event pointer-button-press-event))
   (if (and (eql (event-modifier-state event) +shift-key+)
@@ -485,7 +491,7 @@ record."))
                                         &optional (x-offset 0) (y-offset 0) (region +everywhere+))
   (declare (ignore x-offset y-offset region))
   (dolist (cursor (cursors drei))
-    (replay cursor stream)))
+    (display-drei-view-cursor stream (view drei) cursor)))
 
 (defmethod recompute-extent-for-changed-child  ((drei drei-area) (child output-record)
                                                 old-min-x old-min-y old-max-x old-max-y)

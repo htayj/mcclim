@@ -1578,15 +1578,6 @@ the associated sheet can be determined."
                                                right top)
                                 t filled)))))
 
-(defmethod medium-clear-area ((stream output-recording-stream) left top right bottom)
-  (declare (ignore left top right bottom))
-  (cond
-    ((stream-recording-p stream)
-     ;; dispatch-repaint?
-     nil)
-    ((stream-drawing-p stream)
-     (call-next-method))))
-
 (defmethod* (setf output-record-position) :around
   (nx ny (self draw-rectangle-output-record))
   (with-output-record-offset (dx dy ox oy nx ny self)
@@ -1693,17 +1684,18 @@ the associated sheet can be determined."
         (ecase (medium-line-direction stream)
           ((:left-to-right :right-to-left) (values (1+ x) y))
           ((:top-to-bottom :bottom-to-top) (values x (1- y))))
-      (make-instance 'draw-text-output-record
-                     :stream stream
-                     :string string
-                     :start 0 :end nil
-                     :origin-x x :origin-y y
-                     :toward-x tx :toward-y ty
-                     :align-x :baseline :align-y :baseline
-                     :transform-glyphs nil
-                     :ink ink :text-style text-style
-                     :line-direction ldir
-                     :page-direction pdir))))
+      (with-identity-transformation (stream)
+        (make-instance 'draw-text-output-record
+                       :stream stream
+                       :string string
+                       :start 0 :end nil
+                       :origin-x x :origin-y y
+                       :toward-x tx :toward-y ty
+                       :align-x :baseline :align-y :baseline
+                       :transform-glyphs nil
+                       :ink ink :text-style text-style
+                       :line-direction ldir
+                       :page-direction pdir)))))
 
 (defrecord-predicate draw-text-output-record
     (string start end
@@ -1860,7 +1852,8 @@ the associated sheet can be determined."
                                    :page-direction page-direction))
         (let ((record-string (slot-value last-object 'string)))
           (append-string record-string string start end)
-          (reinitialize-instance last-object))
+          (with-identity-transformation (stream)
+            (reinitialize-instance last-object)))
         (let* ((new-string (create-string string start end))
                (record (make-draw-text-output-record
                         stream new-string 0 0 text-style ink)))
@@ -2380,6 +2373,10 @@ the associated sheet can be determined."
     :accessor output-record-dirty
     :initform :select
     :documentation ":create :select :modify :update :delete")
+   (complete-p
+    :accessor output-record-complete-p
+    :initform nil
+    :documentation "False while the displayer runs and after it was left early.")
    (parent-cache
     :accessor parent-cache :initarg :parent-cache
     :documentation "The parent cache in which this updating output record is

@@ -144,17 +144,20 @@
   ;; We need to ensure that there is no open text line so that
   ;; WITH-NEW-OUTPUT-RECORD won't add the line as a SUB-RECORD when the line.
   (stream-close-text-output-record stream)
-  (when-let ((sub-record (sub-record record)))
-    (setf (rectangle-edges* (old-bounds record))
-          (rectangle-edges* sub-record))
-    (delete-output-record sub-record record))
+  (unless (zerop (output-record-count record))
+    (let ((sub-record (sub-record record)))
+      (setf (rectangle-edges* (old-bounds record))
+            (rectangle-edges* sub-record))
+      (delete-output-record sub-record record)))
+  (setf (output-record-complete-p record) nil)
   (let ((cursor (stream-text-cursor stream))
         (*unnamed-output-count* 0))
     (tracking-cursor (stream cursor record)
       (with-stream-draw-record (stream record)
         (with-new-output-record (stream 'standard-sequence-output-record r)
           (setf (new-record record) r)
-          (funcall (output-record-displayer record) stream))))))
+          (funcall (output-record-displayer record) stream)))))
+  (setf (output-record-complete-p record) t))
 
 (defmethod compute-difference-set ((record standard-updating-output-record)
                                    &optional (check-overlapping t)
@@ -372,6 +375,7 @@
             (output-record-start-cursor-position record)))
     (cond
       ((or all-new
+           (not (output-record-complete-p record))
            (not (funcall (output-record-cache-test record)
                          cache-value
                          (output-record-cache-value record))))
