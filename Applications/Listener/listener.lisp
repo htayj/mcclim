@@ -190,7 +190,8 @@
                     (if debugger
                         (clim-debugger:with-debugger () (run-frame-top-level frame))
                         (run-frame-top-level frame))
-                 (disown-frame fm frame)))))
+                 (when (frame-manager frame)
+                   (disown-frame fm frame))))))
       (if new-process
           (values (clim-sys:make-process #'run :name process-name)
                   frame)

@@ -1,3 +1,4 @@
+(load (merge-pathnames "../app-resize/close.lisp" *load-truename*))
 (in-package "CLIM-USER")
 
 (defvar *log* *trace-output*)

@@ -102,11 +102,12 @@
 
 (defmethod adopt-frame :after
     ((fm headless-frame-manager) (frame application-frame))
-  (push frame (slot-value fm 'frames)))
+  (sb-ext:atomic-push frame (slot-value fm 'frames)))
 
 (defmethod disown-frame :before
     ((fm headless-frame-manager) (frame application-frame))
-  (alexandria:removef (slot-value fm 'frames) frame))
+  (sb-ext:atomic-update (slot-value fm 'frames)
+                        (lambda (frames) (remove frame frames))))
 
 (defmethod adopt-frame
     ((fm headless-frame-manager) (frame application-frame))
@@ -157,6 +158,7 @@
   (setf (frame-panes-for-layout frame) nil)
   (setf (%frame-manager frame) nil)
   (setf (slot-value frame 'state) :disowned)
+  (wake-ended-frame frame)
   frame)
 
 (defmethod make-pane-1
