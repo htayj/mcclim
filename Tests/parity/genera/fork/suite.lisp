@@ -12,7 +12,8 @@
 (defparameter *batches*
   '(("regions" 1/1000) ("transformations" 1/1000) ("layout" 1/1000)
     ("presentations" nil) ("types" nil) ("commands" nil) ("editor" nil)
-    ("accept" nil) ("ledger" nil) ("arguments" nil)))
+    ("accept" nil) ("ledger" nil) ("arguments" nil)
+    ("geometry" 1/1000)))
 
 (defun read-forms (name)
   (let ((*package* (find-package "CLIM-USER"))

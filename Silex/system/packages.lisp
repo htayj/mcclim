@@ -1651,6 +1651,20 @@
    #:+toggle-button-view+               ;constant
    #:sheet-pointer-cursor)
 
+  ;;; Drawing, geometry, window and output record names of CLIM 2 on Genera.
+  (:export
+   #:bounding-rectangle-bottom          ;function
+   #:bounding-rectangle-center          ;function
+   #:bounding-rectangle-center*         ;function
+   #:bounding-rectangle-left            ;function
+   #:bounding-rectangle-right           ;function
+   #:bounding-rectangle-set-position    ;generic function
+   #:bounding-rectangle-top             ;function
+   #:fix-coordinate                     ;function
+   #:fix-coordinates                    ;macro
+   #:translate-coordinates              ;macro
+   #:translate-positions)               ;macro
+
    ;;; x11 color names - some are not in the spec - mikemac
   (:export
    #:+snow+ #:+ghost-white+ #:+ghostwhite+ #:+white-smoke+

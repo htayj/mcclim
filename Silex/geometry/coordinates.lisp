@@ -77,3 +77,19 @@
 
 (deftype standard-rectangle-coordinate-vector ()
   '(simple-array coordinate (4)))
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defun expand-translation (operator dx dy places)
+    (unless (evenp (length places))
+      (error "~S needs pairs of places, not ~S." operator places))
+    (once-only (dx dy)
+      `(progn
+         ,@(loop for (x y) on places by #'cddr
+                 collect `(incf ,x ,dx)
+                 collect `(incf ,y ,dy))))))
+
+(defmacro translate-coordinates (x-delta y-delta &body coordinate-pairs)
+  (expand-translation 'translate-coordinates x-delta y-delta coordinate-pairs))
+
+(defmacro translate-positions (x-delta y-delta &body coordinate-pairs)
+  (expand-translation 'translate-positions x-delta y-delta coordinate-pairs))

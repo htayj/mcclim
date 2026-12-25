@@ -8,7 +8,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 source "$here/session.sh"
 export ORACLE_TIMEOUT=${ORACLE_TIMEOUT:-60}
 batches=("$@")
-[ $# -gt 0 ] || batches=(regions transformations presentations types commands accept layout editor ledger arguments)
+[ $# -gt 0 ] || batches=(regions transformations presentations types commands accept layout editor ledger arguments geometry)
 
 open_session
 

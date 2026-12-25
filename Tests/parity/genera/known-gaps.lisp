@@ -111,3 +111,9 @@
 
 ("Genera signals an array error when it copies the text of an empty history"
  "copy-text.empty")
+
+("Genera drops the half unit from the center of a rectangle with integer edges"
+ "geometry.center.odd")
+
+("MAKE-RECTANGLE* returns a standard bounding rectangle in the fork, which can be moved"
+ "geometry.set-position.rectangle")
