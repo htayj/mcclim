@@ -6,8 +6,8 @@ Branch `w/fix-port`, which contains master `14768cda`. Not pushed.
 
 - The five defects are fixed, one commit each. Their pins pass, and both
   `fault-lost-connection` lines are gone from the known-failures files.
-- **One step is open**: `frame-terminated` of `w/fix-frames` is not in master yet. See
-  "To do at the merge".
+- The frame side of `w/fix-frames` is joined. See "Second round", which also replaces some
+  open points below.
 - The `register-resource` assertion on SDL2 was a product defect and is fixed. Its replay
   found three more defects of frames in several processes, which are fixed too.
 - The `frame-disable-enable` flake was a defect of the replay, not of the product.
@@ -144,3 +144,74 @@ After that only the two replays changed. With them:
 | `scripts/gui-replay-all --backend sdl2`, second run, on `3d72fc7b` | 0 | 59 runs pass, one of them the known failure `fault-closed-caller` |
 
 The commits were tested as a whole, not one by one.
+
+## Second round, with `w/fix-frames`
+
+Master `ee8e89d1` is merged in as `2dd7a7df`. This section replaces "To do at the merge",
+the open point on `reorder-sheets`, and the open point on the logs of the other replays.
+
+### The joined code
+
+`handle-event` for `port-terminated-event` on `top-level-sheet-mixin` is in `frames.lisp`
+as agreed, and `fault-lose` passes `climi::frame-port-terminated` to the debugger.
+
+The tests of a lost connection threw out of the frame, so they passed with or without this
+method. They now also take `abort`: `robust.null.lost-connection-ends-frame` has six pins,
+and `fault-lost-connection` wants the frame to end by itself after one report.
+
+That showed one more defect:
+
+| | |
+|---|---|
+| Symptom | After `abort`, the debugger was entered three more times, on CLX and SDL2, with `closed-display` or `sdl2-connection-lost` |
+| Cause | An input editor that is left redraws its buffer and flushes the medium. `port-force-output` was silent on a dead port, `medium-force-output` was not |
+| Fix | `medium-force-output` and `medium-finish-output` do nothing on a dead port, `aa927183` |
+| Why the headless tests missed it | The test port did not refuse a flush. It does now, and without the fix 8 of the 12 pins fail |
+
+`fault-lost-connection`, with half a command typed before the connection is lost: failed 6
+of 6 runs before the fix (without the typed text), passes 3 of 3 on each backend after it.
+Each run logs `FRAME-PORT-TERMINATED` once, `LEFT ENDED after 1 reports` and
+`SECOND PORT WORKS`.
+
+New planted defects: `robust.frames-ignore-their-dead-port` and
+`robust.flushes-reach-dead-ports`.
+
+### `reorder-sheets`
+
+The check of the new order and the replacement of the list are one atomic update. An order
+that another process has overtaken is refused with the errors that existed before.
+
+`sheets.genealogy.reorder-shared-parent`: with the old method the pin failed 5 of 5 times
+with `SHEET-IS-NOT-CHILD`, now it holds 5 of 5. Planted defect:
+`sheets.reordering-loses-siblings`. A subclass of `basic-sheet` that keeps several children
+without `sheet-multiple-child-mixin` can no longer be reordered; there is none in the tree.
+
+### The logs of the replays
+
+There was no common helper. `Tests/gui/log.lisp` has one now, `gui-log:note`, with a stream
+of its own and a lock. All replays that wrote to the shared stream use it, and
+`Tests/gui/README.md` says so. The lock is needed too: in `sdl2-text-focus-change` two
+threads of the replay itself damaged the line.
+
+| Lines intact of 20000, while a second thread writes | Before | After |
+|---|---|---|
+| Second thread like the logger of SDL2 | 84 | 20000 |
+| Second thread of the replay | 208 | 20000 |
+
+| `sdl2-text-focus-change` on SDL2 | Passes |
+|---|---|
+| Before | 26 of 30, each failure on a damaged line |
+| After | 30 of 30 |
+
+### Gates on `aa927183`
+
+| Command | Exit | Result |
+|---|---|---|
+| `scripts/test` | 0 | 49 and 3413 checks pass, 87 warnings, baseline 87 |
+| `scripts/parity-genera` | 0 | 856 checks pass |
+| `scripts/properties`, seeds 421 to 426 | 0 | 1450 of 1453 checks pass, 3 skipped (deep budget only), for each seed |
+| `scripts/properties --planted --seed 421` | 0 | 154 of 154 defects caught by their pins |
+| `scripts/gui-replay-all` | 0 | 59 runs, one known failure: `fault-two-frames scrolled` |
+| `scripts/gui-replay-all --backend sdl2` | 0 | 59 runs pass, no known failure |
+
+Each command ran once. After them only this report changed.
