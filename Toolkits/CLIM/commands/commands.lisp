@@ -270,6 +270,11 @@
 ;;; some unfortunate problems with completion, defaulting, and keyword
 ;;; arguments.
 
+(defmacro define-frame-command (command-table name-and-options args &body body)
+  (destructuring-bind (name &rest options) (ensure-list name-and-options)
+    `(define-command (,name :command-table ,command-table ,@options) ,args
+       ,@body)))
+
 (defmacro define-command (name-and-options args &body body)
   (unless (listp name-and-options)
     (setq name-and-options (list name-and-options)))

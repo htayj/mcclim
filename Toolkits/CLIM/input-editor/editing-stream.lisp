@@ -44,7 +44,7 @@
         (make-instance 'standard-text-cursor
                        :sheet (encapsulating-stream-stream stream)
                        :visibility (if open-p :off nil)))
-  (let* ((buffer (input-editor-buffer stream))
+  (let* ((buffer (editor-buffer stream))
          (line-0 (cluffer:find-line buffer 0))
          (scan-cursor (make-buffer-cursor :lsticky))
          (edit-cursor (make-buffer-cursor :rsticky))
@@ -133,7 +133,7 @@ several lines high."
         (updating-output (stream :unique-id :editor
                                  :cache-test #'eql
                                  :cache-value (cluffer-standard-buffer::current-time
-                                               (input-editor-buffer self)))
+                                               (editor-buffer self)))
           (replay-input-buffer self 0)))
   (replay-typeout self)
   (replay-input-cursor self))
@@ -182,7 +182,7 @@ several lines high."
 ;;; 24.1.1 The Input Editing Stream Protocol
 
 (defmethod stream-input-buffer ((stream standard-input-editing-stream))
-  (internal-buffer-string (input-editor-buffer stream)))
+  (internal-buffer-string (editor-buffer stream)))
 
 (defmethod stream-insertion-pointer ((stream standard-input-editing-stream))
   (cursor-linear-position (find-cursor stream :edit)))
@@ -200,6 +200,21 @@ several lines high."
 
 (defmethod stream-rescanning-p ((stream standard-input-editing-stream))
   (%stream-rescanning-p stream))
+
+(defgeneric input-editor-buffer (stream)
+  (:documentation "Returns a vector of the characters, noise strings and accept results
+in the buffer of STREAM. To change the buffer set the place.")
+  (:method ((stream standard-input-editing-stream))
+    (buffer-items (editor-buffer stream))))
+
+(defgeneric (setf input-editor-buffer) (items stream)
+  (:method (items (stream standard-input-editing-stream))
+    (let ((buffer (editor-buffer stream))
+          (cursor (find-cursor stream :edit)))
+      (smooth-clean-buffer buffer cursor)
+      (smooth-insert-items cursor items))
+    (redraw-input-buffer stream)
+    items))
 
 (defmethod reset-scan-pointer
     ((stream standard-input-editing-stream) &optional (scan-pointer 0))
@@ -270,7 +285,7 @@ several lines high."
   (let ((self stream)
         (sp (stream-scan-pointer stream))
         (scan (find-cursor stream :scan))
-        (ibuf (input-editor-buffer stream))
+        (ibuf (editor-buffer stream))
         (time (input-editor-display-timestamp stream))
         (plan (make-array 0 :adjustable t :fill-pointer 0)))
     ;; We keep track only of modified lines, everything else creates itself by
@@ -314,9 +329,8 @@ several lines high."
                (otherwise (stream-write-string stream
                                                (present-to-string item)))))
            (replay-noise-object (item stream)
-             (with-text-face (stream :roman)
-               (with-text-face (stream :italic)
-                 (write-noise-object item stream))))
+             (with-text-style (stream (noise-string-text-style item))
+               (write-noise-object item stream)))
            (replay-value-object (item stream)
              (surrounding-output-with-border
                  (stream :padding-y -1 :padding-right -1 :filled t
@@ -824,7 +838,25 @@ several lines high."
 
 (defclass noise-string ()
   ((format-string :initarg :format-string :reader noise-string-format-string)
-   (format-args :initarg :format-args :reader noise-string-format-args)))
+   (format-args :initarg :format-args :reader noise-string-format-args)
+   (unique-id :initarg :unique-id :initform nil :reader noise-string-unique-id)
+   (text-style :initarg :text-style :initform '(nil :italic nil)
+               :reader noise-string-text-style)))
+
+(defun make-noise-string (&key (display-string "") unique-id
+                               (text-style '(nil nil :smaller)))
+  (make-instance 'noise-string :format-string "~A"
+                               :format-args (list display-string)
+                               :unique-id unique-id
+                               :text-style text-style))
+
+(defun make-accept-result (&key (display-string "") unique-id text-style object type)
+  (declare (ignore text-style))
+  (make-instance 'accept-result :object object :type type :view +textual-view+
+                                :items display-string :string display-string
+                                :atomic nil :acceptable-p t
+                                :for-context-type type
+                                :query-identifier unique-id))
 
 (defmethod equals ((a noise-string) (b noise-string)) t)
 

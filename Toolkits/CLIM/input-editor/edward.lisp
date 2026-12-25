@@ -16,7 +16,7 @@
 (defclass edward-mixin ()
   ((edward-buffer
     :initarg :input-buffer
-    :reader input-editor-buffer
+    :reader editor-buffer
     :initform (make-internal-buffer))
    (cursors                             ; aka "points"
     :reader cursors
@@ -44,7 +44,7 @@
     :initform nil)))
 
 (defmethod initialize-instance :after ((editor edward-mixin) &key)
-  (let* ((buffer (input-editor-buffer editor))
+  (let* ((buffer (editor-buffer editor))
          (line-0 (cluffer:find-line buffer 0))
          (cursor (make-buffer-cursor :rsticky)))
     (attach-mark cursor line-0)
@@ -212,13 +212,13 @@
     (flet ((account-for-line (line)
              (incf maximal-y line-height)
              (maxf maximal-x (text-size editor (line-string line)))))
-      (map-over-lines #'account-for-line (input-editor-buffer editor))
+      (map-over-lines #'account-for-line (editor-buffer editor))
       (values maximal-x maximal-y))))
 
 ;;; FIXME implement the soft line wrapping
 (defun edward-cursor-position-from-coordinates (editor rel-x rel-y)
   "Computes the cursor position based on the relative pointer coordinates."
-  (let* ((buffer (input-editor-buffer editor))
+  (let* ((buffer (editor-buffer editor))
          (lin-h (text-style-height (medium-text-style editor) editor))
          (linum (truncate rel-y lin-h))
          (licnt (cluffer:line-count buffer))
