@@ -126,6 +126,34 @@
   (:panes (canvas :application :scroll-bars nil))
   (:layouts (default canvas)))
 
+(defvar *cleared-areas* nil)
+
+(defmethod medium-clear-area :after ((medium clim-null:null-medium) left top right bottom)
+  (when *cleared-areas*
+    (vector-push-extend (mapcar #'round
+                                (multiple-value-list
+                                 (bounding-rectangle*
+                                  (transform-region (medium-transformation medium)
+                                                    (make-rectangle* left top right bottom)))))
+                        *cleared-areas*)))
+
+(test ledger.medium-clear-area
+  "Clearing an area of a stream reaches the window and leaves the history alone."
+  (with-ledger-frame (frame 'ledger-canvas-frame :width 100 :height 100)
+    (let ((stream (find-pane-named frame 'canvas))
+          (*cleared-areas* (make-array 0 :adjustable t :fill-pointer t)))
+      (draw-rectangle* stream 0 0 50 50)
+      (with-translation (stream 5 7)
+        (medium-clear-area stream 10 10 20 20))
+      (is (equalp #((15 17 25 27)) *cleared-areas*))
+      (is (= 1 (output-record-count (stream-output-history stream))))
+      (with-output-recording-options (stream :draw nil)
+        (medium-clear-area stream 10 10 20 20))
+      (is (= 1 (length *cleared-areas*)))
+      (with-output-recording-options (stream :record nil)
+        (medium-clear-area stream 10 10 20 20))
+      (is (= 2 (length *cleared-areas*))))))
+
 (test ledger.replay
   "Replaying a record draws it, does not record it again, and obeys the drawing switch."
   (with-ledger-frame (frame 'ledger-canvas-frame :width 100 :height 100)

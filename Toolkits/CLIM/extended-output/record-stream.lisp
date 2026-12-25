@@ -787,6 +787,15 @@ add output recording facilities. It is not instantiable."))
     (with-output-recording-options (self2 :record nil :draw t)
       (call-next-method))))
 
+(defmethod medium-clear-area ((stream output-recording-stream) left top right bottom)
+  (declare (ignore left top right bottom))
+  (when (stream-drawing-p stream)
+    (force-output stream)
+    (let ((transformation (medium-transformation stream)))
+      (with-output-recording-options (stream :record nil)
+        (letf (((medium-transformation stream) transformation))
+          (call-next-method))))))
+
 ;;; Text metrics are heavily dependent on the port, so we must use the
 ;;; specialized medium allocated by it. -- jd 2024-11-13
 

@@ -261,10 +261,10 @@
   robust.raster.redisplay-restarts-repaint-frame :display :table :skip-redisplay)
 (define-regression robust.raster.command-output-is-drawn-at-once.border
   robust.raster.command-output-is-drawn-at-once :border)
-(define-regression robust.raster.cleared-pane-is-redisplayed.outline
-  robust.raster.cleared-pane-is-redisplayed outline)
 (define-regression robust.raster.failed-incremental-display-is-completed.pin-1
   robust.raster.failed-incremental-display-is-completed)
+(define-regression robust.raster.cleared-pane-is-redisplayed.outline
+  robust.raster.cleared-pane-is-redisplayed outline)
 (define-regression robust.raster.graph-is-drawn-at-once.pin-1
   robust.raster.graph-is-drawn-at-once)
 (define-regression robust.raster.translated-text-is-drawn-at-once.pin-1

@@ -1578,15 +1578,6 @@ the associated sheet can be determined."
                                                right top)
                                 t filled)))))
 
-(defmethod medium-clear-area ((stream output-recording-stream) left top right bottom)
-  (declare (ignore left top right bottom))
-  (cond
-    ((stream-recording-p stream)
-     ;; dispatch-repaint?
-     nil)
-    ((stream-drawing-p stream)
-     (call-next-method))))
-
 (defmethod* (setf output-record-position) :around
   (nx ny (self draw-rectangle-output-record))
   (with-output-record-offset (dx dy ox oy nx ny self)
@@ -2375,10 +2366,6 @@ the associated sheet can be determined."
    (fixed-position
     :accessor output-record-fixed-position
     :initarg :fixed-position :initform nil)
-   (complete-p
-    :accessor output-record-complete-p
-    :initform nil
-    :documentation "False while the displayer runs and after it was left early.")
    (displayer
     :accessor output-record-displayer
     :initarg :displayer)
@@ -2386,6 +2373,10 @@ the associated sheet can be determined."
     :accessor output-record-dirty
     :initform :select
     :documentation ":create :select :modify :update :delete")
+   (complete-p
+    :accessor output-record-complete-p
+    :initform nil
+    :documentation "False while the displayer runs and after it was left early.")
    (parent-cache
     :accessor parent-cache :initarg :parent-cache
     :documentation "The parent cache in which this updating output record is
