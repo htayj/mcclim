@@ -6,18 +6,54 @@
   robust.null.display-offers-abort :display)
 (define-regression robust.null.debugger-offers-exit.command
   robust.null.debugger-offers-exit :command)
+(define-regression robust.null.top-level-restart-restores-frame.command
+  robust.null.top-level-restart-restores-frame :command)
+(define-regression robust.null.top-level-restart-restores-frame.dialog
+  robust.null.top-level-restart-restores-frame :dialog)
+(define-regression robust.null.exit-restart-ends-frame.command
+  robust.null.exit-restart-ends-frame :command)
+(define-regression robust.null.exit-restart-ends-frame.display
+  robust.null.exit-restart-ends-frame :display)
 (define-regression robust.null.translator-error-reaches-debugger.translator
   robust.null.translator-error-reaches-debugger :translator)
 (define-regression robust.null.translator-error-reaches-debugger.drag-body
   robust.null.translator-error-reaches-debugger :drag-body)
 (define-regression robust.null.ending-caller-ends-dialog.delete
   robust.null.ending-caller-ends-dialog :delete)
-(define-regression robust.null.refused-window-leaves-no-dialog.pin-1
-  robust.null.refused-window-leaves-no-dialog)
+(define-regression robust.null.ending-caller-ends-dialog.exit
+  robust.null.ending-caller-ends-dialog :exit)
+(define-regression robust.null.exit-reaches-other-process.own-window
+  robust.null.exit-reaches-other-process :own-window)
+(define-regression robust.null.exit-reaches-other-process.accept
+  robust.null.exit-reaches-other-process :accept)
+(define-regression robust.null.refused-window-leaves-no-dialog.enable
+  robust.null.refused-window-leaves-no-dialog :enable)
+(define-regression robust.null.refused-window-leaves-no-dialog.realize
+  robust.null.refused-window-leaves-no-dialog :realize)
 (define-regression robust.null.destroyed-frame-ends.dialog
   robust.null.destroyed-frame-ends :dialog)
 (define-regression robust.null.destroyed-frame-ends.accept
   robust.null.destroyed-frame-ends :accept)
+(define-regression robust.null.destroyed-frame-ends.own-window
+  robust.null.destroyed-frame-ends :own-window)
+(define-regression robust.null.terminated-frame-ends.own-window-abort
+  robust.null.terminated-frame-ends :own-window :abort)
+(define-regression robust.null.terminated-frame-ends.own-window-return-to-top-level
+  robust.null.terminated-frame-ends :own-window :return-to-top-level)
+(define-regression robust.null.terminated-frame-ends.accept-return-to-top-level
+  robust.null.terminated-frame-ends :accept :return-to-top-level)
+(define-regression robust.null.frame-destroyed-from-outside-ends.accept
+  robust.null.frame-destroyed-from-outside-ends :accept)
+(define-regression robust.null.frame-may-destroy-itself.command
+  robust.null.frame-may-destroy-itself :command)
+(define-regression robust.null.frame-may-destroy-itself.activate
+  robust.null.frame-may-destroy-itself :activate)
+(define-regression robust.null.disowned-frame-ends.track
+  robust.null.disowned-frame-ends :track)
+(define-regression robust.null.closed-window-stream-ends-its-loop.pin-1
+  robust.null.closed-window-stream-ends-its-loop)
+(define-regression robust.null.frames-come-and-go-at-once.pin-1
+  robust.null.frames-come-and-go-at-once)
 (define-regression robust.raster.failed-incremental-display-is-completed.pin-1
   robust.raster.failed-incremental-display-is-completed)
 (define-regression robust.raster.cleared-pane-is-redisplayed.outline

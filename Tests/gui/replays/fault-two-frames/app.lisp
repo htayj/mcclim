@@ -20,7 +20,7 @@
   (let ((restart (find-if (lambda (restart)
                             (or (eq (restart-name restart) 'climi::skip-redisplay)
                                 (string= (princ-to-string restart)
-                                         "Return to application command loop.")))
+                                         "Return to Victim command level")))
                           (compute-restarts condition))))
     (cond (restart (invoke-restart restart))
           (t (note "NO RESTART")

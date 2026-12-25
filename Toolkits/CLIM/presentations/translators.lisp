@@ -524,17 +524,8 @@ ignored, except those of OR and AND, which are types."
                (find-presentation-translators ptype ctype table))
          t)))
 
-(defparameter *catch-presentation-translator-errors-p* t)
 (defgeneric call-presentation-translator
     (translator presentation context-type frame event window x y)
-  (:method :around (translator presentation context-type frame event window x y)
-    (declare (ignore presentation context-type frame event window x y))
-    (if *catch-presentation-translator-errors-p*
-        (handler-case (call-next-method)
-          (serious-condition (c)
-            (format *debug-io* "~&Error while calling translator ~a:~%~a" translator c)
-            (values nil nil nil)))
-        (call-next-method)))
   (:method ((translator presentation-translator) presentation context-type
             frame event window x y)
     ;; Let the translator return an explict ptype of nil to, in effect, abort the

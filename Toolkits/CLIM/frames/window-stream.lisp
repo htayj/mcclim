@@ -38,7 +38,11 @@
   (declare (ignore abort))
   (when-let* ((frame (pane-frame stream))
               (fm (frame-manager frame)))
-    (disown-frame fm frame))
+    (disown-frame fm frame)
+    (let ((sheet (frame-top-level-sheet frame)))
+      (event-unread sheet (make-instance 'lambda-event
+                                         :sheet sheet
+                                         :thunk (lambda () (frame-exit frame))))))
   (when (next-method-p)
     (call-next-method)))
 

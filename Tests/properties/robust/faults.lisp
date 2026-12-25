@@ -373,6 +373,8 @@
                                        (floor (sheets-window-width window))
                                        (floor (sheets-window-height window))))
         (:delete (sheets-send-server-event port :delete window))
+        (:end-from-outside
+         (fault-end-from-outside (robust-frame session) (first arguments)))
         (:do (fault-queue-event session 'climi::lambda-event :thunk (first arguments)))))))
 
 ;;; What must be the same after a fault
@@ -546,14 +548,13 @@ FINISH is called with the session at the end, after one more command."
 (defun fault-run (server-path site operations
                   &key (action #'fault-signal) (restarts '(abort)) (nesting :plain)
                     (check (constantly nil)) (debugged 1) (outcome :exhausted)
-                    (catch-errors nil) (first-site nil) (finish (constantly nil)))
+                    (first-site nil) (finish (constantly nil)))
   "Run the frame and a neighbour. Return the report after all checks."
   (robust-call-with-port
    server-path
    (lambda (port)
      (let* ((*fault-site* first-site)
             (*fault-action* action)
-            (climi::*catch-presentation-translator-errors-p* catch-errors)
             (manager (find-frame-manager :port port))
             (neighbour (make-application-frame 'robust-neighbour :frame-manager manager
                                                                  :enable t))
@@ -569,7 +570,8 @@ FINISH is called with the session at the end, after one more command."
                            (eq outcome :exhausted) finish)
              (fault-report-outcome report)
              (catch 'sheets-script-exhausted
-               (handler-bind ((fault-injected #'invoke-debugger))
+               (handler-bind (((or fault-injected climi::frame-port-terminated)
+                                #'invoke-debugger))
                  (run-frame-top-level frame))
                :exited))
        (holds (null *fault-site*) "the place is not reached")
@@ -689,7 +691,12 @@ queue has no port, and only a scheduled event can reach it."
   (ecase exit
     (:delete '(:delete))
     (:exit `(:do ,(lambda () (fault-map-frames #'frame-exit))))
-    (:destroy `(:do ,(lambda () (fault-map-frames #'destroy-frame))))))
+    (:exit-from-outside '(:end-from-outside :exit))
+    (:destroy `(:do ,(lambda () (fault-map-frames #'destroy-frame))))
+    (:destroy-from-outside '(:end-from-outside :destroy))
+    (:disown `(:do ,(lambda ()
+                      (fault-map-frames
+                       (lambda (frame) (disown-frame (frame-manager frame) frame))))))))
 
 (defproperty robust.null.ending-frame-leaves-nothing
     ((context (gen-fault-context)) (exit (gen-member :delete :exit)))
@@ -786,13 +793,23 @@ queue has no port, and only a scheduled event can reach it."
 
 (defproperty robust.null.display-offers-abort
     ((site (gen-fault-site *fault-display-sites*)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "an error in a display function offers no abort restart")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (fault-signal-at '(:robust-null) site :plain :restarts '(abort)))
 
+(defun gen-fault-frame-site ()
+  (gen-fault-site (remove :own-dialog (mapcar #'first *fault-sites*))))
+
+(defproperty robust.null.top-level-restart-restores-frame ((site (gen-fault-frame-site)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (fault-signal-at '(:robust-null) site :plain :restarts '(climi::return-to-top-level)))
+
+(defproperty robust.null.exit-restart-ends-frame ((site (gen-fault-frame-site)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (fault-signal-at '(:robust-null) site :plain
+                   :restarts '(climi::exit-frame) :outcome :exited))
+
 (defproperty robust.null.debugger-offers-exit ((site (gen-member :command :display)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "the debugger offers no restart that exits the frame")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (let ((outside (compute-restarts))
         (reports '()))
     (flet ((note (site)
@@ -807,11 +824,8 @@ queue has no port, and only a scheduled event can reach it."
 
 (defproperty robust.null.translator-error-reaches-debugger
     ((site (gen-member :translator :drag-body)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "errors in presentation translators are swallowed")
-  (let ((*debug-io* (make-two-way-stream (make-concatenated-stream)
-                                         (make-broadcast-stream))))
-    (fault-signal-at '(:robust-null) site :plain :catch-errors t)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (fault-signal-at '(:robust-null) site :plain))
 
 ;;; The same input without a fault
 
@@ -1027,14 +1041,34 @@ is entered. Return how often that was."
 ;;; Dialogs in their own window
 
 (defproperty robust.null.ending-caller-ends-dialog ((exit (gen-member :delete :exit)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "a dialog in its own window waits forever after its caller is closed")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (fault-end-in :own-window exit))
 
-(defproperty robust.null.refused-window-leaves-no-dialog ()
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "a dialog whose window cannot be shown stays adopted")
-  (fault-run '(:robust-null) :enable '((:command com-fault-wait :own-window))))
+;;; The frame has to end in its own process, not in the one that asks for it.
+
+(defun fault-in-other-process (function)
+  (let ((errors '()))
+    (sb-thread:join-thread
+     (sb-thread:make-thread (lambda ()
+                              (handler-case (funcall function)
+                                (error (condition) (push condition errors))))))
+    (holds (null errors))))
+
+(defun fault-end-from-outside (frame exit)
+  (fault-in-other-process (lambda ()
+                            (ecase exit
+                              (:exit (frame-exit frame))
+                              (:destroy (destroy-frame frame))))))
+
+(defproperty robust.null.exit-reaches-other-process ((context (gen-fault-context)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify context)
+  (fault-end-in context :exit-from-outside))
+
+(defproperty robust.null.refused-window-leaves-no-dialog
+    ((request (gen-member :enable :realize)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (fault-run '(:robust-null) request '((:command com-fault-wait :own-window))))
 
 (defproperty robust.null.first-display-may-fail ((site (gen-fault-site *fault-display-sites*)))
     (:suite :mcclim.properties.robust :cost :stateful)
@@ -1042,6 +1076,86 @@ is entered. Return how often that was."
              :first-site site :restarts '(climi::skip-redisplay)))
 
 (defproperty robust.null.destroyed-frame-ends ((context (gen-fault-context)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "the top level of a destroyed frame waits forever")
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify context)
   (fault-end-in context :destroy))
+
+(defproperty robust.null.frame-destroyed-from-outside-ends ((context (gen-fault-context)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify context)
+  (fault-end-in context :destroy-from-outside))
+
+(defproperty robust.null.disowned-frame-ends
+    ((context (gen-member :dialog :own-window :menu :track :track-windows
+                          :track-presentations :dragging)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify context)
+  (fault-end-in context :disown))
+
+(defproperty robust.null.closed-window-stream-ends-its-loop ()
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (let ((climi::*all-ports* '())
+        (climi::*default-frame-manager* nil))
+    (let* ((port (find-port :server-path '(:null)))
+           (before (clim-sys:all-processes))
+           (clim-sys:*multiprocessing-p* t)
+           (window (open-window-stream :port port))
+           (loops (set-difference (clim-sys:all-processes) before)))
+      (holds (= (length loops) 1))
+      (close window)
+      (holds (not (eq (sb-thread:join-thread (first loops) :timeout 5 :default :timeout)
+                      :timeout))
+             "the event loop of the window waits")
+      (destroy-port port))))
+
+(defproperty robust.null.frame-may-destroy-itself
+    ((site (gen-member :command :event :activate :value-changed)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (fault-signal-at '(:robust-null) site :plain
+                   :action (lambda (site)
+                             (declare (ignore site))
+                             (destroy-frame *application-frame*))
+                   :debugged 0 :outcome :exited))
+
+;;; The port reports to a frame that it has died. The frame ends, whatever restart is
+;;; taken and whatever the frame waits for.
+
+(defproperty robust.null.terminated-frame-ends
+    ((context (gen-fault-context))
+     (restart (gen-member :abort :return-to-top-level :exit-frame)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify context)
+  (fault-run '(:robust-null) nil
+             `(,@(fault-enter context)
+               (:do ,(lambda ()
+                       (fault-map-frames
+                        (lambda (frame) (climi::frame-terminated frame "no reason"))))))
+             :restarts (list (if (eq restart :abort)
+                                 'abort
+                                 (find-symbol (string restart) '#:climi)))
+             :outcome :exited))
+
+;;; Frames that run in several processes share the frame manager.
+
+(defproperty robust.null.frames-come-and-go-at-once ()
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (let ((manager (make-instance 'climi::headless-frame-manager))
+        (frames (loop repeat 4 collect (make-instance 'climi::standard-application-frame)))
+        (start (sb-thread:make-semaphore)))
+    (let ((threads
+            (loop for frame in frames
+                  collect (let ((frame frame))
+                            (sb-thread:make-thread
+                             (lambda ()
+                               (sb-thread:wait-on-semaphore start)
+                               (flet ((count-frame ()
+                                        (count frame (frame-manager-frames manager))))
+                                 (loop repeat 2000
+                                       do (adopt-frame manager frame)
+                                       count (/= (count-frame) 1)
+                                       do (disown-frame manager frame)
+                                       count (/= (count-frame) 0)))))))))
+      (sb-thread:signal-semaphore start (length threads))
+      (holds (every #'zerop (mapcar #'sb-thread:join-thread threads))
+             "a frame is missing after it was adopted, or listed after it was disowned"))
+    (holds (null (frame-manager-frames manager)))))

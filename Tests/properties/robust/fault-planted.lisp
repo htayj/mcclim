@@ -115,3 +115,80 @@
   (lambda (port function)
     (declare (ignore port))
     (funcall function)))
+
+(define-planted-defect robust.dialogs-outlive-their-caller
+    (:suite :mcclim.properties.robust
+     :method (frame-exit (climi::standard-application-frame)))
+  (lambda (frame)
+    (when (member climi::*top-level-frame* (list frame nil))
+      (call-original frame))))
+
+(define-planted-defect robust.ended-frames-sleep
+    (:suite :mcclim.properties.robust :function climi::wake-ended-frame)
+  (lambda (frame)
+    (declare (ignore frame))))
+
+(define-planted-defect robust.destroyed-frames-wait
+    (:suite :mcclim.properties.robust
+     :method (destroy-frame (application-frame)))
+  (lambda (frame)
+    (if (climi::frame-process frame)
+        (disable-frame frame)
+        (call-original frame))))
+
+(define-planted-defect robust.closed-window-streams-wait
+    (:suite :mcclim.properties.robust :method (close (climi::window-stream)))
+  (lambda (stream &key abort)
+    (declare (ignore abort))
+    (disown-frame (frame-manager (pane-frame stream)) (pane-frame stream))))
+
+(define-planted-defect robust.refused-frames-stay-adopted
+    (:suite :mcclim.properties.robust
+     :method (enable-frame (application-frame)))
+  (lambda (frame)
+    (handler-bind ((error (lambda (condition)
+                            (declare (ignore condition))
+                            (setf (climi::%frame-manager frame) nil))))
+      (call-original frame))))
+
+(define-planted-defect robust.command-level-offers-no-abort
+    (:suite :mcclim.properties.robust :function climi::invoke-at-command-level)
+  (lambda (frame continuation)
+    (declare (ignore frame))
+    (values (funcall continuation) nil)))
+
+(define-planted-defect robust.frames-offer-no-exit
+    (:suite :mcclim.properties.robust :function climi::invoke-with-exit-restart)
+  (lambda (frame continuation)
+    (declare (ignore frame))
+    (funcall continuation)))
+
+(define-planted-defect robust.frames-offer-no-top-level
+    (:suite :mcclim.properties.robust :function climi::invoke-with-top-level-restart)
+  (lambda (frame continuation)
+    (declare (ignore frame))
+    (funcall continuation)))
+
+(define-planted-defect robust.translators-swallow-errors
+    (:suite :mcclim.properties.robust
+     :method (climi::call-presentation-translator
+              (climi::presentation-translator t t t t t t t)))
+  (lambda (&rest arguments)
+    (handler-case (apply #'call-original arguments)
+      (error () (values nil nil nil)))))
+
+(define-planted-defect robust.dead-ports-are-forgotten
+    (:suite :mcclim.properties.robust
+     :method (climi::frame-terminated (climi::standard-application-frame t)))
+  (lambda (frame cause)
+    (declare (ignore frame))
+    (with-simple-restart (abort "Forget it")
+      (error 'climi::frame-port-terminated :frame *application-frame* :cause cause))))
+
+(define-planted-defect robust.adoptions-overwrite-each-other
+    (:suite :mcclim.properties.robust
+     :method (adopt-frame :after (climi::headless-frame-manager application-frame)))
+  (lambda (manager frame)
+    (let ((frames (frame-manager-frames manager)))
+      (sleep 1/100000)
+      (setf (slot-value manager 'climi::frames) (cons frame frames)))))
