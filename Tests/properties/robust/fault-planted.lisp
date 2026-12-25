@@ -137,3 +137,11 @@
     (declare (ignore frame))
     (with-simple-restart (abort "Forget it")
       (error 'climi::frame-port-terminated :frame *application-frame* :cause cause))))
+
+(define-planted-defect robust.adoptions-overwrite-each-other
+    (:suite :mcclim.properties.robust
+     :method (adopt-frame :after (climi::headless-frame-manager application-frame)))
+  (lambda (manager frame)
+    (let ((frames (frame-manager-frames manager)))
+      (sb-thread:thread-yield)
+      (setf (slot-value manager 'climi::frames) (cons frame frames)))))

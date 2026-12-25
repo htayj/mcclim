@@ -1128,3 +1128,25 @@ is entered. Return how often that was."
                                  'abort
                                  (find-symbol (string restart) '#:climi)))
              :outcome :exited))
+
+;;; Frames that run in several processes share the frame manager.
+
+(defproperty robust.null.frames-come-and-go-at-once ()
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (let ((manager (make-instance 'climi::headless-frame-manager))
+        (kept (loop repeat 4 collect (make-instance 'climi::standard-application-frame)))
+        (start (sb-thread:make-semaphore)))
+    (let ((threads
+            (loop for frame in kept
+                  collect (let ((frame frame))
+                            (sb-thread:make-thread
+                             (lambda ()
+                               (sb-thread:wait-on-semaphore start)
+                               (loop repeat 200
+                                     do (adopt-frame manager frame)
+                                        (disown-frame manager frame))
+                               (adopt-frame manager frame)))))))
+      (sb-thread:signal-semaphore start (length threads))
+      (mapc #'sb-thread:join-thread threads))
+    (holds (alexandria:set-equal kept (frame-manager-frames manager)))
+    (holds (= (length kept) (length (frame-manager-frames manager))))))

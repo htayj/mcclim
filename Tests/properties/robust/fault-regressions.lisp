@@ -64,6 +64,8 @@
   robust.null.disowned-frame-ends :track)
 (define-regression robust.null.closed-window-stream-ends-its-loop.pin-1
   robust.null.closed-window-stream-ends-its-loop)
+(define-regression robust.null.frames-come-and-go-at-once.pin-1
+  robust.null.frames-come-and-go-at-once)
 (define-regression robust.raster.failed-incremental-display-is-completed.pin-1
   robust.raster.failed-incremental-display-is-completed)
 (define-regression robust.raster.cleared-pane-is-redisplayed.outline
