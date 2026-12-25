@@ -111,3 +111,15 @@
 
 ("Genera signals an array error when it copies the text of an empty history"
  "copy-text.empty")
+
+("A toggle button without an indicator type is a check box in the fork and a radio button on Genera"
+ "name.gadget-indicator-type.default")
+
+("The fork accepts a completion with an option pane and a bounded real with a slider in a gadget dialog"
+ "name.decode-indirect-view.choices")
+
+("Genera checks only the parameters of an integer type in PRESENTATION-TYPEP-METHOD, the fork the object too"
+ "name.presentation-typep-method")
+
+("Genera keeps the first items of a list pane as objects of its own, the fork as they were given"
+ "name.set-gadget-items")

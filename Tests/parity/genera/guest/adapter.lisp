@@ -102,3 +102,8 @@
   (values (scl:arglist (or (find-symbol name "CLIM")
                            (find-symbol name "CLIM-SILICA")
                            (find-symbol name "CLIM-INTERNALS")))))
+
+(defun type-key (name)
+  (clos:class-prototype (clim-internals::find-presentation-type-class name)))
+
+(defun parity-application-frame () *parity-frame*)

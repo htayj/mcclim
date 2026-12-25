@@ -22,7 +22,10 @@
 ;;; 30.4.3 The abstract menu-button Gadget
 
 (defclass menu-button (labelled-gadget-mixin value-gadget)
-  ()
+  ((indicator-type :type (member :one-of :some-of)
+                   :initarg :indicator-type
+                   :reader gadget-indicator-type
+                   :initform :some-of))
   (:documentation "The value is a button"))
 
 ;;; 30.4.4 The abstract scroll-bar Gadget
@@ -59,6 +62,41 @@
                      :min-value 0
                      :max-value 1
                      :orientation :vertical))
+
+(defun scroll-bar-extent (scroll-bar)
+  (let ((extent (+ (gadget-range scroll-bar) (scroll-bar-thumb-size scroll-bar))))
+    (if (zerop extent) 1 extent)))
+
+(defgeneric scroll-bar-current-value (scroll-bar)
+  (:documentation "Returns the part of the contents that is before the visible part, as a
+fraction of all the contents.")
+  (:method ((pane scroll-bar))
+    (/ (- (gadget-value pane) (gadget-min-value pane))
+       (scroll-bar-extent pane))))
+
+(defgeneric scroll-bar-current-size (scroll-bar)
+  (:documentation "Returns the visible part of the contents, as a fraction of all the
+contents.")
+  (:method ((pane scroll-bar))
+    (/ (scroll-bar-thumb-size pane) (scroll-bar-extent pane))))
+
+(defgeneric (setf scroll-bar-current-value) (fraction scroll-bar)
+  (:method (fraction (pane scroll-bar))
+    (setf (gadget-value pane)
+          (clamp (+ (gadget-min-value pane) (* fraction (scroll-bar-extent pane)))
+                 (gadget-min-value pane)
+                 (gadget-max-value pane)))
+    fraction))
+
+(defgeneric (setf scroll-bar-current-size) (fraction scroll-bar)
+  (:method (fraction (pane scroll-bar))
+    (let ((value (scroll-bar-current-value pane)))
+      (setf (scroll-bar-thumb-size pane)
+            (if (< fraction 1)
+                (/ (* fraction (gadget-range pane)) (- 1 fraction))
+                (gadget-range pane)))
+      (setf (scroll-bar-current-value pane) value))
+    fraction))
 
 (defmethod drag-callback ((pane scroll-bar) client gadget-id value)
   (declare (ignore client gadget-id))
@@ -250,19 +288,22 @@ and must never be nil.")
 
 (defclass meta-list-pane ()
   ((mode        :initarg :mode
-                :initform :exclusive
-                :reader list-pane-mode
+                :initform :one-of
+                :accessor list-pane-mode
                 :type (member :one-of :some-of :exclusive :nonexclusive))
    (items       :initarg :items
                 :initform nil
+                :accessor set-gadget-items
                 :reader list-pane-items
                 :type sequence)
    (name-key    :initarg :name-key
                 :initform #'princ-to-string
+                :accessor set-gadget-name-key
                 :reader list-pane-name-key
                 :documentation "A function to be applied to items to gain a printable representation")
    (value-key   :initarg :value-key
                 :initform #'identity
+                :accessor set-gadget-value-key
                 :reader list-pane-value-key
                 :documentation "A function to be applied to items to gain its value
                                 for the purpose of GADGET-VALUE.")
@@ -272,6 +313,7 @@ and must never be nil.")
                           :documentation "A function to be applied to items to find the presentation types for their values, or NIL.")
    (test        :initarg :test
                 :initform #'eql
+                :accessor set-gadget-test
                 :reader list-pane-test
                 :documentation "A function to compare two items for equality.")))
 

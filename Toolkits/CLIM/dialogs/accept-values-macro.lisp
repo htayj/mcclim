@@ -34,6 +34,10 @@
 
 (in-package "CLIM-INTERNALS")
 
+(defun dialog-frame-manager ()
+  (or (and *application-frame* (frame-manager *application-frame*))
+      (find-frame-manager)))
+
 ;;; FIXME some initargs are for the frame (frame-class, command-table, ...), and
 ;;; some are for the stream (scroll-bars, width, height, ...). -- jd 2025-09-23
 (define-application-frame accept-values
@@ -47,6 +51,7 @@
    ;; Moreover we need to keep track of the following options:
    (exit-boxes
     :initarg :exit-boxes
+    :initform (frame-manager-default-exit-boxes (dialog-frame-manager))
     :reader accept-values-exit-boxes)
    (initially-select-query-identifier
     :initarg :initially-select-query-identifier
@@ -58,7 +63,7 @@
     :initform nil)
    (align-prompts
     :initarg :align-prompts
-    :reader align-prompts
+    :accessor align-prompts
     :initform nil)
    ;; Frame options
    (own-window
@@ -68,7 +73,7 @@
    ;; Stream options (applicable only when OWN-WINDOW is true).
    (view
     :initarg :default-view
-    :initform +gadget-dialog-view+
+    :initform (frame-manager-dialog-view (dialog-frame-manager))
     :accessor stream-default-view)
    (label
     :initarg :label
@@ -84,8 +89,6 @@
                                     :label label
                                     :default-view view
                                     :width 480 :height 360))))
-  (:default-initargs :exit-boxes '((:exit "Submit this form" :label "OK")
-                                   (:abort "Abort this form" :label "Cancel")))
   (:command-table (accept-values :inherit-from (accept-values-pane)
                                  :inherit-menu t)))
 
@@ -292,21 +295,23 @@
         (av-execute-action av #'av-macro-cancel t))))
 
 (defmethod display-exit-boxes ((frame accept-values) stream view)
-  (declare (ignore stream view))
+  (declare (ignore stream))
   (let ((exits (accept-values-exit-boxes frame))
+        (labels (frame-manager-exit-box-labels (dialog-frame-manager) frame view))
         (av-stream frame))
     (flet ((draw-exit (exit-button)
-             (destructuring-bind (button pdoc
-                                  &key (label (string-capitalize button)))
-                 exit-button
-               (accept-values-command-button
-                   (av-stream :documentation pdoc
-                              :query-identifier `(av ,button)
-                              :resynchronize t)
-                   label
-                 (ecase button
-                   (:exit (av-macro-submit))
-                   (:abort (av-macro-cancel)))))))
+             (destructuring-bind (button &rest arguments) exit-button
+               (destructuring-bind (&key (label (or (second (assoc button labels))
+                                                    (string-capitalize button))))
+                   (rest arguments)
+                 (accept-values-command-button
+                     (av-stream :documentation (first arguments)
+                                :query-identifier `(av ,button)
+                                :resynchronize t)
+                     label
+                   (ecase button
+                     (:exit (av-macro-submit))
+                     (:abort (av-macro-cancel))))))))
       (loop for button in exits
             when button do
               (draw-exit button)))))
@@ -378,7 +383,10 @@
   (declare (ignore ptype view args))
   (if (align-prompts stream)
       (let (result)
-        (formatting-cell (stream :align-x :right :align-y :center)
+        (formatting-cell (stream :align-x (if (eq (align-prompts stream) :left)
+                                              :left
+                                              :right)
+                                 :align-y :center)
           (setq result (multiple-value-list (call-next-method))))
         (apply #'values result))
       (call-next-method)))
@@ -394,9 +402,39 @@
 
 (defmethod display-av-queries :around ((frame accept-values) stream view)
   (declare (ignore stream view))
-  (if (align-prompts frame)
-      (let (result)
-        (formatting-table (frame)
-          (setq result (multiple-value-list (call-next-method))))
-        (apply #'values result))
-      (call-next-method)))
+  (let ((alignment (shiftf (align-prompts frame) nil)))
+    (unwind-protect
+         (invoke-with-aligned-prompts frame
+                                      (lambda (stream)
+                                        (declare (ignore stream))
+                                        (call-next-method))
+                                      :align-prompts alignment)
+      (setf (align-prompts frame) alignment))))
+
+(defgeneric invoke-with-aligned-prompts (stream continuation &key align-prompts)
+  (:method (stream continuation &key align-prompts)
+    (declare (ignore align-prompts))
+    (funcall continuation stream))
+  (:method ((stream accept-values) continuation &key (align-prompts t))
+    (check-type align-prompts (member t nil :left :right))
+    (let ((result '()))
+      (labels ((run ()
+                 (setf result (multiple-value-list (funcall continuation stream))))
+               (run-aligned ()
+                 (letf (((align-prompts stream) align-prompts))
+                   (if align-prompts
+                       (formatting-table (stream) (run))
+                       (run)))))
+        (if (align-prompts stream)
+            (formatting-row (stream)
+              (formatting-cell (stream)
+                (run-aligned)))
+            (run-aligned)))
+      (values-list result))))
+
+(defmacro with-aligned-prompts ((stream &rest args &key align-prompts) &body body)
+  (declare (ignore align-prompts))
+  (with-stream-designator (stream '*standard-input*)
+    (with-gensyms (continuation)
+      `(flet ((,continuation (,stream) ,@body))
+         (invoke-with-aligned-prompts ,stream #',continuation ,@args)))))

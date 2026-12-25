@@ -141,6 +141,9 @@ Of the {len(ledger['mcclim_exports'])} exports of `clim`, `clim-sys`, `clim-exte
 
 - Franz `clim` exports outside the spec: {len(extensions['franz_clim_not_in_spec'])};
   absent from every McCLIM package: {len(extensions['franz_clim_absent_from_mcclim'])}.
+- Genera `clim` and `clim-sys` exports outside the spec that McCLIM answers as Genera does:
+  {len(extensions['genera_clim_in_mcclim'])}; listed and absent:
+  {len(extensions['genera_clim_absent_from_mcclim'])}.
 - McCLIM `clim` exports in neither the spec nor Franz:
   {len(extensions['mcclim_clim_not_in_spec_or_franz'])}.
 

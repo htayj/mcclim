@@ -48,8 +48,29 @@
       (t
        (apply #'reinitialize-pane inner-pane initargs)))))
 
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defgeneric find-pane-class-constructor (type &rest options)
+    (:documentation "Returns the form that makes a pane of TYPE, or NIL when no pane type of
+that name is defined with DEFINE-PANE-TYPE.")
+    (:method (type &rest options)
+      (declare (ignore type options))
+      nil)))
+
+(defmacro define-pane-type (type lambda-list &body body)
+  (with-gensyms (key)
+    `(eval-when (:compile-toplevel :load-toplevel :execute)
+       (defmethod find-pane-class-constructor ((,key (eql ',type)) ,@lambda-list)
+         ,@body))))
+
+(defun defined-pane-type-p (type)
+  (find-method #'find-pane-class-constructor '() `((eql ,type)) nil))
+
 (defun generate-make-pane (name type options)
   (cond
+    ((defined-pane-type-p type)
+     `(coerce-pane-name
+       ,(apply #'find-pane-class-constructor type :name `',name options)
+       ',name))
     ;; Single form which is a function call
     ((and (null options) (listp type))
      `(coerce-pane-name ,type ',name))
@@ -74,7 +95,7 @@
     (destructuring-bind (name type &rest options) spec
       (unless (symbolp name)
         (error "~@<~S is not a valid pane name. It must be a symbol.~@:>" name))
-      (if (and reinitialize-panes (symbolp type))
+      (if (and reinitialize-panes (symbolp type) (not (defined-pane-type-p type)))
           (with-gensyms (pane)
             `(let ((,pane (assoc-value ,reinitialize-panes ',name :test #'eq)))
                (or (and ,pane (try-reinitialize-pane ,pane ',type ,@options))
