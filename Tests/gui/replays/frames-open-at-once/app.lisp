@@ -1,10 +1,10 @@
 (in-package "CLIM-USER")
 
-(defvar *log* *trace-output*)
+(defvar *log* (sb-sys:make-fd-stream 1 :output t :buffering :full))
 (defvar *failures* 0)
 
 (defun note (control &rest arguments)
-  (format *log* "~&~?~%" control arguments)
+  (format *log* "~?~%" control arguments)
   (finish-output *log*))
 
 (define-application-frame host () ()
