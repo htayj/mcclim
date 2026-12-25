@@ -231,7 +231,8 @@
      max-width max-height n-rows (n-columns 1) x-spacing y-spacing row-wise
      cell-align-x cell-align-y (scroll-bars :vertical)
      ;; We provide pointer documentation by default.
-     (pointer-documentation *pointer-documentation-output*))
+     (pointer-documentation *pointer-documentation-output*)
+     x-position y-position foreground background)
   (flet ((drawer (stream type)
            (draw-standard-menu stream type items
                                (if default-item-p
@@ -259,9 +260,17 @@
                          :scroll-bars scroll-bars)
           (when text-style
             (setf (medium-text-style menu) text-style))
+          (when foreground
+            (setf (slot-value menu 'pane-foreground) foreground
+                  (medium-foreground menu) foreground))
+          (when background
+            (setf (pane-background menu) background
+                  (medium-background menu) background))
           (letf (((stream-default-view menu) +textual-menu-view+))
             (menu-choose-from-drawer menu (or presentation-type 'menu-item)
                                      #'drawer
+                                     :x-position x-position
+                                     :y-position y-position
                                      :cache cache
                                      :unique-id unique-id
                                      :id-test id-test
@@ -275,6 +284,21 @@
               (apply #'frame-manager-menu-choose
                      frame-manager subitems
                      options)))))))
+
+(defun hierarchical-menu-choose
+    (items &rest args
+     &key associated-window text-style foreground background default-item label
+          scroll-bars printer presentation-type x-position y-position
+          cache unique-id id-test cache-value cache-test
+          max-width max-height n-rows n-columns x-spacing y-spacing row-wise
+          cell-align-x cell-align-y menu-type)
+  (declare (ignore associated-window text-style foreground background
+                   default-item label scroll-bars printer presentation-type x-position y-position
+                   cache unique-id id-test cache-value cache-test
+                   max-width max-height n-rows n-columns x-spacing y-spacing
+                   row-wise cell-align-x cell-align-y menu-type))
+  (with-keywords-removed (args (:menu-type))
+    (apply #'menu-choose items args)))
 
 (defun max-x-y (frame)
   "Return the maximum X and Y coordinate values for a menu for

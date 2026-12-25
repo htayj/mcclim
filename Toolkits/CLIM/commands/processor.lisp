@@ -153,7 +153,7 @@
                    ((:opt :end)))))
           (parse-command command-name #'arg-parser #'del-parser stream))))))
 
-(defun accept-partial-command-1 (stream label partial-command)
+(defun accept-partial-command-1 (stream label partial-command &rest options)
   (fresh-line stream)
   (let* ((command-name (command-name partial-command))
          (command-arguments (command-arguments partial-command))
@@ -214,16 +214,23 @@
                             (setf last-delimiter type)))
                    (parse-command command-name #'arg-parser #'del-parser stream))
                  `(,command-name ,@(all-args))))))
-      (invoke-accepting-values stream #'accepting-body
-                               :align-prompts t :label label
-                               :resynchronize-every-pass t
-                               :initially-select-query-identifier initial-query))))
+      (apply #'invoke-accepting-values stream #'accepting-body
+             :align-prompts t :label label
+             :resynchronize-every-pass t
+             :initially-select-query-identifier initial-query
+             options))))
 
 (defun command-line-read-remaining-arguments-for-partial-command
     (command-table stream partial-command start-position &key for-accelerator)
   "The arguments are always read in a dialog, which is what FOR-ACCELERATOR asks for."
   (declare (ignore start-position for-accelerator))
-  (let* ((name (command-name partial-command))
+  (accept-values-command-parser (command-name partial-command)
+                                command-table stream partial-command))
+
+(defun accept-values-command-parser
+    (command-name command-table stream partial-command &key own-window)
+  (let* ((name command-name)
+         (partial-command (or partial-command (list name)))
          (cli (or (command-line-name-for-command name command-table :errorp nil)
                   "a command"))
          (label (format nil "You are being prompted for arguments to ~a." cli))
@@ -232,11 +239,11 @@
              (loop for title = label then label*
                    do (setf partial-command
                             (accept-partial-command-1
-                             stream title partial-command))
+                             stream title partial-command :own-window own-window))
                    while (partial-command-p partial-command)
                    finally (return partial-command))))
       ;; FIXME we should use the typeout here, but it is currently broken (!).
-      (if (encapsulating-stream-p stream)
+      (if (and (encapsulating-stream-p stream) (not own-window))
           (loop-accepting-values (encapsulating-stream-stream stream))
           (loop-accepting-values stream)))))
 

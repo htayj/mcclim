@@ -1091,6 +1091,17 @@ application since the last such change that a map or unmap event confirmed."))
   (declare (ignore width height))
   (apply #'compose-space (sheet-child pane) args))
 
+(defun move-viewport-child (child x y)
+  (flet ((viewport-position ()
+           (if (pane-viewport child)
+               (bounding-rectangle-position (pane-viewport-region child))
+               (values 0 0))))
+    (multiple-value-bind (old-x old-y) (viewport-position)
+      (move-sheet child x y)
+      (multiple-value-bind (new-x new-y) (viewport-position)
+        (unless (and (= old-x new-x) (= old-y new-y))
+          (note-viewport-position-changed (pane-frame child) child new-x new-y))))))
+
 (defmethod allocate-space ((pane viewport-pane) width height)
   (let ((parent       (sheet-parent pane))
         (child        (sheet-child pane)))
@@ -1113,7 +1124,7 @@ application since the last such change that a map or unmap event confirmed."))
         (scroller-pane/update-scroll-bars parent)
       ;; Step 3: move CHILD to the position corresponding to the updated
       ;; values of the scroll bars.
-      (move-sheet child (- scroll-x) (- scroll-y)))))
+      (move-viewport-child child (- scroll-x) (- scroll-y)))))
 
 (defmethod note-input-focus-changed ((pane viewport-pane) state)
   (note-input-focus-changed (sheet-child pane) state))
@@ -1331,11 +1342,12 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
             ;; Because of this, this function ensures that the
             ;; subpixel positioning (i.e. the decimal part) is
             ;; preserved after the scrollbar is moved.
-            (move-sheet scrollee
-                        (if hscrollbar
-                            (align-subpixel (- (gadget-value hscrollbar)) old-x)
-                            0)
-                        (align-subpixel (- new-value) old-y))))))))
+            (move-viewport-child
+             scrollee
+             (if hscrollbar
+                 (align-subpixel (- (gadget-value hscrollbar)) old-x)
+                 0)
+             (align-subpixel (- new-value) old-y))))))))
 
 (defun scroller-pane/horizontal-drag-callback (pane new-value)
   "Callback for the horizontal scroll-bar of a scroller-pane."
@@ -1346,11 +1358,12 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
           (multiple-value-bind (t1 t2 t3 t4 old-x old-y)
               (get-transformation transform)
             (declare (ignore t1 t2 t3 t4))
-            (move-sheet scrollee
-                        (align-subpixel (- new-value) old-x)
-                        (if vscrollbar
-                            (align-subpixel (- (gadget-value vscrollbar)) old-y)
-                            0))))))))
+            (move-viewport-child
+             scrollee
+             (align-subpixel (- new-value) old-x)
+             (if vscrollbar
+                 (align-subpixel (- (gadget-value vscrollbar)) old-y)
+                 0))))))))
 
 (defun scroller-pane/scroll-boundaries (viewport)
   (let* ((scrollee (sheet-child viewport))
@@ -1500,7 +1513,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
         (setf y (+ cur-y y))
         (clampf x min-x max-x)
         (clampf y min-y max-y)
-        (move-sheet (sheet-child viewport) (- x) (- y))
+        (move-viewport-child (sheet-child viewport) (- x) (- y))
         (scroller-pane/update-scroll-bars (sheet-parent viewport))))))
 
 ;;; This function is an intelligent version of SCROLL-EXTENT. Instead of

@@ -115,7 +115,7 @@
        (progn ,@body)
      (t (error "Impossible clause."))))
 
-(define-presentation-generic-function %presentation-default-preprocessor
+(define-presentation-generic-function presentation-default-preprocessor-method
     presentation-default-preprocessor
     (type-key parameters default type &key default-type &allow-other-keys))
 
@@ -129,7 +129,7 @@
     (funcall-presentation-generic-function
      presentation-default-preprocessor default type :default-type default-type)))
 
-(define-presentation-generic-function %presentation-refined-position-test
+(define-presentation-generic-function presentation-refined-position-test-method
     presentation-refined-position-test
   (type-key parameters options type record x y))
 
@@ -167,14 +167,15 @@
           nil))))
 
 
-(define-presentation-generic-function %accept accept
+(define-presentation-generic-function accept-method accept
   (type-key parameters options type stream view
    &key default default-type &allow-other-keys)
-  (:argument-precedence-order view type-key type stream))
+  (:argument-precedence-order view type-key parameters options type stream))
 
-(define-presentation-generic-function %accept-present-default
+(define-presentation-generic-function accept-present-default-method
   accept-present-default
   (type-key parameters options type
-            stream view default default-supplied-p present-p query-identifier)
-  (:argument-precedence-order view type-key type stream
+            stream view default default-supplied-p present-p query-identifier
+            &key prompt active-p &allow-other-keys)
+  (:argument-precedence-order view type-key parameters options type stream
                               default default-supplied-p present-p query-identifier))

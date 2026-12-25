@@ -12,35 +12,58 @@
 
 (in-package #:clim-internals)
 
-(defclass menu-bar-mixin ()
-  ((command-table :initarg :command-table :reader command-table)))
+(defclass menu-bar (pane)
+  ((command-table :initarg :command-table
+                  :initform nil
+                  :reader menu-bar-command-table)
+   (button-text-style :initarg :text-style
+                      :initform nil
+                      :reader menu-bar-text-style)))
 
-(defclass hmenu-pane (menu-bar-mixin hrack-pane) ())
-(defclass vmenu-pane (menu-bar-mixin vrack-pane) ())
+(defclass hmenu-pane (menu-bar hrack-pane) ())
+(defclass vmenu-pane (menu-bar vrack-pane) ())
 
-(defun make-menu-buttons (table client)
+(define-abstract-pane-mapping 'menu-bar 'hmenu-pane)
+
+(defun make-menu-buttons (table client &optional text-style)
   (setf table (find-command-table table))
   (collect (items)
     (map-over-command-table-menu-items
      (lambda (name keystroke item)
        (declare (ignore name keystroke))
-       (items (make-menu-button-from-menu-item item client)))
+       (items (make-menu-button-from-menu-item item client text-style)))
      table
      :inherited (inherit-menu table))
     (items +fill+)))
 
 (defun make-menu-bar (command-table client class)
-  (make-pane class :contents (make-menu-buttons command-table client)
-                   :command-table command-table))
+  (let ((menu-bar (make-pane class)))
+    (update-menu-bar menu-bar client command-table)
+    menu-bar))
+
+(defmethod initialize-instance :after
+    ((pane hmenu-pane) &key command-table (contents nil contents-p))
+  (declare (ignore contents))
+  (when (and command-table (not contents-p))
+    (update-menu-bar pane (pane-frame pane) command-table)))
 
 (defun update-menu-bar (menu-bar client command-table)
   (assert menu-bar)
   (changing-space-requirements ()
     (setf (slot-value menu-bar 'command-table) command-table)
     (setf (%pane-contents menu-bar)
-          (and command-table (make-menu-buttons command-table client)))
+          (and command-table
+               (make-menu-buttons command-table client
+                                  (menu-bar-text-style menu-bar))))
     (change-space-requirements menu-bar))
   (dispatch-repaint menu-bar +everywhere+))
+
+(defmethod (setf menu-bar-command-table) (command-table (menu-bar menu-bar))
+  (setf (slot-value menu-bar 'command-table) command-table))
+
+(defmethod (setf menu-bar-command-table) (command-table (menu-bar hmenu-pane))
+  (update-menu-bar menu-bar (pane-frame menu-bar) command-table)
+  command-table)
 
 (defun menu-children (client)
   (when-let ((rack (typecase client
@@ -245,6 +268,13 @@
          (call-next-method))
     (call-next-method)))
 
+(defmethod gadget-active-p ((gadget menu-button-submenu-pane))
+  (let* ((submenu (submenu-pane gadget))
+         (command-table (and submenu (menu-bar-command-table submenu))))
+    (and (or (null command-table)
+             (command-menu-enabled command-table (pane-frame gadget)))
+         (call-next-method))))
+
 (defclass menu-divider-leaf-pane (sheet-leaf-mixin basic-gadget)
   ((label :initform nil :initarg :label)))
 
@@ -334,11 +364,14 @@
                                    *input-context*))))
 
 ;;; Menu creation from command tables
-(defun make-menu-button-from-menu-item (item client)
+(defun make-menu-button-from-menu-item (item client &optional default-text-style)
   (let* ((name (command-menu-item-name item))
          (type (command-menu-item-type item))
          (value (command-menu-item-value item))
-         (text-style (command-menu-item-text-style item))
+         (item-text-style (command-menu-item-text-style item))
+         (text-style (if (eq item-text-style *default-text-style*)
+                         (merge-text-styles default-text-style item-text-style)
+                         (merge-text-styles item-text-style default-text-style)))
          (frame (typecase client
                   (application-frame client)
                   (pane (pane-frame client))
