@@ -92,6 +92,7 @@
 ;;; 10.3.2 Contrasting Dash Patterns
 (declfun make-contrasting-dash-patterns (n &optional k))
 (defgeneric contrasting-dash-pattern-limit (port))
+(declfun contrasting-dash-patterns-limit (port))
 
 ;;; 11 Text Styles
 
@@ -212,7 +213,12 @@
 (defgeneric medium-draw-rectangle* (medium left top right bottom filled))
 (defgeneric medium-draw-ellipse* (medium cx cy rdx1 rdy1 rdx2 rdy2 start-angle end-angle filled))
 (defgeneric medium-draw-text* (medium string x y start end align-x align-y toward-x toward-y transform-glyphs))
+(defgeneric medium-draw-string*
+    (medium string x y start end align-x align-y toward-x toward-y transform-glyphs))
+(defgeneric medium-draw-character*
+    (medium character x y align-x align-y toward-x toward-y transform-glyphs))
 (defgeneric medium-draw-bezigon* (medium coord-seq closed filled))
+(pledge :macro with-medium-state-cached ((medium) &body body))
 (defgeneric medium-draw-pattern* (medium pattern x y))
 
 ;;; 12.7.3 Other Medium-specific Output Functions

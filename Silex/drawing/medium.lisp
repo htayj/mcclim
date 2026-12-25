@@ -160,8 +160,22 @@
    (drawable :initform nil
              :accessor %medium-drawable)
    (buffering-p :initform nil
-                :accessor medium-buffering-output-p))
+                :accessor medium-buffering-output-p)
+   (state-cached-p :initform nil
+                   :accessor medium-state-cached-p))
   (:documentation "The basic class, on which all CLIM mediums are built."))
+
+(defun invoke-with-medium-state-cached (medium continuation)
+  (when (medium-state-cached-p medium)
+    (error "The state of ~S is already cached." medium))
+  (setf (medium-state-cached-p medium) t)
+  (unwind-protect (funcall continuation)
+    (setf (medium-state-cached-p medium) nil)))
+
+(defmacro with-medium-state-cached ((medium) &body body)
+  "Return the values of BODY. The state of MEDIUM is not cached, so that this
+saves no time; it is an error to nest it for one medium."
+  `(invoke-with-medium-state-cached ,medium (lambda () ,@body)))
 
 (defmethod medium-drawable ((medium basic-medium))
   (or (%medium-drawable medium)
@@ -462,6 +476,16 @@ it does not, an operation other than BOOLE-1 is an error.")
 (defmethod medium-draw-rectangles* ((medium transform-coordinates-mixin) coord-seq filled)
   (do-sequence ((x1 y1 x2 y2) coord-seq)
     (medium-draw-rectangle* medium x1 y1 x2 y2 filled)))
+
+(defmethod medium-draw-string* ((medium medium) string x y start end align-x align-y
+                                toward-x toward-y transform-glyphs)
+  (medium-draw-text* medium string x y start end align-x align-y
+                     (or toward-x (1+ x)) (or toward-y y) transform-glyphs))
+
+(defmethod medium-draw-character* ((medium medium) character x y align-x align-y
+                                   toward-x toward-y transform-glyphs)
+  (medium-draw-string* medium (string character) x y 0 1 align-x align-y
+                       toward-x toward-y transform-glyphs))
 
 ;;; Other fallback methods
 (defmethod medium-draw-pattern* ((medium basic-medium) pattern x y)

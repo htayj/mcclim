@@ -1662,12 +1662,17 @@
    #:bounding-rectangle-right           ;function
    #:bounding-rectangle-set-position    ;generic function
    #:bounding-rectangle-top             ;function
+   #:contrasting-dash-patterns-limit    ;function
    #:convert-from-absolute-to-relative-coordinates ;function
    #:convert-from-ancestor-to-descendant-coordinates ;function
    #:convert-from-descendant-to-ancestor-coordinates ;function
    #:convert-from-relative-to-absolute-coordinates ;function
+   #:draw-triangle                      ;function
+   #:draw-triangle*                     ;function
    #:fix-coordinate                     ;function
    #:fix-coordinates                    ;macro
+   #:medium-draw-character*             ;generic function
+   #:medium-draw-string*                ;generic function
    #:note-cursor-change                 ;generic function
    #:output-record-set-end-cursor-position ;generic function
    #:output-record-set-position         ;generic function
@@ -1681,7 +1686,8 @@
    #:stream-string-output-size          ;generic function
    #:text-style-mapping-exists-p        ;generic function
    #:translate-coordinates              ;macro
-   #:translate-positions)               ;macro
+   #:translate-positions                ;macro
+   #:with-medium-state-cached)          ;macro
 
    ;;; x11 color names - some are not in the spec - mikemac
   (:export
