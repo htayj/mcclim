@@ -171,7 +171,7 @@
   (is (string= "<1>" (present-to-string 1 'quiet-type :acceptably t)))
   (is (eql #\a (accept-from-string 'quiet-type "a" :default 1)))
   (is (subsetp '(climi::acceptably climi::for-context-type)
-               (c2mop:generic-function-lambda-list #'climi::%present))))
+               (c2mop:generic-function-lambda-list #'climi::present-method))))
 
 (defvar *shown-help* '())
 

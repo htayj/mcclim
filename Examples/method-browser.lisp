@@ -275,7 +275,7 @@ available for that argument."
 (defparameter *method-qualifier-ink* +red+)
 (defparameter *specializer-text-style* (make-text-style :sans-serif :roman :normal))
 
-(defmethod present-method (method stream)
+(defmethod present-method-to-pane (method stream)
   "Produces one table row to describe a method"
   (let ((*print-pretty* nil))
     ;; Method type, if not standard-method
@@ -327,7 +327,7 @@ available for that argument."
           (gf-column-headers (gf frame) pane))
         (dolist (method serial-methods)
           (formatting-row (pane)
-            (present-method method pane))))
+            (present-method-to-pane method pane))))
       (terpri pane))))
 
 (defun ink-for-specializer (spec)

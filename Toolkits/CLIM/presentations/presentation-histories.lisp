@@ -25,7 +25,7 @@
   (:documentation "Mixin class for frames that implements presentation
 type histories"))
 
-(define-presentation-generic-function %presentation-type-history
+(define-presentation-generic-function presentation-type-history-method
     presentation-type-history
   (type-key parameters type))
 

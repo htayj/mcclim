@@ -95,6 +95,11 @@
 (defmethod note-frame-command-table-changed (fm frame new-value)
   (declare (ignore fm frame new-value)))
 
+(defgeneric note-frame-layout-changed (frame-manager frame)
+  (:method (frame-manager frame)
+    (declare (ignore frame-manager frame))
+    nil))
+
 (defclass headless-frame-manager (frame-manager)
   ((frames
     :initform nil
@@ -134,7 +139,54 @@
 (defclass standard-frame-manager (headless-frame-manager)
   ((port
     :initarg :port
-    :reader port)))
+    :reader port)
+   (dialog-view
+    :initarg :dialog-view
+    :initform +gadget-dialog-view+
+    :accessor frame-manager-dialog-view)))
+
+(defgeneric frame-manager-default-exit-boxes (frame-manager)
+  (:method ((fm standard-frame-manager))
+    '((:exit "Submit this form") (:abort "Abort this form"))))
+
+(defgeneric frame-manager-exit-box-labels (frame-manager frame view)
+  (:method ((fm standard-frame-manager) frame view)
+    (declare (ignore frame view))
+    '((:exit "OK") (:abort "Cancel"))))
+
+(defgeneric frame-manager-display-help (frame-manager frame stream continuation)
+  (:method (fm frame stream continuation)
+    (declare (ignore fm frame))
+    (funcall continuation stream)))
+
+(defgeneric frame-manager-pointer-documentation-stream (frame-manager frame stream)
+  (:method ((fm standard-frame-manager) frame stream)
+    (declare (ignore frame))
+    stream))
+
+(defgeneric frame-manager-display-pointer-documentation
+    (frame-manager frame presentation input-context window-context x y stream)
+  (:method ((fm standard-frame-manager) frame presentation input-context
+            window-context x y stream)
+    (declare (ignore presentation))
+    (when stream
+      (let ((*pointer-documentation-output* stream))
+        (update-pointer-documentation frame input-context window-context x y)))
+    nil))
+
+(defgeneric frame-manager-display-pointer-documentation-string
+    (frame-manager frame stream string)
+  (:method ((fm standard-frame-manager) frame stream string)
+    (declare (ignore frame))
+    (when stream
+      (when (typep stream 'pointer-documentation-pane)
+        (setf (pointer-documentation-state stream) string))
+      (with-output-buffered (stream)
+        (window-clear stream)
+        (when string
+          (write-string string stream)))
+      (dispatch-repaint stream +everywhere+))
+    nil))
 
 (defmethod adopt-frame
     ((fm standard-frame-manager) (frame standard-application-frame))

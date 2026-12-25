@@ -16,6 +16,7 @@
 ;;; Standard gesture names
 
 (define-gesture-name :abort         :keyboard             (:c :control))
+(define-gesture-name :asynchronous-abort :keyboard        (:c :control :meta))
 (define-gesture-name :clear-input   :keyboard             (:u :control))
 (define-gesture-name :complete      :keyboard             (:tab))
 (define-gesture-name :help          :keyboard             (#\/ :control))
@@ -56,36 +57,14 @@
 
 (define-gesture-name command-delimiter :keyboard (#\space))
 
-;;; Extension: support for handling abort gestures that appears to be
-;;; in real CLIM
-
-;;; From the hyperspec, more or less
-
-(defun invoke-condition-restart (condition)
-  (let ((restarts (compute-restarts condition)))
-    (loop for i from 0
-          for restart in restarts
-          do (format t "~&~D: ~A~%" i restart))
-    (loop with n = nil
-          and k = (length restarts)
-          until (and (integerp n) (>= n 0) (< n k))
-          do (format t "~&Option: ")
-             (setf n (read))
-             (fresh-line)
-          finally
-             #-cmu (invoke-restart (nth n restarts))
-             #+cmu (funcall (conditions::restart-function (nth n restarts))))))
+;;; Extension: support for handling abort gestures as in CLIM on Genera
 
 (defmacro catch-abort-gestures (format-args &body body)
-  `(restart-case
-       (handler-bind ((abort-gesture #'invoke-condition-restart))
-         ,@body)
-     (nil ()
-       :report (lambda (stream)
-                 (format stream ,@format-args))
-       :test (lambda (condition)
-               (typep condition 'abort-gesture))
-       nil)))
+  (with-gensyms (condition)
+    `(with-simple-restart (abort ,@format-args)
+       (handler-bind ((abort-gesture (lambda (,condition)
+                                       (abort ,condition))))
+         ,@body))))
 
 ;;; Known gestures
 ;;;
@@ -107,6 +86,7 @@
                                finally (return nil)))))))
   ;; 22.2.2
   (define-standard-gesture abort-gesture         (:abort))
+  (define-standard-gesture asynchronous-abort-gesture (:asynchronous-abort))
   (define-standard-gesture accelerator-gesture   ())
   ;; 24.2
   (define-standard-gesture activation-gesture    ())

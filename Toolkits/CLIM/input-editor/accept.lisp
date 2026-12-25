@@ -51,12 +51,12 @@
                                default default-supplied-p
                                present-p query-identifier
                                &key (prompt t) (active-p t))
-  (declare (ignore prompt active-p))
   (if (and (consp present-p) (typep view 'gadget-view))
       (present-instead-of-accept ptype stream view default default-supplied-p present-p)
       (funcall-presentation-generic-function
        accept-present-default ptype stream view
-       default default-supplied-p present-p query-identifier)))
+       default default-supplied-p present-p query-identifier
+       :prompt prompt :active-p active-p)))
 
 ;;; PRESENT-P is a list of the presentation type and the object of the
 ;;; presentation that takes the place of the input.

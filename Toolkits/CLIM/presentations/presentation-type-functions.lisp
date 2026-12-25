@@ -14,7 +14,7 @@
 
 (in-package #:clim-internals)
 
-(define-presentation-generic-function %describe-presentation-type
+(define-presentation-generic-function describe-presentation-type-method
     describe-presentation-type
   (type-key parameters options type stream plural-count ))
 
@@ -113,9 +113,9 @@
             (describe-it s))))))
 
 (define-presentation-generic-function
-    %presentation-type-specifier-p
+    presentation-type-specifier-p-method
   presentation-type-specifier-p
-  (type-class type))
+  (type-class parameters options type))
 
 (define-default-presentation-method presentation-type-specifier-p (type)
   (declare (ignore type))
@@ -132,7 +132,7 @@ otherwise return false. Presentation types are global, so that
                (get-ptype-metaclass name))
       (funcall-presentation-generic-function presentation-type-specifier-p object))))
 
-(define-presentation-generic-function %presentation-typep presentation-typep
+(define-presentation-generic-function presentation-typep-method presentation-typep
   (type-key parameters object type))
 
 ;;; The following two methods are defined for inheritance and combined, they
@@ -168,7 +168,7 @@ otherwise return false. Presentation types are global, so that
        (funcall-presentation-generic-function presentation-typep object type)))))
 
 (define-presentation-generic-function
-    %presentation-subtypep
+    presentation-subtypep-method
     presentation-subtypep
   (type-key type putative-supertype))
 
@@ -413,13 +413,13 @@ those are compared one by one; predicates in AND are ignored."
           (values nil nil)))))
 
 (define-presentation-generic-function
-    %map-over-presentation-type-supertypes
+    map-over-presentation-type-supertypes-method
   map-over-presentation-type-supertypes
-  (type-key function type))
+  (type-key parameters options type function))
 
 ;;; Define the method for presentation and clos types
 (define-default-presentation-method map-over-presentation-type-supertypes
-    (function type)
+    (type function)
   (let ((type-name (presentation-type-name type)))
     (map-over-ptype-superclasses
      #'(lambda (super)
@@ -449,4 +449,4 @@ those are compared one by one; predicates in AND are ignored."
 
 (defun map-over-presentation-type-supertypes (function type)
   (funcall-presentation-generic-function
-   map-over-presentation-type-supertypes function type))
+   map-over-presentation-type-supertypes type function))

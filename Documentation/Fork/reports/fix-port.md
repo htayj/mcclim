@@ -339,3 +339,139 @@ when another process changes the tree.
 | `scripts/properties --planted --seed 431` | `4682d43e` | 0 | 157 of 157 defects caught by their pins |
 
 `4682d43e` changes only tests. An earlier gate on `b00616ec` passed except for seed 434.
+
+## Fourth round: the places outside `Silex/windowing`, and repaints
+
+Master `85d176a1` is merged in as `5002ed64`, and `55fcada3` as `788ad56c`. Commits `ff6cc5f3`, `eceaf376`, `7f99ac80` and `253c82d3`.
+
+### A correction to the list of the third round
+
+- The event loop of SDL2 can serve several ports, and the port that runs it need not be the
+  port of the sheet. "The method has the port already" is wrong for
+  `Backends/SDL2/port.lisp:81`.
+- The three `update-sheet-ime-position` methods run in the process of the frame, because the
+  focus is set by `handle-event`. The event process reaches them only through a sheet that
+  handles its events immediately.
+
+### SDL2
+
+Each place was given a delay of 3 to 5 ms at the critical point, while another process
+closed the window.
+
+| Place | Before | After |
+|---|---|---|
+| `port.lisp:81`, port of the sheet of an event | 0 errors in 240 events | not changed |
+| `window.lisp:61`, mirror gone in `set-mirror-geometry` | 19 errors in 40 rounds, in the event process | 0 |
+| Resize, request for a window that was closed meanwhile | 36 in 40, in the event process | 0 |
+| The same for show and hide, title, raise | 148, 75, 73 in 40 rounds, in the event process | 0 |
+| `pointer.lisp:139`, port of the sheet, from another process | 31 in 40 | 0 in 40 |
+| The same from the event process | 0 in 60 | 0 in 60 |
+| `medium-gl.lisp:120` | cannot be judged | not changed |
+
+- `port.lisp:81` cannot be reproduced and was left. A window is destroyed by a request that
+  the closing process waits for, and the event process does not serve it while it handles an
+  event. Only after a lost connection does nobody wait; this was not reproduced.
+- The requests are the larger part of the defect. The caller tests the mirror, and the
+  request reaches the event process after the window is gone. The error then stopped the
+  event process, not the caller. Requests that change a window now do nothing in that case.
+- `medium-gl.lisp:120` was left. The OpenGL port reports `Invalid window` on Xvfb without any
+  window being closed, so nothing can be shown on it here.
+
+The new replay `sdl2-closed-window` closes the window at the critical reading, without
+delays. Its 12 checks fail on `5002ed64` and pass now.
+
+### Focus and repaint
+
+| Property, all cases | Fail before | Fail after |
+|---|---|---|
+| `sheets.events.disown-while-focusing`, stream pane | 9 of 61 | 0 |
+| The same, text gadget | 59 of 61 | 0 |
+| The same, editing stream | 2 of 61 | 0 |
+| `sheets.events.disown-while-repainting` | 182 of 366 | 0 |
+| `sheets.events.disown-while-reading`, no longer accepting the error | 630 of 24400 | 0 |
+
+- The condition `sheet-is-not-grafted` existed without a sheet and was used by the queues.
+  It names the sheet now, and `with-sheet-medium` signals it in place of a simple error with
+  the same text.
+- A repaint ends without an error when the condition names the sheet that is being repainted.
+  It is not repeated. An error about another sheet, for example of a `handle-repaint` that
+  draws on a sheet that was never grafted, is reported as before;
+  `sheets.events.repaint-reports-other-sheets` checks that.
+- Drawing outside of a repaint still signals the error.
+
+Planted defects: `sheets.repaints-need-a-grafted-sheet`,
+`sheets.repaints-ignore-every-degrafted-sheet` and `sheets.focus-needs-a-grafted-sheet`.
+
+The older planted defect `robust.repaint-restores-a-removed-medium` survived the first gate of
+this round. It needs the medium of a sheet that its own `handle-repaint` removed, and such a
+repaint now ends silently, so it is no longer a defect that can be seen. It is replaced by
+`robust.repaint-uses-the-port-of-a-removed-sheet`, for the same property and pins.
+
+### What applications will notice
+
+- A handler for `simple-error` no longer catches "Sheet ... is not grafted". The condition is
+  an `error` of the type `sheet-is-not-grafted`.
+- On SDL2 a change to a window that is closed at the same time is ignored.
+
+### Seed 543
+
+`sheets.events.consumers` fails with seed 543 from `c9490306` on, which stopped the focus from
+going to a sheet that left its window; its parent passes. The product is right. The model of
+the test still expected the focus on the disowned pane. Corrected and pinned in `7f99ac80`.
+
+### The remaining entries of the list
+
+Ending or destroying a running frame from another process sends the frame an event, and its
+own process takes the sheets apart. So code that runs in the process of a frame can only race
+with a call of `disown-frame`, `sheet-disown-child` or `destroy-port` from another process, or
+with `destroy-frame` for a frame whose top level does not run. "Only so" in the table means
+this. The error then appears in the process that reads, not in the event process. The table
+comes from reading, except where a measurement is named.
+
+| Place | Process | Can it race |
+|---|---|---|
+| `Backends/SDL2/port.lisp:81` | Event | No, see above |
+| `Backends/SDL2/medium-gl.lisp:120` | Frame, or event for a sheet that handles events immediately | Only so |
+| `Backends/SDL2/medium-gl.lisp:204` | The one that draws | Only so |
+| `Backends/CLX/input.lisp:189-190` | Event | It can, without effect: the values are only compared |
+| `Backends/CLX/input.lisp:361`, grab | Frame | Only so |
+| `Backends/CLX/port.lisp:128`, realize | The one that adopts | Only so. For a top-level sheet the parent is the graft |
+| `Backends/CLX/window.lisp:168`, shrink | The one that calls `shrink-frame` | Yes, if the frame closes meanwhile |
+| `Backends/CLX/frame-manager.lisp:118, 125, 141` | The one that adopts the frame | Only so |
+| `Backends/CLX/clipboard.lisp:146`, publish | The one that calls | Only so |
+| `Backends/CLX/clipboard.lisp:249`, release | The one that calls or closes | Only so. Closing a frame that owns a selection gave no error |
+| `Backends/CLX/clipboard.lisp:314`, answer to a request | Event | **Yes.** On CLX a window is closed without waiting for the event process |
+| `Backends/CLX/clipboard.lisp:324`, request | The one that calls | Only so. The event process does not call it |
+| `Toolkits/CLIM/extended-input/pointer-tracking.lisp:92, 294, 326-327` | Frame | Only so |
+| `Toolkits/CLIM/extended-output/utilities.lisp:57, 69` | The one that draws | Only so |
+| `Toolkits/CLIM/extended-output/record-stream.lisp:874` | The one that draws | It cannot fail: without a medium the default method calls the body |
+| `Toolkits/CLIM/panes/composition.lisp:1480, 1498, 1504, 1694, 1703` | Frame | Only so |
+| `Toolkits/CLIM/panes/layout-protocol.lisp:498` | The one that changes the layout | Only so |
+| `Toolkits/CLIM/gadgets/concrete.lisp:1416, 1489-1492, 1704, 1755, 1782, 1791` | Frame | Only so |
+| `Toolkits/CLIM/gadgets/menu.lisp:130-131, 176-188, 256, 266, 290, 295` | Frame, which also closes its menus | Only so |
+| `Toolkits/CLIM/frames/frame-managers.lisp:156, 368` | The one that disowns the frame | Yes, if two processes disown the same frame |
+
+The one entry that the event process can run and that can race is `clipboard.lisp:314`. It was
+not reproduced and not edited.
+
+### Gates on `253c82d3`
+
+Run by this worker:
+
+| Gate | Result |
+|---|---|
+| `scripts/test` | exit 0, 87 warnings, baseline 87 |
+| `scripts/parity-genera` | exit 0 |
+| `scripts/gui-replay-all` | exit 0, 68 runs |
+| `scripts/gui-replay-all --backend sdl2` | exit 0, 68 runs |
+| `scripts/properties`, seeds 441, 442, 443 | exit 0, 1489 of 1492 checks passed and 3 skipped, each |
+
+Run by the lead on the same commit, as reported by the lead: seeds 543 and 561 to 564, the
+planted defects (167 of 167), `scripts/test`, parity, freetype, and 68 replays on each backend,
+all passed.
+
+The six seeds of the done criteria are therefore split between the two. This worker's runs of
+seeds 444, 445, 446 and 543 and of all planted suites on this commit were cancelled while they
+waited for a slot. Seeds 441 to 446 had passed on `7f99ac80`, before `55fcada3` was merged in.
+The planted suite `robust` passed with seed 441, 47 of 47, on the content of `253c82d3` before
+it was committed.

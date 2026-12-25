@@ -157,7 +157,8 @@ interface management system."
                                            (:file "geometry")
                                            (:file "drawing")
                                            (:file "windows")
-                                           (:file "sheets"))))))
+                                           (:file "sheets")
+                                           (:file "genera-names"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 
