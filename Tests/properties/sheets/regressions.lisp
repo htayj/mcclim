@@ -47,6 +47,13 @@
 (define-regression sheets.events.none-to-degrafted.pin-1 sheets.events.none-to-degrafted
   0 nil)
 
+(define-regression sheets.genealogy.model.pin-1 sheets.genealogy.model nil
+  ((:make :top 0) (:make :single 0) (:make :multi 6) (:make :single 0)
+   (:reorder 17 0 :foreign)))
+(define-regression sheets.genealogy.reorder-strangers.leaf
+  sheets.genealogy.reorder-strangers :leaf 2)
+(define-regression sheets.genealogy.reorder-strangers.single
+  sheets.genealogy.reorder-strangers :single 2)
 (define-regression sheets.genealogy.model.reorder-only-child sheets.genealogy.model nil
   ((:make :child 0) (:make :single 0) (:make :multi 1) (:make :multi 0) (:make :leaf 0)
    (:reorder 14 0 :foreign)))

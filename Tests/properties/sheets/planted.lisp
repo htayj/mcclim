@@ -67,6 +67,13 @@
             do (sheet-direct-mirror (sheet-parent sheet)))
       sheets)))
 
+(define-planted-defect sheets.reordering-needs-a-list
+    (:suite :mcclim.properties.sheets :method (reorder-sheets (basic-sheet t)))
+  (lambda (sheet new-ordering)
+    (when (rest new-ordering)
+      (slot-value sheet 'climi::children))
+    (call-original sheet new-ordering)))
+
 (define-planted-defect sheets.parent-is-tested-and-read-again
     (:suite :mcclim.properties.sheets :method (sheet-viewable-p (basic-sheet)))
   (lambda (sheet)
