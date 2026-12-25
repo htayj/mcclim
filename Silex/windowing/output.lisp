@@ -22,6 +22,16 @@
            :reader sheet-medium
            :accessor %sheet-medium)))
 
+(defun call-unless-degrafted (sheet function)
+  "Call FUNCTION. Return no values if it needs the medium of SHEET after another
+process has degrafted SHEET."
+  (block nil
+    (handler-bind ((sheet-is-not-grafted
+                     (lambda (condition)
+                       (when (eq sheet (sheet-is-not-grafted-sheet condition))
+                         (return (values))))))
+      (funcall function))))
+
 (defmacro with-sheet-medium ((medium sheet) &body body)
   (check-type medium symbol)
   (let ((fn (gensym)))
@@ -44,7 +54,7 @@
           (setf (%sheet-medium sheet) nil)
           (degraft-medium new-medium port sheet)
           (deallocate-medium port new-medium)))
-      (error "Sheet ~s is not grafted." sheet))))
+      (error 'sheet-is-not-grafted :sheet sheet))))
 
 ;;; The purpose of this macro is not clearly spelled out in the specification.
 ;;; This macro is necessary when we want to use a medium before the sheet is

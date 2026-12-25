@@ -157,11 +157,14 @@ SHEETS.EVENTS.DRAG-OUTSIDE."
                                 :key :|a|))))
 
 (defun sheets-focus-target (world node)
-  "A top-level sheet passes the focus to the descendant that had it last."
-  (or (and (eq (sheets-node-kind node) :top)
-           (climi::focused-sheet (sheets-node-sheet node))
-           (sheets-find-node world (climi::focused-sheet (sheets-node-sheet node))))
-      node))
+  "A top-level sheet passes the focus to the descendant that had it last, unless that
+one has left."
+  (let ((last (and (eq (sheets-node-kind node) :top)
+                   (climi::focused-sheet (sheets-node-sheet node))
+                   (sheets-find-node world (climi::focused-sheet (sheets-node-sheet node))))))
+    (if (and last (member node (sheets-path last)))
+        last
+        node)))
 
 (defmethod sheets-perform ((kind (eql :focus)) world &rest arguments)
   (let ((node (sheets-child-node world (first arguments))))
@@ -483,13 +486,6 @@ that many were made."
       (setf (climi::pointer-sheet pointer) sheet)
       (climi::port-refresh-current-pointer-cursor *sheets-reader-port* pointer))))
 
-(defun sheets-call-unless-degrafted (function)
-  "Call FUNCTION. It may find that a sheet it draws on is not grafted any more."
-  (handler-case (funcall function)
-    (simple-error (condition)
-      (unless (search "is not grafted" (princ-to-string condition))
-        (error condition)))))
-
 (defparameter *sheets-tree-readers*
   '(:ancestor :viewable :siblings :children :transformation :region :raise :bury
     :reorder :disable :resize :move :repaint :dispatch-repaint :pointer :cursor))
@@ -511,9 +507,89 @@ that many were made."
       (sheets-disown-during
        reads (nth victim sheets)
        (lambda ()
-         (sheets-call-unless-degrafted
-          (lambda ()
-            (sheets-read-tree operation (nth reader sheets) (first sheets)))))))))
+         (sheets-read-tree operation (nth reader sheets) (first sheets)))))))
+
+(defclass sheets-painter (sheets-multi) ())
+
+(defmethod sheet-medium :before ((sheet sheets-painter))
+  (sheets-count-read))
+
+(defmethod handle-repaint ((sheet sheets-painter) region)
+  (declare (ignore region))
+  (draw-rectangle* sheet 0 0 5 5 :ink +blue+)
+  (with-output-buffered (sheet)
+    (draw-line* sheet 0 0 9 9)))
+
+(defproperty sheets.events.disown-while-repainting
+    ((reads (gen-integer-in 0 60)) (victim (gen-integer-in 0 2)) (whole (gen-boolean)))
+    (:suite :mcclim.properties.sheets)
+  (with-sheets-world (world)
+    (let* ((top (sheets-node-sheet (sheets-node-in world t :top :region (list 0 0 40 40))))
+           (pane (make-instance 'sheets-painter :region (make-rectangle* 0 0 30 30)))
+           (leaf (make-instance 'sheets-painter :region (make-rectangle* 0 0 10 10))))
+      (sheet-adopt-child top pane)
+      (sheet-adopt-child pane leaf)
+      (loop while (event-read-no-hang top))
+      (sheets-disown-during reads (nth victim (list top pane leaf))
+                            (lambda ()
+                              (climi::repaint-window
+                               top (if whole +everywhere+ (make-rectangle* 1 1 20 20)))))
+      (holds (loop for event = (event-read-no-hang top)
+                   while event
+                   never (typep event 'climi::lambda-event))
+             "the repaint of a sheet that is gone is repeated"))))
+
+(defclass sheets-careless-painter (sheets-multi)
+  ((other :initarg :other :reader sheets-painter-other)))
+
+(defmethod handle-repaint ((sheet sheets-careless-painter) region)
+  (declare (ignore region))
+  (draw-line* (sheets-painter-other sheet) 0 0 9 9))
+
+(defproperty sheets.events.repaint-reports-other-sheets
+    ((nested (gen-boolean)))
+    (:suite :mcclim.properties.sheets)
+  (with-sheets-world (world)
+    (let* ((top (sheets-node-sheet (sheets-node-in world t :top :region (list 0 0 40 40))))
+           (pane (make-instance 'sheets-multi :region (make-rectangle* 0 0 30 30)))
+           (other (make-instance 'sheets-multi :region (make-rectangle* 0 0 30 30)))
+           (painter (make-instance 'sheets-careless-painter
+                                   :other other :region (make-rectangle* 0 0 10 10))))
+      (sheet-adopt-child top pane)
+      (sheet-adopt-child (if nested pane top) painter)
+      (sheets-attempt '(climi::sheet-is-not-grafted)
+                      (lambda () (repaint-sheet top +everywhere+))))))
+
+(defclass sheets-stream (clim-stream-pane) ())
+(defclass sheets-editor (climi::text-editing-gadget) ())
+
+(macrolet ((count-reads (&rest classes)
+             `(progn
+                ,@(loop for class in classes
+                        append (loop for function in '(sheet-parent port sheet-medium)
+                                     collect `(defmethod ,function :before ((sheet ,class))
+                                                (sheets-count-read)))))))
+  (count-reads sheets-stream sheets-editor))
+
+(defproperty sheets.events.disown-while-focusing
+    ((kind (gen-member :stream :gadget :editing-stream)) (reads (gen-integer-in 0 90)))
+    (:suite :mcclim.properties.sheets)
+  (with-sheets-world (world)
+    (let* ((port (sheets-world-port world))
+           (top (sheets-node-sheet (sheets-node-in world t :top :region (list 0 0 400 400))))
+           (sheet (make-instance (if (eq kind :gadget) 'sheets-editor 'sheets-stream)
+                                 :region (make-rectangle* 0 0 100 100))))
+      (sheet-adopt-child top sheet)
+      (if (eq kind :editing-stream)
+          (let ((editing-stream (make-instance 'climi::standard-input-editing-stream
+                                               :stream sheet)))
+            (setf (port-keyboard-input-focus port) sheet)
+            (sheets-disown-during reads sheet
+                                  (lambda ()
+                                    (climi::update-sheet-ime-position editing-stream))))
+          (sheets-disown-during reads sheet
+                                (lambda ()
+                                  (setf (port-keyboard-input-focus port) sheet)))))))
 
 ;;; Queues
 
