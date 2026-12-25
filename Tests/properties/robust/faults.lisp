@@ -962,8 +962,7 @@ queue has no port, and only a scheduled event can reach it."
 
 (defproperty robust.null.repaint-may-remove-sheet
     ((victim (gen-member :sheet :parent)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "a repaint handler cannot remove its sheet")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (fault-signal-at '(:robust-null) :repainted :plain
                    :action (fault-remove-sheet victim) :debugged 0))
 

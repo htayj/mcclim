@@ -104,6 +104,12 @@
     (let ((climi::*failed-repaints* '()))
       (call-original sheet region))))
 
+(define-planted-defect robust.repaint-restores-a-removed-medium
+    (:suite :mcclim.properties.robust :method (handle-repaint :around (basic-pane t)))
+  (lambda (pane region)
+    (multiple-value-prog1 (call-original pane region)
+      (setf (medium-background pane) (pane-background pane)))))
+
 (define-planted-defect robust.lost-connections-are-not-noticed
     (:suite :mcclim.properties.robust :function climi::call-until-port-terminates)
   (lambda (port function)
