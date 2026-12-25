@@ -28,8 +28,6 @@
   robust.raster.graph-is-drawn-at-once)
 (define-regression robust.raster.translated-text-is-drawn-at-once.pin-1
   robust.raster.translated-text-is-drawn-at-once)
-(define-regression robust.raster.failed-repaint-is-repeated.pin-1
-  robust.raster.failed-repaint-is-repeated)
 
 ;;; Pins for the planted defects, and one for each place and context
 
@@ -39,6 +37,10 @@
   robust.null.release-ends-press :option)
 (define-regression robust.null.continued-error-keeps-grab.pin-1
   robust.null.continued-error-keeps-grab)
+(define-regression robust.raster.failed-repaint-is-repeated.pin-1
+  robust.raster.failed-repaint-is-repeated)
+(define-regression robust.null.broken-repaint-is-given-up.pin-1
+  robust.null.broken-repaint-is-given-up)
 (define-regression robust.null.destroyed-port-is-forgotten.pin-1
   robust.null.destroyed-port-is-forgotten)
 (define-regression robust.null.lost-connection-is-reported-once.events

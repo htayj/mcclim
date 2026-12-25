@@ -463,14 +463,15 @@
   (debugged '())
   (outcome nil))
 
-(defun fault-debugger (report restarts outside)
-  "A debugger hook that takes the first of RESTARTS that the program offers."
+(defun fault-debugger (report restarts outside limit)
+  "A debugger hook that takes the first of RESTARTS that the program offers, at most
+LIMIT times."
   (lambda (condition hook)
     (declare (ignore hook))
     (let ((offered (remove-if (lambda (restart) (member restart outside))
                               (compute-restarts condition))))
       (push condition (fault-report-debugged report))
-      (holds (= (length (fault-report-debugged report)) 1)
+      (holds (<= (length (fault-report-debugged report)) limit)
              "the debugger is entered again with: ~A" condition)
       (let ((restart (loop for name in restarts
                            thereis (find name offered :key #'restart-name))))
@@ -560,7 +561,8 @@ FINISH is called with the session at the end, after one more command."
             (frame (make-application-frame 'robust-fault :frame-manager manager))
             (session (make-robust-session :port port :frame frame :checker check))
             (report (make-fault-report))
-            (sb-ext:*invoke-debugger-hook* (fault-debugger report restarts (compute-restarts))))
+            (sb-ext:*invoke-debugger-hook* (fault-debugger report restarts (compute-restarts)
+                                                             (max debugged 1))))
        (setf (fault-nesting frame) nesting
              (sheets-port-script port)
              (fault-script session neighbour site action operations
@@ -930,9 +932,17 @@ queue has no port, and only a scheduled event can reach it."
   (fault-output-at-once :transformation))
 
 (defproperty robust.raster.failed-repaint-is-repeated ()
-    (:suite :mcclim.properties.robust :cost :heavy
-     :known-failure "an aborted repaint leaves the rest of the window unpainted")
+    (:suite :mcclim.properties.robust :cost :heavy)
   (fault-repaint-at :repaint :plain 'abort))
+
+(defproperty robust.null.broken-repaint-is-given-up ()
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (fault-run '(:robust-null) :repaint
+             `((:expose) (:do ,(lambda () (setf *fault-site* nil))))
+             :action (lambda (site)
+                       (setf *fault-site* site)
+                       (fault-signal site))
+             :debugged 2))
 
 ;;; Handlers that remove the sheet of their event
 

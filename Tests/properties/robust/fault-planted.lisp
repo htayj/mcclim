@@ -92,6 +92,18 @@
       (when grabbed
         (setf (climi::port-pressed-sheet port) pressed)))))
 
+(define-planted-defect robust.failed-repaints-are-dropped
+    (:suite :mcclim.properties.robust :function climi::repaint-window)
+  (lambda (sheet region &optional failures)
+    (declare (ignore failures))
+    (repaint-sheet sheet region)))
+
+(define-planted-defect robust.failed-repaints-never-end
+    (:suite :mcclim.properties.robust :function climi::repaint-one-sheet)
+  (lambda (sheet region)
+    (let ((climi::*failed-repaints* '()))
+      (call-original sheet region))))
+
 (define-planted-defect robust.lost-connections-are-not-noticed
     (:suite :mcclim.properties.robust :function climi::call-until-port-terminates)
   (lambda (port function)
