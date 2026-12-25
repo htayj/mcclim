@@ -156,7 +156,8 @@
    (ending-p
     :accessor frame-ending-p
     :initform nil
-    :documentation "True when the top level must return, whatever it does now.")
+    :documentation "True when the top level must return, whatever it does now. It
+disowns the frame if the value is :DESTROY.")
    (client-settings
     :accessor client-settings
     :initform nil)
@@ -408,7 +409,7 @@
 (defmethod frame-exit ((frame standard-application-frame))
   (signal 'frame-exit :frame frame)
   (cond ((frame-process frame)
-         (setf (frame-ending-p frame) t)
+         (orf (frame-ending-p frame) t)
          (wake-ended-frame frame))
         ((frame-manager frame)
          (disown-frame (frame-manager frame) frame))))
@@ -429,8 +430,8 @@ and leave FRAME and the frames that called it."))
   (let ((outermost frame))
     (loop for waiting = frame then (frame-calling-frame waiting)
           while (and waiting (eq (frame-process waiting) (current-process)))
-          do (setf (frame-ending-p waiting) t
-                   outermost waiting))
+          do (orf (frame-ending-p waiting) t)
+             (setf outermost waiting))
     (restart-case (error 'frame-port-terminated :frame frame :cause cause)
       (abort ()
         :report (lambda (stream)
@@ -496,8 +497,12 @@ and leave FRAME and the frames that called it."))
 ;;; the frame of a gadget, which may be a frame that waits for this one.
 (defvar *top-level-frame* nil)
 
-(defun invoke-with-frame-restart (name control frame continuation)
-  (with-simple-restart (name control (frame-pretty-name frame))
+(defun invoke-with-exit-restart (frame continuation)
+  (with-simple-restart (exit-frame "Exit ~A" (frame-pretty-name frame))
+    (funcall continuation)))
+
+(defun invoke-with-top-level-restart (frame continuation)
+  (with-simple-restart (return-to-top-level "~A top level" (frame-pretty-name frame))
     (funcall continuation)))
 
 (defmethod run-frame-top-level :around ((frame application-frame) &key port)
@@ -513,45 +518,48 @@ and leave FRAME and the frames that called it."))
     (unless (or (eq original-state :disowned)
                 (eq original-state :disabled))
       (return-from run-frame-top-level))
-    (invoke-with-frame-restart
-     'exit-frame "Exit ~A" frame
-     (lambda ()
-       (unwind-protect
-            (letf (((frame-process frame) (current-process))
-                   ((frame-ending-p frame) nil))
-              (when (eq original-state :disowned)
-                (adopt-frame (or (frame-manager frame)
-                                 (find-frame-manager :port port))
-                             frame))
-              (unless (or (eq (frame-state frame) :enabled)
-                          (eq (frame-state frame) :shrunk))
-                (enable-frame frame))
-              (loop named run-frame-loop
-                    for query-io = (frame-query-io frame)
-                    for *default-frame-manager* = (frame-manager frame)
-                    until (frame-ended-p frame)
-                    do (block run-frame-iter
-                         (handler-bind
-                             ((frame-layout-changed
-                                (lambda (condition)
-                                  (declare (ignore condition))
-                                  (return-from run-frame-iter)))
-                              (frame-exit
-                                (lambda (condition)
-                                  (when (eq (frame-exit-frame condition) frame)
-                                    (return-from run-frame-loop)))))
-                           (invoke-with-frame-restart
-                            'return-to-top-level "~A top level" frame
-                            (lambda ()
-                              (return-from run-frame-loop
-                                (if query-io
-                                    (with-input-focus (query-io)
-                                      (call-next-method))
-                                    (call-next-method)))))))))
-         (if (eq original-state :disowned)
-             (when-let ((fm (frame-manager frame)))
-               (disown-frame fm frame))
-             (disable-frame frame)))))))
+    (letf (((frame-process frame) (current-process))
+           ((frame-ending-p frame) nil))
+      (invoke-with-exit-restart
+       frame
+       (lambda ()
+         (unwind-protect
+              (progn
+                (when (eq original-state :disowned)
+                  (adopt-frame (or (frame-manager frame)
+                                   (find-frame-manager :port port))
+                               frame))
+                (unless (or (eq (frame-state frame) :enabled)
+                            (eq (frame-state frame) :shrunk))
+                  (enable-frame frame))
+                (loop named run-frame-loop
+                      for query-io = (frame-query-io frame)
+                      for *default-frame-manager* = (frame-manager frame)
+                      until (frame-ended-p frame)
+                      do (block run-frame-iter
+                           (handler-bind
+                               ((frame-layout-changed
+                                  (lambda (condition)
+                                    (declare (ignore condition))
+                                    (return-from run-frame-iter)))
+                                (frame-exit
+                                  (lambda (condition)
+                                    (when (eq (frame-exit-frame condition) frame)
+                                      (return-from run-frame-loop)))))
+                             (invoke-with-top-level-restart
+                              frame
+                              (lambda ()
+                                (return-from run-frame-loop
+                                  (if query-io
+                                      (with-input-focus (query-io)
+                                        (call-next-method))
+                                      (call-next-method)))))))))
+           (setf (frame-process frame) nil)
+           (if (or (eq original-state :disowned)
+                   (eq (frame-ending-p frame) :destroy))
+               (when-let ((fm (frame-manager frame)))
+                 (disown-frame fm frame))
+               (disable-frame frame))))))))
 
 (defparameter +default-prompt-style+ (make-text-style nil :bold nil))
 
@@ -803,7 +811,11 @@ and leave FRAME and the frames that called it."))
 (defmethod destroy-frame ((frame application-frame))
   (when (eq (frame-state frame) :enabled)
     (disable-frame frame))
-  (disown-frame (frame-manager frame) frame))
+  (cond ((frame-process frame)
+         (setf (frame-ending-p frame) :destroy)
+         (wake-ended-frame frame))
+        (t
+         (disown-frame (frame-manager frame) frame))))
 
 (defmethod raise-frame ((frame application-frame))
   (when (eq (frame-state frame) :enabled)

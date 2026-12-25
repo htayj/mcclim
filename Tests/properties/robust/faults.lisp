@@ -570,7 +570,8 @@ FINISH is called with the session at the end, after one more command."
                            (eq outcome :exhausted) ignored finish)
              (fault-report-outcome report)
              (catch 'sheets-script-exhausted
-               (handler-bind ((fault-injected #'invoke-debugger))
+               (handler-bind (((or fault-injected climi::frame-port-terminated)
+                                #'invoke-debugger))
                  (run-frame-top-level frame))
                :exited))
        (holds (null *fault-site*) "the place is not reached")
@@ -698,7 +699,10 @@ queue has no port, and only a scheduled event can reach it."
     (:exit `(:do ,(lambda () (fault-map-frames #'frame-exit))))
     (:exit-from-outside '(:end-from-outside :exit))
     (:destroy `(:do ,(lambda () (fault-map-frames #'destroy-frame))))
-    (:destroy-from-outside '(:end-from-outside :destroy))))
+    (:destroy-from-outside '(:end-from-outside :destroy))
+    (:disown `(:do ,(lambda ()
+                      (fault-map-frames
+                       (lambda (frame) (disown-frame (frame-manager frame) frame))))))))
 
 (defproperty robust.null.ending-frame-leaves-nothing
     ((context (gen-fault-context)) (exit (gen-member :delete :exit)))
@@ -1074,6 +1078,29 @@ is entered. Return how often that was."
     (:suite :mcclim.properties.robust :cost :stateful)
   (classify context)
   (fault-end-in context :destroy-from-outside))
+
+(defproperty robust.null.disowned-frame-ends
+    ((context (gen-member :dialog :own-window :menu :track :track-windows
+                          :track-presentations :dragging)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify context)
+  (fault-end-in context :disown))
+
+(defproperty robust.null.closed-window-stream-ends-its-loop ()
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (let ((climi::*all-ports* '())
+        (climi::*default-frame-manager* nil))
+    (let* ((port (find-port :server-path '(:null)))
+           (before (clim-sys:all-processes))
+           (clim-sys:*multiprocessing-p* t)
+           (window (open-window-stream :port port))
+           (loops (set-difference (clim-sys:all-processes) before)))
+      (holds (= (length loops) 1))
+      (close window)
+      (holds (not (eq (sb-thread:join-thread (first loops) :timeout 5 :default :timeout)
+                      :timeout))
+             "the event loop of the window waits")
+      (destroy-port port))))
 
 (defproperty robust.null.frame-may-destroy-itself
     ((site (gen-member :command :event :activate :value-changed)))
