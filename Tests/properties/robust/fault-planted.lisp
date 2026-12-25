@@ -89,3 +89,9 @@
                             (declare (ignore condition))
                             (setf (climi::%frame-manager frame) nil))))
       (call-original frame))))
+
+(define-planted-defect robust.command-level-offers-no-abort
+    (:suite :mcclim.properties.robust :function climi::invoke-at-command-level)
+  (lambda (frame continuation)
+    (declare (ignore frame))
+    (values (funcall continuation) nil)))

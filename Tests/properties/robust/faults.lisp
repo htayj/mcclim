@@ -797,8 +797,7 @@ queue has no port, and only a scheduled event can reach it."
 
 (defproperty robust.null.display-offers-abort
     ((site (gen-fault-site *fault-display-sites*)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "an error in a display function offers no abort restart")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (fault-signal-at '(:robust-null) site :plain :restarts '(abort)))
 
 (defproperty robust.null.debugger-offers-exit ((site (gen-member :command :display)))

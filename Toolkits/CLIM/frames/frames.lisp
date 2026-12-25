@@ -520,18 +520,25 @@
 
 (defparameter +default-prompt-style+ (make-text-style nil :bold nil))
 
+(defun invoke-at-command-level (frame continuation)
+  (restart-case (values (funcall continuation) nil)
+    (abort ()
+      :report (lambda (stream)
+                (format stream "Return to ~A command level" (frame-pretty-name frame)))
+      (values nil t))))
+
 (defgeneric default-frame-top-level/process-command (frame stream &key prompt)
   (:method :around ((frame application-frame) stream  &key prompt)
     (declare (ignore stream prompt))
-    (restart-case (call-next-method)
-      (abort ()
-        :report "Return to application command loop."
+    (multiple-value-bind (value abortedp)
+        (invoke-at-command-level frame (lambda () (call-next-method)))
+      (when abortedp
         ;; FRAME-QUERY-IO could have changed while executing the command.
         (let ((stream (frame-query-io frame)))
           (if (typep stream 'interactor-pane)
               (format stream "~&Command aborted.~&")
-              (beep stream)))
-        nil)))
+              (beep stream))))
+      value))
   (:method ((frame application-frame) stream &key prompt)
     (declare (ignore prompt))
     (when-let ((command (read-frame-command frame :stream stream)))
@@ -612,7 +619,7 @@
                        #'command-line-read-remaining-arguments-for-partial-command
                        #'menu-read-remaining-arguments-for-partial-command))))
         (when needs-redisplay
-          (redisplay-frame-panes frame))
+          (invoke-at-command-level frame (lambda () (redisplay-frame-panes frame))))
         (setq needs-redisplay
               (default-frame-top-level/process-command
                frame frame-query-io :prompt prompt))))))
