@@ -69,6 +69,37 @@
     (let ((pane (find-pane-named frame 'fixed)))
       (is (region-equal (sheet-region pane) (window-viewport pane))))))
 
+(defvar *filled-areas* nil)
+
+(defmethod medium-draw-rectangle* :after
+    ((medium clim-null:null-medium) left top right bottom filled)
+  (when (and *filled-areas* filled)
+    (vector-push-extend (list (mapcar #'round (list left top right bottom))
+                              (medium-ink medium)
+                              (medium-transformation medium)
+                              (medium-clipping-region medium))
+                        *filled-areas*)))
+
+(test ledger.window-erase-viewport
+  "Erasing the viewport fills the part of the pane that it shows, and nothing else."
+  (with-scrolled-pane (pane)
+    (let ((*filled-areas* (make-array 0 :adjustable t :fill-pointer t)))
+      (with-drawing-options (pane :transformation (make-translation-transformation 7 9)
+                                  :clipping-region (make-rectangle* 0 0 5 5))
+        (let ((records (output-record-count (stream-output-history pane))))
+          (window-erase-viewport pane)
+          (is (= records (output-record-count (stream-output-history pane))))))
+      (is (= 1 (length *filled-areas*)))
+      (loop for (edges ink transformation clip) across *filled-areas*
+            do (is (equal (visible-edges pane) edges))
+               (is (eq (pane-background pane) ink))
+               (is (identity-transformation-p transformation))
+               (is (region-equal +everywhere+ clip))))
+    (let ((*filled-areas* (make-array 0 :adjustable t :fill-pointer t)))
+      (with-output-recording-options (pane :draw nil)
+        (window-erase-viewport pane))
+      (is (= 0 (length *filled-areas*))))))
+
 (test ledger.scrolled-text-margins
   "The margins of the text stay where they are when the pane is scrolled."
   (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
