@@ -73,7 +73,7 @@
     (:suite :mcclim.properties.robust
      :method (frame-exit (climi::standard-application-frame)))
   (lambda (frame)
-    (when (eq frame climi::*top-level-frame*)
+    (when (member climi::*top-level-frame* (list frame nil))
       (call-original frame))))
 
 (define-planted-defect robust.ended-frames-sleep
@@ -85,7 +85,9 @@
     (:suite :mcclim.properties.robust
      :method (destroy-frame (application-frame)))
   (lambda (frame)
-    (disable-frame frame)))
+    (if (climi::frame-process frame)
+        (disable-frame frame)
+        (call-original frame))))
 
 (define-planted-defect robust.closed-window-streams-wait
     (:suite :mcclim.properties.robust :method (close (climi::window-stream)))
