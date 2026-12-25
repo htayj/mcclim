@@ -143,7 +143,7 @@ advised of the possiblity of such damages.
 	 presentation)
     (when (and stream status-line)
       (multiple-value-bind (left top right bottom) (stream-viewport stream)
-	(setq column (truncate (* column (- right left))))
+	(setq column (+ left (truncate (* column (- right left)))))
 	(sheet-lock (stream)
 	  (setf (slot-value status-line field-name) string)
 	  (setq presentation (slot-value status-line presentation-name))
@@ -398,19 +398,17 @@ advised of the possiblity of such damages.
 	    (when (and stream (not (eql old-therm new-therm)))
 	      (setf (status-line-thermometer status-line) new-therm)
 	      (multiple-value-bind (left top right) (stream-viewport stream)
-		(let* ((column (truncate (* progress-left (- right left))))
-		       (x column)
-		       (y (+ top 20))
-		       (width (- right left)))
+		(let* ((x (+ left (truncate (* progress-left (- right left)))))
+		       (y (+ top 20)))
 		  (with-output-recording-disabled (stream)
 		    (when (< new-therm old-therm)
 		      (draw-line x y
-				 (+ x (* old-therm (- width x))) y
+				 (+ x (* old-therm (- right x))) y
 				 :stream stream :alu %erase))
 		    (when (and (plusp new-therm)
 			       (> new-therm old-therm))
-		      (draw-line (+ x (* old-therm (- width x))) y
-				 (+ x (* new-therm (- width x))) y
+		      (draw-line (+ x (* old-therm (- right x))) y
+				 (+ x (* new-therm (- right x))) y
 				 :stream stream :alu %draw)
 		      ;; KRA 09JUL93: JM had this f-o commented out.  However,
 		      ;; it lets user see actual progress.  If this is too

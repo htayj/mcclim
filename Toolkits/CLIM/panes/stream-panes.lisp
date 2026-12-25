@@ -178,9 +178,7 @@
   (dispatch-repaint pane +everywhere+))
 
 (defmethod window-viewport ((pane sheet))
-  (if-let ((viewport (pane-viewport pane)))
-    (sheet-region viewport)
-    (sheet-region pane)))
+  (pane-viewport-region pane))
 
 (defmethod window-erase-viewport ((pane clim-stream-pane))
   (with-bounding-rectangle* (x1 y1 x2 y2) (window-viewport pane)

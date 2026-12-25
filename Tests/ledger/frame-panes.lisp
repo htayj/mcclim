@@ -40,3 +40,46 @@
       (finish-output pane)
       (setf (window-viewport-position pane) (values 40 300))
       (is (equal '(0 0) (multiple-value-list (window-viewport-position pane)))))))
+
+(defun call-with-scrolled-pane (continuation)
+  (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
+    (let ((pane (find-pane-named frame 'scrolled)))
+      (draw-rectangle* pane 0 0 1500 2010)
+      (finish-output pane)
+      (setf (window-viewport-position pane) (values 40 300))
+      (funcall continuation pane))))
+
+(defmacro with-scrolled-pane ((pane) &body body)
+  "Run BODY with a pane that shows its contents from 40 300."
+  `(call-with-scrolled-pane (lambda (,pane) ,@body)))
+
+(defun rounded-edges (region)
+  (mapcar #'round (multiple-value-list (bounding-rectangle* region))))
+
+(defun visible-edges (pane)
+  (multiple-value-bind (width height)
+      (bounding-rectangle-size (sheet-region (pane-viewport pane)))
+    (mapcar #'round (list 40 300 (+ 40 width) (+ 300 height)))))
+
+(test ledger.window-viewport
+  "The viewport of a pane is the part of the pane that it shows."
+  (with-scrolled-pane (pane)
+    (is (equal (visible-edges pane) (rounded-edges (window-viewport pane)))))
+  (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
+    (let ((pane (find-pane-named frame 'fixed)))
+      (is (region-equal (sheet-region pane) (window-viewport pane))))))
+
+(test ledger.scrolled-text-margins
+  "The margins of the text stay where they are when the pane is scrolled."
+  (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
+    (let ((pane (find-pane-named frame 'scrolled)))
+      (draw-rectangle* pane 0 0 1500 2010)
+      (finish-output pane)
+      (let ((page (rounded-edges (stream-page-region pane)))
+            (margin (stream-text-margin pane)))
+        (setf (window-viewport-position pane) (values 40 300))
+        (is (equal page (rounded-edges (stream-page-region pane))))
+        (is (= margin (stream-text-margin pane)))
+        (setf (stream-cursor-position pane) (values 80 320))
+        (terpri pane)
+        (is (= (first page) (round (stream-cursor-position pane))))))))
