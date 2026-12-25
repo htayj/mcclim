@@ -108,6 +108,21 @@ argument :TEXT-STYLE."))
 (define-accessor output-record-start-cursor-position (x y record))
 (define-accessor output-record-end-cursor-position (x y record))
 
+(defgeneric output-record-set-position (record x y)
+  (:method (record x y)
+    (setf (output-record-position record) (values x y))))
+(defgeneric output-record-set-start-cursor-position (record x y)
+  (:method (record x y)
+    (setf (output-record-start-cursor-position record) (values x y))))
+(defgeneric output-record-set-end-cursor-position (record x y)
+  (:method (record x y)
+    (setf (output-record-end-cursor-position record) (values x y))))
+
+(declfun convert-from-relative-to-absolute-coordinates (stream record))
+(declfun convert-from-absolute-to-relative-coordinates (stream record))
+(declfun convert-from-ancestor-to-descendant-coordinates (ancestor descendant))
+(declfun convert-from-descendant-to-ancestor-coordinates (descendant ancestor))
+
 ;;; The setter is McCLIM extension.
 (define-accessor output-record-parent (new-value record))
 

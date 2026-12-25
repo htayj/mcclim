@@ -348,6 +348,10 @@ the associated sheet can be determined."
                                             min-x min-y max-x max-y)))
     (values nx ny)))
 
+(defmethod bounding-rectangle-set-position ((record basic-output-record) x y)
+  (output-record-set-position record x y)
+  record)
+
 (defmethod output-record-start-cursor-position ((record basic-output-record))
   (values nil nil))
 
@@ -453,6 +457,33 @@ the associated sheet can be determined."
             for parent = (output-record-parent record)
             when (eq parent nil) do (return nil)
             when (eq parent ancestor) do (return t))))
+
+;;; The coordinates of a record are those of the stream, not relative to its
+;;; parent. That is why the offset between two systems of coordinates is zero.
+
+(defun convert-from-relative-to-absolute-coordinates (stream record)
+  "The offset to add to the coordinates in RECORD to get those of STREAM."
+  (declare (ignore stream record))
+  (values 0 0))
+
+(defun convert-from-absolute-to-relative-coordinates (stream record)
+  "The offset to add to the coordinates of STREAM to get those in RECORD."
+  (declare (ignore stream record))
+  (values 0 0))
+
+(defun check-output-record-ancestor (ancestor descendant)
+  (unless (output-record-ancestor-p ancestor descendant)
+    (error "~S is not an ancestor of ~S." ancestor descendant)))
+
+(defun convert-from-ancestor-to-descendant-coordinates (ancestor descendant)
+  "The offset to add to the coordinates in ANCESTOR to get those in DESCENDANT."
+  (check-output-record-ancestor ancestor descendant)
+  (values 0 0))
+
+(defun convert-from-descendant-to-ancestor-coordinates (descendant ancestor)
+  "The offset to add to the coordinates in DESCENDANT to get those in ANCESTOR."
+  (check-output-record-ancestor ancestor descendant)
+  (values 0 0))
 
 (defmethod add-output-record :before (child (record compound-output-record))
   (let ((parent (output-record-parent child)))
@@ -2523,6 +2554,9 @@ the associated sheet can be determined."
 (defclass standard-tree-output-history
     (stream-output-history-mixin standard-tree-output-record)
   ())
+
+(setf (find-class 'r-tree-output-record) (find-class 'standard-tree-output-record)
+      (find-class 'r-tree-output-history) (find-class 'standard-tree-output-history))
 
 
 #+ (or) ;; debugging

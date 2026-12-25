@@ -1660,8 +1660,17 @@
    #:bounding-rectangle-right           ;function
    #:bounding-rectangle-set-position    ;generic function
    #:bounding-rectangle-top             ;function
+   #:convert-from-absolute-to-relative-coordinates ;function
+   #:convert-from-ancestor-to-descendant-coordinates ;function
+   #:convert-from-descendant-to-ancestor-coordinates ;function
+   #:convert-from-relative-to-absolute-coordinates ;function
    #:fix-coordinate                     ;function
    #:fix-coordinates                    ;macro
+   #:output-record-set-end-cursor-position ;generic function
+   #:output-record-set-position         ;generic function
+   #:output-record-set-start-cursor-position ;generic function
+   #:r-tree-output-history              ;class
+   #:r-tree-output-record               ;class
    #:translate-coordinates              ;macro
    #:translate-positions)               ;macro
 
