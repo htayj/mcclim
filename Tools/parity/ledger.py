@@ -168,6 +168,65 @@ FACT_KIND = {"variable": "variable", "constant": "variable", "type": "type",
              "presentation-type": "ptype", "presentation-type-abbrev": "ptype",
              "presentation-method": "pfunction", "command-table": "command_table"}
 FACTS = ["function", "setf", "variable", "class", "type", "ptype", "pfunction", "command_table"]
+# Names that CLIM 72.0 on Genera exports from CLIM or CLIM-SYS and the spec does not
+# define, and that McCLIM gives the behaviour they have there. The probes in
+# Tests/parity/genera/probes hold it.
+GENERA_EXTENSIONS = """
+*asynchronous-abort-gestures*
+accept-method
+accept-present-default-method
+accept-values-command-parser
+catch-abort-gestures
+command-menu-enabled
+decode-indirect-view
+define-frame-command
+define-pane-type
+deiconify-frame
+describe-presentation-type-method
+execute-command-in-frame
+frame-manager-default-exit-boxes
+frame-manager-dialog-view
+frame-manager-display-help
+frame-manager-display-pointer-documentation
+frame-manager-display-pointer-documentation-string
+frame-manager-exit-box-labels
+frame-manager-pointer-documentation-stream
+gadget-indicator-type
+hierarchical-menu-choose
+highlight-presentation-method
+iconify-frame
+input-editor-buffer
+invoke-accept-values-command-button
+list-pane-mode
+make-accept-result
+make-noise-string
+map-over-presentation-type-supertypes-method
+menu-bar
+menu-bar-command-table
+menu-bar-text-style
+note-frame-layout-changed
+note-viewport-position-changed
+present-method
+presentation-default-preprocessor-method
+presentation-event
+presentation-refined-position-test-method
+presentation-subtypep-method
+presentation-type-history-method
+presentation-type-specifier-p-method
+presentation-typep-method
+relayout-frame
+scroll-bar-current-size
+scroll-bar-current-value
+set-gadget-items
+set-gadget-name-key
+set-gadget-test
+set-gadget-value-key
+size-frame-from-contents
+slider-decimal-places
+with-aligned-prompts
+with-presentations-to-string
+""".split()
+
 MCCLIM_PUBLIC = ["clim", "clim-sys", "clim-extensions", "clim-backend", "clim-lisp"]
 FRANZ_PUBLIC = ["clim", "clim-sys", "clim-silica", "clim-utils", "clim-lisp"]
 
@@ -597,6 +656,8 @@ def main():
         "franz_clim_only_in_other_mcclim_packages": {
             name: sorted(p for p in packages if name in packages[p])
             for name in sorted((franz_extra & anywhere) - in_four)},
+        "genera_clim_in_mcclim": sorted(set(GENERA_EXTENSIONS) & anywhere),
+        "genera_clim_absent_from_mcclim": sorted(set(GENERA_EXTENSIONS) - anywhere),
         "mcclim_clim_not_in_spec_or_franz": sorted(
             packages["clim"] - spec_names - set().union(*franz_exports.values())),
     }
