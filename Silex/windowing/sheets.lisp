@@ -165,7 +165,7 @@ to ANCESTOR, which is one of them."
            (when (set-difference new-ordering children)
              (error 'sheet-is-not-child))
            new-ordering))
-    (if (rest new-ordering)
+    (if (and (rest new-ordering) (slot-exists-p sheet 'children))
         (sb-ext:atomic-update (slot-value sheet 'children) #'reorder)
         (reorder (sheet-children sheet))))
   (when (rest new-ordering)

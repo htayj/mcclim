@@ -47,6 +47,10 @@
 (define-regression sheets.events.none-to-degrafted.pin-1 sheets.events.none-to-degrafted
   0 nil)
 
+(define-regression sheets.genealogy.model.reorder-only-child sheets.genealogy.model nil
+  ((:make :child 0) (:make :single 0) (:make :multi 1) (:make :multi 0) (:make :leaf 0)
+   (:reorder 14 0 :foreign)))
+
 (define-regression sheets.events.disown-while-distributing.entering
   sheets.events.disown-while-distributing 8 2 t)
 (define-regression sheets.events.disown-while-distributing.leaving
