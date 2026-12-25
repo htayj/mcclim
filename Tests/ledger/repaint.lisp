@@ -41,14 +41,16 @@
   (declare (ignore frame presentation initial-x initial-y))
   (push (list state stream x y) *drag-feedback*))
 
+(define-command-table drag-feedback-table)
+
 (define-drag-and-drop-translator drag-until-release
-    (integer string string degraft-frame
+    (integer string string drag-feedback-table
      :multiple-window t :finish-on-release t :feedback note-drag-feedback)
     (object)
   object)
 
 (define-drag-and-drop-translator drag-until-press
-    (integer string string degraft-frame
+    (integer string string drag-feedback-table
      :multiple-window t :finish-on-release nil :feedback note-drag-feedback)
     (object)
   object)
@@ -58,11 +60,12 @@
   (with-degraft-frame (frame near far)
     (let ((*drag-feedback* '())
           (source (present-box 42 'integer near)))
+      (setf (frame-command-table frame) 'drag-feedback-table)
       (queue-pointer near 'pointer-enter-event 150 50)
       (funcall queue-events near far)
       (catch 'leave-drag
         (within-seconds (10)
-          (climi::invoke-drag-and-drop translator 'degraft-frame source 'string
+          (climi::invoke-drag-and-drop translator 'drag-feedback-table source 'string
                                        frame nil t near 5 5)))
       (reverse *drag-feedback*))))
 
