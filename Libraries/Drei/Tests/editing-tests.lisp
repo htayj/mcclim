@@ -259,13 +259,13 @@ If this rule is not followed, that is, as always, a bug.
 " ("And it should be fixed.
 
 This is the last paragraph.")))
-                       (100 2 ("I am testing paragraphs.
+                       (100 2 (#.(format nil "I am testing paragraphs.
 
 Paragraphs are seperated by double newlines.
 
-That really just looks like
+That really just looks like~A
 
-This is the last paragraph." ("a single blank line, but it must not
+This is the last paragraph." #\Space) ("a single blank line, but it must not
 contain space characters.
 
 If this rule is not followed, that is, as always, a bug.

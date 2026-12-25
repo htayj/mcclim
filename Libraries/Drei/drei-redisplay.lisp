@@ -571,9 +571,6 @@ information. Nothing will be done unless `stroke' is dirty."
   (when (stroke-dirty stroke)
     (with-accessors ((x1 x1) (y1 y1) (x2 x2) (y2 y2)
                      (center center)) (stroke-dimensions stroke)
-      (when (or (> x2 (bounding-rectangle-width pane))
-                (> y2 (bounding-rectangle-height pane)))
-        (change-space-requirements pane :width x2 :height y2))
       (funcall (drawing-options-function (stroke-drawing-options stroke))
                pane view stroke cursor-x cursor-y #'stroke-drawing-fn t)
       (when *highlight-strokes*
@@ -691,6 +688,20 @@ are the old dimensions of the display of `view' in device units."
   (with-bounding-rectangle* (x1 y1 nil y2) view
     (when (> old-height (- y2 y1))
       (clear-rectangle* pane x1 y2 (+ x1 old-width) (+ y1 old-height)))))
+
+(defconstant +cursor-width+ 3
+  "The width of a displayed cursor in device units.")
+
+(defun make-room-for-view (pane view)
+  "Enlarge `pane' if `view' and a cursor at the end of its longest
+line do not fit. This may display the view again, so it must not
+be called before the display of the view is complete."
+  (multiple-value-bind (width height) (bounding-rectangle-size pane)
+    (with-bounding-rectangle* (nil nil x2 y2) view
+      (let ((needed-width (+ x2 +cursor-width+)))
+        (when (or (> needed-width width) (> y2 height))
+          (change-space-requirements pane :width (max needed-width width)
+                                          :height (max y2 height)))))))
 
 (defun object-drawer ()
   "Return a closure capable of functioning as a stroke drawer. It
@@ -1014,7 +1025,7 @@ the end of the buffer."))
       (unless (zerop (* object-width stroke-height))
         (draw-rectangle* stream
                          cursor-x cursor-y
-                         (+ cursor-x 3) (+ cursor-y stroke-height)
+                         (+ cursor-x +cursor-width+) (+ cursor-y stroke-height)
                          :ink (ink cursor))))))
 
 (defmethod bounding-rectangle* ((view drei-buffer-view))
@@ -1090,7 +1101,8 @@ calculated by `drei-bounding-rectangle*'."
    (let ((%%replay-output-record-drei-area-kludge%% t))
      (letf (((stream-cursor-position stream) (output-record-start-cursor-position drei)))
        (invalidate-all-strokes (view drei))
-       (display-drei-view-contents stream (view drei))))))
+       (display-drei-view-contents stream (view drei))
+       (make-room-for-view stream (view drei))))))
 
 (defmethod replay-output-record ((cursor drei-cursor) stream &optional
                                  (x-offset 0) (y-offset 0) (region +everywhere+))
@@ -1134,8 +1146,10 @@ on `region' and call the default method, which will in turn call
       (if (adjust-pane drei-pane)
           (display-drei-pane frame drei-pane)
           ;; Point must be on top of all other cursors.
-          (dolist (cursor (cursors drei-pane))
-            (display-drei-view-cursor drei-pane view cursor))))))
+          (progn
+            (dolist (cursor (cursors drei-pane))
+              (display-drei-view-cursor drei-pane view cursor))
+            (make-room-for-view drei-pane view))))))
 
 (defmethod handle-redisplay ((pane drei-pane) (view drei-buffer-view) (region region))
   (invalidate-all-strokes (view pane) :cleared t)
@@ -1216,8 +1230,10 @@ non-NIL."
       (if (adjust-pane drei-pane)
           (display-drei-pane frame drei-pane)
           ;; Point must be on top of all other cursors.
-          (dolist (cursor (cursors drei-pane))
-            (display-drei-view-cursor drei-pane view cursor))))))
+          (progn
+            (dolist (cursor (cursors drei-pane))
+              (display-drei-view-cursor drei-pane view cursor))
+            (make-room-for-view drei-pane view))))))
 
 (defgeneric full-redisplay (pane)
   (:documentation "Queue a full redisplay for `pane'."))
