@@ -861,8 +861,7 @@ queue has no port, and only a scheduled event can reach it."
                            :debugged 0)))
 
 (defproperty robust.null.continued-error-keeps-grab ()
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "tracking goes on without its grab after the debugger")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (holds (fault-grab-after (lambda (site) (cerror "Continue" 'fault-injected :site site))
                            :restarts '(continue))))
 

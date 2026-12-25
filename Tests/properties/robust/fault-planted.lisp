@@ -69,6 +69,19 @@
     (when (sheet-grafted-p parent)
       (setf (climi::port-focused-sheet (port parent)) child))))
 
+(define-planted-defect robust.debugger-ends-the-grab
+    (:suite :mcclim.properties.robust :function climi::invoke-with-pointer-grabbed)
+  (lambda (function port sheet &key pointer multiple-window)
+    (let* ((port (or port (port sheet)))
+           (pointer (or pointer (port-pointer port))))
+      (flet ((ungrab (&rest condition)
+               (declare (ignore condition))
+               (climi::port-ungrab-pointer port pointer sheet)))
+        (climi::port-grab-pointer port pointer sheet :multiple-window multiple-window)
+        (unwind-protect (handler-bind ((serious-condition #'ungrab))
+                          (funcall function))
+          (ungrab))))))
+
 (define-planted-defect robust.lost-connections-are-not-noticed
     (:suite :mcclim.properties.robust :function climi::call-until-port-terminates)
   (lambda (port function)

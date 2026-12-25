@@ -680,19 +680,30 @@
       (call-next-method))))
 
 (defun invoke-with-pointer-grabbed (cont port sheet &key pointer multiple-window)
+  "Call CONT while SHEET has the pointer. The debugger runs without the grab."
   (let* ((port (or port (port sheet)))
-         (pointer (or pointer (port-pointer port))))
-    (unless (port-grab-pointer port pointer sheet
-                               :multiple-window multiple-window)
-      (warn "Port ~A failed to grab a pointer." port)
-      (return-from invoke-with-pointer-grabbed (funcall cont)))
-    (unwind-protect (handler-bind
-                        ((serious-condition
-                           #'(lambda (c)
-                               (declare (ignore c))
-                               (port-ungrab-pointer port pointer sheet))))
-                      (funcall cont))
-      (port-ungrab-pointer port pointer sheet))))
+         (pointer (or pointer (port-pointer port)))
+         (outer-hook sb-ext:*invoke-debugger-hook*))
+    (labels ((grab ()
+               (port-grab-pointer port pointer sheet :multiple-window multiple-window))
+             (ungrab ()
+               (port-ungrab-pointer port pointer sheet))
+             (debug-without-grab (condition hook)
+               (declare (ignore hook))
+               (ungrab)
+               (unwind-protect
+                    (let ((sb-ext:*invoke-debugger-hook* outer-hook))
+                      (invoke-debugger condition))
+                 (when (eq (port sheet) port)
+                   (when-port-alive (port)
+                     (grab))))))
+      (unless (grab)
+        (warn "Port ~A failed to grab a pointer." port)
+        (return-from invoke-with-pointer-grabbed (funcall cont)))
+      (unwind-protect
+           (let ((sb-ext:*invoke-debugger-hook* #'debug-without-grab))
+             (funcall cont))
+        (ungrab)))))
 
 (defmacro with-pointer-grabbed ((sheet &rest options) &body body)
   (with-gensyms (cont)
