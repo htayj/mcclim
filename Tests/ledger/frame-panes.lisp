@@ -159,3 +159,16 @@
           (is (equal '(:finish :force) *flushes*))
           (is (equal before (state)))
           (is (= 0 (length *filled-areas*))))))))
+
+(test ledger.closed-recording-pane-flushes-nothing
+  "A pane that records can still be flushed after its frame has closed."
+  (let ((pane nil))
+    (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
+      (setf pane (find-pane-named frame 'scrolled))
+      (finish-output pane))
+    (is (null (port pane)))
+    (is (stream-recording-p pane))
+    (let ((*flushes* '()))
+      (finishes (force-output pane))
+      (finishes (finish-output pane))
+      (is (equal '() *flushes*)))))
