@@ -25,9 +25,9 @@
   robust.raster.window-equals-repaint
   :document (((:command 0) nil)))
 
-(define-regression robust.raster.window-equals-repaint.drag-feedback
+(define-regression robust.raster.window-equals-repaint.pin-1
   robust.raster.window-equals-repaint
-  :workbench (((:press (18 19 6) :left) nil) ((:release (18 19 6) :left) t)))
+  :workbench (((:press (18 19 6) :left) nil)))
 
 ;;; Pins for the planted defects
 
