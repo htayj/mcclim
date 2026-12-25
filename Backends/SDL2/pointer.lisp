@@ -136,7 +136,7 @@
     ((port sdl2-port) (sheet mirrored-sheet-mixin) cursor)
   (alx:when-let ((mirror (sdl2-get-mouse-focus :synchronize t)))
     (when (eq mirror (sheet-direct-mirror sheet))
-      (setf (pointer-cursor (port-pointer (port sheet))) cursor))))
+      (setf (pointer-cursor (port-pointer port)) cursor))))
 
 (defmethod distribute-event :before ((port sdl2-port) (event pointer-enter-event))
   (setf (pointer-cursor (pointer-event-pointer event))

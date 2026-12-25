@@ -12,16 +12,16 @@
 ;;; On other platforms if we don't do this, we can have a buffer with garbage,
 ;;; so overall calling this function is beneficial in all cases.
 (define-sdl2-request prepare-surface (mirror)
-  (let* ((window (sdl2-mirror-window mirror))
-         (surface (sdl2:get-window-surface window))
-         (width (sdl2:surface-width surface))
-         (height (sdl2:surface-height surface))
-         (rectangle (sdl2:make-rect 0 0 width height)))
-    (sdl2-ffi.functions:sdl-lock-surface surface)
-    (unwind-protect
-         (sdl2-ffi.functions:sdl-fill-rect surface rectangle #x002828)
-      (sdl2-ffi.functions:sdl-unlock-surface surface))
-    (sdl2-ffi.functions:sdl-update-window-surface window)))
+  (with-existing-window (window mirror)
+    (let* ((surface (sdl2:get-window-surface window))
+           (width (sdl2:surface-width surface))
+           (height (sdl2:surface-height surface))
+           (rectangle (sdl2:make-rect 0 0 width height)))
+      (sdl2-ffi.functions:sdl-lock-surface surface)
+      (unwind-protect
+           (sdl2-ffi.functions:sdl-fill-rect surface rectangle #x002828)
+        (sdl2-ffi.functions:sdl-unlock-surface surface))
+      (sdl2-ffi.functions:sdl-update-window-surface window))))
 
 (defmethod realize-mirror ((port sdl2-port) (sheet unmanaged-sheet-mixin))
   (with-bounding-rectangle* (x y :width w :height h) sheet
@@ -58,7 +58,8 @@
 (defmethod set-mirror-geometry
     ((port sdl2-port) (sheet mirrored-sheet-mixin) region)
   (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h) region
-    (change-window-size (sheet-direct-mirror sheet) x1 y1 w h)
+    (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+      (change-window-size mirror x1 y1 w h))
     (values x1 y1 x2 y2)))
 
 (defmethod enable-mirror ((port sdl2-port) (sheet mirrored-sheet-mixin))
@@ -114,17 +115,16 @@
   nil)
 
 (define-sdl2-request change-window-title (mirror title)
-  (let ((window (sdl2-mirror-window mirror)))
+  (with-existing-window (window mirror)
     (sdl2-ffi.functions:sdl-set-window-title window title)))
 
 ;;; FIXME SDL2 can't remove the icon(!).
 (define-sdl2-request change-window-icon (mirror object)
-  (let ((window (sdl2-mirror-window mirror))
-        (icon (sdl2-image-surface object)))
-    (sdl2-ffi.functions:sdl-set-window-icon window icon)))
+  (with-existing-window (window mirror)
+    (sdl2-ffi.functions:sdl-set-window-icon window (sdl2-image-surface object))))
 
 (define-sdl2-request change-window-size (mirror x y w h)
-  (let ((window (sdl2-mirror-window mirror)))
+  (with-existing-window (window mirror)
     (setf x (floor x) y (floor y) w (ceiling w) h (ceiling h))
     (sdl2-ffi.functions:sdl-set-window-position window x y)
     (sdl2-ffi.functions:sdl-set-window-size window w h)))
@@ -132,30 +132,30 @@
 (defvar *show-order* 0)
 
 (define-sdl2-request hide-window (mirror)
-  (let ((window (sdl2-mirror-window mirror)))
+  (with-existing-window (window mirror)
     (setf (sdl2-mirror-show-order mirror) nil)
     (sdl2-ffi.functions:sdl-hide-window window)))
 
 (define-sdl2-request show-window (mirror)
-  (let ((window (sdl2-mirror-window mirror)))
+  (with-existing-window (window mirror)
     (setf (sdl2-mirror-show-order mirror) (incf *show-order*))
     (sdl2-ffi.functions:sdl-show-window window)))
 
 (define-sdl2-request minimize-window (mirror)
-  (let ((window (sdl2-mirror-window mirror)))
+  (with-existing-window (window mirror)
     (sdl2-ffi.functions:sdl-minimize-window window)))
 
 (define-sdl2-request maximize-window (mirror)
-  (let ((window (sdl2-mirror-window mirror)))
+  (with-existing-window (window mirror)
     (sdl2-ffi.functions:sdl-maximize-window window)))
 
 (define-sdl2-request restore-window (mirror)
-  (let ((window (sdl2-mirror-window mirror)))
+  (with-existing-window (window mirror)
     (sdl2-ffi.functions:sdl-restore-window window)))
 
 ;;; Specified by SDL2 but doesn't seem to work on X11.
 (define-sdl2-request raise-window (mirror)
-  (let ((window (sdl2-mirror-window mirror)))
+  (with-existing-window (window mirror)
     (sdl2-ffi.functions:sdl-raise-window window)))
 
 #+ (or) ;; Not specified by SDL2.
