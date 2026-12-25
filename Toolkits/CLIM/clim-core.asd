@@ -99,9 +99,11 @@
                  (:file "pointer-documentation")
                  (:file "menu-frame")
                  (:file "frame-managers")
+                 (:file "progress-notes")
                  (:file "define-application-frame")
                  (:file "window-stream")
-                 (:file "default-frame")))
+                 (:file "default-frame")
+                 (:file "activities")))
    (:module "gadgets"
     :depends-on ("commands" "input-editor" "frames" "panes" "presentations")
     :serial t

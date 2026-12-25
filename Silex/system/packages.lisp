@@ -1705,7 +1705,27 @@
    #:size-frame-from-contents
    #:slider-decimal-places
    #:with-aligned-prompts
-   #:with-presentations-to-string)
+   #:with-presentations-to-string
+   #:*activity*
+   #:*current-progress-note*
+   #:activity
+   #:activity-frame
+   #:activity-frame-window-close
+   #:activity-frame-window-select
+   #:activity-quit
+   #:dolist-noting-progress
+   #:dotimes-noting-progress
+   #:frame-activity
+   #:frame-manager-clear-progress-note
+   #:frame-manager-display-progress-note
+   #:note-progress
+   #:note-progress-in-phases
+   #:noting-progress
+   #:progress-note-name
+   #:select-activity-active-frame
+   #:start-application-frame
+   #:start-initial-application-frame
+   #:stop-application-frame)
 
    ;;; x11 color names - some are not in the spec - mikemac
   (:export

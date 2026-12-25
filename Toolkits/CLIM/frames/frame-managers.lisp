@@ -221,27 +221,34 @@
     ((fm standard-frame-manager) (frame standard-application-frame) type &rest args)
   (apply #'make-pane-1 fm frame (find-concrete-pane-class fm type) args))
 
+(defgeneric frame-event-queue (frame)
+  (:documentation "Returns the event queue for a new sheet of FRAME, or NIL when it makes its own,
+and the top level sheet of FRAME if that is the owner of the queue.")
+  (:method (frame)
+    (let ((top-frame (or (frame-calling-frame frame) frame)))
+      (when-let ((top-sheet (frame-top-level-sheet top-frame)))
+        (values (sheet-event-queue top-sheet)
+                (and (eq top-frame frame) top-sheet))))))
+
 (defmethod make-pane-1 :around
     ((fm standard-frame-manager) (frame standard-application-frame)
      (type class) &rest args)
   (let ((*input-buffer* (frame-input-buffer frame)))
-    (when-let* ((top-frame (or (frame-calling-frame frame) frame))
-                (top-sheet (frame-top-level-sheet top-frame))
-                (queue (sheet-event-queue top-sheet)))
+    (multiple-value-bind (queue top-sheet) (frame-event-queue frame)
+      (when (null queue)
+        (return-from make-pane-1 (call-next-method)))
       ;; KLUDGE :%EVENT-QUEUE and :%EVENT-QUEUE-OWNER-P are unspecified initargs
       ;; to STANDARD-SHEET-INPUT-MIXIN, a proper fix requires making non-window
       ;; BASIC-PANE instances to be instances of DELEGATE-SHEET-INPUT-MIXIN.  --
       ;; jd 2026-08-14
-      (return-from make-pane-1
-        (apply #'call-next-method fm frame type
-               :%event-queue queue
-               ;; The top-level sheet of a frame that is adopted again takes
-               ;; over the queue, which an event loop may be reading.
-               :%event-queue-owner-p (and (eq top-frame frame)
-                                          (not (sheet-grafted-p top-sheet))
-                                          (subtypep type 'top-level-sheet-mixin))
-               args)))
-    (call-next-method)))
+      (apply #'call-next-method fm frame type
+             :%event-queue queue
+             ;; The top-level sheet of a frame that is adopted again takes
+             ;; over the queue, which an event loop may be reading.
+             :%event-queue-owner-p (and top-sheet
+                                        (not (sheet-grafted-p top-sheet))
+                                        (subtypep type 'top-level-sheet-mixin))
+             args))))
 
 (defmethod find-pane-for-frame
     ((fm standard-frame-manager) (frame standard-application-frame))

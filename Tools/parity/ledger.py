@@ -172,10 +172,17 @@ FACTS = ["function", "setf", "variable", "class", "type", "ptype", "pfunction", 
 # define, and that McCLIM gives the behaviour they have there. The probes in
 # Tests/parity/genera/probes hold it.
 GENERA_EXTENSIONS = """
+*activity*
 *asynchronous-abort-gestures*
+*current-progress-note*
 accept-method
 accept-present-default-method
 accept-values-command-parser
+activity
+activity-frame
+activity-frame-window-close
+activity-frame-window-select
+activity-quit
 catch-abort-gestures
 command-menu-enabled
 decode-indirect-view
@@ -183,12 +190,17 @@ define-frame-command
 define-pane-type
 deiconify-frame
 describe-presentation-type-method
+dolist-noting-progress
+dotimes-noting-progress
 execute-command-in-frame
+frame-activity
+frame-manager-clear-progress-note
 frame-manager-default-exit-boxes
 frame-manager-dialog-view
 frame-manager-display-help
 frame-manager-display-pointer-documentation
 frame-manager-display-pointer-documentation-string
+frame-manager-display-progress-note
 frame-manager-exit-box-labels
 frame-manager-pointer-documentation-stream
 gadget-indicator-type
@@ -205,7 +217,10 @@ menu-bar
 menu-bar-command-table
 menu-bar-text-style
 note-frame-layout-changed
+note-progress
+note-progress-in-phases
 note-viewport-position-changed
+noting-progress
 present-method
 presentation-default-preprocessor-method
 presentation-event
@@ -214,15 +229,20 @@ presentation-subtypep-method
 presentation-type-history-method
 presentation-type-specifier-p-method
 presentation-typep-method
+progress-note-name
 relayout-frame
 scroll-bar-current-size
 scroll-bar-current-value
+select-activity-active-frame
 set-gadget-items
 set-gadget-name-key
 set-gadget-test
 set-gadget-value-key
 size-frame-from-contents
 slider-decimal-places
+start-application-frame
+start-initial-application-frame
+stop-application-frame
 with-aligned-prompts
 with-presentations-to-string
 """.split()
