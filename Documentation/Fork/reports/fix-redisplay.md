@@ -1,6 +1,6 @@
 # Report: fix-redisplay
 
-Branch `w/fix-redisplay`, with master `b73f7b1c` merged in as `4f8c1bd8`. All five assigned defects of
+Branch `w/fix-redisplay`, on top of master `85d176a1`. All five assigned defects of
 `robust-faults.md` are fixed, and both items of `fix-drag.md`. Their known-failure marks and
 the line in `scripts/clx-known-failures.txt` are gone.
 
@@ -133,16 +133,40 @@ text, which a Drei gadget ignored. This was so on master too.
 **The input editor of Drei is not in use.** The fork uses `standard-input-editing-stream`. No
 class in the tree is built on `drei-input-editing-mixin`.
 
-### Found in Drei and not fixed
+### A line wider than its Drei pane, fixed in `45827ab9`
 
-- A line that is wider than the pane ends the application with an index error in
-  `bounding-rectangle*` of the view. Master does the same. `draw-stroke` changes the size of the
-  pane while the lines are being counted, which seems to start a second display inside the
-  first one.
-- Seven checks of `drei-mcclim/test` fail, the same ones on master: `forward-delete-paragraph`
-  and `forward-kill-paragraph` (two each), `indent-form-3`, `indent-form-4` and
-  `lisp-syntax-comment-region`. No gate runs this suite. It has two new tests,
-  `displayed-cursor-is-recorded` and `committed-text-is-inserted`, which fail on `432b71fc`.
+Typing past the edge ended the application with an index error in `bounding-rectangle*` of the
+view, on master too. `draw-stroke` resized the pane while the lines were being counted. The
+resize repainted the pane at once, which displayed and counted the lines a second time. The
+request of a stroke also replaced the other dimension with its own.
+
+The pane is now enlarged once, after the lines and the cursors are displayed. It gets room for a
+cursor at the end of the longest line, and neither dimension is made smaller.
+
+| Test | On `85d176a1` | Now |
+|---|---|---|
+| Replay `drei-wide-line`, CLX | The application ends with an error | Passes |
+| Replay `drei-wide-line`, SDL2 | The text is 720 wide, the pane 284 | Passes, the pane is 723 wide |
+| `pane-is-enlarged-after-the-lines-are-displayed`, 301 lines | Resized during the display, up to 32941 lines counted | Every resize sees 301 lines |
+
+The replay also erases a line, scrolls to the end of the wide one and repaints. No pixel is left
+over. On the null port text has no width, so the unit test uses many lines, not a wide one.
+
+The comment in `replay-output-record` of `drei-area` describes the same miscount after a scroll.
+Its `ignore-errors` is still there. I did not test an area with a wide line, because nothing in
+the tree uses one.
+
+### The suite of Drei, fixed in `72df8a00`
+
+Seven checks failed because `5734be7d` removed the trailing spaces from the expected texts. Drei
+was right. The spaces are back, written with `format`. The texts of `in-character-p` and
+`indent-form-5` had lost theirs too, but still passed; they are restored as well. Trailing
+spaces inside other forms, where they do not matter to the test, were left out.
+
+`scripts/test` runs `drei-mcclim/test` since `13f667ff`: 3672 checks, none fail, one is skipped
+(the self-compilation test, off by default). It adds 7.5 s, of which 6.2 s are the build. Drei is
+loaded after the other suites have run, because it adds methods to `accept`. Its warnings are
+not counted, so the baseline stays at 87.
 
 ## What applications will notice
 
@@ -162,19 +186,19 @@ class in the tree is built on `drei-input-editing-mixin`.
 ## Not done
 
 - The unsafe concurrent hash table access of `robust-faults.md` did not appear in the logs of the final gate.
-- The suite of Drei was not run again after `b73f7b1c` was merged.
+- The warnings of Drei have no baseline.
 
 ## Gates
 
-On `4f8c1bd8`, one job at a time, each on its first try. Only this report changed after it.
+On `13f667ff`, one job at a time, each on its first try. Only this report changed after it.
 
 | Check | Result |
 |---|---|
-| `scripts/test` | Exit 0, 49 and 3422 checks, 87 warnings (baseline 87) |
+| `scripts/test` | Exit 0, 49, 3422 and 3672 checks, 87 warnings (baseline 87) |
 | `scripts/parity-genera` | Exit 0, 856 of 856 |
 | `scripts/properties`, seeds 401 to 406 | Exit 0 each |
 | `scripts/properties --planted --seed 407` | Exit 0, 161 defects, all caught by a pin, 156 also by random trials |
-| `scripts/gui-replay-all` | Exit 0, 66 runs, no known failures |
-| `scripts/gui-replay-all --backend sdl2` | Exit 0, 66 runs, no known failures |
+| `scripts/gui-replay-all` | Exit 0, 67 runs, no known failures |
+| `scripts/gui-replay-all --backend sdl2` | Exit 0, 67 runs, no known failures |
 
 The separate commits were not run through the gates one by one.

@@ -50,10 +50,23 @@
                         :direction :output :if-exists :supersede)
   (format stream "~{~A~%~}" *warnings*))
 
-(let* ((start (get-internal-real-time))
-       (silex-passed (uiop:symbol-call "SILEX/TESTS" "RUN-TESTS"))
-       (passed (and (uiop:symbol-call "CLIM-TESTS" "RUN-TESTS") silex-passed)))
-  (format t "~&Tests: ~,1F s~%Peak memory of the SBCL process: ~A~%"
-          (seconds-since start) (peak-memory))
+(defun run-suite (package)
+  (let* ((start (get-internal-real-time))
+         (passed (uiop:symbol-call package "RUN-TESTS")))
+    (format t "~&Tests of ~A: ~,1F s~%" package (seconds-since start))
+    passed))
+
+(defun load-drei ()
+  "Load Drei and its tests.  Drei adds methods to ACCEPT, so this must come after
+the other suites, which test the toolkit without it."
+  (let ((start (get-internal-real-time)))
+    (asdf:load-system "drei-mcclim/test")
+    (assert-loaded-from-checkout)
+    (format t "~&Build of Drei: ~,1F s~%" (seconds-since start))))
+
+(let* ((silex-passed (run-suite "SILEX/TESTS"))
+       (clim-passed (run-suite "CLIM-TESTS"))
+       (drei-passed (progn (load-drei) (run-suite "DREI-TESTS"))))
+  (format t "~&Peak memory of the SBCL process: ~A~%" (peak-memory))
   (finish-output)
-  (uiop:quit (if passed 0 1)))
+  (uiop:quit (if (and silex-passed clim-passed drei-passed) 0 1)))
