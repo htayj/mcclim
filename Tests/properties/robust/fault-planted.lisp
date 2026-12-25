@@ -68,3 +68,8 @@
     (apply #'call-original parent child arguments)
     (when (sheet-grafted-p parent)
       (setf (climi::port-focused-sheet (port parent)) child))))
+
+(define-planted-defect robust.cleared-panes-keep-their-updating-record
+    (:suite :mcclim.properties.robust :function climi::recorded-updating-record)
+  (lambda (pane)
+    (climi::updating-record pane)))

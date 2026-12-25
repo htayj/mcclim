@@ -911,8 +911,7 @@ queue has no port, and only a scheduled event can reach it."
 
 (defproperty robust.raster.cleared-pane-is-redisplayed
     ((pane (gen-member 'document 'outline)))
-    (:suite :mcclim.properties.robust :cost :heavy
-     :known-failure "a cleared pane with incremental redisplay stays empty")
+    (:suite :mcclim.properties.robust :cost :heavy)
   (fault-run '(:robust-raster) nil
              `((:do ,(lambda ()
                        (window-clear (find-pane-named *application-frame* pane)))))
