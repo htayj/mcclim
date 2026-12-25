@@ -5,10 +5,17 @@ display of Drei panes." :in drei-tests)
 
 (in-suite redisplay-tests)
 
+(defclass resized-pane (drei-gadget-pane)
+  ((line-counts :initform '() :accessor line-counts))
+  (:metaclass modual-class))
+
+(defmethod note-sheet-region-changed :after ((pane resized-pane) &key &allow-other-keys)
+  (push (drei::displayed-lines-count (view pane)) (line-counts pane)))
+
 (define-application-frame redisplay-test-frame ()
   ()
   (:menu-bar nil)
-  (:panes (editor (make-pane 'drei-gadget-pane)))
+  (:panes (editor (make-pane 'resized-pane)))
   (:layouts (default (scrolling (:width 300 :height 200) editor))))
 
 (defun call-with-displayed-drei (continuation)
@@ -39,3 +46,17 @@ display of Drei panes." :in drei-tests)
      (handle-event pane (make-instance 'clime:window-ime-commit-event
                                        :sheet pane :text "hello"))
      (is (string= "hello" (gadget-value pane))))))
+
+(test pane-is-enlarged-after-the-lines-are-displayed
+  (call-with-displayed-drei
+   (lambda (pane)
+     (let ((view (view pane))
+           (lines 300)
+           (width (bounding-rectangle-width pane)))
+       (setf (drei::extend-pane-bottom view) t
+             (line-counts pane) '())
+       (loop repeat lines do (insert-sequence (point view) (format nil "hello~%")))
+       (drei::display-drei-pane *application-frame* pane)
+       (is (equal (list (1+ lines)) (remove-duplicates (line-counts pane))))
+       (is (<= (bounding-rectangle-max-y view) (bounding-rectangle-height pane)))
+       (is (<= width (bounding-rectangle-width pane)))))))
