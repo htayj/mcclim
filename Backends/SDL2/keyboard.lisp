@@ -134,9 +134,6 @@
 (define-sdl2-request sdl2-start-text-input ()
   (sdl2-ffi.functions:sdl-start-text-input))
 
-(define-sdl2-request sdl2-stop-text-input ()
-  (sdl2-ffi.functions:sdl-stop-text-input))
-
 (define-sdl2-request sdl2-set-text-input-rect (x y w h)
   (sdl2-ffi.functions:sdl-set-text-input-rect (sdl2:make-rect x y w h)))
 
@@ -150,9 +147,8 @@
 
 (defmethod set-mirror-ime :after ((port sdl2-port) sheet enabled-p)
   (declare (ignore sheet enabled-p))
-  (if (ime-enabled-p port)
-      (sdl2-start-text-input)
-      (sdl2-stop-text-input)))
+  (when (ime-enabled-p port)
+    (sdl2-start-text-input)))
 
 (defmethod set-mirror-ime-region :after ((port sdl2-port) sheet region)
   (declare (ignore port))
