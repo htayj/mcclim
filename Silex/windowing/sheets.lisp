@@ -123,9 +123,9 @@
     (map-over-sheets #'note-sheet-degrafted child)))
 
 (defmethod sheet-siblings ((sheet basic-sheet))
-  (when (not (sheet-parent sheet))
-    (error 'sheet-is-not-child))
-  (remove sheet (sheet-children (sheet-parent sheet))))
+  (if-let ((parent (sheet-parent sheet)))
+    (remove sheet (sheet-children parent))
+    (error 'sheet-is-not-child)))
 
 (defmethod sheet-enabled-children ((sheet basic-sheet))
   (delete-if-not #'sheet-enabled-p (copy-list (sheet-children sheet))))
@@ -133,8 +133,21 @@
 (defmethod sheet-ancestor-p ((sheet basic-sheet)
                              (putative-ancestor sheet))
   (or (eq sheet putative-ancestor)
-      (and (sheet-parent sheet)
-           (sheet-ancestor-p (sheet-parent sheet) putative-ancestor))))
+      (when-let ((parent (sheet-parent sheet)))
+        (sheet-ancestor-p parent putative-ancestor))))
+
+(defun sheet-ancestry (sheet)
+  "SHEET and its ancestors, innermost first."
+  (loop for ancestor = sheet then (sheet-parent ancestor)
+        while ancestor
+        collect ancestor))
+
+(defun ancestry-transformation (sheets ancestor)
+  "The transformation from the first of SHEETS, as SHEET-ANCESTRY returns them,
+to ANCESTOR, which is one of them."
+  (let ((result +identity-transformation+))
+    (dolist (sheet (ldiff sheets (member ancestor sheets)) result)
+      (setf result (compose-transformations (sheet-transformation sheet) result)))))
 
 (defmethod raise-sheet ((sheet basic-sheet))
   (error 'sheet-is-not-child))
@@ -152,21 +165,22 @@
            (when (set-difference new-ordering children)
              (error 'sheet-is-not-child))
            new-ordering))
-    (if (rest new-ordering)
+    (if (and (rest new-ordering) (slot-exists-p sheet 'children))
         (sb-ext:atomic-update (slot-value sheet 'children) #'reorder)
         (reorder (sheet-children sheet))))
   (when (rest new-ordering)
     (dolist (child (reverse new-ordering))
       (map-over-outermost-mirrored-sheets
        (lambda (mirrored)
-         (raise-mirror (port mirrored) mirrored))
+         (when-let ((port (port mirrored)))
+           (raise-mirror port mirrored)))
        child)))
   sheet)
 
 (defmethod sheet-viewable-p ((sheet basic-sheet))
-  (and (sheet-parent sheet)
-       (sheet-enabled-p sheet)
-       (sheet-viewable-p (sheet-parent sheet))))
+  (when-let ((parent (sheet-parent sheet)))
+    (and (sheet-enabled-p sheet)
+         (sheet-viewable-p parent))))
 
 (defmethod sheet-occluding-sheets ((sheet basic-sheet) (child sheet))
   (flet ((region-in-parent (sheet)
@@ -332,19 +346,18 @@
   (children-overlapping-region sheet (make-rectangle* x1 y1 x2 y2)))
 
 (defmethod sheet-delta-transformation ((sheet basic-sheet) (ancestor (eql nil)))
-  (cond ((sheet-parent sheet)
-         (compose-transformations (sheet-delta-transformation
-                                   (sheet-parent sheet) ancestor)
-                                  (sheet-transformation sheet)))
-        (t +identity-transformation+)))
+  (if-let ((parent (sheet-parent sheet)))
+    (compose-transformations (sheet-delta-transformation parent ancestor)
+                             (sheet-transformation sheet))
+    +identity-transformation+))
 
 (defmethod sheet-delta-transformation ((sheet basic-sheet) (ancestor sheet))
-  (cond ((eq sheet ancestor) +identity-transformation+)
-        ((sheet-parent sheet)
-         (compose-transformations (sheet-delta-transformation
-                                   (sheet-parent sheet) ancestor)
-                                  (sheet-transformation sheet)))
-        (t (error 'sheet-is-not-ancestor))))
+  (if (eq sheet ancestor)
+      +identity-transformation+
+      (if-let ((parent (sheet-parent sheet)))
+        (compose-transformations (sheet-delta-transformation parent ancestor)
+                                 (sheet-transformation sheet))
+        (error 'sheet-is-not-ancestor))))
 
 (defmethod sheet-allocated-region ((sheet basic-sheet) (child sheet))
   (reduce #'region-difference
@@ -555,16 +568,18 @@ infinite recursion on (setf sheet-*).")
   (setf (sheet-parent child) nil))
 
 (defmethod raise-sheet ((sheet sheet-parent-mixin))
-  (when (sheet-parent sheet)
-    (raise-sheet-internal sheet (sheet-parent sheet)))
+  (when-let ((parent (sheet-parent sheet)))
+    (raise-sheet-internal sheet parent))
   (when (sheet-direct-mirror sheet)
-    (raise-mirror (port sheet) sheet)))
+    (when-let ((port (port sheet)))
+      (raise-mirror port sheet))))
 
 (defmethod bury-sheet ((sheet sheet-parent-mixin))
-  (when (sheet-parent sheet)
-    (bury-sheet-internal sheet (sheet-parent sheet)))
+  (when-let ((parent (sheet-parent sheet)))
+    (bury-sheet-internal sheet parent))
   (when (sheet-direct-mirror sheet)
-    (bury-mirror (port sheet) sheet)))
+    (when-let ((port (port sheet)))
+      (bury-mirror port sheet))))
 
 (defmethod map-sheet-position-to-parent ((sheet sheet-parent-mixin) x y)
   (transform-position (sheet-transformation sheet) x y))
@@ -605,7 +620,8 @@ infinite recursion on (setf sheet-*).")
   ((child :initform nil :accessor sheet-child)))
 
 (defmethod sheet-children ((sheet sheet-single-child-mixin))
-  (and (sheet-child sheet) (list (sheet-child sheet))))
+  (when-let ((child (sheet-child sheet)))
+    (list child)))
 
 (defmethod sheet-adopt-child :before ((sheet sheet-single-child-mixin)
                                       (child sheet-parent-mixin))
@@ -651,12 +667,16 @@ infinite recursion on (setf sheet-*).")
 (defmethod raise-sheet-internal (sheet (parent sheet-multiple-child-mixin))
   (sb-ext:atomic-update (slot-value parent 'children)
                         (lambda (children)
-                          (cons sheet (remove sheet children)))))
+                          (if (member sheet children)
+                              (cons sheet (remove sheet children))
+                              children))))
 
 (defmethod bury-sheet-internal (sheet (parent sheet-multiple-child-mixin))
   (sb-ext:atomic-update (slot-value parent 'children)
                         (lambda (children)
-                          (append (remove sheet children) (list sheet)))))
+                          (if (member sheet children)
+                              (append (remove sheet children) (list sheet))
+                              children))))
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -782,10 +802,11 @@ descendants that have one, the bottom one first."
   (unless (typep sheet 'mirrored-sheet-mixin)
     (map-over-outermost-mirrored-sheets
      (lambda (mirrored)
-       (cond ((%sheet-mirror-enabled-p mirrored)
-              (enable-mirror (port mirrored) mirrored))
-             ((sheet-enabled-p mirrored)
-              (disable-mirror (port mirrored) mirrored))))
+       (when-let ((port (port mirrored)))
+         (cond ((%sheet-mirror-enabled-p mirrored)
+                (enable-mirror port mirrored))
+               ((sheet-enabled-p mirrored)
+                (disable-mirror port mirrored)))))
      sheet)))
 
 (defmethod note-sheet-degrafted-internal :after (port (sheet mirrored-sheet-mixin))
@@ -801,10 +822,11 @@ that its mirror was mapped or unmapped.")
     (new-value (sheet mirrored-sheet-mixin))
   (when (and (sheet-direct-mirror sheet)
              (not (eq sheet *visibility-event-sheet*)))
-    (cond ((%sheet-mirror-enabled-p sheet)
-           (enable-mirror (port sheet) sheet))
-          ((not new-value)
-           (disable-mirror (port sheet) sheet)))))
+    (when-let ((port (port sheet)))
+      (cond ((%sheet-mirror-enabled-p sheet)
+             (enable-mirror port sheet))
+            ((not new-value)
+             (disable-mirror port sheet))))))
 
 (defmethod (setf sheet-pretty-name) :after (new-name (sheet mirrored-sheet-mixin))
   (when-let ((port (port sheet)))

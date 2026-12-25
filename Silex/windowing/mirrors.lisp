@@ -128,7 +128,7 @@
                                 region)
   (bounding-rectangle* region))
 
-(defun %set-mirror-geometry (sheet region)
+(defun %set-mirror-geometry (port sheet region)
   (when (region-equal region +nowhere+)
     (setf region +nowhere-mirror+))
   (let ((geometry (sheet-mirror-geometry sheet)))
@@ -138,16 +138,18 @@
     ;; force us back in the last position.  -- jd 2023-09-05
     (setf (rectangle-edges* geometry)
           (if (eql *configuration-event-p* sheet)
-              (put-mirror-geometry (port sheet) sheet region)
-              (set-mirror-geometry (port sheet) sheet region)))
+              (put-mirror-geometry port sheet region)
+              (set-mirror-geometry port sheet region)))
     geometry))
 
 (defmethod update-mirror-geometry ((sheet mirrored-sheet-mixin))
   ;; We can't manipulate grafts (and rasters)
-  (when-let ((parent (sheet-parent sheet)))
-    (assert (sheet-direct-mirror sheet))
-    (let* ((msheet (sheet-mirrored-ancestor parent))
-           (region (sheet-region sheet))
+  (when-let* ((parent (sheet-parent sheet))
+              (msheet (sheet-mirrored-ancestor parent))
+              (port (port sheet)))
+    (unless (sheet-direct-mirror sheet)
+      (return-from update-mirror-geometry))
+    (let* ((region (sheet-region sheet))
            (s-tran (sheet-transformation sheet))
            (parent-n-tran (sheet-native-transformation parent))
            (sheet->parent-mirror (compose-transformations parent-n-tran s-tran))
@@ -166,7 +168,7 @@
           (clip msheet (make-rectangle* 0 0 w h))))
       ;; %set-mirror-geometry will return the mirror region with coordinates
       ;; rounded according to the set-mirror-geometry policy.
-      (let ((mirror-region (%set-mirror-geometry sheet mirrored-region)))
+      (let ((mirror-region (%set-mirror-geometry port sheet mirrored-region)))
         (when (region-equal mirrored-region +nowhere+)
           (with-slots (native-transformation device-transformation) sheet
             (setf native-transformation nil

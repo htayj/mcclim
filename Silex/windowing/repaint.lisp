@@ -34,9 +34,10 @@
 
 (defmethod repaint-sheet :around ((sheet basic-sheet) region)
   (declare (ignore region))
-  (when (and (sheet-mirror sheet)
-             (sheet-viewable-p sheet))
-    (when-port-alive ((port sheet))
+  (when-let ((port (and (sheet-mirror sheet)
+                        (sheet-viewable-p sheet)
+                        (port sheet))))
+    (when-port-alive (port)
       (call-next-method))))
 
 (defmethod handle-repaint :around ((sheet sheet-with-medium-mixin) region)
@@ -66,7 +67,7 @@
     (if-let ((parent (sheet-parent sheet)))
       (region-intersection
        (transform-region (sheet-native-transformation sheet) (sheet-region sheet))
-       (sheet-native-region* (sheet-parent sheet)))
+       (sheet-native-region* parent))
       (sheet-region sheet))))
 
 (defun sheet-visible-region (sheet)
@@ -164,12 +165,15 @@
 (defun repaint-from-mirror (sheet region)
   ;; Only repaint when the sheet has a mirror. Repaint directly from the mirror
   ;; to ensure, that transparent parts are rendered correctly.
-  (when-let ((msheet (sheet-mirrored-ancestor sheet)))
-    (setf region (sheet-repaint-region sheet region))
-    (if (eq msheet sheet)
-        (repaint-window sheet region)
-        (let ((transf (sheet-delta-transformation sheet msheet)))
-          (dispatch-repaint msheet (transform-region transf region))))))
+  (let* ((sheets (sheet-ancestry sheet))
+         (msheet (find-if (lambda (ancestor) (typep ancestor 'mirrored-sheet-mixin))
+                          sheets)))
+    (when msheet
+      (setf region (sheet-repaint-region sheet region))
+      (if (eq msheet sheet)
+          (repaint-window sheet region)
+          (let ((transf (ancestry-transformation sheets msheet)))
+            (dispatch-repaint msheet (transform-region transf region)))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
@@ -209,12 +213,13 @@
              (not (typep sheet 'sheet-mute-repainting-mixin)))
     (if (sheet-direct-mirror sheet)
         (dispatch-repaint sheet new-region)
-        (dispatch-repaint (sheet-parent sheet)
-                          (region-union
-                           (rounded-bounding-rectangle
-                            (transform-region old-transformation old-region))
-                           (rounded-bounding-rectangle
-                            (transform-region new-transformation new-region)))))))
+        (when-let ((parent (sheet-parent sheet)))
+          (dispatch-repaint parent
+                            (region-union
+                             (rounded-bounding-rectangle
+                              (transform-region old-transformation old-region))
+                             (rounded-bounding-rectangle
+                              (transform-region new-transformation new-region))))))))
 
 (defmethod (setf sheet-region) :around (new-region (sheet basic-sheet))
   (let ((old-region (sheet-region sheet)))

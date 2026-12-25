@@ -65,18 +65,18 @@
 
 (defmethod invoke-with-sheet-medium-bound
     (continuation medium (sheet sheet-with-medium-mixin))
-  (cond ((sheet-medium sheet)
-         (funcall continuation (sheet-medium sheet)))
-        ((null medium)
-         (with-sheet-medium (medium sheet)
-           (funcall continuation medium)))
-        ((mediump medium)
-         (setf (%sheet-medium sheet) medium)
-         (engraft-medium medium (port medium) sheet)
-         (unwind-protect (funcall continuation medium)
-           (setf (%sheet-medium sheet) nil)
-           (degraft-medium medium (port medium) sheet)))
-        (t (error "~s is not a medium." medium))))
+  (if-let ((sheet-medium (sheet-medium sheet)))
+    (funcall continuation sheet-medium)
+    (cond ((null medium)
+           (with-sheet-medium (medium sheet)
+             (funcall continuation medium)))
+          ((mediump medium)
+           (setf (%sheet-medium sheet) medium)
+           (engraft-medium medium (port medium) sheet)
+           (unwind-protect (funcall continuation medium)
+             (setf (%sheet-medium sheet) nil)
+             (degraft-medium medium (port medium) sheet)))
+          (t (error "~s is not a medium." medium)))))
 
 
 ;;; Trampolines

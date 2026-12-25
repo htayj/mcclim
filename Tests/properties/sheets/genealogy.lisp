@@ -178,6 +178,18 @@ a mirrored child."
                                             (sheets-of (sheets-node-children parent)))))
       (sheets-check-world world))))
 
+(defproperty sheets.genealogy.reorder-strangers
+    ((kind (gen-member :leaf :single :multi)) (strangers (gen-integer-in 1 3)))
+    (:suite :mcclim.properties.sheets)
+  (with-sheets-world (world)
+    (let* ((top (sheets-node-in world t :top))
+           (parent (sheets-node-in world top kind))
+           (others (loop repeat strangers collect (sheets-node-in world top :multi))))
+      (sheets-attempt '(climi::sheet-is-not-child)
+                      (lambda ()
+                        (reorder-sheets (sheets-node-sheet parent) (sheets-of others))))
+      (sheets-check-world world))))
+
 (define-generator gen-sheets-placements ()
     (lambda (value)
       (every (lambda (placement) (and (= (length placement) 5) (integerp (first placement))))
