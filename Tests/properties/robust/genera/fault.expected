@@ -1,0 +1,29 @@
+;;; Body, armed, and the display function, armed: the state is the same as before and
+;;; the next Answer is executed. Restarts of the error in the display function:
+((NIL "Retry displaying pane") (NIL "Skip redisplaying pane")
+ (ABORT "Return to Fault Probe command level") (NIL "Fault Probe top level")
+ (NIL "Exit Fault Probe"))
+
+;;; Row clicked, translator armed: the error reaches the handler with the restarts
+((ABORT "Return to Fault Probe command level") (NIL "Fault Probe top level")
+ (NIL "Exit Fault Probe"))
+
+;;; Dialog, Window: the state is the same after the throw.
+;;; Menu, three times: one more frame in FRAME-MANAGER-FRAMES, not one for each.
+(:FRAMES 1) (:FRAMES 2) (:FRAMES 2) (:FRAMES 2)
+
+;;; Destroy: DESTROY-FRAME does not return within 10 s and neither does the top level.
+(:DESTROYING :ENABLED) :FRAME-STATE :DISABLED
+
+;;; Leave: FRAME-EXIT of the caller inside of its dialog leaves both.
+(:LEAVING) (:RETURNED (NIL) :DISABLED)
+
+;;; Lines of the display function, (text x), after fault-more. The error is signalled
+;;; in the second line of an incremental redisplay.
+;;; Before, after the abort, after the next Answer:
+("line 0 0" 123) ("line 1 1" 123) ("line 2 1" 123)
+("line 0 1" 123) ("line 1 1" 123) ("line 2 2" 123)
+("line 0 1" 179) ("line 1 2" 123) ("line 2 2" 123)
+;;; After Clear, after the next Answer:
+("line 0 1" 123) ("line 1 2" 123) ("line 2 2" 123)
+("line 0 2" 123) ("line 1 2" 123) ("line 2 3" 123)

@@ -44,3 +44,25 @@ positions on the screen, which is where to click:
 
 `dialog-inline` opens the dialog with a string field; `dialog-stop` ends the frame.
 A click on a value opens an empty field, so Return at once is what empties it.
+
+## Faults in a running frame
+
+The forms behind `Documentation/Fork/reports/robust-faults.md`. `fault.expected` holds
+the answers.
+
+`fault-start` opens a frame with two panes and handles every error by the first `abort`
+restart, after noting the restarts. `fault-more` replaces the display function by one
+with three updating lines and adds a translator. An `arm` form chooses where the next
+error is signalled. `fault-log` returns the notes and compares the state of the pane
+with the state at the start, and `fault-texts` returns the text in the pane with its
+place on the screen.
+
+    ./oracle.sh eval .../fault-start.lisp
+    ./oracle.sh eval .../fault-arm-body.lisp
+    ./oracle.sh input type Body
+    ./oracle.sh input key Return
+    ./oracle.sh eval .../fault-log.lisp
+    ./oracle.sh eval .../fault-stop.lisp
+
+The commands are `Answer`, `Body`, `Dialog`, `Window`, `Menu`, `Destroy` and, after
+`fault-more`, `Clear` and `Leave`. For the translator, click on `row 7`.

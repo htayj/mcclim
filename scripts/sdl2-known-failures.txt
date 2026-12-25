@@ -2,3 +2,7 @@
 # KIND | RUN | TEXT IN THE OUTPUT OF THE RUN
 # fail: must fail with this text. may-fail: a race, may also pass.
 # The run * stands for every run. Its text is a regular expression.
+
+# Causes and locations are in Documentation/Fork/reports/robust-faults.md.
+fail | fault-closed-caller | did not log "CALLER ENDED"
+fail | fault-lost-connection | X connection to

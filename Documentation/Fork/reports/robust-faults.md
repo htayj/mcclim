@@ -1,0 +1,172 @@
+# robust-faults: faults injected into running frames
+
+Branch `w/robust-faults`, with master `ce83e596` merged in. Tests and pins only; no
+product code changed.
+
+- **17 defects found, all pinned** as known failures: 15 headless, two on CLX.
+  One of them shows both headless and on CLX.
+- **A frame does recover from an error**: after the abort restart, from every kind of
+  application function tried, the frame takes input, equals its repaint and holds no grab,
+  highlighting, buffered output, sheet or window. The exceptions are in the table.
+- **Four defects can lock up or lose a program**: closing the caller of an own-window
+  dialog, destroying a running frame, losing the X connection while a frame waits, and an
+  error in a display function, which offers no way back to the command loop.
+- **One error is not explained**: an unsafe concurrent hash table access on CLX, seen once
+  with two frames on one port. See "Seen once".
+
+## Defects that need a fix
+
+Property names are without `robust.null.` or `robust.raster.`.
+
+### Errors and restarts
+
+| Known failure | Symptom | Cause area | What is right |
+|---|---|---|---|
+| `display-offers-abort` | An error in a display function offers no `abort` restart | `default-frame-top-level` calls `redisplay-frame-panes` outside the restart of `default-frame-top-level/process-command`, `Toolkits/CLIM/frames/frames.lisp` | Genera: Retry displaying, Skip redisplaying, `abort` "Return to Fault Probe command level". Franz the same, `clim/frames.lisp:831`. Spec: the top level establishes a restart for `abort` |
+| `debugger-offers-exit` | No restart leaves the frame, from a command or a display function | `run-frame-top-level :around`, the same file | Genera and Franz: "Fault Probe top level" and "Exit Fault Probe" |
+| `translator-error-reaches-debugger` | An error in a translator, or in the body of a drag, is printed to `*debug-io*` and dropped | `*catch-presentation-translator-errors-p*` is true, `Toolkits/CLIM/presentations/translators.lisp:527` | Genera: the error reaches the handler, with the three restarts above. Franz does not catch it, `clim/translators.lisp:319` |
+| `continued-error-keeps-grab` | After `cerror` and `continue` in `tracking-pointer`, tracking goes on without the grab | `invoke-with-pointer-grabbed` ungrabs in a `handler-bind`, `Silex/windowing/ports.lisp` | Franz keeps the grab, `silica/sheet.lisp:487`. Ungrabbing for the debugger is useful; the grab must come back |
+
+### Dialogs and the end of a frame
+
+| Known failure | Symptom | Cause area | What is right |
+|---|---|---|---|
+| `ending-caller-ends-dialog`, `fault-closed-caller` (CLX) | Closing the caller of an own-window dialog leaves the dialog waiting forever; `run-frame-top-level` of the caller never returns | The `frame-exit` handler of the dialog in `run-frame-top-level :around` disowns the other frame and goes on | Genera: `frame-exit` of the caller inside its dialog leaves both. Franz: a handler acts on its own frame only, so the outer one unwinds both, `clim/frames.lisp:831` |
+| `destroyed-frame-ends` | After `destroy-frame` from inside the frame, its top level waits forever. In a line of input it signals "is not grafted" instead | `run-frame-top-level :around`; `Silex/windowing/queues.lisp:155` waits on a queue without a port | No reference helps. On Genera `destroy-frame` had not returned after 10 s either. The spec only says that it destroys the frame. The top level should return |
+| `refused-window-leaves-no-dialog` | If the window of a dialog cannot be shown, the dialog frame stays adopted | `enable-frame` runs before the `unwind-protect` in `run-frame-top-level :around` | Invariant of the brief |
+
+### The port
+
+| Known failure | Symptom | Cause area | What is right |
+|---|---|---|---|
+| `fault-lost-connection` (CLX) | When the X connection is lost, only the event process gets the error. The frame waits forever | `process-next-event`, `Backends/CLX/input.lisp:304`, has no handler for `xlib:closed-display`, and nothing tells the frames | Franz: "Port for frame ~A has died" ends the frame, `clim/frames.lisp` |
+| `lost-connection-is-reported-once` | Leaving a frame on a lost connection enters the debugger again, two to four times in all | The cleanup forms talk to the server: ungrab, disable and disown the frame | Invariant of the brief |
+| `release-ends-press` | After a drag or an option menu, `port-pressed-sheet` keeps its sheet. No fault is needed | `distribute-event` returns early during a grab, `Silex/windowing/ports.lisp` | Invariant of the brief |
+
+### Repaint and redisplay
+
+| Known failure | Symptom | Cause area | What is right |
+|---|---|---|---|
+| `cleared-pane-is-redisplayed` | A pane with incremental redisplay stays empty after `window-clear`, also after the next command. No fault is needed; the `clear-pane` restart meets it too | Incremental redisplay and `stream-clear-output-history`, `Toolkits/CLIM/extended-output`. Not traced further | Genera draws the pane again in the same command loop. Franz tests for an empty history, `clim/frames.lisp:1198` |
+| `failed-incremental-display-is-completed` | After an error between two `updating-output` forms and "Skip this redisplay", a line is in the wrong place and stays there | The redisplay is left half done, `Toolkits/CLIM/extended-output`. Not traced further | Genera also misplaces a line: x 179 instead of 123 after the next redisplay. So the spec decides: the output must equal a fresh display |
+| `failed-repaint-is-repeated` | An error in the repaint handler of one pane leaves the rest of the exposed window blank | The exposed region is dropped with the unwinding, `repaint-sheet` in `Silex/windowing/repaint.lisp` | Invariant of the brief |
+| `repaint-may-remove-sheet` | A repaint handler that disowns its sheet signals "is not grafted" | `handle-repaint :around` on `basic-pane` restores the medium of a sheet without one, `Toolkits/CLIM/panes/construction.lisp:233` | Not asked. Handlers of other events may do it |
+| `graph-is-drawn-at-once` | A graph drawn by a command into the interactor lacks some pixels until a repaint. No fault is needed | Not traced. One node is right, two levels are not | Window equals repaint |
+| `translated-text-is-drawn-at-once` | The same for text inside `with-translation` | Not traced | Window equals repaint |
+| `fault-two-frames scrolled` (CLX) | A scrolling interactor draws over the border above it, one row high | Not traced. Clearing the pane does not mend it; a repaint of the window does | Window equals repaint |
+
+Causes come from backtraces and reading the code. No fix was tried.
+
+## Seen once
+
+One run of `fault-two-frames faults` met "Unsafe concurrent operations" on a hash table
+in the process of the frame with the interactor, and "is not a child of" an input editor
+record. The replay runs two frames in two processes on one port.
+
+- It did not come back in the later runs of the replay, nor in two stress runs with about
+  370 commands and a garbage collection every 30 ms.
+- The thread and the table are not known. The error handler of the replay did not print a
+  backtrace then. It does now, for every condition that was not injected.
+- So `fault-two-frames faults` may fail once in a while. Such a failure is this error, not
+  noise, if `app.log` names it.
+
+On SDL2 the same replay once met a failed assertion in `register-resource`,
+`Backends/SDL2`: "(NULL (GETHASH CLIM-OBJECT CLIM->RESOURCE))", from `realize-mirror` of
+the second frame, while the first opened its window in another process. That suggests a
+race of two frames that open windows at once; it was not traced. The replay now opens
+them one after the other, so nothing pins this.
+
+## Headless: `Tests/properties/robust/faults.lisp`
+
+One frame has a display function, an incremental pane, gadgets, a canvas with its own
+handlers, a menu bar, an interactor and a drag translator. A second frame shares the port.
+A trial arms one of 23 places, reaches it with real input, takes a restart or leaves, and
+compares the state of the frame, its streams, the port and the frame manager with the
+state before. Then both frames must answer.
+
+| Property | Checks |
+|---|---|
+| `abort-restores-frame` | Abort from each place, inside 20 kinds of output macro |
+| `leaving-input-restores-frame` | A throw, an abort or an error out of dialogs, menus, tracking, drags and input |
+| `ending-frame-leaves-nothing` | The frame is closed while one of these is open |
+| `refused-request-restores-frame` | The server refuses events, drawing, a window, geometry or a grab |
+| `lost-connection-can-be-left` | Each later request fails too; the port can be destroyed and a new one works |
+| `first-display-may-fail`, `handled-error-keeps-grab`, `handler-may-remove-sheet`, `finished-input-leaves-nothing` | Special cases, and the same input without a fault |
+| `abort-repaints-frame`, `redisplay-restarts-repaint-frame`, `command-output-is-drawn-at-once` | Pixels equal a repaint, and the documents a fresh display |
+
+Nine planted defects, `fault-planted.lisp`. Each is caught by a pinned case. A property
+that is a known failure has no planted defect: its pin fails now, so it detects what it
+is for.
+
+Two places ignore the `release-ends-press` defect, so that it does not hide others.
+
+`robust.raster.window-equals-repaint` has a new pin, `pin-1`: a press on a draggable mark,
+then a repaint. Before the outline of a drag was drawn again by a repaint, 116 pixels
+changed there.
+
+## Replays: `Tests/gui/replays/fault-*`
+
+- `fault-two-frames faults`: errors in a display function, a command, tracking, a menu, an
+  own-window dialog and a callback, with a second frame in its own process. After each,
+  both frames answer, and the grab, the threads and the windows are as before.
+- `fault-two-frames scrolled`, `fault-closed-caller`, `fault-lost-connection`: known
+  failures, listed in `scripts/clx-known-failures.txt`.
+- On SDL2 `fault-two-frames` passes, also `scrolled`. `fault-closed-caller` fails in the
+  same way as on CLX. In `fault-lost-connection` the whole process ends with "X
+  connection to ... broken", which is what the X library does by default. Both are in
+  `scripts/sdl2-known-failures.txt`.
+- The driver gives the focus back to the window after each fault, as a window manager
+  would. On SDL2 the keys are lost otherwise after an own-window dialog.
+
+`scripts/gui-replay` now starts Xvfb with `-r`, which turns key auto-repeat off. On a host
+short of memory, xdotool can release a key later than the repeat delay, and the X server
+types it again. `fault-two-frames faults` failed twice while a command it typed did not
+run. The screenshot of the second failure shows the command line `RReportClear` where
+`Report` was typed; the first left no screenshot. A key held for 1.2 s gave
+16 characters with auto-repeat and 1 without. No replay depends on auto-repeat: only
+`app-esa` holds a key, Ctrl, as a modifier.
+
+## Genera
+
+The forms and answers are in `Tests/properties/robust/genera`, `fault-*` and
+`fault.expected`. After an abort from a command or a display function, and after a throw
+out of a dialog, the state of the stream is the same as before. After a menu one more
+frame is listed, and no more after two further menus.
+
+## Not covered
+
+- Refused requests and refused grabs on a real X server. The headless port covers them.
+- Faults on SDL2 beyond these replays, and a fault in the event process itself apart from a lost
+  connection.
+- A second fault while the first is handled, and errors in space composition,
+  `frame-standard-output` methods and command parsers.
+- `shrink-frame`, and faults while a window is hidden.
+- Which references apply to a lost connection and a refused window: Genera was not asked.
+- The deep budget.
+
+## Effects on in-tree applications
+
+None, as no product code changed. Letting translator errors through will show errors in
+applications that are silent now.
+
+## Gates
+
+With master `ce83e596` merged in:
+
+| Check | Result |
+|---|---|
+| `scripts/test` | exit 0, 87 warnings, baseline 87 |
+| `scripts/parity-genera` | exit 0, 856 checks |
+| `scripts/properties`, seeds 1 to 12 and 101 | exit 0 each |
+| `scripts/properties --planted`, seeds 1, 2 and 3 | exit 0 each, all 130 planted defects caught by a pin |
+| `scripts/gui-replay-all` | exit 0, 53 runs, 3 known failures |
+| `scripts/gui-replay-all --backend sdl2` | exit 0, 53 runs, 4 known failures, 2 of them from this work |
+
+Earlier runs, on older masters, had failures that did not come back:
+
+- Seed 12, `formatting.table.columns-equal-transposed-rows`, and seed 1,
+  `formatting.border.underline-follows-the-baseline`, once each hit the time limit of a
+  trial. The second case is one character of text. Both pass here, and the first also
+  passed four replays. The host was short of memory in those hours, which is the likely
+  cause and is not proven.
+- `systemd-oomd` ended the SDL2 replays 6 times before they were through.

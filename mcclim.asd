@@ -274,7 +274,10 @@ interface management system."
                                            (:file "frames")
                                            (:file "scripts")
                                            (:file "planted")
-                                           (:file "regressions"))))))
+                                           (:file "regressions")
+                                           (:file "faults")
+                                           (:file "fault-planted")
+                                           (:file "fault-regressions"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-properties '#:run-properties)))
 
