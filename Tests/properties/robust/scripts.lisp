@@ -206,8 +206,7 @@ when the pointer is outside of the window."
          (setf (sheets-port-script port) (robust-script session steps))
          (classify kind)
          (classify (catch 'sheets-script-exhausted
-                     (let ((climi::*catch-presentation-translator-errors-p* nil))
-                       (run-frame-top-level frame))
+                     (run-frame-top-level frame)
                      :exited)))))))
 
 ;;; Pixels

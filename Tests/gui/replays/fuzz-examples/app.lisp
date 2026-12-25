@@ -43,8 +43,7 @@ ends as expected.")
       (report "KNOWN FAILURE"))
     (sb-ext:exit :code (if known 0 1) :abort t)))
 
-(setf sb-ext:*invoke-debugger-hook* #'quit-on-condition
-      climi::*catch-presentation-translator-errors-p* nil)
+(setf sb-ext:*invoke-debugger-hook* #'quit-on-condition)
 
 ;;; Without a window manager nobody can ask a window to close. The driver gives it
 ;;; this size instead, and the window gets the event a window manager would send.

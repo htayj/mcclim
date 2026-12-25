@@ -101,3 +101,11 @@
   (lambda (name control frame continuation)
     (declare (ignore name control frame))
     (funcall continuation)))
+
+(define-planted-defect robust.translators-swallow-errors
+    (:suite :mcclim.properties.robust
+     :method (climi::call-presentation-translator
+              (climi::presentation-translator t t t t t t t)))
+  (lambda (&rest arguments)
+    (handler-case (apply #'call-original arguments)
+      (error () (values nil nil nil)))))

@@ -549,14 +549,13 @@ FINISH is called with the session at the end, after one more command."
 (defun fault-run (server-path site operations
                   &key (action #'fault-signal) (restarts '(abort)) (nesting :plain)
                     (check (constantly nil)) (debugged 1) (outcome :exhausted)
-                    (catch-errors nil) (ignored '()) (first-site nil) (finish (constantly nil)))
+                    (ignored '()) (first-site nil) (finish (constantly nil)))
   "Run the frame and a neighbour. Return the report after all checks."
   (robust-call-with-port
    server-path
    (lambda (port)
      (let* ((*fault-site* first-site)
             (*fault-action* action)
-            (climi::*catch-presentation-translator-errors-p* catch-errors)
             (manager (find-frame-manager :port port))
             (neighbour (make-application-frame 'robust-neighbour :frame-manager manager
                                                                  :enable t))
@@ -828,11 +827,8 @@ queue has no port, and only a scheduled event can reach it."
 
 (defproperty robust.null.translator-error-reaches-debugger
     ((site (gen-member :translator :drag-body)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "errors in presentation translators are swallowed")
-  (let ((*debug-io* (make-two-way-stream (make-concatenated-stream)
-                                         (make-broadcast-stream))))
-    (fault-signal-at '(:robust-null) site :plain :catch-errors t)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (fault-signal-at '(:robust-null) site :plain))
 
 ;;; The same input without a fault
 
