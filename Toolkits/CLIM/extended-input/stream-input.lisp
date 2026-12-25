@@ -375,10 +375,11 @@ keys read."))
 
 (defmethod update-sheet-ime-position ((sheet standard-extended-input-stream))
   (declare (optimize (speed 3)))
-  (let ((input-focus (port-keyboard-input-focus (port sheet))))
-    (when (eq sheet input-focus)
-      (when-let ((anchor-region (%stream-native-cursor-anchor sheet)))
-        (set-mirror-ime-region (port input-focus) input-focus anchor-region)))))
+  (when-let ((port (port sheet)))
+    (when (eq sheet (port-keyboard-input-focus port))
+      (when-let ((anchor-region (call-unless-degrafted
+                                 sheet (lambda () (%stream-native-cursor-anchor sheet)))))
+        (set-mirror-ime-region port sheet anchor-region)))))
 
 (defmethod stream-process-gesture
     ((stream standard-extended-input-stream) gesture type)

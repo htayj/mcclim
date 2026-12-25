@@ -99,6 +99,12 @@
    (show-order :initform nil :accessor sdl2-mirror-show-order
                :documentation "NIL when hidden, higher when shown later.")))
 
+(defmacro with-existing-window ((window mirror) &body body)
+  "Run BODY unless the window was destroyed after the request was made."
+  `(unless (sdl2-resource-deallocated-p ,mirror)
+     (let ((,window (sdl2-mirror-window ,mirror)))
+       ,@body)))
+
 (defun make-sdl2-mirror (class &key window-id window sheet)
   (make-instance class :resource-id window-id
                        :clim-object sheet

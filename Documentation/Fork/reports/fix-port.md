@@ -215,3 +215,127 @@ threads of the replay itself damaged the line.
 | `scripts/gui-replay-all --backend sdl2` | 0 | 59 runs pass, no known failure |
 
 Each command ran once. After them only this report changed.
+
+## Third round: the tree changes while the event process reads it
+
+Commits `b00616ec`, `13a23a6a` and `4682d43e`, on master `b73f7b1c`.
+
+### `menu-crossing` dies in the event process
+
+| | |
+|---|---|
+| Symptom | No applicable method for `sheet-direct-mirror` on `NIL`, from `synthesize-boundary-events` |
+| Cause | `disown-frame` of a menu takes the panes out of their top-level sheet in the process of the frame. Meanwhile the event process computes the common ancestor of the old and new pointer sheet and then follows the parents a second time. If the chain is cut in between, the walk does not meet the common ancestor and ends in `NIL` |
+| Earlier rounds | They did not change this function, the defect was still there |
+| Fix | Each chain is read once into a list. The common ancestor, the exits and the enters come from the lists |
+
+| `menu-crossing 40 0` on SDL2 | Before, `b73f7b1c` | After, `b00616ec` |
+|---|---|---|
+| Unchanged replay | 2 of 40 runs crash | 0 of 100 |
+| With a delay of a few ms after the first reading of the chain | 10 of 10 crash | 0 of 10 |
+
+The delayed replay is not committed. All crashes have the frames of the reported backtrace.
+
+### The same pattern elsewhere in `Silex/windowing`
+
+A relation of a sheet was tested and then read again in these places. Each now reads it once.
+
+| Relation | Functions |
+|---|---|
+| Parent | `sheet-ancestor-p`, `sheet-viewable-p`, `sheet-siblings`, `sheet-delta-transformation`, `sheet-native-region*`, `raise-sheet`, `bury-sheet`, `dispatch-repaint-region` |
+| Chain up to the mirror or graft | `repaint-from-mirror`, `synthesize-pointer-motion-event`, `port-refresh-current-pointer-cursor` |
+| Port or mirror | `update-mirror-geometry`, `repaint-sheet`, `reorder-sheets`, `raise-sheet`, `bury-sheet`, `(setf sheet-enabled-p)`, `when-port-alive` |
+| Medium | `invoke-with-sheet-medium-bound` |
+| Child | `sheet-children` of `sheet-single-child-mixin`, which could return `(NIL)` |
+
+Two properties disown a sheet at the N-th reading of a parent, mirror, port or only child:
+
+| All cases of the property | Fail before | Fail after |
+|---|---|---|
+| `sheets.events.disown-while-distributing` | 20 of 486 | 0 |
+| `sheets.events.disown-while-reading`, 16 operations | 1517 of 24400 | 0 |
+
+The second row was counted before the hook for the only child worked. With it, one more case
+fails before the fix and none after it. The medium is not covered by a test.
+
+Twelve cases are pinned. Planted defects: `sheets.parents-are-read-again` and
+`sheets.parent-is-tested-and-read-again`.
+
+### `reorder-sheets` on a sheet with one child
+
+Seeds 434 and 532 found a defect of the second round. The atomic update needs the slot
+`children`, which a leaf and a sheet of `sheet-single-child-mixin` do not have, so an order
+of several sheets signalled a missing slot instead of `sheet-is-not-child`. Fixed in
+`13a23a6a`.
+
+The other atomic methods, for adopting, disowning, raising and burying, are specialised on
+`sheet-multiple-child-mixin`, which has the slot. No class in `Backends/` or `Toolkits/`
+keeps its children in another way.
+
+Tests: two pins of `sheets.genealogy.model`, the new property
+`sheets.genealogy.reorder-strangers` with a pin for each class, and the planted defect
+`sheets.reordering-needs-a-list`.
+
+### What applications will notice
+
+- `raise-sheet` and `bury-sheet` no longer put a sheet back into a parent that disowned it
+  meanwhile.
+- `update-mirror-geometry` does nothing for a sheet without a mirror. It failed an assertion
+  before.
+
+### Not changed
+
+- Drawing on a sheet that was degrafted meanwhile still signals `Sheet ... is not grafted`.
+  This is the documented error of `with-sheet-medium`, and a repaint can meet it when the
+  sheet goes between the check and the drawing. `disown-while-reading` accepts this error.
+- `sheet-adopt-child` and `sheet-disown-child` read the port after they tested that the
+  parent is grafted. This matters when two processes take apart the same tree.
+
+### The same pattern outside `Silex/windowing`
+
+From reading, none of these was reproduced, and none was edited. "Event" is code that the
+event process runs, or can run. The other places run in the process of a frame, and matter
+when another process changes the tree.
+
+| Place | Runs in | What is read |
+|---|---|---|
+| `Backends/SDL2/port.lisp:81` | Event | The port of the sheet of an event that was made earlier, may be `NIL` in `distribute-event`. The method has the port already |
+| `Backends/SDL2/window.lisp:61` | Event | The mirror, without a test, in `set-mirror-geometry` |
+| `Backends/SDL2/pointer.lisp:138-139` | Event | The mirror is tested, then the port is read from the sheet. The method has the port already |
+| `Backends/SDL2/medium-gl.lisp:120` | Event | The mirror, without a test |
+| `Backends/SDL2/medium-gl.lisp:204` | Frame | The mirror of `medium-sheet`, which may be `NIL` |
+| `Backends/CLX/input.lisp:189-190` | Event | The graft twice, harmless |
+| `Backends/CLX/input.lisp:361` | Frame | The mirror, without a test, in `port-grab-pointer` |
+| `Backends/CLX/port.lisp:128` | Frame | The mirror of the parent, without a test |
+| `Backends/CLX/window.lisp:168` | Frame | The mirror, without a test, in `shrink-mirror` |
+| `Backends/CLX/frame-manager.lisp:118, 125, 141` | Frame | The mirror, without a test |
+| `Backends/CLX/clipboard.lisp:146, 249, 314, 324` | Both | The mirror of the sheet of a selection, without a test |
+| `Toolkits/CLIM/extended-input/stream-input.lisp:378, 381` | Both | The port of the sheet, then the port of the focus, in `update-sheet-ime-position` |
+| `Toolkits/CLIM/input-editor/editing-stream.lisp:922, 926` | Both | The same |
+| `Toolkits/CLIM/input-editor/edward.lisp:744, 750` | Both | The same |
+| `Toolkits/CLIM/extended-input/pointer-tracking.lisp:92, 294` | Frame | The port, without a test |
+| `Toolkits/CLIM/extended-input/pointer-tracking.lisp:326-327` | Frame | The graft, then the chain up to it |
+| `Toolkits/CLIM/extended-output/utilities.lisp:57, 69` | Frame | The graft, then the chain up to it |
+| `Toolkits/CLIM/extended-output/record-stream.lisp:861` | Frame | The medium, without a test |
+| `Toolkits/CLIM/panes/composition.lisp:1694` | Frame | `pane-viewport` twice |
+| `Toolkits/CLIM/panes/composition.lisp:1480, 1498, 1703` | Frame | The viewport, then the chain up to it |
+| `Toolkits/CLIM/panes/composition.lisp:1504` | Frame | The parent of the viewport, without a test |
+| `Toolkits/CLIM/panes/layout-protocol.lisp:498` | Frame | The parent, after `sheet-grafted-p` was tested |
+| `Toolkits/CLIM/gadgets/concrete.lisp:1489-1492` | Frame | `sheet-ancestor-p`, then the chain up to the ancestor |
+| `Toolkits/CLIM/gadgets/concrete.lisp:1416, 1704, 1755, 1782, 1791` | Frame | The graft, parent or mirrored ancestor, without a test |
+| `Toolkits/CLIM/gadgets/menu.lisp:130-131, 176-188, 256, 266, 290, 295` | Frame | The parent, without a test |
+| `Toolkits/CLIM/frames/frame-managers.lisp:156, 368` | Frame | The parent of the top-level sheet, without a test, when the frame is disowned |
+
+### Gates
+
+| Command | Commit | Exit | Result |
+|---|---|---|---|
+| `scripts/test` | `13a23a6a` | 0 | 49 and 3413 checks pass, 87 warnings, baseline 87 |
+| `scripts/parity-genera` | `13a23a6a` | 0 | 856 checks pass |
+| `scripts/gui-replay-all` | `13a23a6a` | 0 | 59 runs, one known failure: `fault-two-frames scrolled` |
+| `scripts/gui-replay-all --backend sdl2` | `13a23a6a` | 0 | 59 runs pass, no known failure |
+| `scripts/properties`, seeds 431 to 436 | `4682d43e` | 0 | 1469 of 1472 checks pass, 3 skipped (deep budget only), for each seed |
+| `scripts/properties --seed 532` | `4682d43e` | 0 | 1469 of 1472 checks pass, 3 skipped |
+| `scripts/properties --planted --seed 431` | `4682d43e` | 0 | 157 of 157 defects caught by their pins |
+
+`4682d43e` changes only tests. An earlier gate on `b00616ec` passed except for seed 434.

@@ -47,6 +47,9 @@
 (define-regression sheets.events.none-to-degrafted.pin-1 sheets.events.none-to-degrafted
   0 nil)
 
+(define-regression sheets.events.consumers.focus-after-disowning sheets.events.consumers
+  ((:focus 1) (:disown-from-parent 1) (:focus 0)))
+
 (define-regression sheets.genealogy.model.pin-1 sheets.genealogy.model nil
   ((:make :top 0) (:make :single 0) (:make :multi 6) (:make :single 0)
    (:reorder 17 0 :foreign)))
@@ -66,6 +69,27 @@
   sheets.events.disown-while-distributing 10 1 nil)
 (define-regression sheets.events.disown-while-distributing.ancestor
   sheets.events.disown-while-distributing 6 1 nil)
+
+(define-regression sheets.events.disown-while-repainting.top
+  sheets.events.disown-while-repainting 3 0 t)
+(define-regression sheets.events.disown-while-repainting.pane
+  sheets.events.disown-while-repainting 13 1 t)
+(define-regression sheets.events.disown-while-repainting.partly
+  sheets.events.disown-while-repainting 12 0 nil)
+(define-regression sheets.events.repaint-reports-other-sheets.direct
+  sheets.events.repaint-reports-other-sheets nil)
+(define-regression sheets.events.repaint-reports-other-sheets.nested
+  sheets.events.repaint-reports-other-sheets t)
+(define-regression sheets.events.disown-while-focusing.stream
+  sheets.events.disown-while-focusing :stream 0)
+(define-regression sheets.events.disown-while-focusing.stream-text-style
+  sheets.events.disown-while-focusing :stream 4)
+(define-regression sheets.events.disown-while-focusing.gadget
+  sheets.events.disown-while-focusing :gadget 0)
+(define-regression sheets.events.disown-while-focusing.gadget-text-style
+  sheets.events.disown-while-focusing :gadget 40)
+(define-regression sheets.events.disown-while-focusing.editing-stream
+  sheets.events.disown-while-focusing :editing-stream 0)
 
 (define-regression sheets.events.disown-while-reading.viewable
   sheets.events.disown-while-reading :viewable 1 1 1)

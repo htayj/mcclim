@@ -741,13 +741,16 @@ also receives the character before, or NIL at the start."
 
 (defmethod update-sheet-ime-position ((sheet edward-mixin))
   (declare (optimize (speed 3)))
-  (let ((input-focus (port-keyboard-input-focus (port sheet)))
+  (let ((port (port sheet))
         (input-sheet (if (encapsulating-stream-p sheet)
                          (encapsulating-stream-stream sheet)
                          sheet)))
-    (when (eq input-sheet input-focus)
-      (let ((anchor-region (%edward-gadget-native-cursor-region sheet)))
-        (set-mirror-ime-region (port input-focus) input-focus anchor-region)))))
+    (when (and port (eq input-sheet (port-keyboard-input-focus port)))
+      (call-unless-degrafted
+       input-sheet
+       (lambda ()
+         (set-mirror-ime-region port input-sheet
+                                (%edward-gadget-native-cursor-region sheet)))))))
 
 (defmethod ie-ime-preedit-object
     ((sheet edward-mixin) (buffer cluffer:buffer)
