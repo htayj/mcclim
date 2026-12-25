@@ -47,6 +47,9 @@
 (define-regression sheets.events.none-to-degrafted.pin-1 sheets.events.none-to-degrafted
   0 nil)
 
+(define-regression sheets.events.consumers.focus-after-disowning sheets.events.consumers
+  ((:focus 1) (:disown-from-parent 1) (:focus 0)))
+
 (define-regression sheets.genealogy.model.pin-1 sheets.genealogy.model nil
   ((:make :top 0) (:make :single 0) (:make :multi 6) (:make :single 0)
    (:reorder 17 0 :foreign)))

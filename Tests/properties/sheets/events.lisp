@@ -157,11 +157,14 @@ SHEETS.EVENTS.DRAG-OUTSIDE."
                                 :key :|a|))))
 
 (defun sheets-focus-target (world node)
-  "A top-level sheet passes the focus to the descendant that had it last."
-  (or (and (eq (sheets-node-kind node) :top)
-           (climi::focused-sheet (sheets-node-sheet node))
-           (sheets-find-node world (climi::focused-sheet (sheets-node-sheet node))))
-      node))
+  "A top-level sheet passes the focus to the descendant that had it last, unless that
+one has left."
+  (let ((last (and (eq (sheets-node-kind node) :top)
+                   (climi::focused-sheet (sheets-node-sheet node))
+                   (sheets-find-node world (climi::focused-sheet (sheets-node-sheet node))))))
+    (if (and last (member node (sheets-path last)))
+        last
+        node)))
 
 (defmethod sheets-perform ((kind (eql :focus)) world &rest arguments)
   (let ((node (sheets-child-node world (first arguments))))
