@@ -23,6 +23,16 @@ display of Drei panes." :in drei-tests)
       (destroy-frame frame)
       (destroy-port port))))
 
+(test displayed-cursor-is-recorded
+  (call-with-displayed-drei
+   (lambda (pane)
+     (let ((cursor (drei::point-cursor pane)))
+       (insert-sequence (point (view pane)) "hello")
+       (with-output-recording-options (pane :record t :draw nil)
+         (drei::display-drei-pane *application-frame* pane))
+       (is (= 1 (output-record-count cursor)))
+       (is (plusp (bounding-rectangle-height cursor)))))))
+
 (test committed-text-is-inserted
   (call-with-displayed-drei
    (lambda (pane)

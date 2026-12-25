@@ -491,7 +491,7 @@ record."))
                                         &optional (x-offset 0) (y-offset 0) (region +everywhere+))
   (declare (ignore x-offset y-offset region))
   (dolist (cursor (cursors drei))
-    (replay cursor stream)))
+    (display-drei-view-cursor stream (view drei) cursor)))
 
 (defmethod recompute-extent-for-changed-child  ((drei drei-area) (child output-record)
                                                 old-min-x old-min-y old-max-x old-max-y)
