@@ -95,3 +95,9 @@
   (lambda (frame continuation)
     (declare (ignore frame))
     (values (funcall continuation) nil)))
+
+(define-planted-defect robust.frames-offer-no-restarts
+    (:suite :mcclim.properties.robust :function climi::invoke-with-frame-restart)
+  (lambda (name control frame continuation)
+    (declare (ignore name control frame))
+    (funcall continuation)))

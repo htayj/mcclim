@@ -472,6 +472,10 @@
 ;;; the frame of a gadget, which may be a frame that waits for this one.
 (defvar *top-level-frame* nil)
 
+(defun invoke-with-frame-restart (name control frame continuation)
+  (with-simple-restart (name control (frame-pretty-name frame))
+    (funcall continuation)))
+
 (defmethod run-frame-top-level :around ((frame application-frame) &key port)
   (let ((*application-frame* frame)
         (*top-level-frame* frame)
@@ -485,38 +489,44 @@
     (unless (or (eq original-state :disowned)
                 (eq original-state :disabled))
       (return-from run-frame-top-level))
-    (unwind-protect
-         (letf (((frame-process frame) (current-process))
-                ((frame-ending-p frame) nil))
-           (when (eq original-state :disowned)
-             (adopt-frame (or (frame-manager frame)
-                              (find-frame-manager :port port))
-                          frame))
-           (unless (or (eq (frame-state frame) :enabled)
-                       (eq (frame-state frame) :shrunk))
-             (enable-frame frame))
-           (loop named run-frame-loop
-                 for query-io = (frame-query-io frame)
-                 for *default-frame-manager* = (frame-manager frame)
-                 do (block run-frame-iter
-                      (handler-bind
-                          ((frame-layout-changed
-                             (lambda (condition)
-                               (declare (ignore condition))
-                               (return-from run-frame-iter)))
-                           (frame-exit
-                             (lambda (condition)
-                               (when (eq (frame-exit-frame condition) frame)
-                                 (return-from run-frame-loop)))))
-                        (return-from run-frame-loop
-                          (if query-io
-                              (with-input-focus (query-io)
-                                (call-next-method))
-                              (call-next-method)))))))
-      (if  (eq original-state :disowned)
-           (when-let ((fm (frame-manager frame)))
-             (disown-frame fm frame))
-           (disable-frame frame)))))
+    (invoke-with-frame-restart
+     'exit-frame "Exit ~A" frame
+     (lambda ()
+       (unwind-protect
+            (letf (((frame-process frame) (current-process))
+                   ((frame-ending-p frame) nil))
+              (when (eq original-state :disowned)
+                (adopt-frame (or (frame-manager frame)
+                                 (find-frame-manager :port port))
+                             frame))
+              (unless (or (eq (frame-state frame) :enabled)
+                          (eq (frame-state frame) :shrunk))
+                (enable-frame frame))
+              (loop named run-frame-loop
+                    for query-io = (frame-query-io frame)
+                    for *default-frame-manager* = (frame-manager frame)
+                    do (block run-frame-iter
+                         (handler-bind
+                             ((frame-layout-changed
+                                (lambda (condition)
+                                  (declare (ignore condition))
+                                  (return-from run-frame-iter)))
+                              (frame-exit
+                                (lambda (condition)
+                                  (when (eq (frame-exit-frame condition) frame)
+                                    (return-from run-frame-loop)))))
+                           (invoke-with-frame-restart
+                            'return-to-top-level "~A top level" frame
+                            (lambda ()
+                              (return-from run-frame-loop
+                                (if query-io
+                                    (with-input-focus (query-io)
+                                      (call-next-method))
+                                    (call-next-method)))))))))
+         (if (eq original-state :disowned)
+             (when-let ((fm (frame-manager frame)))
+               (disown-frame fm frame))
+             (disable-frame frame)))))))
 
 (defparameter +default-prompt-style+ (make-text-style nil :bold nil))
 

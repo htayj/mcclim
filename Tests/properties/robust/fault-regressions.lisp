@@ -6,6 +6,14 @@
   robust.null.display-offers-abort :display)
 (define-regression robust.null.debugger-offers-exit.command
   robust.null.debugger-offers-exit :command)
+(define-regression robust.null.top-level-restart-restores-frame.command
+  robust.null.top-level-restart-restores-frame :command)
+(define-regression robust.null.top-level-restart-restores-frame.dialog
+  robust.null.top-level-restart-restores-frame :dialog)
+(define-regression robust.null.exit-restart-ends-frame.command
+  robust.null.exit-restart-ends-frame :command)
+(define-regression robust.null.exit-restart-ends-frame.display
+  robust.null.exit-restart-ends-frame :display)
 (define-regression robust.null.translator-error-reaches-debugger.translator
   robust.null.translator-error-reaches-debugger :translator)
 (define-regression robust.null.translator-error-reaches-debugger.drag-body

@@ -800,9 +800,20 @@ queue has no port, and only a scheduled event can reach it."
     (:suite :mcclim.properties.robust :cost :stateful)
   (fault-signal-at '(:robust-null) site :plain :restarts '(abort)))
 
+(defun gen-fault-frame-site ()
+  (gen-fault-site (remove :own-dialog (mapcar #'first *fault-sites*))))
+
+(defproperty robust.null.top-level-restart-restores-frame ((site (gen-fault-frame-site)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (fault-signal-at '(:robust-null) site :plain :restarts '(climi::return-to-top-level)))
+
+(defproperty robust.null.exit-restart-ends-frame ((site (gen-fault-frame-site)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (fault-signal-at '(:robust-null) site :plain
+                   :restarts '(climi::exit-frame) :outcome :exited))
+
 (defproperty robust.null.debugger-offers-exit ((site (gen-member :command :display)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "the debugger offers no restart that exits the frame")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (let ((outside (compute-restarts))
         (reports '()))
     (flet ((note (site)
