@@ -163,5 +163,3 @@
           (with-drawing-options (pd-stream :clipping-region (sheet-region pd-stream))
             (print-pointer-documentation pd-stream stream new-state x y)))
         (dispatch-repaint pd-stream +everywhere+)))))
-
-

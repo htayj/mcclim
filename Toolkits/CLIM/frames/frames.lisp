@@ -301,6 +301,7 @@ disowns the frame if the value is :DESTROY.")
             (bounding-rectangle-size tls)
           (layout-frame frame width height))
         (layout-frame frame))
+      (note-frame-layout-changed fm frame)
       (signal 'frame-layout-changed :frame frame))))
 
 (defmethod (setf frame-command-table) :after (new-table frame)
@@ -332,6 +333,37 @@ disowns the frame if the value is :DESTROY.")
             (frame-standard-output frame) output-pane
             (frame-standard-input frame) input-pane
             (frame-pointer-documentation-output frame) pdoc-pane))))
+
+(defgeneric relayout-frame (frame)
+  (:method ((frame standard-application-frame))
+    (when-let ((sheet (frame-top-level-sheet frame)))
+      (multiple-value-call #'layout-frame
+        frame (bounding-rectangle-size sheet)))
+    nil))
+
+(defun set-viewport-size (stream width height)
+  (let* ((frame (pane-frame stream))
+         (sheet (frame-top-level-sheet frame)))
+    (multiple-value-bind (old-width old-height)
+        (bounding-rectangle-size (or (pane-viewport stream) stream))
+      (multiple-value-bind (frame-width frame-height)
+          (bounding-rectangle-size sheet)
+        (layout-frame frame
+                      (+ frame-width (- width old-width))
+                      (+ frame-height (- height old-height)))))))
+
+(defun size-frame-from-contents (stream &key width height
+                                             (right-margin 10) (bottom-margin 10)
+                                             (size-setter #'set-viewport-size))
+  (with-bounding-rectangle* (nil nil x2 y2) (stream-output-history stream)
+    (flet ((limited (size limit)
+             (if limit (min size limit) size)))
+      (funcall size-setter stream
+               (limited (+ (or width x2) right-margin) (graft-width (graft stream)))
+               (limited (+ (or height y2) bottom-margin) (graft-height (graft stream)))))
+    (when (pane-viewport stream)
+      (scroll-extent stream 0 0)))
+  nil)
 
 (defmethod layout-frame ((frame application-frame) &optional width height)
   (when (alexandria:xor width height)
@@ -702,12 +734,41 @@ and leave FRAME and the frames that called it."))
    (frame :initarg :frame :reader execute-command-event-frame)
    (command :initarg :command :reader execute-command-event-command)))
 
+(define-event-class presentation-event (standard-event)
+  ((value :initarg :value :reader presentation-event-value)
+   (frame :initarg :frame :reader presentation-event-frame)
+   (presentation-type :initarg :presentation-type
+                      :initform 'command
+                      :reader event-presentation-type)
+   (queuep :initarg :queuep :initform nil)))
+
+(defgeneric execute-command-in-frame (frame command &key &allow-other-keys)
+  (:method ((frame standard-application-frame) command
+            &key (presentation-type 'command) queuep)
+    (let ((sheet (frame-top-level-sheet frame)))
+      (queue-append (sheet-event-queue sheet)
+                    (make-instance 'presentation-event
+                                   :sheet sheet
+                                   :frame frame
+                                   :value command
+                                   :presentation-type presentation-type
+                                   :queuep queuep)))))
+
+(defmethod handle-event ((sheet top-level-sheet-mixin) (event presentation-event))
+  (deliver-command sheet
+                   (presentation-event-frame event)
+                   (presentation-event-value event)
+                   (event-presentation-type event)))
+
 (defmethod handle-event ((sheet top-level-sheet-mixin)
                          (event execute-command-event))
-  (let* ((command (execute-command-event-command event))
-         (frame (execute-command-event-frame event))
-         (table (frame-command-table frame))
-         (ptype `(command :command-table ,table)))
+  (let ((frame (execute-command-event-frame event)))
+    (deliver-command sheet frame
+                     (execute-command-event-command event)
+                     `(command :command-table ,(frame-command-table frame)))))
+
+(defgeneric deliver-command (sheet frame command ptype)
+  (:method (sheet (frame standard-application-frame) command ptype)
     (when (eq frame *application-frame*)
       (throw-object-ptype command ptype :sheet sheet))
     ;; We could have gotten here because:
@@ -775,6 +836,22 @@ and leave FRAME and the frames that called it."))
           (note-command-disabled (frame-manager frame) frame command-name)))
     enabled))
 
+(defgeneric command-menu-enabled (command-table frame)
+  (:method (command-table (frame standard-application-frame))
+    (not (member (find-command-table command-table :errorp nil)
+                 (disabled-commands frame)
+                 :key (lambda (disabled) (find-command-table disabled :errorp nil))))))
+
+(defgeneric (setf command-menu-enabled) (enabled command-table frame)
+  (:method (enabled command-table (frame standard-application-frame))
+    (let ((table (find-command-table command-table)))
+      (with-accessors ((disabled-commands disabled-commands)) frame
+        (setf disabled-commands (remove table disabled-commands))
+        (unless enabled
+          (push table disabled-commands)))
+      (menu-bar-refresh-command frame table enabled))
+    enabled))
+
 (defmethod display-command-menu (frame (stream fundamental-output-stream)
                                  &rest args &key
                                  (command-table (frame-command-table frame))
@@ -814,6 +891,16 @@ and leave FRAME and the frames that called it."))
     (setf (slot-value frame 'state) :shrunk)
     (note-frame-iconified (frame-manager frame) frame))
   (frame-state frame))
+
+(defgeneric iconify-frame (frame)
+  (:method ((frame standard-application-frame))
+    (shrink-frame frame)
+    nil))
+
+(defgeneric deiconify-frame (frame)
+  (:method ((frame standard-application-frame))
+    (enable-frame frame)
+    nil))
 
 (defmethod destroy-frame ((frame application-frame))
   (when (eq (frame-state frame) :enabled)
@@ -1050,9 +1137,10 @@ frames and will not have focus.
 (defmethod frame-document-highlighted-presentation
     ((frame standard-application-frame) presentation input-context
      window-context x y (stream clim-stream-pane))
-  (declare (ignore presentation))
-  (let ((*pointer-documentation-output* stream))
-    (update-pointer-documentation frame input-context window-context x y)))
+  (let ((fm (frame-manager frame)))
+    (frame-manager-display-pointer-documentation
+     fm frame presentation input-context window-context x y
+     (frame-manager-pointer-documentation-stream fm frame stream))))
 
 
 (defmethod frame-drag-and-drop-feedback
