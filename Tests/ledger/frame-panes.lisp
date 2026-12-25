@@ -114,3 +114,48 @@
         (setf (stream-cursor-position pane) (values 80 320))
         (terpri pane)
         (is (= (first page) (round (stream-cursor-position pane))))))))
+
+(defvar *flushes* nil)
+
+(defmethod medium-force-output :after ((medium clim-null:null-medium))
+  (push :force *flushes*))
+
+(defmethod medium-finish-output :after ((medium clim-null:null-medium))
+  (push :finish *flushes*))
+
+(test ledger.recording-pane-flushes-output
+  "Forcing and finishing the output of a pane that records reaches the medium that draws."
+  (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
+    (let ((pane (find-pane-named frame 'scrolled)))
+      (is (stream-recording-p pane))
+      (let ((*flushes* '()))
+        (force-output pane)
+        (is (equal '(:force) *flushes*)))
+      (let ((*flushes* '()))
+        (finish-output pane)
+        (is (equal '(:finish) *flushes*))))))
+
+(test ledger.recording-pane-flush-only-flushes
+  "Flushing the medium of a pane neither records nor draws, and leaves open text open."
+  (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
+    (let ((pane (find-pane-named frame 'scrolled)))
+      (finish-output pane)
+      (draw-rectangle* pane 10 10 50 50)
+      (write-string "open" pane)
+      (flet ((state ()
+               (list (output-record-count (stream-output-history pane))
+                     (stream-current-output-record pane)
+                     (climi::stream-current-text-output-record pane)
+                     (climi::stream-dirty-region pane)
+                     (stream-recording-p pane)
+                     (stream-drawing-p pane)
+                     (multiple-value-list (stream-cursor-position pane)))))
+        (let ((before (state))
+              (*filled-areas* (make-array 0 :adjustable t :fill-pointer t))
+              (*flushes* '()))
+          (is (not (null (third before))))
+          (medium-force-output pane)
+          (medium-finish-output pane)
+          (is (equal '(:finish :force) *flushes*))
+          (is (equal before (state)))
+          (is (= 0 (length *filled-areas*))))))))
