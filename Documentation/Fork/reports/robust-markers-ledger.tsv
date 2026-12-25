@@ -1,0 +1,444 @@
+file	line	marker	short text	disposition	why	covering test
+Applications/Clouseau/src/navigation/navigation.lisp	163	TODO	(setf (root-object state :run-hook-p t) (object object)))) ; TODO getting the object can f	ticket	A place without a value has no object, so (object object) can signal. The gesture is offered on inspected objects, which have one; no failing case was found by reading	-
+Applications/Clouseau/src/objects/array.lisp	167	TODO	(format-place-cells stream object 'pseudo-place to ; TODO writable if adjustable	upstream-only	Wish: let the user edit displacement of an adjustable array. The cell is shown read-only	-
+Applications/Clouseau/src/objects/array.lisp	169	TODO	(format-place-cells stream object 'pseudo-place index-offset ; TODO writable if adjustable	upstream-only	Wish: let the user edit displacement of an adjustable array. The cell is shown read-only	-
+Applications/Clouseau/src/objects/array.lisp	187	TODO	(print-sequence-header stream (array-total-size object) (start state) (end state)))) ; TOD	upstream-only	Wish about how the length of a long array is printed	-
+Applications/Clouseau/src/objects/class.lisp	14	TODO	;;; TODO	upstream-only	Empty note above the slot definition places	-
+Applications/Clouseau/src/objects/class.lisp	35	not implemented	(error "not implemented"))	upstream-only	remove-value signals "not implemented" although supportsp (line 27) says the operation is there, so Remove Value on a slot definition ends in an error	-
+Applications/Clouseau/src/objects/function.lisp	248	TODO	(princ (c2mop:generic-function-name generic-function) ; TODO present	upstream-only	Wish: present the name of the generic function instead of printing it	-
+Applications/Clouseau/src/objects/function.lisp	261	TODO	(t (prin1 `(eql ,(c2mop:eql-specializer-object specializer)) stream))))))) ; TODO should b	upstream-only	Wish: make the object of an EQL specializer inspectable	-
+Applications/Clouseau/src/objects/hash-table.lisp	122	TODO	((zerop (hash-table-count object)) ; TODO don't call count twice	upstream-only	hash-table-count is called twice; no effect on the result	-
+Applications/Clouseau/src/objects/instance.lisp	190	TODO	;; TODO first line of documentation string?	upstream-only	Wish about documentation in the header of an instance	-
+Applications/Clouseau/src/objects/package.lisp	204	TODO	;; TODO style symbols grouped by external etc.	upstream-only	Wish: group symbols by status	-
+Applications/Clouseau/src/objects/package.lisp	256	TODO	;; TODO command: trace all symbols	upstream-only	Wish for a command that traces all symbols	-
+Applications/Clouseau/src/objects/pathname.lisp	14	TODO	;;; TODO should be immutable	upstream-only	Wish: mark the components of a pathname as immutable places	-
+Applications/Clouseau/src/objects/sequence.lisp	114	TODO	(- old-start) most-positive-fixnum))) ; TODO length	upstream-only	The upper limit of the shown range is not the length of the sequence	-
+Applications/Clouseau/src/objects/sequence.lisp	130	TODO	; TODO :documentation	upstream-only	Missing :documentation of a command that works	-
+Applications/Clouseau/src/objects/sequence.lisp	139	TODO	; TODO :documentation	upstream-only	Missing :documentation of a command that works	-
+Applications/Clouseau/src/objects/symbol.lisp	64	TODO	;;; TODO show type	upstream-only	Wish: show the declared type and check a new value against it	-
+Applications/Clouseau/src/objects/symbol.lisp	65	TODO	;;; TODO check value against type	upstream-only	Wish: show the declared type and check a new value against it	-
+Applications/Clouseau/src/presentations.lisp	71	TODO	(eq (class-name (class-of state)) (object-state-class object place))) ; TODO compare the m	upstream-only	Compares class names where metaobjects would do; differs only for renamed classes	-
+Applications/Clouseau/src/protocol.lisp	94	TODO	;; TODO should a `style' generic function be part of the protocol?	upstream-only	Open design question about the protocol	-
+Applications/Debugger/clim-debugger.lisp	29	lower case	;;; Problems/todo:	ticket	Head of a list of wishes for the debugger	-
+Applications/Debugger/clim-debugger.lisp	35	not implemented	;;; - Goto source location is not supported, but I think this could be	ticket	The debugger cannot go to the source of a frame	-
+Applications/Functional-Geometry/geometry.lisp	289	XXX	;;; XXX The use of EXPRESSION in the OR presentation type exposes a bug in the	upstream-only	Explains why a presentation type is written as it is	-
+Applications/Listener/dev-commands.lisp	233	lower case	;; McCLIM fixme: Shouldn't we be able to activate before the (args) prompt	ticket	Wish: let the Run command start before the prompt for its arguments, which have defaults	-
+Applications/Listener/dev-commands.lisp	235	FIXME	;; FIXME: Disabled input, as it usually seems to hang.	keep	Explains why input is switched off for the external program	-
+Applications/Listener/dev-commands.lisp	283	FIXME	;; FIXME: Make this a present method specialzed on a view?	ticket	Wish: a present method on a view instead of a function	-
+Applications/Listener/dev-commands.lisp	312	XXX	(with-drawing-options (stream :ink +olivedrab+ ;; XXX	ticket	Hard-coded colour	-
+Applications/Listener/dev-commands.lisp	707	not implemented	(error "Sorry, not supported in your CL implementation.	delete	Branch for Lisps other than SBCL; the fork is SBCL only	-
+Applications/Listener/dev-commands.lisp	1075	FIXME	(case sort-by ; <--- FIXME	fix	wrong output: Show Directory offers :sort-by name, size, modify and none, and sort-pathnames knows only name. With size or modify the files are listed in directory order without a word	new: app-listener-sort in Tests/gui/replays, or a ledger test of sort-pathnames
+Applications/Listener/dev-commands.lisp	1296	FIXME	(defvar *directory-stack* nil) ;; FIXME: This should probably be a slot of the frame.	ticket	The directory stack is one variable for all Listener frames, so two Listeners share it	-
+Applications/Listener/dev-commands.lisp	1431	not implemented	(unsupported-bitmap-format ()	keep	Name of a condition being handled, not a marker	-
+Applications/Listener/file-types.lisp	9	TODO	;; TODO:	upstream-only	List of wishes for file types	-
+Applications/Listener/file-types.lisp	87	FIXME	;; FIXME: This is all wrong. As a call to pathname-type, this function	upstream-only	The MIME type is found from the pathname type only	-
+Applications/Listener/file-types.lisp	115	XXX	; XXX Bad, probably I should put all the symbols in one MIME package or something.	upstream-only	Symbols are interned in the Listener package	-
+Applications/Listener/file-types.lisp	118	FIXME	(find-package :clim-listener) ))) ;FIXME	upstream-only	Symbols are interned in the Listener package	-
+Applications/Listener/file-types.lisp	137	FIXME	;; FIXME: use inode mime types	upstream-only	Wish: MIME types for directories and devices	-
+Applications/Listener/file-types.lisp	489	FIXME	;; FIXME: I don't have the quoting for things quite right, I can't	upstream-only	Quoting in mailcap commands is approximate	-
+Applications/Listener/file-types.lisp	586	lower case	(format t "Sorry, the viewer app needs a terminal (fixme!)~%")	upstream-only	A viewer that needs a terminal is refused with a message	-
+Applications/Listener/listener.lisp	24	FIXME	;;; FIXME this TEXTUAL-VIEW thing is a lie: we can draw graphics. However, all	keep	True remark on the name of the view; the view works	-
+Applications/Listener/listener.lisp	46	FIXME	;;; FIXME we should be smarter and apply only to the evaluation results and not	ticket	A style meant for results is applied to other output of the interactor too	-
+Applications/Listener/util.lisp	175	FIXME	;; FIXME: I can do a bit better than this.	upstream-only	The guess for the terminal or program to use is rough	-
+Applications/Listener/util.lisp	184	FIXME	;; FIXME: I was planning to do several stages of refining the guess, but I got lazy..	upstream-only	The guess for the terminal or program to use is rough	-
+Applications/Listener/util.lisp	188	FIXME	;; so.. FIXME!	upstream-only	The guess for the terminal or program to use is rough	-
+Applications/Listener/util.lisp	274	TODO	;; TODO:	upstream-only	List of wishes	-
+Applications/Scigraph/dwim/macros.lisp	272	not implemented	(error "WITH-OUTPUT-AS-GRAPHICS-PRESENTATION is not supported. ~	keep	An error that names the macro which has no equivalent in CLIM 2; no caller in the tree	-
+Applications/Scigraph/dwim/present.lisp	217	not implemented	(if idp (format t "~% completing-from-suggestions :initially-display-possibilities not sup	keep	Message for two keywords that this layer does not take	-
+Applications/Scigraph/dwim/present.lisp	218	not implemented	(if typep (format t "~% completing-from-suggestions :type not supported."))	keep	Message for two keywords that this layer does not take	-
+Applications/Scigraph/dwim/tv.lisp	213	FIXME	;;; CLH: FIXME	upstream-only	Bare marker in the window layer	-
+Auxiliary/Deprecated/bezier/bezier.lisp	744	FIXME	;;; FIXME this is bad -- we store the pixmap every time we draw it and	keep	Deprecated system mcclim-bezier, which nothing in the tree depends on; its notes describe that old code	-
+Auxiliary/Deprecated/bezier/bezier.lisp	828	FIXME	;;; FIXME: need these to stop the default method attempting to do	keep	Deprecated system mcclim-bezier, which nothing in the tree depends on; its notes describe that old code	-
+Auxiliary/Deprecated/bezier/bezier.lisp	918	TODO	;; TODO transform coordinates!	keep	Deprecated system mcclim-bezier, which nothing in the tree depends on; its notes describe that old code	-
+Auxiliary/Experimental/3d-wireframe.lisp	100	TODO	;; TODO Do this with subclassing instead of after methods.	keep	Experiment in no system; wishes about the demo	-
+Auxiliary/Experimental/3d-wireframe.lisp	101	TODO	;; TODO Use tracking-pointer or drag-output-record instead?	keep	Experiment in no system; wishes about the demo	-
+Auxiliary/Experimental/3d-wireframe.lisp	108	TODO	;; TODO Improve the rotation? This seems to be liable to cause camera rolling.	keep	Experiment in no system; wishes about the demo	-
+Auxiliary/Experimental/accept-test.lisp	3	FIXME	;;; FIXME reasses coorect behavior of the :ECHO argument. Excerpts:	keep	Experiment in no system; open questions on echo, escapes and delimiters. Property suite presentations.round-trip now asks the same of escapes and delimiters	-
+Auxiliary/Experimental/accept-test.lisp	30	FIXME	;;; FIXME read-token should allow for escaping the next argument with \ .	keep	Experiment in no system; open questions on echo, escapes and delimiters. Property suite presentations.round-trip now asks the same of escapes and delimiters	-
+Auxiliary/Experimental/accept-test.lisp	32	FIXME	;;; FIXME it should be possible to delimit the token in complete-input as with	keep	Experiment in no system; open questions on echo, escapes and delimiters. Property suite presentations.round-trip now asks the same of escapes and delimiters	-
+Auxiliary/Experimental/accept-test.lisp	35	FIXME	;;; FIXME accelerator in a middle of the line should move the cursor to the end	keep	Experiment in no system; open questions on echo, escapes and delimiters. Property suite presentations.round-trip now asks the same of escapes and delimiters	-
+Auxiliary/Experimental/completion-test.lisp	79	XXX	;;; 'XXX*' -> '>>> * <<<'	keep	Sample text, not a marker	-
+Auxiliary/Experimental/completion-test.lisp	88	XXX	"XXX"))	keep	Sample text, not a marker	-
+Auxiliary/Experimental/completion-test.lisp	106	not implemented	;;; quick-length (VALUES NUMBER-OF-MATCHES-OR-NIL) ; nil when not supported	keep	Documents a return value, not a marker	-
+Auxiliary/Experimental/completion-test.lisp	121	TODO	;;; TODO add example completer for generators	keep	Experiment in no system; wishes about the examples	-
+Auxiliary/Experimental/completion-test.lisp	122	TODO	;;; TODO after reimplementing completions write the documentation	keep	Experiment in no system; wishes about the examples	-
+Auxiliary/Experimental/editing-test.lisp	3	FIXME	;;; FIXME	keep	Experiment in no system; notes on its own state	-
+Auxiliary/Experimental/editing-test.lisp	121	lower case	(format stream "[xxx] ")	keep	Prompt text, not a marker	-
+Auxiliary/Experimental/editing-test.lisp	170	FIXME	;;; FIXME can't advance (delimiter)	keep	Experiment in no system; notes on its own state	-
+Auxiliary/Experimental/pixel-format.lisp	553	TODO	;;;; TODO	keep	Experiment in no system; notes about speed and types	-
+Auxiliary/Experimental/pixel-format.lisp	619	XXX	;;; XXX (unsigned-byte 16) considered harmful.	keep	Experiment in no system; notes about speed and types	-
+Auxiliary/Experimental/pixel-format.lisp	660	lower case	(declare (type fixnum x y)) ;xxx	keep	Experiment in no system; notes about speed and types	-
+Auxiliary/Experimental/png.lisp	24	XXX	;;; XXX this one is borken, we have a more current one in the closure	delete	The note itself says that the file is broken and that a newer one exists. PNG files are read through opticl (Extensions/bitmap-formats/bitmaps.lisp:143), so the whole file can go	-
+Auxiliary/Experimental/png.lisp	25	XXX	;;; XXX browser!	delete	The note itself says that the file is broken and that a newer one exists. PNG files are read through opticl (Extensions/bitmap-formats/bitmaps.lisp:143), so the whole file can go	-
+Auxiliary/Experimental/png.lisp	81	TODO	;;TODO: check for CRC errors	delete	Goes with the file, see line 24	-
+Auxiliary/Experimental/png.lisp	161	XXX	;; XXX this is sub-optimal	delete	Goes with the file, see line 24	-
+Auxiliary/Experimental/pprint/pprint.lisp	202	FIXME	;; FIXME: Don't we need UNWIND-PROTECT to ensure this	keep	Experiment in no system; asks whether an unwind-protect is needed	-
+Auxiliary/Experimental/pprint/pprint.lisp	304	FIXME	;; FIXME: Don't we need UNWIND-PROTECT to ensure this	keep	Experiment in no system; asks whether an unwind-protect is needed	-
+Auxiliary/Experimental/standalone-sheet.lisp	88	FIXME	;; FIXME CLX thinks that every tpl sheet is adopted by a frame.	keep	Experiment in no system; states a limit of the CLX port that it works around	-
+Auxiliary/Experimental/unzip/inflate.lisp	212	lower case	;;(assert (constantp ms));;xxx cmu barf on this	keep	Experiment in no system; remarks on types	-
+Auxiliary/Experimental/unzip/inflate.lisp	284	lower case	(bs/read-byte (the (integer 0 24);xxx? right?	keep	Experiment in no system; remarks on types	-
+Auxiliary/Experimental/unzip/interface.lisp	176	lower case	(ldb (byte 32 0) ;xxx	keep	Experiment in no system; remark on a mask	-
+Auxiliary/Experimental/unzip/interface.lisp	257	not implemented	(error "Unsupported element type: ~S" element-type)))	keep	Ordinary argument check, not a marker	-
+Auxiliary/Tools/clim-doc-convert.lisp	19	TODO	;;; TODOs	keep	Tool in no system that converts the specification; notes on markup it handles roughly	-
+Auxiliary/Tools/clim-doc-convert.lisp	375	lower case	;; xxx	keep	Tool in no system that converts the specification; notes on markup it handles roughly	-
+Auxiliary/Tools/clim-doc-convert.lisp	493	lower case	;; xxx	keep	Tool in no system that converts the specification; notes on markup it handles roughly	-
+Auxiliary/Tools/clim-doc-convert.lisp	791	lower case	(princ "<P>" sink)) ;xxx	keep	Tool in no system that converts the specification; notes on markup it handles roughly	-
+Auxiliary/Tools/clim-doc-convert.lisp	1166	lower case	;; xxx simple	keep	Tool in no system that converts the specification; notes on markup it handles roughly	-
+Auxiliary/Tools/clim-doc-convert.lisp	1595	XXX	;; XXX Is this a CLIM or a LaTeX macro?	keep	Tool in no system that converts the specification; notes on markup it handles roughly	-
+Auxiliary/Tools/clim-doc-convert.lisp	1762	lower case	(stringp ch))) ;xxx	keep	Tool in no system that converts the specification; notes on markup it handles roughly	-
+Auxiliary/Tools/unimplemented.lisp	23	not implemented	(defun print-unimplemented (&optional (packages '(:clim)))	keep	Name of a function that lists unimplemented symbols, not a marker	-
+Backends/CLX/fonts.lisp	50	XXX	;; XXX: this part is a bit problematic - we either list	keep	True notes on the X font list: it is long, so only part is asked for	-
+Backends/CLX/fonts.lisp	166	XXX	;;; XXX: xlib can acquire very large set of fonts from xserver, but	keep	True notes on the X font list: it is long, so only part is asked for	-
+Backends/CLX/frame-manager.lisp	151	XXX	;; XXX undocumented, experimental, backend-specific.	keep	Says that an option is specific to the backend	-
+Backends/CLX/input.lisp	87	XXX	;;; XXX :button code -> :button (decode-x-button-code code)	keep	Records how the button code is decoded	-
+Backends/CLX/keysyms-common.lisp	100	TODO	;; TODO We treat both alt keys as +META-KEY+ (instead of +ALT-KEY+)	keep	Both Alt keys count as Meta on purpose	-
+Backends/CLX/medium-xrender.lisp	78	FIXME	;;; FIXME this method is wrong because we collapse the pattern's designs along	fix	wrong output: a transformed pattern whose designs are themselves patterns or tiles is drawn by transforming the finished picture, so the inner designs are scaled or shifted too. Specification 14.2, quoted in the comment, says they stay	new: replay on CLX with a pattern of patterns; drawing.design.* runs on the raster port and with uniform inks
+Backends/CLX/medium-xrender.lisp	211	FIXME	;;; FIXME XRender has a non-consing variant for uniform fillings, but CLX does	ticket	Speed only	-
+Backends/CLX/medium-xrender.lisp	229	FIXME	;;; FIXME this could be probably optimized further (drawable-width calls etc).	ticket	Speed only	-
+Backends/CLX/medium-xrender.lisp	297	FIXME	;; FIXME write an optimized and antialiased equivalent of	ticket	Clipping to a region that is not a rectangle has hard edges	-
+Backends/CLX/medium.lisp	64	XXX	;; XXX this code is prone to concurrent access races if we flip	ticket	Flipping buffered output while another thread draws can race; no failing case is known	-
+Backends/CLX/medium.lisp	129	not implemented	(warn "Unsupported join style :NONE, using :MITER.")))	keep	X has no :none join. The warning and the :miter fallback are right	-
+Backends/CLX/medium.lisp	524	FIXME	;; FIXME: what if AFONT is null?	ticket	A missing font would reach the X request as NIL; the font mapping has a fallback, so no case was found	-
+Backends/CLX/standard-keysym-rules.lisp	249	FIXME	;; FIXME, do more characters	ticket	The table of lower-case partners covers Latin letters only	-
+Backends/CLX/utilities.lisp	9	FIXME	;;; FIXME it is undefined behavior when we provide (valid) coordinates that do	keep	Coordinates beyond 16 bits; lines and polygons are clipped before the request, below the note	-
+Backends/Null/medium.lisp	64	FIXME	;; FIXME: Invert the transformation and apply it here, as the :around	delete	Note inside a method that draws nothing	-
+Backends/PDF/class.lisp	13	TODO	;;; TODO:	ticket	List of wishes: output options and device fonts. The paper size is already taken as :device-type	-
+Backends/PDF/graphics.lisp	274	not implemented	(warn "~s: unsupported region ~s." medium region)))	fix	wrong output: a clip that is a complement or a difference warns and leaves the path empty. Two neighbours fail without a warning: the method for an ellipse (304) has an empty body, and the one for an intersection (284) puts all parts on one path, which clips to their union	drawing.backend.pdf-agrees-with-raster; its generator allows rectangular clips only
+Backends/PDF/graphics.lisp	384	FIXME	;; FIXME!!! dashes not yet implemented!	fix	wrong output: :line-dashes is dropped, so a dashed line is solid. PostScript sets them (Backends/PostScript/graphics.lisp:342)	drawing.backend.pdf-agrees-with-raster; its generator allows solid lines only
+Backends/PostScript/class.lisp	13	TODO	;;; TODO:	ticket	Same list as in PDF/class.lisp	-
+Backends/PostScript/font/afm.lisp	10	TODO	;;; TODO:	ticket	The parser of font metrics is lenient: extra tokens and repeated definitions pass. The files that ship with the tree parse	-
+Backends/PostScript/font/afm.lisp	68	FIXME	;; FIXME	ticket	The parser of font metrics is lenient: extra tokens and repeated definitions pass. The files that ship with the tree parse	-
+Backends/PostScript/font/afm.lisp	148	FIXME	(:font-name (setq name (take-string))) ; FIXME: repeated definition	ticket	The parser of font metrics is lenient: extra tokens and repeated definitions pass. The files that ship with the tree parse	-
+Backends/PostScript/font/afm.lisp	149	FIXME	(:ascender (setq ascent (take-number))) ; FIXME: extra tokens	ticket	The parser of font metrics is lenient: extra tokens and repeated definitions pass. The files that ship with the tree parse	-
+Backends/PostScript/font/afm.lisp	157	FIXME	;;; FIXME: This function should be given a right name, exported from	ticket	The parser of font metrics is lenient: extra tokens and repeated definitions pass. The files that ship with the tree parse	-
+Backends/PostScript/font/font.lisp	10	TODO	;;; TODO:	ticket	List of wishes for fonts	-
+Backends/PostScript/font/font.lisp	45	FIXME	;;; FIXME postscript-device-font-name is not tested anywhere! Add regression	ticket	Device fonts have no test	-
+Backends/PostScript/font/font.lisp	78	FIXME	;;; FIXME this function assumes LTR direction.	ticket	Text metrics assume left to right	-
+Backends/PostScript/graphics.lisp	13	TODO	;;; TODO:	ticket	List of wishes, partly done	-
+Backends/PostScript/graphics.lisp	99	FIXME	;;; FIXME: DSC	keep	Names the document structuring conventions, which are followed in part	-
+Backends/PostScript/graphics.lisp	225	not implemented	(warn "~s: unsupported region ~s." medium region)))	fix	wrong output: a clip that is a complement or a difference warns and adds nothing to the path	new: a PostScript case beside drawing.backend.pdf-agrees-with-raster
+Backends/PostScript/graphics.lisp	368	not implemented	(warn "~s: unsupported ink ~s." medium ink)	fix	wrong output: a pattern, a tile, an opacity or a mixed ink gives a warning and is drawn in magenta. PDF calls the same function (Backends/PDF/graphics.lisp:390)	drawing.backend.pdf-agrees-with-raster; its generator allows opaque colours only
+Backends/PostScript/graphics.lisp	393	FIXME	;; FIXME: There is no way to enlarge clipping path. Current code	keep	The clip can only shrink; the code saves and restores the state around it, as the note says	-
+Backends/PostScript/graphics.lisp	406	FIXME	;;; FIXME: the following methods should share code with POSTSCRIPT-ADD-PATH	ticket	Shared code with the path functions	-
+Backends/PostScript/sheet.lisp	14	TODO	;;; TODO:	ticket	List of wishes; the option for the paper size exists as :device-type	-
+Backends/PostScript/sheet.lisp	151	FIXME	;; FIXME: it is necessary to do smth with GS -- APD, 2002-02-11	delete	A question and a question about the question; neither says what is wrong	-
+Backends/PostScript/sheet.lisp	152	FIXME	;; FIXME^2: what do you mean by that? -- TPD, 2005-12-23	delete	A question and a question about the question; neither says what is wrong	-
+Backends/SDL2/keyboard.lisp	80	FIXME	;;; FIXME we either receive duplicated events (i.e M-b will produce [:b :meta]	ticket	SDL2 sends a key and a text event for one key press. The replay sdl2-text-ignored covers the case where the text must not count twice; the note is the reason for the test at line 47	-
+Backends/SDL2/medium-gl.lisp	213	FIXME	;;; FIXME we should /always/ rasterize to polygons, even unfilled lines. That's	ticket	Outlines and glyphs of the OpenGL medium are drawn by a slower or coarser path	-
+Backends/SDL2/medium-gl.lisp	220	FIXME	;;; FIXME currently we rely on TTF fallback that rasterizes glyphs to polygons.	ticket	Outlines and glyphs of the OpenGL medium are drawn by a slower or coarser path	-
+Backends/SDL2/medium-gl.lisp	240	FIXME	;;; FIXME enabling these flushes leads to a flicker with double buffering, most	ticket	A flush is left out because it flickers	-
+Backends/SDL2/medium-sw.lisp	76	TODO	;;; TODO Mention in the documentation that we lock the mirror /inside/ the	keep	States where the lock is taken	-
+Backends/SDL2/pointer.lisp	10	FIXME	;;; FIXME: The specification requires us to return only a single button. For now	keep	The button state is a mask, the same as in CLX	-
+Backends/SDL2/pointer.lisp	234	FIXME	;;; FIXME McCLIM does not provide abstraction for multiple clicks.	ticket	Multiple clicks have no abstraction	-
+Backends/SDL2/resources.lisp	144	FIXME	;;; FIXME McCLIM should and will have more image formats ranging from	ticket	Only one image format is converted	-
+Backends/SDL2/screen.lisp	39	XXX	;;; XXX :native-region?	keep	Question about a name	-
+Backends/SDL2/utilities.lisp	271	FIXME	;;; FIXME ensure that the port is running.	delete	Done: the request checks the start of the port and a lost connection (lines 287 and 289), see fix-sdl2.md	-
+Backends/SDL2/utilities.lisp	272	FIXME	;;; FIXME queues should be reused (make a pool).	ticket	Requests allocate a queue each and return one value	-
+Backends/SDL2/utilities.lisp	274	FIXME	;;; FIXME we want to return multiple values from handlers	ticket	Requests allocate a queue each and return one value	-
+Backends/SDL2/window.lisp	87	not implemented	(log:warn "Unsupported operation: remove a window icon."))))	keep	SDL2 has no call that removes an icon	-
+Backends/SDL2/window.lisp	102	not implemented	(log:warn "Unsupported operation: BURY-MIRROR."))	fix	missing feature: bury-frame on a window of the SDL2 port logs a line and leaves the window on top. SDL2 has no such call; X can be asked directly	new: replay sdl2-bury
+Backends/SDL2/window.lisp	121	FIXME	;;; FIXME SDL2 can't remove the icon(!).	keep	SDL2 has no call that removes an icon	-
+Backends/SDL2/window.lisp	168	FIXME	;;; FIXME we use GET-WINDOW-SIZE but on platforms with HIGHDPI support it may	ticket	Window size and drawable size differ on high-density screens	-
+Backends/SDL2/window.lisp	223	FIXME	;;; FIXME The :EXPOSED event is signaled when the window is obscured by	keep	Describes when SDL2 sends the event	-
+Backends/SDL2/window.lisp	250	FIXME	;;; FIXME we access the internal interface sheet-mirror-geometry - we should	ticket	Reads an internal accessor	-
+Backends/SDL2/window.lisp	283	XXX	;;; XXX SDL2 specifies both enter and leave events as window events while	keep	Describes how SDL2 reports enter and leave	-
+Backends/SVG/svg-backend.lisp	128	not implemented	(error "SVG: Unsupported clip ~s." 'standard-region-complement))	delete	Dead: defmethod at lines 132 and 148 replaces both methods of medium-clip	-
+Backends/SVG/svg-backend.lisp	130	not implemented	(error "SVG: Unsupported clip ~s." 'standard-region-intersection)))	delete	Dead: defmethod at lines 132 and 148 replaces both methods of medium-clip	-
+Backends/SVG/svg-backend.lisp	195	not implemented	(warn "SVG: Unsupported design ~s." (class-name (class-of design)))	ticket	Any design without a method is drawn pink with a warning. Colours, opacities, uniform mixtures and patterns have methods, which leaves mixtures that are not uniform	-
+Backends/SVG/svg-backend.lisp	438	FIXME	;; FIXME SVG can do LTR, RTL and TTB, but not BTT -- implement that and	ticket	Text is always written left to right. Line direction is an extension and is unfinished in general, see Examples/seos-wrfg.lisp:8	-
+Backends/SVG/svg-backend.lisp	523	FIXME	;;; FIXME this could do some more sophisticated analysis!	ticket	The size, colour profile and format of embedded pictures are fixed	-
+Backends/SVG/svg-backend.lisp	524	FIXME	;;; FIXME alternative color profiles (rgb, grayscale, alhpa)	ticket	The size, colour profile and format of embedded pictures are fixed	-
+Backends/SVG/svg-backend.lisp	525	FIXME	;;; FIXME hardcoded viewport size	ticket	The size, colour profile and format of embedded pictures are fixed	-
+Backends/SVG/svg-backend.lisp	526	FIXME	;;; FIXME detect transparency and collapse to png when feasible	ticket	The size, colour profile and format of embedded pictures are fixed	-
+Examples/address-book.lisp	55	lower case	:number "415-xxx-yyyy"))	keep	Sample telephone numbers, not markers	-
+Examples/address-book.lisp	58	lower case	:number "415-xxx-yyyy"))	keep	Sample telephone numbers, not markers	-
+Examples/checkers.lisp	281	XXX	;; XXX: bug in clx backend: too big scaling and	ticket	The error for the unit :coordinate was not looked for. drawing.transform.coordinate-unit-scales-lines passes with it on the raster port, not on CLX	-
+Examples/checkers.lisp	284	XXX	;; XXX: bug in clim core: line-unit is not	delete	Stale: the record keeps the whole line style, with its unit (gs-line-style-mixin, output-record.lisp:877)	-
+Examples/checkers.lisp	444	XXX	((object) ; XXX: fix-args should allow i.e &rest args	ticket	Wish for &rest arguments in a translator	-
+Examples/clim-fig.lisp	151	XXX	;; XXX DELETE-OUTPUT-RECORD does not remove the record from the cache to	keep	Explains a workaround around the redisplay cache	-
+Examples/clim-fig.lisp	378	XXX	:gesture :select ; XXX	keep	Marks the choice of gestures and arguments in the demo; nothing to do	-
+Examples/clim-fig.lisp	388	XXX	:gesture :menu ; XXX	keep	Marks the choice of gestures and arguments in the demo; nothing to do	-
+Examples/clim-fig.lisp	391	lower case	;; xxx: inv-2016-08-22	keep	Marks the choice of gestures and arguments in the demo; nothing to do	-
+Examples/concurrent-grid.lisp	13	FIXME	;;; FIXME Mitigating that is a matter of caching the latest full replay and	ticket	Wish: cache a full replay	-
+Examples/concurrent-text.lisp	50	XXX	(incer (cond ((string= prefix "XXX")	keep	Name of a counter and text on the screen, not a marker	-
+Examples/concurrent-text.lisp	51	lower case	(lambda (i) (setf (xxx frame) i)))	keep	Name of a counter and text on the screen, not a marker	-
+Examples/concurrent-text.lisp	62	lower case	((xxx :initform 0 :accessor xxx)	keep	Name of a counter and text on the screen, not a marker	-
+Examples/concurrent-text.lisp	76	lower case	(setf (xxx frame) 0 (yyy frame) 0)	keep	Name of a counter and text on the screen, not a marker	-
+Examples/concurrent-text.lisp	87	XXX	(format nil "XXX ~a/~a~%YYY ~a/~a"	keep	Name of a counter and text on the screen, not a marker	-
+Examples/concurrent-text.lisp	88	lower case	(1+ (xxx frame)) iterations	keep	Name of a counter and text on the screen, not a marker	-
+Examples/concurrent-text.lisp	112	XXX	(list (spin-text "XXX" +dark-red+)	keep	Name of a counter and text on the screen, not a marker	-
+Examples/drawing-tests.lisp	1593	lower case	;;; IMPLEMENTME: scaling, rotation, translation, shearing	ticket	Pages of the drawing demo that were never written; the drawing and geometry properties cover the laws	-
+Examples/drawing-tests.lisp	1608	lower case	;;; IMPLEMENTME: (INTERSECTIONS UNIONS) x (BOUND UNBOUND) X (TRANSFORMED)	ticket	Pages of the drawing demo that were never written; the drawing and geometry properties cover the laws	-
+Examples/image-viewer.lisp	87	not implemented	(unsupported-bitmap-format ()	keep	Name of a condition being handled, not a marker	-
+Examples/logic-cube.lisp	15	TODO	;; TODO: Improved puzzle generator. The puzzles currently generated by	ticket	Wishes about the game and its animation	-
+Examples/logic-cube.lisp	19	FIXME	;; FIXME: When shrinking polygons during the victory animation, why	ticket	Wishes about the game and its animation	-
+Examples/logic-cube.lisp	287	FIXME	;; FIXME double buffering	ticket	Wishes about the game and its animation	-
+Examples/method-browser.lisp	34	TODO	;;; TODO:	ticket	The demo does not handle EQL specializers	-
+Examples/method-browser.lisp	56	FIXME	;;; FIXME: why is this necessary? I'm pretty sure the #+CMU clause	ticket	The demo does not handle EQL specializers	-
+Examples/method-browser.lisp	64	FIXME	;; FIXME: returns nil if there is both an EQL specializer and a	ticket	The demo does not handle EQL specializers	-
+Examples/method-browser.lisp	88	FIXME	;; FIXME: Support EQL specializers.	ticket	The demo does not handle EQL specializers	-
+Examples/patterns.lisp	178	XXX	;; XXX: do we want to trim leading space? Yes! but not on this demo :-)	keep	Remark on the text of the demo	-
+Examples/presentation-translators-test.lisp	43	FIXME	;; FIXME method inheritance doesn't work right under certain	ticket	A type that inherits from another gets no presentation-typep method from it. Whether that is still so was not tested	-
+Examples/seos-wrfg.lisp	8	not implemented	;;; directions are very much broken (i.e not implemented). Currently it nicely	ticket	Vertical lines do not work. Only this demo asks for them; line direction is an extension	-
+Examples/seos-wrfg.lisp	79	FIXME	;; FIXME vertical lines still don't work.	ticket	Vertical lines do not work. Only this demo asks for them; line direction is an extension	-
+Examples/seos-wrfg.lisp	101	FIXME	;; FIXME MEDIUM-LINE-DIRECTION should be outumatically propagated.	ticket	Setting the line direction of a stream does not set that of its medium, so callers set both	-
+Examples/sheet-geometry.lisp	48	FIXME	(surrounding-output-with-border ;; FIXME :shape :polygon	ticket	Wish: a border in the shape of a polygon	-
+Examples/tabdemo.lisp	72	FIXME	;; FIXME: It only get errors due to bogus frame names with	delete	Stale: the name of the pane and the one looked for (lines 26 and 82) are the same symbol, so find-pane-named finds it	-
+Examples/text-transformation-test.lisp	12	FIXME	;;; FIXME (WITH-OUTPUT-AS-GADGET TEXT-FIELD) is acting w/o incremental-redisplay.	ticket	A text field that is made again on each redisplay loses its cursor	-
+Examples/text-transformation-test.lisp	13	FIXME	;;; FIXME (WITH-OUTPUT-AS-GADGET TEXT-FIELD) cursor is reset on redisplay.	ticket	A text field that is made again on each redisplay loses its cursor	-
+Extensions/Franz/franz.lisp	48	not implemented	devices), `multiple-window' is currently unimplemented and `start-x'/`start-y',	delete	Stale: :multiple-window is passed to tracking-pointer (lines 62 and 126), which obeys it (pointer-tracking.lisp:164)	-
+Extensions/Franz/franz.lisp	107	not implemented	devices), `multiple-window' is currently unimplemented and both `left'/`top' and	delete	Stale: :multiple-window is passed to tracking-pointer (lines 62 and 126), which obeys it (pointer-tracking.lisp:164)	-
+Extensions/Franz/franz.lisp	192	FIXME	;;; FIXME this should be way nicer and included as a first-class extension.	ticket	Wish: make it an extension of its own	-
+Extensions/bitmap-formats/bitmaps.lisp	17	not implemented	(error 'unsupported-bitmap-format)))))	keep	Name of the condition that is signalled, not a marker	-
+Extensions/bitmap-formats/xpm.lisp	268	FIXME	(defun xpm-subvector-eql-p (data start end vector) ; FIXME: Guarantee type of input 'vecto	ticket	Declaration could be stricter	-
+Extensions/bitmap-formats/xpm.lisp	289	not implemented	(t (error "Unimplemented key type ~A" key))))	fix	crash or hang: xpm-parse-color-spec tries the colour keys from left to right, and this signals for m, g, g4 and a symbolic name after s, instead of returning NIL so that the next key is tried. A file with "m black c #000000" cannot be read	new: ledger.xpm-color-keys in Tests/ledger/bitmap-files.lisp
+Extensions/conditional-commands/entity-enabledness-handling.lisp	8	lower case	;;; Todo:	delete	The only entry of the list is marked as done	-
+Extensions/fonts/mcclim-native-ttf.lisp	15	TODO	;;; TODO:	ticket	List of wishes; text direction in it is partly done	-
+Extensions/fonts/mcclim-native-ttf.lisp	394	FIXME	;; FIXME cache pixarrays.	ticket	Speed only	-
+Extensions/layouts/tab-layout.lisp	146	lower case	;; fixme: drawing-options in this generality are a feature of the old	keep	Remark on drawing options kept for compatibility	-
+Extensions/layouts/tab-layout.lisp	212	lower case	;; fixme: don't we want the case-sensitive STRING= here?	ticket	Titles of tab pages are compared without case	-
+Extensions/render/backend/medium.lisp	46	XXX	;;; XXX: used only for medium-draw-text* for now.	keep	Says who uses the function	-
+Extensions/render/backend/mirror.lisp	51	XXX	;;; XXX: this is used for scroll	keep	Says who uses the function	-
+Extensions/render/image.lisp	18	XXX	;; XXX something in text rendering depends image being transparent by	ticket	Code that could be shared with copy-area	-
+Extensions/render/image.lisp	43	XXX	;;; XXX: We should unify it with COPY-AREA and MEDIUM-COPY-AREA. That means that	ticket	Code that could be shared with copy-area	-
+Extensions/render/package.lisp	4	FIXME	;; FIXME document mixins and add examples.	ticket	Documentation is missing	-
+Libraries/Drei/Persistent/binseq.lisp	24	TODO	(flet ((%split (l n) ; TODO: use side-effects to avoid consing	upstream-only	Speed only	-
+Libraries/Drei/Persistent/binseq2.lisp	31	TODO	(flet ((%split (l n) ; TODO: use side-effects to avoid consing	upstream-only	Speed only	-
+Libraries/Drei/Persistent/binseq2.lisp	48	TODO	(defun list-binseq2 (l) ; TODO: use side-effects to avoid consing	upstream-only	Speed only	-
+Libraries/Drei/Persistent/obinseq.lisp	25	TODO	(flet ((%split (l n) ; TODO: use side-effects to avoid consing	upstream-only	Speed only	-
+Libraries/Drei/Persistent/persistent-buffer.lisp	21	TODO	((buffer :reader buffer :initarg :buffer) ; TODO: fix overlap with mark?	upstream-only	Two classes hold the same slot	-
+Libraries/Drei/Tests/core-tests.lisp	72	TODO	;; TODO: Also test dynamic abbreviations?	upstream-only	Two things without a test	-
+Libraries/Drei/Tests/core-tests.lisp	228	FIXME	;; FIXME: Sadly, we can't test this function, because it requires a	upstream-only	Two things without a test	-
+Libraries/Drei/Tests/lisp-syntax-tests.lisp	1873	TODO	;; The big one. Prepare for pain and suffering. TODO: Recompile more	ticket	Wish for more input in a test of the Lisp syntax	-
+Libraries/Drei/cl-automaton/automaton.lisp	61	TODO	(defclass int-pair () ; TODO: replace with a simple cons	upstream-only	Speed only	-
+Libraries/Drei/cl-automaton/state-and-transition.lisp	30	TODO	(gethash (cons s1 s2) *state-ht*) ; TODO: consider (cons s2 s1), too	upstream-only	Speed only	-
+Libraries/Drei/core-commands.lisp	65	FIXME	FIXME: Accepts a string (that is, zero or more characters)	upstream-only	The command asks for a character by reading a string. An empty string reaches (subseq string 0 1), which signals	-
+Libraries/Drei/core-commands.lisp	357	FIXME	FIXME: should distinguish between types of whitespace."	upstream-only	Wish: tell kinds of whitespace apart	-
+Libraries/Drei/drei-clim.lisp	568	XXX	;;; XXX This is brittle. If an :around method, that does funky (side-effecting)	keep	Warns about :around methods with side effects	-
+Libraries/Drei/drei-redisplay.lisp	1065	XXX	;; XXX: Full redraw for every replay, should probably use the `region'	ticket	Every replay draws the whole view; speed only	-
+Libraries/Drei/drei-redisplay.lisp	1072	FIXME	;; FIXME this ugly kludge is to sidestep a problem in Drei. Namely Drei	keep	Explains a workaround in Drei	-
+Libraries/Drei/input-editor.lisp	66	XXX	;; XXX Really add it here?	upstream-only	Questions about details of the input editing protocol in Drei	-
+Libraries/Drei/input-editor.lisp	143	XXX	;; XXX: In Drei, the "input position" (a lovably underspecified	upstream-only	Questions about details of the input editing protocol in Drei	-
+Libraries/Drei/input-editor.lisp	336	XXX	;; XXX: This behavior for the :rescan parameter is not mentioned	upstream-only	Questions about details of the input editing protocol in Drei	-
+Libraries/Drei/input-editor.lisp	697	FIXME	;; actually noise-strings. FIXME.	upstream-only	Questions about details of the input editing protocol in Drei	-
+Libraries/Drei/lisp-syntax-swine.lisp	482	FIXME	;; FIXME: This macro should also define indentation rules.	upstream-only	Wish for indentation rules in a macro	-
+Libraries/Drei/lisp-syntax.lisp	107	FIXME	(princ "Lisp:" stream) ; FIXME: should be `present'ed	upstream-only	Text that could be presented	-
+Libraries/Drei/lisp-syntax.lisp	2255	FIXME	;; FIXME? This conses! I'm over it already. I don't think it	upstream-only	Speed only	-
+Libraries/Drei/lisp-syntax.lisp	2488	FIXME	;; FIXME? Is there a faster way to handle this?	upstream-only	Speed only	-
+Libraries/Drei/lisp-syntax.lisp	4120	TODO	;;; TODO: `define-simple-indentor' is not flexible enough for the	upstream-only	Indentation is not known for some forms	-
+Libraries/Drei/lisp-syntax.lisp	4122	TODO	;;; others). TODO: Write a more powerful `define-indentor'.	upstream-only	Indentation is not known for some forms	-
+Libraries/Drei/lisp-syntax.lisp	4177	FIXME	;;; FIXME: also BOA, DEFSETF, DEFTYPE, SPECIALIZED, GENERIC-FUNCTION,	upstream-only	Indentation is not known for some forms	-
+Libraries/Drei/lr-syntax.lisp	375	XXX	;;; | XXXX XXXX |	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	376	XXX	;;; | XXXX XXXX |	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	377	XXX	;;; | XXX XXX |	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	379	XXX	;;; \__ XXX __/	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	380	XXX	;;; |\ XXX /|	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	387	XXX	;;; XXX XXX	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	388	XXX	;;; XXXXX XXXXX	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	389	XXX	;;; XXXXXXXXX XXXXXXXXXX	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	390	XXX	;;; XXXXX XXXXX	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	391	XXX	;;; XXXXXXX	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	392	XXX	;;; XXXXX XXXXX	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	393	XXX	;;; XXXXXXXXX XXXXXXXXXX	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	394	XXX	;;; XXXXX XXXXX	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/lr-syntax.lisp	395	XXX	;;; XXX XXX	upstream-only	Part of a picture made of letters, not a marker	-
+Libraries/Drei/motion.lisp	52	FIXME	;;; commands lack this argument as well (FIXME? We could shadow the	upstream-only	Question about an argument	-
+Libraries/Drei/syntax.lisp	260	FIXME	;; FIXME: the :NAME initarg looks, well, a bit generic, and could	upstream-only	Question about the name of an initarg	-
+Libraries/ESA/esa-command-parser.lisp	44	FIXME	;; This is fucking nuts. FIXME: the clim spec says	upstream-only	Notes on parsing partial commands and on the use of internals	-
+Libraries/ESA/esa-command-parser.lisp	52	FIXME	;; FIXME: this will do the wrong thing on malformed accept	upstream-only	Notes on parsing partial commands and on the use of internals	-
+Libraries/ESA/esa-command-parser.lisp	73	FIXME	;; FIXME: does this :history nil actually achieve the above?	upstream-only	Notes on parsing partial commands and on the use of internals	-
+Libraries/ESA/esa-command-parser.lisp	80	FIXME	;; FIXME, except we can't: use of CLIM-INTERNALS.	upstream-only	Notes on parsing partial commands and on the use of internals	-
+Libraries/ESA/esa-command-parser.lisp	104	FIXME	;; FIXME, except we can't: use of CLIM-INTERNALS.	upstream-only	Notes on parsing partial commands and on the use of internals	-
+Libraries/ESA/esa.lisp	129	FIXME	;; FIXME: this isn't the friendliest way of indicating a parse	ticket	A parse error is shown roughly	-
+Libraries/ESA/esa.lisp	179	XXX	;;; XXX Actually, it would be a violation of the `accept' protocol to consume	keep	Explains the accept protocol	-
+Libraries/ESA/esa.lisp	197	FIXME	;; FIXME: not quite portable --	keep	Portability; the fork is SBCL only	-
+Libraries/ESA/esa.lisp	278	XXX	;; XXX what about pointer gestures?	ticket	Pointer and delimiter gestures are not considered here	-
+Libraries/ESA/esa.lisp	279	XXX	;; XXX and delimiter gestures?	ticket	Pointer and delimiter gestures are not considered here	-
+Libraries/ESA/esa.lisp	749	not implemented	;; rescanning of accumulated input data or some yet-unimplemented	keep	Explains a case of rescanning	-
+Libraries/ESA/esa.lisp	794	FIXME	;; FIXME: I'm not sure that we want to do this for commands sent	ticket	Two choices that could be made options	-
+Libraries/ESA/esa.lisp	835	FIXME	;; FIXME: maybe customize this? Under what	ticket	Two choices that could be made options	-
+Silex/drawing/design.lisp	497	FIXME	;;; FIXME we forward-reference %rgba-value.	keep	Order of definitions; the function is defined later in the build	-
+Silex/drawing/medium.lisp	300	not implemented	(error "MEDIUM-COPY-AREA is not implemented for basic MEDIUMs"))	keep	Default for a medium that cannot copy. Only the OpenGL medium of SDL2 lacks a method, which fix-sdl2.md lists as not done	-
+Silex/drawing/medium.lisp	305	not implemented	(error "MEDIUM-COPY-AREA is not implemented for basic MEDIUMs"))	keep	Default for a medium that cannot copy. Only the OpenGL medium of SDL2 lacks a method, which fix-sdl2.md lists as not done	-
+Silex/drawing/medium.lisp	519	XXX	;;; XXX the specification says, that only mediums that have a mirrored sheet	keep	Explains why a disabled method is wrong	-
+Silex/drawing/pattern.lisp	242	not implemented	(define-condition unsupported-bitmap-format (simple-error) ()	keep	Definition and use of a condition named in the specification, not a marker	-
+Silex/drawing/pattern.lisp	245	not implemented	(format stream "Unsupported bitmap format")))	keep	Definition and use of a condition named in the specification, not a marker	-
+Silex/drawing/pattern.lisp	247	not implemented	bitmap file whose format is not supported." ))	keep	Definition and use of a condition named in the specification, not a marker	-
+Silex/drawing/pattern.lisp	260	not implemented	(error 'unsupported-bitmap-format))	keep	Definition and use of a condition named in the specification, not a marker	-
+Silex/drawing/pattern.lisp	269	not implemented	(error 'unsupported-bitmap-format))	keep	Definition and use of a condition named in the specification, not a marker	-
+Silex/drawing/protocol.lisp	313	not implemented	(pledge :condition unsupported-bitmap-format (error))	keep	Name of a condition, not a marker	-
+Silex/drawing/text-style.lisp	17	TODO	;;; TODO	delete	The list asks for an undefined text style, which exists (line 165); the rest are questions without a task	-
+Silex/drawing/text-style.lisp	297	FIXME	(error "Delayed mapping is not supported.")) ; FIXME	fix	crash or hang: (setf text-style-mapping) signals for a list (:style family face size), one of the two values the specification allows (text-styles.tex, (setf text-style-mapping))	new: beside ledger.genera-arguments.text-style-mapping
+Silex/geometry/3.2.4-rectangles.lisp	126	XXX	;; XXX: This seems to not be right. -- jd 2019-09-30	keep	The class returned is a standard bounding rectangle, which the specification allows	-
+Silex/geometry/3.2.5-ellipses-and-elliptical-arcs.lisp	157	FIXME	;; FIXME we don't need to factor the additional epsilon	keep	The tolerance is needed for arcs, see "Limits" in fix-geometry.md	-
+Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	102	not implemented	(error "IMPLEMENT ME!"))	ticket	Inside #+(or), so nothing signals. Below, a bezigon is handled through its polygon. Membership of a curve and comparison are still missing; curves are an extension	-
+Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	107	not implemented	(error "IMPLEMENT ME!"))	ticket	Inside #+(or), so nothing signals. Below, a bezigon is handled through its polygon. Membership of a curve and comparison are still missing; curves are an extension	-
+Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	111	not implemented	(error "IMPLEMENT ME!"))	ticket	Inside #+(or), so nothing signals. Below, a bezigon is handled through its polygon. Membership of a curve and comparison are still missing; curves are an extension	-
+Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	114	not implemented	(error "IMPLEMENT ME!"))	ticket	Inside #+(or), so nothing signals. Below, a bezigon is handled through its polygon. Membership of a curve and comparison are still missing; curves are an extension	-
+Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	118	not implemented	(error "IMPLEMENT ME!"))	ticket	Inside #+(or), so nothing signals. Below, a bezigon is handled through its polygon. Membership of a curve and comparison are still missing; curves are an extension	-
+Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	125	not implemented	(error "IMPLEMENT ME!"))	ticket	Inside #+(or), so nothing signals. Below, a bezigon is handled through its polygon. Membership of a curve and comparison are still missing; curves are an extension	-
+Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	128	not implemented	(error "IMPLEMENT ME!"))	ticket	Inside #+(or), so nothing signals. Below, a bezigon is handled through its polygon. Membership of a curve and comparison are still missing; curves are an extension	-
+Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	131	not implemented	(error "IMPLEMENT ME!"))	ticket	Inside #+(or), so nothing signals. Below, a bezigon is handled through its polygon. Membership of a curve and comparison are still missing; curves are an extension	-
+Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	136	not implemented	(error "IMPLEMENT ME!")	ticket	Inside #+(or), so nothing signals. Below, a bezigon is handled through its polygon. Membership of a curve and comparison are still missing; curves are an extension	-
+Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	148	not implemented	(error "IMPLEMENT ME!"))	ticket	Inside #+(or), so nothing signals. Below, a bezigon is handled through its polygon. Membership of a curve and comparison are still missing; curves are an extension	-
+Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	156	not implemented	(error "IMPLEMENT ME!")))	ticket	Inside #+(or), so nothing signals. Below, a bezigon is handled through its polygon. Membership of a curve and comparison are still missing; curves are an extension	-
+Silex/geometry/bounding-rectangle.lisp	145	XXX	;;; XXX Dunno about this definition... -- moore	keep	Remark on a definition that matches the specification	-
+Silex/geometry/region-utilities.lisp	1689	FIXME	;;; FIXME duplicates /Extensions/render/render/prim-arc.lisp; the functionality	ticket	Code shared by three places that draw ellipses	-
+Silex/geometry/region-utilities.lisp	1695	FIXME	;;; FIXME polygonalize-ellipse* handles also filled argument; make them similar.	ticket	Code shared by three places that draw ellipses	-
+Silex/geometry/region-utilities.lisp	1696	TODO	;;; TODO define basic-medium method for drawing ellipse that draws a bezigon.	ticket	Code shared by three places that draw ellipses	-
+Silex/geometry/regions.lisp	22	TODO	;;; TODO	ticket	List of missing region operations. Ellipses are compared and contained since fix-geometry.md, so half of it is stale	-
+Silex/geometry/regions.lisp	25	not implemented	;;; handling the start/end angle is not implemented.	ticket	List of missing region operations. Ellipses are compared and contained since fix-geometry.md, so half of it is stale	-
+Silex/geometry/regions.lisp	146	FIXME	;;; FIXME is this right? nowhere-region is unbound. -- jd 2019-09-30	keep	Nowhere has the rectangle 0,0,0,0, which callers rely on	-
+Silex/geometry/regions.lisp	288	not implemented	(error "Unsupported unbounded region operation."))	keep	The complement has no bounding rectangle, and the specification wants an error	-
+Silex/geometry/transforms.lisp	190	FIXME	;;; FIXME rotation is numerically unstable when represented as 3-point.	ticket	A rotation and its inverse do not give the identity exactly. transform.undone-rotation-equality-is-exact in fix-geometry.md records the choice	-
+Silex/geometry/transforms.lisp	191	not implemented	;;; Implement rotation as instance with DX, DY and THETA and implement methods	ticket	A rotation and its inverse do not give the identity exactly. transform.undone-rotation-equality-is-exact in fix-geometry.md records the choice	-
+Silex/geometry/transforms.lisp	664	FIXME	;;; FIXME: Contact Gilbert Baumann and ask him what action to take:	delete	transformation-transformator is used nowhere and is not exported	-
+Silex/system/multiprocessing.lisp	133	not implemented	#+clim-mp (error "WITHOUT-SCHEDULING not supported.")	fix	crash or hang: the error is in the macro, not in its expansion, so any form with clim-sys:without-scheduling fails when it is compiled. The macro is exported and in the specification (clim-sys.tex). The note above it says that progn was meant	new: ledger.without-scheduling in Tests/ledger/lambda-lists.lisp or a file of its own
+Silex/system/packages.lisp	187	XXX	;; XXX: we could use `closer-common-lisp', but some of McCLIM	keep	Says why closer-common-lisp is not used	-
+Silex/system/packages.lisp	2036	not implemented	#:unsupported-bitmap-format	keep	Name of a condition, not a marker	-
+Silex/system/patch.lisp	18	FIXME	;;; FIXME what we really want is "our own" macro that defines also a load form	ticket	Wish for a defining macro	-
+Silex/utilities/resources.lisp	16	TODO	;;; TODO	ticket	List of wishes for resources	-
+Silex/utilities/utilities.lisp	27	not implemented	(error "GET-ENVIRONMENT-VARIABLE not implemented"))	delete	Branch for Lisps other than SBCL; the fork is SBCL only	-
+Silex/utilities/utilities.lisp	814	lower case	(defun invoke-with-xxx (cont fmt &rest args)	keep	Name of a debugging macro, not a marker. Its only callers are accept-values-mixin.lisp:543 and 546, so it can go with them	-
+Silex/utilities/utilities.lisp	838	lower case	(defmacro xxx (fmt-and-args &body body)	keep	Name of a debugging macro, not a marker. Its only callers are accept-values-mixin.lisp:543 and 546, so it can go with them	-
+Silex/utilities/utilities.lisp	841	lower case	`(invoke-with-xxx ,cont ,fmt ,@args))))	keep	Name of a debugging macro, not a marker. Its only callers are accept-values-mixin.lisp:543 and 546, so it can go with them	-
+Silex/windowing/mirrors.lisp	86	XXX	;;; XXX this is not true - we need to repaint the sheet always when its	keep	States when a sheet must be repainted	-
+Silex/windowing/ports.lisp	325	TODO	(if-let ((child (child-containing-position sheet x y))) ; TODO this only considers enabled	delete	Not a defect: the specification has child-containing-position consider enabled children	-
+Silex/windowing/ports.lisp	666	not implemented	(warn "Port ~A has not implemented pointer grabbing." port))	keep	Defaults for a port that cannot do it. CLX, SDL2 and Null set the cursor; CLX and SDL2 grab	-
+Silex/windowing/ports.lisp	679	not implemented	(warn "Port ~A has not implemented pointer grabbing." port))	keep	Defaults for a port that cannot do it. CLX, SDL2 and Null set the cursor; CLX and SDL2 grab	-
+Silex/windowing/ports.lisp	722	not implemented	(warn "Port ~A has not implemented sheet pointer cursors." port))	keep	Defaults for a port that cannot do it. CLX, SDL2 and Null set the cursor; CLX and SDL2 grab	-
+Silex/windowing/queues.lisp	375	XXX	;;; XXX SBCL doesn't reacquire lock when condition-variable prematurely returns.	keep	States how SBCL behaves when a wait times out	-
+Silex/windowing/repaint.lisp	55	FIXME	;;; FIXME caching.	ticket	Speed only	-
+Silex/windowing/sheets.lisp	510	FIXME	;;; FIXME we should split the request and update parts of the geometry change	ticket	Split of one function into request and update	-
+Tests/commands.lisp	171	lower case	(add-menu-item-to-command-table ct "HI!" :divider :xxx :keystroke #\x)	keep	Name of a command in the test, not a marker	-
+Tests/commands.lisp	172	lower case	(test-menu-item "HI!" :xxx)	keep	Name of a command in the test, not a marker	-
+Tests/commands.lisp	173	lower case	(test-keystroke #\x :xxx)	keep	Name of a command in the test, not a marker	-
+Tests/commands.lisp	214	lower case	(add-keystroke-to-command-table ct #\x :divider :xxx)	keep	Name of a command in the test, not a marker	-
+Tests/commands.lisp	215	lower case	(test-keystroke #\x :xxx)	keep	Name of a command in the test, not a marker	-
+Tests/commands.lisp	218	lower case	(test-keystroke #\x :xxx)	keep	Name of a command in the test, not a marker	-
+Tests/geometry/algebra.lisp	3	lower case	;;; IMPLEMENTME Dimensionality rule	delete	Done: geometry.dimension.* in Tests/properties/geometry/regions.lisp	-
+Tests/geometry/algebra.lisp	4	lower case	;;; IMPLEMENTME The principle of duality	delete	Done: geometry.algebra.rectangle-sets-de-morgan and its neighbours check duality	-
+Tests/geometry/algebra.lisp	71	FIXME	;;; FIXME this should be more random.	delete	Done: the generators of the geometry properties vary the arcs and ellipses	-
+Tests/geometry/algebra.lisp	99	FIXME	;;; FIXME this should be more random.	delete	Done: the generators of the geometry properties vary the arcs and ellipses	-
+Tests/geometry/algebra.lisp	105	FIXME	;;; FIXME add region sets and region complements to the mix.	delete	Done: geometry.algebra.rectangle-sets and geometry.algebra.ellipses	-
+Tests/geometry/algebra.lisp	106	FIXME	;;; FIXME dimensionality rule breaks some fundamental laws.	keep	True: the dimension rule breaks some laws, and the properties leave those cases out	-
+Tests/geometry/algebra.lisp	107	FIXME	;;; FIXME adding elliptical things to the mix leads to failures.	delete	Done: geometry.algebra.rectangle-sets and geometry.algebra.ellipses	-
+Tests/geometry/algebra.lisp	204	FIXME	;;; FIXME the chance of randomly generating r1 and r2 is low. Use a separate	delete	The three disabled tests ask for pairs that are rarely generated; geometry.algebra.* and geometry.predicates.* build such pairs	-
+Tests/geometry/algebra.lisp	219	FIXME	;;; FIXME the chance of randomly generating r1 and r2 is low. Use a separate	delete	The three disabled tests ask for pairs that are rarely generated; geometry.algebra.* and geometry.predicates.* build such pairs	-
+Tests/geometry/algebra.lisp	230	FIXME	;;; FIXME the chance of randomly generating r1 and r2 is low. Use a separate	delete	The three disabled tests ask for pairs that are rarely generated; geometry.algebra.* and geometry.predicates.* build such pairs	-
+Tests/geometry/bounding-rectangles.lisp	3	TODO	;;; TODO	delete	Done for the greater part: Tests/properties/geometry/bounding-rectangles.lisp	-
+Tests/ledger/bitmap-files.lisp	23	not implemented	(signals unsupported-bitmap-format (read-bitmap-file :x11 (ledger-icon)))	keep	Name of the condition under test, not a marker	-
+Tests/utils.lisp	27	XXX	(prefix "XXX XXX ")	keep	Text for a test, not a marker	-
+Tests/utils.lisp	28	XXX	(suffix "XXX XXX ")	keep	Text for a test, not a marker	-
+Toolkits/CLIM/builtin/global-commands.lisp	180	XXX	*input-context* ; XXX ?	keep	Question marks on two arguments that are right	-
+Toolkits/CLIM/builtin/global-commands.lisp	182	XXX	:event event ; XXX ?	keep	Question marks on two arguments that are right	-
+Toolkits/CLIM/builtin/global-commands.lisp	197	XXX	;;; XXX The context type needs to change to COMPLETER or something so that this	fix	missing feature: the tester wants *completion-possibilities-continuation*, which nothing binds, so the menu of possibilities never comes on a right click during completion	new: replay of a right click in a completing prompt
+Toolkits/CLIM/clim-core.asd	46	TODO	;;; TODO separate modules, move directories toplevel aftwards.	ticket	Order of the directories	-
+Toolkits/CLIM/commands/commands.lisp	167	XXX	;; XXX or :NAME	keep	Question about a keyword	-
+Toolkits/CLIM/commands/processor.lisp	238	FIXME	;; FIXME we should use the typeout here, but it is currently broken (!).	ticket	Help on a partial command is not shown as typeout. Whether typeout is still broken was not tested	-
+Toolkits/CLIM/commands/tables.lisp	576	XXX	;;; XXX The spec says that GESTURE may be a gesture name, but also that the	keep	Records a contradiction in the specification	-
+Toolkits/CLIM/commands/tables.lisp	600	XXX	;; XXX What about the :menu case?	keep	A menu item with a keystroke returns the gesture; Franz too handles only commands and functions	-
+Toolkits/CLIM/dialogs/accept-values-macro.lisp	37	FIXME	;;; FIXME some initargs are for the frame (frame-class, command-table, ...), and	ticket	Options of the frame and of the pane are not told apart, and gadgets need a workaround to line up	-
+Toolkits/CLIM/dialogs/accept-values-macro.lisp	107	FIXME	;; FIXME this is necessary to properly align gadgets. I don't want to dig	ticket	Options of the frame and of the pane are not told apart, and gadgets need a workaround to line up	-
+Toolkits/CLIM/dialogs/accept-values-mixin.lisp	411	FIXME	;; FIXME when cells are redisplayed, then we try to change space	ticket	Two workarounds for changes of size inside a dialog	-
+Toolkits/CLIM/dialogs/accept-values-mixin.lisp	436	FIXME	;;; FIXME gadget dialogs like option-pane may expand its list without the help	ticket	Two workarounds for changes of size inside a dialog	-
+Toolkits/CLIM/dialogs/accept-values-mixin.lisp	543	lower case	(xxx "kbd-submit: implementme"))	fix	missing feature: Control-[ (submit) and Control-] (cancel) in a dialog only print "implementme" on *debug-io*. av-submit and av-cancel exist at lines 320 and 324 and are not called	new: replay beside app-dialog-cancel, or Tests/ledger/dialogs.lisp
+Toolkits/CLIM/dialogs/accept-values-mixin.lisp	546	lower case	(xxx "kbd-cancel: implementme"))	fix	missing feature: Control-[ (submit) and Control-] (cancel) in a dialog only print "implementme" on *debug-io*. av-submit and av-cancel exist at lines 320 and 324 and are not called	new: replay beside app-dialog-cancel, or Tests/ledger/dialogs.lisp
+Toolkits/CLIM/dialogs/dialog-views.lisp	252	not implemented	;;; Use TEXTUAL-DIALOG-VIEW as default for views that not implemented, but first	keep	Explains the order in which views are tried	-
+Toolkits/CLIM/dialogs/menu-choose.lisp	13	TODO	;;; Long time TODO (if someone wants to implement them - you are welcome):	fix	crash or hang: "Default item" is open. Without :default-item the code calls (first items) (line 239), which signals for a vector, though items is a sequence. The value is then ignored (line 105). :items and :type of the list are done	new: ledger.menu-choose.vector in Tests/ledger/menus.lisp
+Toolkits/CLIM/dialogs/menu-choose.lisp	23	TODO	;;; Mid time TODO:	ticket	An empty menu opens an empty window; the documentation is missing	-
+Toolkits/CLIM/dialogs/menu-choose.lisp	76	XXX	(cdr menu-item) ; XXX Remove :VALUE?	keep	Question about a keyword that does no harm	-
+Toolkits/CLIM/dialogs/menu-choose.lisp	91	XXX	; XXX it should be (MEDIUM-INK),	ticket	The ink of a disabled item starts from the foreground, not the current ink	-
+Toolkits/CLIM/dialogs/menu-choose.lisp	138	FIXME	;; FIXME: Should draw a line instead.	fix	cosmetic: an item of type :divider is printed in italics. The specification says it is usually drawn as a horizontal line, and Franz draws one	new: Tests/ledger/menus.lisp
+Toolkits/CLIM/dialogs/menu-choose.lisp	183	XXX	,associated-window ; XXX	delete	The arguments are used by invoke-with-menu, below	-
+Toolkits/CLIM/dialogs/menu-choose.lisp	184	XXX	',deexpose ; XXX!!!	delete	The arguments are used by invoke-with-menu, below	-
+Toolkits/CLIM/dialogs/menu-choose.lisp	226	XXX	(frame-manager items ; XXX specialize on STANDARD-FRAME-MANAGER	ticket	Specialize the method on the standard frame manager	-
+Toolkits/CLIM/dialogs/menu-choose.lisp	283	FIXME	;; FIXME? There may be a better way.	ticket	The screen size is that of the graft less 50, for all monitors together	-
+Toolkits/CLIM/dialogs/menu-choose.lisp	363	FIXME	;;; FIXME we wrap the body in WITH-POINTER-GRABBED to ensure that another menu	delete	Stale: the method below has no with-pointer-grabbed any more	-
+Toolkits/CLIM/dialogs/menu-choose.lisp	393	FIXME	;;; FIXME write a decent implementation -- this is just to have it done. -- jd	ticket	A plain implementation that works	-
+Toolkits/CLIM/dialogs/notify-user.lisp	15	TODO	;;; TODO:	ticket	:associated-window and :documentation have no effect	-
+Toolkits/CLIM/dialogs/notify-user.lisp	60	XXX	:text-style (make-text-style :sans-serif :roman :small) ; XXX	ticket	The text style of the buttons is fixed	-
+Toolkits/CLIM/extended-input/gestures.lisp	39	FIXME	;;; FIXME EVENT-MATCHES-GESTURE-NAME-P handles correctly all this gesture type	fix	missing feature: a translator whose gesture has the type :pointer-motion or :pointer-button-release never runs, although the gesture can be defined and matches the event	new: input properties run with a translator on each gesture type
+Toolkits/CLIM/extended-input/stream-input.lisp	111	XXX	;; XXX the specification of the POINTER-BUTTON-PRESS-HANDLER is	fix	missing feature: the cause of gestures.lisp:39. Only presses and scrolls are given to the handler (line 121)	same as Toolkits/CLIM/extended-input/gestures.lisp:39
+Toolkits/CLIM/extended-input/stream-input.lisp	115	FIXME	;; FIXME we can pass all gestures to POINTER-BUTTON-PRESS-HANDLER	fix	missing feature: the cause of gestures.lisp:39. Only presses and scrolls are given to the handler (line 121)	same as Toolkits/CLIM/extended-input/gestures.lisp:39
+Toolkits/CLIM/extended-input/stream-input.lisp	133	XXX	;; may return (values nil :eof) (see "XXX Evil hack" below),	keep	Explains why :eof cannot come here	-
+Toolkits/CLIM/extended-input/stream-input.lisp	190	XXX	;; XXX Should we set the port-keyboard-input-focus to NIL	ticket	Question whether the focus should be cleared	-
+Toolkits/CLIM/extended-output/bordered-output.lisp	16	TODO	;;; TODO:	ticket	Wishes for borders; one method could be built from the output record	-
+Toolkits/CLIM/extended-output/bordered-output.lisp	562	FIXME	;;; FIXME this should be covered by constructing the output record for the	ticket	Wishes for borders; one method could be built from the output record	-
+Toolkits/CLIM/extended-output/graph-formatting.lisp	550	FIXME	(clear-output-record edge-record) ;;; FIXME: repaint?	ticket	Question whether an edge must be painted again; the graph is drawn after its layout	-
+Toolkits/CLIM/extended-output/output-buffer.lisp	402	FIXME	;;; FIXME plug UAX-14 here.	ticket	Line breaks do not follow Unicode; text without spaces breaks at any letter	-
+Toolkits/CLIM/extended-output/output-buffer.lisp	403	FIXME	;;; FIXME trailing spaces should not count to the size.	ticket	Spaces at the end of a line count for its width, so a word can move down although it fits	-
+Toolkits/CLIM/extended-output/output-buffer.lisp	544	FIXME	;;; FIXME when we encounter both EOL-P and EOP-P, then we should first try to	ticket	If a line and a page end together, the page is broken first. Matters only with :end-of-page-action :wrap	-
+Toolkits/CLIM/extended-output/output-buffer.lisp	572	FIXME	;; FIXME use TEXT-METRICS here.	ticket	Internal clean-up	-
+Toolkits/CLIM/extended-output/output-record.lisp	71	TODO	;;; TODO records:	ticket	List of three. Line caps are done (records.square-cap-stays-in-bounds); the cost of moving records in tables and the rounding of coordinates are open	-
+Toolkits/CLIM/extended-output/output-record.lisp	265	FIXME	;;; FIXME BASIC-OUTPUT-RECORD should subclass BOUNDING-RECTANGLE instead of	ticket	Superclass of the record class	-
+Toolkits/CLIM/extended-output/output-record.lisp	346	XXX	(slot-value parent 'in-moving-p)) ; XXX	keep	Remark on a slot	-
+Toolkits/CLIM/extended-output/output-record.lisp	1240	FIXME	;; FIXME: Remove successive positively proportional segments	ticket	Collinear points in a path could be joined	-
+Toolkits/CLIM/extended-output/output-record.lisp	1968	FIXME	;;; FIXME implement FROM-END?	ticket	:from-end is missing	-
+Toolkits/CLIM/extended-output/output-record.lisp	1996	FIXME	;;; FIXME the following functions should respect page and line directions.	ticket	The bounds of selected text assume left to right and top to bottom	-
+Toolkits/CLIM/extended-output/output-record.lisp	2505	XXX	;; XXX Update :{X,Y}-OFFSET? -- jd 2024-01-12	delete	Inside #+(or)	-
+Toolkits/CLIM/extended-output/output-stream.lisp	114	FIXME	;;; FIXME SCROLL-EXTENT is specified and implemented as an immediate action, but	ticket	scroll-extent acts at once, also inside a batch of changes	-
+Toolkits/CLIM/extended-output/output-stream.lisp	233	FIXME	;;; FIXME this is incorrect -- CLIM II specifies this function to measure the	keep	stream-line-height takes its answer from the text style. It has a parity test, argument.stream-line-height	-
+Toolkits/CLIM/extended-output/record-stream.lisp	294	FIXME	;;; FIXME make this macro a base for CHANGING-SPACE-REQUIREMENTS (w/o frames)	ticket	Two macros could share code	-
+Toolkits/CLIM/extended-output/record-stream.lisp	471	FIXME	;; FIXME wrapping the page to the beginning is a nonsense - the text overlaps	fix	wrong output: with :end-of-page-action :wrap the text that passes the end of the page starts again at the top, over the old text, and neither can be read. The specification asks for the top of the viewport, so the old text has to go	new: formatting.* with :end-of-page-action :wrap; no property sets it
+Toolkits/CLIM/extended-output/record-stream.lisp	594	XXX	;; XXX ADD-STRING-OUTPUT-TO-TEXT-RECORD does not care about	ticket	Speed only	-
+Toolkits/CLIM/extended-output/record-stream.lisp	891	FIXME	;;; FIXME: Change things so the rectangle below is only drawn in response	delete	Stale: the method below draws no rectangle any more, it only replays the records	-
+Toolkits/CLIM/extended-output/record-stream.lisp	893	FIXME	;;; FIXME: Use DRAW-DESIGN, that is fix DRAW-DESIGN.	delete	Stale: the method below draws no rectangle any more, it only replays the records	-
+Toolkits/CLIM/extended-output/redisplay.lisp	271	FIXME	;;; FIXME these are implemented without puting much thought into it. Sorry!	ticket	output-record-contents-ok always answers true; nothing in the tree depends on another answer	-
+Toolkits/CLIM/extended-output/redisplay.lisp	333	FIXME	;; FIXME update ID-TEST and PARENT-UPDATING-OUTPUT? -- jd 2025-02-13	ticket	Two slots are not updated when a record is reused	-
+Toolkits/CLIM/extended-output/table-formatting.lisp	13	TODO	;;; TODO:	ticket	List of wishes, partly done: :move-cursor and :equalize-column-widths work	-
+Toolkits/CLIM/extended-output/text-cursor.lisp	22	XXX	;; XXX what does "cursor is active" mean?	keep	Question about a term of the specification	-
+Toolkits/CLIM/extended-output/utilities.lisp	5	FIXME	;;; FIXME valid space specification format is described in the section	ticket	Two parsers of space specifications	-
+Toolkits/CLIM/frames/frame-managers.lisp	28	FIXME	;; FIXME: The spec says the port must "conform to options". I've added a check	ticket	Options other than :port do not choose a frame manager	-
+Toolkits/CLIM/frames/frames.lisp	858	not implemented	(warn ":state ~S not supported yet." state))))	fix	cosmetic: make-application-frame with :state :disabled, a state named in the specification, warns "not supported yet", though the frame it returns is disabled	new: Tests/ledger/frame-panes.lisp
+Toolkits/CLIM/gadgets/base.lisp	80	TODO	;;;; TODO	ticket	List of wishes for gadgets, partly done	-
+Toolkits/CLIM/gadgets/base.lisp	106	XXX	;;; XXX I'm not sure that *application-frame* should be rebound like this. What	keep	Question about binding *application-frame* in callbacks; callbacks rely on it	-
+Toolkits/CLIM/gadgets/base.lisp	140	FIXME	;; FIXME remove explicit values	delete	Inside #+(or)	-
+Toolkits/CLIM/gadgets/concrete.lisp	780	FIXME	;;; FIXME here we manipulate child gadgets before the sheet is grafted.	keep	True: the buttons of a radio box are set before the box is adopted. No failure follows	-
+Toolkits/CLIM/gadgets/concrete.lisp	838	TODO	;;; TODO: Improve performance in order to scale to extremely large lists.	ticket	Speed with very long lists	-
+Toolkits/CLIM/gadgets/concrete.lisp	847	TODO	;;; TODO: Consider appearance of nonexclusive option-pane when multiple items are	delete	Done: an option pane with several choices shows dots	-
+Toolkits/CLIM/gadgets/concrete.lisp	850	TODO	;;; TODO: I think the list/option gadgets currently ignore enabled/disabled status.	delete	Done: an inactive gadget gets no device events (mixins.lisp:75), and lists draw grey text	-
+Toolkits/CLIM/gadgets/concrete.lisp	1404	XXX	(transform-position (sheet-delta-transformation pane nil) x0 top) ;; XXX (see above)	keep	Reference to a remark above it	-
+Toolkits/CLIM/gadgets/concrete.lisp	1666	FIXME	;; of gadget? FIXME	ticket	Constant in the drawing of a gadget	-
+Toolkits/CLIM/gadgets/mixins.lisp	85	not implemented	;; gadget and thus re-arm it immediately, that is not implemented.	keep	Describes a behaviour that was left out on purpose	-
+Toolkits/CLIM/input-editor/accept.lisp	350	FIXME	;;; FIXME we should also specialize to all ANSI composite streams and ensure	fix	wrong output: the method for a string stream reads the whole stream before it parses, so a second accept on the same stream finds nothing	new: beside presentations.round-trip.*, two values on one string stream
+Toolkits/CLIM/input-editor/accept.lisp	436	XXX	;;; XXX Once we "go live" we probably want to disable this, probably with a	ticket	The reader may evaluate #. in input	-
+Toolkits/CLIM/input-editor/complete-input.lisp	29	TODO	;;; TODO Printing completions in a menu depends on a dynamically bound variable.	fix	missing feature: the other half of global-commands.lisp:197. The variable is defined here and never bound	same as Toolkits/CLIM/builtin/global-commands.lisp:197
+Toolkits/CLIM/input-editor/editing-stream.lisp	342	FIXME	;;; FIXME this works only for lines that have the same metrics as the current	fix	cosmetic: the input cursor takes its height from the current text style, so beside a taller object in the input line it is too short and at the wrong height	new: replay beside app-emptied-field with a tall accepted object
+Toolkits/CLIM/input-editor/editing-stream.lisp	761	FIXME	;;; FIXME we may want to use ACCEPT-RESULT-ITEMS here to return the same items	ticket	Wishes for accepted objects in the input	-
+Toolkits/CLIM/input-editor/editing-stream.lisp	821	FIXME	;;; FIXME it would be nice if this could be an arbitrary record.	ticket	Wishes for accepted objects in the input	-
+Toolkits/CLIM/input-editor/editor.lisp	14	TODO	;;; TODO make the editor use command tables instead of hash tables	ticket	Wishes for the editor: command tables, syntaxes	-
+Toolkits/CLIM/input-editor/editor.lisp	15	TODO	;;; TODO add-input-editor-command adds a function but we want a name - checkme	ticket	Wishes for the editor: command tables, syntaxes	-
+Toolkits/CLIM/input-editor/editor.lisp	16	TODO	;;; TODO implement the syntax-aware editing	ticket	Wishes for the editor: command tables, syntaxes	-
+Toolkits/CLIM/input-editor/editor.lisp	17	TODO	;;; TODO import syntaxes from drei (most notably indentation and inks for lisp)	ticket	Wishes for the editor: command tables, syntaxes	-
+Toolkits/CLIM/input-editor/editor.lisp	211	XXX	;;; XXX don't use the character #\delete because some (ekhm CCL) implementations	keep	Says why a character is not written by name	-
+Toolkits/CLIM/input-editor/editor.lisp	223	XXX	;;; XXX Should this put contents in the kill ring? :type :kill	ticket	Question whether one more command fills the kill ring	-
+Toolkits/CLIM/input-editor/editor.lisp	323	lower case	;;; implementme(?) C-z (cua) C-/ (emacs), redo C-y (cua) C-spooky (emacs)	ticket	The editor has no undo	-
+Toolkits/CLIM/input-editor/editor.lisp	327	FIXME	;;; FIXME do we really want to handle universal arguments as commands?	keep	Question about numeric arguments; they work	-
+Toolkits/CLIM/input-editor/editor.lisp	343	FIXME	;;; FIXME we should put here something meaningful. Then use (:TYPE :EDIT).	ticket	A type for edits	-
+Toolkits/CLIM/input-editor/edward.lisp	218	FIXME	;;; FIXME implement the soft line wrapping	ticket	Long lines in the text gadgets are not wrapped	-
+Toolkits/CLIM/input-editor/gadgets.lisp	8	TODO	;;; TODO ("nice to have" extensions)	ticket	Wishes and shared code	-
+Toolkits/CLIM/input-editor/gadgets.lisp	13	FIXME	;;; FIXME a lot of functionality here duplicates computations for editing	ticket	Wishes and shared code	-
+Toolkits/CLIM/input-editor/input-editing.lisp	148	FIXME	;; FIXME color theme integration?	ticket	Colours are fixed; question about the activation gesture	-
+Toolkits/CLIM/input-editor/input-editing.lisp	149	FIXME	;; FIXME eat activator gestures from the inner stream?	ticket	Colours are fixed; question about the activation gesture	-
+Toolkits/CLIM/input-editor/input-editing.lisp	348	XXX	climi::*gesture-names*))) ; XXX - will always be non-NIL?	ticket	If the first activation gesture is a character and not a name, the end of a string gives NIL. No caller in the tree does that	-
+Toolkits/CLIM/input-editor/input-editing.lisp	418	XXX	;; Return a simple string. XXX Would returning an	keep	Question about the type of the string that is returned	-
+Toolkits/CLIM/panes/composition.lisp	47	TODO	;;; TODO	ticket	Wishes for layout panes and scrollers	-
+Toolkits/CLIM/panes/composition.lisp	1684	TODO	;;; TODO: Connect this with the scroller-pane motion	ticket	Wishes for layout panes and scrollers	-
+Toolkits/CLIM/panes/construction.lisp	217	XXX	;;; XXX this is for code ported from other CLIM implementations that seem to	keep	The specification wants a text style object, and the check says so early	-
+Toolkits/CLIM/panes/layout-protocol.lisp	368	FIXME	;;; FIXME this implementation is wrong. The specification does not spell this	ticket	A batch also holds back changes of other frames made in the same thread until it ends. They are laid out then	-
+Toolkits/CLIM/panes/layout-protocol.lisp	448	FIXME	;; FIXME we should not eagerly invalidate all requirements when	ticket	Speed only	-
+Toolkits/CLIM/panes/stream-panes.lisp	125	XXX	;;; XXX this method may seem like a good idea, but in practice it is rather	keep	Explains why a method is disabled	-
+Toolkits/CLIM/panes/theming.lisp	77	not implemented	;;; [:dotted and :dashed are not yet implemented]	fix	crash or hang: an option pane or scroll bar with :border-style :dotted or :dashed, both listed as values, signals in every repaint, because draw-bordered-polygon has no clause for them (line 242)	new: Tests/ledger/gadgets.lisp
+Toolkits/CLIM/panes/theming.lisp	80	not implemented	;;; [Not implemented yet]	fix	cosmetic: :border-color is accepted and ignored	new: Tests/ledger/gadgets.lisp
+Toolkits/CLIM/presentations/presentation-functions.lisp	132	XXX	;;; XXX can options be specified without parameters? I think not.	keep	The answer in the note is right	-
+Toolkits/CLIM/presentations/presentation-functions.lisp	166	XXX	;; XXX should check that it's required	ticket	An argument is not checked when a method is defined	-
+Toolkits/CLIM/presentations/presentation-types.lisp	712	not implemented	(error "~S is not supported in :INHERIT-FROM." super-name))	keep	Ordinary error for a wrong :inherit-from	-
+Toolkits/CLIM/presentations/presentation-types.lisp	795	XXX	;;; XXX specification states, that the type-name must be a	keep	The specification forbids these names; a warning tells the programmer	-
+Toolkits/CLIM/presentations/presentation-types.lisp	818	XXX	;;; XXX specification states, that the TYPE-SPEC must be a	keep	The specification forbids these names; a warning tells the programmer	-
+Toolkits/CLIM/presentations/selection-object.lisp	67	lower case	;;; (see-advertised-wire-formats) -> "text/plain", "text/utf-8", "xxx", "yyy"	keep	Sample values in a comment, not markers	-
+Toolkits/CLIM/presentations/selection-object.lisp	73	lower case	;;; (see-advertised-wire-formats) -> "text/plain", "text/utf-8", "xxx", "yyy"	keep	Sample values in a comment, not markers	-
+Toolkits/CLIM/presentations/standard-presentations.lisp	794	XXX	;;; XXX is it a typo in the spec that subset, subset-sequence and subset-alist	keep	Question about the specification; the code follows it	-
+Toolkits/CLIM/system/declarations.lisp	146	XXX	;; XXX: Nonstandard behavior for :rescan.	keep	States a difference in :rescan	-
+Toolkits/CLIM/system/declarations.lisp	349	FIXME	;;;; FIXME: should we have &key &allow-other-keys here, to cause	ticket	Lambda list of a generic function	-
+Toolkits/CLIM/system/internal-buffer.lisp	631	not implemented	(error "not yet implemented"))	delete	Inside #+(or)	-
