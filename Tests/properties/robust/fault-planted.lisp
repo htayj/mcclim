@@ -73,3 +73,26 @@
     (:suite :mcclim.properties.robust :function climi::recorded-updating-record)
   (lambda (pane)
     (climi::updating-record pane)))
+
+(define-planted-defect robust.interrupted-output-counts-as-displayed
+    (:suite :mcclim.properties.robust
+     :method (climi::output-record-complete-p (standard-updating-output-record)))
+  (lambda (record)
+    (declare (ignore record))
+    t))
+
+(define-planted-defect robust.abandoned-text-stays-open
+    (:suite :mcclim.properties.robust
+     :method (invoke-with-new-output-record (output-recording-stream t t)))
+  (lambda (stream continuation record-type &rest arguments)
+    (let ((open nil) (completed nil))
+      (unwind-protect
+           (multiple-value-prog1
+               (apply #'call-original stream
+                      (lambda (&rest arguments)
+                        (unwind-protect (apply continuation arguments)
+                          (setf open (climi::stream-current-text-output-record stream))))
+                      record-type arguments)
+             (setf completed t))
+        (unless completed
+          (setf (climi::stream-current-text-output-record stream) open))))))

@@ -629,8 +629,11 @@ add output recording facilities. It is not instantiable."))
         (stream-close-text-output-record stream)
         (with-stream-context stream
             ((draw-output-record new-record))
-          (funcall continuation stream new-record)
-          (stream-close-text-output-record stream))
+          (unwind-protect
+               (progn
+                 (funcall continuation stream new-record)
+                 (stream-close-text-output-record stream))
+            (setf (stream-current-text-output-record stream) nil)))
         (if parent
             (add-output-record new-record parent)
             (stream-add-output-record stream new-record)))

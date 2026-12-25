@@ -318,3 +318,49 @@ to the right and lower side."
                                  unless (eql value (nth position before))
                                    collect (list position)))))
         (destroy-redisplay-stream stream)))))
+
+(defun redisplay-interruptible-rows (stream values interrupted)
+  "Show VALUES. INTERRUPTED is called with the position and the part of a row."
+  (with-drawing-options (stream :text-style *redisplay-text-style*)
+    (loop for value in values
+          for position from 0
+          do (updating-output (stream :unique-id position :cache-value value)
+               (funcall interrupted position :start)
+               (with-output-as-presentation (stream value 'integer)
+                 (redisplay-write-text stream value)
+                 (funcall interrupted position :text))
+               (terpri stream)
+               (redisplay-draw-block stream value)
+               (funcall interrupted position :end)))))
+
+(defproperty redisplay.interrupted-redisplay-is-completed
+    ((before (list (gen-redisplay-value) :max-length 6))
+     (after (list (gen-redisplay-value) :max-length 6))
+     (last (list (gen-redisplay-value) :max-length 6))
+     (row (gen-integer-in 0 5)) (part (gen-member :start :text :end)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((size (first *redisplay-sizes*))
+           (stream (make-redisplay-stream port size))
+           (full (make-redisplay-stream port size))
+           (values before)
+           (interrupted (constantly nil))
+           (record (updating-output (stream)
+                     (redisplay-interruptible-rows stream values interrupted))))
+      (unwind-protect
+           (progn
+             (setf values after
+                   interrupted (lambda (position place)
+                                 (when (and (= position row) (eq place part))
+                                   (classify :interrupted)
+                                   (throw 'interrupted nil))))
+             (catch 'interrupted
+               (redisplay record stream))
+             (setf values last
+                   interrupted (constantly nil))
+             (redisplay record stream)
+             (updating-output (full)
+               (redisplay-interruptible-rows full last interrupted))
+             (holds (images-equal (redisplay-image full) (redisplay-image stream))))
+        (destroy-redisplay-stream full)
+        (destroy-redisplay-stream stream)))))

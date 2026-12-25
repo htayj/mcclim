@@ -894,9 +894,7 @@ queue has no port, and only a scheduled event can reach it."
             (and (eq site :command) (eq nesting :transformation)))
     (discard))
   (fault-repaint-at site nesting 'climi::skip-redisplay
-                    :finish (if (eq site :outline)
-                                (constantly nil)
-                                #'fault-check-fresh-display)))
+                    :finish #'fault-check-fresh-display))
 
 (defproperty robust.raster.redisplay-restarts-repaint-frame
     ((site (gen-member :display :present)) (nesting (gen-fault-nesting))
@@ -905,8 +903,7 @@ queue has no port, and only a scheduled event can reach it."
   (fault-repaint-at site nesting (find-symbol (string restart) '#:climi)))
 
 (defproperty robust.raster.failed-incremental-display-is-completed ()
-    (:suite :mcclim.properties.robust :cost :heavy
-     :known-failure "an interrupted incremental redisplay leaves output in the wrong place")
+    (:suite :mcclim.properties.robust :cost :heavy)
   (fault-repaint-at :outline :plain 'climi::skip-redisplay))
 
 (defproperty robust.raster.cleared-pane-is-redisplayed

@@ -54,3 +54,11 @@
 (define-regression redisplay.cursor-matches-full-display.cached-record-not-moved
     redisplay.cursor-matches-full-display
     (:document (:row 0 :text 0) (:row 1 :text 0)) (:script ((:delete 2))))
+
+(define-regression redisplay.interrupted-redisplay-is-completed.pin-1
+    redisplay.interrupted-redisplay-is-completed
+  (0 0) (1 1) (1 1) 1 :text)
+
+(define-regression redisplay.interrupted-redisplay-is-completed.pin-2
+    redisplay.interrupted-redisplay-is-completed
+  (0 0) (1 1) (1 1) 0 :end)

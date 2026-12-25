@@ -38,3 +38,10 @@
   (lambda (record)
     (declare (ignore record))
     nil))
+
+(define-planted-defect redisplay.interrupted-bodies-count-as-displayed
+    (:suite :mcclim.properties.redisplay
+     :method (climi::output-record-complete-p (standard-updating-output-record)))
+  (lambda (record)
+    (declare (ignore record))
+    t))

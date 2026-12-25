@@ -2373,6 +2373,10 @@ the associated sheet can be determined."
    (fixed-position
     :accessor output-record-fixed-position
     :initarg :fixed-position :initform nil)
+   (complete-p
+    :accessor output-record-complete-p
+    :initform nil
+    :documentation "False while the displayer runs and after it was left early.")
    (displayer
     :accessor output-record-displayer
     :initarg :displayer)
