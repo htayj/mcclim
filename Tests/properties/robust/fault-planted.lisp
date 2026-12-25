@@ -198,3 +198,11 @@
      :method (handle-event (climi::top-level-sheet-mixin climi::port-terminated-event)))
   (lambda (sheet event)
     (declare (ignore sheet event))))
+
+(define-planted-defect robust.flushes-reach-dead-ports
+    (:suite :mcclim.properties.robust :method (medium-force-output :around (basic-medium)))
+  (lambda (medium)
+    (let ((port (port medium)))
+      (unless (or (null port) (climi::port-alive-p port))
+        (error 'climi::port-is-terminated :port port :condition "a flush")))
+    (call-original medium)))

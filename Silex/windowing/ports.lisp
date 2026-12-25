@@ -655,6 +655,19 @@
   (when-port-alive (port)
     (call-next-method)))
 
+(defun call-if-medium-is-connected (medium function)
+  (let ((port (port medium)))
+    (if port
+        (when-port-alive (port)
+          (funcall function))
+        (funcall function))))
+
+(defmethod medium-finish-output :around ((medium basic-medium))
+  (call-if-medium-is-connected medium #'call-next-method))
+
+(defmethod medium-force-output :around ((medium basic-medium))
+  (call-if-medium-is-connected medium #'call-next-method))
+
 ;;; Design decision: Recursive grabs are a no-op.
 
 (defmethod port-grab-pointer ((port basic-port) pointer sheet &key multiple-window)

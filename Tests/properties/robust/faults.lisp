@@ -768,6 +768,14 @@ queue has no port, and only a scheduled event can reach it."
   (when (typep (port medium) 'robust-port-mixin)
     (fault-port-request :draw)))
 
+(defmethod medium-finish-output :before ((medium sheets-medium))
+  (when (typep (port medium) 'robust-port-mixin)
+    (fault-port-request :flush)))
+
+(defmethod medium-force-output :before ((medium sheets-medium))
+  (when (typep (port medium) 'robust-port-mixin)
+    (fault-port-request :flush)))
+
 (define-robust-fault-command (com-fault-resize :name "Resize") ()
   (layout-frame *application-frame* 340 400)
   (layout-frame *application-frame* 360 420))
