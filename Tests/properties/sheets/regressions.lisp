@@ -67,6 +67,27 @@
 (define-regression sheets.events.disown-while-distributing.ancestor
   sheets.events.disown-while-distributing 6 1 nil)
 
+(define-regression sheets.events.disown-while-repainting.top
+  sheets.events.disown-while-repainting 3 0 t)
+(define-regression sheets.events.disown-while-repainting.pane
+  sheets.events.disown-while-repainting 13 1 t)
+(define-regression sheets.events.disown-while-repainting.partly
+  sheets.events.disown-while-repainting 12 0 nil)
+(define-regression sheets.events.repaint-reports-other-sheets.direct
+  sheets.events.repaint-reports-other-sheets nil)
+(define-regression sheets.events.repaint-reports-other-sheets.nested
+  sheets.events.repaint-reports-other-sheets t)
+(define-regression sheets.events.disown-while-focusing.stream
+  sheets.events.disown-while-focusing :stream 0)
+(define-regression sheets.events.disown-while-focusing.stream-text-style
+  sheets.events.disown-while-focusing :stream 4)
+(define-regression sheets.events.disown-while-focusing.gadget
+  sheets.events.disown-while-focusing :gadget 0)
+(define-regression sheets.events.disown-while-focusing.gadget-text-style
+  sheets.events.disown-while-focusing :gadget 40)
+(define-regression sheets.events.disown-while-focusing.editing-stream
+  sheets.events.disown-while-focusing :editing-stream 0)
+
 (define-regression sheets.events.disown-while-reading.viewable
   sheets.events.disown-while-reading :viewable 1 1 1)
 (define-regression sheets.events.disown-while-reading.children

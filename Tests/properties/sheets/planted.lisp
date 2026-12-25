@@ -67,6 +67,27 @@
             do (sheet-direct-mirror (sheet-parent sheet)))
       sheets)))
 
+(define-planted-defect sheets.repaints-need-a-grafted-sheet
+    (:suite :mcclim.properties.sheets :function climi::call-unless-degrafted)
+  (lambda (sheet function)
+    (declare (ignore sheet))
+    (funcall function)))
+
+(define-planted-defect sheets.repaints-ignore-every-degrafted-sheet
+    (:suite :mcclim.properties.sheets :function climi::call-unless-degrafted)
+  (lambda (sheet function)
+    (declare (ignore sheet))
+    (handler-case (funcall function)
+      (climi::sheet-is-not-grafted ()))))
+
+(define-planted-defect sheets.focus-needs-a-grafted-sheet
+    (:suite :mcclim.properties.sheets
+     :method (climi::update-sheet-ime-position
+              (climi::standard-extended-input-stream)))
+  (lambda (sheet)
+    (port-keyboard-input-focus (port sheet))
+    (call-original sheet)))
+
 (define-planted-defect sheets.reordering-needs-a-list
     (:suite :mcclim.properties.sheets :method (reorder-sheets (basic-sheet t)))
   (lambda (sheet new-ordering)
