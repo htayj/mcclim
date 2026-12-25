@@ -48,7 +48,7 @@
   :in-order-to ((test-op (test-op "drei-mcclim/test"))))
 
 (defsystem "drei-mcclim/test"
-  :depends-on ("drei-mcclim" "fiveam" "automaton")
+  :depends-on ("drei-mcclim" "mcclim-null" "fiveam" "automaton")
   :components
   ((:module "Tests"
     :components
@@ -63,6 +63,7 @@
      (:file "buffer-streams-tests" :depends-on ("testing"))
      (:file "rectangle-tests" :depends-on ("testing"))
      (:file "undo-tests" :depends-on ("testing"))
+     (:file "redisplay-tests" :depends-on ("testing"))
      (:file "lisp-syntax-tests" :depends-on ("testing" "motion-tests"))
      (:file "lisp-syntax-swine-tests" :depends-on ("lisp-syntax-tests")))))
   :perform (test-op (operation component)
