@@ -389,9 +389,13 @@ disowns the frame if the value is :DESTROY.")
   ())
 
 (defun frame-ended-p (frame)
-  (and (frame-process frame)
-       (or (frame-ending-p frame)
-           (eq (frame-state frame) :disowned))))
+  "True if the top level of FRAME must return. A frame ends with the frame that called
+it."
+  (loop with process = (frame-process frame)
+        for waiting = frame then (frame-calling-frame waiting)
+        while (and process waiting (eq (frame-process waiting) process))
+          thereis (or (frame-ending-p waiting)
+                      (eq (frame-state waiting) :disowned))))
 
 (defun leave-ended-frame (frame)
   (when (and (frame-ended-p frame)
