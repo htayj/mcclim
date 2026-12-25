@@ -53,6 +53,7 @@
 (pledge :mixin sheet-leaf-mixin)
 (pledge :mixin sheet-single-child-mixin)
 (pledge :mixin sheet-multiple-child-mixin)
+(pledge :mixin sheet-permanently-enabled-mixin)
 
 ;;; 7.3 Sheet Geometry
 
@@ -429,6 +430,8 @@ size.  If size is nil, the resulting text style does not specify a size."))
 ;;; 9.4.2 Internal Interfaces for Native Coordinates
 (defgeneric sheet-native-transformation (instance))
 (defgeneric sheet-native-region (instance))
+(defgeneric sheet-native-region* (sheet)
+  (:documentation "The edges of the region of a sheet with a mirror."))
 (defgeneric sheet-device-transformation (instance))
 (defgeneric sheet-device-region (instance))
 (defgeneric invalidate-cached-transformations (sheet))

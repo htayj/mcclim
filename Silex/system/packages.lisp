@@ -1673,6 +1673,7 @@
    #:draw-triangle*                     ;function
    #:fix-coordinate                     ;function
    #:fix-coordinates                    ;macro
+   #:graft-pixels-per-point             ;function
    #:medium-draw-character*             ;generic function
    #:medium-draw-pixmap*                ;generic function
    #:medium-draw-string*                ;generic function
@@ -1680,11 +1681,16 @@
    #:output-record-set-end-cursor-position ;generic function
    #:output-record-set-position         ;generic function
    #:output-record-set-start-cursor-position ;generic function
+   #:pointer-click-hold-event           ;class
    #:port-alive-p                       ;function
    #:position-sheet-carefully           ;function
    #:position-sheet-near-pointer        ;function
    #:r-tree-output-history              ;class
    #:r-tree-output-record               ;class
+   #:sheet-child                        ;generic function
+   #:sheet-native-region*               ;generic function
+   #:sheet-permanently-enabled-mixin    ;class
+   #:standard-graft                     ;class
    #:stream-primary-pointer             ;function
    #:stream-restore-input-focus         ;generic function
    #:stream-set-pointer-position        ;generic function
