@@ -865,6 +865,16 @@ add output recording facilities. It is not instantiable."))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
+(defmethod medium-finish-output ((self standard-output-recording-stream))
+  (with-output-recording-options (self :record nil :draw t)
+    (when-let ((medium (sheet-medium self)))
+      (medium-finish-output medium))))
+
+(defmethod medium-force-output ((self standard-output-recording-stream))
+  (with-output-recording-options (self :record nil :draw t)
+    (when-let ((medium (sheet-medium self)))
+      (medium-force-output medium))))
+
 ;;; FIXME: Change things so the rectangle below is only drawn in response
 ;;;        to explicit repaint requests from the user, not exposes from X.
 ;;; FIXME: Use DRAW-DESIGN, that is fix DRAW-DESIGN.

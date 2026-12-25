@@ -168,23 +168,24 @@
 
 (defmethod window-clear ((pane clim-stream-pane))
   (stream-clear-output-history pane)
-  (window-erase-viewport pane)
   (scroll-extent pane 0 0)
   (change-space-requirements pane)
   (window-refresh pane))
 
 (defmethod window-refresh ((pane clim-stream-pane))
-  (window-erase-viewport pane)
   (dispatch-repaint pane +everywhere+))
 
 (defmethod window-viewport ((pane sheet))
-  (if-let ((viewport (pane-viewport pane)))
-    (sheet-region viewport)
-    (sheet-region pane)))
+  (pane-viewport-region pane))
 
 (defmethod window-erase-viewport ((pane clim-stream-pane))
-  (with-bounding-rectangle* (x1 y1 x2 y2) (window-viewport pane)
-    (medium-clear-area pane x1 y1 x2 y2)))
+  (when (stream-drawing-p pane)
+    (with-output-recording-options (pane :record nil)
+      (with-sheet-medium (medium pane)
+        (letf (((medium-transformation medium) +identity-transformation+)
+               ((medium-clipping-region medium) +everywhere+))
+          (with-bounding-rectangle* (x1 y1 x2 y2) (window-viewport pane)
+            (draw-rectangle* medium x1 y1 x2 y2 :ink (pane-background pane))))))))
 
 (defmethod window-viewport-position ((pane clim-stream-pane))
   (if (pane-viewport pane)

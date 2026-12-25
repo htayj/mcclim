@@ -13,12 +13,11 @@
     (climi::mark-area-gadget nil test-page :gesture nil :menu t)
     (region window)
   (with-bounding-rectangle* (x1 y1 x2 y2) region
-    (with-bounding-rectangle* (:x2 vx2) (window-viewport window)
-      (with-temporary-margins (window :left   `(:absolute ,x1)
-                                      :top    `(:absolute ,y1)
-                                      :right  `(:relative ,(- vx2 x2))
-                                      :bottom `(:absolute ,y2))
-        (do-make window)))))
+    (with-temporary-margins (window :left   `(:absolute ,x1)
+                                    :top    `(:absolute ,y1)
+                                    :right  `(:absolute ,x2)
+                                    :bottom `(:absolute ,y2))
+      (do-make window))))
 
 (defun do-make (window)
   (updating-output (window :unique-id :fancy)

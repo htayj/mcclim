@@ -40,3 +40,135 @@
       (finish-output pane)
       (setf (window-viewport-position pane) (values 40 300))
       (is (equal '(0 0) (multiple-value-list (window-viewport-position pane)))))))
+
+(defun call-with-scrolled-pane (continuation)
+  (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
+    (let ((pane (find-pane-named frame 'scrolled)))
+      (draw-rectangle* pane 0 0 1500 2010)
+      (finish-output pane)
+      (setf (window-viewport-position pane) (values 40 300))
+      (funcall continuation pane))))
+
+(defmacro with-scrolled-pane ((pane) &body body)
+  "Run BODY with a pane that shows its contents from 40 300."
+  `(call-with-scrolled-pane (lambda (,pane) ,@body)))
+
+(defun rounded-edges (region)
+  (mapcar #'round (multiple-value-list (bounding-rectangle* region))))
+
+(defun visible-edges (pane)
+  (multiple-value-bind (width height)
+      (bounding-rectangle-size (sheet-region (pane-viewport pane)))
+    (mapcar #'round (list 40 300 (+ 40 width) (+ 300 height)))))
+
+(test ledger.window-viewport
+  "The viewport of a pane is the part of the pane that it shows."
+  (with-scrolled-pane (pane)
+    (is (equal (visible-edges pane) (rounded-edges (window-viewport pane)))))
+  (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
+    (let ((pane (find-pane-named frame 'fixed)))
+      (is (region-equal (sheet-region pane) (window-viewport pane))))))
+
+(defvar *filled-areas* nil)
+
+(defmethod medium-draw-rectangle* :after
+    ((medium clim-null:null-medium) left top right bottom filled)
+  (when (and *filled-areas* filled)
+    (vector-push-extend (list (mapcar #'round (list left top right bottom))
+                              (medium-ink medium)
+                              (medium-transformation medium)
+                              (medium-clipping-region medium))
+                        *filled-areas*)))
+
+(test ledger.window-erase-viewport
+  "Erasing the viewport fills the part of the pane that it shows, and nothing else."
+  (with-scrolled-pane (pane)
+    (let ((*filled-areas* (make-array 0 :adjustable t :fill-pointer t)))
+      (with-drawing-options (pane :transformation (make-translation-transformation 7 9)
+                                  :clipping-region (make-rectangle* 0 0 5 5))
+        (let ((records (output-record-count (stream-output-history pane))))
+          (window-erase-viewport pane)
+          (is (= records (output-record-count (stream-output-history pane))))))
+      (is (= 1 (length *filled-areas*)))
+      (loop for (edges ink transformation clip) across *filled-areas*
+            do (is (equal (visible-edges pane) edges))
+               (is (eq (pane-background pane) ink))
+               (is (identity-transformation-p transformation))
+               (is (region-equal +everywhere+ clip))))
+    (let ((*filled-areas* (make-array 0 :adjustable t :fill-pointer t)))
+      (with-output-recording-options (pane :draw nil)
+        (window-erase-viewport pane))
+      (is (= 0 (length *filled-areas*))))))
+
+(test ledger.scrolled-text-margins
+  "The margins of the text stay where they are when the pane is scrolled."
+  (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
+    (let ((pane (find-pane-named frame 'scrolled)))
+      (draw-rectangle* pane 0 0 1500 2010)
+      (finish-output pane)
+      (let ((page (rounded-edges (stream-page-region pane)))
+            (margin (stream-text-margin pane)))
+        (setf (window-viewport-position pane) (values 40 300))
+        (is (equal page (rounded-edges (stream-page-region pane))))
+        (is (= margin (stream-text-margin pane)))
+        (setf (stream-cursor-position pane) (values 80 320))
+        (terpri pane)
+        (is (= (first page) (round (stream-cursor-position pane))))))))
+
+(defvar *flushes* nil)
+
+(defmethod medium-force-output :after ((medium clim-null:null-medium))
+  (push :force *flushes*))
+
+(defmethod medium-finish-output :after ((medium clim-null:null-medium))
+  (push :finish *flushes*))
+
+(test ledger.recording-pane-flushes-output
+  "Forcing and finishing the output of a pane that records reaches the medium that draws."
+  (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
+    (let ((pane (find-pane-named frame 'scrolled)))
+      (is (stream-recording-p pane))
+      (let ((*flushes* '()))
+        (force-output pane)
+        (is (equal '(:force) *flushes*)))
+      (let ((*flushes* '()))
+        (finish-output pane)
+        (is (equal '(:finish) *flushes*))))))
+
+(test ledger.recording-pane-flush-only-flushes
+  "Flushing the medium of a pane neither records nor draws, and leaves open text open."
+  (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
+    (let ((pane (find-pane-named frame 'scrolled)))
+      (finish-output pane)
+      (draw-rectangle* pane 10 10 50 50)
+      (write-string "open" pane)
+      (flet ((state ()
+               (list (output-record-count (stream-output-history pane))
+                     (stream-current-output-record pane)
+                     (climi::stream-current-text-output-record pane)
+                     (climi::stream-dirty-region pane)
+                     (stream-recording-p pane)
+                     (stream-drawing-p pane)
+                     (multiple-value-list (stream-cursor-position pane)))))
+        (let ((before (state))
+              (*filled-areas* (make-array 0 :adjustable t :fill-pointer t))
+              (*flushes* '()))
+          (is (not (null (third before))))
+          (medium-force-output pane)
+          (medium-finish-output pane)
+          (is (equal '(:finish :force) *flushes*))
+          (is (equal before (state)))
+          (is (= 0 (length *filled-areas*))))))))
+
+(test ledger.closed-recording-pane-flushes-nothing
+  "A pane that records can still be flushed after its frame has closed."
+  (let ((pane nil))
+    (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
+      (setf pane (find-pane-named frame 'scrolled))
+      (finish-output pane))
+    (is (null (port pane)))
+    (is (stream-recording-p pane))
+    (let ((*flushes* '()))
+      (finishes (force-output pane))
+      (finishes (finish-output pane))
+      (is (equal '() *flushes*)))))

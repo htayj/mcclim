@@ -54,10 +54,14 @@
       (setf (slot-value self 'margins) new)
       (recompute-page-region (layout-sheet self)))))
 
+(defun page-sheet-region (sheet)
+  "The region of the page, which starts at the origin wherever SHEET is scrolled to."
+  (sheet-region (or (pane-viewport sheet) sheet)))
+
 (defmethod layout-page-region :before ((self standard-page-layout))
   (let* ((sheet (layout-sheet self))
          (last-viewport (layout-last-viewport self))
-         (current-viewport (window-viewport sheet)))
+         (current-viewport (page-sheet-region sheet)))
     (unless (region-equal last-viewport current-viewport)
       (setf (layout-last-viewport self) current-viewport)
       (recompute-page-region sheet))))
@@ -68,7 +72,7 @@
                   (chw (text-style-width  text-style stream))
                   (chh (text-style-height text-style stream)))
              (make-rectangle* 0 0 (* 80 chw) (* 43 chh)))))
-    (let ((region (window-viewport stream))
+    (let ((region (page-sheet-region stream))
           (cached (stream-page-region stream)))
       (with-bounding-rectangle* (x1 y1 x2 y2)
           (if (region-equal region +everywhere+)
