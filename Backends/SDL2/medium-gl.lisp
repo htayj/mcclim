@@ -77,10 +77,8 @@
                     'sdl2-gl-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
       (alx:when-let ((icon (sheet-icon sheet)))
-        (let ((resource (ensure-resource (port (alx:ensure-car icon))
-                          (sdl2-create-rgb-surface-from-image
-                           ^clim-object :synchronize t))))
-          (change-window-icon mirror resource)))
+        (change-window-icon mirror (sdl2-ensure-image port (alx:ensure-car icon)
+                                                      :synchronize t)))
       (create-gl-context mirror :synchronize t)
       mirror)))
 

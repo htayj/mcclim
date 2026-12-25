@@ -38,7 +38,7 @@
 (defun find-clim-resource (manager clim-object)
   (let ((object (gethash clim-object (slot-value manager 'clim->resource))))
     (if (and object (sdl2-resource-deallocated-p object))
-        (deregister-resource object manager)
+        (deregister-resource manager object)
         object)))
 
 (defun find-sdl2-resource (manager resource-id)
@@ -151,6 +151,10 @@
                      c-array width height depth pitch
                      #x00ff0000 #x0000ff00 #x000000ff #xff000000)))
       (make-sdl2-image :design design :surface surface :carray c-array))))
+
+(define-sdl2-request sdl2-ensure-image (port design)
+  (ensure-resource (port design)
+    (sdl2-create-rgb-surface-from-image design)))
 
 (defmethod free-sdl2-resource ((object sdl2-image))
   (let ((surface (sdl2-image-surface object))
