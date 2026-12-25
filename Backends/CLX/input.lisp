@@ -198,14 +198,17 @@
               ;; server. Note that sheet relative coodinates may be something
               ;; different than [0,0].
               (multiple-value-bind (x y)
-                  (xlib:translate-coordinates window
-                                              0
-                                              0
-                                              (clx-port-window port))
-                (make-instance 'window-configuration-event
-                               :sheet sheet
-                               :region (make-bounding-rectangle
-                                        x y (+ x width) (+ y height)))))
+                  (handler-case (xlib:translate-coordinates window
+                                                            0
+                                                            0
+                                                            (clx-port-window port))
+                    (xlib:window-error () nil))
+                (if x
+                    (make-instance 'window-configuration-event
+                                   :sheet sheet
+                                   :region (make-bounding-rectangle
+                                            x y (+ x width) (+ y height)))
+                    (maybe-funcall *wait-function*))))
              (t
               ;; nothing special here
               (make-instance 'window-configuration-event
@@ -218,7 +221,9 @@
            (make-instance 'window-manager-deiconify-event :sheet sheet)
            (make-instance 'window-map-event :sheet sheet)))
       (:unmap-notify
-       (if (eq +icccm-iconic-state+ (car (xlib:get-property window :WM_STATE)))
+       (if (eq +icccm-iconic-state+
+               (car (handler-case (xlib:get-property window :WM_STATE)
+                      (xlib:window-error () nil))))
            (make-instance 'window-manager-iconify-event :sheet sheet)
            (make-instance 'window-unmap-event :sheet sheet)))
       (:destroy-notify

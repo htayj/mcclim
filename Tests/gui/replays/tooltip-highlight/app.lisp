@@ -4,8 +4,7 @@
 (in-package #:tooltip-highlight)
 
 (defun note (control &rest arguments)
-  (format *trace-output* "~&~?~%" control arguments)
-  (finish-output *trace-output*))
+  (gui-log:note "~?" control arguments))
 
 (define-presentation-type box ())
 

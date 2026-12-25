@@ -53,7 +53,8 @@
   ;; Close the SDL2 loop only after the last port is destroyed.
   (when (member port (sdl2-clients port))
     (clim-sys:with-lock-held ((main-thread-lock port))
-      (clim-free-port port)
+      (when (climi::port-alive-p port)
+        (clim-free-port port))
       (alx:removef (sdl2-clients port) port)
       (when (null (sdl2-clients port))
         (%quit-port port))))
@@ -83,7 +84,7 @@
                   ((member reason '(:wait-function :timeout))
                    (return-from process-next-event
                      (values result reason)))
-                  ((eq reason :clim-sdl2-exit-port)
+                  ((member reason '(:clim-sdl2-exit-port :clim-sdl2-connection-lost))
                    (return-from process-next-event
                      (values result reason))))))))
 
@@ -93,6 +94,8 @@
 
 (defun %init-port (port)
   (log:info "Starting the port ~s." port)
+  (when (and *connection-lost-p* (main-thread port))
+    (sb-thread:join-thread (main-thread port) :default nil))
   (if *multiprocessing-p*
       (unless (main-thread port)
         (setf (main-thread port)
@@ -142,10 +145,10 @@
                  (return-from %loop-port))
                (with-simple-restart (ignore "Ignore error and continue.")
                  (process-next-event port)))))
-      (setf (main-thread port) nil)
       (log:info "SDL2 loop stopped.")
       (unless *process-exits-p*
-        (%quit-sdl2)))))
+        (%quit-sdl2))
+      (setf (main-thread port) nil))))
 
 ;;; When the process exits, SBCL terminates the other threads wherever they
 ;;; are. SDL2 calls Xlib, which is left in a broken state when a thread is
@@ -178,6 +181,15 @@
 
 (define-sdl2-request sdl2-exit-port ()
   (signal 'sdl2-exit-port))
+
+(define-sdl2-request sdl2-connection-lost ()
+  (let ((condition (make-condition 'sdl2-connection-lost)))
+    (dolist (port (sdl2-clients *sdl2-port*))
+      (climi::port-terminated port condition)))
+  (signal 'sdl2-exit-port))
+
+(defmethod climi::port-connection-lost-p ((port sdl2-port) (condition sdl2-connection-lost))
+  t)
 
 (define-sdl2-request sdl2-free-port (port)
   (free-resources port))

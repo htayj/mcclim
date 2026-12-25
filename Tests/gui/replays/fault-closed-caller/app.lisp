@@ -1,11 +1,8 @@
 (load (merge-pathnames "../app-resize/close.lisp" *load-truename*))
 (in-package "CLIM-USER")
 
-(defvar *log* *trace-output*)
-
 (defun note (control &rest arguments)
-  (format *log* "~&~?~%" control arguments)
-  (finish-output *log*))
+  (gui-log:note "~?" control arguments))
 
 (define-application-frame caller () ()
   (:menu-bar nil)

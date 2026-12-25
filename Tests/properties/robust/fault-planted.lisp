@@ -112,6 +112,53 @@
       (setf (climi::graphics-state-transformation record) (medium-transformation stream))
       record)))
 
+(define-planted-defect robust.debugger-ends-the-grab
+    (:suite :mcclim.properties.robust :function climi::invoke-with-pointer-grabbed)
+  (lambda (function port sheet &key pointer multiple-window)
+    (let* ((port (or port (port sheet)))
+           (pointer (or pointer (port-pointer port))))
+      (flet ((ungrab (&rest condition)
+               (declare (ignore condition))
+               (climi::port-ungrab-pointer port pointer sheet)))
+        (climi::port-grab-pointer port pointer sheet :multiple-window multiple-window)
+        (unwind-protect (handler-bind ((serious-condition #'ungrab))
+                          (funcall function))
+          (ungrab))))))
+
+(define-planted-defect robust.grabbed-releases-keep-the-press
+    (:suite :mcclim.properties.robust
+     :method (distribute-event (climi::basic-port pointer-event)))
+  (lambda (port event)
+    (let ((pressed (climi::port-pressed-sheet port))
+          (grabbed (climi::port-grabbed-sheet port)))
+      (call-original port event)
+      (when grabbed
+        (setf (climi::port-pressed-sheet port) pressed)))))
+
+(define-planted-defect robust.failed-repaints-are-dropped
+    (:suite :mcclim.properties.robust :function climi::repaint-window)
+  (lambda (sheet region &optional failures)
+    (declare (ignore failures))
+    (repaint-sheet sheet region)))
+
+(define-planted-defect robust.failed-repaints-never-end
+    (:suite :mcclim.properties.robust :function climi::repaint-one-sheet)
+  (lambda (sheet region)
+    (let ((climi::*failed-repaints* '()))
+      (call-original sheet region))))
+
+(define-planted-defect robust.repaint-restores-a-removed-medium
+    (:suite :mcclim.properties.robust :method (handle-repaint :around (basic-pane t)))
+  (lambda (pane region)
+    (multiple-value-prog1 (call-original pane region)
+      (setf (medium-background pane) (pane-background pane)))))
+
+(define-planted-defect robust.lost-connections-are-not-noticed
+    (:suite :mcclim.properties.robust :function climi::call-until-port-terminates)
+  (lambda (port function)
+    (declare (ignore port))
+    (funcall function)))
+
 (define-planted-defect robust.dialogs-outlive-their-caller
     (:suite :mcclim.properties.robust
      :method (frame-exit (climi::standard-application-frame)))
@@ -188,3 +235,17 @@
     (let ((frames (frame-manager-frames manager)))
       (sleep 1/100000)
       (setf (slot-value manager 'climi::frames) (cons frame frames)))))
+
+(define-planted-defect robust.frames-ignore-their-dead-port
+    (:suite :mcclim.properties.robust
+     :method (handle-event (climi::top-level-sheet-mixin climi::port-terminated-event)))
+  (lambda (sheet event)
+    (declare (ignore sheet event))))
+
+(define-planted-defect robust.flushes-reach-dead-ports
+    (:suite :mcclim.properties.robust :method (medium-force-output :around (basic-medium)))
+  (lambda (medium)
+    (let ((port (port medium)))
+      (unless (or (null port) (climi::port-alive-p port))
+        (error 'climi::port-is-terminated :port port :condition "a flush")))
+    (call-original medium)))

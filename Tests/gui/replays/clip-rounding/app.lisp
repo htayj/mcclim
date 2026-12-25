@@ -1,8 +1,7 @@
 (in-package "CLIM-USER")
 
 (defun note (control &rest arguments)
-  (format *trace-output* "~&~?~%" control arguments)
-  (finish-output *trace-output*))
+  (gui-log:note "~?" control arguments))
 
 (define-application-frame clip-probe ()
   ((mode :initform :unclipped :accessor mode)

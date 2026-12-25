@@ -1,7 +1,5 @@
 (in-package "CLIM-USER")
 
-(defvar *log* *trace-output*)
-
 (define-application-frame editor-overlap () ()
   (:panes (interactor :interactor))
   (:layouts (default interactor))
@@ -29,11 +27,10 @@
   (sleep .5)
   (let* ((pane (find-pane-named frame 'interactor))
          (editor (find-if (lambda (sheet) (typep sheet 'pane)) (sheet-children pane))))
-    (format *log* "~&EDITOR ~:[CLEAR OF~;COVERS~] THE EXIT BOX~%"
-            (region-intersects-region-p
-             (bounding-rectangle (find-text "OK" pane))
-             (transform-region (sheet-transformation editor) (sheet-region editor))))
-    (finish-output *log*)))
+    (gui-log:note "EDITOR ~:[CLEAR OF~;COVERS~] THE EXIT BOX"
+                  (region-intersects-region-p
+                   (bounding-rectangle (find-text "OK" pane))
+                   (transform-region (sheet-transformation editor) (sheet-region editor))))))
 
 (define-editor-overlap-command (com-write :name t) ()
   (accepting-values ()

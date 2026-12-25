@@ -1,22 +1,25 @@
 (in-package "CLIM-USER")
 
-(defvar *log* *trace-output*)
 (defvar *main* (clim-sys:current-process))
 (defvar *lost* nil)
 (defvar *failures* 0)
 
 (defun note (control &rest arguments)
-  (format *log* "~&~?~%" control arguments)
-  (finish-output *log*))
+  (gui-log:note "~?" control arguments))
+
+(defvar *reports* 0)
 
 (defun leave-program (condition hook)
   (declare (ignore hook))
   (note "DEBUGGER in the ~:[event~;frame's~] process: ~A"
         (eq (clim-sys:current-process) *main*) (type-of condition))
   (setf *lost* t)
-  (if (eq (clim-sys:current-process) *main*)
-      (throw 'left :debugger)
-      (sb-thread:abort-thread)))
+  (cond ((not (eq (clim-sys:current-process) *main*))
+         (sb-thread:abort-thread))
+        ((and (typep condition 'climi::frame-port-terminated) (= (incf *reports*) 1))
+         (invoke-restart (find-restart 'abort condition)))
+        (t
+         (throw 'left :debugger))))
 
 (setf sb-ext:*invoke-debugger-hook* 'leave-program)
 
@@ -41,10 +44,14 @@
 
 (let* ((manager (find-frame-manager))
        (port (port manager)))
-  (note "LEFT ~A" (catch 'left
-                    (run-frame-top-level
-                     (make-application-frame 'connected :frame-manager manager))
-                    :ended))
+  (let ((left (catch 'left
+                (run-frame-top-level
+                 (make-application-frame 'connected :frame-manager manager))
+                :ended)))
+    (note "LEFT ~A after ~D reports" left *reports*)
+    (unless (and (eq left :ended) (= *reports* 1))
+      (incf *failures*)
+      (note "The frame did not end by itself")))
   (setf *lost* :left)
   (note "DESTROY-PORT ~A" (catch 'left (destroy-port port) :returned))
   (unless (null climi::*all-ports*)

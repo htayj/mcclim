@@ -6,6 +6,24 @@
   (lambda (sheet child &key errorp)
     (declare (ignore sheet child errorp))))
 
+(define-planted-defect sheets.adoption-loses-siblings
+    (:suite :mcclim.properties.sheets
+     :method (sheet-adopt-child (sheet-multiple-child-mixin sheet-parent-mixin)))
+  (lambda (sheet child)
+    (let ((children (sheet-children sheet)))
+      (sb-thread:thread-yield)
+      (setf (sheet-children sheet) (cons child children)))))
+
+(define-planted-defect sheets.reordering-loses-siblings
+    (:suite :mcclim.properties.sheets :method (reorder-sheets (basic-sheet t)))
+  (lambda (sheet new-ordering)
+    (let ((before (sheet-children sheet)))
+      (call-original sheet new-ordering)
+      (sb-thread:thread-yield)
+      (when (and (rest new-ordering) (null (set-exclusive-or before new-ordering)))
+        (setf (sheet-children sheet) new-ordering)))
+    sheet))
+
 (define-planted-defect sheets.degraft-stops-at-children
     (:suite :mcclim.properties.sheets
      :method (sheet-disown-child :after (basic-sheet sheet)))

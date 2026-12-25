@@ -43,7 +43,7 @@
            (xd "windowfocus" *win*)
            (away)
            (enter "(* 123 456)")
-           (enter "(format *trace-output* \"~&Result ~D~%\" *)")
+           (enter "(gui-log:note \"Result ~D\" *)")
            (expect-log "Result 56088" count)
            (snap (format nil "~A-result" variant)))
   (click 39 13)

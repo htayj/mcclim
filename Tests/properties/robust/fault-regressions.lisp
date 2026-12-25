@@ -18,18 +18,6 @@
   robust.null.translator-error-reaches-debugger :translator)
 (define-regression robust.null.translator-error-reaches-debugger.drag-body
   robust.null.translator-error-reaches-debugger :drag-body)
-(define-regression robust.null.release-ends-press.drag
-  robust.null.release-ends-press :drag)
-(define-regression robust.null.release-ends-press.option
-  robust.null.release-ends-press :option)
-(define-regression robust.null.continued-error-keeps-grab.pin-1
-  robust.null.continued-error-keeps-grab)
-(define-regression robust.null.repaint-may-remove-sheet.sheet
-  robust.null.repaint-may-remove-sheet :sheet)
-(define-regression robust.null.lost-connection-is-reported-once.events
-  robust.null.lost-connection-is-reported-once :events)
-(define-regression robust.null.lost-connection-is-reported-once.realize
-  robust.null.lost-connection-is-reported-once :realize)
 (define-regression robust.null.ending-caller-ends-dialog.delete
   robust.null.ending-caller-ends-dialog :delete)
 (define-regression robust.null.ending-caller-ends-dialog.exit
@@ -66,11 +54,37 @@
   robust.null.closed-window-stream-ends-its-loop)
 (define-regression robust.null.frames-come-and-go-at-once.pin-1
   robust.null.frames-come-and-go-at-once)
-(define-regression robust.raster.failed-repaint-is-repeated.pin-1
-  robust.raster.failed-repaint-is-repeated)
 
 ;;; Pins for the planted defects, and one for each place and context
 
+(define-regression robust.null.release-ends-press.drag
+  robust.null.release-ends-press :drag)
+(define-regression robust.null.release-ends-press.option
+  robust.null.release-ends-press :option)
+(define-regression robust.null.continued-error-keeps-grab.pin-1
+  robust.null.continued-error-keeps-grab)
+(define-regression robust.null.repaint-may-remove-sheet.sheet
+  robust.null.repaint-may-remove-sheet :sheet)
+(define-regression robust.raster.failed-repaint-is-repeated.pin-1
+  robust.raster.failed-repaint-is-repeated)
+(define-regression robust.null.repaint-may-remove-sheet.parent
+  robust.null.repaint-may-remove-sheet :parent)
+(define-regression robust.null.broken-repaint-is-given-up.pin-1
+  robust.null.broken-repaint-is-given-up)
+(define-regression robust.null.destroyed-port-is-forgotten.pin-1
+  robust.null.destroyed-port-is-forgotten)
+(define-regression robust.null.lost-connection-is-reported-once.events
+  robust.null.lost-connection-is-reported-once :events)
+(define-regression robust.null.lost-connection-is-reported-once.draw
+  robust.null.lost-connection-is-reported-once :draw)
+(define-regression robust.null.lost-connection-is-reported-once.realize
+  robust.null.lost-connection-is-reported-once :realize)
+(define-regression robust.null.lost-connection-is-reported-once.enable
+  robust.null.lost-connection-is-reported-once :enable)
+(define-regression robust.null.lost-connection-is-reported-once.geometry
+  robust.null.lost-connection-is-reported-once :geometry)
+(define-regression robust.null.lost-connection-is-reported-once.grab
+  robust.null.lost-connection-is-reported-once :grab)
 (define-regression robust.null.abort-restores-frame.display-plain
   robust.null.abort-restores-frame :display :plain)
 (define-regression robust.null.abort-restores-frame.present-plain
@@ -297,6 +311,18 @@
   robust.raster.redisplay-restarts-repaint-frame :display :table :skip-redisplay)
 (define-regression robust.raster.command-output-is-drawn-at-once.border
   robust.raster.command-output-is-drawn-at-once :border)
+(define-regression robust.null.lost-connection-ends-frame.events
+  robust.null.lost-connection-ends-frame :events)
+(define-regression robust.null.lost-connection-ends-frame.draw
+  robust.null.lost-connection-ends-frame :draw)
+(define-regression robust.null.lost-connection-ends-frame.realize
+  robust.null.lost-connection-ends-frame :realize)
+(define-regression robust.null.lost-connection-ends-frame.enable
+  robust.null.lost-connection-ends-frame :enable)
+(define-regression robust.null.lost-connection-ends-frame.geometry
+  robust.null.lost-connection-ends-frame :geometry)
+(define-regression robust.null.lost-connection-ends-frame.grab
+  robust.null.lost-connection-ends-frame :grab)
 (define-regression robust.raster.failed-incremental-display-is-completed.pin-1
   robust.raster.failed-incremental-display-is-completed)
 (define-regression robust.raster.cleared-pane-is-redisplayed.outline

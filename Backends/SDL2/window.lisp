@@ -42,10 +42,8 @@
                     'sdl2-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
       (alx:when-let ((icon (sheet-icon sheet)))
-        (let ((resource (ensure-resource (port (alx:ensure-car icon))
-                          (sdl2-create-rgb-surface-from-image
-                           ^clim-object :synchronize t))))
-          (change-window-icon mirror resource)))
+        (change-window-icon mirror (sdl2-ensure-image port (alx:ensure-car icon)
+                                                      :synchronize t)))
       mirror)))
 
 #+ (or) ;; SDL2 port does not implement mirrored sub-windows.
@@ -83,10 +81,8 @@
     ((port sdl2-port) (sheet top-level-sheet-mixin) icon)
   (alx:when-let ((mirror (sheet-direct-mirror sheet)))
     (alx:if-let ((icon (sheet-icon sheet)))
-      (let ((resource (ensure-resource (port (alx:ensure-car icon))
-                        (sdl2-create-rgb-surface-from-image
-                         ^clim-object :synchronize t))))
-        (change-window-icon mirror resource))
+      (change-window-icon mirror (sdl2-ensure-image port (alx:ensure-car icon)
+                                                    :synchronize t))
       (log:warn "Unsupported operation: remove a window icon."))))
 
 (defmethod shrink-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))

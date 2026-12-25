@@ -1,10 +1,7 @@
 (in-package "CLIM-USER")
 
-(defvar *log* *trace-output*)
-
 (defun note (control &rest arguments)
-  (format *log* "~&~?~%" control arguments)
-  (finish-output *log*))
+  (gui-log:note "~?" control arguments))
 
 (defmethod graph::pop-accept-items :around ((graph graph::basic-graph) stream window)
   (declare (ignore stream window))

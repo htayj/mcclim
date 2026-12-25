@@ -3,8 +3,6 @@
   (:export "REPORT-OVERLAPS"))
 (in-package "APP-OVERLAP")
 
-(defvar *log* *trace-output*)
-
 (defun text-records (record)
   (let ((texts '()))
     (labels ((visit (record)
@@ -24,5 +22,4 @@
   "Log how many pairs of texts in PANE are drawn over each other."
   (loop for (text . others) on (text-records (stream-output-history pane))
         sum (count-if (lambda (other) (overlap-p text other)) others) into overlaps
-        finally (format *log* "~&OVERLAPS ~D in ~A~%" overlaps (pane-name pane))
-                (finish-output *log*)))
+        finally (gui-log:note "OVERLAPS ~D in ~A" overlaps (pane-name pane))))

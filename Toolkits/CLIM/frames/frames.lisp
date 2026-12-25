@@ -442,6 +442,9 @@ and leave FRAME and the frames that called it."))
                   (format stream "Exit ~A" (frame-pretty-name outermost)))))
     (leave-ended-frame outermost)))
 
+(defmethod handle-event ((sheet top-level-sheet-mixin) (event port-terminated-event))
+  (frame-terminated (pane-frame sheet) (port-terminated-condition event)))
+
 (defmethod redisplay-frame-pane ((frame application-frame) pane &key force-p)
   (declare (ignore pane force-p))
   nil)

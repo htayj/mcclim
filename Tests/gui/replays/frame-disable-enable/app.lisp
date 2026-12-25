@@ -4,8 +4,7 @@
 (in-package #:frame-disable-enable)
 
 (defun report (control &rest arguments)
-  (format *trace-output* "~&FRAME-VISIBILITY ~?~%" control arguments)
-  (finish-output *trace-output*))
+  (gui-log:note "FRAME-VISIBILITY ~?" control arguments))
 
 (defmethod dispatch-event :before
     ((sheet climi::top-level-sheet-pane) (event climb:window-map-event))

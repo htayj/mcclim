@@ -1,6 +1,5 @@
 (in-package "CLIM-USER")
 
-(defvar *log* *trace-output*)
 (defvar *presses* 0)
 
 (defun text-position (string pane)
@@ -30,15 +29,13 @@
                                               (text-position label pane))))
         do (when (and (= (length positions) 6) (not (equal positions last)))
              (setf last positions)
-             (format *log* "~&BUTTONS~{ ~D~}~%" positions)
-             (finish-output *log*))
+             (gui-log:note "BUTTONS~{ ~D~}" positions))
            (sleep .02)))
 
 (defmethod notify-user ((frame clim-demo.accepting-values:av-test) message
                         &key &allow-other-keys)
   (declare (ignore message))
-  (format *log* "~&PRESSED ~D~%" (incf *presses*))
-  (finish-output *log*))
+  (gui-log:note "PRESSED ~D" (incf *presses*)))
 
 (define-command (com-leave :name t :command-table clim-demo.accepting-values:av-test) ()
   (frame-exit *application-frame*))

@@ -465,14 +465,15 @@
   (debugged '())
   (outcome nil))
 
-(defun fault-debugger (report restarts outside)
-  "A debugger hook that takes the first of RESTARTS that the program offers."
+(defun fault-debugger (report restarts outside limit)
+  "A debugger hook that takes the first of RESTARTS that the program offers, at most
+LIMIT times."
   (lambda (condition hook)
     (declare (ignore hook))
     (let ((offered (remove-if (lambda (restart) (member restart outside))
                               (compute-restarts condition))))
       (push condition (fault-report-debugged report))
-      (holds (= (length (fault-report-debugged report)) 1)
+      (holds (<= (length (fault-report-debugged report)) limit)
              "the debugger is entered again with: ~A" condition)
       (let ((restart (loop for name in restarts
                            thereis (find name offered :key #'restart-name))))
@@ -483,9 +484,9 @@
 (defun fault-paced (function)
   (list :paced function))
 
-(defun fault-script (session neighbour site action operations restores ignored finish)
+(defun fault-script (session neighbour site action operations restores finish)
   "Check that the application is idle, arm SITE, perform OPERATIONS and, if RESTORES
-is true, check that nothing is left of the fault. IGNORED are paths of the state.
+is true, check that nothing is left of the fault.
 FINISH is called with the session at the end, after one more command."
   (let ((before nil) (port (robust-port session)) (frame (robust-frame session)))
     (flet ((leave ()
@@ -518,10 +519,8 @@ FINISH is called with the session at the end, after one more command."
                                      "the application does not run commands")
                               (let ((changes (fault-state-changes
                                               before (fault-state session neighbour))))
-                                (dolist (path (if (assoc :press operations)
-                                                  (list* '(:port :focus) ignored)
-                                                  ignored))
-                                  (setf changes (remove path changes
+                                (when (assoc :press operations)
+                                  (setf changes (remove '(:port :focus) changes
                                                         :key #'first :test #'equal)))
                                 (holds (null changes)))
                               (holds (sheet-ancestor-p (port-keyboard-input-focus port)
@@ -549,7 +548,7 @@ FINISH is called with the session at the end, after one more command."
 (defun fault-run (server-path site operations
                   &key (action #'fault-signal) (restarts '(abort)) (nesting :plain)
                     (check (constantly nil)) (debugged 1) (outcome :exhausted)
-                    (ignored '()) (first-site nil) (finish (constantly nil)))
+                    (first-site nil) (finish (constantly nil)))
   "Run the frame and a neighbour. Return the report after all checks."
   (robust-call-with-port
    server-path
@@ -563,11 +562,12 @@ FINISH is called with the session at the end, after one more command."
             (frame (make-application-frame 'robust-fault :frame-manager manager))
             (session (make-robust-session :port port :frame frame :checker check))
             (report (make-fault-report))
-            (sb-ext:*invoke-debugger-hook* (fault-debugger report restarts (compute-restarts))))
+            (sb-ext:*invoke-debugger-hook* (fault-debugger report restarts (compute-restarts)
+                                                             (max debugged 1))))
        (setf (fault-nesting frame) nesting
              (sheets-port-script port)
              (fault-script session neighbour site action operations
-                           (eq outcome :exhausted) ignored finish)
+                           (eq outcome :exhausted) finish)
              (fault-report-outcome report)
              (catch 'sheets-script-exhausted
                (handler-bind (((or fault-injected climi::frame-port-terminated)
@@ -638,15 +638,10 @@ FINISH is called with the session at the end, after one more command."
   (or (rest (assoc context *fault-gestures*))
       `((:command com-fault-wait ,context) (:pane document) (:row 2))))
 
-(defparameter *fault-stale-press* '((:port :pressed))
-  "What ROBUST.NULL.RELEASE-ENDS-PRESS shows to be wrong after a drag or a popup.")
-
 (defun fault-signal-at (server-path site nesting &rest arguments)
   (classify site)
   (apply #'fault-run server-path site (rest (assoc site *fault-sites*))
          :nesting nesting
-         :ignored (when (member site '(:drag-feedback :drag-tester :drag-body))
-                    *fault-stale-press*)
          arguments))
 
 (defproperty robust.null.abort-restores-frame
@@ -670,7 +665,6 @@ FINISH is called with the session at the end, after one more command."
     (discard))
   (fault-run '(:robust-null) nil
              `(,@(fault-enter context) (:do ,(fault-leave exit)))
-             :ignored (when (member context '(:drag :option)) *fault-stale-press*)
              :debugged (if (eq exit :error) 1 0)))
 
 ;;; Ending the frame while it waits for input
@@ -734,20 +728,19 @@ queue has no port, and only a scheduled event can reach it."
   (when *fault-connection-lost-p*
     (error 'fault-connection-lost)))
 
-(defmethod process-next-event :around ((port robust-port-mixin) &key wait-function timeout)
+(defmethod climi::port-connection-lost-p ((port robust-port-mixin)
+                                          (condition fault-connection-lost))
+  t)
+
+(defmethod process-next-event :before ((port robust-port-mixin) &key wait-function timeout)
   (declare (ignore wait-function timeout))
-  (fault-port-request :events)
-  (call-next-method))
+  (fault-port-request :events))
 
-(defmethod realize-mirror :around ((port robust-port-mixin) (sheet mirrored-sheet-mixin))
-  (unless (sheet-direct-mirror sheet)
-    (fault-port-request :realize))
-  (call-next-method))
+(defmethod realize-mirror :before ((port robust-port-mixin) (sheet mirrored-sheet-mixin))
+  (fault-port-request :realize))
 
-(defmethod destroy-mirror :around ((port robust-port-mixin) (sheet mirrored-sheet-mixin))
-  (when (sheet-direct-mirror sheet)
-    (fault-port-request :destroy))
-  (call-next-method))
+(defmethod destroy-mirror :before ((port robust-port-mixin) (sheet mirrored-sheet-mixin))
+  (fault-port-request :destroy))
 
 (defmethod climb:enable-mirror :before ((port robust-port-mixin) (sheet mirrored-sheet-mixin))
   (fault-port-request :enable))
@@ -774,6 +767,14 @@ queue has no port, and only a scheduled event can reach it."
   (declare (ignore string x y start end align-x align-y toward-x toward-y transform-glyphs))
   (when (typep (port medium) 'robust-port-mixin)
     (fault-port-request :draw)))
+
+(defmethod medium-finish-output :before ((medium sheets-medium))
+  (when (typep (port medium) 'robust-port-mixin)
+    (fault-port-request :flush)))
+
+(defmethod medium-force-output :before ((medium sheets-medium))
+  (when (typep (port medium) 'robust-port-mixin)
+    (fault-port-request :flush)))
 
 (define-robust-fault-command (com-fault-resize :name "Resize") ()
   (layout-frame *application-frame* 340 400)
@@ -847,8 +848,7 @@ queue has no port, and only a scheduled event can reach it."
   (fault-signal-at '(:robust-null) site :plain :action (constantly nil) :debugged 0))
 
 (defproperty robust.null.release-ends-press ((gesture (gen-member :drag :option)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "a release during a pointer grab leaves the pressed sheet")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (fault-run '(:robust-null) nil
              (ecase gesture
                (:drag '((:row 1) (:press :middle) (:row 2) (:release :middle)))
@@ -876,8 +876,7 @@ queue has no port, and only a scheduled event can reach it."
                            :debugged 0)))
 
 (defproperty robust.null.continued-error-keeps-grab ()
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "tracking goes on without its grab after the debugger")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (holds (fault-grab-after (lambda (site) (cerror "Continue" 'fault-injected :site site))
                            :restarts '(continue))))
 
@@ -945,9 +944,17 @@ queue has no port, and only a scheduled event can reach it."
   (fault-output-at-once :transformation))
 
 (defproperty robust.raster.failed-repaint-is-repeated ()
-    (:suite :mcclim.properties.robust :cost :heavy
-     :known-failure "an aborted repaint leaves the rest of the window unpainted")
+    (:suite :mcclim.properties.robust :cost :heavy)
   (fault-repaint-at :repaint :plain 'abort))
+
+(defproperty robust.null.broken-repaint-is-given-up ()
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (fault-run '(:robust-null) :repaint
+             `((:expose) (:do ,(lambda () (setf *fault-site* nil))))
+             :action (lambda (site)
+                       (setf *fault-site* site)
+                       (fault-signal site))
+             :debugged 2))
 
 ;;; Handlers that remove the sheet of their event
 
@@ -967,26 +974,27 @@ queue has no port, and only a scheduled event can reach it."
 
 (defproperty robust.null.repaint-may-remove-sheet
     ((victim (gen-member :sheet :parent)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "a repaint handler cannot remove its sheet")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (fault-signal-at '(:robust-null) :repainted :plain
                    :action (fault-remove-sheet victim) :debugged 0))
 
 ;;; A lost connection
 
-(defun fault-lose (request)
-  "Lose the connection at REQUEST. The user leaves the program each time the debugger
-is entered. Return how often that was."
+(defun fault-lose (request &optional abort)
+  "Lose the connection at REQUEST. Each time the debugger is entered, the user leaves
+the program, or takes the innermost abort restart if ABORT is true. Return the types of
+the conditions that were reported."
   (let ((*fault-connection-lost-p* nil)
         (*fault-site* nil)
-        (entered 0))
+        (reported '()))
     (robust-call-with-port
      '(:robust-null)
      (lambda (port)
        (let* ((*fault-action* #'fault-lose-connection)
               (manager (find-frame-manager :port port))
               (frame (make-application-frame 'robust-fault :frame-manager manager))
-              (session (make-robust-session :port port :frame frame)))
+              (session (make-robust-session :port port :frame frame))
+              (outside (compute-restarts)))
          (setf (sheets-port-script port)
                (cons (fault-paced (lambda () (setf *fault-site* request)))
                      (loop for operation in (append (rest (assoc request *fault-requests*))
@@ -997,19 +1005,30 @@ is entered. Return how often that was."
          (holds (eq (catch 'fault-leave
                       (let ((sb-ext:*invoke-debugger-hook*
                               (lambda (condition hook)
-                                (declare (ignore condition hook))
-                                (incf entered)
-                                (holds (<= entered 20) "the program cannot be left")
-                                (throw 'fault-leave :left))))
-                        (handler-bind ((fault-connection-lost #'invoke-debugger))
+                                (declare (ignore hook))
+                                (push (type-of condition) reported)
+                                (holds (<= (length reported) 20)
+                                       "the program cannot be left")
+                                (let ((restart (find 'abort
+                                                     (remove-if (lambda (restart)
+                                                                  (member restart outside))
+                                                                (compute-restarts condition))
+                                                     :key #'restart-name)))
+                                  (if (and abort restart)
+                                      (invoke-restart restart)
+                                      (throw 'fault-leave :left))))))
+                        (handler-bind (((or fault-connection-lost climi::port-is-terminated
+                                            climi::frame-port-terminated)
+                                         #'invoke-debugger))
                           (catch 'sheets-script-exhausted
-                            (run-frame-top-level frame))
-                          :ended)))
-                    :left))
+                            (run-frame-top-level frame)
+                            (throw 'fault-leave :ended))
+                          :exhausted)))
+                    (if abort :ended :left)))
          (setf *fault-site* nil)
          (destroy-port port)
          (holds (null climi::*all-ports*)))))
-    entered))
+    reported))
 
 (defproperty robust.null.lost-connection-can-be-left ((request (gen-fault-request)))
     (:suite :mcclim.properties.robust :cost :stateful)
@@ -1018,9 +1037,22 @@ is entered. Return how often that was."
   (fault-signal-at '(:robust-null) :command :plain))
 
 (defproperty robust.null.lost-connection-is-reported-once ((request (gen-fault-request)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "leaving a frame on a lost connection enters the debugger again")
-  (holds (= (fault-lose request) 1)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (holds (= (length (fault-lose request)) 1)))
+
+(defproperty robust.null.lost-connection-ends-frame ((request (gen-fault-request)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (let ((reported (fault-lose request t)))
+    (holds (= (count 'climi::frame-port-terminated reported) 1))
+    (holds (not (member 'climi::port-is-terminated reported)))))
+
+(defproperty robust.null.destroyed-port-is-forgotten ()
+    (:suite :mcclim.properties.robust)
+  (robust-call-with-port '(:robust-null)
+                         (lambda (port)
+                           (holds (equal climi::*all-ports* (list port)))
+                           (destroy-port port)
+                           (holds (null climi::*all-ports*)))))
 
 ;;; Dialogs in their own window
 

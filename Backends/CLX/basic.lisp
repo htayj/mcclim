@@ -68,6 +68,15 @@
                    (eq error-name 'xlib:match-error)))
     (apply #'xlib:default-error-handler display error-name args)))
 
+(defmethod climi::port-connection-lost-p ((port clx-basic-port) (condition xlib:closed-display))
+  (eq (xlib::closed-display-display condition) (clx-port-display port)))
+
+(defmethod climi::port-connection-lost-p ((port clx-basic-port) (condition stream-error))
+  (when-let ((display (clx-port-display port))
+             (stream (stream-error-stream condition)))
+    (or (eq stream (xlib::display-input-stream display))
+        (eq stream (xlib::display-output-stream display)))))
+
 (defmethod destroy-port :before ((port clx-basic-port))
   (when-let ((display (clx-port-display port)))
     (setf (clx-port-display port) nil)

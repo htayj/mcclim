@@ -3,8 +3,6 @@
 
 (in-package #:drei-cursor)
 
-(defvar *log* *trace-output*)
-
 (define-application-frame drei-cursor () ()
   (:menu-bar nil)
   (:panes (editor (make-pane 'drei:drei-gadget-pane))
@@ -28,8 +26,7 @@
   (declare (ignore gesture))
   (setf *recorded* nil)
   (multiple-value-prog1 (call-next-method)
-    (format *log* "~&GESTURE ~D LENGTH ~D CURSOR ~D.~%"
-            (incf *gestures*) (length (gadget-value pane)) (or *recorded* -1))
-    (finish-output *log*)))
+    (gui-log:note "GESTURE ~D LENGTH ~D CURSOR ~D."
+                  (incf *gestures*) (length (gadget-value pane)) (or *recorded* -1))))
 
 (run-frame-top-level (make-application-frame 'drei-cursor))

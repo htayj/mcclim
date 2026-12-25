@@ -1,10 +1,7 @@
 (in-package "CLIM-USER")
 
-(defvar *log* *trace-output*)
-
 (defun clim-demo.draw-text-test::com-%draw-to-stream (port dest args)
-  (format *log* "~&DRAW ~S ~S ~S~%" port dest args)
-  (finish-output *log*)
+  (gui-log:note "DRAW ~S ~S ~S" port dest args)
   (frame-exit *application-frame*))
 
 (run-frame-top-level

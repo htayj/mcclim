@@ -1,11 +1,9 @@
 (in-package "CLIM-USER")
 
-(defvar *log* *trace-output*)
 (defvar *armed* nil)
 
 (defun note (control &rest arguments)
-  (format *log* "~&~?~%" control arguments)
-  (finish-output *log*))
+  (gui-log:note "~?" control arguments))
 
 (defun fault-point (site)
   (when (eq site *armed*)
@@ -16,8 +14,9 @@
   (declare (ignore hook))
   (note "DEBUGGER ~A" condition)
   (unless (search "injected" (princ-to-string condition))
-    (sb-debug:print-backtrace :stream *log* :count 40 :print-frame-source nil)
-    (finish-output *log*))
+    (note "~A" (with-output-to-string (stream)
+                 (sb-debug:print-backtrace :stream stream :count 40
+                                           :print-frame-source nil))))
   (let ((restart (find-if (lambda (restart)
                             (or (eq (restart-name restart) 'climi::skip-redisplay)
                                 (string= (princ-to-string restart)

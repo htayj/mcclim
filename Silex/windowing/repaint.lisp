@@ -36,7 +36,8 @@
   (declare (ignore region))
   (when (and (sheet-mirror sheet)
              (sheet-viewable-p sheet))
-    (call-next-method)))
+    (when-port-alive ((port sheet))
+      (call-next-method))))
 
 (defmethod handle-repaint :around ((sheet sheet-with-medium-mixin) region)
   (typecase region
@@ -78,11 +79,42 @@
   (let ((visible (sheet-visible-region sheet)))
     (region-intersection visible region)))
 
+(defvar *failed-repaints* '()
+  "The sheets whose handlers did not return in earlier attempts.")
+
+(defvar *repaint-attempt* nil
+  "A function that notes a sheet whose handler does not return.")
+
+(defun repaint-one-sheet (sheet region)
+  (unless (> (count sheet *failed-repaints*) 1)
+    (let ((returned nil))
+      (unwind-protect (progn (handle-repaint sheet region)
+                             (setf returned t))
+        (unless returned
+          (when *repaint-attempt*
+            (funcall *repaint-attempt* sheet)))))))
+
+(defun repaint-window (sheet region &optional failures)
+  (let* ((failures failures)
+         (*failed-repaints* failures)
+         (*repaint-attempt* (lambda (failed)
+                              (setf failures (cons failed *failed-repaints*)))))
+    (unwind-protect (repaint-sheet sheet region)
+      (unless (eq failures *failed-repaints*)
+        (when (and (sheet-direct-mirror sheet)
+                   (typep sheet 'standard-sheet-input-mixin))
+          (queue-event sheet
+                       (make-instance 'lambda-event
+                                      :sheet sheet
+                                      :thunk (lambda ()
+                                               (repaint-window sheet region
+                                                               failures)))))))))
+
 (defmethod repaint-sheet ((sheet basic-sheet) region)
   (setf region (sheet-repaint-region sheet region))
   (unless (region-equal region +nowhere+)
     (with-output-buffered (sheet)
-      (handle-repaint sheet region)
+      (repaint-one-sheet sheet region)
       (loop for child in (reverse (sheet-children sheet))
             unless (sheet-direct-mirror child)
               do (let* ((tr (sheet-transformation child))
@@ -135,7 +167,7 @@
   (when-let ((msheet (sheet-mirrored-ancestor sheet)))
     (setf region (sheet-repaint-region sheet region))
     (if (eq msheet sheet)
-        (repaint-sheet sheet region)
+        (repaint-window sheet region)
         (let ((transf (sheet-delta-transformation sheet msheet)))
           (dispatch-repaint msheet (transform-region transf region))))))
 

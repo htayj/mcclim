@@ -3,11 +3,8 @@
   (:use "CLIM-LISP" "CLIM"))
 (in-package "APP-RESIZE")
 
-(defvar *log* *trace-output*)
-
 (defun report (control &rest arguments)
-  (format *log* "~&~?~%" control arguments)
-  (finish-output *log*))
+  (gui-log:note "~?" control arguments))
 
 ;;; The panes that touch the right or the bottom edge of the window, or are
 ;;; followed only by panes of a fixed size.

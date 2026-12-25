@@ -1,9 +1,6 @@
 (in-package "CLIM-USER")
 
-(defvar *log* *trace-output*)
-
 (defun note (text)
-  (format *log* "~&NOTE ~A~%" text)
-  (finish-output *log*))
+  (gui-log:note "NOTE ~A" text))
 
 (clim-listener:run-listener :debugger nil)

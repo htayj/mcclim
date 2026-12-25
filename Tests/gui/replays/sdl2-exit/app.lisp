@@ -4,8 +4,7 @@
 (in-package #:sdl2-exit)
 
 (defun report (name)
-  (format *trace-output* "~&SDL2-EXIT ~A~%" name)
-  (finish-output *trace-output*))
+  (gui-log:note "SDL2-EXIT ~A" name))
 
 (defun warp-pointer-forever (warp)
   (loop (loop repeat 50

@@ -4,8 +4,7 @@
 (in-package #:sdl2-pointer-position)
 
 (defun report (control &rest arguments)
-  (format *trace-output* "~&SDL2-POINTER ~?~%" control arguments)
-  (finish-output *trace-output*))
+  (gui-log:note "SDL2-POINTER ~?" control arguments))
 
 (define-application-frame sdl2-pointer-position ()
   ()

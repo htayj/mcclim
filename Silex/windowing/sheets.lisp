@@ -146,12 +146,16 @@
   (error 'sheet-is-not-top-level))
 
 (defmethod reorder-sheets ((sheet basic-sheet) new-ordering)
-  (when (set-difference (sheet-children sheet) new-ordering)
-    (error 'sheet-ordering-underspecified))
-  (when (set-difference new-ordering (sheet-children sheet))
-    (error 'sheet-is-not-child))
+  (flet ((reorder (children)
+           (when (set-difference children new-ordering)
+             (error 'sheet-ordering-underspecified))
+           (when (set-difference new-ordering children)
+             (error 'sheet-is-not-child))
+           new-ordering))
+    (if (rest new-ordering)
+        (sb-ext:atomic-update (slot-value sheet 'children) #'reorder)
+        (reorder (sheet-children sheet))))
   (when (rest new-ordering)
-    (setf (sheet-children sheet) new-ordering)
     (dolist (child (reverse new-ordering))
       (map-over-outermost-mirrored-sheets
        (lambda (mirrored)
@@ -636,21 +640,23 @@ infinite recursion on (setf sheet-*).")
 
 (defmethod sheet-adopt-child ((sheet sheet-multiple-child-mixin)
                               (child sheet-parent-mixin))
-  (push child (sheet-children sheet)))
+  (sb-ext:atomic-update (slot-value sheet 'children) #'cons child))
 
 (defmethod sheet-disown-child ((sheet sheet-multiple-child-mixin)
                                (child sheet-parent-mixin)
                                &key (errorp t))
   (declare (ignore errorp))
-  (setf (sheet-children sheet) (delete child (sheet-children sheet))))
+  (sb-ext:atomic-update (slot-value sheet 'children) #'remove child))
 
 (defmethod raise-sheet-internal (sheet (parent sheet-multiple-child-mixin))
-  (setf (sheet-children parent)
-        (cons sheet (delete sheet (sheet-children parent)))))
+  (sb-ext:atomic-update (slot-value parent 'children)
+                        (lambda (children)
+                          (cons sheet (remove sheet children)))))
 
 (defmethod bury-sheet-internal (sheet (parent sheet-multiple-child-mixin))
-  (setf (sheet-children parent)
-        (append (delete sheet (sheet-children parent)) (list  sheet))))
+  (sb-ext:atomic-update (slot-value parent 'children)
+                        (lambda (children)
+                          (append (remove sheet children) (list sheet)))))
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;

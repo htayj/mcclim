@@ -3,11 +3,8 @@
   (:use "CLIM-LISP" "CLIM"))
 (in-package "APP-DEFAULT-LAYOUT")
 
-(defvar *log* *trace-output*)
-
 (defun report (passed control &rest arguments)
-  (format *log* "~&~:[BAD~;GOOD~] ~?~%" passed control arguments)
-  (finish-output *log*))
+  (gui-log:note "~:[BAD~;GOOD~] ~?" passed control arguments))
 
 (defun check-visible-size (frame name min-width min-height)
   (with-bounding-rectangle* (:width width :height height)
@@ -54,5 +51,4 @@
                 clim-demo.sheet-geometry::frame
                 clim-demo.draw-text-test:draw-text-test))
   (run-frame-top-level (make-application-frame name)))
-(format *log* "~&ALL CLOSED~%")
-(finish-output *log*)
+(gui-log:note "ALL CLOSED")
