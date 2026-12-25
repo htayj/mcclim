@@ -12,6 +12,15 @@
   threads.queue.timers-arrive-once
   ((0 0 1 0 0 2) (0 1 0 0 0 0) (0 0 0 3 0 0) (1 0 0 0 0 0)) 3)
 
+(define-regression threads.queue.event-wakes-reader.pin-1
+  threads.queue.event-wakes-reader :read nil)
+
+(define-regression threads.queue.operations-wait-for-lock.append
+  threads.queue.operations-wait-for-lock :append)
+
+(define-regression threads.queue.operations-wait-for-lock.schedule
+  threads.queue.operations-wait-for-lock :schedule)
+
 (define-regression threads.queue.timer-wakes-reader.pin-1
   threads.queue.timer-wakes-reader :read nil 0)
 
@@ -47,7 +56,6 @@
   threads.sheets.port-lock-keeps-invariants
   (((:focus 1) (:make :top 0)) ((:disown-from-parent 10) (:focus 0))))
 
-(define-regression threads.sheets.port-lock-keeps-invariants.one-thread
+(define-regression threads.sheets.port-lock-keeps-invariants.cursor
   threads.sheets.port-lock-keeps-invariants
-  (((:focus 1) (:disown-from-parent 10) (:focus 0) (:motion 1 1) (:cursor 1 :busy)
-    (:disown 0 0 nil))))
+  (((:motion 41 1) (:disown-from-parent 4))))

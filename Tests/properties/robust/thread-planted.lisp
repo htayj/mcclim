@@ -48,3 +48,8 @@
     (:suite :mcclim.properties.threads :function climi::compute-color-key)
   (lambda (red green blue)
     (logandc2 (call-original red green blue) #x010101)))
+
+(define-planted-defect threads.destroyed-windows-keep-cursors
+    (:suite :mcclim.properties.threads :method (destroy-mirror :after (basic-port t)))
+  (lambda (port sheet)
+    (declare (ignore port sheet))))

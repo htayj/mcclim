@@ -115,6 +115,14 @@ long. Return the value of PREDICATE."
            (sleep 1/200)
         finally (return value)))
 
+(defun threads-settle (workers)
+  "Wait until every one of WORKERS waits or has ended."
+  (threads-wait (lambda ()
+                  (loop repeat 5
+                        always (every #'threads-asleep-p (threads-alive workers))
+                        do (sleep 1/200)))
+                workers))
+
 (defun threads-join (workers)
   "Return the lists of values of WORKERS. A condition or a deadlock in one of them fails
 the trial."
@@ -351,6 +359,41 @@ the trial."
         do (sleep 1/1000))
   (climi::with-lock-held ((climi::queue-lock queue))))
 
+(defproperty threads.queue.event-wakes-reader
+    ((how (gen-member :read :read-or-wait :listen)) (front (gen-boolean)))
+    (:suite :mcclim.properties.threads)
+  (let* ((queue (make-instance 'threads-observed-queue))
+         (reader (threads-start "reader" (lambda () (threads-read queue how)))))
+    (threads-wait-for-reader queue)
+    (if front
+        (climi::queue-prepend queue :event)
+        (climi::queue-append queue :event))
+    (holds (equal (threads-join (list reader)) '((:event))))))
+
+(defproperty threads.queue.operations-wait-for-lock
+    ((operation (gen-member :append :prepend :read :peek :drain :schedule)))
+    (:suite :mcclim.properties.threads)
+  (let* ((queue (input-make-queue :concurrent))
+         (lock (if (eq operation :schedule)
+                   (climi::schedule-queue-lock queue)
+                   (climi::queue-lock queue)))
+         (finished nil)
+         (worker nil))
+    (climi::with-lock-held (lock)
+      (setf worker (threads-start "worker"
+                                  (lambda ()
+                                    (ecase operation
+                                      (:append (climi::queue-append queue :event))
+                                      (:prepend (climi::queue-prepend queue :event))
+                                      (:read (climi::queue-read-no-hang queue))
+                                      (:peek (climi::queue-peek queue))
+                                      (:drain (climi::queue-drain queue))
+                                      (:schedule (climi::queue-schedule queue :event 0)))
+                                    (setf finished t))))
+      (threads-settle (list worker))
+      (holds (not finished) "~S ignores the process that has the queue" operation))
+    (threads-join (list worker))))
+
 (defproperty threads.queue.timer-wakes-reader
     ((how (gen-member :read :read-or-wait :listen)) (later (gen-boolean))
      (delay (gen-integer-in 0 20)))
@@ -400,6 +443,14 @@ stands for the process of the port."))
      (unwind-protect (progn ,@body)
        (destroy-port ,port))))
 
+;;; Properties about something else use synchronized copies of the tables that are not
+;;; safe. Otherwise they would fail now and then.
+
+(defun threads-synchronized-table (table)
+  (let ((copy (make-hash-table :test (hash-table-test table) :synchronized t)))
+    (maphash (lambda (key value) (setf (gethash key copy) value)) table)
+    copy))
+
 ;;; Sheets under the lock of the port
 
 (define-generator gen-threads-sessions ()
@@ -439,7 +490,9 @@ stands for the process of the port."))
     (:suite :mcclim.properties.threads :cost :stateful)
   (with-sheets-world (world)
     (let ((port (sheets-world-port world)))
-      (setf (sheets-port-echo-p port) t)
+      (setf (sheets-port-echo-p port) t
+            (slot-value port 'climi::cursors)
+            (threads-synchronized-table (climi::port-cursors port)))
       (sheets-standard-tree world)
       (sheets-pump-port port)
       (apply #'threads-run
@@ -581,14 +634,6 @@ one of them writes. Return the first values."
                               (lambda (number)
                                 (climb:text-style-mapping port (nth number styles)))))))))
 
-;;; Properties about something else use synchronized copies of the tables that are not
-;;; safe. Otherwise they would fail now and then.
-
-(defun threads-synchronized-table (table)
-  (let ((copy (make-hash-table :test (hash-table-test table) :synchronized t)))
-    (maphash (lambda (key value) (setf (gethash key copy) value)) table)
-    copy))
-
 (defmacro with-synchronized-tables ((&rest variables) &body body)
   `(let ,(loop for variable in variables
                collect `(,variable (threads-synchronized-table ,variable)))
@@ -696,14 +741,6 @@ one of them writes. Return the first values."
 
 (defparameter *threads-fault-sites*
   '(:display :present :outline :command :repaint :repainted :highlight :activate))
-
-(defun threads-settle (workers)
-  "Wait until every one of WORKERS waits for input."
-  (threads-wait (lambda ()
-                  (loop repeat 5
-                        always (every #'threads-asleep-p (threads-alive workers))
-                        do (sleep 1/200)))
-                workers))
 
 (defun threads-stop (workers)
   (dolist (worker (threads-alive workers))
