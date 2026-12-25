@@ -109,3 +109,11 @@
   (lambda (&rest arguments)
     (handler-case (apply #'call-original arguments)
       (error () (values nil nil nil)))))
+
+(define-planted-defect robust.dead-ports-are-forgotten
+    (:suite :mcclim.properties.robust
+     :method (climi::frame-terminated (climi::standard-application-frame t)))
+  (lambda (frame cause)
+    (declare (ignore frame))
+    (with-simple-restart (abort "Forget it")
+      (error 'climi::frame-port-terminated :frame *application-frame* :cause cause))))

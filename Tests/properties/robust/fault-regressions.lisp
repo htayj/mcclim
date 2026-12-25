@@ -48,6 +48,10 @@
   robust.null.destroyed-frame-ends :accept)
 (define-regression robust.null.destroyed-frame-ends.own-window
   robust.null.destroyed-frame-ends :own-window)
+(define-regression robust.null.terminated-frame-ends.own-window-abort
+  robust.null.terminated-frame-ends :own-window :abort)
+(define-regression robust.null.terminated-frame-ends.accept-return-to-top-level
+  robust.null.terminated-frame-ends :accept :return-to-top-level)
 (define-regression robust.null.frame-destroyed-from-outside-ends.accept
   robust.null.frame-destroyed-from-outside-ends :accept)
 (define-regression robust.null.frame-may-destroy-itself.command

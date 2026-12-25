@@ -413,6 +413,30 @@
         ((frame-manager frame)
          (disown-frame (frame-manager frame) frame))))
 
+(define-condition frame-port-terminated (error)
+  ((frame :initarg :frame :reader frame-port-terminated-frame)
+   (cause :initarg :cause :reader frame-port-terminated-cause))
+  (:report (lambda (condition stream)
+             (format stream "Port for frame ~A has died: ~A"
+                     (frame-port-terminated-frame condition)
+                     (frame-port-terminated-cause condition)))))
+
+(defgeneric frame-terminated (frame cause)
+  (:documentation "Report in the process of FRAME that its port has died because of CAUSE,
+and leave FRAME and the frames that called it."))
+
+(defmethod frame-terminated ((frame standard-application-frame) cause)
+  (let ((outermost frame))
+    (loop for waiting = frame then (frame-calling-frame waiting)
+          while (and waiting (eq (frame-process waiting) (current-process)))
+          do (setf (frame-ending-p waiting) t
+                   outermost waiting))
+    (restart-case (error 'frame-port-terminated :frame frame :cause cause)
+      (abort ()
+        :report (lambda (stream)
+                  (format stream "Exit ~A" (frame-pretty-name outermost)))))
+    (leave-ended-frame outermost)))
+
 (defmethod redisplay-frame-pane ((frame application-frame) pane &key force-p)
   (declare (ignore pane force-p))
   nil)
@@ -505,6 +529,7 @@
               (loop named run-frame-loop
                     for query-io = (frame-query-io frame)
                     for *default-frame-manager* = (frame-manager frame)
+                    until (frame-ended-p frame)
                     do (block run-frame-iter
                          (handler-bind
                              ((frame-layout-changed

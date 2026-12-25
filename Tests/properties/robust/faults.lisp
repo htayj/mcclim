@@ -1083,3 +1083,21 @@ is entered. Return how often that was."
                              (declare (ignore site))
                              (destroy-frame *application-frame*))
                    :debugged 0 :outcome :exited))
+
+;;; The port reports to a frame that it has died. The frame ends, whatever restart is
+;;; taken and whatever the frame waits for.
+
+(defproperty robust.null.terminated-frame-ends
+    ((context (gen-fault-context))
+     (restart (gen-member :abort :return-to-top-level :exit-frame)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify context)
+  (fault-run '(:robust-null) nil
+             `(,@(fault-enter context)
+               (:do ,(lambda ()
+                       (fault-map-frames
+                        (lambda (frame) (climi::frame-terminated frame "no reason"))))))
+             :restarts (list (if (eq restart :abort)
+                                 'abort
+                                 (find-symbol (string restart) '#:climi)))
+             :outcome :exited))
