@@ -99,3 +99,25 @@
       (signals error (exists :fix :roman nil))
       (is (eq t (clim:text-style-mapping-exists-p
                  port (make-text-style :fix :roman :normal) nil t))))))
+
+(test ledger.graph-separation
+  "The defaults are read when the graph is made, and an argument wins over them."
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let ((stream (find-pane-named frame 'plain)))
+      (flet ((size (&rest arguments)
+               (multiple-value-list
+                (bounding-rectangle-size
+                 (with-output-to-output-record (stream)
+                   (apply #'format-graph-from-roots '(a) #'princ
+                          (lambda (object) (when (eq object 'a) '(b c)))
+                          :stream stream arguments))))))
+        (is (equal '(20 10) (list clim:*default-generation-separation*
+                                  clim:*default-within-generation-separation*)))
+        (destructuring-bind (width height) (size)
+          (is (equalp (list (+ width 80) height)
+                      (let ((clim:*default-generation-separation* 100)) (size))))
+          (is (equalp (list width (+ height 90))
+                      (let ((clim:*default-within-generation-separation* 100)) (size))))
+          (is (equalp (list width height)
+                      (let ((clim:*default-generation-separation* 100))
+                        (size :generation-separation 20)))))))))

@@ -189,21 +189,22 @@
                      :arc-drawer nil
                      :arc-drawing-options nil))
 
+(defvar *default-generation-separation* 20
+  "The space between the generations of a graph that does not specify it.")
+
+(defvar *default-within-generation-separation* 10
+  "The space between the nodes of a generation in a graph that does not specify it.")
+
 (defmethod initialize-instance :after ((record standard-graph-output-record)
                                        &key
-                                         orientation
                                          generation-separation
                                          within-generation-separation)
   (unless generation-separation
     (setf (slot-value record 'generation-separation)
-          (ecase orientation
-            (:horizontal '(3 :character))
-            (:vertical '(2 :line)))))
+          *default-generation-separation*))
   (unless within-generation-separation
     (setf (slot-value record 'within-generation-separation)
-          (ecase orientation
-            (:horizontal '(1 :line))
-            (:vertical '(2 :character))))))
+          *default-within-generation-separation*)))
 
 (defmethod format-output-record ((self standard-graph-output-record) stream)
   (let ((arc-drawer (graph-arc-drawer self))

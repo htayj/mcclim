@@ -1653,6 +1653,8 @@
 
   ;;; Drawing, geometry, window and output record names of CLIM 2 on Genera.
   (:export
+   #:*default-generation-separation*    ;variable
+   #:*default-within-generation-separation* ;variable
    #:bounding-rectangle-bottom          ;function
    #:bounding-rectangle-center          ;function
    #:bounding-rectangle-center*         ;function
