@@ -58,6 +58,22 @@
                                  (innermost child child-x child-y))))))))
       (innermost (event-sheet event) (pointer-event-x event) (pointer-event-y event)))))
 
+(define-planted-defect sheets.parents-are-read-again
+    (:suite :mcclim.properties.sheets :function climi::sheets-below-graft)
+  (lambda (sheet)
+    (let ((sheets (call-original sheet)))
+      (loop for (sheet ancestor) on sheets
+            while ancestor
+            do (sheet-direct-mirror (sheet-parent sheet)))
+      sheets)))
+
+(define-planted-defect sheets.parent-is-tested-and-read-again
+    (:suite :mcclim.properties.sheets :method (sheet-viewable-p (basic-sheet)))
+  (lambda (sheet)
+    (and (sheet-parent sheet)
+         (sheet-enabled-p sheet)
+         (sheet-viewable-p (sheet-parent sheet)))))
+
 (define-planted-defect sheets.exits-outermost-first
     (:suite :mcclim.properties.sheets :function climi::synthesize-boundary-events)
   (lambda (port event)

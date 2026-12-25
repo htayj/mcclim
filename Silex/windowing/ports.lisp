@@ -204,8 +204,9 @@
       (funcall function))))
 
 (defmacro when-port-alive ((port) &body body)
-  `(when (port-alive-p ,port)
-     (call-until-port-terminates ,port (lambda () ,@body))))
+  (once-only (port)
+    `(when (port-alive-p ,port)
+       (call-until-port-terminates ,port (lambda () ,@body)))))
 
 (defmethod handle-event ((sheet basic-sheet) (event port-terminated-event))
   (error 'port-is-terminated :port (port sheet)
@@ -331,18 +332,11 @@
     (get-pointer-position (sheet event)
       (rec sheet x y))))
 
-(defun common-ancestor (sheet-a sheet-b)
-  (flet ((candidatep (sheet)
-           (not (or (null sheet) (graftp sheet)))))
-    (loop (cond ((eq sheet-a sheet-b)
-                 (return sheet-a))
-                ((or (not (candidatep sheet-a))
-                     (not (candidatep sheet-b)))
-                 (return nil))
-                ((sheet-ancestor-p sheet-b sheet-a)
-                 (return sheet-a))
-                (t
-                 (setf sheet-a (sheet-parent sheet-a)))))))
+(defun sheets-below-graft (sheet)
+  "SHEET and its ancestors without the graft, innermost first."
+  (loop for ancestor = sheet then (sheet-parent ancestor)
+        until (or (null ancestor) (graftp ancestor))
+        collect ancestor))
 
 ;;; Function is responsible for making a copy of an immutable event
 ;;; and adjusting its coordinates to be in the target-sheet
@@ -374,14 +368,16 @@
                                             &optional sheet)
   (orf sheet (pointer-sheet pointer) (find-graft :port port))
   (multiple-value-bind (screen-x screen-y) (pointer-position pointer)
-    (let* ((graft (or (graft sheet) (setf sheet (find-graft :port port))))
-           (window (sheet-mirrored-ancestor sheet))
-           (graft-transformation (sheet-native-transformation graft))
-           (window-transformation (sheet-delta-transformation window graft)))
+    (let* ((sheets (sheet-ancestry (sheet-mirrored-ancestor sheet)))
+           (graft (first (last sheets))))
+      (unless (graftp graft)
+        (setf graft (find-graft :port port)
+              sheet graft
+              sheets (list graft)))
       (multiple-value-bind (graft-x graft-y)
-          (untransform-position graft-transformation screen-x screen-y)
+          (untransform-position (sheet-native-transformation graft) screen-x screen-y)
         (multiple-value-bind (x y)
-            (untransform-position window-transformation graft-x graft-y)
+            (untransform-position (ancestry-transformation sheets graft) graft-x graft-y)
           (make-instance 'pointer-motion-event
                          :sheet sheet
                          :pointer pointer
@@ -483,25 +479,20 @@
              (dispatch-event-copy sheet event 'pointer-enter-event))
            (synthesize-exit (sheet)
              (dispatch-event-copy sheet event 'pointer-exit-event)))
-      (let ((common-ancestor (when (and old-pointer-sheet new-pointer-sheet)
-                               (common-ancestor old-pointer-sheet
-                                                new-pointer-sheet))))
+      (let* ((old-sheets (sheets-below-graft old-pointer-sheet))
+             (new-sheets (sheets-below-graft new-pointer-sheet))
+             (common-ancestor (find-if (lambda (sheet) (member sheet new-sheets))
+                                       old-sheets)))
         ;; Distribute exit events for OLD-POINTER-SHEET and its
         ;; non-direct-mirrored ancestors (innermost first).
-        (do ((sheet old-pointer-sheet (sheet-parent sheet)))
-            ((or (eq sheet common-ancestor)
-                 (graftp sheet)))
+        (dolist (sheet (ldiff old-sheets (member common-ancestor old-sheets)))
           (when (should-synthesize-for-sheet-p sheet)
             (synthesize-exit sheet)))
         ;; Distribute enter events for NEW-POINTER-SHEET and its
         ;; non-direct-mirrored ancestors (innermost last).
-        (do ((sheet new-pointer-sheet (sheet-parent sheet))
-             (sheets '()))
-            ((or (eq sheet common-ancestor)
-                 (graftp sheet))
-             (map nil #'synthesize-enter sheets))
+        (dolist (sheet (reverse (ldiff new-sheets (member common-ancestor new-sheets))))
           (when (should-synthesize-for-sheet-p sheet)
-            (push sheet sheets)))))
+            (synthesize-enter sheet)))))
     new-pointer-sheet))
 
 (defmethod distribute-event ((port basic-port) event)
@@ -745,11 +736,12 @@
 (defun port-refresh-current-pointer-cursor (port pointer)
   (let* ((event (synthesize-pointer-motion-event port pointer))
          (esheet (event-sheet event))
-         (msheet (sheet-mirrored-ancestor esheet))
-         (old-cursor (port-lookup-current-pointer-cursor port msheet))
-         (new-cursor (port-lookup-sheet-pointer-cursor port esheet)))
-    (unless (eql old-cursor new-cursor)
-      (set-sheet-pointer-cursor port msheet new-cursor))))
+         (msheet (sheet-mirrored-ancestor esheet)))
+    (when msheet
+      (let ((old-cursor (port-lookup-current-pointer-cursor port msheet))
+            (new-cursor (port-lookup-sheet-pointer-cursor port esheet)))
+        (unless (eql old-cursor new-cursor)
+          (set-sheet-pointer-cursor port msheet new-cursor))))))
 
 (defmethod note-sheet-degrafted-internal :after ((port basic-port) (sheet basic-sheet))
   (when (eq sheet (port-pressed-sheet port))

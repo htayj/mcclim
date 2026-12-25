@@ -47,6 +47,32 @@
 (define-regression sheets.events.none-to-degrafted.pin-1 sheets.events.none-to-degrafted
   0 nil)
 
+(define-regression sheets.events.disown-while-distributing.entering
+  sheets.events.disown-while-distributing 8 2 t)
+(define-regression sheets.events.disown-while-distributing.leaving
+  sheets.events.disown-while-distributing 10 2 nil)
+(define-regression sheets.events.disown-while-distributing.pane
+  sheets.events.disown-while-distributing 10 1 nil)
+(define-regression sheets.events.disown-while-distributing.ancestor
+  sheets.events.disown-while-distributing 6 1 nil)
+
+(define-regression sheets.events.disown-while-reading.viewable
+  sheets.events.disown-while-reading :viewable 1 1 1)
+(define-regression sheets.events.disown-while-reading.children
+  sheets.events.disown-while-reading :children 1 2 3)
+(define-regression sheets.events.disown-while-reading.reorder
+  sheets.events.disown-while-reading :reorder 1 1 0)
+(define-regression sheets.events.disown-while-reading.disable
+  sheets.events.disown-while-reading :disable 1 4 4)
+(define-regression sheets.events.disown-while-reading.resize
+  sheets.events.disown-while-reading :resize 1 4 0)
+(define-regression sheets.events.disown-while-reading.repaint
+  sheets.events.disown-while-reading :repaint 3 0 0)
+(define-regression sheets.events.disown-while-reading.dispatch-repaint
+  sheets.events.disown-while-reading :dispatch-repaint 1 1 1)
+(define-regression sheets.events.disown-while-reading.pointer
+  sheets.events.disown-while-reading :pointer 1 1 1)
+
 (define-regression sheets.hygiene.pointer-sheet.pin-1 sheets.hygiene.pointer-sheet 0)
 (define-regression sheets.hygiene.pressed-sheet.pin-1 sheets.hygiene.pressed-sheet 0)
 (define-regression sheets.hygiene.grabbed-sheet.pin-1 sheets.hygiene.grabbed-sheet 0)

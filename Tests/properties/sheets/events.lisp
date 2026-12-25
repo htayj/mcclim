@@ -389,6 +389,132 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
      (when press
        (sheets-server-press port +pointer-left-button+)))))
 
+;;; Another process disowns a sheet while this one reads the tree
+
+(defvar *sheets-reads* nil
+  "The number of times that the tree may be read, and what to do then.")
+
+(defun sheets-count-read ()
+  (when (and *sheets-reads* (minusp (decf (car *sheets-reads*))))
+    (funcall (cdr (shiftf *sheets-reads* nil)))))
+
+(defmethod sheet-parent :before ((sheet sheets-probe))
+  (sheets-count-read))
+
+(defmethod climi::sheet-child :before ((sheet sheets-single))
+  (sheets-count-read))
+
+(defmethod sheet-direct-mirror :before ((sheet sheets-probe))
+  (sheets-count-read))
+
+(defmethod port :before ((sheet sheets-probe))
+  (sheets-count-read))
+
+(defun sheets-disown-during (reads sheet function)
+  "Call FUNCTION and disown SHEET after READS reads of the tree. Return true if
+that many were made."
+  (let* ((parent (sheet-parent sheet))
+         (disowned nil)
+         (*sheets-reads* (cons reads (lambda ()
+                                       (setf disowned t)
+                                       (sheet-disown-child parent sheet)))))
+    (sheets-attempt '() function)
+    (when disowned
+      (classify :disowned)
+      (holds (not (member sheet (sheet-children parent))))
+      (holds (null (sheet-parent sheet))))
+    disowned))
+
+(defproperty sheets.events.disown-while-distributing
+    ((reads (gen-integer-in 0 80)) (victim (gen-integer-in 0 2)) (enter (gen-boolean)))
+    (:suite :mcclim.properties.sheets)
+  (with-sheets-world (world)
+    (let* ((port (sheets-world-port world))
+           (sheet (sheets-node-sheet (nth victim (sheets-standard-tree world)))))
+      (flet ((move (inside)
+               (sheets-server-move-pointer port (if inside 8 25) 8)
+               (sheets-pump-port port)))
+        (move (not enter))
+        (sheets-disown-during reads sheet (lambda () (move enter)))
+        (sheets-attempt '() (lambda () (move (not enter))))))))
+
+(defvar *sheets-reader-port*)
+
+(defgeneric sheets-read-tree (operation sheet top)
+  (:method ((operation (eql :ancestor)) sheet top)
+    (sheet-ancestor-p sheet top))
+  (:method ((operation (eql :viewable)) sheet top)
+    (sheet-viewable-p sheet))
+  (:method ((operation (eql :siblings)) sheet top)
+    (handler-case (sheet-siblings sheet)
+      (climi::sheet-is-not-child ())))
+  (:method ((operation (eql :children)) sheet top)
+    (holds (notany #'null (sheet-children sheet))))
+  (:method ((operation (eql :transformation)) sheet top)
+    (climi::sheet-delta-transformation sheet nil)
+    (handler-case (climi::sheet-delta-transformation sheet top)
+      (climi::sheet-is-not-ancestor ())))
+  (:method ((operation (eql :region)) sheet top)
+    (climi::sheet-visible-region sheet))
+  (:method ((operation (eql :raise)) sheet top)
+    (raise-sheet sheet))
+  (:method ((operation (eql :bury)) sheet top)
+    (bury-sheet sheet))
+  (:method ((operation (eql :reorder)) sheet top)
+    (handler-case (reorder-sheets sheet (reverse (sheet-children sheet)))
+      ((or climi::sheet-is-not-child climi::sheet-ordering-underspecified) ())))
+  (:method ((operation (eql :disable)) sheet top)
+    (setf (sheet-enabled-p sheet) nil)
+    (setf (sheet-enabled-p sheet) t))
+  (:method ((operation (eql :resize)) sheet top)
+    (setf (sheet-region sheet) (make-rectangle* 0 0 7 7)))
+  (:method ((operation (eql :move)) sheet top)
+    (setf (sheet-transformation sheet) (make-translation-transformation 3 3)))
+  (:method ((operation (eql :repaint)) sheet top)
+    (repaint-sheet sheet +everywhere+))
+  (:method ((operation (eql :dispatch-repaint)) sheet top)
+    (dispatch-repaint sheet +everywhere+))
+  (:method ((operation (eql :pointer)) sheet top)
+    (let ((pointer (port-pointer *sheets-reader-port*)))
+      (holds (sheetp (event-sheet (climi::synthesize-pointer-motion-event
+                                   *sheets-reader-port* pointer sheet))))))
+  (:method ((operation (eql :cursor)) sheet top)
+    (let ((pointer (port-pointer *sheets-reader-port*)))
+      (setf (climi::pointer-sheet pointer) sheet)
+      (climi::port-refresh-current-pointer-cursor *sheets-reader-port* pointer))))
+
+(defun sheets-call-unless-degrafted (function)
+  "Call FUNCTION. It may find that a sheet it draws on is not grafted any more."
+  (handler-case (funcall function)
+    (simple-error (condition)
+      (unless (search "is not grafted" (princ-to-string condition))
+        (error condition)))))
+
+(defparameter *sheets-tree-readers*
+  '(:ancestor :viewable :siblings :children :transformation :region :raise :bury
+    :reorder :disable :resize :move :repaint :dispatch-repaint :pointer :cursor))
+
+(defproperty sheets.events.disown-while-reading
+    ((operation (apply #'gen-member *sheets-tree-readers*)) (reads (gen-integer-in 0 60))
+     (reader (gen-integer-in 0 4)) (victim (gen-integer-in 0 4)))
+    (:suite :mcclim.properties.sheets)
+  (with-sheets-world (world)
+    (let* ((top (sheets-node-in world t :top :region (list 0 0 40 40)))
+           (pane (sheets-node-in world top :multi :dx 4 :dy 4 :region (list 0 0 30 30)))
+           (single (sheets-node-in world pane :single :dx 2 :dy 2
+                                                      :region (list 0 0 10 10)))
+           (leaf (sheets-node-in world single :leaf :region (list 0 0 10 10)))
+           (child (sheets-node-in world pane :child :dx 14 :dy 14
+                                                    :region (list 0 0 10 10)))
+           (sheets (sheets-of (list top pane single leaf child)))
+           (*sheets-reader-port* (sheets-world-port world)))
+      (sheets-disown-during
+       reads (nth victim sheets)
+       (lambda ()
+         (sheets-call-unless-degrafted
+          (lambda ()
+            (sheets-read-tree operation (nth reader sheets) (first sheets)))))))))
+
 ;;; Queues
 
 (defun sheets-read-with (operation sheet)
