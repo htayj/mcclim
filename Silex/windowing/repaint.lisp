@@ -38,7 +38,7 @@
                         (sheet-viewable-p sheet)
                         (port sheet))))
     (when-port-alive (port)
-      (call-next-method))))
+      (call-unless-degrafted sheet #'call-next-method))))
 
 (defmethod handle-repaint :around ((sheet sheet-with-medium-mixin) region)
   (typecase region
@@ -89,7 +89,8 @@
 (defun repaint-one-sheet (sheet region)
   (unless (> (count sheet *failed-repaints*) 1)
     (let ((returned nil))
-      (unwind-protect (progn (handle-repaint sheet region)
+      (unwind-protect (progn (call-unless-degrafted
+                              sheet (lambda () (handle-repaint sheet region)))
                              (setf returned t))
         (unless returned
           (when *repaint-attempt*

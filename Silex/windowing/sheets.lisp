@@ -40,7 +40,11 @@
 (define-condition sheet-is-not-ancestor (error) ())
 (define-condition sheet-already-has-parent (error) ())
 (define-condition sheet-is-ancestor (error) ())
-(define-condition sheet-is-not-grafted (error) ())
+(define-condition sheet-is-not-grafted (error)
+  ((sheet :initarg :sheet :initform nil :reader sheet-is-not-grafted-sheet))
+  (:report (lambda (condition stream)
+             (format stream "Sheet~@[ ~s~] is not grafted."
+                     (sheet-is-not-grafted-sheet condition)))))
 
 (define-condition sheet-supports-only-one-child (error)
   ((sheet :initarg :sheet)))

@@ -951,8 +951,12 @@ in the buffer of STREAM. To change the buffer set the place.")
 
 (defmethod update-sheet-ime-position ((sheet standard-input-editing-stream))
   (declare (optimize (speed 3)))
-  (let ((input-focus (port-keyboard-input-focus (port sheet))))
-    (when (or (eq sheet input-focus)
-              (eq (encapsulating-stream-stream sheet) input-focus))
-      (when-let ((anchor-region (%edward-stream-native-cursor-region sheet)))
-        (set-mirror-ime-region (port input-focus) input-focus anchor-region)))))
+  (when-let ((port (port sheet)))
+    (let ((input-focus (port-keyboard-input-focus port))
+          (stream (encapsulating-stream-stream sheet)))
+      (when (or (eq sheet input-focus)
+                (eq stream input-focus))
+        (when-let ((anchor-region (call-unless-degrafted
+                                   stream
+                                   (lambda () (%edward-stream-native-cursor-region sheet)))))
+          (set-mirror-ime-region port input-focus anchor-region))))))
