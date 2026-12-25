@@ -68,3 +68,15 @@
     (apply #'call-original parent child arguments)
     (when (sheet-grafted-p parent)
       (setf (climi::port-focused-sheet (port parent)) child))))
+
+(define-planted-defect robust.dialogs-outlive-their-caller
+    (:suite :mcclim.properties.robust
+     :method (frame-exit (climi::standard-application-frame)))
+  (lambda (frame)
+    (when (eq frame climi::*top-level-frame*)
+      (call-original frame))))
+
+(define-planted-defect robust.ended-frames-sleep
+    (:suite :mcclim.properties.robust :function climi::wake-ended-frame)
+  (lambda (frame)
+    (declare (ignore frame))))

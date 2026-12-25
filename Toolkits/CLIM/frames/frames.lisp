@@ -153,6 +153,10 @@
    (process
     :accessor frame-process
     :initform nil)
+   (ending-p
+    :accessor frame-ending-p
+    :initform nil
+    :documentation "True when the top level must return, whatever it does now.")
    (client-settings
     :accessor client-settings
     :initform nil)
@@ -378,11 +382,35 @@
 ;;; Command loop interface
 
 (define-condition frame-exit (condition)
-  ((frame :initarg :frame :reader frame-exit-frame)
-   (handled :accessor %frame-exit-handled :initform nil)))
+  ((frame :initarg :frame :reader frame-exit-frame)))
+
+(define-event-class frame-ended-event (window-manager-event)
+  ())
+
+(defun frame-ended-p (frame)
+  (and (frame-process frame)
+       (frame-ending-p frame)))
+
+(defun leave-ended-frame (frame)
+  (when (and (frame-ended-p frame)
+             (eq (frame-process frame) (current-process)))
+    (signal 'frame-exit :frame frame)))
+
+(defmethod handle-event ((sheet top-level-sheet-mixin) (event frame-ended-event))
+  (leave-ended-frame (pane-frame sheet)))
+
+(defun wake-ended-frame (frame)
+  (when (frame-process frame)
+    (let ((sheet (frame-top-level-sheet frame)))
+      (event-unread sheet (make-instance 'frame-ended-event :sheet sheet)))))
 
 (defmethod frame-exit ((frame standard-application-frame))
-  (signal 'frame-exit :frame frame))
+  (signal 'frame-exit :frame frame)
+  (cond ((frame-process frame)
+         (setf (frame-ending-p frame) t)
+         (wake-ended-frame frame))
+        ((frame-manager frame)
+         (disown-frame (frame-manager frame) frame))))
 
 (defmethod redisplay-frame-pane ((frame application-frame) pane &key force-p)
   (declare (ignore pane force-p))
@@ -437,8 +465,7 @@
 
 (defmethod run-frame-top-level ((frame application-frame)
                                 &key &allow-other-keys)
-  (letf (((frame-process frame) (current-process)))
-    (funcall (frame-top-level-lambda frame) frame)))
+  (funcall (frame-top-level-lambda frame) frame))
 
 ;;; The frame whose top level is running. INVOKE-CALLBACK binds *APPLICATION-FRAME* to
 ;;; the frame of a gadget, which may be a frame that waits for this one.
@@ -465,29 +492,26 @@
                 (eq original-state :disabled))
       (return-from run-frame-top-level))
     (unwind-protect
-         (loop named run-frame-loop
-               for query-io = (frame-query-io frame)
-               for *default-frame-manager* = (frame-manager frame)
-               do (block run-frame-iter
-                    (handler-bind
-                        ((frame-layout-changed
-                           (lambda (condition)
-                             (declare (ignore condition))
-                             (return-from run-frame-iter)))
-                         (frame-exit
-                           (lambda (condition)
-                             (unless (%frame-exit-handled condition)
-                               (setf (%frame-exit-handled condition) t)
-                               (let ((exiting-frame (frame-exit-frame condition)))
-                                 (if (eq exiting-frame frame)
-                                     (return-from run-frame-loop)
-                                     (disown-frame (frame-manager exiting-frame)
-                                                   exiting-frame)))))))
-                      (return-from run-frame-loop
-                        (if query-io
-                            (with-input-focus (query-io)
-                              (call-next-method))
-                            (call-next-method))))))
+         (letf (((frame-process frame) (current-process))
+                ((frame-ending-p frame) nil))
+           (loop named run-frame-loop
+                 for query-io = (frame-query-io frame)
+                 for *default-frame-manager* = (frame-manager frame)
+                 do (block run-frame-iter
+                      (handler-bind
+                          ((frame-layout-changed
+                             (lambda (condition)
+                               (declare (ignore condition))
+                               (return-from run-frame-iter)))
+                           (frame-exit
+                             (lambda (condition)
+                               (when (eq (frame-exit-frame condition) frame)
+                                 (return-from run-frame-loop)))))
+                        (return-from run-frame-loop
+                          (if query-io
+                              (with-input-focus (query-io)
+                                (call-next-method))
+                              (call-next-method)))))))
       (if  (eq original-state :disowned)
            (when-let ((fm (frame-manager frame)))
              (disown-frame fm frame))

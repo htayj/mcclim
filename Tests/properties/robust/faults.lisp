@@ -373,6 +373,8 @@
                                        (floor (sheets-window-width window))
                                        (floor (sheets-window-height window))))
         (:delete (sheets-send-server-event port :delete window))
+        (:end-from-outside
+         (fault-end-from-outside (robust-frame session) (first arguments)))
         (:do (fault-queue-event session 'climi::lambda-event :thunk (first arguments)))))))
 
 ;;; What must be the same after a fault
@@ -695,6 +697,7 @@ queue has no port, and only a scheduled event can reach it."
   (ecase exit
     (:delete '(:delete))
     (:exit `(:do ,(lambda () (fault-map-frames #'frame-exit))))
+    (:exit-from-outside '(:end-from-outside :exit))
     (:destroy `(:do ,(lambda () (fault-map-frames #'destroy-frame))))))
 
 (defproperty robust.null.ending-frame-leaves-nothing
@@ -1021,9 +1024,29 @@ is entered. Return how often that was."
 ;;; Dialogs in their own window
 
 (defproperty robust.null.ending-caller-ends-dialog ((exit (gen-member :delete :exit)))
-    (:suite :mcclim.properties.robust :cost :stateful
-     :known-failure "a dialog in its own window waits forever after its caller is closed")
+    (:suite :mcclim.properties.robust :cost :stateful)
   (fault-end-in :own-window exit))
+
+;;; The frame has to end in its own process, not in the one that asks for it.
+
+(defun fault-in-other-process (function)
+  (let ((errors '()))
+    (sb-thread:join-thread
+     (sb-thread:make-thread (lambda ()
+                              (handler-case (funcall function)
+                                (error (condition) (push condition errors))))))
+    (holds (null errors))))
+
+(defun fault-end-from-outside (frame exit)
+  (fault-in-other-process (lambda ()
+                            (ecase exit
+                              (:exit (frame-exit frame))
+                              (:destroy (destroy-frame frame))))))
+
+(defproperty robust.null.exit-reaches-other-process ((context (gen-fault-context)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify context)
+  (fault-end-in context :exit-from-outside))
 
 (defproperty robust.null.refused-window-leaves-no-dialog ()
     (:suite :mcclim.properties.robust :cost :stateful

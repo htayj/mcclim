@@ -24,6 +24,12 @@
   robust.null.lost-connection-is-reported-once :realize)
 (define-regression robust.null.ending-caller-ends-dialog.delete
   robust.null.ending-caller-ends-dialog :delete)
+(define-regression robust.null.ending-caller-ends-dialog.exit
+  robust.null.ending-caller-ends-dialog :exit)
+(define-regression robust.null.exit-reaches-other-process.own-window
+  robust.null.exit-reaches-other-process :own-window)
+(define-regression robust.null.exit-reaches-other-process.accept
+  robust.null.exit-reaches-other-process :accept)
 (define-regression robust.null.refused-window-leaves-no-dialog.pin-1
   robust.null.refused-window-leaves-no-dialog)
 (define-regression robust.null.destroyed-frame-ends.dialog
