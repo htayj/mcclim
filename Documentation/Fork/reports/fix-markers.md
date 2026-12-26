@@ -2,7 +2,7 @@
 
 Branch `w/fix-markers`, from master `3a2ed880`. Source: the entries marked "fix" in
 `robust-markers-ledger.tsv`. Of these 25, 4 are in PDF and PostScript and belong to the
-documents. The other 21 are 17 defects. All 17 are done, and three defects that were found on
+documents. The other 21 are 17 defects. All 17 are done, and the defects that were found on
 the way.
 
 ## What an application notices
@@ -38,7 +38,12 @@ the way.
 - **A right click during completion** on an empty area shows or hides the possibilities.
 - **Control-[ and Control-]** in an accept-values pane of an application display it with the
   new values, and reset them to their defaults. They only printed a note.
-- **The input cursor** is as high as its line, also beside a high object.
+- **The input cursor** is as high as its line, also beside a high object. Behind an object or
+  text that is lower than its line it stands on the line and does not hang below it.
+- **Scaled and turned patterns** on the raster and SDL2, and in PDF and PostScript, are drawn
+  in their place. They were shifted by up to half a cell. A pattern that is only moved does not
+  change.
+- **CLX:** two processes can draw with the same patterns at the same time.
 - **CLX:** a pattern with patterns in its cells can be scaled, turned and tiled. Only the cells
   change, not the patterns in them.
 - **SDL2:** `bury-frame` and `bury-sheet` work on X11. Elsewhere there is still a warning.
@@ -69,9 +74,13 @@ fixes together, not after each commit.
 | `b9801755` | keys of an accept-values pane | `ledger.accept-values-pane.keys` |
 | `f52f5437` | possibilities on a right click | replay `right-click-possibilities` |
 | `fc4d922c` | translators on motion and release | `ledger.motion-translators` and `.focus` |
-| `035de8f6` | patterns of patterns on CLX | replay `clx-pattern-of-patterns`, which counts pixels |
+| `035de8f6` | patterns of patterns on CLX | replay `pattern-of-patterns`, which counts pixels |
 | `88148909` | `bury-frame` on SDL2 | replay `bury-window`, which asks X for the window on top |
 | `1502cd2c`, `4a099e4f` | height of the input cursor | `ledger.input-cursor`, replay `tall-input-cursor` with a screenshot |
+| `27ae4a00` | scaled and turned patterns on the raster | `design-ink.transformed-pattern`, `ledger.documents.ink` |
+| `3bd715d1` | input cursor over two lines | property `input.cursor.stays-on-its-line` with a planted defect |
+| `05fbd13e` | design cache of a CLX port | replay `patterns-at-once`, which comes with the next commit |
+| `f8831c9f` | pattern layers of a CLX port | replay `patterns-at-once`, which counts pixels and pixmaps |
 
 ## Cost of translators on motion
 
@@ -86,6 +95,22 @@ of 7 runs of 4000 events:
 
 Without such a translator the median of the five rounds is 7.5 before and after. A motion costs
 one look at a list that is kept until a translator or a gesture is defined.
+
+## Cost of the input cursor
+
+The line of the cursor is found in one pass over the text records for each redisplay. With 1000
+lines this takes 0.15 ms, and the redisplay about 710 ms. It was 0.22 ms before `3bd715d1`.
+
+## Two processes that draw the same patterns
+
+Before the two commits, two processes that drew 8 new patterns left 26 pixmaps on the X server
+where one process leaves 13, and 4760 pixels were wrong when they drew known patterns. SBCL allows
+no two lookups in a weak table at the same time, so each lookup holds the lock of the port. Nothing
+waits for the server while it holds the lock. The entries of both tables still go away with their
+patterns: of 600 none was left after a full collection.
+
+The pixmap of a pattern that is collected stays on the server until the connection closes. This was
+so before and is not changed.
 
 ## Where Genera decided
 
@@ -118,8 +143,18 @@ one look at a list that is kept until a translator or a gesture is defined.
 
 ## Checks
 
-On `4a099e4f`, which has `next` `6a46e48a`: `scripts/test` passes with 87 warnings, as in the
+On `2a309ab9`, which has `next` `9a6f991b`: `scripts/test` passes with 87 warnings, as in the
 baseline, `scripts/lint` has no new finding, `scripts/parity-genera --list` has 832 agreements,
-87 known gaps and no disagreement, and 72 in-tree systems load. The new replays pass on CLX and
-SDL2, `clx-pattern-of-patterns` on CLX only. Not run after the last merges: the property suites,
-all planted defects, and the full sets of replays.
+87 known gaps and no disagreement, and 72 in-tree systems load. The property suite of the
+drawing passes with seed 12, and all 38 planted defects of the input suite are found. The
+replays `patterns-at-once`, `pattern-of-patterns`, `clx-glyphs-at-once`, `tall-input-cursor`,
+`right-click-possibilities` and `draw-pixmap` pass on CLX and SDL2.
+
+The input suite has one failure with seed 12:
+`input.editor.or-and-and-types-share-an-editor` with `0 :second t nil`. The same trial fails on
+`9a6f991b` without the commits of this branch. The input suite passed with seed 11 before that
+merge.
+
+The input cursor was also tried with 10000 random inputs beyond the property, without a failure.
+Not run after the last merge: the other property suites, their planted defects, and the full
+sets of replays.
