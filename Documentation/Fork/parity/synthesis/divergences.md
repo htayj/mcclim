@@ -23,40 +23,20 @@ The column *Spec* is the status the ledger gives the fork against the specificat
 | `invoke-with-text-style` | conforms | accepts at most 3 positional arguments, Genera 4 | takes the Genera calls | `(medium style continuation original-stream)` | `(medium cont text-style)` |
 | `with-aligned-prompts` | no | in nested list: limits &rest to named keywords: align-prompts | takes the Genera calls | `((stream &rest args) &body body)` | `((stream &rest rest &key align-prompts) &rest rest)` |
 
-## B. Names of `CLIM` and `CLIM-SYS` that the fork does not export (28)
+## B. Names of `CLIM` and `CLIM-SYS` that the fork does not export (8)
 
 *Ledger* says whether the ledger lists the name among the Franz extensions.
 
 | Name | Spec | Ledger | Franz | Genera |
 | --- | --- | --- | --- | --- |
 | `*x11-bitmap-search-path*` | no | not listed | absent |  |
-| `add-color-to-palette` | no | not listed | absent | `(palette &rest colors)` |
 | `add-watcher` | no | Franz extension | exported, nothing defined | `(port watcher)` |
-| `color-not-found` | no | Franz extension | defined |  |
 | `define-genera-application` | no | not listed | absent | `(frame-name &body keys &key pretty-name select-key left top right bottom (width +fill+ width-p) (height +fill+ height-p) &allow-other-keys)` |
-| `dynamic-color-color` | no | Franz extension | takes the Genera calls | `(dynamic-color)` |
-| `find-named-color` | no | Franz extension | takes the Genera calls | `(name palette &key)` |
-| `frame-manager-palette` | no | Franz extension | takes the Genera calls | `(standard-frame-manager)` |
-| `frame-manager-select-file` | no | Franz extension | takes the Genera calls | `(framem &rest options &key frame associated-window title documentation exit-boxes name file-search-proc directory-list-label file-list-label)` |
-| `frame-palette` | no | Franz extension | takes the Genera calls | `(frame)` |
-| `layered-color-color` | no | Franz extension | exported, nothing defined |  |
-| `layered-color` | no | Franz extension | takes the Genera calls | `(layered-color-set &rest layers)` |
-| `make-dynamic-color` | no | Franz extension | takes the Genera calls | `(color)` |
-| `make-layered-color-set` | no | Franz extension | takes the Genera calls | `(&rest layers)` |
-| `make-palette` | no | Franz extension | takes the Genera calls | `(port &key)` |
-| `palette-color-p` | no | Franz extension | takes the Genera calls | `(basic-palette)` |
-| `palette-dynamic-p` | no | Franz extension | takes the Genera calls | `(basic-palette)` |
-| `palette-full` | no | Franz extension | defined |  |
-| `palette` | no | Franz extension | defined |  |
-| `palettep` | no | Franz extension | takes the Genera calls | `(object)` |
-| `port-default-palette` | no | Franz extension | takes the Genera calls | `(basic-port)` |
 | `primitive-sheet-output-mixin` | no | Franz extension | defined |  |
 | `realize-graft` | no | Franz extension | takes the Genera calls | `(port graft)` |
-| `remove-color-from-palette` | no | not listed | absent | `(palette &rest colors)` |
 | `reset-watcher` | no | Franz extension | exported, nothing defined | `(watcher how)` |
 | `stream-pointers` | no | Franz extension | takes the Genera calls | `(stream)` |
 | `window-label` | no | Franz extension | exported, nothing defined | `(stream)` |
-| `with-delayed-recoloring` | no | Franz extension | takes the Genera calls | `(&body body)` |
 
 ## C. Names of `CLIM-SILICA` that the fork does not export (199)
 
@@ -264,7 +244,7 @@ The fork has no package of this name; some of these are internals of the Genera 
 | `with-mouse-grabbed-in-window` | no | takes the Genera calls | `((window &rest options) &body body)` |
 | `wrapping-space-mixin` | no | defined |  |
 
-## D. Setf functions of Genera that were not found in the fork (69)
+## D. Setf functions of Genera that were not found in the fork (66)
 
 Found by a scan of the source text, not in a loaded image.
 
@@ -274,8 +254,6 @@ Found by a scan of the source text, not in a loaded image.
 | `(setf cell-min-width)` | exported | takes the Genera calls |
 | `(setf cursor-focus)` | exported | takes the Genera calls |
 | `(setf displayed-output-record-ink)` | exported | takes the Genera calls |
-| `(setf dynamic-color-color)` | absent | takes the Genera calls |
-| `(setf frame-manager-palette)` | absent | takes the Genera calls |
 | `(setf frame-name)` | exported | takes the Genera calls |
 | `(setf frame-shell)` | absent | takes the Genera calls |
 | `(setf frame-state)` | exported | takes the Genera calls |
@@ -287,7 +265,6 @@ Found by a scan of the source text, not in a loaded image.
 | `(setf gadget-lines)` | absent | takes the Genera calls |
 | `(setf gadget-orientation)` | exported | takes the Genera calls |
 | `(setf graph-node-object)` | exported | takes the Genera calls |
-| `(setf layered-color-color)` | absent | takes the Genera calls |
 | `(setf medium-+y-upward-p)` | absent | takes the Genera calls |
 | `(setf medium-merged-text-style)` | exported | takes the Genera calls |
 | `(setf medium-sheet)` | exported | takes the Genera calls |
