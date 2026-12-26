@@ -443,6 +443,12 @@
 (def-stream-method stream-unread-gesture
     ((stream standard-encapsulating-stream) gesture))
 
+(def-stream-method stream-discard-gesture
+    ((stream standard-encapsulating-stream) gesture))
+
+(def-stream-method accept-reads-input-p
+    ((stream standard-encapsulating-stream)))
+
 (def-stream-method stream-accept ((stream standard-encapsulating-stream) type
                            &key view default default-type provide-default
                            insert-default replace-input history active-p

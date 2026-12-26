@@ -273,6 +273,9 @@
                               (query-current-ptype query)
                               query query-identifier))))
 
+(defmethod accept-reads-input-p ((stream accept-values-mixin))
+  nil)
+
 ;;; This method is used to intercept calls to ACCEPT create when necessary the
 ;;; intermediate query object. The object maintains the state and the output
 ;;; record of the accept form across the accepting values loop iterations.

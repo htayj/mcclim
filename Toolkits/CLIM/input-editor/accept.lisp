@@ -41,7 +41,9 @@
           (multiple-value-prog1 (progn ,@body)
             ;; Eat trailing activation and delimiter gestures. As on Genera, a
             ;; string stream keeps them.
-            (unless (or *recursive-accept-p* (typep ,stream 'string-stream))
+            (unless (or *recursive-accept-p*
+                        (typep ,stream 'string-stream)
+                        (not (accept-reads-input-p ,stream)))
               (when-let ((,gesture (read-gesture :stream stream :peek-p t :timeout 0)))
                 (when (or (activation-gesture-p ,gesture)
                           (delimiter-gesture-p ,gesture))
