@@ -35,7 +35,9 @@
                 #:render-medium-mixin
                 #:render-port-mixin
                 #:image-mirror-image
-                #:image-mirror-mixin
+                #:flushed-image-mirror-mixin
+                #:image-changed-p
+                #:map-over-image-changes
                 #:with-image-locked)
   (:import-from #:clim-clx
                 #:clx-port-display

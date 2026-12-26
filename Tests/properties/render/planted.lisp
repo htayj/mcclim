@@ -67,3 +67,36 @@
     (:suite :mcclim.properties.render :function mcclim-render::draw-glyphs/fast)
   (lambda (font glyph-codes length medium x &rest arguments)
     (apply #'call-original font glyph-codes length medium (+ x 1/4) arguments)))
+
+;;; Text pixel by pixel, the changes that a window copies, and the price of text
+
+(define-planted-defect render.glyphs-ignore-a-round-clip
+    (:suite :mcclim.properties.render :function mcclim-render::fill-image-mask)
+  (lambda (pixels ink x1 y1 x2 y2 clip &rest stencil)
+    (apply #'call-original pixels ink x1 y1 x2 y2
+           (if (rectanglep clip) clip (bounding-rectangle clip))
+           stencil)))
+
+(define-planted-defect render.changes-above-the-bound-are-lost
+    (:suite :mcclim.properties.render
+     :method (mcclim-render::note-image-change
+              (mcclim-render:flushed-image-mirror-mixin t t t t)))
+  (lambda (mirror x1 y1 x2 y2)
+    (when (< (slot-value mirror 'mcclim-render::change-count)
+             mcclim-render::*most-image-changes*)
+      (call-original mirror x1 y1 x2 y2))))
+
+(define-planted-defect render.text-is-noted-at-its-origin
+    (:suite :mcclim.properties.render :function mcclim-render::soft-render-composite-glyphs)
+  (lambda (target x y &rest arguments)
+    (apply #'call-original target x y arguments)
+    (when (typep target 'mcclim-render:flushed-image-mirror-mixin)
+      (setf (slot-value target 'mcclim-render::change-count) 0)
+      (mcclim-render::note-image-change target 0 -20 40 5))))
+
+(define-planted-defect render.every-glyph-adds-to-a-region
+    (:suite :mcclim.properties.render :function mcclim-render::fill-image-mask)
+  (let ((region +nowhere+))
+    (lambda (pixels ink x1 y1 x2 y2 &rest arguments)
+      (setf region (region-union region (make-rectangle* x1 y1 x2 y2)))
+      (apply #'call-original pixels ink x1 y1 x2 y2 arguments))))

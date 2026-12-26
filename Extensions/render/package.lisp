@@ -4,7 +4,8 @@
   ;; FIXME document mixins and add examples.
   (:export #:render-port-mixin
            #:render-medium-mixin
-           #:image-mirror-mixin)
+           #:image-mirror-mixin
+           #:flushed-image-mirror-mixin)
   (:export
    ;; colors
    #:octet
@@ -30,7 +31,8 @@
    #:color->octets
    ;; image-mirror-mixin
    #:image-mirror-image
-   #:image-dirty-region
+   #:image-changed-p
+   #:map-over-image-changes
    ;; image
    #:draw-image*
    ;; image ops

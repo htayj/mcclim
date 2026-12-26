@@ -43,16 +43,6 @@
                (round width) (round height)
                (round to-x) (round to-y)))
 
-;;; XXX: used only for medium-draw-text* for now.
-(defun %medium-fill-image-mask (medium mask-image x1 y1 x2 y2 mask-dx mask-dy)
-  (when-let ((mirror (medium-drawable medium)))
-    (%fill-image-mask mirror x1 y1 x2 y2
-                      (transform-region (medium-native-transformation medium)
-                                        (medium-ink medium))
-                      (medium-device-region medium)
-                      ;; Stencil
-                      mask-image (floor mask-dx) (floor mask-dy))))
-
 (defun %medium-fill-image (medium x1 y1 x2 y2)
   (when-let ((mirror (medium-drawable medium)))
     (%fill-image mirror x1 y1 x2 y2
@@ -148,6 +138,10 @@
 (defun soft-render-composite-glyphs
     (target x y ink clip direction font glyph-codes length)
   (loop
+    with xmin fixnum = most-positive-fixnum
+    with ymin fixnum = most-positive-fixnum
+    with xmax fixnum = most-negative-fixnum
+    with ymax fixnum = most-negative-fixnum
     for id fixnum from 0 below length
     for code = (aref glyph-codes id)
     ;; compute coordinates
@@ -161,11 +155,16 @@
               (x2 (+ x1 (pattern-width stencil)))
               (y2 (+ y1 (pattern-height stencil))))
          (%fill-image-mask target x1 y1 x2 y2 ink clip
-                           stencil (- 0 x1) (- 0 y1)))))
+                           stencil (- 0 x1) (- 0 y1))
+         (minf xmin x1)
+         (minf ymin y1)
+         (maxf xmax x2)
+         (maxf ymax y2))
+    finally (with-image-locked (target)
+              (note-image-change target xmin ymin xmax ymax))))
 
 (defun draw-glyphs/fast (font glyph-codes length
-                         medium x y transformation direction
-                         xmin ymin xmax ymax)
+                         medium x y transformation direction)
   (declare (optimize (speed 3))
            (type index length))
   (when-let ((mirror (medium-drawable medium)))
@@ -175,8 +174,7 @@
         (setf x (first-pixel x)
               y (first-pixel y))
         (soft-render-composite-glyphs
-         mirror x y ink clip direction font glyph-codes length)))
-    (%notify-image-updated mirror (make-rectangle* xmin ymin xmax ymax))))
+         mirror x y ink clip direction font glyph-codes length)))))
 
 ;;; This is conceptually ~similar to what medium-xrender does.
 (defun draw-glyphs/ugly (font glyph-codes length
@@ -191,8 +189,7 @@
          (pixmap
            (with-output-to-pixmap (new-medium medium :width width :height height)
              (draw-glyphs/fast font glyph-codes length
-                               new-medium x0 y0 +identity-transformation+ direction
-                               0 0 width height)))
+                               new-medium x0 y0 +identity-transformation+ direction)))
          (design (image-mirror-image pixmap))
          (transf (compose-translation-with-transformation transformation xmin ymin))
          (pattern (transform-region transf design)))
@@ -221,8 +218,7 @@
       (with-identity-transformation (medium)
         (if (translation-transformation-p transformation)
             (draw-glyphs/fast font glyph-ids (- end start)
-                              medium x y transformation direction
-                              xmin ymin xmax ymax)
+                              medium x y transformation direction)
             (draw-glyphs/ugly font glyph-ids (- end start)
                               medium x y transformation direction
                               xmin ymin xmax ymax))))))
