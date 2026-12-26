@@ -171,7 +171,7 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
     ((direction (gen-member :row :column))
      (first (gen-label-button))
      (others (list (gen-label-button) :max-length 4))
-     (labels (tuple (gen-setter-label) (gen-setter-label)))
+     (texts (tuple (gen-setter-label) (gen-setter-label)))
      (index (gen-natural))
      (other-process (gen-boolean)))
     (:suite :mcclim.properties.layout :cost :heavy)
@@ -179,11 +179,11 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
          (index (mod index (length descriptors)))
          (new (copy-list descriptors)))
     (setf (nth index new)
-          (descriptor-with (nth index new) :label (alexandria:lastcar labels)))
+          (descriptor-with (nth index new) :label (alexandria:lastcar texts)))
     (check-setter-frame direction descriptors new
                         (lambda (frame)
-                          (dolist (label labels)
-                            (setf (gadget-label (setter-pane frame index)) label)))
+                          (dolist (text texts)
+                            (setf (gadget-label (setter-pane frame index)) text)))
                         :other-process other-process)))
 
 (defproperty layout.setter.same-label ((button (gen-label-button)))

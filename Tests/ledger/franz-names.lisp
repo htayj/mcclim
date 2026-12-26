@@ -188,9 +188,11 @@
   (let ((modifiers (logior +shift-key+ +control-key+))
         (buttons (list +pointer-left-button+ +pointer-right-button+)))
     (with-ledger-frame (frame 'ledger-number-frame)
+      (declare (ignore frame))
       (is (equal "sh-c-L: Menu; sh-c-R: Menu." (documentation-line modifiers buttons)))
       (is (equal "WheelUp: Menu." (documentation-line 0 (list +pointer-wheel-up+)))))
     (with-ledger-frame (frame 'german-frame)
+      (declare (ignore frame))
       (is (equal "Umschalt-c-L: Auswahl; Umschalt-c-Rechts: Auswahl."
                  (documentation-line modifiers buttons))))))
 
