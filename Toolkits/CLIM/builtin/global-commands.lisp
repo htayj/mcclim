@@ -319,12 +319,18 @@
   (let* ((object nil)
          (ptype nil))
     (flet ((read-object ()
-             (funcall (if preserve-whitespace
+             (funcall (if (or preserve-whitespace auto-activate)
                           *sys-read-preserving-whitespace*
                           *sys-read*)
                       stream
                       *eof-error-p* *eof-value* *recursivep*)))
       (setq object (read-object)))
+    (when auto-activate
+      (unless (or preserve-whitespace
+                  (not (typep stream 'standard-input-editing-stream))
+                  (not (whitespace-character-p (scan-peek-item stream))))
+        (read-gesture :stream stream))
+      (setf *input-ends-with-object-p* t))
     (setq ptype (presentation-type-of object))
     (unless (presentation-subtypep ptype type)
       (setq ptype type))

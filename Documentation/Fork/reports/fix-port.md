@@ -640,7 +640,7 @@ Each of the three properties has pins and a planted defect that it catches.
 
 - Two `accept`s in one editor, `1 2` with Space as delimiter: Genera returns both, the fork
   waits after the first.
-- The type `form` has no option `:auto-activate`.
+- The type `form` had no option `:auto-activate`; the eleventh round adds it.
 - `accept` of a type that reads nothing returns at once on Genera. The fork waits for Return.
 
 `Documentation/Notes/input-editing.org` still describes the wait as it was decided upstream.
@@ -811,3 +811,33 @@ another ACCEPT; the replay `app-listener-keywords` does so in the Listener. Suit
 `listener-needs-return`, `app-listener-function`, `app-listener-sort`, `app-wrapped-command`,
 `app-two-prompts`, `app-dialog-cancel`, `app-emptied-field`, `app-sequence-default`,
 `app-text-field`, `command-output-visible`.
+
+## Eleventh round: `:auto-activate`, and defaults of types that `read` parses
+
+### `:auto-activate`
+
+`expression`, `form` and `command-or-form` have the option `:auto-activate`, off by default. With it
+an object ends the ACCEPT as soon as it is complete, without Return:
+
+    (accept '((form) :auto-activate t))
+
+As measured on Genera:
+
+- A list, a string, a quoted list, `#(1 2)` and a backquoted list end with their last character.
+- A symbol, a keyword, a number, a character, `'ab` and `#'car` can go on. They end at the next
+  space or at Return.
+- A list inside a list and a parenthesis inside a string end nothing.
+- With `:preserve-whitespace nil` the blank after the object is read too.
+
+The Listener does not use the option; a form there still needs Return.
+
+Different from Genera, on purpose:
+
+- Only a blank is eaten after the object. Genera also swallows another character: of `(a)(b)` it
+  leaves `b)`, here `(b)` is left.
+- `|a b|` ends at the next space, as other symbols do. On Genera it ends at once.
+- Comments are read as `read` does. Genera reports that the input is not complete.
+- `ab(c)` waits for Return. Genera gave no answer.
+
+Tests: `input.editor.auto-activate-ends-with-the-object` and
+`input.editor.auto-activate-leaves-what-follows`, with 5 pins and 2 planted defects.

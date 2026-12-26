@@ -218,7 +218,7 @@ the end of the input. Return the same values as COMPLETE-INPUT."
 
 (define-presentation-type command-or-form
     (&key (command-table (frame-command-table *application-frame*)))
-  :options ((object-type 'form))
+  :options ((object-type 'form) auto-activate)
   :inherit-from t)
 
 (define-presentation-method presentation-subtypep
@@ -250,20 +250,27 @@ the end of the input. Return the same values as COMPLETE-INPUT."
 (define-presentation-method accept
     ((type command-or-form) stream (view textual-view) &rest args &key &allow-other-keys)
   (let* ((command-ptype `(command :command-table ,command-table))
-         (accept-ptype command-ptype))
+         (accept-ptype command-ptype)
+         (own-ptype `(command-or-form :command-table ,command-table)))
     (with-input-context (`(or ,command-ptype form))
         (result result-type event options)
         (let ((next-gesture (read-gesture :stream stream :peek-p t)))
           (if (member next-gesture *command-dispatchers*)
               (read-gesture :stream stream)
-              (setf accept-ptype 'form))
+              (setf accept-ptype (if auto-activate
+                                     '((form) :auto-activate t)
+                                     'form)))
           (multiple-value-bind (result result-type)
               (apply-presentation-generic-function accept accept-ptype
                                                    stream view args)
-            (let ((ptype (make-presentation-type-specifier type :object-type result-type)))
+            (let ((ptype (make-presentation-type-specifier own-ptype
+                                                           :object-type result-type
+                                                           :auto-activate auto-activate)))
               (values result ptype))))
       (t
-       (let ((ptype (make-presentation-type-specifier type :object-type result-type)))
+       (let ((ptype (make-presentation-type-specifier own-ptype
+                                                      :object-type result-type
+                                                      :auto-activate auto-activate)))
          (funcall (cdar *input-context*) result ptype event options)
          (values result ptype))))))
 

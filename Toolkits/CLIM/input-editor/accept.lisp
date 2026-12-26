@@ -81,6 +81,10 @@
 
 (defvar *recursive-accept-p* nil)
 (defvar *recursive-accept-1-p* nil)
+(defvar *input-ends-with-object-p* nil
+  "Set by an accept method whose object is complete without an activation gesture.")
+(defvar *accept-inside-editor-p* nil
+  "True if the stream given to ACCEPT is an input editor.")
 (defvar *active-type-history* nil)
 (defvar *active-type-buffer-start* nil)
 
@@ -119,7 +123,9 @@
                                     (t (expand-presentation-type-abbreviation
                                         history))))
            (*recursive-accept-p* *recursive-accept-1-p*)
-           (*recursive-accept-1-p* t))
+           (*recursive-accept-1-p* t)
+           (*input-ends-with-object-p* nil)
+           (*accept-inside-editor-p* (input-editing-stream-p stream)))
       (with-keywords-removed (rest-args (:stream))
         (when (or default-type-p defaultp)
           (setf rest-args
@@ -153,7 +159,13 @@
                     activatorsp additional-activators-p
                     (or delimiter-gestures additional-delimiter-gestures)
                     delimitersp additional-delimiters-p)
-          (apply #'stream-accept stream real-type rest-args))))))
+          (multiple-value-prog1 (apply #'stream-accept stream real-type rest-args)
+            (when (and *input-ends-with-object-p*
+                       (not *recursive-accept-p*)
+                       (not *accept-inside-editor-p*)
+                       (not (typep stream 'string-stream))
+                       (accept-reads-input-p stream))
+              (eat-blank-after-object stream))))))))
 
 (defun ended-without-input-p (stream start delimiter-gestures)
   "Did an ACCEPT that began at START with DELIMITER-GESTURES get no input?"
@@ -165,6 +177,18 @@
          (or (null next)
              (activation-gesture-p next)
              (delimiter-gesture-p next)))))
+
+(defun at-end-of-word-p (stream)
+  (or (not (typep stream 'standard-input-editing-stream))
+      (let ((next (scan-peek-item stream)))
+        (or (null next) (whitespace-character-p next)))))
+
+(defun eat-blank-after-object (stream)
+  (let ((gesture (read-gesture :stream stream :peek-p t)))
+    (when (whitespace-character-p (if (typep gesture 'keyboard-event)
+                                      (keyboard-event-character gesture)
+                                      gesture))
+      (stream-discard-gesture stream gesture))))
 
 (defun accept-1 (stream type &rest args
                  &key (view (stream-default-view stream))
@@ -222,6 +246,7 @@
                       (funcall continuation))
                     (funcall continuation)))
               (invoke-accept (stream)
+                (setf *input-ends-with-object-p* nil)
                 (multiple-value-bind (object object-type)
                     (if defaultp
                         (funcall-presentation-generic-function accept type stream view
@@ -263,7 +288,10 @@
              (keep-left-blank stream accepted-object)
              (unless (= (stream-scan-pointer stream) (stream-zero-pointer stream))
                (sensitize-input stream accepted-object accepted-type view :rescan nil))
-             (stream-read-until-activated-p stream))
+             (unless (and *input-ends-with-object-p*
+                          (or *accept-inside-editor-p* (at-end-of-word-p stream)))
+               (setf *input-ends-with-object-p* nil)
+               (stream-read-until-activated-p stream)))
            (values accepted-object accepted-type))
        ;; A presentation was clicked on, or something.
        (t
