@@ -286,3 +286,8 @@
     (:suite :mcclim.properties.input :function climi::line-compare)
   (lambda (line-1 line-2)
     (- (call-original line-1 line-2))))
+
+(define-planted-defect input.a-gadget-drops-newlines
+    (:suite :mcclim.properties.input :function climi::insert-gadget-text)
+  (lambda (gadget items)
+    (climi::smooth-insert-input (climi::edit-cursor gadget) (remove #\Newline items))))

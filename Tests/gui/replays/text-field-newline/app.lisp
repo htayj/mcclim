@@ -1,0 +1,26 @@
+(load (merge-pathnames "../app-resize/close.lisp" *load-truename*))
+(in-package "CLIM-USER")
+
+(define-application-frame newline-field () ()
+  (:menu-bar nil)
+  (:panes (field :text-field :value (format nil "one~%two")))
+  (:layouts (default field))
+  (:geometry :width 300 :height 60))
+
+(defun field-value-in-words (field)
+  (substitute #\/ #\Newline (gadget-value field)))
+
+(defmethod handle-repaint :after ((field text-field-pane) region)
+  (declare (ignore region))
+  (let ((one (text-size field "one")) (blank (text-size field " ")))
+    (multiple-value-bind (x y)
+        (transform-position (sheet-delta-transformation field (frame-top-level-sheet (pane-frame field)))
+                            (+ one (floor blank 2)) 5)
+      (gui-log:note "CLICK ~D ~D" (round x) (round y)))
+    (multiple-value-bind (width height) (climi::edward-buffer-extent field)
+      (gui-log:note "EXTENT ~A" (if (and (= width (text-size field (substitute #\Space #\Newline (gadget-value field))))
+                                         (= height (text-style-height (medium-text-style field) field)))
+                                    "RIGHT" "WRONG"))))
+  (gui-log:note "VALUE ~A" (field-value-in-words field)))
+
+(run-frame-top-level (make-application-frame 'newline-field))

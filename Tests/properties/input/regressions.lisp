@@ -404,3 +404,14 @@ b")
     input.buffer.cursors-compare-like-their-positions
   "a
 b" 40 ((0 40) (40 0) (3 2) (1 1)))
+
+(define-regression input.gadget.keeps-the-value-it-is-given.newline-in-a-field
+    input.gadget.keeps-the-value-it-is-given
+  :field "a
+b" "
+")
+
+(define-regression input.gadget.deletes-one-character.newline-in-a-field
+    input.gadget.deletes-one-character
+  :field "a
+b" 1)

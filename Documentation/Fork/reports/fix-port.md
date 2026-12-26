@@ -861,3 +861,77 @@ with ACCEPT, not in Genera's Listener).
 
 Tests: 12 pins of `input.editor.types-share-an-editor`, the planted defect
 `input.lisp-types-ignore-their-default`, and the replay `listener-empty-line`.
+
+## Twelfth round: which translator wins
+
+### Translators that tie completely
+
+Two translators can agree in priority, `from-type` and command table. Which of them came first was
+left to an unstable sort over a hash table, so it could change when an unrelated translator was
+added. Now the order is that of Genera (measured) and Franz (source):
+
+1. the translators of the command table itself, then those of the inherited tables in their order;
+2. within a table, the one defined first. One that is defined again keeps its place.
+
+The body of the winning translator was compared before and after, for 36 objects in 12 contexts and
+all command tables of 15 systems. No combination lost its translator. These change:
+
+- Listener, Clouseau and the ESA example, where an `expression` is wanted: `X-to-expression` instead
+  of `X-to-form`. In the Listener a list clicked there was quoted, now it is returned as it is.
+- Listener, context `t`: the symbol `integer` gives the class instead of the class name with the
+  right button; with the left one this holds for the inherited tables `lisp-dev-commands` and
+  `show-commands` alone.
+- `lisp-commands` of the Listener: a class name runs Show Class Documentation instead of Show Class
+  Subclasses or Show Class Generic Functions.
+
+The menu of a right click has the same order, so its entries can change places. In
+`Examples/two-prompts.lisp` it was Act Grid, Act Clear, Act New Prompt, and is now Act New Prompt,
+Act Clear, Act Grid, as they are defined. The replay `app-two-prompts` took the third entry; now it
+finds Act New Prompt by the command, and passes with either order on CLX and SDL2.
+
+Tests: `presentations.translators.ties` checks the lookup and the menu, with 3 pins and the planted
+defect `presentations.redefined-translator-goes-last`.
+
+### The identity has the priority 0
+
+`default-translator`, the identity, had the priority 100. No translator of an application could come
+before it without an even higher one. On Genera (measured) and in Franz (source) it has the
+priority 0, so a translator for a more specific type wins. The same holds here now.
+
+What applications will notice: a translator with `:gesture :select` that also fits where the object
+itself fits now runs on a left click. To keep the identity first, give the translator a tester.
+Genera's macro rejects negative priorities. This also holds for a value that a dialog or a list pane returns by
+`throw-object-ptype`, which stands for a click.
+
+In the Listener, where anything is wanted (`(accept t)`):
+
+| Clicked | Result |
+|---|---|
+| a class | its class name |
+| a class name | runs Show Class Documentation, the first of five that tie |
+| a symbol that names a class | the class |
+| a package | becomes the current package |
+| a memory figure | runs its Room translator |
+| an expression, a form or a symbol that names a function | the same object, as a function name |
+
+Where a symbol is wanted, one that names a class comes back with the type `class-name`.
+
+The translators to `expression` and `form` that McCLIM defines for symbols, numbers, strings and so
+on have no counterpart on Genera. They now have testers: they apply only where the identity does
+not, and nothing is quoted where an expression will do.
+
+Different from Genera, on purpose: a presented expression `car` that is clicked on for an
+`expression`, or for anything, stays `car`. Genera's `expression-to-form` gives `(quote car)` there
+(measured). The object clicked on is itself of the type asked for, and typing `car` gives `car` too.
+To follow Genera, remove the tester of `expression-to-form`.
+
+The selection translators of the demo `selections-test` were in `global-command-table` and so
+applied everywhere: a number clicked on for a string became one. They are in the table of the demo
+now. These are the only combinations, 214 of 148,176, that lost their translator.
+
+A right click: the order of the translators for it has not changed, and `presentation-menu` keeps
+its priority, as in Franz.
+
+Tests: `presentations.translators.identity`, with 4 pins and 2 planted defects, and the replays
+`listener-right-click`, `fig-right-click` and `selections-demo`, which pass before and after the
+change on CLX and SDL2.
