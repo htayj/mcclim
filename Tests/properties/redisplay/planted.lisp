@@ -27,10 +27,19 @@
                        region))))
 
 (define-planted-defect redisplay.cached-record-not-moved
-    (:suite :mcclim.properties.redisplay :function climi::set-output-record-origin*)
-  (lambda (record x y)
-    (declare (ignore record x y))
+    (:suite :mcclim.properties.redisplay :function climi::move-output-record)
+  (lambda (record dx dy)
+    (declare (ignore record dx dy))
     nil))
+
+(define-planted-defect redisplay.kept-record-moves-from-its-origin
+    (:suite :mcclim.properties.redisplay :function climi::move-output-record)
+  (lambda (record dx dy)
+    (if (typep record 'updating-output-record)
+        (multiple-value-bind (sx sy) (output-record-start-cursor-position record)
+          (multiple-value-bind (ox oy) (climi::output-record-origin record)
+            (call-original record (- (+ sx dx) ox) (- (+ sy dy) oy))))
+        (call-original record dx dy))))
 
 (define-planted-defect redisplay.fixed-position-ignored
     (:suite :mcclim.properties.redisplay
