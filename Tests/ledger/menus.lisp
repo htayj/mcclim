@@ -31,3 +31,13 @@
       (menu-choose-command-from-command-table
        'ledger-menu-table :associated-window (frame-top-level-sheet frame))
       (is (eq 'ledger-menu-table (getf *menu-arguments* :unique-id))))))
+
+(test ledger.draw-standard-menu
+  "The items are a sequence, and the presentation of the default item is returned."
+  (with-ledger-frame (frame 'ledger-command-frame)
+    (let ((stream (frame-standard-output frame)))
+      (dolist (items (list '("One" "Two") #("One" "Two")))
+        (is (null (climi::draw-standard-menu stream 'menu-item items nil)))
+        (is (string= "Two" (presentation-object
+                            (climi::draw-standard-menu stream 'menu-item items
+                                                       (elt items 1)))))))))

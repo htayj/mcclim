@@ -281,10 +281,6 @@
                     ;; XXX: bug in clx backend: too big scaling and
                     ;; :coordinate unit lands us in a debugger.
 
-                    ;; XXX: bug in clim core: line-unit is not
-                    ;; recorded. Repaint sheet with custom unit to have it
-                    ;; default unit style.
-
                     ;; :line-thickness 0.1
                     ;; :line-unit :coordinate
                     ))))

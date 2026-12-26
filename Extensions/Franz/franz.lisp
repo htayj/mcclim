@@ -45,7 +45,7 @@ visible on the `stream' otherwise no."
   "Let the user drag a line on `stream', returning the
 coordinates of the line ends as four values. `Pointer' is the pointer that will
 be tracked (the default should be used unless the port has multiple pointing
-devices), `multiple-window' is currently unimplemented and `start-x'/`start-y',
+devices), `multiple-window' is as for `tracking-pointer' and `start-x'/`start-y',
 if provided (and both or none must be provided) are the coordinates for one end
 of the line. If these arguments are not provided, the user will have to press a
 mouse button to specify the beginning of the line. If `finish-on-release' is
@@ -104,7 +104,7 @@ or none at all")
   "Let the user drag a rectangle on `stream' and return four
 values, the coordinates of the rectangle. `Pointer' is the pointer that will be
 tracked (the default should be used unless the port has multiple pointing
-devices), `multiple-window' is currently unimplemented and both `left'/`top' and
+devices), `multiple-window' is as for `tracking-pointer' and both `left'/`top' and
 `right'/`bottom' specify an initial position for a rectangle corner. You must
 provide either both parts of any of these two coordinate pairs or none at
 all. If you provide both `left'/`top' and `right'/`bottom', the `left'/`top'

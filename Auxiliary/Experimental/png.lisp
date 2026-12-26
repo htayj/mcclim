@@ -21,9 +21,6 @@
 ;;; along with this program; if not, write to the Free Software
 ;;; Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 
-;;; XXX this one is borken, we have a more current one in the closure
-;;; XXX browser!
-
 (require :unzip)
 
 (defpackage :png
@@ -78,7 +75,6 @@
   character string, and a vector containing the data bytes. The CRC is
   not included into the data bytes.
   If eof occurs return NIL."
-  ;;TODO: check for CRC errors
   (let ((length (bu:read-unsigned-byte-32 source nil nil)))
     (cond (length
            (let* ((type (bu:read-fixed-ascii-string source 4))
@@ -157,9 +153,6 @@
                  (setf idat (concatenate '(simple-array (unsigned-byte 8)) idat data)))
                 (t
                  ) ))))
-    ;;
-    ;; XXX this is sub-optimal
-    ;;
     (make-png-image :plte plte
                     :idat (let ((i (unzip:make-inflating-stream (unzip:make-octet-input-stream idat)
                                                                 :format :zlib

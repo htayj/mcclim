@@ -798,6 +798,16 @@ several pages long and shows its start."
   (holds (pathnamep (accept-from-string 'pathname
                                         (format nil "/no-such-directory/~A" text)))))
 
+(defproperty input.string-stream.keeps-what-follows
+    ((first (gen-integer-in -99 99)) (second (gen-integer-in -99 99)))
+    (:suite :mcclim.properties.input)
+  (with-input-from-string (stream (format nil "~D~%~D~%end" first second))
+    (holds (eql (accept 'integer :stream stream :prompt nil) first))
+    (holds (eql (read-char stream nil) #\Newline))
+    (holds (eql (accept 'integer :stream stream :prompt nil) second))
+    (holds (eql (read-char stream nil) #\Newline))
+    (holds (equal (read-line stream nil) "end"))))
+
 (defproperty input.completion.suggestions-pass-on-their-keywords
     ((text (gen-member "a" "ab" "b" "ba" "aa")) (allow-any-input (gen-boolean)))
     (:suite :mcclim.properties.input :cost :stateful)

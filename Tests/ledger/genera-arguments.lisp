@@ -860,3 +860,49 @@
                                (list nil window)))))))
       (finishes (apply #'(setf text-style-mapping) "font" (port window) style
                        (list nil window))))))
+
+(test ledger.text-style-mapping.to-style
+  "A style that is mapped to another one has its font, also when that changes later."
+  (write-document
+   :pdf (lambda (stream)
+          (let ((port (port stream))
+                (style (make-text-style :fix :roman 13))
+                (other (make-text-style :serif :bold 17)))
+            (setf (text-style-mapping port style) '(:style :serif :bold 17))
+            (is (eq (text-style-mapping port other) (text-style-mapping port style)))
+            (setf (text-style-mapping port other) '(:style :sans-serif :roman 9))
+            (is (eq (text-style-mapping port '(:sans-serif :roman 9))
+                    (text-style-mapping port style)))
+            (setf (text-style-mapping port '(:sans-serif :roman 9)) '(:style :fix :roman 13))
+            (signals error (text-style-mapping port style))
+            (signals error (setf (text-style-mapping port style) '(:style :fix)))
+            (signals error (setf (text-style-mapping port style) '(:fix :roman 13)))))))
+
+(test ledger.accept.string-stream
+  "ACCEPT leaves the newline or the delimiter that ends its input in the stream, as on Genera."
+  (flet ((next (stream type &rest args)
+           (handler-case (values (apply #'accept type :stream stream :prompt nil args))
+             (parse-error () :error)))
+         (remaining (stream)
+           (loop for char = (read-char stream nil nil)
+                 while char collect char into chars
+                 finally (return (coerce chars 'string)))))
+    (with-input-from-string (stream (format nil "1~%2~%3"))
+      (is (eql 1 (next stream 'integer)))
+      (is (eq :error (next stream 'integer)))
+      (is (eql #\Newline (read-char stream)))
+      (is (eql 2 (next stream 'integer)))
+      (is (equal (format nil "~%3") (remaining stream))))
+    (with-input-from-string (stream (format nil "ab cd~%ef"))
+      (is (equal "ab cd" (next stream 'string)))
+      (is (equal (format nil "~%ef") (remaining stream))))
+    (with-input-from-string (stream "1,2,3")
+      (is (eql 1 (next stream 'integer :delimiter-gestures '(#\,))))
+      (is (equal ",2,3" (remaining stream))))
+    (with-input-from-string (stream (format nil "~%2"))
+      (is (eql 7 (next stream 'integer :default 7)))
+      (is (eql 7 (next stream 'integer :default 7)))
+      (is (equal (format nil "~%2") (remaining stream))))
+    (with-input-from-string (stream (format nil "x~%2"))
+      (is (eq :error (next stream 'integer)))
+      (is (equal (format nil "~%2") (remaining stream))))))
