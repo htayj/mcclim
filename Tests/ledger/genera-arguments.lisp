@@ -860,3 +860,20 @@
                                (list nil window)))))))
       (finishes (apply #'(setf text-style-mapping) "font" (port window) style
                        (list nil window))))))
+
+(test ledger.text-style-mapping.to-style
+  "A style that is mapped to another one has its font, also when that changes later."
+  (write-document
+   :pdf (lambda (stream)
+          (let ((port (port stream))
+                (style (make-text-style :fix :roman 13))
+                (other (make-text-style :serif :bold 17)))
+            (setf (text-style-mapping port style) '(:style :serif :bold 17))
+            (is (eq (text-style-mapping port other) (text-style-mapping port style)))
+            (setf (text-style-mapping port other) '(:style :sans-serif :roman 9))
+            (is (eq (text-style-mapping port '(:sans-serif :roman 9))
+                    (text-style-mapping port style)))
+            (setf (text-style-mapping port '(:sans-serif :roman 9)) '(:style :fix :roman 13))
+            (signals error (text-style-mapping port style))
+            (signals error (setf (text-style-mapping port style) '(:style :fix)))
+            (signals error (setf (text-style-mapping port style) '(:fix :roman 13)))))))

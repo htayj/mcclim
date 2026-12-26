@@ -270,22 +270,45 @@
     ((port port) (text-style text-style) &optional character-set window)
   (declare (ignore character-set window))
   ;; Cache mappings only for fully specified text styles.
-  (let ((mappings (port-text-style-mappings port)))
-    (if (or (device-font-text-style-p text-style)
-            (text-style-fully-specified-p text-style))
-        (ensure-gethash text-style mappings (call-next-method))
-        (or (gethash text-style mappings) (call-next-method)))))
+  (let* ((mappings (port-text-style-mappings port))
+         (mapping (if (or (device-font-text-style-p text-style)
+                          (text-style-fully-specified-p text-style))
+                      (ensure-gethash text-style mappings (call-next-method))
+                      (or (gethash text-style mappings) (call-next-method)))))
+    (if (mapping-to-style-p mapping)
+        (text-style-mapping port (mapped-text-style port text-style))
+        mapping)))
+
+(defun mapping-to-style-p (mapping)
+  (and (consp mapping) (eq (first mapping) :style)))
+
+(defun mapped-text-style (port text-style)
+  "Follow the mappings from TEXT-STYLE to other styles up to one that has a font."
+  (loop with mappings = (port-text-style-mappings port)
+        for style = text-style then (parse-text-style (rest mapping))
+        for mapping = (gethash style mappings)
+        when (member style seen)
+          do (error "The mapping of ~S to other text styles comes back to it." text-style)
+        collect style into seen
+        while (mapping-to-style-p mapping)
+        finally (return style)))
 
 (defmethod (setf text-style-mapping)
     (mapping (port port) text-style &optional character-set window)
   (declare (ignore character-set window))
   (setf (text-style-mapping port (parse-text-style text-style)) mapping))
 
+(defmethod (setf text-style-mapping) :around
+    (mapping (port port) (text-style text-style) &optional character-set window)
+  (declare (ignore character-set window))
+  (cond ((consp mapping)
+         (check-type mapping (cons (eql :style) (cons t (cons t (cons t null)))))
+         (setf (gethash text-style (port-text-style-mappings port)) mapping))
+        (t (call-next-method))))
+
 (defmethod (setf text-style-mapping)
     (mapping (port port) (text-style text-style) &optional character-set window)
   (declare (ignore character-set window))
-  (when (listp mapping)
-    (error "Delayed mapping is not supported.")) ; FIXME
   (setf (gethash text-style (port-text-style-mappings port))
         mapping))
 
