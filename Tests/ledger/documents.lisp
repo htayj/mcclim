@@ -450,6 +450,9 @@ distance of at most 2, so that smooth and sharp edges agree."
    (draw-rectangle* stream 0 0 200 200 :ink (checked-pattern +red+ +transparent-ink+)))
   ("tile"
    (draw-rectangle* stream 0 0 200 200 :ink (make-rectangular-tile (corner-pattern) 60 60)))
+  ("moved tile"
+   (draw-rectangle* stream 0 0 200 200
+                    :ink (move-design 25 35 (make-rectangular-tile (corner-pattern) 60 60))))
   ("tile with a gap"
    (draw-rectangle* stream 0 0 200 200 :ink (make-rectangular-tile (corner-pattern) 80 80)))
   ("pattern over a color"

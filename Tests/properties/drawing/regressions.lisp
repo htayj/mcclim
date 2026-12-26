@@ -133,3 +133,9 @@
 (define-regression drawing.backend.pdf-text-agrees-with-text-size.foreign-glyphs-measured-narrow
     drawing.backend.pdf-text-agrees-with-text-size
     "αβa" :sans-serif :roman)
+
+(define-regression drawing.design.moved-tile-fills-the-plane.pin-1
+    drawing.design.moved-tile-fills-the-plane 2 0 0)
+
+(define-regression drawing.design.moved-tile-fills-the-plane.pin-2
+    drawing.design.moved-tile-fills-the-plane 7 3 -5)

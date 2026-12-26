@@ -153,6 +153,23 @@
            (draw-design stream +everywhere+ :ink (realize color)))))
    clip (realize color)))
 
+(defproperty drawing.design.moved-tile-fills-the-plane
+    ((size (gen-integer-in 2 20)) (dx (gen-integer-in -40 40)) (dy (gen-integer-in -40 40)))
+    (:suite :mcclim.properties.drawing)
+  (let* ((array (make-array (list size size) :initial-element 2))
+         (tile (progn
+                 (setf (aref array 0 0) 0 (aref array 0 1) 1)
+                 (make-rectangular-tile (make-pattern array (list +red+ +green+ +blue+))
+                                        size size))))
+    (flet ((image (ink)
+             (with-raster-image (stream)
+               (draw-rectangle* stream 0 0 +canvas-size+ +canvas-size+ :ink ink))))
+      (let ((plain (image tile))
+            (moved (image (transform-region (make-translation-transformation dx dy) tile))))
+        (do-drawing-pixels (x y moved)
+          (holds (= (pixel moved x y) (pixel plain (mod (- x dx) size) (mod (- y dy) size)))
+                 "pixel (~D ~D)" x y))))))
+
 (defproperty drawing.design.nowhere-paints-nothing ((color (gen-ink)))
     (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-check-uniform (drawing-design-image +nowhere+ :ink (realize color)) +white+))
