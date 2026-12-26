@@ -315,6 +315,10 @@ b" :set-buffer :kill-line 0)
   "ab
 b" :backward-word)
 
+(define-regression input.editor.the-text-of-a-result-has-lines.delete
+    input.editor.the-text-of-a-result-has-lines
+  "ab" :delete)
+
 (define-regression input.editor.a-click-keeps-the-lines-of-a-result.two-lines
     input.editor.a-click-keeps-the-lines-of-a-result
   "ab

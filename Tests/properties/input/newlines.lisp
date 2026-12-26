@@ -50,11 +50,11 @@
 
 (defproperty input.editor.the-text-of-a-result-has-lines
     ((text (gen-input-lines))
-     (command (gen-member :forward :forward-word :backward :backward-word :erase)))
+     (command (gen-member :forward :forward-word :delete :backward :backward-word :erase)))
     (:suite :mcclim.properties.input :cost :stateful)
   (when (string= text "") (discard))
   (when (find #\Newline text) (classify :several-lines))
-  (let ((position (if (member command '(:forward :forward-word)) 0 (length text))))
+  (let ((position (if (member command '(:forward :forward-word :delete)) 0 (length text))))
     (holds (equal (input-state-after text :result command position)
                   (input-state-after text :typed command position)))))
 

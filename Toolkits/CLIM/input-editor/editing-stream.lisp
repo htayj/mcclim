@@ -546,8 +546,7 @@ two pixels higher than HEIGHT leaves the cursor as it is."
        (smooth-forward-item cursor)
        (ie-delete-object self buffer event numeric-argument))
       ((ie-unparse-accept-result-p item)
-       (smooth-delete-item cursor)
-       (smooth-insert-input cursor (accept-result-items item))
+       (unparse-item-after-cursor cursor)
        (ie-delete-object self buffer event numeric-argument))
       (t
        (call-next-method)))))
