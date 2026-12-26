@@ -143,7 +143,11 @@
    (dialog-view
     :initarg :dialog-view
     :initform +gadget-dialog-view+
-    :accessor frame-manager-dialog-view)))
+    :accessor frame-manager-dialog-view)
+   (palette
+    :initarg :palette
+    :initform nil
+    :documentation "A palette, or NIL for the default palette of the port.")))
 
 (defgeneric frame-manager-default-exit-boxes (frame-manager)
   (:method ((fm standard-frame-manager))

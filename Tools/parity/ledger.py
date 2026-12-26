@@ -186,6 +186,7 @@ activity-frame
 activity-frame-window-close
 activity-frame-window-select
 activity-quit
+add-color-to-palette
 bounding-rectangle-bottom
 bounding-rectangle-center
 bounding-rectangle-center*
@@ -195,6 +196,7 @@ bounding-rectangle-set-position
 bounding-rectangle-top
 catch-abort-gestures
 clim-stream-sheet
+color-not-found
 command-menu-enabled
 contrasting-dash-patterns-limit
 convert-from-absolute-to-relative-coordinates
@@ -216,7 +218,9 @@ draw-regular-polygon
 draw-regular-polygon*
 draw-triangle
 draw-triangle*
+dynamic-color-color
 execute-command-in-frame
+find-named-color
 fix-coordinate
 fix-coordinates
 frame-activity
@@ -228,7 +232,9 @@ frame-manager-display-pointer-documentation
 frame-manager-display-pointer-documentation-string
 frame-manager-display-progress-note
 frame-manager-exit-box-labels
+frame-manager-palette
 frame-manager-pointer-documentation-stream
+frame-palette
 gadget-indicator-type
 graft-pixels-per-point
 hierarchical-menu-choose
@@ -240,9 +246,14 @@ history-top-element
 iconify-frame
 input-editor-buffer
 invoke-accept-values-command-button
+layered-color
+layered-color-color
 list-pane-mode
 make-accept-result
+make-dynamic-color
+make-layered-color-set
 make-noise-string
+make-palette
 make-presentation-history-element
 make-presentation-type-history
 map-over-presentation-type-supertypes-method
@@ -262,12 +273,18 @@ noting-progress
 output-record-set-end-cursor-position
 output-record-set-position
 output-record-set-start-cursor-position
+palette
+palette-color-p
+palette-dynamic-p
+palette-full
+palettep
 pointer-click-hold-event
 pointer-native-position
 pointer-set-native-position
 pointer-set-position
 pop-history-element
 port-alive-p
+port-default-palette
 port-set-pointer-cursor
 position-sheet-carefully
 position-sheet-near-pointer
@@ -287,6 +304,7 @@ push-history-element
 r-tree-output-history
 r-tree-output-record
 relayout-frame
+remove-color-from-palette
 reset-history
 scroll-bar-current-size
 scroll-bar-current-value
@@ -330,6 +348,7 @@ window-stream-p
 window-top-level-window
 windowp
 with-aligned-prompts
+with-delayed-recoloring
 with-medium-state-cached
 with-presentations-to-string
 yank-from-history

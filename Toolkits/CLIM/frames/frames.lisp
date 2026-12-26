@@ -158,6 +158,10 @@
     :initform nil
     :documentation "True when the top level must return, whatever it does now. It
 disowns the frame if the value is :DESTROY.")
+   (palette
+    :initarg :palette
+    :initform nil
+    :documentation "A palette, or NIL for the palette of the frame manager.")
    (client-settings
     :accessor client-settings
     :initform nil)

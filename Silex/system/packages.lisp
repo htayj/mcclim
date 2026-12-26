@@ -1817,7 +1817,26 @@
    #:reset-history
    #:yank-from-history
    #:yank-next-from-history
-   #:*kill-ring*)
+   #:*kill-ring*
+   #:add-color-to-palette
+   #:color-not-found
+   #:dynamic-color-color
+   #:find-named-color
+   #:frame-manager-palette
+   #:frame-palette
+   #:layered-color
+   #:layered-color-color
+   #:make-dynamic-color
+   #:make-layered-color-set
+   #:make-palette
+   #:palette
+   #:palette-color-p
+   #:palette-dynamic-p
+   #:palette-full
+   #:palettep
+   #:port-default-palette
+   #:remove-color-from-palette
+   #:with-delayed-recoloring)
 
    ;;; x11 color names - some are not in the spec - mikemac
   (:export

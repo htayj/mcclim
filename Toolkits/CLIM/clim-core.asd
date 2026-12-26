@@ -102,6 +102,7 @@
                  (:file "menu-frame")
                  (:file "frame-managers")
                  (:file "progress-notes")
+                 (:file "palettes")
                  (:file "define-application-frame")
                  (:file "window-stream")
                  (:file "default-frame")
