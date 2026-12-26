@@ -226,7 +226,7 @@ advised of the possiblity of such damages.
 	))))
 
 (defmethod DISPLAY-ZERO-ABCISSA ((self GRAPH-BORDER-MIXIN) STREAM line-drawer)
-  (with-slots (tick-size ull vll uur xll xur x-tick-numbering)
+  (with-slots (tick-size ull uur xll xur x-tick-numbering)
       self
     (let ((dtick (x-tick-spacing self))
 	  (dtick-size tick-size))
@@ -260,7 +260,7 @@ advised of the possiblity of such damages.
 
 (defmethod display-top-border ((self graph-border-mixin) STREAM line-drawer)
   (declare (ignore stream))
-  (with-slots (tick-size ull vll uur xll xur x-tick-numbering vur)
+  (with-slots (tick-size ull uur xll xur vur)
 	      self
     (let ((dtick (x-tick-spacing self)))
       (linear-axis ull vur uur vur xll xur dtick 
@@ -269,7 +269,7 @@ advised of the possiblity of such damages.
 		   nil))))
 
 (defmethod DISPLAY-ZERO-ORDINATE ((self GRAPH-BORDER-MIXIN) STREAM line-drawer)
-  (with-slots (tick-size ull vll vur yll yur y-tick-numbering) self
+  (with-slots (tick-size vll vur yll yur y-tick-numbering) self
     (let ((dtick (y-tick-spacing self))
 	  (dtick-size (- tick-size)))
       (multiple-value-bind (u0 v0) (xy-to-uv self 0 0)
@@ -299,7 +299,7 @@ advised of the possiblity of such damages.
 
 (defmethod DISPLAY-RIGHT-BORDER ((self GRAPH-BORDER-MIXIN) STREAM line-drawer)
   (declare (ignore stream))
-  (with-slots (tick-size ull vll vur yll yur y-tick-numbering uur) self
+  (with-slots (tick-size vll vur yll yur uur) self
     (let ((dtick (y-tick-spacing self)))
       (linear-axis uur vll uur vur yll yur dtick 
 		   tick-size nil line-drawer

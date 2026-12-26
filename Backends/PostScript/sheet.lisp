@@ -145,7 +145,7 @@
         (finish-output file-stream)))))
 
 (defun start-page (stream)
-  (with-slots (current-page transformation) stream
+  (with-slots (current-page) stream
     (let ((file-stream (sheet-mirror stream)))
       (format file-stream "%%Page: ~D ~:*~D~%" (incf current-page))
       (format file-stream "~A begin~%" *dictionary-name*))))

@@ -184,7 +184,7 @@ advised of the possiblity of such damages.
 
 (defmethod figure-text-dimensions ((self annotation) STREAM)
   "Compute the width and height that the text will cover on the stream."
-  (with-slots (graph style width height text angle) self
+  (with-slots (style width height text angle) self
     (let* ((whitespace *annotation-whitespace*)
 	   (beginning 0))
       ;; If the string starts out with empty lines, hack them off.
@@ -207,7 +207,7 @@ advised of the possiblity of such damages.
 (defmethod rescale-annotation progn ((self t)) nil)
 
 (defmethod figure-geometry ((self annotation) STREAM)
-  (with-slots (presentation width height angle) self
+  (with-slots (height angle) self
     (with-output-truncation (stream)
       (figure-text-dimensions self STREAM))
     (if (< (abs (- angle (/ pi 2))) single-float-epsilon)
@@ -233,7 +233,7 @@ advised of the possiblity of such damages.
 
 (defmethod edit ((self annotation) STREAM &optional the-string)
   "Interactively edit the text of the annotation."
-  (with-slots (graph width height text) self
+  (with-slots (width height text) self
     (or the-string (setq the-string text))
     (erase self STREAM)
     (with-output-truncation

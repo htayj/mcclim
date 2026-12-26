@@ -82,7 +82,7 @@
 
 (defmethod initialize-instance :after
     ((font truetype-font) &key dpi &allow-other-keys)
-  (with-slots (face size ascent descent vascent vdescent font-loader) font
+  (with-slots (face size ascent descent vascent vdescent) font
     (let* ((loader (zpb-ttf-font-loader face))
            (em->units (zpb-ttf:units/em loader))
            (dpi-factor (/ dpi 72))

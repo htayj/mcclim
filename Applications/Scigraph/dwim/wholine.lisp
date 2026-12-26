@@ -335,6 +335,7 @@ advised of the possiblity of such damages.
     ;; the number of frames is changing and when somebody bypasses
     ;; my simple window lock.  You might miss one clock cycle but
     ;; the next one will (probably) work fine.
+    ;; mallet:suppress no-ignore-errors -- frames come and go
     (ignore-errors
      (set-all-status-lines (time-string) 'status-line-time))
     (funcall sleep quantum)))
@@ -476,9 +477,11 @@ advised of the possiblity of such damages.
 		  (*trace-output* *standard-input*))
 	     (unwind-protect
 		 (progn
+		   ;; mallet:suppress no-ignore-errors -- the debugger must start in any case
 		   (ignore-errors
 		    (set-all-status-lines error-string 'status-line-process))
 		   (apply #'invoke-debugger arguments))
+	       ;; mallet:suppress no-ignore-errors -- so must the exit from it
 	       (ignore-errors
 		(set-all-status-lines run-string 'status-line-process)
 		))))))))

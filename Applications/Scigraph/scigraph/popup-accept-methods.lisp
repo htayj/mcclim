@@ -271,7 +271,7 @@ advised of the possiblity of such damages.
 (defmethod pop-accept-items progn ((self GRAPH-BORDER-OB-MIXIN)
 				   MENU-STREAM GRAPH-WINDOW)
   (declare (ignore GRAPH-WINDOW))
-  (with-slots (show-border x-auto-tick x-dtick
+  (with-slots (x-auto-tick x-dtick
 			   y-auto-tick y-dtick visible-borders)
       SELF
     (popup-accept-forms (MENU-STREAM)

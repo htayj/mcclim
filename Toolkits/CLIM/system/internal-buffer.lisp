@@ -610,7 +610,7 @@ times as it finds something."
              (process-line (line)
                (loop with start = 0
                      with end = (cluffer:item-count line)
-                     for (pos op sel cur) in (butcher-line line)
+                     for (pos op sel) in (butcher-line line)
                      do (cond
                           ((= pos start)
                            (reactivate op sel))
