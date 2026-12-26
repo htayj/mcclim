@@ -430,6 +430,13 @@
     (discard))
   (input-check-types case place empty blank))
 
+(defproperty input.editor.types-read-by-lisp-take-their-default
+    ((type (gen-member 'keyword 'expression))
+     (place (gen-member :alone :first :second)) (blank (gen-boolean)))
+    (:suite :mcclim.properties.input
+     :known-failure "ACCEPT of a type that READ parses waits on empty input, on Genera it returns the default")
+  (input-check-types (position type *input-combined-types* :key #'first) place t blank))
+
 ;;; Numeric arguments
 
 (defun input-count-events (sheet keys)

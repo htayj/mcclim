@@ -299,3 +299,51 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.types-share-an-editor.or-default-keeps-the-blank
     input.editor.types-share-an-editor
   0 :second t t)
+
+(define-regression input.editor.types-read-by-lisp-take-their-default.keyword-alone
+    input.editor.types-read-by-lisp-take-their-default
+  keyword :alone nil)
+
+(define-regression input.editor.types-read-by-lisp-take-their-default.keyword-alone-blank
+    input.editor.types-read-by-lisp-take-their-default
+  keyword :alone t)
+
+(define-regression input.editor.types-read-by-lisp-take-their-default.keyword-first
+    input.editor.types-read-by-lisp-take-their-default
+  keyword :first nil)
+
+(define-regression input.editor.types-read-by-lisp-take-their-default.keyword-first-blank
+    input.editor.types-read-by-lisp-take-their-default
+  keyword :first t)
+
+(define-regression input.editor.types-read-by-lisp-take-their-default.keyword-second
+    input.editor.types-read-by-lisp-take-their-default
+  keyword :second nil)
+
+(define-regression input.editor.types-read-by-lisp-take-their-default.keyword-second-blank
+    input.editor.types-read-by-lisp-take-their-default
+  keyword :second t)
+
+(define-regression input.editor.types-read-by-lisp-take-their-default.expression-alone
+    input.editor.types-read-by-lisp-take-their-default
+  expression :alone nil)
+
+(define-regression input.editor.types-read-by-lisp-take-their-default.expression-alone-blank
+    input.editor.types-read-by-lisp-take-their-default
+  expression :alone t)
+
+(define-regression input.editor.types-read-by-lisp-take-their-default.expression-first
+    input.editor.types-read-by-lisp-take-their-default
+  expression :first nil)
+
+(define-regression input.editor.types-read-by-lisp-take-their-default.expression-first-blank
+    input.editor.types-read-by-lisp-take-their-default
+  expression :first t)
+
+(define-regression input.editor.types-read-by-lisp-take-their-default.expression-second
+    input.editor.types-read-by-lisp-take-their-default
+  expression :second nil)
+
+(define-regression input.editor.types-read-by-lisp-take-their-default.expression-second-blank
+    input.editor.types-read-by-lisp-take-their-default
+  expression :second t)

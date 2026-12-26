@@ -802,7 +802,9 @@ Differences from Genera that remain:
 Tests: `input.editor.accepts-share-an-editor`, `input.editor.accept-leaves-its-delimiter` and
 `input.editor.accept-skips-the-delimiter-before-it`, with 8 pins and 3 planted defects.
 `input.editor.types-share-an-editor` reads 17 types alone, first and second, with and without a
-default. `commands.parser.keyword-arguments-as-typed` covers keyword arguments typed in full and
+default. The 12 cases of `keyword` and `expression` with a default and empty input fail; they are the
+known failure `input.editor.types-read-by-lisp-take-their-default`, each with a pin.
+`commands.parser.keyword-arguments-as-typed` covers keyword arguments typed in full and
 completed, a value left out, two in a row, Return after the name, and one erased, alone and before
 another ACCEPT; the replay `app-listener-keywords` does so in the Listener. Suite
 `input` 114 of 114, its planted defects 36 of 36 (seed 521). Replays on CLX and SDL2, all passed:
