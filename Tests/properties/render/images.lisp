@@ -29,6 +29,9 @@
 (define-regression render.copy-within-an-image.blended
   render.copy-within-an-image mcclim-render::blend-image 0 0 0 1 3 3)
 
+(define-regression render.copy-within-an-image.blended-down
+  render.copy-within-an-image mcclim-render::blend-image 0 3 0 4 1 2)
+
 (define-planted-defect render.overlapping-copies-run-forward
     (:suite :mcclim.properties.render :function mcclim-render::copy-image)
   (lambda (source from-x from-y width height target to-x to-y)
