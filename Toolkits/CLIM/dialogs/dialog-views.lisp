@@ -61,6 +61,9 @@
   (define-gadget-view list-pane)
   (define-gadget-view option-pane))
 
+(defmethod slider-decimal-places ((view slider-view))
+  (getf (view-gadget-initargs view) :decimal-places 1))
+
 (defmethod make-gadget-pane-from-view ((view gadget-view) stream &rest initargs)
   (declare (ignore stream))
   (let ((frame *application-frame*)
@@ -152,37 +155,28 @@
 ;;; inside ACCEPTING-VALUES, doesn't end up in a debugger. -- jd 2026-02-12
 (define-default-presentation-method accept-present-default
     (type stream view default default-supplied-p
-     present-p query-identifier)
+     present-p query-identifier &rest args)
   (declare (ignore view))
-  (funcall-presentation-generic-function accept-present-default
-                                         type
-                                         stream
-                                         +textual-dialog-view+
-                                         default default-supplied-p
-                                         present-p
-                                         query-identifier))
+  (apply-presentation-generic-function accept-present-default
+                                       type stream +textual-dialog-view+
+                                       default default-supplied-p
+                                       present-p query-identifier args))
 
 (define-default-presentation-method accept-present-default
     (type stream (view textual-view) default default-supplied-p
-     present-p query-identifier)
-  (funcall-presentation-generic-function accept-present-default
-                                         type
-                                         stream
-                                         +textual-dialog-view+
-                                         default default-supplied-p
-                                         present-p
-                                         query-identifier))
+     present-p query-identifier &rest args)
+  (apply-presentation-generic-function accept-present-default
+                                       type stream +textual-dialog-view+
+                                       default default-supplied-p
+                                       present-p query-identifier args))
 
 (define-default-presentation-method accept-present-default
     (type stream (view gadget-view) default default-supplied-p
-     present-p query-identifier)
-  (funcall-presentation-generic-function accept-present-default
-                                         type
-                                         stream
-                                         +gadget-dialog-view+
-                                         default default-supplied-p
-                                         present-p
-                                         query-identifier))
+     present-p query-identifier &rest args)
+  (apply-presentation-generic-function accept-present-default
+                                       type stream +gadget-dialog-view+
+                                       default default-supplied-p
+                                       present-p query-identifier args))
 
 ;;; This is the default TEXTUAL-DIALOG-VIEW implementation.
 ;;; The parameter present-p is not described in the specification. We use it
@@ -249,6 +243,19 @@
         (accept type :stream stream :view view :default default
                      :query-identifier query-identifier :prompt nil))))
 
+(defun decode-indirect-view (type view frame-manager &key query-identifier read-only)
+  (declare (ignore query-identifier))
+  (let ((type (expand-presentation-type-abbreviation type)))
+    (cond ((not (and frame-manager (typep view 'gadget-dialog-view)))
+           view)
+          ((and read-only (not (presentation-subtypep type 'string)))
+           view)
+          (t
+           (let ((gadget-view (compute-default-gadget-view type view)))
+             (if (eq gadget-view +textual-dialog-view+)
+                 view
+                 gadget-view))))))
+
 ;;; Use TEXTUAL-DIALOG-VIEW as default for views that not implemented, but first
 ;;; try to find a matching view (currently hardcoded). -- jd 2025-12-29
 
@@ -273,14 +280,11 @@
 
 (define-default-presentation-method accept-present-default
     (type stream (view gadget-dialog-view) default default-supplied-p
-          present-p query-identifier)
-  (funcall-presentation-generic-function accept-present-default
-                                         type
-                                         stream
-                                         (compute-default-gadget-view type view)
-                                         default default-supplied-p
-                                         present-p
-                                         query-identifier))
+          present-p query-identifier &rest args)
+  (apply-presentation-generic-function accept-present-default
+                                       type stream (compute-default-gadget-view type view)
+                                       default default-supplied-p
+                                       present-p query-identifier args))
 
 (define-default-presentation-method accept
     (type stream (view gadget-dialog-view) &key default default-type query-identifier)
@@ -366,6 +370,7 @@
    :max-value high ; presentation parameter
    :min-value low  ; presentation parameter
    :show-value-p t
+   :decimal-places (slider-decimal-places view)
    :orientation :horizontal
    :value-changed-callback (%standard-value-changed-callback present-p)))
 

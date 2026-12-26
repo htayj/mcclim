@@ -156,15 +156,11 @@
         (setq parameters-arg nil))
       (unless (eq options-arg 'options)
         (setq options-arg nil))
-      (let* ((gf-lambda-list (cons type-key-arg
-                                   (cond (options-arg
-                                          rest)
-                                         (parameters-arg
-                                          (cddr lambda-list))
-                                         (t
-                                          (cdr lambda-list)))))
-             ;; XXX should check that it's required
-             (type-arg-pos (position 'type gf-lambda-list)))
+      (let ((type-arg-pos (position 'type
+                                    (cons type-key-arg
+                                          (cond (options-arg rest)
+                                                (parameters-arg (cddr lambda-list))
+                                                (t (cdr lambda-list)))))))
         (unless type-arg-pos
           (error "type must appear as an argument in a presentation ~
                   generic function lambda list"))
@@ -179,7 +175,7 @@
                              :parameters-arg ',parameters-arg
                              :options-arg ',options-arg
                              :type-arg-position ,type-arg-pos)))
-           (defgeneric ,generic-function-name ,gf-lambda-list
+           (defgeneric ,generic-function-name ,lambda-list
              (:generic-function-class presentation-generic-function)
              ,@options))))))
 
@@ -195,15 +191,18 @@
                     (return (values qualifiers arg (cadr arglist) (cddr arglist)))
                     (return (values qualifiers arg nil (cdr arglist))))))
 
-;;; A method names only the keyword arguments that it uses, and the generic
-;;; function may name others.
+;;; A method names only the keyword arguments that it uses, or none, and the
+;;; generic function may name others.
 (defun accept-other-keys (gf lambda-list)
-  (if (and (member '&key lambda-list)
-           (member '&allow-other-keys (lambda-list gf))
-           (not (member '&allow-other-keys lambda-list)))
+  (if (or (not (member '&allow-other-keys (lambda-list gf)))
+          (member '&allow-other-keys lambda-list)
+          (and (member '&rest lambda-list) (not (member '&key lambda-list))))
+      lambda-list
       (let ((aux (member '&aux lambda-list)))
-        (append (ldiff lambda-list aux) '(&allow-other-keys) aux))
-      lambda-list))
+        (append (ldiff lambda-list aux)
+                (unless (member '&key lambda-list) '(&key))
+                '(&allow-other-keys)
+                aux))))
 
 (defun type-name-from-type-key (type-key)
   (if (symbolp type-key)
@@ -220,6 +219,22 @@
                            (presentation-type-of (second ,type-spec)))))
        ,@body)))
 
+;;; The parameters and the options that a presentation method gets are those of
+;;; the type of TYPE-KEY, as on Genera. A method of a supertype needs them
+;;; translated.
+(defun massage-parameters-and-options (type-key super-name type parameters options)
+  (let ((name (type-name-from-type-key type-key)))
+    (if (eq name super-name)
+        (values parameters options)
+        (let ((translation
+                (translate-specifier-for-type
+                 name super-name
+                 (if (and (eq parameters (decode-parameters type))
+                          (eq options (decode-options type)))
+                     type
+                     `((,name ,@parameters) ,@options)))))
+          (values (decode-parameters translation) (decode-options translation))))))
+
 (defun bind-parameters-and-options (gf lambda-list body
                                     type-key-arg type-var type-spec type-name)
   (let ((par-arg (parameters-arg gf))
@@ -231,8 +246,7 @@
            (par-ll (and par-arg (parameters-lambda-list ptype)))
            (mth-vars (get-all-params lambda-list :kind :specialized))
            (opt-vars (get-all-params opt-ll))
-           (par-vars (get-all-params par-ll))
-           (massaged-type (gensym "MASSAGED-TYPE")))
+           (par-vars (get-all-params par-ll)))
       (let ((par-mth (intersection mth-vars par-vars))
             (opt-mth (intersection (set-difference mth-vars par-vars) opt-vars))
             (opt-par (intersection opt-vars par-vars)))
@@ -250,29 +264,32 @@
             presentation type options." opt-par)))
       (when opt-arg
         (setf body
-              `((let ((,opt-arg (decode-options ,massaged-type)))
-                  (destructuring-bind ,opt-ll ,opt-arg
-                    (declare (ignorable ,@opt-vars))
-                    ,@body)))))
+              `((destructuring-bind ,opt-ll ,opt-arg
+                  (declare (ignorable ,@opt-vars))
+                  ,@body))))
       (when par-arg
         (setf body
-              `((let ((,par-arg (decode-parameters ,massaged-type)))
-                  (destructuring-bind ,par-ll ,par-arg
-                    (declare (ignorable ,@par-vars))
-                    ,@body)))))
-      `((let ((,massaged-type
-                ;; Different TYPE-SPEC and TYPE-NAME implies EQL
-                ;; specializer. In that case we fix the massaged
-                ;; type to TYPE-NAME which is the result of
-                ;; calling PRESENTATION-TYPE-OF on the object.
-                ;; -- jd 2020-07-02
-                ,(if (not (eq type-name type-spec))
-                     `(quote ,type-name)
-                     `(translate-specifier-for-type
-                       (type-name-from-type-key ,type-key-arg)
-                       (quote ,type-name)
-                       ,type-var))))
+              `((destructuring-bind ,par-ll ,par-arg
+                  (declare (ignorable ,@par-vars))
+                  ,@body))))
+      `((multiple-value-bind (,(or par-arg 'parameters) ,(or opt-arg 'options))
+            ;; Different TYPE-SPEC and TYPE-NAME implies EQL
+            ;; specializer. In that case the parameters are those of
+            ;; TYPE-NAME, which is the result of calling
+            ;; PRESENTATION-TYPE-OF on the object.
+            ;; -- jd 2020-07-02
+            ,(if (not (eq type-name type-spec))
+                 '(values nil nil)
+                 `(massage-parameters-and-options
+                   ,type-key-arg ',type-name ,type-var
+                   ,(or par-arg `(decode-parameters ,type-var))
+                   ,(or opt-arg `(decode-options ,type-var))))
+          (declare (ignorable ,(or par-arg 'parameters) ,(or opt-arg 'options)))
           ,@body)))))
+
+(defun leading-arguments (gf)
+  "The arguments of GF that a presentation method does not name, without the type key."
+  (remove nil (list (parameters-arg gf) (options-arg gf))))
 
 (defmacro define-presentation-method (name &rest args)
   (multiple-value-bind (qualifiers lambda-list decls body)
@@ -301,7 +318,9 @@
           ;; method's first argument. Replace the (TYPE-VAR TYPE-SPEC)
           ;; argument with the unspecialized argument TYPE-VAR.
           (setf (nth type-arg-pos method-ll) type-var)
-          `(defmethod ,(generic-function-name gf) ,@qualifiers ,method-ll
+          `(defmethod ,(generic-function-name gf) ,@qualifiers
+             (,(first method-ll) ,@(leading-arguments gf) ,@(rest method-ll))
+             (declare (ignorable ,@(leading-arguments gf)))
              ,@(when decls
                  (list decls))
              (block ,name
@@ -313,9 +332,10 @@
   (let ((gf (find-presentation-gf name)))
     (multiple-value-bind (qualifiers lambda-list decls body)
         (parse-method-body args)
-      `(defmethod ,(generic-function-name gf) ,@qualifiers (,(type-key-arg gf)
-                                                            ,@(accept-other-keys gf lambda-list))
-         (declare (ignorable ,(type-key-arg gf))
+      `(defmethod ,(generic-function-name gf) ,@qualifiers
+           (,(type-key-arg gf) ,@(leading-arguments gf)
+            ,@(accept-other-keys gf lambda-list))
+         (declare (ignorable ,(type-key-arg gf) ,@(leading-arguments gf))
                   ,@(cdr decls))
          (block ,name
            ,@body)))))
@@ -324,10 +344,15 @@
 ;;; apply-presentation-generic-function.
 (defun %funcall-presentation-generic-function (name gf type-arg-position
                                                &rest args)
-  (declare (ignore name))
-  (let* ((type-spec (nth (1- type-arg-position) args))
+  (let* ((info (find-presentation-gf name))
+         (type-spec (nth (1- type-arg-position) args))
          (ptype-name (presentation-type-name type-spec)))
-    (apply gf (prototype-or-error ptype-name) args)))
+    (apply gf (prototype-or-error ptype-name)
+           (append (when (parameters-arg info)
+                     (list (decode-parameters type-spec)))
+                   (when (options-arg info)
+                     (list (decode-options type-spec)))
+                   args))))
 
 ;;; I wonder if this pattern for preserving order of evaluation is
 ;;; has a more general use...
@@ -338,13 +363,15 @@
                                unless (symbolp arg)
                                  collect (list (gensym "ARG") arg)))
            (gf-name (generic-function-name gf))
-           (type-spec-var (nth (1- (type-arg-position gf)) args)))
+           (type-spec (nth (1- (type-arg-position gf)) args))
+           (type-spec-var (or (first (find type-spec rebound-args :key #'second))
+                              type-spec)))
       `(let ,rebound-args
-         (,gf-name (prototype-or-error
-                    (presentation-type-name
-                     ,(or (first (find type-spec-var rebound-args
-                                       :key #'second))
-                          type-spec-var)))
+         (,gf-name (prototype-or-error (presentation-type-name ,type-spec-var))
+                   ,@(when (parameters-arg gf)
+                       `((decode-parameters ,type-spec-var)))
+                   ,@(when (options-arg gf)
+                       `((decode-options ,type-spec-var)))
                    ,@(mapcar #'(lambda (arg)
                                  ;; Order of evaluation doesn't matter
                                  ;; for symbols, and this shuts up

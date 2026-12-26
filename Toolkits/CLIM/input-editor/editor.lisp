@@ -18,7 +18,7 @@
 
 (in-package #:clim-internals)
 
-(defgeneric input-editor-buffer (sheet)
+(defgeneric editor-buffer (sheet)
   (:documentation "Returns an opaque editor buffer."))
 
 ;; (define-command-table editor-common :inherit-from nil)
@@ -63,7 +63,7 @@
 (defun handle-input-editor-event (client event)
   "This function returns true when the editor command was executed."
   (if-let ((command (find-input-editor-command event (input-editor-table client))))
-    (let ((buffer (input-editor-buffer client)))
+    (let ((buffer (editor-buffer client)))
       (invoke-with-numeric-argument
        client (lambda (numarg) (funcall command client buffer event numarg)))
       t)

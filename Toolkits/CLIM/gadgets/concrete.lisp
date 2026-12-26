@@ -106,6 +106,7 @@
   ((indicator-type :type (member :one-of :some-of)
                    :initarg :indicator-type
                    :reader toggle-button-indicator-type
+                   :reader gadget-indicator-type
                    :initform :some-of) )
   (:default-initargs :value nil
                      :align-x :left
@@ -1009,7 +1010,9 @@ response to scroll wheel events."))
              ;; and whether PANE is in "exclusive mode" select a
              ;; function for computing the foreground and background
              ;; inks of items.
-             (inks (cond ((not (slot-boundp pane 'value))
+             (inks (cond ((not (and (slot-boundp pane 'value)
+                                    (or (list-pane-exclusive-p pane)
+                                        (listp (gadget-value pane)))))
                           (lambda (elt-index)
                             (declare (ignore elt-index))
                             (values foreground-ink background-ink)))
@@ -1066,14 +1069,14 @@ Returns :select or :deselect, depending on what action was performed."
       (progn
         (setf (gadget-value pane :invoke-callback t) item-value)
         :select)
-      (let ((member (member item-value (gadget-value pane) :test (list-pane-test pane))))
+      (let* ((selection (ensure-list (gadget-value pane)))
+             (member (member item-value selection :test (list-pane-test pane))))
         (setf (gadget-value pane :invoke-callback t)
               (cond ((list-pane-exclusive-p pane)
                      (list item-value))
                     (member
-                     (remove item-value (gadget-value pane)
-                             :test (list-pane-test pane)))
-                    ((not member) (cons item-value (gadget-value pane)))))
+                     (remove item-value selection :test (list-pane-test pane)))
+                    ((not member) (cons item-value selection))))
         (if member :deselect :select))))
 
 (defun generic-list-pane-add-selected-items (pane item-values)
@@ -1081,7 +1084,7 @@ Returns :select or :deselect, depending on what action was performed."
   (when (not (list-pane-exclusive-p pane))
     (setf (gadget-value pane :invoke-callback t)
           (remove-duplicates (append item-values
-                                     (gadget-value pane))
+                                     (ensure-list (gadget-value pane)))
                              :test (list-pane-test pane)))))
 
 (defun generic-list-pane-deselect-items (pane item-values)
@@ -1094,7 +1097,7 @@ Returns :select or :deselect, depending on what action was performed."
                          (fun (rest item-values)
                               (delete (first item-values) result
                                       :test (list-pane-test pane))))))
-            (fun item-values (gadget-value pane))))))
+            (fun item-values (ensure-list (gadget-value pane)))))))
 
 (defun generic-list-pane-item-from-x-y (pane mx my)
   "Given a pointer event, determine what item in the pane it has fallen upon.
@@ -1239,16 +1242,35 @@ if INVOKE-CALLBACK is given."))
                    nil)))))
   (change-space-requirements pane))
 
+(defgeneric forget-items (pane)
+  (:documentation "Drop what PANE derived from its items, keys and value.")
+  (:method ((pane meta-list-pane)))
+  (:method ((pane generic-list-pane))
+    (with-slots (items-length item-strings item-values items-width items-origin) pane
+      (setf items-length nil
+            item-strings nil
+            item-values nil
+            items-width nil
+            items-origin 0))))
+
 (defmethod (setf list-pane-items)
     (newval (pane generic-list-pane) &key invoke-callback)
-  (declare (ignore invoke-callback))
-  (call-next-method)
-  (with-slots (items items-length item-strings item-values items-width items-origin) pane
-    (setf items-length (length newval))
-    (setf item-strings nil)
-    (setf item-values nil)
-    (setf items-width nil)
-    (setf items-origin 0)))
+  (declare (ignore newval invoke-callback))
+  (multiple-value-prog1 (call-next-method)
+    (forget-items pane)))
+
+;;; Unlike (SETF LIST-PANE-ITEMS) these leave the value of the gadget alone.
+(macrolet ((define (&rest accessors)
+             `(progn
+                ,@(loop for accessor in accessors
+                        collect `(defmethod (setf ,accessor) :after
+                                     (new-value (pane meta-list-pane))
+                                   (declare (ignore new-value))
+                                   (forget-items pane)
+                                   (change-space-requirements pane)
+                                   (dispatch-repaint pane +everywhere+))))))
+  (define list-pane-mode set-gadget-items set-gadget-name-key
+    set-gadget-value-key set-gadget-test))
 
 ;;; OPTION-PANE
 
@@ -1263,6 +1285,11 @@ if INVOKE-CALLBACK is given."))
                                option-pane)
   ((current-label :initform "" :accessor generic-option-pane-label)))
 
+(defmethod forget-items ((pane generic-option-pane))
+  (when (slot-boundp pane 'value)
+    (setf (generic-option-pane-label pane)
+          (generic-option-pane-compute-label pane))))
+
 (defun option-pane-evil-backward-map (pane value)
   (let ((key-fn (list-pane-value-key pane)))
     (if (eql key-fn #'identity)            ;; SANE CASE
@@ -1271,7 +1298,11 @@ if INVOKE-CALLBACK is given."))
               :key key-fn :test (list-pane-test pane)))))
 
 (defun generic-option-pane-compute-label-from-value (pane value)
-  (flet ((label (value) (funcall (list-pane-name-key pane) (option-pane-evil-backward-map pane value))))
+  (flet ((label (value)
+           (let ((item (option-pane-evil-backward-map pane value)))
+             (if (or item (null value))
+                 (funcall (list-pane-name-key pane) item)
+                 ""))))
     (if (list-pane-exclusive-p pane)
         (if (or value
                 (member nil (list-pane-items pane) ;; Kludge in case NIL is part of the item set..
@@ -1279,7 +1310,8 @@ if INVOKE-CALLBACK is given."))
                         :test (list-pane-test pane)))
             (label value)
             "")
-        (cond ((= 0 (length value)) "")
+        (cond ((null value) "")
+              ((atom value) (label value))
               ((= 1 (length value)) (label (first value)))
               (t "...")))))
 

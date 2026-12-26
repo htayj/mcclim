@@ -67,3 +67,7 @@
 (defun operator-arguments (name)
   (sb-introspect:function-lambda-list
    (fdefinition (or (find-symbol name "CLIM") (find-symbol name "CLIM-INTERNALS")))))
+
+(defun type-key (name) (climi::prototype-or-error name))
+
+(defun parity-application-frame () (pane-frame (parity-window)))
