@@ -20,6 +20,7 @@
   (draw "TOGETHER")
   (draw "ALONE")
   (assert (plusp (diff "empty" "ALONE")) () "Nothing is drawn")
+  (assert (not (search "SIZES CHANGED" (app-log))) () "The output changes the size of a pane")
   (let ((different (diff "ALONE" "TOGETHER")))
     (assert (zerop different) ()
             "~D pixels differ when two processes make the glyphs" different))
