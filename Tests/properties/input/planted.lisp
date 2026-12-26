@@ -207,6 +207,11 @@
   (lambda (stream gesture)
     (declare (ignore stream gesture))))
 
+(define-planted-defect input.cursor-reaches-the-next-line
+    (:suite :mcclim.properties.input :function climi::input-line-extent)
+  (lambda (record index y height)
+    (call-original record index y (* 2 height))))
+
 (define-planted-defect input.accept-eats-its-delimiter
     (:suite :mcclim.properties.input :function accept)
   (lambda (type &rest arguments &key stream &allow-other-keys)

@@ -59,9 +59,11 @@
 
 (defun input-context-button-press-handler (stream button-event)
   (declare (ignore stream))
-  (frame-input-context-button-press-handler *application-frame*
-                                            (event-sheet button-event)
-                                            button-event))
+  (let* ((type (event-type button-event))
+         (*required-gesture-type* (and (typep type 'awaited-gesture-type) type)))
+    (frame-input-context-button-press-handler *application-frame*
+                                              (event-sheet button-event)
+                                              button-event)))
 
 (defun invoke-with-input-context (form-cont case-cont ptype &key override)
   (let* ((*input-context*

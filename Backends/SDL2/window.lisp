@@ -99,7 +99,8 @@
     (raise-window window)))
 
 (defmethod bury-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
-  (log:warn "Unsupported operation: BURY-MIRROR."))
+  (alx:when-let ((window (sheet-direct-mirror sheet)))
+    (bury-window window)))
 
 
 ;;; Requests
@@ -158,10 +159,15 @@
   (with-existing-window (window mirror)
     (sdl2-ffi.functions:sdl-raise-window window)))
 
-#+ (or) ;; Not specified by SDL2.
+;;; SDL2 has no function for this, so X is asked directly.
 (define-sdl2-request bury-window (mirror)
-  (let ((window (sdl2-mirror-window mirror)))
-    (sdl2-ffi.functions:sdl-bury-window window)))
+  (with-existing-window (window mirror)
+    (multiple-value-bind (display x11-window) (find-x11-window window)
+      (cond (display
+             (call-x11 "XLowerWindow" display x11-window)
+             (call-x11 "XFlush" display))
+            (t
+             (log:warn "A window can be buried only on X11."))))))
 
 ;;; https://wiki.libsdl.org/SDL2/SDL_GetWindowSize
 ;;;

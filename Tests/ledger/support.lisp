@@ -19,3 +19,5 @@
   `(call-with-ledger-frame (lambda (,frame) ,@body) ,name ,@initargs))
 
 (define-presentation-type genera-arguments-type ())
+
+(define-presentation-type tall-object ())
