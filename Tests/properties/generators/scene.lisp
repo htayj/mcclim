@@ -8,8 +8,8 @@
 
 (defparameter *palette*
   '((:rgb 0 0 0) (:rgb 1 0 0) (:rgb 0 1 0) (:rgb 0 0 1)
-    (:rgb 1 1 0) (:rgb 1 0 1) (:rgb 0 1 1) (:rgb 128/255 128/255 128/255))
-  "White is absent because it is the background.")
+    (:rgb 1 1 0) (:rgb 1 0 1) (:rgb 0 1 1) (:rgb 1/2 1/2 1/2))
+  "White is absent because it is the background. The gray lies between two levels.")
 
 (define-descriptor :rgb (red green blue)
   :valid (every (lambda (value) (typep value '(real 0 1))) (list red green blue))

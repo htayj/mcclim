@@ -6,11 +6,11 @@ Branch `w/exact-colors`, from next `6a46e48a`. Not pushed.
 
 `(eq (make-rgb-color 1 0 0) +red+)` was true in McCLIM and is false now, as in CLIM on
 Genera. `make-rgb-color`, `make-gray-color` and `make-ihs-color` make a new color each time.
-Compare colors with `climi::design-equalp`, or compare the values of `color-rgb`. This also
+Compare colors with `clime:design-equalp`, or compare the values of `color-rgb`. This also
 holds for `case`, `member`, `assoc`, and hash tables whose test is not on the components.
 A color that is the cache value of `updating-output` needs
-`:cache-test #'climi::design-equalp`, or its output is made again at each redisplay.
-`design-equalp` is not exported by CLIM.
+`:cache-test #'clime:design-equalp`, or its output is made again at each redisplay.
+`design-equalp` is exported from `CLIM-EXTENSIONS`.
 
 ## What was wrong
 
@@ -44,6 +44,7 @@ that make colors and opacities, and `+red+` is not EQ to `(make-rgb-color 1 0 0)
 | `color-table` of CLX: hash table by object, never emptied | by levels, and unused on true color screens |
 | Palettes: `pushnew` and `remove` | `design-equalp` |
 | Faces of Drei: `equal` on inks | `design-equalp` |
+| Gadget views of dialogs: `equal` on initargs such as `:background`, so a view made at each redisplay was a new one | `design-equalp` for designs |
 | Two checks in `Tests/ledger/bitmap-files.lisp`, three properties in `drawing` | `design-equalp`, or one object |
 | `Examples/logic-cube.lisp`: `eql` | no change, all colors come from one list |
 | `design-cache` of CLX, resources of SVG | no change, they hold patterns and regions |
@@ -101,8 +102,9 @@ No picture is stored in the tree, so there is none to accept anew.
 - `drawing.color.components-are-kept` was a known failure and is a normal property, with a
   pin that holds one color while it makes the other. The case of seed 675 is a pin for 1/2.
 - The drawing properties accepted a pixel one level away from the color. They do not now.
-- Planted: `drawing.close-colors-are-one-object`, `drawing.pixels-are-truncated` (caught by its
-  pin, not by the random trials of the seed tried), `threads.named-colors-are-not-shared`.
+- Planted: `drawing.close-colors-are-one-object`, `drawing.pixels-are-truncated`,
+  `threads.named-colors-are-not-shared`. The gray of the palette is 1/2, halfway between two
+  levels, so that random trials find truncation too: they do with the three seeds tried.
 - Unit tests: close colors, names, color literals in a compiled file, rounding.
 
 ## Checked

@@ -96,8 +96,11 @@
 (defmethod equals ((view1 gadget-view) (view2 gadget-view))
   (and (equal (view-gadget-name view1)
               (view-gadget-name view2))
-       (equal (view-gadget-initargs view1)
-              (view-gadget-initargs view2))))
+       (tree-equal (view-gadget-initargs view1)
+                   (view-gadget-initargs view2)
+                   :test (lambda (value1 value2)
+                           (or (equal value1 value2)
+                               (design-equalp value1 value2))))))
 
 (defun dialog-gadget-cache-test (value1 value2)
   (destructuring-bind (type1 view1) value1

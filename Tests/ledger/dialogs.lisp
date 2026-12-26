@@ -55,3 +55,11 @@ action of the latest pass."
             (is (equal '((:given 3)) (next-pass (list 2)))))
           (funcall (climi::av-command-button-action (climi::current-av-button displayed)))
           (is (equal '(:default 3) *executed-button*)))))))
+
+(test ledger.gadget-views-with-equal-colors
+  "A view that is made again for each redisplay is the same view if its colors are equal."
+  (flet ((view (gray label)
+           (make-instance 'push-button-view :background (make-gray-color gray) :label label)))
+    (is (climi::equals (view 1/2 "OK") (view 1/2 "OK")))
+    (is (not (climi::equals (view 1/2 "OK") (view 1/4 "OK"))))
+    (is (not (climi::equals (view 1/2 "OK") (view 1/2 "Ok"))))))

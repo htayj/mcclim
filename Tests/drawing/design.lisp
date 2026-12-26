@@ -47,8 +47,8 @@
   (let ((half (make-gray-color 1/2)) (close (make-gray-color 128/255)))
     (is (equal '(1/2 1/2 1/2) (color-components half)))
     (is (equal '(128/255 128/255 128/255) (color-components close)))
-    (is (not (climi::design-equalp half close)))
-    (is (climi::design-equalp half (make-gray-color 0.5)))))
+    (is (not (clime:design-equalp half close)))
+    (is (clime:design-equalp half (make-gray-color 0.5)))))
 
 (test make-named-color.names
   "A color keeps the name that it was made with."
@@ -56,7 +56,7 @@
          (second (climi::make-named-color "close-second" 1/2 1/4 3/4)))
     (is (search "\"close-first\"" (prin1-to-string first)))
     (is (search "\"close-second\"" (prin1-to-string second)))
-    (is (climi::design-equalp first second))
+    (is (clime:design-equalp first second))
     (is (eq first (climi::make-named-color "close-first" 1/2 1/4 3/4)))))
 
 (defvar *color-literals*)
