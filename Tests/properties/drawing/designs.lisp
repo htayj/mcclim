@@ -13,7 +13,7 @@
     (do-drawing-pixels (x y image)
       (ecase (drawing-pixel-class classifier x y band)
         (:in (classify :inside)
-         (holds (drawing-same-color-p pixel (pixel image x y)) "at pixel (~D ~D)" x y))
+         (holds (= pixel (pixel image x y)) "at pixel (~D ~D)" x y))
         (:out (holds (= *drawing-background* (pixel image x y)) "at pixel (~D ~D)" x y))
         (:edge)))))
 
@@ -231,8 +231,7 @@
 
 (defproperty drawing.color.components-are-kept
     ((level (gen-integer-in 1 254)) (a (gen-integer-in -4 4)) (b (gen-integer-in -4 4)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "the color made first is returned for one that differs slightly")
+    (:suite :mcclim.properties.drawing)
   (flet ((gray (offset) (/ (+ level (/ offset 10)) 255)))
     (let ((first (make-gray-color (gray a))) (second (make-gray-color (gray b))))
       (holds (drawing-near-p (list (gray a) (gray b))
@@ -308,7 +307,8 @@
      (background (frequency (1 (gen-ink)) (1 (gen-drawing-uniform))
                             (1 (gen-drawing-colorless)))))
     (:suite :mcclim.properties.drawing)
-  (holds (eq (realize color) (compose-over (realize color) (realize background)))))
+  (let ((color (realize color)))
+    (holds (eq color (compose-over color (realize background))))))
 
 (defun drawing-check-in (ink mask)
   (drawing-check-uniform-design
