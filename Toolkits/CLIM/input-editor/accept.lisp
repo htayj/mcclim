@@ -39,8 +39,9 @@
           (with-delimiter-gestures (,delimiters :override ,override-delimiters))
           (with-accelerator-gestures ((append *activation-gestures* *delimiter-gestures*)))
           (multiple-value-prog1 (progn ,@body)
-            ;; Eat trailing activation and delimiter gestures.
-            (unless *recursive-accept-p*
+            ;; Eat trailing activation and delimiter gestures. As on Genera, a
+            ;; string stream keeps them.
+            (unless (or *recursive-accept-p* (typep ,stream 'string-stream))
               (when-let ((,gesture (read-gesture :stream stream :peek-p t :timeout 0)))
                 (when (or (activation-gesture-p ,gesture)
                           (delimiter-gesture-p ,gesture))
@@ -353,14 +354,18 @@
 ;;; FIXME we should also specialize to all ANSI composite streams and ensure
 ;;; trampolines (i.e TWO-WAY-STREAM-INPUT-STREAM). -- jd 2026-03-23
 (defmethod stream-accept ((stream string-stream) type &rest args)
+  "Read no further than an activation gesture, and leave it and what follows the
+object in the stream."
   (unless (input-stream-p stream)
     (error "~s is not an input stream." stream))
-  (let ((string (make-array 0 :adjustable t :fill-pointer t)))
-    (loop for ch = (read-char stream nil nil)
-          while ch
-          do (vector-push-extend ch string))
-    (let ((istr (make-instance 'string-input-stream :string string)))
-      (apply #'accept-1 istr type args))))
+  (let* ((start (file-position stream))
+         (line (with-output-to-string (line)
+                 (loop for char = (peek-char nil stream nil nil)
+                       until (or (null char) (activation-gesture-p char))
+                       do (write-char (read-char stream) line))))
+         (input (make-instance 'string-input-stream :string line)))
+    (multiple-value-prog1 (apply #'accept-1 input type args)
+      (file-position stream (+ start (min (stream-scan-pointer input) (length line)))))))
 
 (defmethod prompt-for-accept ((stream t)
                               type view

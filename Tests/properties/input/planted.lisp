@@ -168,3 +168,10 @@
   (lambda (editor &rest arguments)
     (setf (climi::last-command editor) nil)
     (apply #'call-original editor arguments)))
+
+(define-planted-defect input.string-stream-is-read-to-its-end
+    (:suite :mcclim.properties.input
+     :method (climi::stream-accept (string-stream t)))
+  (lambda (stream type &rest arguments)
+    (multiple-value-prog1 (apply #'call-original stream type arguments)
+      (loop while (read-char stream nil)))))
