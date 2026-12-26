@@ -219,7 +219,9 @@ medium would fill the shape, or NIL. The transformation of the medium is the ide
          (design (image-mirror-image pixmap))
          (transf (compose-translation-with-transformation transformation xmin ymin))
          (pattern (transform-region transf design)))
-    (draw-design medium pattern)))
+    ;; TRANSFORMATION leads to the pixels of the mirror, and DRAW-DESIGN applies the
+    ;; native transformation of the medium itself.
+    (draw-design medium (untransform-region (medium-native-transformation medium) pattern))))
 
 (defmethod medium-draw-text* ((medium render-medium-mixin) string x y
                               start end
