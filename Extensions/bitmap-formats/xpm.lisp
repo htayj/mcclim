@@ -208,12 +208,13 @@
       (error "Color ~S does not parse." (map 'string #'code-char (subseq data color-token-end string-end))))
     (values code color (1+ string-end))))
 
-(declaim (inline xpm-key-p))
-(defun xpm-key-p (x)
-  (or (= x 109)
-      (= x 115)
-      (= x 103)
-      (= x 99)))
+(defun xpm-key-p (data start end)
+  "Is the token from START to END one of the keys c, m, s, g and g4?"
+  (declare (type xpm-data-array data)
+           (type array-index start end))
+  (case (- end start)
+    (1 (member (elt data start) '(99 109 115 103)))
+    (2 (and (= (elt data start) 103) (= (elt data (1+ start)) 52)))))
 
 (defun xpm-parse-color-spec (data start end)
   ;; Gilbert says:
@@ -230,7 +231,8 @@
   (let ((original-start start)
         key last-was-key
         color-token-start
-        color-token-end)
+        color-token-end
+        fallback)
     (declare (type (or null array-index) color-token-start color-token-end)
              (type (or null (unsigned-byte 8)) key))
     (flet ((find-token (start end)
@@ -239,8 +241,10 @@
                (values p1 p2)))
            (quux (key color-token-start color-token-end)
              (let ((ink (xpm-parse-single-color key data color-token-start color-token-end)))
-               (when ink
-                 (return-from xpm-parse-color-spec ink))))
+               (cond ((null ink))
+                     ((or (= key 99) (= key 115))
+                      (return-from xpm-parse-color-spec ink))
+                     (t (setf fallback ink)))))
            (stringize () (map 'string #'code-char (subseq data original-start end))))
       (loop
        (multiple-value-bind (p1 p2) (find-token start end)
@@ -248,12 +252,14 @@
            (when last-was-key
              (error "Premature end of color line (no color present after key): ~S." (stringize)))
            (when color-token-start (quux key color-token-start color-token-end))
+           (when fallback
+             (return-from xpm-parse-color-spec fallback))
            (error "We failed to parse a color out of ~S." (stringize)))
          (cond (last-was-key
                 (setf last-was-key      nil
                       color-token-start p1
                       color-token-end   p2))
-               ((xpm-key-p (elt data p1))
+               ((xpm-key-p data p1 p2)
                 (when color-token-start (quux key color-token-start color-token-end))
                 (setf last-was-key t
                       color-token-start nil
@@ -285,8 +291,8 @@
                (xpm-subvector-eql-p data start end #|"None"|# #(78 111 110 101))
                (xpm-subvector-eql-p data start end #|"background"|# #(98 97 99 107 103 114 111 117 110 100))))
          clim:+transparent-ink+)
-        ((= key 99) (xpm-parse-single-color-2 data start end))
-        (t (error "Unimplemented key type ~A" key))))
+        ((= key 115) nil)
+        (t (xpm-parse-single-color-2 data start end))))
 
 (declaim (ftype (function ((unsigned-byte 8)) (values t &optional)) xpm-hex-digit-p))
 (defun xpm-hex-digit-p (byte)
