@@ -94,16 +94,16 @@
     (xlib:free-gcontext gcontext)
     pixmap))
 
+;;; All windows share the pixmap of a pattern. The transformation belongs to the
+;;; picture, so each drawing has a picture of its own.
 (defun clx-render-pattern-picture (medium pattern transformation repeat)
-  (let* ((pixmap
-           (ensure-gethash pattern (port-design-cache (port medium))
-             (make-clx-render-pixmap medium pattern)))
-         (picture
-           (ensure-clx-drawable-object (pixmap 'clx-picture)
-             (let* ((display (clx-drawable-display pixmap))
-                    (format (xlib:find-standard-picture-format display :argb32)))
-               (xlib:render-create-picture pixmap :format format)))))
-    (setf (xlib:picture-repeat picture) repeat)
+  (let* ((port (port medium))
+         (pixmap (ensure-design-entry port (port-design-cache port) pattern
+                                      (lambda () (make-clx-render-pixmap medium pattern))
+                                      #'xlib:free-pixmap))
+         (format (xlib:find-standard-picture-format (clx-drawable-display pixmap) :argb32))
+         (picture (xlib:render-create-picture pixmap :format format :repeat repeat)))
+    (push (lambda () (xlib:render-free-picture picture)) ^cleanup)
     (let* ((ntr (medium-native-transformation medium))
            (etr (compose-transformations ntr transformation)))
       (transform-picture etr picture))
@@ -348,22 +348,21 @@
        (invoke-with-render-context (function ,cont) ,medium))))
 
 (defun invoke-with-render-context (cont medium)
-  (let ((target  (medium-target-picture medium))
-        (source  (medium-source-picture medium (medium-ink medium))))
-    (let* (;; "legacy" clipping.
-           (^cleanup nil)
-           (drawable (clx-drawable medium))
-           (gcontext (ensure-clx-drawable-object (drawable :gcontext)
-                       (xlib:create-gcontext :drawable drawable))))
-      (unwind-protect
+  (let ((^cleanup nil))
+    (unwind-protect
+         (let* ((target (medium-target-picture medium))
+                (source (medium-source-picture medium (medium-ink medium)))
+                (drawable (clx-drawable medium))
+                (gcontext (ensure-clx-drawable-object (drawable :gcontext)
+                            (xlib:create-gcontext :drawable drawable))))
+           ;; "legacy" clipping.
            ;; FIXME write an optimized and antialiased equivalent of
            ;; %set-gc-clipping-region for pictures.
-           (progn
-             (%set-gc-clipping-region medium gcontext)
-             (setf (xlib:picture-clip-mask target)
-                   (xlib:gcontext-clip-mask gcontext))
-             (funcall cont source target))
-        (mapc #'funcall ^cleanup)))))
+           (%set-gc-clipping-region medium gcontext)
+           (setf (xlib:picture-clip-mask target)
+                 (xlib:gcontext-clip-mask gcontext))
+           (funcall cont source target))
+      (mapc #'funcall ^cleanup))))
 
 (defmethod invoke-with-clx-graphics (cont (medium clx-render-medium))
   (when (legacy-ink-p (medium-ink medium))
