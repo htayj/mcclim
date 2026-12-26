@@ -25,7 +25,8 @@
                             (text-style-descent style stream))))))
 
 (defun show-cursors (frame)
-  (let ((stream (find-pane-named frame 'canvas)))
+  (let* ((canvas (find-pane-named frame 'canvas))
+         (stream canvas))
     (with-input-editing (stream)
       (replace-input stream "abc")
       (redraw-input-buffer stream)
@@ -38,7 +39,7 @@
       (redraw-input-buffer stream)
       (finish-output stream)
       (note-cursor "BESIDE A BOX" stream)
-      (loop until (eql (read-gesture :stream stream) #\q))
+      (loop until (eql (read-gesture :stream canvas) #\q))
       (return-from show-cursors))))
 
 (run-frame-top-level (make-application-frame 'tall-input-cursor))
