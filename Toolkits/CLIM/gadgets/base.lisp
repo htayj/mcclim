@@ -137,8 +137,6 @@
             (text-size medium (gadget-label pane)
                        :text-style (gadget-label-text-style pane))
           (setf height (+ as ds))
-          ;; FIXME remove explicit values
-          ;; instead use spacer pane in derived classes
           (let ((tw (* 1.3 width))
                 (th (* 2.5 height)))
             (setf th (+ 6 height))

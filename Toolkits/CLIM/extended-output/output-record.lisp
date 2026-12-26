@@ -2573,7 +2573,6 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
 (defmethod clear-output-record :after ((obj standard-updating-output-record))
   (clear-map obj))
 
-;; XXX Update :{X,Y}-OFFSET? -- jd 2024-01-12
 #+ (or)
 (defmethod replay-output-record ((record updating-output-record) stream
                                  &optional region (x-offset 0) (y-offset 0))

@@ -845,11 +845,6 @@
 ;;;       Currently the list and option panes are usable up to several thousand
 ;;;       items on a reasonably fast P4.
 
-;;; TODO: Consider appearance of nonexclusive option-pane when multiple items are
-;;;       selected.
-
-;;; TODO: I think the list/option gadgets currently ignore enabled/disabled status.
-
 ;;; Notes
 ;;;   A some-of/nonexclusive list pane (or option-pane popup window) supports
 ;;;   the following behaviors:

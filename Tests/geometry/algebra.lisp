@@ -1,8 +1,5 @@
 (cl:in-package #:clim-tests)
 
-;;; IMPLEMENTME Dimensionality rule
-;;; IMPLEMENTME The principle of duality
-
 (def-suite* :mcclim.algebra
   :in :mcclim)
 
@@ -68,7 +65,6 @@
     (lambda ()
       (make-polybezier (funcall gen)))))
 
-;;; FIXME this should be more random.
 (defun generate-elliptical-arc ()
   (let ((gen-center (generate-point)))
     (lambda ()
@@ -96,15 +92,12 @@
     (lambda ()
       (make-bezigon (funcall gen)))))
 
-;;; FIXME this should be more random.
 (defun generate-ellipse ()
   (let ((gen-center (generate-point)))
     (lambda ()
       (make-ellipse (funcall gen-center) 4.4 0 0 13.12))))
 
-;;; FIXME add region sets and region complements to the mix.
 ;;; FIXME dimensionality rule breaks some fundamental laws.
-;;; FIXME adding elliptical things to the mix leads to failures.
 (defun generate-region (&optional (types '(;;standard-point
                                            ;;standard-polyline standard-line
                                            standard-polygon standard-rectangle)))
@@ -201,8 +194,6 @@
   (is (region-equal +nowhere+ (clime:region-complement +everywhere+)))
   (is (region-equal +everywhere+ (clime:region-complement +nowhere+))))
 
-;;; FIXME the chance of randomly generating r1 and r2 is low. Use a separate
-;;; generator.
 (test algebra.extra/uniqueness-of-complements
   (pass)
   #+ (or)
@@ -216,8 +207,6 @@
   (for-all ((r (generate-region)))
     (is (region-contains-region-p r r))))
 
-;;; FIXME the chance of randomly generating r1 and r2 is low. Use a separate
-;;; generator.
 (test algebra.inclusion.assymetry
   (pass)
   #+ (or)
@@ -227,8 +216,6 @@
                (region-contains-region-p r1 r2))
       (is (region-equal r1 r2)))))
 
-;;; FIXME the chance of randomly generating r1 and r2 is low. Use a separate
-;;; generator.
 (test algebra.inclusion.transitivity
   (pass)
   #+ (or)

@@ -68,7 +68,7 @@
 
 (clim-sys:defmethod* (setf pointer-position)
     (x y (pointer sdl2-pointer))
-  (sdl2-warp-mouse-global x y :synchronize t))
+  (sdl2-warp-mouse-global (round x) (round y) :synchronize t))
 
 
 ;;; Global grab

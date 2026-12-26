@@ -74,7 +74,6 @@
 ;;;  :border-width       The width of the border
 ;;;  :border-style       The border's style one of :inset, :outset, :groove, :ridge, :solid,
 ;;;                      :double, :dotted, :dashed
-;;;                      [:dotted and :dashed are not yet implemented]
 ;;;
 ;;;  :border-color       The border's color
 ;;;                      [Not implemented yet]
@@ -240,6 +239,15 @@
             (dark   *3d-dark-color*))
         ;;
         (ecase style
+          ((:dotted :dashed)
+           (multiple-value-bind (outer-points middle-points)
+               (shrink-polygon point-seq (/ border-width 2))
+             (declare (ignore outer-points))
+             (let ((dash (if (eq style :dotted) border-width (* 3 border-width))))
+               (draw-polygon medium middle-points
+                             :filled nil :closed t :ink +black+
+                             :line-thickness border-width :line-cap-shape :butt
+                             :line-dashes (list dash dash)))))
           (:solid
            (multiple-value-call #'draw-pieces (shrink-polygon point-seq border-width)
              +black+ +black+))
