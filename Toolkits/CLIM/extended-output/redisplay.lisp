@@ -123,16 +123,16 @@
     record nil)
     (setf (old-marked record) old-marked)))
 
-(defun compute-new-output-records/update-parent (record stream &optional x y)
-  "Put RECORD in the current output record, with its origin at X and Y if they are given."
+(defun compute-new-output-records/update-parent (record stream &optional (dx 0) (dy 0))
+  "Put RECORD in the current output record, moved by DX and DY."
   ;; Don't add this record repeatedly to a parent updating-output-record.
   (let ((old-parent (output-record-parent record))
         (new-parent (stream-current-output-record stream)))
     (unless (eq old-parent new-parent)
       (delete-output-record record old-parent))
     ;; A record that has no parent moves without computing the extent of a parent.
-    (when x
-      (set-output-record-origin* record x y))
+    (unless (= dx dy 0)
+      (move-output-record record dx dy))
     (unless (eq old-parent new-parent)
       (add-output-record record new-parent)))
   ;; The cache may be redisplayed too, so always ensure the element to its map.
@@ -405,12 +405,11 @@
         (multiple-value-bind (cx cy) (stream-cursor-position stream))
         (multiple-value-bind (sx sy) (output-record-start-cursor-position record))
         (let* ((dx (- cx sx))
-               (dy (- cy sy))
-               (cleanp (= dx dy 0)))
-          (set-updating-output-status record (if cleanp :select :modify))
-          (if cleanp
-              (compute-new-output-records/update-parent record stream)
-              (compute-new-output-records/update-parent record stream cx cy))
+               (dy (- cy sy)))
+          (set-updating-output-status record (if (= dx dy 0) :select :modify))
+          ;; The distance is that of the start. The origin of a row of a table is at its
+          ;; cells, which the table has put somewhere else.
+          (compute-new-output-records/update-parent record stream dx dy)
           (setf (stream-cursor-position stream)
                 (output-record-end-cursor-position record))))))))
 
