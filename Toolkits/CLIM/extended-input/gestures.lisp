@@ -36,10 +36,6 @@
            :pointer-button-release ; standard
            :pointer-scroll))       ; extension
 
-;;; FIXME EVENT-MATCHES-GESTURE-NAME-P handles correctly all this gesture type
-;;; but STREAM-READ-GESTURE does not call POINTER-BUTTON-PRESS-HANDLER for it
-;;; - that means that presentation translators won't work with these gestures.
-;;; The same issue applies to a type :POINTER-BUTTON-RELEASE. -- jd 2023-02-02
 (deftype pointer-motion-gesture-type ()
   '(eql :pointer-motion))
 
@@ -204,12 +200,49 @@
         (ensure-gethash gesture-name *gesture-for-pointer-documetation-cache*
           (gestures-for-pointer-documentation-1 gesture-name))))))
 
+;;; The pointer moves often, so a motion or a release is offered to translators
+;;; only when the gesture of one of them has this very type. T and the general type
+;;; :POINTER-BUTTON stand for presses.
+(deftype awaited-gesture-type ()
+  '(member :pointer-motion :pointer-button-release))
+
+(defvar *translator-gesture-names* '())
+(defvar *awaited-gesture-types* :unknown)
+
+(defvar *required-gesture-type* nil
+  "While a motion or a release is offered to translators, its gesture type.")
+
+(defun gesture-name-types (name)
+  (loop for (type qualifier) in (gethash name *gesture-names*)
+        if (eq type :indirect)
+          append (gesture-name-types qualifier)
+        else
+          collect type))
+
+(defun note-translator-gesture (name)
+  (clim-sys:with-lock-held (*gesture-cache-lock*)
+    (pushnew name *translator-gesture-names*)
+    (setf *awaited-gesture-types* :unknown)))
+
+(defun gesture-type-awaited-p (type)
+  "Does a translator have a gesture of TYPE, a motion or a release?"
+  (let ((types *awaited-gesture-types*))
+    (when (eq types :unknown)
+      (clim-sys:with-lock-held (*gesture-cache-lock*)
+        (setf types (remove-if-not (lambda (type) (typep type 'awaited-gesture-type))
+                                   (remove-duplicates
+                                    (mapcan #'gesture-name-types
+                                            *translator-gesture-names*)))
+              *awaited-gesture-types* types)))
+    (and (member type types) t)))
+
 (defun add-gesture-name (name type gesture-spec &key unique)
   (check-gesture-name name)
   (let ((gesture-entry (multiple-value-list
                         (normalize-physical-gesture type gesture-spec))))
     (clim-sys:with-lock-held (*gesture-cache-lock*)
       (clrhash *gesture-for-pointer-documetation-cache*)
+      (setf *awaited-gesture-types* :unknown)
       (if unique
           (setf (gethash name *gesture-names*) (list gesture-entry))
           (push gesture-entry (gethash name *gesture-names*))))))
@@ -218,6 +251,7 @@
   (check-gesture-name name)
   (clim-sys:with-lock-held (*gesture-cache-lock*)
     (clrhash *gesture-for-pointer-documetation-cache*)
+    (setf *awaited-gesture-types* :unknown)
     (remhash name *gesture-names*)))
 
 ;;; Extension: GESTURE-SPEC can be an atom which is treated like a device name

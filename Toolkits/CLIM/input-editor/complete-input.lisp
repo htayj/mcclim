@@ -26,10 +26,9 @@
 ;;; press space after "Zi"? We complete to "Zig" and since it is an exact match
 ;;; we finish the completion.
 
-;;; TODO Printing completions in a menu depends on a dynamically bound variable.
-;;; The right thing to do is to bind the right click as possibilities gesture.
-;;; For now we just supplement NIL so that there are no runtime errors.
-(defvar *completion-possibilities-continuation* nil)
+(defvar *completion-possibilities-continuation* nil
+  "While COMPLETE-INPUT waits for a gesture, a function that shows or hides the
+possibilities. The presentation action POSSIBILITIES-MENU calls it.")
 
 (define-presentation-type possibility ()
   :inherit-from t)
@@ -298,7 +297,11 @@ stream, it returns a function that makes this ACCEPT return the default.")
                             (accelerator-gesture #'handle-accelerator)
                             (abort-gesture #'handle-abort))
               (update-possibilities)
-              (let ((gesture (read-gesture :stream stream)))
+              (let ((gesture (let ((*completion-possibilities-continuation*
+                                     (lambda ()
+                                       (toggle-possibilities)
+                                       (update-possibilities))))
+                               (read-gesture :stream stream))))
                 (cond
                   ((null gesture)
                    (return-from complete-input
