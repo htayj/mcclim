@@ -56,10 +56,11 @@
     (climi::with-port-locked ((port frame))
       (call-original frame command))))
 
-(define-planted-defect threads.close-grays-are-one-color
-    (:suite :mcclim.properties.threads :function climi::compute-color-key)
-  (lambda (red green blue)
-    (logandc2 (call-original red green blue) #x010101)))
+(define-planted-defect threads.named-colors-are-not-shared
+    (:suite :mcclim.properties.threads :function climi::make-named-color)
+  (lambda (name &rest components)
+    (let ((climi::*named-colors* (climi::make-shared-table #'equal #'sxhash)))
+      (apply #'call-original name components))))
 
 (define-planted-defect threads.destroyed-windows-keep-cursors
     (:suite :mcclim.properties.threads :method (destroy-mirror :after (basic-port t)))

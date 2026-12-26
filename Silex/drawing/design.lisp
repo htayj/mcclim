@@ -145,37 +145,28 @@
     (with-slots (name red green blue) color
       `(make-named-color ',name ,red ,green ,blue)))
 
-  (eval-when (:compile-toplevel :load-toplevel :execute)
-    (defvar *color-hash-table*
-      (trivial-garbage:make-weak-hash-table
-       :weakness :value
-       :weakness-matters nil)))
-
-  (defun compute-color-key (red green blue)
-    (+ (ash (round (* 255 red)) 16)
-       (ash (round (* 255 green)) 8)
-       (round (* 255 blue))))
+  (defmethod make-load-form ((color standard-color) &optional env)
+    (declare (ignore env))
+    (with-slots (red green blue) color
+      `(make-rgb-color ,red ,green ,blue)))
 
   (defun make-rgb-color (red green blue)
-    (let ((key (compute-color-key red green blue)))
-      (declare (type fixnum key))
-      (or (gethash key *color-hash-table*)
-          (setf (gethash key *color-hash-table*)
-                (make-instance 'named-color :red red :green green :blue blue)))))
+    (make-instance 'standard-color :red red :green green :blue blue))
 
   (defun make-gray-color (intensity)
     (make-rgb-color intensity intensity intensity))
 
+  ;; A color that is a literal in several compiled files is one object.
+  (defvar *named-colors* (make-shared-table #'equal #'sxhash))
+
   (defun make-named-color (name red green blue)
-    (let* ((key (compute-color-key red green blue))
-           (entry (gethash key *color-hash-table*)))
-      (declare (type fixnum key))
-      (cond (entry
-             (when (string-equal (slot-value entry 'name) "Unnamed color")
-               (setf (slot-value entry 'name) name))
-             entry)
-            (t (setf (gethash key *color-hash-table*)
-                     (make-instance 'named-color :name name :red red :green green :blue blue)))))))
+    (let ((key (list name red green blue)))
+      (ensure-shared-entry (*named-colors* key (sxhash key) #'equal)
+        (make-instance 'named-color :name name :red red :green green :blue blue)))))
+
+(defun color-octet (value)
+  "The nearest of the 256 levels of a pixel to VALUE, which is from 0 to 1."
+  (values (round (* 255 value))))
 
 (defun design-ink* (design x y)
   (loop for old-design = design then new-design
@@ -735,11 +726,9 @@
 
 (declaim (ftype (function (t) (values (unsigned-byte 32) &optional)) %argb32-from-ink))
 (defun argb32-from-ink (uniform)
-  (flet ((transform (parameter)
-           (logand (truncate (* parameter 255)) 255)))
-    (multiple-value-bind (red green blue opacity)
-        (color-rgba uniform)
-      (logior (ash (transform opacity) 24)
-              (ash (transform red)     16)
-              (ash (transform green)    8)
-              (ash (transform blue)     0)))))
+  (multiple-value-bind (red green blue opacity)
+      (color-rgba uniform)
+    (logior (ash (color-octet opacity) 24)
+            (ash (color-octet red)     16)
+            (ash (color-octet green)    8)
+            (color-octet blue))))

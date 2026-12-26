@@ -20,7 +20,8 @@
 (defparameter *threads-inherited*
   '(*threads-running* clim-sys:*multiprocessing-p* climi::*all-ports*
     climi::*default-frame-manager*
-    climi::*portable-text-styles* climi::*extended-text-styles* *threads-while-mapping*
+    climi::*portable-text-styles* climi::*extended-text-styles* climi::*named-colors*
+    *threads-while-mapping*
     climi::*gesture-for-pointer-documetation-cache* *fault-site* *fault-action*
     *sheets-deliveries* *sheets-handled*)
   "Variables that the threads of a trial see as the test thread binds them.")
@@ -752,13 +753,10 @@ and none of THREADS processes gets the entry that NEW makes. Then all get the sa
 
 (defproperty threads.shared.colors ((threads (gen-threads-count)))
     (:suite :mcclim.properties.threads)
-  (with-threads-table (table climi::*color-hash-table*)
-    (dolist (colors (threads-check-table table threads
-                                         (threads-numbers (lambda (number)
-                                                            (make-gray-color (/ number 255))))))
-      (loop for color in colors
-            for number from 1
-            do (holds (= (color-rgb color) (/ number 255)))))))
+  (let ((climi::*named-colors* (climi::make-shared-table #'equal #'sxhash)))
+    (threads-check-additions climi::*named-colors* threads
+                             (lambda () (climi::make-named-color "first" 1/2 0 0))
+                             (lambda () (climi::make-named-color (copy-seq "second") 1/2 0 0)))))
 
 ;;; Fonts are kept for each port, and the glyphs for each font.
 
