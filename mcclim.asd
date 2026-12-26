@@ -156,7 +156,8 @@ interface management system."
                                            (:file "genera-arguments")
                                            (:file "genera-names")
                                            (:file "progress-notes")
-                                           (:file "activities"))))))
+                                           (:file "activities")
+                                           (:file "histories"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 

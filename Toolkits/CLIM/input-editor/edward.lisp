@@ -24,10 +24,6 @@
    (slides                              ; aka "regions"
     :reader slides
     :initform (make-hash-table))
-   (kill-history
-    :allocation :class                  ; banzai! (and yolo)
-    :reader kill-history
-    :initform (make-internal-buffer))
    (last-command
     :accessor last-command
     :initform nil)
@@ -162,25 +158,23 @@
   (when (zerop (length object))
     (beep editor)
     (return-from edward-kill-object nil))
-  (let ((history (kill-history editor))
-        (cmdtype (last-command editor)))
-    (if (eq cmdtype :kill)
-        (smooth-add-kill-object history object merge)
-        (smooth-add-kill-object history object nil))
-    (when *killring-uses-clipboard*
-      (let* ((items (smooth-get-kill-object history))
-             (string (string-from-items items)))
-        (clime:publish-selection editor :clipboard string 'string)))))
+  (add-kill *kill-ring* object (and (eq (last-command editor) :kill) merge))
+  (when *killring-uses-clipboard*
+    (clime:publish-selection editor :clipboard
+                             (string-from-items (history-top-element *kill-ring*))
+                             'string)))
 
 (defun edward-yank-kill (editor)
-  (let* ((history (kill-history editor))
-         (items (smooth-get-kill-object history)))
+  (let* ((history *kill-ring*)
+         (items (yank-from-history history)))
     (when *killring-uses-clipboard*
       (when-let ((clipboard (clime:request-selection editor :clipboard 'string)))
-        (unless (string= clipboard
-                         (string-from-items (smooth-newest-kill-object history)))
+        (unless (string= clipboard (string-from-items (or (history-top-element history) "")))
           ;; ensure that yank-next won't drop the top-most entry.
-          (smooth-get-kill-object history +1)
+          (with-history-locked (history)
+            (when-let ((position (history-last-yanked history)))
+              (setf (history-last-yanked history)
+                    (mod (1- position) (max 1 (history-length history))))))
           (setf items clipboard))))
     (when (zerop (length items))
       (beep editor)
@@ -192,13 +186,12 @@
     (beep editor)
     (setf (last-command editor) :abort)
     (return-from edward-yank-next nil))
-  (loop with history = (kill-history editor)
-        with yanked = (slide-items (find-slide editor :yank))
-        repeat (cluffer:line-count history)
-        for items = (smooth-get-kill-object history -1)
-        unless (or (zerop (length items)) (items-equal items yanked))
-          return items
-        finally (beep editor)))
+  (let ((yanked (slide-items (find-slide editor :yank))))
+    (flet ((other-p (items)
+             (not (or (zerop (length items)) (items-equal items yanked)))))
+      (or (yank-next-from-history *kill-ring* :test #'other-p)
+          (yank-from-history *kill-ring* :test #'other-p)
+          (beep editor)))))
 
 (defun edward-insert-input (editor string cursor)
   (declare (ignore editor))

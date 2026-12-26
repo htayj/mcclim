@@ -121,8 +121,11 @@
         ;; supplied, we take it from the presentation type history.
         (when (and provide-default (null defaultp))
           (when-let* ((history (presentation-type-history real-history-type))
-                      (result (presentation-history-top history)))
-            (setf rest-args (list* :default (accept-result-object result) rest-args))))
+                      (element (find-if #'presentation-history-element-type
+                                        (history-elements history))))
+            (setf rest-args
+                  (list* :default (presentation-history-element-object element)
+                         rest-args))))
         ;; As on Genera, ACCEPT-FROM-STRING does not process its default.
         (unless (or (typep stream 'string-input-stream)
                     (null (get-properties rest-args '(:default))))
@@ -476,55 +479,60 @@
                         ;; IMMEDIATE-RESCAN from history yank. -- jd 2026-03-31
                         (with-input-editing (stream)
                           (call-next-method)))
-        (when-let ((ptr (presentation-history-pointer history)))
-          ;; Close the history.
-          (let ((array (presentation-history-array history)))
-            ;; Delete the last entry when it is empty or when we have selected
-            ;; something else (the last entry was never activated).
-            (when (or (< ptr (1- (length array)))
-                      (emptyp (last-elt array)))
-              (vector-pop array))
-            ;; close the history
-            (setf (presentation-history-pointer history) nil)))
+        (when-let ((position (history-position history)))
+          ;; Delete the newest element when it is empty or when we have selected
+          ;; something else (the newest element was never activated).
+          (when (or (plusp position)
+                    (emptyp (presentation-history-element-items
+                             (history-top-element history))))
+            (pop-history-element history))
+          (setf (history-position history) nil
+                (history-last-yanked history) nil))
         ;; Add the current input to the history (unless empty, or unless the
         ;; translator that produced it has cleared *ACTIVE-TYPE-HISTORY*).
         (when *active-type-history*
-          (let ((slide (history-accept-slide stream)))
-            (unless (or (emptyp slide)
-                        (equals slide (presentation-history-top history)))
-              (presentation-history-add history slide)))))
+          (let ((input (history-accept-slide stream)))
+            (unless (emptyp input)
+              (push-history-element
+               history (make-presentation-history-element
+                        :object result-object :type result-type :input input))))))
       (values result-object result-type))
     (call-next-method)))
 
+(defun history-move (stream history step)
+  "Keep what was made of the current element, and edit the one STEP older."
+  (let ((elements (history-elements history))
+        (position (history-position history)))
+    (setf (nth position elements)
+          (make-presentation-history-element :input (history-accept-slide stream)))
+    (history-replace-input
+     stream (presentation-history-element-items
+             (yank-history-position history (+ position step))))))
+
 (defun history-yank-next (stream input-buffer gesture numeric-argument)
   (declare (ignore input-buffer gesture numeric-argument))
-  (when-let ((history *active-type-history*))
-    (with-accessors ((ptr presentation-history-pointer)
-                     (array presentation-history-array)) history
-        ;; If no navigation has been performed, we have no object to go forwards to.
-      (unless (or (null ptr) (>= (1+ ptr) (length array)))
-        (setf (aref array ptr) (history-accept-slide stream)) ;save current state
-        (incf ptr)
-        (history-replace-input stream (aref array ptr))))))
+  (when-let* ((history *active-type-history*)
+              (position (history-position history)))
+    (when (plusp position)
+      (history-move stream history -1))))
 
 (defun history-yank-prev (stream input-buffer gesture numeric-argument)
   (declare (ignore input-buffer gesture numeric-argument))
   (when-let ((history *active-type-history*))
-    (with-accessors ((ptr presentation-history-pointer)
-                     (array presentation-history-array))
-        history
-      (if (null ptr)
-          ;; The first history access. If there are entries, then we want to save
-          ;; the current line as a newest entry, and navigate to the previous one.
-          (when (plusp (length array))
-            (setf ptr (1- (fill-pointer array)))
-            (presentation-history-add history (history-accept-slide stream))
-            (history-replace-input stream (aref array ptr)))
-          ;; When pointer is ZEROP, then we are already at the stack bottom.
-          (when (plusp ptr)
-            (setf (aref array ptr) (history-accept-slide stream)) ;save current state
-            (decf ptr)
-            (history-replace-input stream (aref array ptr)))))))
+    (let ((position (history-position history))
+          (newest (history-top-element history)))
+      (cond (position
+             (when (< (1+ position) (history-length history))
+               (history-move stream history 1)))
+            ;; The first access saves the current line as the newest element.
+            (newest
+             (push-history-element
+              history (make-presentation-history-element
+                       :input (history-accept-slide stream)))
+             (history-replace-input
+              stream (presentation-history-element-items
+                      (yank-history-position
+                       history (position newest (history-elements history))))))))))
 
 (add-input-editor-command '((#\n :meta)) 'history-yank-next)
 (add-input-editor-command '((#\p :meta)) 'history-yank-prev)

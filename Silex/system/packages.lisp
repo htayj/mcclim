@@ -1725,7 +1725,22 @@
    #:select-activity-active-frame
    #:start-application-frame
    #:start-initial-application-frame
-   #:stop-application-frame)
+   #:stop-application-frame
+   #:do-history-elements
+   #:history-element
+   #:history-length
+   #:history-maximum-length
+   #:history-top-element
+   #:make-presentation-history-element
+   #:make-presentation-type-history
+   #:pop-history-element
+   #:presentation-history-element-object
+   #:presentation-history-element-type
+   #:print-history-element
+   #:push-history-element
+   #:reset-history
+   #:yank-from-history
+   #:yank-next-from-history)
 
    ;;; x11 color names - some are not in the spec - mikemac
   (:export

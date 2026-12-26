@@ -16,7 +16,8 @@
     :components ((:file "protocol")
                  (:file "encapsulating-streams")
                  (:file "cluffer-clim")
-                 (:file "internal-buffer" :depends-on ("cluffer-clim"))))
+                 (:file "internal-buffer" :depends-on ("cluffer-clim"))
+                 (:file "histories" :depends-on ("internal-buffer"))))
    (:module "extended-output"
     :components ((:file "protocol")
                  (:file "utilities"        :depends-on ("protocol"))

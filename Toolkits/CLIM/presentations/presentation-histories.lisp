@@ -9,10 +9,11 @@
 ;;; ---------------------------------------------------------------------------
 ;;;
 ;;; Implementatino of the presentation history. They are not well-specified in
-;;; CLIM II, but it seems that they are mostly useful in ACCEPT. Entries in the
-;;; history object are vectors that contain the input that replaces the part of
-;;; the line that is currently edited. Items does not necessarily parse to the
-;;; presentation type -- this is to enable users i.e to insert incomplete input.
+;;; CLIM II, but it seems that they are mostly useful in ACCEPT. An element holds
+;;; the object and its type, and the input that replaces the part of the line that
+;;; is currently edited. The input does not necessarily parse to the presentation
+;;; type, and then the element has no type -- this is to enable users i.e to
+;;; insert incomplete input.
 ;;;
 
 (in-package "CLIM-INTERNALS")
@@ -35,19 +36,36 @@ type histories"))
 (defun presentation-type-history (type)
   (funcall-presentation-generic-function presentation-type-history type))
 
-(defclass presentation-history ()
-  ((stack :accessor presentation-history-array
-          :initform (make-array 1 :fill-pointer 0
-                                  :adjustable t)
-          :documentation "The history, with the newest objects at
-the end of the array. Should be a vector.")
-   (pointer :accessor presentation-history-pointer
-            :initform nil
-            :documentation "The index of the \"current\" object,
-used when navigating the history. If NIL, means that no
-navigation has yet been performed."))
-  (:documentation "Class for objects that contain the input history for
-a specific type."))
+(defstruct (presentation-history-element
+            (:type list)
+            (:constructor make-presentation-history-element (&key object type input)))
+  object type input)
+
+(defclass presentation-history (basic-history) ())
+
+(defun make-presentation-type-history (type &key (maximum-length 40) history-name)
+  (with-presentation-type-decoded (name) type
+    (make-instance 'presentation-history
+                   :maximum-length maximum-length
+                   :name (or history-name (string-downcase name)))))
+
+(defun presentation-history-element-items (element)
+  "Returns what is inserted in the input buffer for ELEMENT."
+  (or (presentation-history-element-input element)
+      (present-to-string (presentation-history-element-object element)
+                         (presentation-history-element-type element))))
+
+(defmethod history-elements-equal ((history presentation-history) element-1 element-2)
+  (if (or (presentation-history-element-input element-1)
+          (presentation-history-element-input element-2))
+      (equals (presentation-history-element-items element-1)
+              (presentation-history-element-items element-2))
+      (equal element-1 element-2)))
+
+(defmethod print-history-element ((history presentation-history) element stream)
+  (if-let ((type (presentation-history-element-type element)))
+    (present (presentation-history-element-object element) type :stream stream)
+    (write-string (string-from-items (presentation-history-element-input element)) stream)))
 
 (define-default-presentation-method presentation-type-history (type)
   (let ((frame *application-frame*))
@@ -59,28 +77,9 @@ a specific type."))
                ((t)
                 (let ((history-table (frame-presentation-history frame)))
                   (ensure-gethash name history-table
-                    (make-instance 'presentation-history))))
+                    (make-presentation-type-history name))))
                ((nil)
                 nil)
                (otherwise
                 (funcall-presentation-generic-function presentation-type-history
                                                        type))))))))
-
-(defun presentation-history-insert (history result)
-  "Unconditionally insert vector RESULT at the top of the presentation history
-HISTORY, as the most recently added object."
-  (vector-push-extend result (presentation-history-array history)))
-
-(defun presentation-history-top (history)
-  "Find the topmost (most recently added) object of HISTORY. If no object can be
-found, returns NIL."
-  (let ((array (presentation-history-array history)))
-    (if (emptyp array)
-        nil
-        (last-elt array))))
-
-(defun presentation-history-add (history result)
-  "Push RESULT to the HISTORY unless it is already at the front."
-  (let ((top-result (presentation-history-top history)))
-    (unless (equals result top-result)
-      (presentation-history-insert history result))))

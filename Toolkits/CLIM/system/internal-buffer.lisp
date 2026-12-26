@@ -53,55 +53,9 @@
           (map-over-lines #'add-line buffer))))
     string))
 
-;;; The kill ring buffer has the same representation as the internal buffer so
-;;; adding and getting the kill object is just a fancy name for inserting a
-;;; fresh line and getting items from a specified line.
-
 (defun items-equal (items-1 items-2)
   (and (= (length items-1) (length items-2))
        (every #'eql items-1 items-2)))
-
-(defun smooth-newest-kill-object (buffer)
-  (cluffer:items (cluffer:find-line buffer (1- (cluffer:line-count buffer)))))
-
-;;; This function adds the object in a fresh line at the end of the buffer.
-(defun smooth-add-kill-object (buffer object merge)
-  ;; The cursor is always located at the end of the line.
-  (let ((cursor (internal-buffer-cursor buffer)))
-    (ecase merge
-      ((nil)
-       (smooth-end-of-buffer buffer cursor)
-       (unless (cluffer:beginning-of-buffer-p cursor)
-         (cluffer:split-line cursor)))
-      (:front
-       (cluffer:beginning-of-line cursor))
-      (:back
-       (cluffer:end-of-line cursor)))
-    (smooth-insert-items cursor object)))
-
-;;; This function moves the cursor in the buffer and returns the line items.
-(defun smooth-get-kill-object (buffer &optional (offset 0))
-  (let ((cursor (internal-buffer-cursor buffer)))
-    (unless (zerop offset)
-      (smooth-warp-line (cluffer:buffer cursor) cursor offset)
-      (cluffer:end-of-line cursor))
-    (cluffer:items cursor)))
-
-#+ (or)
-(defun print-killring-buffer (cursor offset)
-  (format *debug-io* "---------------------~%")
-  (map-over-lines (lambda (p)
-                    (cond ((and (zerop offset)
-                                (cursor= p cursor))
-                           (format *debug-io* "= kill: ~a~%" (line-string p)))
-                          ((cursor= p cursor)
-                           (format *debug-io* "< kill: ~a~%" (line-string p)))
-                          ((= (mod (+ (cluffer:line-number cursor) offset)
-                                   (cluffer:line-count (cluffer:buffer cursor)))
-                              (cluffer:line-number p))
-                           (format *debug-io* "> kill: ~a~%" (line-string p)))
-                          ((format *debug-io* "  kill: ~a~%" (line-string p)))))
-                  (cluffer:buffer cursor)))
 
 (defun mark-visible-p (mark)
   (and (mark-attached-p mark)

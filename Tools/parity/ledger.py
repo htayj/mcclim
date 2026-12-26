@@ -190,6 +190,7 @@ define-frame-command
 define-pane-type
 deiconify-frame
 describe-presentation-type-method
+do-history-elements
 dolist-noting-progress
 dotimes-noting-progress
 execute-command-in-frame
@@ -206,12 +207,18 @@ frame-manager-pointer-documentation-stream
 gadget-indicator-type
 hierarchical-menu-choose
 highlight-presentation-method
+history-element
+history-length
+history-maximum-length
+history-top-element
 iconify-frame
 input-editor-buffer
 invoke-accept-values-command-button
 list-pane-mode
 make-accept-result
 make-noise-string
+make-presentation-history-element
+make-presentation-type-history
 map-over-presentation-type-supertypes-method
 menu-bar
 menu-bar-command-table
@@ -221,16 +228,22 @@ note-progress
 note-progress-in-phases
 note-viewport-position-changed
 noting-progress
+pop-history-element
 present-method
 presentation-default-preprocessor-method
 presentation-event
+presentation-history-element-object
+presentation-history-element-type
 presentation-refined-position-test-method
 presentation-subtypep-method
 presentation-type-history-method
 presentation-type-specifier-p-method
 presentation-typep-method
+print-history-element
 progress-note-name
+push-history-element
 relayout-frame
+reset-history
 scroll-bar-current-size
 scroll-bar-current-value
 select-activity-active-frame
@@ -245,6 +258,8 @@ start-initial-application-frame
 stop-application-frame
 with-aligned-prompts
 with-presentations-to-string
+yank-from-history
+yank-next-from-history
 """.split()
 
 MCCLIM_PUBLIC = ["clim", "clim-sys", "clim-extensions", "clim-backend", "clim-lisp"]
