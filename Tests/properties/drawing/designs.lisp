@@ -109,9 +109,7 @@
 
 (defproperty drawing.design.intersection-without-a-clip
     ((region (gen-drawing-composed-region :intersection)) (color (gen-ink)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "signals no applicable method unless the medium has a clip"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-check-region (drawing-design-image (realize region) :ink (realize color))
                         region (realize color) :band 2))
 
@@ -123,9 +121,7 @@
 (defproperty drawing.design.unbounded-designs-paint-the-plane
     ((kind (gen-member :color :opacity :everywhere :foreground :transparent :complement))
      (color (gen-ink)) (opacity (gen-member 1/2 1/4 3/4)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "signals no applicable method unless the medium has a clip"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (classify kind)
   (ecase kind
     (:color (drawing-check-uniform (drawing-design-image (realize color)) (realize color)))
