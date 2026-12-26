@@ -6,8 +6,8 @@
 
 (define-fractional-pointer-command (com-point :name t) ()
   (let ((pointer (port-pointer (port *application-frame*))))
-    (setf (pointer-position pointer) (values 601/2 403/2))
-    (multiple-value-bind (x y) (pointer-position pointer)
+    (setf (climb:pointer-screen-position pointer) (values 601/2 403/2))
+    (multiple-value-bind (x y) (climb:pointer-screen-position pointer)
       (gui-log:note "POINTED ~D ~D" (round x) (round y)))))
 
 (define-fractional-pointer-command (com-leave :name t) ()

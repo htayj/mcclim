@@ -4,7 +4,8 @@
 ;;; one delivers is compared with the model.
 
 (defun sheets-pointer-position (world)
-  (multiple-value-list (pointer-position (port-pointer (sheets-world-port world)))))
+  (multiple-value-list
+   (climb:pointer-screen-position (port-pointer (sheets-world-port world)))))
 
 (defun sheets-event-position (event)
   (list (pointer-event-x event) (pointer-event-y event)))
@@ -264,6 +265,30 @@ SHEETS.HYGIENE.TOP-LEVEL-FOCUS."
                     (holds (member sheet entered) "~A left but not entered" sheet)
                     (setf entered (remove sheet entered)))))
         (holds (null entered))))))
+
+(defproperty sheets.events.pointer-position
+    ((from (gen-integer-in 0 4)) (dx (gen-integer-in 0 3)) (dy (gen-integer-in 0 3)))
+    (:suite :mcclim.properties.sheets)
+  (with-sheets-world (world)
+    (let* ((port (sheets-world-port world))
+           (pointer (port-pointer port))
+           (nodes (sheets-standard-tree world)))
+      (flet ((in-graft () (sheets-pointer-position world))
+             (in-sheet () (multiple-value-list (pointer-position pointer))))
+        (sheets-server-move-pointer port 500 400)
+        (sheets-pump-port port)
+        (holds (null (pointer-sheet pointer)))
+        (holds (equalp (in-sheet) (list 500 400)))
+        (destructuring-bind (x y x2 y2) (sheets-visible-box (nth from nodes))
+          (declare (ignore x2 y2))
+          (sheets-server-move-pointer port (1+ x) (1+ y)))
+        (sheets-pump-port port)
+        (let ((node (sheets-find-node world (pointer-sheet pointer))))
+          (holds node)
+          (holds (equalp (in-sheet) (sheets-from-graft node (in-graft))))
+          (setf (pointer-position pointer) (values dx dy))
+          (holds (equalp (sheets-from-graft node (in-graft)) (list dx dy)))
+          (holds (equalp (in-sheet) (list dx dy))))))))
 
 (defproperty sheets.events.native-coordinates
     ((from (gen-integer-in 0 4)) (to (gen-integer-in 0 4)))

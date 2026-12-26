@@ -13,8 +13,15 @@
 
 (define-sdl2-pointer-position-command (com-where :name t) ()
   (multiple-value-bind (x y)
-      (pointer-position (port-pointer (port *application-frame*)))
-    (report "at ~D,~D" (round x) (round y))))
+      (climb:pointer-screen-position (port-pointer (port *application-frame*)))
+    (report "at ~D,~D" (round x) (round y))
+    (let* ((pointer (port-pointer (port *application-frame*)))
+           (sheet (pointer-sheet pointer)))
+      (multiple-value-bind (graft-x graft-y)
+          (multiple-value-call #'transform-position
+            (sheet-delta-transformation sheet (graft sheet)) (pointer-position pointer))
+        (report "in a sheet that is ~:[not ~;~]the screen, at ~D,~D"
+                (eq sheet (graft sheet)) (round graft-x) (round graft-y))))))
 
 (define-sdl2-pointer-position-command (com-quit :name t) ()
   (frame-exit *application-frame*))

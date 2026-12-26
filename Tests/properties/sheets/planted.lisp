@@ -156,3 +156,8 @@
      :method (climi::destroy-mirror :after (basic-port t)))
   (lambda (port sheet)
     (declare (ignore port sheet))))
+
+(define-planted-defect sheets.pointer-position-on-the-screen
+    (:suite :mcclim.properties.sheets :function climi::pointer-reference-sheet)
+  (lambda (pointer)
+    (find-graft :port (port pointer))))

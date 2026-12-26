@@ -367,7 +367,7 @@
 (defmethod synthesize-pointer-motion-event ((port basic-port) (pointer pointer)
                                             &optional sheet)
   (orf sheet (pointer-sheet pointer) (find-graft :port port))
-  (multiple-value-bind (screen-x screen-y) (pointer-position pointer)
+  (multiple-value-bind (screen-x screen-y) (pointer-screen-position pointer)
     (let* ((sheets (sheet-ancestry (sheet-mirrored-ancestor sheet)))
            (graft (first (last sheets))))
       (unless (graftp graft)

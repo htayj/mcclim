@@ -145,3 +145,7 @@
 (define-regression sheets.mirrors.stacking.raise-leaves-mirror
     sheets.mirrors.stacking
     ((:raise 1)))
+
+(define-regression sheets.events.pointer-position.inner-window
+    sheets.events.pointer-position
+  3 2 1)
