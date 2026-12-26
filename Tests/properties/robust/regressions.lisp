@@ -12,6 +12,10 @@
   robust.null.input-is-handled
   :dialogs (((:command 1) nil) ((:click (3 0 5) :left) nil)))
 
+(define-regression robust.null.input-is-handled.divider-between-empty-panes
+  robust.null.input-is-handled
+  :workbench (((:press (13 5 11) :left) nil) ((:resize 1 1) nil)))
+
 (define-regression robust.raster.hidden-document-is-redisplayed.pin-1
   robust.raster.hidden-document-is-redisplayed 0)
 
