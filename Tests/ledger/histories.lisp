@@ -237,6 +237,17 @@
     (is (<= (history-length short) 5))
     (is (every #'stringp (climi::history-elements short)))))
 
+(test ledger.histories.killed-objects
+  "Objects that are not input are yanked as their printed text."
+  (with-history-pane (pane)
+    (let ((*kill-ring* (make-instance 'climi::kill-ring-history)))
+      (push-history-element *kill-ring* (vector #\a 17 'foo #\b))
+      (is (string-equal "a17foob" (history-input pane 'string :yank)))
+      (push-history-element *kill-ring* "text")
+      (is (string-equal "a17foob" (history-input pane 'string :yank :yank-next)))
+      (is (string-equal "a17foob" (history-input pane 'string :yank)))
+      (is (string= "text" (history-input pane 'string :yank :yank-next))))))
+
 (test ledger.histories.provide-default
   "Without input the newest object that was accepted is the default."
   (with-history-pane (pane)

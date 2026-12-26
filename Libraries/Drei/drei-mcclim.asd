@@ -57,6 +57,7 @@
      (:file "buffer-tests" :depends-on ("testing"))
      (:file "base-tests" :depends-on ("testing"))
      (:file "kill-ring-tests" :depends-on ("testing"))
+     (:file "shared-kill-ring-tests" :depends-on ("testing" "kill-ring-tests"))
      (:file "motion-tests" :depends-on ("testing"))
      (:file "editing-tests" :depends-on ("testing"))
      (:file "core-tests" :depends-on ("testing"))

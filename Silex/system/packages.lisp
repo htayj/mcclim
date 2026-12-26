@@ -1740,7 +1740,8 @@
    #:push-history-element
    #:reset-history
    #:yank-from-history
-   #:yank-next-from-history)
+   #:yank-next-from-history
+   #:*kill-ring*)
 
    ;;; x11 color names - some are not in the spec - mikemac
   (:export

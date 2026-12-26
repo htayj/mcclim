@@ -166,7 +166,9 @@ the oldest comes the newest.")
 ;;; The kill ring. An element is what was killed, a string unless there is
 ;;; something else than characters in it.
 
-(defclass kill-ring-history (basic-history) ()
+(defclass kill-ring-history (basic-history)
+  ((append-next-p :initform nil :accessor kill-ring-append-next-p
+                  :documentation "Is the next kill of Drei appended to the newest element?"))
   (:default-initargs :name "Kill ring"))
 
 (defvar *kill-ring* (make-instance 'kill-ring-history))
@@ -191,6 +193,23 @@ the oldest comes the newest.")
         (:back
          (setf (history-top-element history)
                (kill-ring-element (concatenate 'vector top items))))))))
+
+(defun text-of-input-items (items)
+  "Returns ITEMS, or their text if some of them mean something to the input editor only."
+  (if (some (lambda (item) (typep item '(or noise-string accept-result))) items)
+      (string-from-items items)
+      items))
+
+(defun input-items-from-kill (items)
+  "Returns ITEMS with the printed text of each object that is not input."
+  (if (every (lambda (item) (typep item '(or character noise-string accept-result))) items)
+      items
+      (apply #'concatenate 'vector
+             (map 'list (lambda (item)
+                          (if (typep item '(or character noise-string accept-result))
+                              (vector item)
+                              (princ-to-string item)))
+                  items))))
 
 (defmethod print-history-element ((history kill-ring-history) element stream)
   (let* ((string (string-from-items element))

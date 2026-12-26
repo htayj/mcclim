@@ -175,6 +175,7 @@ GENERA_EXTENSIONS = """
 *activity*
 *asynchronous-abort-gestures*
 *current-progress-note*
+*kill-ring*
 accept-method
 accept-present-default-method
 accept-values-command-parser
