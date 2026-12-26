@@ -16,8 +16,13 @@
            #:postscript-device-font-name
            #:postscript-device-font-name-font-file
            #:text-size-in-font
+           #:representable-string
+           #:report-once
            #:get-font-info
            #:font-info-name
+           #:char-metrics
+           #:find-character-metrics
+           #:foreign-character-metrics
            #:font-name-name
            #:font-name-size
            #:font-name-metrics-key

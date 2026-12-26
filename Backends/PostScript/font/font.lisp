@@ -15,7 +15,8 @@
 (in-package #:clim-postscript-font)
 
 (defclass postscript-font-medium (basic-medium)
-  ((device-fonts :initform nil :accessor device-fonts)))
+  ((device-fonts :initform nil :accessor device-fonts)
+   (reported :initform (list) :accessor reported)))
 
 (defclass postscript-font-port (basic-port) ())
 
@@ -75,14 +76,52 @@
                               :xmin xmin
                               :xmax xmax)))))
 
+(defun report-once (medium key control &rest arguments)
+  "Warn about KEY the first time that it occurs in the document of MEDIUM."
+  (unless (member key (reported medium))
+    (push key (reported medium))
+    (apply #'warn control arguments)))
+
+(defun find-character-metrics (char font-info)
+  (let ((code (char-code char)))
+    (when (< code 256)
+      (values (gethash (aref *iso-latin-1-symbolic-names* code)
+                       (font-info-char-infos font-info))))))
+
+(defgeneric foreign-character-metrics (medium font-info char)
+  (:documentation "The metrics of CHAR in another font that MEDIUM uses when the
+font FONT-INFO has no glyph for it, or NIL.")
+  (:method (medium font-info char)
+    (declare (ignore medium font-info char))
+    nil))
+
+(defun character-metrics (char font-info medium)
+  "The metrics of CHAR, or of the question mark that is drawn instead of it."
+  (or (find-character-metrics char font-info)
+      (foreign-character-metrics medium font-info char)
+      (find-character-metrics #\? font-info)))
+
+(defun representable-string (medium string font-name)
+  "STRING with question marks for the characters that the font has no glyph for."
+  (let ((font-info (get-font-info (font-name-metrics-key font-name))))
+    (flet ((missing-p (char)
+             (not (or (find-character-metrics char font-info)
+                      (foreign-character-metrics medium font-info char)))))
+      (alexandria:if-let ((char (find-if #'missing-p string)))
+        (progn
+          (report-once medium :glyph
+                       "The font ~A has no glyph for ~S; the document shows ? for such characters."
+                       (font-info-name font-info) char)
+          (substitute-if #\? #'missing-p string))
+        string))))
+
 ;;; FIXME this function assumes LTR direction.
-(defun text-size-in-font (font-name size string start end)
+(defun text-size-in-font (font-name size string start end &optional medium)
   (declare (string string))
   (unless end (setq end (length string)))
   (let* ((scale (/ size 1000))
          (font-info (or (gethash font-name *font-metrics*)
                         (error "Unknown font ~S." font-name)))
-         (char-metrics (font-info-char-infos font-info))
          ;; Vertical metrics.
          (ascent (font-info-ascent font-info))
          (descent (font-info-descent font-info))
@@ -97,9 +136,7 @@
                     (maxf upper-width width)
                     (incf upper-height line-height)
                     (setf width 0))
-                   (t (let ((metrics (gethash (aref *iso-latin-1-symbolic-names* (char-code char))
-                                              char-metrics)))
-                        (incf width (char-width metrics))))))
+                   (t (incf width (char-width (character-metrics char font-info medium))))))
     (let* ((total-w (max upper-width width))
            (total-h (+ upper-height line-height))
            (final-x width)
@@ -204,7 +241,7 @@
     (multiple-value-bind (width ymin ymax xmin xmax
                           font-ascent font-descent
                           direction first-not-done)
-        (psfont-text-extents metrics-key string :start start :end end)
+        (psfont-text-extents metrics-key string :start start :end end :medium medium)
       (declare (ignore direction first-not-done))
       (multiple-value-bind (cursor-dx cursor-dy)
           (ecase (climb:medium-line-direction medium)
@@ -215,37 +252,25 @@
         (values (* scale xmin) (* scale ymin) (* scale xmax) (* scale ymax)
                 (* scale cursor-dx) (* scale cursor-dy))))))
 
-(defun psfont-text-extents (metrics-key string &key (start 0) (end (length string)))
-  (let* ((font-info (or (gethash metrics-key *font-metrics*)
-                        (error "Unknown font ~S." metrics-key)))
-         (char-metrics (font-info-char-infos font-info))
-         (width (loop for i from start below end
-                   sum (char-width (gethash (aref *iso-latin-1-symbolic-names*
-                                                  (char-code (char string i)))
-                                            char-metrics))))
-         (ymin (loop for i from start below end
-                  minimize (- (char-ascent (gethash (aref *iso-latin-1-symbolic-names*
-                                                          (char-code (char string i)))
-                                                    char-metrics)))))
-         (ymax (loop for i from start below end
-                  maximize (char-descent (gethash (aref *iso-latin-1-symbolic-names*
-                                                        (char-code (char string i)))
-                                                  char-metrics))))
-         (xmin (char-xmin (gethash (aref *iso-latin-1-symbolic-names*
-                                         (char-code (char string start)))
-                                   char-metrics)))
-         (xmax (- width (- (char-width (gethash (aref *iso-latin-1-symbolic-names*
-                                                      (char-code (char string (1- end))))
-                                                char-metrics))
-                           (char-xmax (gethash (aref *iso-latin-1-symbolic-names*
-                                                     (char-code (char string (1- end))))
-                                               char-metrics))))))
-    (values
-     width
-     ymin ymax xmin xmax
-     (font-info-ascent font-info)
-     (font-info-descent font-info)
-     0 end)))
+(defun psfont-text-extents (metrics-key string &key (start 0) (end (length string)) medium)
+  (let ((font-info (or (gethash metrics-key *font-metrics*)
+                       (error "Unknown font ~S." metrics-key))))
+    (flet ((metrics (index)
+             (character-metrics (char string index) font-info medium)))
+      (let* ((width (loop for i from start below end
+                          sum (char-width (metrics i))))
+             (last (metrics (1- end))))
+        (values
+         width
+         (loop for i from start below end
+               minimize (- (char-ascent (metrics i))))
+         (loop for i from start below end
+               maximize (char-descent (metrics i)))
+         (char-xmin (metrics start))
+         (- width (- (char-width last) (char-xmax last)))
+         (font-info-ascent font-info)
+         (font-info-descent font-info)
+         0 end)))))
 
 (defmethod text-size ((medium postscript-font-medium) string
                       &key text-style (start 0) end)
@@ -256,7 +281,7 @@
                                                            (medium-merged-text-style medium))))
          (size (font-name-size font-name))
          (metrics-key (font-name-metrics-key font-name)))
-    (text-size-in-font metrics-key size string start end)))
+    (text-size-in-font metrics-key size string start end medium)))
 
 (defmethod invoke-with-text-style :around
     ((medium postscript-font-medium)

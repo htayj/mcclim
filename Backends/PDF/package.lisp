@@ -11,11 +11,22 @@
   (:use #:clim #:clim-extensions #:clim-lisp #:clim-backend)
   (:export #:with-output-to-pdf-stream)
   (:import-from #:clim-postscript
-                #:medium-color-rgb
+                #:*drawing-extent*
+                #:argb-components
+                #:ink-picture
+                #:picture-transformation
+                #:resolve-ink
+                #:uniform-ink-p
+                #:uniform-ink-values
                 #:*page-outline*
                 #:ellipse-outline
                 #:make-outline
+                #:outline-coordinates
+                #:points-extent
+                #:stroke-distance
+                #:text-extent
                 #:medium-clipping-cells
+                #:line-style-scale
                 #:miter-limit
                 #:trace-outline
                 #:transform-outline)
