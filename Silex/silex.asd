@@ -77,6 +77,7 @@ windowing abstraction Silica."
    (:module "utilities"
     :components
     ((:file "utilities")
+     (:file "shared-tables" :depends-on ("utilities"))
      (:file "protocol")
      (:file "resources")))))
 

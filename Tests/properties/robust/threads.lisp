@@ -14,10 +14,13 @@
 (defvar *threads-running* (list '())
   "A list of the workers of the trial.")
 
+(defvar *threads-while-mapping* nil
+  "A function to call while a THREADS-PORT looks for a font, or NIL.")
+
 (defparameter *threads-inherited*
   '(*threads-running* clim-sys:*multiprocessing-p* climi::*all-ports*
     climi::*default-frame-manager*
-    climi::*text-style-hash-table* climi::*extended-text-style-hash-table*
+    climi::*portable-text-styles* climi::*extended-text-styles* *threads-while-mapping*
     climi::*gesture-for-pointer-documetation-cache* *fault-site* *fault-action*
     *sheets-deliveries* *sheets-handled*)
   "Variables that the threads of a trial see as the test thread binds them.")
@@ -460,7 +463,17 @@ stands for the process of the port."))
 (defmethod climb:text-style-mapping ((port threads-port) (text-style text-style)
                                      &optional character-set window)
   (declare (ignore character-set window))
+  (when *threads-while-mapping*
+    (funcall *threads-while-mapping*))
   (list text-style))
+
+(defmethod (setf climb:text-style-mapping)
+    (mapping (port threads-port) (text-style text-style) &optional character-set window)
+  "The null port ignores its fonts, so use the method that other ports have."
+  (let ((method (find-method #'(setf climb:text-style-mapping) '()
+                             (mapcar #'find-class '(t climi::port text-style)))))
+    (funcall (sb-mop:method-function method)
+             (list mapping port text-style character-set window) '())))
 
 (defmacro with-threads-port ((port) &body body)
   `(let* ((climi::*all-ports* '())
@@ -468,14 +481,6 @@ stands for the process of the port."))
           (,port (find-port :server-path '(:threads))))
      (unwind-protect (progn ,@body)
        (destroy-port ,port))))
-
-;;; Properties about something else use synchronized copies of the tables that are not
-;;; safe. Otherwise they would fail now and then.
-
-(defun threads-synchronized-table (table)
-  (let ((copy (make-hash-table :test (hash-table-test table) :synchronized t)))
-    (maphash (lambda (key value) (setf (gethash key copy) value)) table)
-    copy))
 
 ;;; Sheets under the lock of the port
 
@@ -636,10 +641,6 @@ one of them writes. Return the first values."
        (unwind-protect (progn ,@body)
          (setf ,place ,old)))))
 
-(defun threads-check-unique (made)
-  (dolist (objects (rest made))
-    (holds (every #'eq objects (first made)) "threads get different objects")))
-
 (defun gen-threads-count ()
   (gen-integer-in 2 4))
 
@@ -649,23 +650,105 @@ one of them writes. Return the first values."
     (declare (ignore index))
     (loop for number from 1 to 9 collect (funcall make number))))
 
+;;; Text styles, fonts and glyphs are in tables that are read without a lock.
+
+(define-generator gen-threads-table-operations ()
+    (lambda (value)
+      (every (lambda (operation)
+               (typep operation '(cons (member :add :set :remove) (cons (integer 0 60)))))
+             value))
+  (list (frequency (6 (tuple :add (gen-integer-in 0 60) (gen-integer-in 0 9)))
+                   (2 (tuple :set (gen-integer-in 0 60) (gen-integer-in 0 9)))
+                   (1 (tuple :remove (gen-integer-in 0 9))))
+        :max-length 60))
+
+(defun threads-find (table key)
+  (climi::find-shared-entry table key key #'eql))
+
+(defproperty threads.tables.like-a-hash-table ((operations (gen-threads-table-operations)))
+    (:suite :mcclim.properties.threads :cost :stateful)
+  (let ((table (climi::make-shared-table #'eql #'identity)) (model (make-hash-table)))
+    (flet ((value (number) (if (zerop number) nil number)))
+      (loop for (kind first second) in operations
+            do (ecase kind
+                 (:add (holds (eql (climi::ensure-shared-entry (table first first #'eql)
+                                     (value second))
+                                   (alexandria:ensure-gethash first model (value second)))))
+                 (:set (climi::set-shared-entry table first (value second))
+                  (setf (gethash first model) (value second)))
+                 (:remove (flet ((removed-p (value) (eql value (value first))))
+                            (climi::remove-shared-entries table #'removed-p)
+                            (maphash (lambda (key value)
+                                       (when (removed-p value) (remhash key model)))
+                                     model))))
+               (holds (= (climi::shared-table-count table) (hash-table-count model)))
+               (loop for key to 61
+                     do (holds (equal (multiple-value-list (threads-find table key))
+                                      (multiple-value-list (gethash key model)))))))))
+
+(defproperty threads.tables.entries-stay-found
+    ((writers (gen-integer-in 1 3)) (readers (gen-integer-in 1 3)))
+    (:suite :mcclim.properties.threads :cost :stateful)
+  (let* ((table (climi::make-shared-table #'eql #'identity))
+         (size 400)
+         (added (make-array writers :initial-element 0)))
+    (labels ((key (writer number) (+ writer (* writers number)))
+             (check (writer number)
+               (multiple-value-bind (value found) (threads-find table (key writer number))
+                 (holds found "an entry is lost")
+                 (holds (equal value (list (key writer number))) "a value has another key")))
+             (write-entries (writer)
+               (dotimes (number size)
+                 (let ((key (key writer number)))
+                   (climi::ensure-shared-entry (table key key #'eql) (list key)))
+                 (setf (svref added writer) (1+ number))))
+             (read-entries ()
+               (loop for sums = (copy-seq added)
+                     do (dotimes (writer writers)
+                          (loop for number from (max 0 (- (svref sums writer) 20))
+                                  below (svref sums writer)
+                                do (check writer number)))
+                     until (every (lambda (sum) (= sum size)) sums))))
+      (apply #'threads-run
+             (append (loop for writer below writers
+                           collect (let ((writer writer)) (lambda () (write-entries writer))))
+                     (loop repeat readers collect #'read-entries)))
+      (dotimes (writer writers)
+        (dotimes (number size)
+          (check writer number)))
+      (holds (= (climi::shared-table-count table) (* writers size))))))
+
+(defun threads-check-additions (table threads old new)
+  "While this process has the lock of TABLE, another one finds the entry that OLD returns,
+and none of THREADS processes gets the entry that NEW makes. Then all get the same one."
+  (let ((kept (funcall old)) (makers '()) (reader nil))
+    (with-threads-ended ((if reader (cons reader makers) makers))
+      (climi::with-lock-held ((climi::shared-table-lock table))
+        (setf makers (loop for index below threads
+                           collect (threads-start (format nil "maker ~D" index) new)))
+        (threads-settle makers)
+        (holds (= (length (threads-alive makers)) threads) "an entry is added without the lock")
+        (setf reader (threads-start "reader" old))
+        (threads-settle (list reader))
+        (holds (null (threads-alive (list reader))) "a lookup waits for the lock"))
+      (holds (eq (first (first (threads-join (list reader)))) kept))
+      (let ((made (mapcar #'first (threads-join makers))) (found (funcall new)))
+        (holds (every (lambda (object) (eq object found)) made)
+               "processes get different objects")))))
+
 (defproperty threads.shared.text-styles ((threads (gen-threads-count)))
-    (:suite :mcclim.properties.threads
-     :known-failure "two processes that make a text style at once damage the table of text styles")
-  (with-threads-table (table climi::*text-style-hash-table*)
-    (threads-check-unique
-     (threads-check-table table threads
-                          (threads-numbers (lambda (number)
-                                             (make-text-style :fix :roman number)))))))
+    (:suite :mcclim.properties.threads)
+  (let ((climi::*portable-text-styles* (climi::make-shared-table #'eql #'identity)))
+    (threads-check-additions climi::*portable-text-styles* threads
+                             (lambda () (make-text-style nil nil nil))
+                             (lambda () (make-text-style :fix :roman 11)))))
 
 (defproperty threads.shared.extended-text-styles ((threads (gen-threads-count)))
-    (:suite :mcclim.properties.threads
-     :known-failure "two processes that make a text style at once damage the table of text styles")
-  (with-threads-table (table climi::*extended-text-style-hash-table*)
-    (threads-check-unique
-     (threads-check-table table threads
-                          (threads-numbers (lambda (number)
-                                             (make-text-style "Family" "Face" number)))))))
+    (:suite :mcclim.properties.threads)
+  (let ((climi::*extended-text-styles* (climi::make-shared-table #'equal #'sxhash)))
+    (threads-check-additions climi::*extended-text-styles* threads
+                             (lambda () (make-text-style "Family" "Face" 10))
+                             (lambda () (make-text-style (copy-seq "Family") "Face" 11)))))
 
 (defproperty threads.shared.colors ((threads (gen-threads-count)))
     (:suite :mcclim.properties.threads)
@@ -680,55 +763,121 @@ one of them writes. Return the first values."
 ;;; Fonts are kept for each port, and the glyphs for each font.
 
 (defproperty threads.shared.text-style-mappings ((threads (gen-threads-count)))
-    (:suite :mcclim.properties.threads
-     :known-failure "two processes that draw text at once damage the table of fonts of the port")
+    (:suite :mcclim.properties.threads)
   (with-threads-port (port)
-    (let ((styles (loop for size to 9 collect (make-text-style :fix :roman (1+ size)))))
-      (with-threads-table (table (slot-value port 'climi::text-style-mappings))
-        (threads-check-table table threads
-                             (threads-numbers
-                              (lambda (number)
-                                (climb:text-style-mapping port (nth number styles)))))))))
+    (let ((known (make-text-style :fix :roman 10)) (new (make-text-style :fix :roman 11)))
+      (threads-check-additions (climi::port-text-style-mappings port) threads
+                               (lambda () (climb:text-style-mapping port known))
+                               (lambda () (climb:text-style-mapping port new))))))
 
-(defmacro with-synchronized-tables ((&rest variables) &body body)
-  `(let ,(loop for variable in variables
-               collect `(,variable (threads-synchronized-table ,variable)))
-     ,@body))
+(define-generator gen-threads-mapping-changes ()
+    (lambda (value)
+      (every (lambda (change) (typep change '(cons (integer 0 5) (cons (integer 0 5) null))))
+             value))
+  (list (tuple (gen-integer-in 0 5) (gen-integer-in 0 5)) :max-length 8))
+
+(defproperty threads.shared.mapping-changes-are-seen
+    ((changes (gen-threads-mapping-changes)))
+    (:suite :mcclim.properties.threads :cost :stateful)
+  "A change (FROM TO) maps a style to a later style, or else to a font."
+  (with-threads-port (port)
+    (let* ((sizes (loop for size from 10 to 15 collect size))
+           (styles (loop for size in sizes collect (make-text-style :fix :roman size)))
+           (model (make-array 6 :initial-element nil)))
+      (labels ((expected (index)
+                 (let ((mapping (svref model index)))
+                   (cond ((null mapping) (list (nth index styles)))
+                         ((integerp mapping) (expected mapping))
+                         (t mapping))))
+               (check ()
+                 (let ((found (threads-start "reader"
+                                             (lambda ()
+                                               (loop for style in styles
+                                                     collect (climb:text-style-mapping
+                                                              port style))))))
+                   (holds (equal (first (first (threads-join (list found))))
+                                 (loop for index below 6 collect (expected index)))))))
+        (check)
+        (loop for (from to) in changes
+              for font = (format nil "font ~D" to)
+              do (setf (climb:text-style-mapping port (nth from styles))
+                       (if (> to from)
+                           (list :style :fix :roman (nth to sizes))
+                           font)
+                       (svref model from) (if (> to from) to font))
+                 (check))))))
+
+(defproperty threads.shared.mapping-changes-win ((change (gen-member :set :remove)))
+    (:suite :mcclim.properties.threads)
+  "A font that was looked for before a change does not replace the change."
+  (with-threads-port (port)
+    (let* ((style (make-text-style :fix :roman 11))
+           (looking (sb-thread:make-semaphore)) (changed (sb-thread:make-semaphore))
+           (reader (let ((*threads-while-mapping*
+                           (lambda ()
+                             (sb-thread:signal-semaphore looking)
+                             (sb-thread:wait-on-semaphore changed))))
+                     (threads-start "reader"
+                                    (lambda () (climb:text-style-mapping port style))))))
+      (with-threads-ended ((list reader))
+        (holds (sb-thread:wait-on-semaphore looking :timeout *threads-longest*))
+        (ecase change
+          (:set (setf (climb:text-style-mapping port style) "font"))
+          (:remove (climi::remove-shared-entries (climi::port-text-style-mappings port)
+                                                 (constantly t))))
+        (sb-thread:signal-semaphore changed)
+        (let ((old (first (first (threads-join (list reader)))))
+              (now (climb:text-style-mapping port style)))
+          (ecase change
+            (:set (holds (equal now "font")))
+            (:remove (holds (not (eq now old)) "a font from before the change is kept"))))))))
+
+(defproperty threads.shared.font-changes-are-seen ()
+    (:suite :mcclim.properties.threads)
+  (let* ((port (make-instance 'mcclim-raster-image::raster-image-port :server-path '(:raster)))
+         (style (make-text-style :fix :roman 11)) (other (make-text-style :fix :roman 12))
+         (font (climb:text-style-mapping port style)))
+    (setf (climb:text-style-mapping port other) '(:style :fix :roman 11))
+    (holds (eq (climb:text-style-mapping port other) font))
+    (mcclim-truetype::invalidate-port-font-cache port)
+    (let ((new (climb:text-style-mapping port style)))
+      (holds (not (eq new font)) "a font is used whose file is closed")
+      (holds (eq (climb:text-style-mapping port other) new)))
+    (mcclim-truetype::invalidate-port-font-cache port)))
 
 (defproperty threads.shared.fonts ((threads (gen-threads-count)))
     (:suite :mcclim.properties.threads)
-  (with-synchronized-tables (climi::*text-style-hash-table*
-                             climi::*extended-text-style-hash-table*)
-    (let ((port (robust-font-port))
-          (styles (loop for size from 11 to 20
-                        collect (make-text-style :fix :roman size))))
-      (with-threads-table (mappings (slot-value port 'climi::text-style-mappings))
-        (setf (slot-value port 'climi::text-style-mappings)
-              (threads-synchronized-table mappings))
-        (with-threads-table (table (slot-value port 'mcclim-truetype::text-style-cache))
-          (let ((watch (threads-watch-table table))
-                (safe (sb-ext:hash-table-synchronized-p table)))
-            (threads-share threads
-                           (lambda (index)
-                             (unless (zerop index)
-                               (loop until (or safe (threads-watch-waited watch))
-                                     do (sb-thread:thread-yield)))
-                             (climb:text-style-mapping port (nth index styles))))
-            (holds (null (threads-watch-overlap watch)))))))))
+  (let* ((port (robust-font-port))
+         (styles (loop for size from 11 to 20 collect (make-text-style :fix :roman size)))
+         (mappings (slot-value port 'climi::text-style-mappings)))
+    (setf (slot-value port 'climi::text-style-mappings)
+          (climi::make-shared-table #'eq #'sxhash))
+    (unwind-protect
+         (with-threads-table (table (slot-value port 'mcclim-truetype::text-style-cache))
+           (let ((watch (threads-watch-table table))
+                 (safe (sb-ext:hash-table-synchronized-p table)))
+             (threads-share threads
+                            (lambda (index)
+                              (unless (zerop index)
+                                (loop until (or safe (threads-watch-waited watch))
+                                      do (sb-thread:thread-yield)))
+                              (climb:text-style-mapping port (nth index styles))))
+             (holds (null (threads-watch-overlap watch)))))
+      (setf (slot-value port 'climi::text-style-mappings) mappings))))
 
 (defproperty threads.shared.glyphs ((threads (gen-threads-count)))
-    (:suite :mcclim.properties.threads
-     :known-failure "two processes that draw text at once damage the table of glyphs of a font")
-  (let ((font (climb:text-style-mapping (robust-font-port)
-                                        (make-text-style :sans-serif :roman 10))))
-    (with-threads-table (table (slot-value font 'mcclim-truetype::ltr-glyph-info))
-      (threads-check-table table threads
-                           (threads-numbers
-                            (lambda (number)
-                              (mcclim-truetype::font-glyph-info
-                               font (mcclim-truetype::char-glyph-code
-                                     (code-char (+ 64 number)) nil)
-                               :left-to-right)))))))
+    (:suite :mcclim.properties.threads)
+  (let* ((font (climb:text-style-mapping (robust-font-port)
+                                         (make-text-style :sans-serif :roman 10)))
+         (glyphs (slot-value font 'mcclim-truetype::ltr-glyph-info))
+         (table (mcclim-truetype::make-glyph-table)))
+    (flet ((glyph (char)
+             (lambda ()
+               (mcclim-truetype::font-glyph-info
+                font (mcclim-truetype::char-glyph-code char nil) :left-to-right))))
+      (setf (slot-value font 'mcclim-truetype::ltr-glyph-info) table)
+      (unwind-protect (threads-check-additions table threads (glyph #\a) (glyph #\b))
+        (setf (slot-value font 'mcclim-truetype::ltr-glyph-info) glyphs)))))
 
 ;;; A port keeps the cursor of each window that shows one.
 
@@ -804,8 +953,6 @@ one of them writes. Return the first values."
   "Run a frame and its neighbour. Errors of the frame go to HOOK."
   (let ((clim-sys:*multiprocessing-p* t) (*fault-site* nil) (*fault-action* #'fault-signal))
     (with-threads-port (port)
-      (dolist (slot '(climi::text-style-mappings climi::cursors))
-        (setf (slot-value port slot) (threads-synchronized-table (slot-value port slot))))
       (let* ((manager (find-frame-manager :port port))
              (frame (make-application-frame 'robust-fault :frame-manager manager))
              (neighbour (make-application-frame 'robust-neighbour :frame-manager manager))
@@ -873,7 +1020,4 @@ one of them writes. Return the first values."
 (defproperty threads.frames.fault-does-not-stop-neighbour
     ((site (apply #'gen-member *threads-fault-sites*)) (questions (gen-integer-in 1 4)))
     (:suite :mcclim.properties.threads :cost :stateful)
-  (with-synchronized-tables (climi::*text-style-hash-table*
-                             climi::*extended-text-style-hash-table*
-                             climi::*gesture-for-pointer-documetation-cache*)
-    (threads-check-isolation site questions)))
+  (threads-check-isolation site questions))

@@ -66,3 +66,27 @@
 
 (define-regression threads.sheets.reports-keep-inner-windows.pin-1
   threads.sheets.reports-keep-inner-windows -2 0 8 2)
+
+(define-regression threads.tables.like-a-hash-table.growing
+  threads.tables.like-a-hash-table
+  ((:add 0 1) (:add 1 2) (:add 2 3) (:add 3 4) (:add 4 5) (:add 5 6)
+   (:add 6 7) (:add 7 8) (:add 8 9) (:add 9 1) (:add 10 2) (:add 11 3)
+   (:add 12 4) (:add 13 5) (:add 14 6) (:add 15 7) (:add 16 8) (:add 17 9)))
+
+(define-regression threads.tables.like-a-hash-table.nothing
+  threads.tables.like-a-hash-table ((:add 0 0) (:add 0 1) (:set 0 2) (:remove 2) (:add 0 3)))
+
+(define-regression threads.tables.entries-stay-found.pin-1
+  threads.tables.entries-stay-found 2 2)
+
+(define-regression threads.shared.mapping-changes-are-seen.chain
+  threads.shared.mapping-changes-are-seen ((1 4) (4 5) (4 0)))
+
+(define-regression threads.shared.mapping-changes-win.set
+  threads.shared.mapping-changes-win :set)
+
+(define-regression threads.shared.mapping-changes-win.remove
+  threads.shared.mapping-changes-win :remove)
+
+(define-regression threads.shared.font-changes-are-seen.pin-1
+  threads.shared.font-changes-are-seen)

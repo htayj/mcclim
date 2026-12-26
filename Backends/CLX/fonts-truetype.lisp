@@ -15,9 +15,17 @@
   (xlib:render-create-glyph-set
    (xlib:find-standard-picture-format display :a8)))
 
+(defvar *glyph-set-lock* (clim-sys:make-lock "glyph set"))
+
 (defun ensure-glyph-set (port)
   (or (glyph-set port)
-      (setf (glyph-set port) (make-glyph-set (clx-port-display port)))))
+      (let* ((new (make-glyph-set (clx-port-display port)))
+             (glyph-set (clim-sys:with-lock-held (*glyph-set-lock*)
+                          (or (glyph-set port)
+                              (setf (glyph-set port) new)))))
+        (unless (eq glyph-set new)
+          (xlib:render-free-glyph-set new))
+        glyph-set)))
 
 (defun free-glyph-set (port)
   (alexandria:when-let ((glyph-set (glyph-set port)))
@@ -25,7 +33,7 @@
     (setf (glyph-set port) nil)))
 
 (defun draw-glyph-id (port)
-  (incf (next-glyph-id port)))
+  (clim-sys:atomic-incf (next-glyph-id port)))
 
 ;;; Restriction: no more than 65536 glyph pairs cached on a single display. I
 ;;; don't think that's unreasonable. Having keys as glyph pairs is essential for

@@ -113,8 +113,8 @@
               (ash family-key 0))))
 
   (eval-when (:compile-toplevel :load-toplevel :execute)
-    (defvar *text-style-hash-table* (make-hash-table :test #'eql))
-    (defvar *extended-text-style-hash-table* (make-hash-table :test #'equal)))
+    (defvar *portable-text-styles* (make-shared-table #'eql #'identity))
+    (defvar *extended-text-styles* (make-shared-table #'equal #'sxhash)))
 
   (defun make-text-style (family face size)
     (if-let ((key (text-style-key family face size)))
@@ -124,14 +124,20 @@
       ;; A 32-bit key has 24-bit for the output of `size-key'. That's
       ;; around font size 100000.
       (locally (declare (type (unsigned-byte 32) key))
-        (ensure-gethash key *text-style-hash-table*
+        (ensure-shared-entry (*portable-text-styles* key key #'eql)
           (make-text-style-1 family face size)))
       ;; Extended text styles using custom components is cached using
       ;; an appropriate hash table to ensure `EQL' of the same
       ;; extended text styles
-      (ensure-gethash (list family face size)
-          *extended-text-style-hash-table*
-        (make-text-style-1 family face size))))
+      (let ((key (list family face size)))
+        (declare (dynamic-extent key))
+        (multiple-value-bind (style found)
+            (find-shared-entry *extended-text-styles* key (sxhash key) #'equal)
+          (if found
+              style
+              (add-shared-entry *extended-text-styles* (list family face size)
+                                (make-text-style-1 family face size)
+                                (shared-table-epoch *extended-text-styles*)))))))
 
   (defun make-text-style-1 (family face size)
     (make-instance 'standard-text-style
@@ -273,8 +279,10 @@
   (let* ((mappings (port-text-style-mappings port))
          (mapping (if (or (device-font-text-style-p text-style)
                           (text-style-fully-specified-p text-style))
-                      (ensure-gethash text-style mappings (call-next-method))
-                      (or (gethash text-style mappings) (call-next-method)))))
+                      (ensure-shared-entry (mappings text-style (sxhash text-style) #'eq)
+                        (call-next-method))
+                      (or (find-shared-entry mappings text-style (sxhash text-style) #'eq)
+                          (call-next-method)))))
     (if (mapping-to-style-p mapping)
         (text-style-mapping port (mapped-text-style port text-style))
         mapping)))
@@ -284,9 +292,9 @@
 
 (defun mapped-text-style (port text-style)
   "Follow the mappings from TEXT-STYLE to other styles up to one that has a font."
-  (loop with mappings = (port-text-style-mappings port)
+  (loop with cells = (shared-table-cells (port-text-style-mappings port))
         for style = text-style then (parse-text-style (rest mapping))
-        for mapping = (gethash style mappings)
+        for mapping = (values (find-in-cells cells style (sxhash style) #'eq))
         when (member style seen)
           do (error "The mapping of ~S to other text styles comes back to it." text-style)
         collect style into seen
@@ -303,14 +311,13 @@
   (declare (ignore character-set window))
   (cond ((consp mapping)
          (check-type mapping (cons (eql :style) (cons t (cons t (cons t null)))))
-         (setf (gethash text-style (port-text-style-mappings port)) mapping))
+         (set-shared-entry (port-text-style-mappings port) text-style mapping))
         (t (call-next-method))))
 
 (defmethod (setf text-style-mapping)
     (mapping (port port) (text-style text-style) &optional character-set window)
   (declare (ignore character-set window))
-  (setf (gethash text-style (port-text-style-mappings port))
-        mapping))
+  (set-shared-entry (port-text-style-mappings port) text-style mapping))
 
 (defmethod make-device-font-text-style (port font-name)
   (let ((text-style (make-instance 'device-font-text-style

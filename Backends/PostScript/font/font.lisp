@@ -185,7 +185,7 @@ font FONT-INFO has no glyph for it, or NIL.")
   (when (not (gethash mapping *font-metrics*))
        (cerror "Ignore." "Mapping text style ~S to an unknown font ~S."
                text-style mapping))
-     (setf (gethash text-style (port-text-style-mappings port)) mapping))
+  (climi::set-shared-entry (port-text-style-mappings port) text-style mapping))
 
 ;; The following four functions should be rewritten: AFM contains all
 ;; needed information

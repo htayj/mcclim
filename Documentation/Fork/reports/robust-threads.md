@@ -9,8 +9,8 @@ Brief 6.3 of `Documentation/Fork/plans/properties.md`, and the error that
 - The error seen once is explained: two processes that make a text style at the same time
   damage `*text-style-hash-table*`.
 - 10 known failures: 8 shared tables without a lock, one timer that wakes nobody, and one
-  that needs no threads (`sheets.reports-keep-inner-windows`). 5 of them are fixed, see
-  "Fixed on `w/fix-threads`".
+  that needs no threads (`sheets.reports-keep-inner-windows`). The first 9 are fixed, see
+  "Fixed on `w/fix-threads`". The last one is still a known failure and belongs to fix-port.
 - Concurrent queues, port lock, selections and the isolation of two frames held.
 
 ## The error seen once
@@ -101,8 +101,8 @@ success" when the product is fixed.
 
 ## Fixed on `w/fix-threads`
 
-Five of the known failures are fixed. Their pins are normal cases now, and each has a
-planted defect that undoes the fix.
+Nine of the known failures are fixed. Their pins are normal cases now, and each has a
+planted defect that undoes the fix. The first five:
 
 | Property | Fix | Planted defect |
 |---|---|---|
@@ -125,13 +125,83 @@ Checked with 3a2ed880 merged: thread suite on seeds 1 and 1601, planted on the s
 `scripts/test` (87 warnings), all with exit 0. The replays, the parity probes and the full
 seeds were not run here.
 
+### Text styles, fonts and glyphs
+
+These four tables are used for each drawing, so a lookup takes no lock and allocates
+nothing. They have a type of their own, `Silex/utilities/shared-tables.lisp`: open
+addressing in one vector. All changes take the lock of the table. A new entry gets its value
+before its key, with a barrier between, and an entry that readers may see is never changed. A
+larger table, and any change other than an addition, makes a new vector and publishes it whole.
+
+| Property | Planted defect |
+|---|---|
+| `shared.text-styles` | `portable-styles-are-replaced` |
+| `shared.extended-text-styles` | `extended-styles-are-replaced` |
+| `shared.text-style-mappings` | `mappings-are-replaced` |
+| `shared.glyphs` | `glyphs-are-replaced` |
+| The table type itself | `additions-take-no-lock`, `larger-table-loses-an-entry` |
+| `shared.mapping-changes-are-seen` | `changes-do-not-replace` |
+| `shared.mapping-changes-win` | `old-fonts-are-kept` |
+| `shared.font-changes-are-seen` | `closed-fonts-stay-in-use` |
+
+A planted defect is listed at the property it was made for. The run may catch it with another.
+
+- **Equal styles are EQ**, also when several processes make one at once. This is pinned: all
+  makers wait at the lock and must then return one object.
+- **Changes are seen by the next lookup in every process.** A font that was looked for before
+  a change is used by that caller but not kept. A chain of mapped styles is followed within
+  one state of the table.
+- `invalidate-port-font-cache` removes the TrueType fonts from the mappings of the port.
+  Before, the port went on using fonts whose files were closed.
+- **No table grows more than before.** There is one entry for each key, and the old vectors
+  are garbage.
+- `(setf text-style-mapping)` copies the table of the port, so its price grows with the
+  number of styles in use.
+- On CLX, glyph numbers are counted atomically and a port gets one glyph set. Two processes
+  that need the same new glyph at once may both send it, and one copy stays unused in the
+  server. This has no test, because it needs an X server.
+
+**Why the hash is stable.** A hash table with objects as keys hashes by address. SBCL 2.6.8
+allows several readers, and lets one of them rehash after a collection moved a key. Its source
+says of `check-excessive-probes` that a reader caught by this could "falsely signal a corrupt
+chain". So the tables hash by `sxhash`, which is stable for a style.
+
+**Stress with collections.** Four readers, 300 styles as keys, full collections in a loop, no
+misses. This SBCL has the mark-region collector, which rarely moves objects: in two first runs
+no key moved, so they show nothing. With compaction forced:
+
+| Table | Collections | With moved keys | Moves | Lookups | Errors |
+|---|---|---|---|---|---|
+| Shared table | 453 | 70 | 8,509 | 12.1 million | 0 |
+| Plain EQ table | 448 | 72 | 8,950 | 5.9 million | 0 |
+
+The plain table did not fail either. The reason against it is the source, not this run.
+
+**Price of a hit**, median of 7 runs in ns. The two columns "before" are from an earlier run.
+
+| Lookup | Before, 1 thread | Before, 4 threads | Now, 1 thread | Now, 4 threads |
+|---|---|---|---|---|
+| Portable style | 29 | 38 | 27.5 | 33.3 |
+| Style with named fonts | 78 | 165 | 50.8 | 60.0 |
+| Font of a style | 41 | 48 | 42.5 | 50.0 |
+| Glyph | 18 | 73 | 9.2 | 13.3 |
+
+Hits allocate nothing; before, one with named fonts took 48 bytes. The real case, 10,000
+strings on the raster backend, was measured with the trial variants only: 0.98 to 1.03 of
+the old time, with noise of about 2 %. It was not repeated with the final code.
+
+Checked with 28944d41 merged: thread suite on seeds 1 and 1601 (53 checks), planted on seed
+1601 (21 of 21 pinned; also on seed 1 before the merge), suites `presentations`, `input`,
+`commands` and `render` on seed 1, and `scripts/test` (87 warnings), all with exit 0. The
+replays, the parity probes, the full seeds and CLX and SDL2 were not run here.
+
 ## Shared tables
 
 "Tested" means by a property of this suite. "Read" means that only the source was read.
 
 | Table | Shared by | Synchronized | State |
 |---|---|---|---|
-| The 8 above | See above | No | Tested, known failures |
+| The 8 above | See above | Fixed, see above | Tested, passes |
 | `*color-hash-table*` | All frames | Yes, SBCL synchronizes weak tables | Tested, passes. Two processes may get two objects for one color |
 | `:selection-boxes`, `:selection-actions` of a port | Frames of a port | No, but used under the port lock | Tested, passes |
 | `clim->resource`, `sdl2->resource`, `sdl2->manager` (SDL2) | Frames of a port | Yes | Read. `register-resource` still tests and inserts in two steps; see "Seen once" in `robust-faults.md` for its failed assertion |
@@ -140,7 +210,7 @@ seeds were not run here.
 | `color-table` (CLX) | Frames of a port | No | Read: `ensure-gethash` without a lock, `Backends/CLX/medium.lisp:19`. Suspected |
 | `cursor-table` (CLX) | Frames of a port | No | Read: written when the port is made |
 | `help-buffers` (CLX) | One mirror | No | Read: one frame, unless another process draws into it |
-| `font-loader-cache`, `font-family-cache`, `font-direct-cache`, `back-memory-cache` | Frames of a port, the last one all ports | No, but used under `*zpb-font-lock*` | Read. `invalidate-port-font-cache` clears them without that lock |
+| `font-loader-cache`, `font-family-cache`, `font-direct-cache`, `back-memory-cache` | Frames of a port, the last one all ports | No, but used under `*zpb-font-lock*` | Read |
 | `*text-styles*`, `*replacement-font-cache*`, faces and glyphs (FreeType) | All frames | No | Read. Suspected |
 | `naive-atlas` | One medium | No | Read: one frame |
 | Commands and names of a command table, `*command-tables*`, `*command-parser-table*` | All frames | No | Read: written by definitions and by `add-command-to-command-table`, so a frame that changes a shared command table at run time is exposed |
@@ -154,9 +224,8 @@ A graft and a frame manager have no hash tables. Their lists are covered by `fix
 
 Next to the tables, by reading only:
 
-- `Backends/CLX/fonts-truetype.lisp:28` increments `next-glyph-id` without a lock, and
-  `ensure-glyph-set` tests and sets in two steps. Two processes could give one glyph id to
-  two letters. There was no test for it, because it needs an X server.
+- `Backends/CLX/fonts-truetype.lisp` incremented `next-glyph-id` without a lock, and
+  `ensure-glyph-set` tested and set in two steps. Both are fixed, without a test.
 - `make-graft :around` pushes on `port-grafts`, and the property list of a port is changed,
   both without a lock.
 
@@ -170,6 +239,8 @@ Next to the tables, by reading only:
 | `queue.timers-arrive-once` | Timers from 1 to 4 threads arrive once and not early |
 | `sheets.port-lock-keeps-invariants` | Threads adopt, disown, enable, move, focus and inject input, each operation under the port lock. The sheets then agree with the model (`sheets-check-world`), and no degrafted sheet is pressed or has a cursor |
 | `sheets.reports-keep-inner-windows` | Reports about a window that was moved leave it and the window inside it as the program set them. One process; known failure |
+| `tables.like-a-hash-table` | Additions, changes and removals leave a shared table with the entries of a hash table |
+| `tables.entries-stay-found` | While 1 to 3 processes add 400 entries each, 1 to 3 others find every entry that was added, with its own value |
 | `shared.*` | See above |
 | `frames.fault-does-not-stop-neighbour` | A frame in its own process signals at one of 8 places and is held in the debugger. The other frame on the port answers 1 to 4 commands. The first goes on after its restart, and both end |
 
@@ -190,12 +261,14 @@ Differences from the brief:
   whole run: SBCL cannot describe every frame of an interrupted thread, and printing the
   backtrace signalled `unknown-code-location` where no handler was left. With busy readers
   and a limit of 1/5 s the old code ended the process; the new one survived 100 such trials.
-- The two-frame property runs with synchronized copies of the unsafe tables. Otherwise the
-  known failures would make it fail now and then.
+- The two-frame property ran with synchronized copies of the unsafe tables until these were
+  fixed. It uses the tables of the product now.
 
 A failure of these properties depends on the scheduler, so a replay with its seed may pass.
 
 ## Hit rates
+
+Measured before the fixes.
 
 Each pin ran 100 times or more in one image.
 
@@ -248,7 +321,8 @@ collection was suspected, and is not the cause: it woke the reader 0 of 20 times
 | Run | Thread suite |
 |---|---|
 | `scripts/properties --suite threads` | 24 to 30 s, with the build. The part without the build was not measured, so a full run grows by less than that |
-| `scripts/properties --planted --suite threads` | 84 s and 128 s, each beside two other suites |
+| `scripts/properties --planted --suite threads`, 7 defects | 84 s and 128 s, each beside two other suites |
+| The same with 21 defects, alone | 548 s |
 
 The suite is separate from `robust`, which took 1415 s and 1467 s in the same planted runs.
 

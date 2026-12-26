@@ -98,7 +98,7 @@
    (lock
     :initform (make-recursive-lock "port lock")
     :accessor port-lock)
-   (text-style-mappings :initform (make-hash-table :test #'eq)
+   (text-style-mappings :initform (make-shared-table #'eq #'sxhash)
                         :reader port-text-style-mappings)
    (focused-sheet :initform nil :accessor port-focused-sheet
                   :reader port-keyboard-input-focus
