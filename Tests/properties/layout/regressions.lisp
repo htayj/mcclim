@@ -172,3 +172,10 @@
 
 (define-regression layout.setter.label.pin-2 layout.setter.label
   :column (toggle-button :label "abcabc") ((push-button :label "b" :width 30)) ("abc" "a") 0 t)
+
+(define-regression layout.setter.text-style.pin-1 layout.setter.text-style
+  :row (list-pane :items ("ab" "cdefg" "h") :value "h") ((push-button :label "abc"))
+  ((:fix :roman 14) (:serif :bold 9)) 0 nil)
+
+(define-regression layout.setter.editable.pin-1 layout.setter.editable
+  (text-field :value "abc") () t nil)

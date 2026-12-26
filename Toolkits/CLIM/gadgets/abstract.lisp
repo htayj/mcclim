@@ -342,6 +342,12 @@ and must never be nil.")
   (:documentation "The value is a string")
   (:default-initargs :value ""))
 
+(defmethod gadget-editable-p ((gadget text-field))
+  (editable-p gadget))
+
+(defmethod (setf gadget-editable-p) (value (gadget text-field))
+  (setf (editable-p gadget) value))
+
 (defmethod gadget-current-selection ((gadget text-field))
   nil)
 

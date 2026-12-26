@@ -166,7 +166,8 @@ interface management system."
                                            (:file "palettes")
                                            (:file "motion-translators")
                                            (:file "input-cursor")
-                                           (:file "franz-names"))))))
+                                           (:file "franz-names")
+                                           (:file "silica-names"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 

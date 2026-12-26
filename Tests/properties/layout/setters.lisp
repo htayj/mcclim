@@ -107,6 +107,16 @@
      (dolist (pane (sheet-children (frame-panes frame)))
        (dispatch-repaint pane +everywhere+)))))
 
+(defun nearly-equalp (first second)
+  "EQUALP, but numbers may differ by what the rounding of floats leaves."
+  (cond ((and (numberp first) (numberp second))
+         (< (abs (- first second)) 1/100))
+        ((and (consp first) (consp second))
+         (and (nearly-equalp (car first) (car second))
+              (nearly-equalp (cdr first) (cdr second))))
+        (t
+         (equalp first second))))
+
 (defun check-setter-frame (direction descriptors new-descriptors change &key other-process)
   "CHANGE sets the panes of a shown frame made with DESCRIPTORS so that it should look like
 one made with NEW-DESCRIPTORS and laid out in the same window."
@@ -124,11 +134,11 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
                          (lambda () (funcall change frame)))))
            (geometry (setter-geometry frame))
            (picture (setter-picture frame)))
-      (holds (equal size (setter-size frame)) "The window changed its size")
+      (holds (equalp size (setter-size frame)) "The window changed its size")
       (with-setter-frame (fresh direction new-descriptors)
         (apply #'layout-frame fresh size)
-        (holds (equal (setter-geometry fresh) geometry))
-        (holds (equalp (setter-picture fresh) picture)))
+        (holds (nearly-equalp (setter-geometry fresh) geometry))
+        (holds (nearly-equalp (setter-picture fresh) picture)))
       (loop for name from 0
             for old in descriptors
             for new in new-descriptors
@@ -136,7 +146,7 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
             unless (equal old new)
               do (holds (not (null painted)) "Pane ~D was not painted" name)
                  (holds (subsetp (remove name picture :key #'first :test-not #'eql)
-                                 drawing :test #'equalp)
+                                 drawing :test #'nearly-equalp)
                         "Pane ~D was painted with an old value or place" name)))))
 
 (defun gen-setter-label ()
@@ -183,3 +193,64 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
       (holds (null (drawn-in-setter-frame
                     (lambda ()
                       (setf (gadget-label (setter-pane frame 0)) (copy-seq label)))))))))
+
+;;; Colors and text styles
+
+(defun gen-setter-pane ()
+  (gen-member '(push-button :label "abc")
+              '(push-button :label "abc" :width 90)
+              '(toggle-button :label "abc" :value t)
+              '(slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc")
+              '(list-pane :items ("ab" "cdefg" "h") :value "h")
+              '(option-pane :items ("ab" "cdefg" "h") :value "h")
+              '(text-field :value "abc def")
+              '(text-editor :value "abc def" :ncolumns 9 :nlines 2)
+              '(label-pane :label "abc")))
+
+(defun gen-setter-style ()
+  (generator (tuple (gen-member :fix :serif) (gen-member :roman :bold) (gen-member 5 9 14))))
+
+(defun check-pane-setter (setter option direction descriptors values index other-process
+                          &key (key #'identity))
+  (let* ((index (mod index (length descriptors)))
+         (new (copy-list descriptors)))
+    (setf (nth index new) (descriptor-with (nth index new) option
+                                             (funcall key (alexandria:lastcar values))))
+    (check-setter-frame direction descriptors new
+                        (lambda (frame)
+                          (dolist (value values)
+                            (funcall setter value (setter-pane frame index))))
+                        :other-process other-process)))
+
+(defproperty layout.setter.text-style
+    ((direction (gen-member :row :column))
+     (first (gen-setter-pane))
+     (others (list (gen-setter-pane) :max-length 3))
+     (styles (tuple (gen-setter-style) (gen-setter-style)))
+     (index (gen-natural))
+     (other-process (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (check-pane-setter #'(setf pane-text-style) :text-style direction (cons first others)
+                     styles index other-process
+                     :key (lambda (style) (apply #'make-text-style style))))
+
+(defproperty layout.setter.foreground
+    ((direction (gen-member :row :column))
+     (first (gen-setter-pane))
+     (others (list (gen-setter-pane) :max-length 3))
+     (inks (tuple (gen-member +red+ +blue+) (gen-member +green+ +yellow+)))
+     (index (gen-natural))
+     (other-process (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (check-pane-setter #'(setf pane-foreground) :foreground direction (cons first others)
+                     inks index other-process))
+
+(defproperty layout.setter.editable
+    ((first (gen-member '(text-field :value "abc") '(text-editor :value "abc")))
+     (others (list (gen-setter-pane) :max-length 2))
+     (old (gen-boolean))
+     (other-process (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (check-pane-setter #'(setf silica:gadget-editable-p) :editable-p :row
+                     (cons (descriptor-with first :editable-p old) others)
+                     (list (not old)) 0 other-process))

@@ -338,6 +338,19 @@ add output recording facilities. It is not instantiable."))
       (setf (stream-dirty-region self) +nowhere+))))
 
 ;;; 16.4.1 The Output Recording Stream Protocol
+(defmethod (setf stream-output-history)
+    (history (stream standard-output-recording-stream))
+  (check-type history stream-output-history-mixin)
+  (let ((old-history (stream-output-history stream)))
+    (unless (eq history old-history)
+      (stream-close-text-output-record stream)
+      (setf (slot-value old-history 'stream) nil
+            (slot-value history 'stream) stream
+            (slot-value stream 'output-history) history)
+      (when (eq old-history (stream-current-output-record stream))
+        (setf (stream-current-output-record stream) history))))
+  history)
+
 (defmethod (setf stream-recording-p) :around
     (recording-p (stream standard-output-recording-stream))
   (let ((old-val (stream-recording-p stream)))

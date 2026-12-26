@@ -5,6 +5,18 @@ code. The groups that were agreed on are added one by one:
 
 ## For applications
 
+**F1, setters for a pane that is on the screen:**
+
+- `(setf pane-foreground)` and `(setf pane-text-style)` work on all panes, and
+  `(setf stream-output-history)` on stream panes. The pane is painted at once. After a new text
+  style or output history it also gets the space that its contents ask for, within the window as
+  it is. The same value again does nothing. They may be called from another thread. On Genera the
+  setters only store the value. A text style can be a list such as `(:fix :roman 10)`.
+- `silica:gadget-editable-p` reads and sets whether the user can change the text of a text field
+  or text editor. The cursor now comes and goes at once; before, it stayed until the next paint.
+- The package `CLIM-SILICA`, nickname `SILICA`, is there for ported code. It has only names that
+  Genera and Franz have there. A name that `CLIM` exports too is the same symbol.
+
 **C1, names of Franz CLIM, in `CLIM`:**
 
 - **A callback can be a list** of a function and more arguments. The function gets the gadget,
@@ -83,8 +95,8 @@ name without a use there can still have one elsewhere.
 | **S3** scrolling, used | 4 | What is scrolled, and its scroll bars. `plot.lisp` uses the first | both | slots of `scroller-pane` without readers | add |
 | **S4** classes to build on | 3 | Superclasses for own sheets and panes. `simple-test.lisp` uses the first | mixed | `basic-sheet`, `sheet-leaf-mixin` with `basic-pane`, internal `composite-pane` | add as second class names |
 | **S5** sheets and frames | 4 | Window of a sheet; whether the user gave position and size; calling a callback | both | internal `get-top-level-sheet`, slots of the frame, internal `invoke-callback` | add, thin |
-| **F1** used by the demos | 7 | Change a pane or gadget while it runs, move a point, use an own output history | mixed | `reinitialize-instance`, `(setf rectangle-edges*)`; no way for points and histories | add |
-| **F2** useful, reader is here | 19 | Writers for what can only be read here | mixed | `activate-gadget` and `deactivate-gadget` for the first, nothing for most | add |
+| **F1** used by the demos | 7 | Change a pane or gadget while it runs, move a point, use an own output history | mixed | `reinitialize-instance`, `(setf rectangle-edges*)`; no way for points and histories | add four; the setters of points and boxes are left out, see below |
+| **F2** useful, reader is here | 19 | Writers for what can only be read here | mixed | `activate-gadget` and `deactivate-gadget` for the first, nothing for most | add 12, without those of boxes |
 | **C1** used by demos or Scigraph | 12 | Is the stream in color; icons as a view; several colors at once; selected text; run a callback as a command; a pane with children at fixed places; end an activity; keys of a gesture | Franz | `palette-color-p` of the frame palette, `add-color-to-palette`, `bboard-pane`; the others have nothing | add, two as aliases |
 | **C2** methods an application writes | 6 | Other words in the pointer documentation line, another message for wrong input in a dialog, a sheet that gets the keyboard | Franz | the letters are a constant; `note-input-focus-changed` | add the first four, the last two as aliases |
 
@@ -122,9 +134,10 @@ name without a use there can still have one elsewhere.
 
 The fork has no package of this name, and `CLIM-SYS` or `CLIM` would be the wrong place for
 names that Genera and Franz do not have there. Ported code writes `silica:viewport-contents-extent`.
-Proposal: a package `CLIM-SILICA` with the nickname `SILICA`. It exports the names of S1 to S5
-and the 20 names of the Genera package that the fork already exports from another one, such as
-`make-medium` and `raise-mirror`. `CLIM` gets none of the new Silica names, so nothing can clash.
+So there is a package `CLIM-SILICA` with the nickname `SILICA`. It exports the names of S1 to S5,
+as they are added, and the 20 names of the Genera package that the fork already exports from
+another one, such as `make-medium` and `raise-mirror`. `CLIM` gets none of the new Silica names,
+so nothing can clash.
 
 ## S7: the same under another name
 
@@ -148,18 +161,31 @@ and the 20 names of the Genera package that the fork already exports from anothe
 | `window-shift-visible-region` | `scroll-extent` |
 | `process-event-locally` | `handle-event` |
 | `medium-text-bounding-box` | `text-bounding-rectangle*` |
+| `(setf point-x)`, `(setf point-y)` | make a new point |
+| `(setf bounding-rectangle*)`, `(setf rectangle-min-x)` and the others of a box | a new box from `make-bounding-rectangle`; for a record `(setf output-record-position)`; for a sheet `move-and-resize-sheet` |
 
-## Points to know before any code
+`(setf rectangle-edges*)` exists in the fork and changes a box in place. Use it only on a box that
+nothing else holds: the region of a sheet would change without a notification. In the fork itself
+`update-graft-region` of the SDL2 backend does that, but nothing calls it.
 
-- `(setf gadget-active-p)` has to go through `activate-gadget` and `deactivate-gadget`, and
-  `(setf pane-foreground)` and `(setf pane-text-style)` have to repaint and to ask for space.
-- `(setf point-x)` makes points mutable. `graphics-editor.lisp` moves the handles of its
-  objects that way. A point that is a constant in a program must not be changed.
-- **Not a name, but found with them:** in Franz a callback can be a list of a function and more
-  arguments, and `command-callback` returns such a list. The specification does not have it. In
-  the fork a list as a callback is an error when the gadget is used.
-- Meanings were read in the source of Franz. Genera was not asked again: what the groups
-  to be added do there needs probes first.
+## Points and boxes that change in place: left out
+
+Measured on Genera: a line made from a point that is moved keeps its old box, and
+`(setf rectangle-max-x)` on the region of a sheet changes the sheet without a word to anyone.
+The fork is worse off, since polygons keep the box that they computed.
+
+If a program needs movable points one day: a class `mutable-point`, a subclass of
+`standard-point`, has the setters, and on other points they stay an error. `make-polygon`,
+`make-polyline`, `make-polybezier` and `make-bezigon` put a fixed copy of such a point in the
+region, so a cached box stays right. The graphics editor of Franz would then need only another
+superclass for its handles.
+
+## Points to know
+
+- `(setf gadget-active-p)` has to go through `activate-gadget` and `deactivate-gadget`.
+- On Genera the setters of a shown pane were tried: they store the value, and the pane keeps its
+  size and its picture. Stream panes have no `pane-foreground` or `pane-text-style` there.
+  `(setf gadget-editable-p)` is there for sliders as well.
 
 ## All names
 

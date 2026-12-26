@@ -35,6 +35,12 @@
    "This class implements a pane that supports the CLIM graphics,
     extended input and output, and output recording protocols."))
 
+(defmethod (setf stream-output-history) :around (history (pane clim-stream-pane))
+  (let ((old-history (stream-output-history pane)))
+    (multiple-value-prog1 (call-next-method)
+      (unless (eq history old-history)
+        (note-pane-contents-changed pane)))))
+
 (defun recorded-updating-record (pane)
   "The top level updating output record of PANE, unless it was cleared or erased."
   (when-let ((record (updating-record pane)))

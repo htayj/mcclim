@@ -2466,8 +2466,58 @@
    #:destination-file
    #:destination-element-type))
 
+;;; The names that CLIM-SILICA has on Genera and in Franz CLIM and CLIM has not, for ported
+;;; code. A name that another package exports is the same symbol here.
+(defpackage :clim-silica
+  (:use)
+  (:nicknames :silica)
+  (:import-from :clim
+   #:*undefined-text-style*
+   #:bury-mirror
+   #:generic-list-pane
+   #:generic-option-pane
+   #:grid-pane
+   #:make-medium
+   #:raise-mirror
+   #:scroll-down-line-callback
+   #:scroll-down-page-callback
+   #:scroll-to-bottom-callback
+   #:scroll-to-top-callback
+   #:scroll-up-line-callback
+   #:scroll-up-page-callback
+   #:sheet-with-medium-mixin
+   #:slider-decimal-places
+   #:space-requirement-combine
+   #:standard-sheet-input-mixin)
+  (:import-from :clim-backend
+   #:find-port-type
+   #:invoke-with-output-to-pixmap
+   #:make-frame-manager)
+  (:export
+   #:*undefined-text-style*
+   #:bury-mirror
+   #:find-port-type
+   #:gadget-editable-p
+   #:generic-list-pane
+   #:generic-option-pane
+   #:grid-pane
+   #:invoke-with-output-to-pixmap
+   #:make-frame-manager
+   #:make-medium
+   #:raise-mirror
+   #:scroll-down-line-callback
+   #:scroll-down-page-callback
+   #:scroll-to-bottom-callback
+   #:scroll-to-top-callback
+   #:scroll-up-line-callback
+   #:scroll-up-page-callback
+   #:sheet-with-medium-mixin
+   #:slider-decimal-places
+   #:space-requirement-combine
+   #:standard-sheet-input-mixin))
+
 (defpackage :clim-internals
-  (:use :clim :clim-sys :clim-extensions :clim-backend :clim-lisp)
+  (:use :clim :clim-sys :clim-extensions :clim-backend :clim-silica :clim-lisp)
   (:nicknames :climi)
   (:local-nicknames (:mop #:c2mop))
   (:import-from #:alexandria #:make-keyword #:emptyp #:last-elt #:assoc-value #:xor)

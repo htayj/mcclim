@@ -109,3 +109,7 @@
   (lambda (pane)
     (when (sheet-grafted-p pane)
       (dispatch-repaint pane +everywhere+))))
+
+(define-planted-defect layout.old-text-measures-are-kept
+    (:suite :mcclim.properties.layout :function climi::forget-text-measures)
+  (constantly nil))
