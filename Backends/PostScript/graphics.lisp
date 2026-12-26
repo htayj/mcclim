@@ -432,9 +432,8 @@ state KINDS set. STREAM is bound to the stream to write to."
                               start end
                               align-x align-y
                               toward-x toward-y transform-glyphs)
-  (setq string (if (characterp string)
-                   (make-string 1 :initial-element string)
-                   (subseq string start end)))
+  (setf string (representable-string medium (subseq (string string) start end)
+                                     (medium-font medium)))
   (with-postscript-drawing (file-stream medium :color :text-style)
     (multiple-value-bind (total-width total-height final-x final-y baseline)
         (let* ((font-name (medium-font medium))

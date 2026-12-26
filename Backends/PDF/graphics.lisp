@@ -121,9 +121,8 @@ state KINDS set."
                               start end
                               align-x align-y
                               toward-x toward-y transform-glyphs)
-  (unless (and (zerop start)
-               (or (null end) (= end (length string))))
-    (setf string (subseq string 0 end)))
+  (setf string (clim-postscript-font:representable-string medium (subseq (string string) start end)
+                                     (medium-font medium)))
   (with-pdf-drawing (medium :color)
     (pdf:in-text-mode
       (pdf-actualize-graphics-state medium :text-style)

@@ -65,7 +65,8 @@
        (loop for drawer in drawers
              for index from 1
              do (with-output-to-drawing-stream
-                    (stream :svg source :width +drawing-side+ :height +drawing-side+)
+                    (stream :svg source :width +drawing-side+ :height +drawing-side+
+                                        :dpi 72)
                   (draw-on-white stream drawer))
                 (uiop:run-program
                  (list "rsvg-convert" "-b" "white" "-w" (princ-to-string +drawing-side+)
@@ -280,3 +281,83 @@ distance of at most 2, so that smooth and sharp edges agree."
                      '(0 0 100 60))
               "Ghostscript found ~A" report)))
       (skip "gs is not on PATH")))
+
+;;; Text is not the same on two backends, so only its place is checked.
+
+(defun ink-box (picture)
+  "The smallest box (LEFT TOP RIGHT BOTTOM) that holds the dark pixels."
+  (let ((rows '()) (columns '()))
+    (dotimes (row (array-dimension picture 0))
+      (dotimes (column (array-dimension picture 1))
+        (when (< (ldb (byte 8 8) (aref picture row column)) 128)
+          (push row rows)
+          (push column columns))))
+    (when rows
+      (list (reduce #'min columns) (reduce #'min rows)
+            (1+ (reduce #'max columns)) (1+ (reduce #'max rows))))))
+
+(defun check-text (texts)
+  "TEXTS is a list of (NAME EXPECTED-BOX DRAWER)."
+  (dolist (type '(:pdf :ps :svg))
+    (if (document-program-p type)
+        (loop for (name expected) in texts
+              for picture in (document-pictures type (mapcar #'third texts))
+              for found = (ink-box picture)
+              do (is (and found
+                          (every (lambda (a b) (<= (abs (- a b)) 10)) expected found))
+                     "~A on ~A: ink in ~A, expected ~A" name type found expected))
+        (skip "~A is not on PATH" (cdr (assoc type *document-programs*))))))
+
+(defmacro define-texts (name (stream) &body texts)
+  `(test ,name
+     (check-text (list ,@(loop for (label box . forms) in texts
+                               collect `(list ,label ',box (lambda (,stream) ,@forms)))))))
+
+(define-texts ledger.documents.text (stream)
+  ("baseline" (103 71 126 100)
+   (draw-text* stream "H" 100 100 :text-size 40 :text-family :sans-serif))
+  ("top right" (74 108 97 137)
+   (draw-text* stream "H" 100 100 :text-size 40 :text-family :sans-serif
+                                  :align-x :right :align-y :top))
+  ("bottom center" (88 62 112 91)
+   (draw-text* stream "H" 100 100 :text-size 40 :text-family :sans-serif
+                                  :align-x :center :align-y :bottom))
+  ("downwards" (100 103 129 126)
+   (draw-text* stream "H" 100 100 :text-size 40 :text-family :sans-serif
+                                  :toward-x 100 :toward-y 200))
+  ("second line" (103 117 126 146)
+   (draw-text* stream (format nil "~%H") 100 100 :text-size 40 :text-family :sans-serif))
+  ("part of a string" (103 71 126 100)
+   (draw-text* stream "WWHWW" 100 100 :start 2 :end 3
+                                      :text-size 40 :text-family :sans-serif))
+  ("position is scaled" (103 71 126 100)
+   (with-scaling (stream 2 2)
+     (draw-text* stream "H" 50 50 :text-size 40 :text-family :sans-serif)))
+  ("glyphs are scaled" (103 71 126 100)
+   (with-scaling (stream 2 2)
+     (draw-text* stream "H" 50 50 :text-size 20 :text-family :sans-serif
+                                  :transform-glyphs t)))
+  ("rotated with the medium" (100 103 129 126)
+   (with-rotation (stream (/ pi 2) (make-point 100 100))
+     (draw-text* stream "H" 100 100 :text-size 40 :text-family :sans-serif
+                                    :transform-glyphs t))))
+
+(defun document-warnings (type drawer)
+  (let ((warnings '()))
+    (handler-bind ((warning (lambda (warning)
+                              (push warning warnings)
+                              (muffle-warning warning))))
+      (write-document type drawer))
+    (mapcar #'princ-to-string warnings)))
+
+(test ledger.documents.missing-glyphs
+  "A character without a glyph is replaced and reported once in a document."
+  (dolist (type '(:pdf :ps))
+    (let ((warnings (document-warnings
+                     type
+                     (lambda (stream)
+                       (dotimes (index 3)
+                         (draw-text* stream (format nil "a~Cb" (code-char 955))
+                                     20 (* 20 index)))))))
+      (is (= 1 (length warnings)))
+      (is (search "glyph" (first warnings))))))
