@@ -16,8 +16,7 @@ display replayed the records of the window 13 times without a scroller and 31 ti
 `dispatch-repaint-region` repaints only what is new, if
 
 - the pane keeps its place, its new region contains the old one, and both are rectangles;
-- it is only moved against the window. Text is not scaled with its records, so a part of a scaled
-  pane cannot be repainted on its own;
+- its transformation into window coordinates is a translation. Scaled panes keep the full repaint;
 - it was repainted whole by a change of its geometry since it was grafted. A sheet that is adopted
   in a window that is shown is not painted by the adoption;
 - `growth-keeps-pixels-p` is true. That holds for stream panes without child sheets for which no
@@ -57,11 +56,12 @@ planted defects, each with a pin.
 
 ## Found on the way
 
-- Text that is written into a scaled pane leaves wrong pixels. Known failure
-  `repaint.text-in-a-scaled-pane-equals-repaint`; `repaint.grown-pane-equals-repaint` leaves out
-  writes and partial exposures while the pane is scaled.
-- A pane that got a rotated transformation showed 190 other pixels than a full repaint on master
-  af0e0f85. The rotation alone is right since d5b0c3bd, but a change in the rotated pane is not: a
-  child sheet or hiding the pane leaves wrong pixels. Known failure
-  `repaint.changed-rotated-pane-equals-repaint`. `repaint.grown-pane-equals-repaint` leaves out
-  rotations.
+- The raster backend placed transformed glyphs in window coordinates, then passed them to
+  `draw-design`, which expects sheet coordinates. In the scaled-pane test, 550 pixels differed
+  after a full repaint, with or without other drawings behind the text. The glyph pattern now
+  goes back into sheet coordinates before drawing. The property checks both the repaint and
+  whether the ink lies inside the record.
+- On f065f319, adding a child to a rotated pane or hiding the pane left 80 or 117 pixels,
+  respectively, different from a full repaint. At the mirror, a slanted repaint region now
+  expands to pixel-aligned bounds so the old picture is erased even along the edge. The two
+  cases remain pinned; rotations are also back in the growth property.
