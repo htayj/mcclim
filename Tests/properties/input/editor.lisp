@@ -276,6 +276,76 @@
        (input-type-text pane (coerce characters 'string))
        (holds (eq (accept 'input-nothing :stream pane :prompt nil) :nothing))))))
 
+;;; Several ACCEPTs in one editor. Each leaves the gesture that ended it.
+
+(defun input-accept-in-turn (stream types)
+  "Accept TYPES, each with a default, and eat the delimiters between them."
+  (loop for (type . defaults) on types
+        for index from 1
+        collect (prog1 (accept type :stream stream :prompt nil :default (- index)
+                                    :delimiter-gestures '(#\Space))
+                  (when (and defaults (eql (read-gesture :stream stream :peek-p t) #\Space))
+                    (read-gesture :stream stream)))))
+
+(defproperty input.editor.accepts-share-an-editor
+    ((numbers (list (gen-integer-in 0 99) :max-length 4))
+     (more (gen-integer-in 0 2))
+     (mistake (gen-member "" "7" "7 8" "7 8 9")))
+    (:suite :mcclim.properties.input)
+  (let* ((count (max 1 (+ (length numbers) more)))
+         (mistake (subseq mistake 0 (min (length mistake) (1- (* 2 count)))))
+         (expected (loop for index from 1 to count
+                         collect (or (nth (1- index) numbers) (- index)))))
+    (input-call-with-pane
+     (lambda (pane)
+       (input-type-text pane mistake nil)
+       (loop repeat (length mistake)
+             do (climi::stream-append-gesture pane (input-command-event pane :erase)))
+       (input-type-text pane (format nil "~{~D~^ ~}" numbers))
+       (holds (equal (with-input-editing (pane)
+                       (input-accept-in-turn pane (make-list count :initial-element 'integer)))
+                     expected))
+       (holds (null (handler-case (read-gesture :stream pane :timeout 0)
+                      (climi::sheet-is-mute-for-input () nil))))))))
+
+(defproperty input.editor.accept-leaves-its-delimiter
+    ((words (list (gen-member "ab" "c" "def") :max-length 3)))
+    (:suite :mcclim.properties.input)
+  (let ((rest (format nil "~{ ~A~}" words)))
+    (input-call-with-pane
+     (lambda (pane)
+       (input-type-text pane (concatenate 'string "ab" rest))
+       (holds (equal (with-input-editing (pane)
+                       (list (accept 'string :stream pane :prompt nil
+                                             :delimiter-gestures '(#\Space))
+                             (accept 'string :stream pane :prompt nil :default "")))
+                     (list "ab" rest)))))))
+
+(defproperty input.editor.accept-skips-the-delimiter-before-it
+    ((numbers (list (gen-integer-in 0 99) :min-length 1 :max-length 2))
+     (blank (gen-boolean)) (erased (gen-boolean)) (prompt (gen-member nil "Number")))
+    (:suite :mcclim.properties.input)
+  (destructuring-bind (first &optional (second -2)) numbers
+    (let ((text (format nil "~D~:[~; ~]~@[~D~]" first (or blank (rest numbers))
+                        (second numbers))))
+      (input-call-with-pane
+       (lambda (pane)
+         (when erased
+           (input-type-text pane (format nil "~C 8" (char text 0)) nil)
+           (loop repeat 2
+                 do (climi::stream-append-gesture pane (input-command-event pane :erase))))
+         (input-type-text pane (subseq text (if erased 1 0)))
+         (let ((buffer nil))
+           (holds (equal (with-input-editing (pane)
+                           (prog1 (list (accept 'integer :stream pane :prompt nil
+                                                         :delimiter-gestures '(#\Space))
+                                        (accept 'integer :stream pane :prompt prompt
+                                                         :default -2))
+                             (setf buffer (coerce (input-editor-text pane) 'string))))
+                         (list first second)))
+           (holds (equal buffer (format nil "~D~:[~; ~]~D" first
+                                        (or blank (rest numbers)) second)))))))))
+
 ;;; Numeric arguments
 
 (defun input-count-events (sheet keys)
