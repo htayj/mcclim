@@ -12,6 +12,9 @@
 (define-regression drawing.options.text-style-merges-with-the-current-one.pin-1
   drawing.options.text-style-merges-with-the-current-one nil nil 8 nil nil)
 
+(define-regression drawing.shape.oval.pin-1
+  drawing.shape.oval 32 32 30 10 (:rgb 0 0 0))
+
 (define-regression drawing.options.every-assignment-is-undone.pin-1
   drawing.options.every-assignment-is-undone
   (:drawing-options nil nil nil nil nil) (:drawing-options nil nil nil nil nil)
