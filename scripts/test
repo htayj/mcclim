@@ -62,7 +62,7 @@ if [ "$status" -ne 0 ]; then
   exit 1
 fi
 if [ -s "$MCCLIM_SKIPPED" ]; then
-  echo "PASS, but $(wc -l < "$MCCLIM_SKIPPED") tests were skipped"
+  echo "PASS, but $(cut -d: -f1 "$MCCLIM_SKIPPED" | sort -u | wc -l) tests were skipped"
 else
   echo "PASS"
 fi

@@ -5,6 +5,8 @@
 (defvar *seen* '())
 (defvar *warnings* '())
 (defvar *skipped* '())
+(defvar *tests-to-ask-for* '("SELF-COMPILATION-TEST")
+  "Tests that a complete run leaves out.")
 
 (deftype excluded-warning ()
   '(or sb-kernel:redefinition-warning uiop:compile-condition))
@@ -54,10 +56,10 @@
 (defun record-skip (result)
   (flet ((value (reader object)
            (uiop:symbol-call "FIVEAM" reader object)))
-    (pushnew (format nil "~A: ~A"
-                     (value "NAME" (value "TEST-CASE" result))
-                     (one-line (value "REASON" result)))
-             *skipped* :test #'string=)))
+    (let ((name (string (value "NAME" (value "TEST-CASE" result)))))
+      (unless (member name *tests-to-ask-for* :test #'string=)
+        (pushnew (format nil "~A: ~A" name (one-line (value "REASON" result)))
+                 *skipped* :test #'string=)))))
 
 (defun record-skips ()
   (eval `(defmethod initialize-instance :after
