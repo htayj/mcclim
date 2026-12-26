@@ -1171,6 +1171,54 @@ application since the last such change that a map or unmap event confirmed.")
 (defmethod compose-space ((bboard bboard-pane) &key (width 100) (height 100))
   (make-space-requirement :width width :height height))
 
+;;; BULLETIN BOARD PANE
+
+(defclass bulletin-board-pane (multiple-child-composite-pane)
+  ((positions :initform '() :accessor bulletin-board-positions
+              :documentation "An alist from the children to their positions, points or lists.")))
+
+(defmethod initialize-instance :after ((pane bulletin-board-pane) &key contents)
+  (loop for (position child) in contents
+        do (check-type position (or point (cons real (cons real null))))
+           (push (cons child position) (bulletin-board-positions pane))
+           (sheet-adopt-child pane child)))
+
+(defun map-over-bulletin-board (function pane)
+  "Call FUNCTION with each child of PANE, its position and its size."
+  (dolist (child (sheet-children pane))
+    (let ((position (cdr (assoc child (bulletin-board-positions pane))))
+          (space (compose-space child)))
+      (multiple-value-bind (x y)
+          (if (pointp position)
+              (point-position position)
+              (values-list (or position '(0 0))))
+        (funcall function child x y
+                 (space-requirement-width space) (space-requirement-height space))))))
+
+(defmethod compose-space ((pane bulletin-board-pane) &key width height)
+  (declare (ignore width height))
+  (let ((right 0) (bottom 0))
+    (map-over-bulletin-board (lambda (child x y width height)
+                               (declare (ignore child))
+                               (maxf right (+ x width))
+                               (maxf bottom (+ y height)))
+                             pane)
+    (make-space-requirement :width right :height bottom)))
+
+(defmethod allocate-space ((pane bulletin-board-pane) width height)
+  (declare (ignore width height))
+  (map-over-bulletin-board (lambda (child x y width height)
+                             (move-sheet child x y)
+                             (%layout-sheet child width height))
+                           pane))
+
+(defmacro bulletin-board ((&rest options) &body contents)
+  "Place each pane at its position. An element of CONTENTS is ((X Y) PANE)."
+  `(make-pane 'bulletin-board-pane
+              ,@options
+              :contents (list ,@(loop for (position pane) in contents
+                                      collect `(list (list ,@position) ,pane)))))
+
 ;;; VIEWPORT
 
 (defclass viewport-pane (single-child-composite-pane) ())

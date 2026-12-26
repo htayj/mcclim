@@ -264,6 +264,23 @@
   `(add-gesture-name ',name ',type ',gesture-spec ,@(when unique
                                                       `(:unique ',unique))))
 
+(defun gesture-name-button-and-modifiers (gesture-name)
+  "The pointer button and the modifier state of GESTURE-NAME, or NIL."
+  (when-let ((gesture (first (gestures-for-pointer-documentation gesture-name))))
+    (values (second gesture) (third gesture))))
+
+(defun gesture-name-keysym-and-modifiers (gesture-name)
+  "The key, a character or a name, and the modifier state of GESTURE-NAME, or NIL."
+  (loop for (type device-name modifier-state) in (find-gesture gesture-name)
+        do (case type
+             (:keyboard
+              (return (values device-name modifier-state)))
+             (:indirect
+              (multiple-value-bind (key state)
+                  (gesture-name-keysym-and-modifiers device-name)
+                (when key
+                  (return (values key state))))))))
+
 (defun ensure-physical-gesture (designator)
   ;; We special-case literal characters and special-case literal 'physical'
   ;; gesture specs of the form: (type device-name modifier-state). Neither of

@@ -1839,6 +1839,21 @@
    #:remove-color-from-palette
    #:with-delayed-recoloring)
 
+  ;; Franz CLIM
+  (:export
+   #:+iconic-view+
+   #:add-colors-to-palette
+   #:bulletin-board
+   #:bulletin-board-pane
+   #:color-stream-p
+   #:command-callback
+   #:destroy-activity
+   #:gadget-current-selection
+   #:gesture-name-button-and-modifiers
+   #:gesture-name-keysym-and-modifiers
+   #:iconic-view
+   #:remove-colors-from-palette)
+
    ;;; x11 color names - some are not in the spec - mikemac
   (:export
    #:+snow+ #:+ghost-white+ #:+ghostwhite+ #:+white-smoke+

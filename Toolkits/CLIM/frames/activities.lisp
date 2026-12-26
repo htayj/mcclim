@@ -91,6 +91,10 @@
       (remove-activity-frame activity frame))
     (frame-exit activity)))
 
+(defgeneric destroy-activity (activity)
+  (:method ((activity activity))
+    (mapc #'destroy-frame (copy-list (frame-manager-frames activity)))))
+
 (defmethod frame-exit ((activity activity))
   (signal 'frame-exit :frame activity))
 

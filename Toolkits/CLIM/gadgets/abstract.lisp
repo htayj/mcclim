@@ -164,7 +164,7 @@ and must never be nil.")
 (defmethod drag-callback ((pane slider) client gadget-id value)
   (declare (ignore client gadget-id))
   (when (slider-drag-callback pane)
-    (funcall (slider-drag-callback pane) pane value)))
+    (call-callback (slider-drag-callback pane) pane value)))
 
 ;;; 30.4.6 The abstract radio-box and check-box Gadgets
 
@@ -341,6 +341,9 @@ and must never be nil.")
   ((editable-p :accessor editable-p :initarg :editable-p :initform t))
   (:documentation "The value is a string")
   (:default-initargs :value ""))
+
+(defmethod gadget-current-selection ((gadget text-field))
+  nil)
 
 ;;; 30.4.9 The abstract text-editor Gadget
 

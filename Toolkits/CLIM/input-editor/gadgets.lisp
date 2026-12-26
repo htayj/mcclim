@@ -123,6 +123,13 @@
 (defmethod gadget-value ((sheet text-editing-gadget))
   (internal-buffer-string (editor-buffer sheet)))
 
+(defmethod gadget-current-selection ((gadget text-editing-gadget))
+  (let ((slide (find-slide gadget :select)))
+    (when (mark-attached-p slide)
+      (let ((string (slide-string slide)))
+        (unless (emptyp string)
+          string)))))
+
 (defmethod (setf gadget-value) (new-value (sheet text-editing-gadget) &rest args)
   (declare (ignore args))
   (smooth-clean-buffer (editor-buffer sheet) (edit-cursor sheet))

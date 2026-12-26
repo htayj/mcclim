@@ -109,7 +109,22 @@
 (defun invoke-callback (pane callback &rest more-arguments)
   (when callback
     (let ((*application-frame* (pane-frame pane)))
-      (apply callback pane more-arguments))))
+      (apply #'call-callback callback pane more-arguments))))
+
+(defun call-callback (callback pane &rest more-arguments)
+  "Call CALLBACK, a function or a list of a function and arguments that come last."
+  (if (consp callback)
+      (apply (first callback) pane (append more-arguments (rest callback)))
+      (apply callback pane more-arguments)))
+
+(defun command-callback (function &rest arguments)
+  "Return a callback that runs FUNCTION as a command of the frame of the gadget."
+  (cons (lambda (gadget &rest arguments)
+          (let ((frame (pane-frame gadget)))
+            (execute-command-in-frame
+             frame (list* function gadget arguments)
+             :presentation-type `(command :command-table ,(frame-command-table frame)))))
+        arguments))
 
 ;;; Internal protocols
 (defgeneric arm-gadget (gadget))

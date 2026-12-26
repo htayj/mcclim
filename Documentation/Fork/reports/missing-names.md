@@ -1,6 +1,31 @@
 # Names that Genera CLIM and Franz CLIM have and the fork does not
 
-Branch `w/missing-names`, from next `52f00a25`. A list with proposals, no code.
+Branch `w/missing-names`, from next `52f00a25`. The list with proposals was written before any
+code. The groups that were agreed on are added one by one:
+
+## For applications
+
+**C1, names of Franz CLIM, in `CLIM`:**
+
+- **A callback can be a list** of a function and more arguments. The function gets the gadget,
+  then what the gadget passes, such as the value, then the arguments of the list, as in Franz:
+  `(apply (first callback) gadget (append arguments (rest callback)))`. This goes for all
+  callbacks of gadgets. A callback that is not a list is called as before.
+- `(command-callback function &rest arguments)` returns such a callback. The function runs as a
+  command of the frame of the gadget, with the same arguments, and not during the callback. In
+  Franz the gadget only beeps when the frame is busy; here the command waits for its turn.
+- `bulletin-board` places panes: `(bulletin-board () ((10 20) pane) ((100 20) other))`. The
+  position is that of the upper left corner. The class `bulletin-board-pane` takes points too.
+- `color-stream-p` is true for a stream whose palette has colors: that of its frame, or else
+  that of its port. It is false for a stream that is not a CLIM output stream.
+- `gadget-current-selection` returns the selected text of a text field or text editor, or `nil`.
+- `iconic-view` and `+iconic-view+` are a gadget view for presentation methods that draw icons.
+- `add-colors-to-palette` and `remove-colors-from-palette` are the names of Franz for
+  `add-color-to-palette` and `remove-color-from-palette`.
+- `gesture-name-button-and-modifiers` and `gesture-name-keysym-and-modifiers` return the button
+  or the key of a gesture name, and the modifier state. The state is `t` for any modifiers. A
+  key is a character or a name such as `:up`; in Franz it is always a name.
+- `destroy-activity` destroys the frames of an activity.
 
 ## Count
 
