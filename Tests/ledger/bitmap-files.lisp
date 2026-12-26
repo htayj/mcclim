@@ -31,8 +31,8 @@
   "The pattern is read by :TYPE, or :FORMAT, with the other arguments passed on."
   (flet ((right-ink (&rest args)
            (design-ink (apply #'make-pattern-from-bitmap-file "none" args) 1 0)))
-    (is (climi::design-equalp +blue+ (right-ink :type :ledger :level 2)))
-    (is (climi::design-equalp +green+ (right-ink :format :ledger :level 1)))
+    (is (clime:design-equalp +blue+ (right-ink :type :ledger :level 2)))
+    (is (clime:design-equalp +green+ (right-ink :format :ledger :level 1)))
     (is (eq +white+ (right-ink :type :ledger :level 1
                                :designs (list +black+ +white+ +black+))))))
 

@@ -265,8 +265,8 @@ value from before in the variable BEFORE and the one from after in AFTER."
     (setf (medium-ink stream) (realize '(:rgb 0 0 0)))
     (with-drawing-options (stream :ink (realize bound))
       (setf (medium-ink stream) (realize assigned))
-      (holds (climi::design-equalp (realize assigned) (medium-ink stream))))
-    (holds (climi::design-equalp (realize '(:rgb 0 0 0)) (medium-ink stream)))))
+      (holds (clime:design-equalp (realize assigned) (medium-ink stream))))
+    (holds (clime:design-equalp (realize '(:rgb 0 0 0)) (medium-ink stream)))))
 
 (defproperty drawing.options.assigned-line-style-is-undone
     ((bound (gen-line-style)) (assigned (gen-line-style)))

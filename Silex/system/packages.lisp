@@ -2206,6 +2206,7 @@
    #:indirect-ink-p
    #:indirect-ink-ink
    #:color-rgba
+   #:design-equalp
    #:design-ink
    ;; Font listing extension:
    #:font-family
