@@ -390,21 +390,26 @@ of resulting sequence are equal."
   (x2 0 :type fixnum)
   (y2 0 :type fixnum))
 
+(defun make-glyph-table ()
+  (climi::make-shared-table #'eql #'identity))
+
 (defclass cached-truetype-font (truetype-font)
   ;; FIXME cache pixarrays.
   (;(all-glyph-data :initform (make-hash-table :size ))
-   (ltr-glyph-info :initform (make-hash-table :size 512))
-   (rtl-glyph-info :initform (make-hash-table :size 512))
-   (ttb-glyph-info :initform (make-hash-table :size 512))
-   (btt-glyph-info :initform (make-hash-table :size 512))))
+   (ltr-glyph-info :initform (make-glyph-table))
+   (rtl-glyph-info :initform (make-glyph-table))
+   (ttb-glyph-info :initform (make-glyph-table))
+   (btt-glyph-info :initform (make-glyph-table))))
 
 (defun font-glyph-info (font code direction)
-  (ensure-gethash code (ecase direction
-                         (:left-to-right (slot-value font 'ltr-glyph-info))
-                         (:right-to-left (slot-value font 'rtl-glyph-info))
-                         (:top-to-bottom (slot-value font 'ttb-glyph-info))
-                         (:bottom-to-top (slot-value font 'btt-glyph-info)))
-    (font-generate-glyph (font-port font) font code direction)))
+  (declare (type glyph-code code))
+  (let ((glyphs (ecase direction
+                  (:left-to-right (slot-value font 'ltr-glyph-info))
+                  (:right-to-left (slot-value font 'rtl-glyph-info))
+                  (:top-to-bottom (slot-value font 'ttb-glyph-info))
+                  (:bottom-to-top (slot-value font 'btt-glyph-info)))))
+    (climi::ensure-shared-entry (glyphs code code #'eql)
+      (font-generate-glyph (font-port font) font code direction))))
 
 (defgeneric font-generate-glyph (port font code direction)
   (:documentation "Truetype TTF renderer internal interface.")
@@ -568,7 +573,9 @@ and the bounds of the ink."
       (clrhash font-loader-cache)
       (clrhash font-family-cache)
       (clrhash font-direct-cache)
-      (clrhash text-style-cache)))
+      (clrhash text-style-cache))
+    (climi::remove-shared-entries (climi::port-text-style-mappings port)
+                                  (lambda (mapping) (typep mapping 'truetype-font))))
   (setf (font-families port) nil))
 
 (defmethod destroy-port :before ((port ttf-port-mixin))

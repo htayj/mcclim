@@ -95,3 +95,94 @@
   (lambda (table key translators generation)
     (declare (ignore generation))
     (setf (gethash key (climi::presentation-translators-cache table)) translators)))
+
+;;; The tables of text styles, fonts and glyphs
+
+(define-planted-defect threads.additions-take-no-lock
+    (:suite :mcclim.properties.threads :function climi::add-shared-entry)
+  (lambda (table key value epoch)
+    (if (> (* 4 (1+ (climi::shared-table-count table)))
+           (length (climi::shared-table-cells table)))
+        (call-original table key value epoch)
+        (progn
+          (climi::store-in-cells (climi::shared-table-cells table) key
+                                 (funcall (climi::shared-table-hash-function table) key) value)
+          (incf (climi::shared-table-count table))
+          value))))
+
+(define-planted-defect threads.larger-table-loses-an-entry
+    (:suite :mcclim.properties.threads :function climi::copy-cells)
+  (lambda (table size keep)
+    (let ((first (< size 40)))
+      (call-original table size (lambda (key value)
+                                  (if first
+                                      (setf first nil)
+                                      (funcall keep key value)))))))
+
+(define-planted-defect threads.changes-do-not-replace
+    (:suite :mcclim.properties.threads :function climi::set-shared-entry)
+  (lambda (table key value)
+    (climi::add-shared-entry table key value (climi::shared-table-epoch table))))
+
+(define-planted-defect threads.old-fonts-are-kept
+    (:suite :mcclim.properties.threads :function climi::add-shared-entry)
+  (lambda (table key value epoch)
+    (declare (ignore epoch))
+    (call-original table key value (climi::shared-table-epoch table))))
+
+(define-planted-defect threads.closed-fonts-stay-in-use
+    (:suite :mcclim.properties.threads :function climi::remove-shared-entries)
+  (lambda (table predicate)
+    (declare (ignore table predicate))))
+
+(defun threads-last-one-wins (table key new)
+  "Look KEY up, but replace what another process added meanwhile."
+  (multiple-value-bind (value found)
+      (climi::find-shared-entry table key (funcall (climi::shared-table-hash-function table) key)
+                                (climi::shared-table-test table))
+    (if found value (climi::set-shared-entry table key (funcall new)))))
+
+(define-planted-defect threads.portable-styles-are-replaced
+    (:suite :mcclim.properties.threads :function make-text-style)
+  (lambda (family face size)
+    (let ((key (climi::text-style-key family face size)))
+      (if key
+          (threads-last-one-wins climi::*portable-text-styles* key
+                                 (lambda () (climi::make-text-style-1 family face size)))
+          (call-original family face size)))))
+
+(define-planted-defect threads.extended-styles-are-replaced
+    (:suite :mcclim.properties.threads :function make-text-style)
+  (lambda (family face size)
+    (if (climi::text-style-key family face size)
+        (call-original family face size)
+        (threads-last-one-wins climi::*extended-text-styles* (list family face size)
+                               (lambda () (climi::make-text-style-1 family face size))))))
+
+(define-planted-defect threads.mappings-are-replaced
+    (:suite :mcclim.properties.threads
+     :method (climb:text-style-mapping :around (climi::port text-style)))
+  (lambda (port style &rest arguments)
+    (let ((mapping (threads-last-one-wins
+                    (climi::port-text-style-mappings port) style
+                    (lambda ()
+                      (let ((method (find-method #'climb:text-style-mapping '()
+                                                 (list (class-of port) (find-class 'text-style))
+                                                 nil)))
+                        (if method
+                            (funcall (sb-mop:method-function method)
+                                     (list* port style arguments) '())
+                            (apply #'call-original port style arguments)))))))
+      (if (climi::mapping-to-style-p mapping)
+          (climb:text-style-mapping port (climi::mapped-text-style port style))
+          mapping))))
+
+(define-planted-defect threads.glyphs-are-replaced
+    (:suite :mcclim.properties.threads :function mcclim-truetype::font-glyph-info)
+  (lambda (font code direction)
+    (if (eq direction :left-to-right)
+        (threads-last-one-wins (slot-value font 'mcclim-truetype::ltr-glyph-info) code
+                               (lambda ()
+                                 (mcclim-truetype::font-generate-glyph
+                                  (mcclim-truetype::font-port font) font code direction)))
+        (call-original font code direction))))
