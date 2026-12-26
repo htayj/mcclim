@@ -145,3 +145,11 @@
 (define-regression sheets.mirrors.stacking.raise-leaves-mirror
     sheets.mirrors.stacking
     ((:raise 1)))
+
+(define-regression sheets.events.sheet-follows-its-window.request-after-a-foreign-change
+    sheets.events.sheet-follows-its-window
+  ((:foreign 4 4 6 6) (:request 2 2 8 8)))
+
+(define-regression sheets.events.sheet-follows-its-window.foreign-change-after-a-request
+    sheets.events.sheet-follows-its-window
+  ((:request 2 2 8 8) (:foreign 4 4 6 6)))
