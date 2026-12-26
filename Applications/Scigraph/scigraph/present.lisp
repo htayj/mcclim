@@ -58,6 +58,7 @@ advised of the possiblity of such damages.
       (when scroll-if-necessary
 	(multiple-value-bind (left top ignore bottom) 
 	    (stream-viewport stream)
+	  (declare (ignore ignore))
 	  (if (> (+ y1 height) bottom)
 	      (scl:send-if-handles
 	       stream :set-viewport-position left (+ top height)))))

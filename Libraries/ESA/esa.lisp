@@ -1285,8 +1285,8 @@ sense for the ESA."
   (let* ((command-name (if (listp command)
                            (first command)
                            command))
-         (command-args (if (listp command)
-                           (rest command)))
+         (command-args (when (listp command)
+                         (rest command)))
          (real-command-table (or (command-accessible-in-command-table-p
                                   command-name
                                   command-table)

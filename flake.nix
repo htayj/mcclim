@@ -54,9 +54,26 @@
           trivial-gray-streams
           zpb-ttf
         ];
+      malletSystems = [ "x86_64-linux" ];
+      forMalletSystems =
+        f: nixpkgs.lib.genAttrs malletSystems (system: f nixpkgs.legacyPackages.${system});
+      mallet = pkgs: pkgs.callPackage ./Tools/mallet/mallet.nix { };
     in
     {
+      packages = forMalletSystems (pkgs: {
+        mallet = mallet pkgs;
+      });
       devShells = forAllSystems (pkgs: {
+        lint = pkgs.mkShellNoCC {
+          packages = [
+            pkgs.coreutils
+            pkgs.gawk
+            pkgs.git
+            pkgs.gnused
+          ]
+          ++ pkgs.lib.optional (builtins.elem pkgs.stdenv.hostPlatform.system malletSystems) (mallet pkgs);
+          LANG = "C.UTF-8";
+        };
         default = pkgs.mkShell {
           packages = [
             pkgs.pkg-config

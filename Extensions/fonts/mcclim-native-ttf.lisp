@@ -82,7 +82,7 @@
 
 (defmethod initialize-instance :after
     ((font truetype-font) &key dpi &allow-other-keys)
-  (with-slots (face size ascent descent vascent vdescent font-loader) font
+  (with-slots (face size ascent descent vascent vdescent) font
     (let* ((loader (zpb-ttf-font-loader face))
            (em->units (zpb-ttf:units/em loader))
            (dpi-factor (/ dpi 72))
@@ -141,24 +141,24 @@
 ;;; This long explanation is because I've confused myself with font coordinates
 ;;; and origins too many times and decided to go step by step with explanations.
 ;;; -- jd 2024-06-19
-;;; 
+;;;
 ;;;
 ;;; The glyph bounding rectangle MN is specified in graphics coordinates
 ;;; (y grows upwards) relative to [0 0].
 ;;; M=[x1 y1], N=[x2 y2], O=[x1 y2], P=[x2 y1].
 ;;;
-;;;    ^     
+;;;    ^
 ;;;  y2|     O...........N
 ;;;    |     :           :
 ;;;    |     :           :
 ;;;    |     :           :
-;;;    |     :           : 
+;;;    |     :           :
 ;;;  --L-----:-----------:-----R--
 ;;;    |     :           :
 ;;;  y1|     M...........P     dx
-;;;    |      
-;;; 
-;;; 
+;;;    |
+;;;
+;;;
 ;;; Depending on the text direction the glyph origin (the cursor position when
 ;;; drawing a glyph) differs. We need to compute the origin now and transform it
 ;;; along with the glyph. L=[0 0], R=[dx 0], T=[cx, ascent], B=[cx, -descent].
@@ -171,11 +171,11 @@
 ;;;    |     :           :
 ;;;    |     :           :
 ;;;    |     :           :
-;;;    |     :           : 
+;;;    |     :           :
 ;;;  --L-----:-----------:-----R--
 ;;;    |     :           :
 ;;;  y1|     M...........P     dx
-;;;    |      
+;;;    |
 ;;;    |           B
 ;;;
 ;;; Internally glyphs are represented as bitmaps in screen coordinates in [em]
@@ -185,27 +185,27 @@
 ;;; This step may seem not intuitive. For me it is easier to imagine that
 ;;; the glyph stays at place, and that we rotate y-axis. For clarity I'm
 ;;; leaving the same labels, but all points are transformed.
-;;; 
-;;;    |           T                ;;          |     T              
-;;;    |                            ;;          |                    
-;;;    |                            ;;          |                    
+;;;
+;;;    |           T                ;;          |     T
+;;;    |                            ;;          |
+;;;    |                            ;;          |
 ;;; -y2|     O...........N          ;;  --------O-----------N--------
-;;;    |     :           :          ;;          |           :        
-;;;    |     :           :          ;;          |           :        
-;;;    |     :           :          ;;          |           :        
-;;;    |     :           :          ;;          |           :        
-;;;  --L-----:-----------:-----R--  ;;    L     |           :     R  
-;;;    |     :           :          ;;          |           :        
+;;;    |     :           :          ;;          |           :
+;;;    |     :           :          ;;          |           :
+;;;    |     :           :          ;;          |           :
+;;;    |     :           :          ;;          |           :
+;;;  --L-----:-----------:-----R--  ;;    L     |           :     R
+;;;    |     :           :          ;;          |           :
 ;;; -y1|     M...........P     dx   ;;          M...........P     dx
-;;;    |                            ;;          |                    
-;;;    v           B                ;;          v     B              
+;;;    |                            ;;          |
+;;;    v           B                ;;          v     B
 ;;;
 ;;; In other words the transformation is scaling by [dpi, -dpi] and
 ;;; transformation by [-x1 +y2].
 ;;;
 ;;; To avoid rounding errors we compute and round coordiantes by hand and use
 ;;; the transformation to draw this array.
-;;; 
+;;;
 (defun make-glyph-pixarray (font char next direction)
   "Render a character of 'face', returning a 2D (unsigned-byte 8) array suitable
    as an alpha mask, and dimensions. This function returns seven values: alpha
@@ -558,6 +558,7 @@ and the bounds of the ink."
 ;;; some ports can create grafts only after their own initialization.
 (defmethod slot-unbound (class (port ttf-port-mixin) (slot (eql 'font-dpi)))
   (let ((dpi (or *dpi*
+                 ;; mallet:suppress no-ignore-errors -- a port may have no graft yet
                  (ignore-errors
                   (clim:graft-pixels-per-inch (clim:find-graft :port port)))
                  72)))
@@ -639,6 +640,7 @@ and the bounds of the ink."
       (handler-case (dolist (size '(8 10 12 14 18 24 48 72))
                       (ensure-truetype-font port filename source size preload))
         (error ()
+          ;; mallet:suppress no-ignore-errors -- the font is given up already
           (ignore-errors (and (streamp source) (close source)))
           (remhash filename (slot-value port 'back-memory-cache)))))))
 

@@ -74,6 +74,7 @@ specialized on, removing duplicates"
                                 ;; Implementation-dependent whether prototypes for
                                 ;; built-in classes (like integer, t) are available.
                                 (multiple-value-bind (prot err)
+                                    ;; mallet:suppress no-ignore-errors -- not every class has one
                                     (ignore-errors (c2mop:class-prototype s))
                                   (if err 'no-prototype prot)))
                                ((typep s 'c2mop:eql-specializer)
@@ -137,6 +138,7 @@ specialized on, removing duplicates"
 
 (defun maybe-find-gf (name)
   "Search for the generic function named by the user"
+  ;; mallet:suppress no-ignore-errors -- the user may type anything
   (ignore-errors
     (let ((sym (read-from-string name)))
       (and sym
@@ -312,6 +314,7 @@ available for that argument."
     (let* ((gf (gf frame))
            (methods (compute-applicable-methods-from-specializers gf (arg-types frame)))
            (combination (c2mop:generic-function-method-combination gf))
+           ;; mallet:suppress no-ignore-errors -- it is missing for some methods
            (effective-methods (ignore-errors (c2mop:compute-effective-method gf combination methods)))
            (serial-methods (walk-em-form effective-methods)))
       ;; Print the header

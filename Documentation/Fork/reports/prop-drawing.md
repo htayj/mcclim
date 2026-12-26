@@ -183,6 +183,7 @@ Property names omit the prefix `drawing.`.
      (designs.tex:253).
    - Properties `design.unbounded-designs-paint-the-plane` and
      `design.intersection-without-a-clip`.
+   - **Fixed** on `w/fix-documents`, see `fix-documents.md`.
 6. **A translucent ink blends twice where members of a union overlap**
    (suspicion 21).
    - Cause: `graphics.lisp:256-260` draws the members one by one. Read.
@@ -274,6 +275,7 @@ Property names omit the prefix `drawing.`.
     - Required: a filled shape has the pixels whose centers are inside it
       (graphics.tex:205).
     - Property `backend.pdf-fills-without-stroking`.
+    - **Fixed** on `w/fix-documents`, see `fix-documents.md`.
 19. **A dash of no length is drawn if a gap ends exactly where the line ends.**
     With square or round caps it leaves a mark. Minor.
     - Cause: `dash-path` in `paths.lisp:1479` of the library cl-vectors, called from

@@ -71,7 +71,7 @@
            :accessor postscript-port-stream)
    (device-type :initform :a4 :initarg :device-type
                 :accessor device-type
-                :type keyword)
+                :type (or keyword cons))
    (page-orientation :initform :portrait :initarg :page-orientation
                      :accessor page-orientation
                      :type (member :landscape :portrait))))

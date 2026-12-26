@@ -37,7 +37,7 @@
   (format stream "Redisplay count: ~d~%" (incf (counter frame)))
   (with-drawing-options (stream :ink (update-color frame)
                                 :line-thickness 4)
-    
+
     (draw-circle* stream 240 160
                   (mod (truncate (get-internal-real-time) 20000)
                        120))))

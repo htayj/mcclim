@@ -935,7 +935,7 @@
    #:map-over-frames                    ;function
    #:map-over-grafts                    ;function
    #:map-over-item-list-cells           ;generic function
-   #:map-over-output-records		;generic function
+   #:map-over-output-records            ;generic function
    #:map-over-output-records-containing-position ;generic function
    #:map-over-output-records-overlapping-region ;generic function
    #:map-over-polygon-coordinates       ;generic function
@@ -1627,14 +1627,14 @@
    #:+pointer-wheel-right+
    ;; Franz and CLIM 2.2 Stuff:
    #:+text-field-view+                  ;constant (Franz User's Guide)
-   #:find-application-frame		;function (in Franz User's Guide)
+   #:find-application-frame             ;function (in Franz User's Guide)
    #:format-graph-from-root            ;function
    #:list-pane-view                     ;class
    #:+list-pane-view+                   ;constant
    #:option-pane-view                   ;class
    #:+option-pane-view+                 ;constant
-   #:port-modifier-state		;generic function (in franz user guide)
-   #:port-pointer			;generic function (in franz user guide)
+   #:port-modifier-state                ;generic function (in franz user guide)
+   #:port-pointer                       ;generic function (in franz user guide)
    #:push-button-view                   ;class
    #:+push-button-view+                 ;constant
    #:radio-box-view                     ;class
