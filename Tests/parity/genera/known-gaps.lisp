@@ -34,8 +34,10 @@
  "items.max-width"
  "items.no-initial-spacing")
 
-("Column-wise item lists and :max-width give other column widths or counts in Genera"
- "items-full.column-wise"
+("Genera takes the column widths of a column-wise item list from the wrong items, so that items can overlap"
+ "items-full.column-wise")
+
+("Genera takes every column of an item list with :max-width to be as wide as the widest item, the fork uses the real widths and can fit more columns"
  "items-full.max-width")
 
 ("Genera separates the subtrees of a graph by one more within-generation separation"
