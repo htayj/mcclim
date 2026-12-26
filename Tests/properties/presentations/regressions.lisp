@@ -201,3 +201,33 @@
   ((:ptranslator (:ptype :integer) (:ptype :real) 0 :select t t 0)
    (:ptranslator (:ptype :rational) (:ptype :real) 2 :select t t 0))
   ((:rational 2) (:integer 1)) (:real))
+
+(define-regression presentations.translators.nested-contexts.small-for-the-outer-context
+    presentations.translators.nested-contexts
+  ((:ptranslator (:ptype :ratio) (:ptype :ratio) 0 :select t t 0)
+   (:ptranslator (:ptype :integer) (:ptype :integer) 0 :select t t 0))
+  ((:integer 1) (:ratio 2)) (:ratio :integer))
+
+(define-regression presentations.translators.nested-contexts.large-for-the-only-context
+    presentations.translators.nested-contexts
+  ((:ptranslator (:ptype :ratio) (:ptype :ratio) 0 :select t t 0)
+   (:ptranslator (:ptype :integer) (:ptype :integer) 0 :select t t 0))
+  ((:integer 1) (:ratio 2)) (:ratio))
+
+(define-regression presentations.translators.nested-contexts.small-for-the-inner-context
+    presentations.translators.nested-contexts
+  ((:ptranslator (:ptype :ratio) (:ptype :ratio) 0 :select t t 0)
+   (:ptranslator (:ptype :integer) (:ptype :integer) 0 :select t t 0))
+  ((:integer 1) (:ratio 2)) (:integer :ratio))
+
+(define-regression presentations.translators.nested-contexts.size-before-priority
+    presentations.translators.nested-contexts
+  ((:ptranslator (:ptype :ratio) (:ptype :ratio) 10 :select t t 0)
+   (:ptranslator (:ptype :integer) (:ptype :integer) 1 :select t t 0))
+  ((:integer 1) (:ratio 2)) (:ratio :integer))
+
+(define-regression presentations.translators.nested-contexts.same-size-in-another-shape
+    presentations.translators.nested-contexts
+  ((:ptranslator (:ptype :ratio) (:ptype :ratio) 0 :select t t 0)
+   (:ptranslator (:ptype :integer) (:ptype :integer) 1 :select t t 0))
+  ((:integer 3) (:ratio 2)) (:ratio :integer))

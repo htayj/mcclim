@@ -505,9 +505,9 @@ LEVELS. Return the first table and the candidates."
                (when (or (eq context t) (eq context type))
                  (holds (eq name 'climi::default-translator)))))))))
 
-;;; Which translator a click runs when input contexts are nested. After 23.7.3 the
-;;; smallest presentation that matches the innermost context is the first choice; as
-;;; on Genera, a higher priority wins for the same box in any context.
+;;; Which translator a click runs when input contexts are nested. As on Genera, the
+;;; smallest presentation that matches any context is the first choice, and a higher
+;;; priority wins for the same box in any context.
 
 (defclass presentations-window ()
   ((history :initarg :history :reader stream-output-history)
@@ -536,17 +536,18 @@ LEVELS. Return the first table and the candidates."
                                                         presentation (list context) frame
                                                         window 5 5 criteria))
                               when found
-                                collect (list presentation (first found) context))))
-         (innermost (remove (third (first matches)) matches :key #'third :test-not #'eq)))
-    (flet ((size (match)
-             (rectangle-width (first match))))
+                                collect (list presentation (first found) context)))))
+    (flet ((box (match)
+             (list (rectangle-width (first match)) (rectangle-height (first match)))))
       (when matches
-        (let ((smallest (reduce #'min innermost :key #'size)))
+        (let* ((smallest (reduce #'min matches :key (lambda (match) (reduce #'* (box match)))))
+               (first-choice (find smallest matches
+                                   :key (lambda (match) (reduce #'* (box match))))))
           (reduce (lambda (best match)
                     (if (> (climi::priority (second match)) (climi::priority (second best)))
                         match
                         best))
-                  (remove smallest matches :key #'size :test #'/=)))))))
+                  (remove (box first-choice) matches :key #'box :test-not #'equal)))))))
 
 (defun presentations-naive-click (presentations input-context frame window event)
   (or (presentations-naive-match presentations input-context frame window :event event)
@@ -558,7 +559,7 @@ LEVELS. Return the first table and the candidates."
     ((translators (list (gen-presentations-translator
                          :priority (lambda () (gen-member 0 0 0 1 2 10 11)))
                         :min-length 1 :max-length 6))
-     (presented (list (tuple (presentations-gen-numeric-name) (gen-integer-in 1 2))
+     (presented (list (tuple (presentations-gen-numeric-name) (gen-integer-in 1 3))
                       :max-length 3))
      (contexts (list (presentations-gen-numeric-name) :min-length 1 :max-length 3)))
     (:suite :mcclim.properties.presentations)
@@ -578,12 +579,13 @@ LEVELS. Return the first table and the candidates."
                                      (declare (ignore object type event options))
                                      (push name thrown))))))
            (presentations
-             (loop for (name size) in presented
+             (loop for (name shape) in presented
+                   for (width height) = (elt '((10 10) (20 10) (10 20)) (1- shape))
                    for presentation = (make-instance 'standard-presentation
                                                      :object 1 :view +textual-view+
                                                      :type (presentations-standard-name name)
                                                      :single-box t
-                                                     :x1 0 :y1 0 :x2 (* 10 size) :y2 10)
+                                                     :x1 0 :y1 0 :x2 width :y2 height)
                    do (add-output-record presentation history)
                    collect presentation))
            (presentations (reverse presentations)))
