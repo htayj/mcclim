@@ -27,5 +27,5 @@ trap 'rm -rf "$scratch"' EXIT
 use_build_directory "$build_cache/$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)"
 
 export PARITY_ENTRY=$entry
-sbcl --noinform --no-sysinit --no-userinit --non-interactive \
+run_to_end sbcl --noinform --no-sysinit --no-userinit --non-interactive \
   --load "$MCCLIM_ROOT/Tests/parity/genera/run.lisp"

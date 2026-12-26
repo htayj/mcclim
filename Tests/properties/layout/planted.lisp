@@ -92,3 +92,9 @@
     (:suite :mcclim.properties.layout :function climi::frame-size-on-screen)
   (lambda (frame)
     (climi::frame-geometry* frame)))
+
+(define-planted-defect layout.left-display-stays-in-the-history
+    (:suite :mcclim.properties.layout :function climi::call-with-panes-ahead)
+  (lambda (panes continuation)
+    (declare (ignore panes))
+    (funcall continuation)))

@@ -589,6 +589,18 @@ and leave FRAME and the frames that called it."))
     (list (unless (eq (pane-user-width pane) :compute) width)
           (unless (eq (pane-user-height pane) :compute) height))))
 
+(defun call-with-panes-ahead (panes continuation)
+  "Call CONTINUATION, and leave PANES as they were before if it does not return."
+  (let ((needs (mapcar #'pane-redisplay-needed panes))
+        (returned nil))
+    (unwind-protect (multiple-value-prog1 (funcall continuation)
+                      (setf returned t))
+      (unless returned
+        (loop for pane in panes
+              for need in needs
+              do (stream-clear-output-history pane)
+                 (setf (pane-needs-redisplay pane) need))))))
+
 (defun display-panes-ahead (frame panes)
   (flet ((display (pane)
            (invoke-at-command-level frame (lambda () (redisplay-frame-pane frame pane)))
@@ -628,8 +640,16 @@ and leave FRAME and the frames that called it."))
                            (when (eq (frame-exit-frame condition) frame)
                              (orf (frame-ending-p frame) t)
                              (return-from display)))))
-          (invoke-with-frame-streams
-           frame (lambda () (display-panes-ahead frame (nreverse panes)))))))
+          (loop
+            (invoke-with-top-level-restart
+             frame
+             (lambda ()
+               (call-with-panes-ahead
+                panes
+                (lambda ()
+                  (invoke-with-frame-streams
+                   frame (lambda () (display-panes-ahead frame (reverse panes))))))
+               (return-from display)))))))
     (unless (frame-ended-p frame)
       (enable-frame frame))))
 

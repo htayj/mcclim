@@ -32,6 +32,8 @@ jobs:
       run: nix develop -c sbcl --version
     - name: Check where scratch files go
       run: scripts/test-scratch
+    - name: Check that a run that stops before its end fails
+      run: nix develop -c scripts/test-ends
     - name: Run the unit tests
       run: nix develop -c scripts/test
 

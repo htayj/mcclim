@@ -28,7 +28,12 @@ and a pane below it is pushed out of the window. Add `:min-height 0`, then the p
 its neighbors stay visible, or use scroll bars.
 
 **An error in the display function** offers the usual restarts. After one that skips the pane or
-returns to the command level the window opens.
+returns to the command level the window opens. `return-to-top-level` displays the panes again and
+then opens the window.
+
+**A display function can leave the frame**, with `frame-exit` or by a restart outside of the
+display. Then no window opens, and `run-frame-top-level` returns the same values as after leaving
+a normal display. The output so far is cleared, so the frame can run again.
 
 `:width :compute` for text that wraps still wraps at 100 pixels, and the window is now as high as
 that text needs. Use `:end-of-line-action :allow`.
@@ -81,14 +86,22 @@ is needed to scroll. This holds for a normal display too.
 - `layout.open.second-call-replaces-the-first`: gadgets of the first call are gone
 - `layout.open.window-opens-after-an-error`
 - `layout.open.window-fits-on-the-screen`
-- Planted defects: the window opens first, the second call adds to the first, no limit.
+- `layout.open.frame-is-left-before-its-window-opens`: `frame-exit`, `exit-frame` and an abort
+  outside of the frame, against leaving a normal display; then the frame runs again
+- `layout.open.top-level-restart-opens-the-window`
+- Planted defects: the window opens first, the second call adds to the first, no limit, output of
+  a display that was left stays.
 
 What ran on the finished code, on `73fe9b84`: `scripts/test` (87 warnings, the baseline), the
 suites layout (six seeds), redisplay, threads and robust, the planted defects of layout, lint, the
 comparison of all frames, 17 replays on CLX and 29 on SDL2. The other replays did not run.
 
-## Left open
+## Panes lower than their margins
 
-In a pane less than 10 pixels high the margins do not fit, the corners of the page region change
-places, and text starts above the pane. That was so before, and a computed pane with one very
-small line can meet it.
+In a pane less than 10 pixels high the margins did not fit, the edges of the page changed places,
+and text started above the pane. The page now ends at its left and top margin at the least, so
+text starts at the same place whatever the size of the pane is. In Genera it does too: at 0,0 in
+panes 100, 4 and 1 pixel high (probe `tiny-pane`). In a pane narrower than a letter Genera signals
+an error, the fork goes on.
+
+Property `formatting.page.text-starts-at-the-margins`, with a planted defect.

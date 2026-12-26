@@ -83,12 +83,14 @@
                           (parse-space stream (second ,margin) ,orientation)
                           (,sign ,edge (parse-space stream (second ,margin) ,orientation)))))
           (destructuring-bind (&key left top right bottom) (stream-text-margins stream)
-            (setf cached (make-bounding-rectangle (thunk left   x1 + :horizontal)
-                                                  (thunk top    y1 + :vertical)
-                                                  (thunk right  x2 - :horizontal)
-                                                  (thunk bottom y2 - :vertical))
-                  (stream-page-region stream) cached)
-            cached))))))
+            (let ((left-edge (thunk left x1 + :horizontal))
+                  (top-edge (thunk top y1 + :vertical)))
+              (setf cached (make-bounding-rectangle
+                            left-edge top-edge
+                            (max left-edge (thunk right x2 - :horizontal))
+                            (max top-edge (thunk bottom y2 - :vertical)))
+                    (stream-page-region stream) cached)
+              cached)))))))
 
 (defun invoke-with-temporary-page (stream continuation &key margins (move-cursor t))
   (flet ((do-it ()
