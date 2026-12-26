@@ -840,6 +840,11 @@ Different from Genera, on purpose:
 
 Tests: `input.editor.auto-activate-ends-with-the-object` and
 `input.editor.auto-activate-leaves-what-follows`, with 5 pins and 2 planted defects.
+The replay `app-auto-activate` types an object and then nothing for a second: a list and a string
+have returned by then, a symbol only after its space.
+
+The blank after the object is eaten only if it is already there when the ACCEPT returns. One that is
+typed later goes to the next reader.
 
 ### Defaults of `expression`, `form`, `keyword` and `symbol`
 
