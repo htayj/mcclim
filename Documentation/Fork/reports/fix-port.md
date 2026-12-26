@@ -695,5 +695,57 @@ positions on a real server. In the new replay `program-moves-pointer` the progra
 position inside `tracking-pointer` and inside `drag-output-record`; the pointer arrives at the
 right place of the pane, and the record moves with it, on CLX and SDL2.
 
-Open: on CLX, with the pointer on another screen, `pointer-screen-position` still returns no
-position, and `pointer-position` then signals an error. Before, it returned `nil`.
+With the pointer on another screen (CLX) there is no position: see the tenth round.
+
+## Tenth round: a pointer on another screen, and several ACCEPTs in one editor
+
+### A pointer on another screen
+
+A backend may return no position, as CLX does with the pointer on another X screen.
+`pointer-position` signalled an error then. Now `pointer-position`, `pointer-native-position` and
+`sheet-pointer-position` return `nil`, and `synthesize-pointer-motion-event` makes no event. A
+dialog field whose reader waits is woken by a motion event outside its sheet.
+
+Not changed: `drag-output-record`, and menus and frames that are placed near the pointer, still
+expect a position.
+
+Tests: `sheets.tracking.pointer-elsewhere` with a pin and a planted defect. No replay uses two X
+screens. Suite `sheets` 122 of 122, its planted defects 23 of 23, `robust` 239 of 239 (seed 511).
+
+### Several ACCEPTs in one `with-input-editing`
+
+Each ACCEPT ate the gesture that ended it. On Genera only the outermost one does; an ACCEPT inside
+an input editor leaves it to the next reader. Two integers in one editor, the first with Space as
+its delimiter, the second with default 7 where one is named; `⏎` is Return:
+
+| Input | Genera, and now here | Before |
+|---|---|---|
+| `1 2⏎` | 1 2 | 1 2 |
+| `1⏎`, default | 1 7 | waited |
+| `1 ⏎`, default | 1 7 | 1 7 |
+| `⏎`, defaults 7 and 8 | 7 8 | waited |
+| `1 2⏎`, both with Space as delimiter | waits: the second one sees the Space | 1 2 |
+| `1 2`, two rubouts, `3 4⏎` | 13 4 | 13 4 |
+| `1 2⏎`, the application reads one gesture between them | 1, Space, 2 | waited |
+| `ab cd⏎`, strings | `"ab"` `" cd"` | `"ab"` `"cd"` |
+
+- **Applications** that read several arguments with one delimiter have to read the delimiter
+  between them themselves.
+- The blank stays in the buffer. When the user erases it, the whole body runs again.
+- A number reader takes blanks alone for empty input: the default, or an error without one.
+- A presentation that was clicked on ends only its own ACCEPT.
+
+Differences from Genera that remain:
+
+- `string` with a default gives the default for empty input. Genera gives `""`.
+- `1⏎2⏎` without a default gives 1 2 here, after an error for the empty second number. Genera
+  still waited.
+- `stream-input-buffer` does not show prompts and `input-editor-format` text. Genera has a noise
+  string there. Text of the application stands before the blank here, after it on Genera.
+
+Tests: `input.editor.accepts-share-an-editor`, `input.editor.accept-leaves-its-delimiter` and
+`input.editor.accept-skips-the-delimiter-before-it`, with 8 pins and 3 planted defects. Suite
+`input` 114 of 114, its planted defects 36 of 36 (seed 521). Replays on CLX and SDL2, all passed:
+`listener-needs-return`, `app-listener-function`, `app-listener-sort`, `app-wrapped-command`,
+`app-two-prompts`, `app-dialog-cancel`, `app-emptied-field`, `app-sequence-default`,
+`app-text-field`, `command-output-visible`.
