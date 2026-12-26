@@ -41,6 +41,11 @@
                options)
         (apply #'call-original medium function options))))
 
+(define-planted-defect drawing.default-text-style-is-ignored
+    (:suite :mcclim.properties.drawing :method (medium-merged-text-style (medium)))
+  (lambda (medium)
+    (medium-text-style medium)))
+
 (define-planted-defect drawing.painters-order-reversed
     (:suite :mcclim.properties.drawing :function draw-scene)
   (lambda (stream scene)

@@ -72,15 +72,21 @@
 
 
 (defmethod text-style-ascent (text-style (medium clx-medium))
-  (let ((font (text-style-mapping (port medium) text-style)))
+  (let ((font (text-style-mapping (port medium)
+                                  (merge-text-styles text-style
+                                                     (medium-default-text-style medium)))))
     (xlib:font-ascent font)))
 
 (defmethod text-style-descent (text-style (medium clx-medium))
-  (let ((font (text-style-mapping (port medium) text-style)))
+  (let ((font (text-style-mapping (port medium)
+                                  (merge-text-styles text-style
+                                                     (medium-default-text-style medium)))))
     (xlib:font-descent font)))
 
 (defmethod text-style-character-width (text-style (medium clx-medium) char)
-  (let ((font (text-style-mapping (port medium) text-style)))
+  (let ((font (text-style-mapping (port medium)
+                                  (merge-text-styles text-style
+                                                     (medium-default-text-style medium)))))
     (xlib:char-width font (char-code char))))
 
 (defun clx-font-text-extents (font string &key start end)

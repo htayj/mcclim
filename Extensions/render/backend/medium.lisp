@@ -208,7 +208,7 @@
   (unless (medium-drawable medium)
     (return-from medium-draw-text*))
   (let* ((port (port medium))
-         (text-style (medium-text-style medium))
+         (text-style (medium-merged-text-style medium))
          (font (text-style-mapping port text-style))
          (glyph-ids (glyph-codes-buffer medium (- end start)))
          (direction (medium-line-direction medium))

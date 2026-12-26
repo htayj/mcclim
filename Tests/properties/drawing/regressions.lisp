@@ -12,6 +12,13 @@
 (define-regression drawing.options.text-style-merges-with-the-current-one.pin-1
   drawing.options.text-style-merges-with-the-current-one nil nil 8 nil nil)
 
+(define-regression drawing.options.text-size-uses-the-current-text-style.pin-1
+  drawing.options.text-size-uses-the-current-text-style (:text-style :fix :roman 40) t)
+
+(define-regression drawing.options.text-style-is-completed-by-the-default-of-the-medium.pin-1
+  drawing.options.text-style-is-completed-by-the-default-of-the-medium
+  (:text-style :fix :roman 8) nil nil nil t)
+
 (define-regression drawing.options.text-style-merges-with-the-current-one.pin-2
   drawing.options.text-style-merges-with-the-current-one nil nil :larger nil nil)
 

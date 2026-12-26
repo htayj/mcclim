@@ -579,7 +579,7 @@ add output recording facilities. It is not instantiable."))
   (let ((force-p nil))
     (with-stream-text-output-record (text-record stream)
       (declare (ignore text-record))
-      (let* ((text-style (medium-text-style stream))
+      (let* ((text-style (medium-merged-text-style stream))
              (text-style-height (text-style-height text-style stream))
              (text-style-base-y (text-style-ascent text-style stream))
              (seg-start start)
@@ -794,16 +794,16 @@ add output recording facilities. It is not instantiable."))
 ;;; specialized medium allocated by it. -- jd 2024-11-13
 
 (defmethod text-bounding-rectangle*
-    ((self standard-output-recording-stream) string &rest args)
-  (let ((new-args (append args `(:text-style ,(medium-text-style self)))))
+    ((self standard-output-recording-stream) string &rest args &key text-style &allow-other-keys)
+  (let ((text-style (merge-text-styles text-style (medium-merged-text-style self))))
     (with-output-recording-options (self :record nil :draw t)
-      (apply #'call-next-method self string new-args))))
+      (apply #'call-next-method self string :text-style text-style args))))
 
 (defmethod text-size
-    ((self standard-output-recording-stream) string &rest more)
-  (declare (ignore string more))
-  (with-output-recording-options (self :record nil :draw t)
-    (call-next-method)))
+    ((self standard-output-recording-stream) string &rest args &key text-style &allow-other-keys)
+  (let ((text-style (merge-text-styles text-style (medium-merged-text-style self))))
+    (with-output-recording-options (self :record nil :draw t)
+      (apply #'call-next-method self string :text-style text-style args))))
 
 (defmethod text-style-ascent
     (ts (self standard-output-recording-stream))
