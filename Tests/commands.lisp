@@ -215,11 +215,14 @@
       (test-keystroke #\x :xxx)
       (signals command-already-present
         (add-menu-item-to-command-table ct "foo" :divider :yyy :keystroke #\x))
+      (test-menu-item "foo" nil)
       (test-keystroke #\x :xxx)
       (finishes
         (add-menu-item-to-command-table ct "foo" :divider :yyy :keystroke #\x :errorp nil))
+      (test-menu-item "foo" :yyy)
       (test-keystroke #\x :yyy)
       (remove-menu-item-from-command-table ct "foo")
+      (test-menu-item "foo" nil)
       (test-keystroke #\x nil))))
 
 
