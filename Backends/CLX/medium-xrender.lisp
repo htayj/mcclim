@@ -98,9 +98,13 @@
 ;;; picture, so each drawing has a picture of its own.
 (defun clx-render-pattern-picture (medium pattern transformation repeat)
   (let* ((port (port medium))
-         (pixmap (ensure-design-entry port (port-design-cache port) pattern
-                                      (lambda () (make-clx-render-pixmap medium pattern))
-                                      #'xlib:free-pixmap))
+         (pixmap (ensure-design-entry
+                  port (port-design-cache port) pattern
+                  (lambda () (make-clx-render-pixmap medium pattern))
+                  :keep (lambda (pixmap)
+                          (free-when-collected port pattern
+                                               (lambda () (xlib:free-pixmap pixmap))))
+                  :discard #'xlib:free-pixmap))
          (format (xlib:find-standard-picture-format (clx-drawable-display pixmap) :argb32))
          (picture (xlib:render-create-picture pixmap :format format :repeat repeat)))
     (push (lambda () (xlib:render-free-picture picture)) ^cleanup)
@@ -351,6 +355,7 @@
        (invoke-with-render-context (function ,cont) ,medium))))
 
 (defun invoke-with-render-context (cont medium)
+  (free-collected-resources (port medium))
   (let ((^cleanup nil))
     (unwind-protect
          (let* ((target (medium-target-picture medium))

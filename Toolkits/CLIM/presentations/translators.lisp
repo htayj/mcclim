@@ -86,6 +86,11 @@ and used to ensure that presentation-translators-caches are up to date.")
     :accessor translators :initarg :translators
     :initform (make-hash-table :test #'eq)
     :documentation "Translators keyed by name.")
+   (places
+    :reader translator-places
+    :initform (make-hash-table :test #'eq)
+    :documentation "Numbers in the order of definition, keyed by name.")
+   (definitions :accessor translator-definitions :initform 0)
    (simple-type-translators :accessor simple-type-translators
                             :initarg :simple-type-translators
                             :initform (make-hash-table :test #'eq)
@@ -131,7 +136,11 @@ and used to ensure that presentation-translators-caches are up to date.")
   t)
 
 (defun add-translator (table translator)
-  (setf (gethash (name translator) (translators table)) translator)
+  "A translator that is defined again keeps its place among the others."
+  (let ((name (name translator)))
+    (setf (gethash name (translators table)) translator)
+    (ensure-gethash name (translator-places table)
+                    (incf (translator-definitions table))))
   (note-translator-gesture (gesture translator))
   (invalidate-translator-caches)
   translator)
@@ -145,7 +154,8 @@ and used to ensure that presentation-translators-caches are up to date.")
           (if (symbolp translator)
               translator
               (name translator))))
-    (remhash translator-name (translators presentation-translators)))
+    (remhash translator-name (translators presentation-translators))
+    (remhash translator-name (translator-places presentation-translators)))
   (invalidate-translator-caches)
   translator)
 
@@ -321,11 +331,13 @@ and used to ensure that presentation-translators-caches are up to date.")
         ;; the FROM-TYPE may be a subtype of a translator FROM-TYPE
         ;; despite not having the same presentation metaclass, like
         ;; "meta" presentation types OR, AND etc. -- jd 2020-06-24
-        (loop with translators = (translators (presentation-translators table))
-              for tr being the hash-values of translators
+        (loop with translator-table = (presentation-translators table)
+              with places = (translator-places translator-table)
+              for tr being the hash-values of (translators translator-table)
+                using (hash-key name)
               if (and (stupid-subtypep from-type (from-type tr))
                       (stupid-subtypep (to-type tr) to-type))
-                do (vector-push-extend (cons tr table-counter)
+                do (vector-push-extend (list tr table-counter (gethash name places))
                                        translator-vector))
         (incf table-counter))
       (let ((from-super-names nil))
@@ -340,8 +352,8 @@ and used to ensure that presentation-translators-caches are up to date.")
         ;; priority is (mod priority 10) That's pretty wacked...
         (flet ((translator-lessp (a b)
                  (nest
-                  (destructuring-bind (tr-a . table-num-a) a)
-                  (destructuring-bind (tr-b . table-num-b) b)
+                  (destructuring-bind (tr-a table-num-a place-a) a)
+                  (destructuring-bind (tr-b table-num-b place-b) b)
                   (multiple-value-bind (hi-a low-a) (floor (priority tr-a) 10))
                   (multiple-value-bind (hi-b low-b) (floor (priority tr-b) 10))
                   (let* ((a-name (presentation-type-name (from-type tr-a)))
@@ -367,12 +379,15 @@ and used to ensure that presentation-translators-caches are up to date.")
                       ((> low-a low-b) (return-from translator-lessp t))
                       ((< low-a low-b) (return-from translator-lessp nil))
                       ;; 4. Command table inheritance
-                      (t (< table-num-a table-num-b)))))))
+                      ((/= table-num-a table-num-b) (< table-num-a table-num-b))
+                      ;; 5. The first one defined, as on Genera
+                      (t (< place-a place-b)))))))
           ;; Add translators to their caches.
           (let* ((sorted (sort translator-vector #'translator-lessp))
                  (translators (map 'list #'car sorted)))
             (cache-translators cache-table cache-key
-                               (remove-duplicates translators) generation)))))))
+                               (remove-duplicates translators :from-end t)
+                               generation)))))))
 
 ;;; When we test the presentation translator we may do it for various reasons.
 ;;;

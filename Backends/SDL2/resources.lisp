@@ -1,8 +1,9 @@
 (in-package #:mcclim-sdl2)
 
 (defclass resource-manager-mixin ()
-  ((clim->resource                      ; clim (obj) -> resource
-    :initform (make-hash-table :synchronized t))
+  (;; A cursor is found by the list of :CURSOR and its design.
+   (clim->resource                      ; clim (obj) -> resource
+    :initform (make-hash-table :test #'equal :synchronized t))
    (sdl2->resource                      ; sdl2 (int) -> resource
     :initform (make-hash-table :synchronized t))
    (sdl2->manager                       ; sdl2 (int) -> manager (port)
