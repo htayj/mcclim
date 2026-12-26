@@ -18,6 +18,10 @@
 (defmethod port-modifier-state ((port sdl2-port))
   (sdl2-get-modifier-state :synchronize t))
 
+(defun last-modifier-state (port)
+  (or (slot-value port 'last-modifier-state)
+      (setf (last-modifier-state port) (port-modifier-state port))))
+
 ;;; Keyboard SDL2 event handlers.
 ;;;
 ;;; McCLIM specifies a standard set of keys that have defined names. Some of
@@ -43,6 +47,7 @@
           (modifier (plus-c:c-ref keysym sdl2-ffi:sdl-keysym :mod)))
       (multiple-value-bind (mod-state key-name character)
           (sdl2-key-to-clim-key scancode key-code modifier)
+        (setf (last-modifier-state port) mod-state)
         (let ((defer-to-text-input-p
                 ;; If IME is active, we still want to have direction and
                 ;; modified key presses handled by SDL.

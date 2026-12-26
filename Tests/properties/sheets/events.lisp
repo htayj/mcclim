@@ -313,6 +313,70 @@ SHEETS.HYGIENE.TOP-LEVEL-FOCUS."
                                                         (pointer-event-native-y event))))
                           "~A at ~A" event sheet))))))
 
+;;; The buttons that an event says were held
+
+(define-generator gen-sheets-button-operations () #'sheets-operations-p
+  (list (frequency (4 (tuple :motion (gen-sheets-odd -2 42) (gen-sheets-odd -2 22)))
+                   (2 (tuple :press (gen-member +pointer-left-button+ +pointer-right-button+)))
+                   (2 (tuple :release (gen-member +pointer-left-button+
+                                                  +pointer-right-button+))))
+        :max-length 10))
+
+(defun sheets-perform-button-operation (port operation)
+  (destructuring-bind (kind &rest arguments) operation
+    (apply (ecase kind
+             (:motion #'sheets-server-move-pointer)
+             (:press #'sheets-server-press)
+             (:release #'sheets-server-release))
+           port arguments)))
+
+(defun sheets-pointer-delivery (sheet event)
+  (list (sheets-label sheet) (type-of event) (sheets-event-position event)
+        (pointer-button-state event)
+        (climi::event-matches-gesture-p
+         event (list (list :pointer-motion +pointer-left-button+ 0)))))
+
+(defun sheets-check-compressed-motions (world)
+  "The motion that stays in the queue is the last one of its sheet, unchanged."
+  (loop for event = (climi::queue-read-no-hang (sheets-world-queue world))
+        while event
+        when (typep event '(and pointer-motion-event (not pointer-boundary-event)))
+          do (holds (eq event (second (find-if (lambda (delivery)
+                                                 (and (eq (first delivery) (event-sheet event))
+                                                      (eq (type-of (second delivery))
+                                                          'pointer-motion-event)))
+                                               *sheets-deliveries*))))))
+
+(defun sheets-pointer-deliveries (operations at-once)
+  "What OPERATIONS deliver, if the port reads them one at a time or all AT-ONCE.
+Each event is described as soon as the port has read what was sent."
+  (with-sheets-world (world :shared-queue t)
+    (let ((port (sheets-world-port world))
+          (described '()))
+      (flet ((read-and-describe ()
+               (let ((before *sheets-deliveries*))
+                 (sheets-pump-port port)
+                 (loop for (sheet event) in (reverse (ldiff *sheets-deliveries* before))
+                       when (typep event 'pointer-event)
+                         do (push (sheets-pointer-delivery sheet event) described)))))
+        (sheets-standard-tree world)
+        (read-and-describe)
+        (dolist (operation operations)
+          (sheets-perform-button-operation port operation)
+          (unless at-once
+            (read-and-describe)))
+        (read-and-describe))
+      (sheets-check-compressed-motions world)
+      (reverse described))))
+
+(defproperty sheets.events.button-state
+    ((operations (gen-sheets-button-operations)))
+    (:suite :mcclim.properties.sheets)
+  (let ((deliveries (sheets-pointer-deliveries operations nil)))
+    (when (some #'fifth deliveries)
+      (classify :drag))
+    (holds (equal (sheets-pointer-deliveries operations t) deliveries))))
+
 ;;; What a port keeps after a sheet is degrafted
 
 (defun sheets-call-with-degrafted (function depth prepare)

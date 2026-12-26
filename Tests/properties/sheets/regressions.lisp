@@ -160,3 +160,15 @@
 
 (define-regression sheets.tracking.pointer-elsewhere.pin-1 sheets.tracking.pointer-elsewhere
   300 200)
+
+(define-regression sheets.events.button-state.press-after-a-motion
+    sheets.events.button-state
+  ((:motion 5 5) (:press 1)))
+
+(define-regression sheets.events.button-state.release-after-a-drag
+    sheets.events.button-state
+  ((:motion 5 5) (:press 1) (:motion 7 5) (:release 1)))
+
+(define-regression sheets.events.button-state.two-buttons
+    sheets.events.button-state
+  ((:motion 5 5) (:press 1) (:press 4) (:release 1) (:motion 45 5) (:release 4)))

@@ -383,6 +383,7 @@
                            :sheet sheet
                            :pointer pointer
                            :modifier-state (port-modifier-state port)
+                           :button-state (pointer-button-state pointer)
                            :x x :y y)))))))
 
 ;;; Synthesizing and dispatching boundary events

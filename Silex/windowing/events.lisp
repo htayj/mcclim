@@ -190,6 +190,8 @@
 (define-event-class pointer-event (device-event)
   ((source :initarg :pointer :reader pointer-event-pointer)
    (button :initarg :button :initform nil)
+   (button-state :initarg :button-state :initform 0 :reader pointer-button-state
+                 :documentation "The buttons that were held after the event.")
    (sheet-x :reader pointer-event-x)
    (sheet-y :reader pointer-event-y)
    (x :reader pointer-event-native-x)
@@ -200,9 +202,6 @@
     (format stream "~S ~S"
             (pointer-event-x event)
             (pointer-event-y event))))
-
-(defmethod pointer-button-state ((event pointer-event))
-  (pointer-button-state (pointer-event-pointer event)))
 
 (define-event-class pointer-button-event (pointer-event)
   ((button :initarg :button

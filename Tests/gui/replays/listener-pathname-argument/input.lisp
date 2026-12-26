@@ -13,8 +13,6 @@
     (pause .5)
     (snap "typed")
     (wait-for-log "READING the argument")
-    (move x y)
-    (pause 1)
     (click x y)
     (pause .5)
     (snap "clicked")

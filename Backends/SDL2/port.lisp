@@ -20,7 +20,11 @@
    (sdl2-clients
     :allocation :class
     :initform '()
-    :accessor sdl2-clients)))
+    :accessor sdl2-clients)
+   (last-modifier-state
+    :initform nil
+    :writer (setf last-modifier-state)
+    :documentation "As of the last key event or change of the focus.")))
 
 (defmethod print-object ((port sdl2-port) stream)
   (print-unreadable-object (port stream :type t :identity t)

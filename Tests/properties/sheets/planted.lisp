@@ -180,3 +180,8 @@
   (lambda (sheet pointer)
     (multiple-value-bind (x y) (call-original sheet pointer)
       (values (or x 0) (or y 0)))))
+
+(define-planted-defect sheets.events-ask-the-pointer-for-its-buttons
+    (:suite :mcclim.properties.sheets :method (pointer-button-state (pointer-event)))
+  (lambda (event)
+    (pointer-button-state (pointer-event-pointer event))))

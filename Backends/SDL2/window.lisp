@@ -276,6 +276,7 @@
 ;;; Keyboard focus
 
 (defmethod handle-sdl2-window-event ((key (eql :focus-gained)) sheet stamp d1 d2)
+  (setf (last-modifier-state *sdl2-port*) nil)
   (make-instance 'window-manager-focus-event :sheet sheet))
 
 (defmethod handle-sdl2-window-event ((key (eql :focus-lost)) sheet stamp d1 d2)
@@ -293,17 +294,21 @@
 (defmethod handle-sdl2-window-event ((key (eql :enter)) sheet stamp d1 d2)
   (let* ((port *sdl2-port*)
          (pointer (port-pointer port))
-         (modifier-state (port-modifier-state port)))
+         (button-state (sdl2-button-bitmask-to-clim-button (held-buttons pointer)))
+         (modifier-state (last-modifier-state port)))
     (multiple-value-bind (x y) (climi::sheet-pointer-position sheet pointer)
       (make-instance 'pointer-enter-event
                      :sheet sheet :modifier-state modifier-state
+                     :button-state button-state
                      :pointer pointer :x x :y y))))
 
 (defmethod handle-sdl2-window-event ((key (eql :leave)) sheet stamp d1 d2)
   (let* ((port *sdl2-port*)
          (pointer (port-pointer port))
-         (modifier-state (port-modifier-state port)))
+         (button-state (sdl2-button-bitmask-to-clim-button (held-buttons pointer)))
+         (modifier-state (last-modifier-state port)))
     (multiple-value-bind (x y) (climi::sheet-pointer-position sheet pointer)
       (make-instance 'pointer-exit-event
                      :sheet sheet :modifier-state modifier-state
+                     :button-state button-state
                      :pointer pointer :x x :y y))))

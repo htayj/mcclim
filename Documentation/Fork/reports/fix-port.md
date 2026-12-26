@@ -1003,8 +1003,8 @@ microseconds.
 Tests: `presentations.translators.nested-contexts` compares the click, what it runs, the highlighted
 presentation and the pointer documentation with a search of all pairs; 5 pins and 3 planted defects.
 The replay `listener-pathname-argument` clicks on a pathname as the argument of a command, and then
-at the empty prompt, where Show Directory runs. It waits between the move and the click: on SDL2 a
-click directly after a move does not reach the argument, before this change either.
+at the empty prompt, where Show Directory runs. It originally paused between moving and pressing on SDL2. The replay no
+longer needs that pause; see below.
 
 ## SDL2: the keyboard after a menu
 
@@ -1029,3 +1029,27 @@ A replay that types after a menu sets the focus itself with `(xd "windowfocus" *
 
 Not tried: Wayland, a library of SDL2 itself (the one here is sdl2-compat 2.32.74 on SDL3), and
 other windows than a menu (a dialog, a second frame, an iconified frame).
+
+## Button state belongs to the pointer event
+
+On SDL2 a move immediately followed by a press could select text in the input editor instead of
+supplying a pathname argument. On the old code, the gesture matcher logged button mask 1 for the
+move and the Listener ran Show Directory instead of Take Path. With the fix the same trace showed
+no motion with a button held: Take Path received the pathname, and only the next click at the
+empty prompt ran Show Directory. The replay without the extra pause passed on both SDL2 and CLX.
+
+CLX takes coordinates, modifiers and held buttons from the X event. Motion compression retains
+the last motion itself, including its state. SDL2 takes the mask from a motion and tracks button
+transitions for events without a mask, including window crossings. Program-created events that
+omit `:button-state` report zero rather than querying a live device; synthesizing a motion samples
+the pointer when creating it. Code asking the pointer itself still gets the current state.
+
+Gesture matching and translator selection read the event mask. `tracking-pointer` passes the
+event to handlers; `dragging-output` and menus that select on release use the release event.
+Scroll bars and sliders track presses and releases themselves and use the event coordinates.
+None needs a later button press to change the meaning of an earlier motion.
+
+`sheets.events.button-state` compares immediate and batched delivery and checks the retained
+motions. The sheets suite passed 126 checks; pins caught all 24 planted defects, including a
+switch back to querying the pointer. The two replay batches passed 31 backend runs; `scripts/test`
+passed with 87 warnings (baseline 87).

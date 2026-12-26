@@ -1,6 +1,10 @@
 (in-package #:mcclim-sdl2)
 
-(defclass sdl2-pointer (standard-pointer) ())
+(defclass sdl2-pointer (standard-pointer)
+  ((held-buttons :initform 0 :accessor held-buttons
+                 :documentation "A bitmask of SDL2, as of the last event.")
+   (last-position :initform nil :accessor last-position
+                  :documentation "A list of mirror, x and y, as of the last event.")))
 
 (defmethod port-pointer ((port sdl2-port))
   (or (call-next-method)
@@ -206,13 +210,23 @@
              (= which sdl2-ffi:+sdl-touch-mouseid+))
     (return-from handle-sdl2-event))
   (with-sdl2-window (mirror port) window-id
-    (multiple-value-bind (mirror x y)
-        (pointer-event-target port mirror x y (plusp state))
-      (make-instance 'pointer-motion-event
-                     :sheet (sdl2-resource-clim-object mirror)
-                     :modifier-state (port-modifier-state port)
-                     :pointer (port-pointer port)
-                     :x x :y y))))
+    (let ((pointer (port-pointer port)))
+      (setf (held-buttons pointer) state
+            (last-position pointer) (list mirror x y))
+      (multiple-value-bind (mirror x y)
+          (pointer-event-target port mirror x y (plusp state))
+        (make-instance 'pointer-motion-event
+                       :sheet (sdl2-resource-clim-object mirror)
+                       :modifier-state (last-modifier-state port)
+                       :button-state (sdl2-button-bitmask-to-clim-button state)
+                       :pointer pointer
+                       :x x :y y)))))
+
+(defun last-position-in-mirror (port pointer mirror)
+  (destructuring-bind (&optional last-mirror x y) (last-position pointer)
+    (if (eq last-mirror mirror)
+        (values x y)
+        (port-pointer-state port pointer))))
 
 (define-sdl2-handler (ev :mousewheel)
     (window-id which x y direction precise-x precise-y)
@@ -222,13 +236,13 @@
     (return-from handle-sdl2-event))
   (with-sdl2-window (mirror port) window-id
     (let ((sheet (sdl2-resource-clim-object mirror))
-          (pointer (port-pointer port))
-          (modifier-state (port-modifier-state port)))
-      (multiple-value-bind (x y button-state) (port-pointer-state port pointer)
+          (pointer (port-pointer port)))
+      (multiple-value-bind (x y) (last-position-in-mirror port pointer mirror)
         (make-instance 'pointer-scroll-event
-                       :sheet sheet :modifier-state modifier-state
+                       :sheet sheet :modifier-state (last-modifier-state port)
                        :pointer pointer :x x :y y
-                       :button button-state
+                       :button (sdl2-button-bitmask-to-clim-button (held-buttons pointer))
+                       :button-state (sdl2-button-bitmask-to-clim-button (held-buttons pointer))
                        :delta-x precise-x :delta-y (- precise-y))))))
 
 ;;; FIXME McCLIM does not provide abstraction for multiple clicks.
@@ -238,15 +252,19 @@
              (= which sdl2-ffi:+sdl-touch-mouseid+))
     (return-from process-pointer-button-event))
   (with-sdl2-window (mirror port) window-id
-    (multiple-value-bind (mirror x y)
-        (pointer-event-target port mirror x y
-                              (eq class 'pointer-button-release-event))
-      (make-instance class
-                     :sheet (sdl2-resource-clim-object mirror)
-                     :pointer (port-pointer port)
-                     :x x :y y
-                     :button (sdl2-button-to-clim-button button)
-                     :modifier-state (port-modifier-state port)))))
+    (let ((pointer (port-pointer port))
+          (releasep (eq class 'pointer-button-release-event)))
+      (setf (ldb (byte 1 (1- button)) (held-buttons pointer)) (if releasep 0 1)
+            (last-position pointer) (list mirror x y))
+      (multiple-value-bind (mirror x y)
+          (pointer-event-target port mirror x y releasep)
+        (make-instance class
+                       :sheet (sdl2-resource-clim-object mirror)
+                       :pointer pointer
+                       :x x :y y
+                       :button (sdl2-button-to-clim-button button)
+                       :button-state (sdl2-button-bitmask-to-clim-button (held-buttons pointer))
+                       :modifier-state (last-modifier-state port))))))
 
 (define-sdl2-handler (ev :mousebuttondown)
     (window-id which button state clicks x y)
