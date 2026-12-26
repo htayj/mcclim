@@ -116,9 +116,11 @@ forms."
 (defmethod initialize-instance :after ((obj freetype-font) &key)
   (let ((cached (make-instance 'cached-picture)))
     (setf (slot-value obj 'cached-picture) cached)
-    (trivial-garbage:finalize obj (lambda ()
-                                    (alexandria:when-let ((glyphset (cached-picture/glyphset cached)))
-                                      (xlib:render-free-glyph-set glyphset))))))
+    (clim-clx::free-when-collected
+     (freetype-font/port obj) obj
+     (lambda ()
+       (alexandria:when-let ((glyphset (cached-picture/glyphset cached)))
+         (xlib:render-free-glyph-set glyphset))))))
 
 (defmethod print-object ((obj freetype-font) stream)
   (print-unreadable-object (obj stream :type t :identity nil)

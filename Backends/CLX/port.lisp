@@ -33,11 +33,35 @@
     :reader port-design-cache)
    (pattern-layers
     :initform (trivial-garbage:make-weak-hash-table :weakness :key :test #'eq)
-    :reader port-pattern-layers)))
+    :reader port-pattern-layers)
+   (collected-resources
+    :initform (list nil)
+    :reader port-collected-resources
+    :documentation "A cons. Its car has a function for each resource of the server that
+belonged to an object that is collected.")))
 
-(defun ensure-design-entry (port table pattern make &optional (discard #'identity))
+(defun free-when-collected (port object free)
+  "Call FREE some time after OBJECT is collected, when PORT draws or flushes its output.
+A finalizer runs in any process, also in the middle of a request, so it must not talk to
+the server. FREE must not refer to OBJECT."
+  (let ((resources (port-collected-resources port)))
+    (trivial-garbage:finalize object (lambda ()
+                                       (sb-ext:atomic-push free (car resources))))))
+
+(defun free-collected-resources (port)
+  (let ((resources (port-collected-resources port)))
+    (when (and (car resources) (clx-port-display port))
+      (let ((collected '()))
+        (sb-ext:atomic-update (car resources) (lambda (functions)
+                                                (setf collected functions)
+                                                '()))
+        (mapc #'funcall collected)))))
+
+(defun ensure-design-entry (port table pattern make
+                            &key (keep #'identity) (discard #'identity))
   "The entry of PATTERN in TABLE. MAKE is called without the lock of PORT, so another
-process may enter its own first. Then this one is discarded."
+process may enter its own first. Then this one is discarded. KEEP is called with a new
+entry that stays."
   (flet ((find-entry ()
            (gethash pattern table)))
     (or (clim-sys:with-lock-held ((port-design-lock port))
@@ -46,8 +70,7 @@ process may enter its own first. Then this one is discarded."
                (entry (clim-sys:with-lock-held ((port-design-lock port))
                         (or (find-entry)
                             (setf (gethash pattern table) new)))))
-          (unless (eq entry new)
-            (funcall discard new))
+          (funcall (if (eq entry new) keep discard) new)
           entry))))
 
 ;;; CLX-RENDER-PORT is also subclassed by CLX-FREETYPE-PORT.
@@ -216,4 +239,5 @@ process may enter its own first. Then this one is discarded."
   (make-instance 'clx-render-medium :port port :sheet sheet))
 
 (defmethod port-force-output ((port clx-port))
+  (free-collected-resources port)
   (xlib:display-force-output (clx-port-display port)))
