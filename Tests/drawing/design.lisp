@@ -38,3 +38,64 @@
   (let ((region (make-rectangle* 10 10 20 20)))
     (is (= 0 (opacity-value (design-ink region 0 0))))
     (is (= 1 (opacity-value (design-ink region 15 15))))))
+
+;;; Transformed patterns
+
+(defun drawn-cells (design width height &key (x 0) (y 0))
+  "Rows of the letters that the inks of DESIGN stand for. A dot is transparent."
+  (loop for j from y below (+ y height)
+        collect (coerce (loop for i from x below (+ x width)
+                              for ink = (climi::design-ink* design i j)
+                              collect (cond ((eq ink +red+) #\r)
+                                            ((eq ink +green+) #\g)
+                                            ((eq ink +blue+) #\b)
+                                            ((eq ink +yellow+) #\y)
+                                            (t #\.)))
+                        'string)))
+
+(defun four-cells ()
+  (make-pattern #2A((0 1) (2 3)) (list +red+ +green+ +blue+ +yellow+)))
+
+(test design-ink.transformed-pattern.scaled
+  "Each cell covers exactly its pixels, and nothing outside of the pattern."
+  (flet ((scaled (sx sy)
+           (transform-region (make-scaling-transformation sx sy) (four-cells))))
+    (is (equal '("......" ".rrgg." ".rrgg." ".bbyy." ".bbyy." "......")
+               (drawn-cells (scaled 2 2) 6 6 :x -1 :y -1)))
+    (is (equal '("rrrggg." "rrrggg." "rrrggg." "bbbyyy." "bbbyyy." "bbbyyy." ".......")
+               (drawn-cells (scaled 3 3) 7 7)))
+    (is (equal '("rrrgggrrrggg." "rrrgggrrrggg.")
+               (drawn-cells (transform-region (make-scaling-transformation 3.0 2)
+                                              (make-pattern #2A((0 1 0 1))
+                                                            (list +red+ +green+)))
+                            13 2)))
+    (is (equal '("...." ".y.." "...." "....")
+               (drawn-cells (scaled 1/2 1/2) 4 4 :x -1 :y -1)))))
+
+(test design-ink.transformed-pattern.turned
+  "Quarter turns and reflections move whole cells."
+  (flet ((moved (transformation)
+           (drawn-cells (transform-region transformation (four-cells)) 4 4 :x -2 :y -2)))
+    (is (equal '("...." "...." "..rg" "..by") (moved +identity-transformation+)))
+    (is (equal '("...." "...." "br.." "yg..") (moved (make-rotation-transformation (/ pi 2)))))
+    (is (equal '("yb.." "gr.." "...." "....") (moved (make-rotation-transformation pi))))
+    (is (equal '("..gy" "..rb" "...." "....")
+               (moved (make-rotation-transformation (* 3 (/ pi 2))))))
+    (is (equal '("...." "...." "gr.." "yb..") (moved (make-scaling-transformation -1 1))))
+    (is (equal '("..by" "..rg" "...." "....") (moved (make-scaling-transformation 1 -1))))))
+
+(test design-ink.transformed-pattern.moved
+  "After a move by half a pixel the pattern begins at the earlier pixel."
+  (loop for (dx dy column row) in '((1 2 1 2) (-1 0 -1 0) (1/2 0 0 0) (0.5 1.5 0 1)
+                                    (-1/2 -0.5 -1 -1) (1.25 0.75 1 1))
+        for moved = (transform-region (make-translation-transformation dx dy) (four-cells))
+        do (is (equal '("...." ".rg." ".by." "....")
+                      (drawn-cells moved 4 4 :x (1- column) :y (1- row))))))
+
+(test design-ink.transformed-pattern.nested
+  "Scaling a pattern leaves the patterns in its cells as they are."
+  (let ((stripes (make-rectangular-tile (make-pattern #2A((0 1)) (list +red+ +blue+)) 2 1)))
+    (is (equal '("rbrgggrbr" "rbrgggrbr" "rbrgggrbr" ".........")
+               (drawn-cells (transform-region (make-scaling-transformation 3 3)
+                                              (make-pattern #2A((0 1 0)) (list stripes +green+)))
+                            9 4)))))

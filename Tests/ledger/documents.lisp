@@ -445,6 +445,19 @@ distance of at most 2, so that smooth and sharp edges agree."
                     :ink (transform-region
                           (make-rotation-transformation 0.5 (make-point 130 130))
                           (move-design 100 100 (corner-pattern)))))
+  ("scaled pattern"
+   (draw-rectangle* stream 0 0 200 200
+                    :ink (transform-region (make-scaling-transformation 3 2)
+                                           (corner-pattern))))
+  ("mirrored and turned patterns"
+   (draw-rectangle* stream 0 0 90 90
+                    :ink (move-design 80 10 (transform-region
+                                             (make-scaling-transformation -1 1)
+                                             (corner-pattern))))
+   (draw-rectangle* stream 100 100 200 200
+                    :ink (move-design 180 110 (transform-region
+                                               (make-rotation-transformation (/ pi 2))
+                                               (corner-pattern)))))
   ("pattern with holes"
    (draw-rectangle* stream 0 30 200 60 :ink +yellow+)
    (draw-rectangle* stream 0 0 200 200 :ink (checked-pattern +red+ +transparent-ink+)))
