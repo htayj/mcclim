@@ -13,6 +13,18 @@ Brief 6.3 of `Documentation/Fork/plans/properties.md`, and the error that
   "Fixed on `w/fix-threads`". The last one is fixed too, see "Seventh round" in `fix-port.md`.
 - Concurrent queues, port lock, selections and the isolation of two frames held.
 
+## For applications
+
+- **The size of a pane after a change of its space.** Only one process at a time lays out a
+  frame. If another one asks meanwhile, the call returns at once, and the pane still has its old
+  size, or one in between. The final size comes later, from the process that runs the layout. To
+  get it, define an `:after` method of `note-sheet-region-changed` for the pane: it runs for each
+  new size, the last one included, in the process that runs the layout. Or let only one process,
+  that of the frame, change the space: then the layout is done when the call returns.
+- **A pane that asks for a layout in each layout** gets 20 repeats and a warning.
+
+Details are in "Two processes lay out one frame".
+
 ## The error seen once
 
 "Unsafe concurrent operations on #<HASH-TABLE :TEST EQL :COUNT 9>" on CLX, with two

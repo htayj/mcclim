@@ -1011,7 +1011,7 @@ and none of THREADS processes gets the entry that NEW makes. Then all get the sa
 ;;; Layout
 
 (defvar *threads-in-layout* nil
-  "A function to call once with a pane and :COMPOSE or :ALLOCATE, or NIL.")
+  "A function to call with a pane and :COMPOSE, :ALLOCATE or :RESIZED, or NIL.")
 
 (defclass threads-pane (climi::sheet-leaf-mixin climi::basic-pane)
   ((size :initform 10 :accessor threads-pane-size)))
@@ -1019,6 +1019,9 @@ and none of THREADS processes gets the entry that NEW makes. Then all get the sa
 (defun threads-note-layout (pane point)
   (when *threads-in-layout*
     (funcall *threads-in-layout* pane point)))
+
+(defmethod note-sheet-region-changed :after ((pane threads-pane) &key &allow-other-keys)
+  (threads-note-layout pane :resized))
 
 (defmethod compose-space ((pane threads-pane) &key width height)
   (declare (ignore width height))
@@ -1091,8 +1094,11 @@ and none of THREADS processes gets the entry that NEW makes. Then all get the sa
      (flet ((width (name)
               (bounding-rectangle-width (find-pane-named frame name))))
        (let* ((seen '())
+              (told nil)
               (*threads-in-layout*
                 (lambda (pane point)
+                  (when (and (eq point :resized) (eq (pane-name pane) 'right))
+                    (setf told (width 'right)))
                   (when (and (null seen) (eq point :allocate) (eq (pane-name pane) 'left))
                     (setf seen (list (width 'right)))
                     (push (first (first (threads-run
@@ -1102,6 +1108,7 @@ and none of THREADS processes gets the entry that NEW makes. Then all get the sa
                           seen)))))
          (threads-ask-layout frame 'left 80)
          (holds (equal seen '(50 50)))
+         (holds (eql told 70))
          (holds (= 70 (width 'right))))))))
 
 (define-generator gen-threads-layouts ()
