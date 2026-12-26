@@ -77,7 +77,13 @@
 (defparameter *render-inks*
   (let ((tile (make-pattern (make-array '(3 4) :initial-contents '((0 1 2 0) (1 2 0 1) (2 0 1 2)))
                             (list +red+ +transparent-ink+
-                                  (compose-in +blue+ (make-opacity 1/3))))))
+                                  (compose-in +blue+ (make-opacity 1/3)))))
+        (stripes (make-pattern (make-array '(8 8) :initial-contents
+                                           (loop for row below 8
+                                                 collect (loop for column below 8
+                                                               collect (mod (+ row (* 2 column)) 3))))
+                               (list +orange+ +transparent-ink+
+                                     (compose-in +blue+ (make-opacity 1/3))))))
     (list :black +black+ :green +dark-green+
           :glass (compose-in +red+ (make-opacity 1/2))
           :thin (compose-in +blue+ (make-opacity 1/10))
@@ -87,6 +93,11 @@
           :pattern (transform-region (make-translation-transformation 6 5)
                                      (make-pattern (make-array '(20 25) :initial-element 0)
                                                    (list +orange+)))
+          :scaled-pattern (transform-region (make-scaling-transformation 5 7/2) stripes)
+          :turned-pattern (transform-region
+                           (compose-rotation-with-transformation
+                            (make-scaling-transformation 4 4) 1/3)
+                           stripes)
           :tile (make-rectangular-tile tile 4 3)
           :moved-tile (transform-region (make-translation-transformation 1 2)
                                         (make-rectangular-tile tile 4 3)))))
@@ -225,7 +236,7 @@
 
 ;;; The price of text, without a clock
 
-(defparameter *render-text-bytes* 40000
+(defparameter *render-text-bytes* 4000
   "The most bytes that a string of 17 characters may allocate.")
 
 (defun render-text-bytes (stream strings)

@@ -143,3 +143,11 @@
 
 (define-regression render.cleared-pixels-are-noted.pin-1
   render.cleared-pixels-are-noted 10 12 9/2 6 :none)
+
+(define-regression render.text-is-the-same-pixel-by-pixel.turned-pattern
+  render.text-is-the-same-pixel-by-pixel
+  "gjpqy|" 4 20 (:serif :bold 22) :turned-pattern :rectangle :none :opaque nil)
+
+(define-regression render.text-is-the-same-pixel-by-pixel.scaled-pattern
+  render.text-is-the-same-pixel-by-pixel
+  "Wj" 4 26 (:serif :bold 26) :scaled-pattern :none :scaled :glass t)

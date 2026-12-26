@@ -106,3 +106,16 @@
   (lambda (mirror x1 y1 x2 y2 ink clip)
     (mcclim-render::clear-image (pattern-array (mcclim-render:image-mirror-image mirror))
                                 ink x1 y1 x2 y2 clip)))
+
+(define-planted-defect render.whole-edges-become-ratios
+    (:suite :mcclim.properties.render :function mcclim-render::first-pixel)
+  (lambda (edge)
+    (values (ceiling (- edge 1/2)))))
+
+(define-planted-defect render.opaque-pixels-are-blended-roughly
+    (:suite :mcclim.properties.render :function mcclim-render::fill-image-mask)
+  (lambda (pixels ink x1 y1 x2 y2 clip stencil dx dy)
+    (let ((rough (alexandria:copy-array stencil)))
+      (dotimes (index (array-total-size rough))
+        (setf (ldb (byte 1 0) (row-major-aref rough index)) 0))
+      (call-original pixels ink x1 y1 x2 y2 clip rough dx dy))))
