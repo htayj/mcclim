@@ -15,12 +15,31 @@
 
 (defconstant +x11-pixmap-dimension-limit+ 2048)
 
+(defun true-color-pixel (visual red green blue)
+  "The pixel for a color of octets, from the masks of VISUAL."
+  (flet ((channel (octet mask)
+           (let ((unit (logand mask (- mask))))
+             (* unit (round (* octet (floor mask unit)) 255)))))
+    (logior (channel red (xlib:visual-info-red-mask visual))
+            (channel green (xlib:visual-info-green-mask visual))
+            (channel blue (xlib:visual-info-blue-mask visual)))))
+
 (defun X-pixel (port color)
-  (ensure-gethash color (slot-value port 'color-table)
-    (multiple-value-bind (r g b) (color-rgb color)
-      (xlib:alloc-color (xlib:screen-default-colormap
-                         (clx-port-screen port))
-                        (xlib:make-color :red r :green g :blue b)))))
+  (let* ((screen (clx-port-screen port))
+         (visual (xlib:screen-root-visual-info screen)))
+    (multiple-value-bind (red green blue)
+        (multiple-value-call (lambda (r g b)
+                               (values (climi::color-octet r) (climi::color-octet g)
+                                       (climi::color-octet b)))
+          (color-rgb color))
+      (if (eq (xlib:visual-info-class visual) :true-color)
+          (true-color-pixel visual red green blue)
+          (let ((key (logior (ash red 16) (ash green 8) blue)))
+            (climi::ensure-shared-entry ((slot-value port 'color-table) key key #'eql)
+              (values
+               (xlib:alloc-color (xlib:screen-default-colormap screen)
+                                 (xlib:make-color :red (/ red 255) :green (/ green 255)
+                                                  :blue (/ blue 255))))))))))
 
 ;;; Needed changes:
 

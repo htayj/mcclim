@@ -64,3 +64,24 @@
 
 (define-regression robust.null.dialog-fields-leave-typed-keys.line
   robust.null.dialog-fields-leave-typed-keys (#\1 #\a :activate) 2)
+
+(define-regression robust.null.drag-unhighlights-its-source.pointer-moved-on
+  robust.null.drag-unhighlights-its-source 0 t :kept nil :release)
+
+(define-regression robust.null.drag-unhighlights-its-source.pointer-stays
+  robust.null.drag-unhighlights-its-source 0 nil :kept nil :release)
+
+(define-regression robust.null.drag-unhighlights-its-source.back-over-the-source
+  robust.null.drag-unhighlights-its-source 0 t :kept t :release)
+
+(define-regression robust.null.drag-unhighlights-its-source.redisplayed-source
+  robust.null.drag-unhighlights-its-source 0 t :redisplayed t :release)
+
+(define-regression robust.null.drag-unhighlights-its-source.erased-source
+  robust.null.drag-unhighlights-its-source 0 t :erased nil :release)
+
+(define-regression robust.null.drag-unhighlights-its-source.abort
+  robust.null.drag-unhighlights-its-source 0 t :kept nil :abort)
+
+(define-regression robust.null.drag-belongs-to-the-frame-of-its-window.pin-1
+  robust.null.drag-belongs-to-the-frame-of-its-window 0)

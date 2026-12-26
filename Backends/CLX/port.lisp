@@ -19,7 +19,8 @@
 
 (defclass clx-port (clim-xcommon:keysym-port-mixin clx-basic-port)
   ((color-table
-    :initform (make-hash-table :test #'eq))
+    :initform (climi::make-shared-table #'eql #'identity)
+    :documentation "The pixels of the colors of a screen that is not true color.")
    ;; The design cache maintains pixmaps that are shared between drawables on
    ;; the same display. To avoid race conditions they are immutable.
    (design-cache

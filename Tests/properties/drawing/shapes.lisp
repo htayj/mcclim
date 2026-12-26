@@ -325,7 +325,7 @@
                                                     :line-thickness thickness))))))
     (do-drawing-pixels (x y image)
       (ecase (drawing-pixel-class classifier x y 1)
-        (:in (holds (drawing-same-color-p (ink-pixel (realize ink)) (pixel image x y))
+        (:in (holds (= (ink-pixel (realize ink)) (pixel image x y))
                     "at (~D ~D)" x y))
         (:out (holds (= *drawing-background* (pixel image x y)) "at (~D ~D)" x y))
         (:edge)))))

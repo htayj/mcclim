@@ -124,10 +124,8 @@ outline.")
                          :modifier-state (and (null event) 0)
                          :event event)
                         (collect-translator)))
-         ;; Default feedback and highlight functions are those of the
-         ;; translator that got us here. Initial highlight value nil
-         ;; will cause the source presentation of the dragged object
-         ;; to be unhighlighted at the start. -- jd 2019-07-06
+         ;; Default feedback functions are those of the translator that
+         ;; got us here.
          (translator (find translator-name translators :key #'name))
          (finish-on-release (finish-on-release translator))
          (feedback-fn (feedback translator))
@@ -155,6 +153,9 @@ outline.")
                    (when last-presentation
                      (maybe-funcall highlight-fn frame last-presentation
                                     window :unhighlight)))))))
+      ;; The pointer may have left the source already, so tracking it may
+      ;; never find the source.
+      (set-highlighted-presentation window nil)
       (unwind-protect
            (letf (((sheet-pointer-cursor (frame-top-level-sheet frame))
                    (translator-pointer-cursor translator)))
