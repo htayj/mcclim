@@ -98,3 +98,13 @@
       (setf (climi::rectangle-edges* border)
             (values (floor left) (floor top) (ceiling right) (ceiling bottom))))
     border))
+
+(define-planted-defect formatting.margins-that-do-not-fit-change-places
+    (:suite :mcclim.properties.formatting :function climi::recompute-page-region)
+  (lambda (stream)
+    (let ((region (call-original stream)))
+      (if (zerop (bounding-rectangle-height region))
+          (with-bounding-rectangle* (x1 y1 x2 y2) region
+            (setf (climi::stream-page-region stream)
+                  (climi::make-bounding-rectangle x1 (1- y1) x2 y2)))
+          region))))

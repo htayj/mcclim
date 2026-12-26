@@ -96,8 +96,12 @@ What ran on the finished code, on `73fe9b84`: `scripts/test` (87 warnings, the b
 suites layout (six seeds), redisplay, threads and robust, the planted defects of layout, lint, the
 comparison of all frames, 17 replays on CLX and 29 on SDL2. The other replays did not run.
 
-## Left open
+## Panes lower than their margins
 
-In a pane less than 10 pixels high the margins do not fit, the corners of the page region change
-places, and text starts above the pane. That was so before, and a computed pane with one very
-small line can meet it.
+In a pane less than 10 pixels high the margins did not fit, the edges of the page changed places,
+and text started above the pane. The page now ends at its left and top margin at the least, so
+text starts at the same place whatever the size of the pane is. In Genera it does too: at 0,0 in
+panes 100, 4 and 1 pixel high (probe `tiny-pane`). In a pane narrower than a letter Genera signals
+an error, the fork goes on.
+
+Property `formatting.page.text-starts-at-the-margins`, with a planted defect.

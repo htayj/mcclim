@@ -580,7 +580,7 @@
          given))
 
 (defproperty layout.open.display-is-like-any-other
-    ((width (gen-integer-in 1 300)) (height (gen-integer-in 10 300)) (text (gen-ascii-string)))
+    ((width (gen-integer-in 1 300)) (height (gen-integer-in 1 300)) (text (gen-ascii-string)))
     (:suite :mcclim.properties.layout :cost :heavy)
   (layout-run-measured
    (list (layout-show-rectangle width 10)

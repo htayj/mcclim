@@ -163,3 +163,6 @@
 
 (define-regression layout.open.top-level-restart-opens-the-window.without-clearing
     layout.open.top-level-restart-opens-the-window nil wide :no-clear)
+
+(define-regression layout.open.display-is-like-any-other.lower-than-its-margins
+    layout.open.display-is-like-any-other 101 1 "")
