@@ -196,17 +196,20 @@ x1 y1 moveto x2 y1 lineto x2 y2 lineto x1 y2 lineto closepath"
              (put-outline stream outline t))
            (format stream (if (eq kind :nonzero) "clip~%" "eoclip~%"))))
 
-(defmacro with-postscript-drawing ((stream medium &rest kinds) &body body)
+(defmacro with-postscript-drawing ((stream medium extent &rest kinds) &body body)
   "Evaluate BODY in each part of the clipping region of MEDIUM with the graphics
-state KINDS set. STREAM is bound to the stream to write to."
+state KINDS set. STREAM is bound to the stream to write to. EXTENT returns the
+values of *DRAWING-EXTENT*."
   (alexandria:with-gensyms (cell)
     (alexandria:once-only (medium)
-      `(let ((,stream (medium-drawable ,medium)))
-         (dolist (,cell (medium-clipping-cells ,medium))
-           (with-graphics-state ((medium-sheet ,medium))
-             (postscript-clip ,stream ,cell)
-             (postscript-actualize-graphics-state ,stream ,medium ,@kinds)
-             ,@body))))))
+      `(let ((,stream (medium-drawable ,medium))
+             (*drawing-extent* (lambda () ,extent)))
+         (when (visible-ink-p (medium-ink ,medium))
+           (dolist (,cell (medium-clipping-cells ,medium))
+             (with-graphics-state ((medium-sheet ,medium))
+               (postscript-clip ,stream ,cell)
+               (postscript-actualize-graphics-state ,stream ,medium ,@kinds)
+               ,@body)))))))
 
 ;;; Graphics state
 
@@ -275,35 +278,118 @@ state KINDS set. STREAM is bound to the stream to write to."
     (format stream "] 0 setdash~%")))
 
 ;;; Color
-(defgeneric medium-color-rgb (medium ink))
 
-(defmethod medium-color-rgb (medium (ink clime:indirect-ink))
-  ;; If foreground/background doesn't resolve properly it is a bug in core
-  ;; system. We could have masked it with the following code. --jd 2018-09-27
-  #+ (or)
-  (alexandria:switch (ink)
-    (+foreground-ink+ (medium-color-rgb (medium-foreground medium)))
-    (+background-ink+ (medium-color-rgb (medium-background medium)))
-    (otherwise (medium-color-rgb (clime:indirect-ink-ink ink))))
-  (medium-color-rgb medium (clime:indirect-ink-ink ink)))
+(define-postscript-procedure
+    (put-strip :postscript-name "ps"
+               :postscript-body
+               "/s exch def /n exch def /y exch def /x exch def
+gsave x y translate n 1 scale n 1 8 [ n 0 0 1 0 0 ] { s } false 3 colorimage grestore"
+               :extra-entries 8)
+    (stream x y colors)
+  (format stream "~D ~D ~D <~{~2,'0X~}> ps~%" x y (floor (length colors) 3) colors))
 
-(defmethod medium-color-rgb (medium (ink color))
-  (declare (ignore medium))
-  (color-rgb ink))
+(defun blend-with-background (medium red green blue alpha)
+  "PostScript has no translucent colors."
+  (if (>= alpha 1)
+      (values red green blue)
+      (multiple-value-bind (r g b) (color-rgb (resolve-ink (medium-background medium)))
+        (report-once medium :opacity
+                     "PostScript has no opacity; a translucent ink is mixed with the background and hides what is under it.")
+        (flet ((mix (component background)
+                 (+ (* alpha component) (* (- 1 alpha) background))))
+          (values (mix red r) (mix green g) (mix blue b))))))
 
-(defmethod medium-color-rgb (medium ink)
-  (warn "~s: unsupported ink ~s." medium ink)
-  (values 1.0 0.0 1.0))
+(defun picture-strips (medium array)
+  "The runs (COLUMN ROW COLORS) of visible pixels, rows counted from below."
+  (destructuring-bind (height width) (array-dimensions array)
+    (loop for row below height
+          nconc (loop with column = 0
+                      for start = (loop for index from column below width
+                                        unless (zerop (ldb (byte 8 24) (aref array row index)))
+                                          return index)
+                      while start
+                      for end = (or (loop for index from start below width
+                                          when (zerop (ldb (byte 8 24) (aref array row index)))
+                                            return index)
+                                    width)
+                      collect (list start (- height row 1)
+                                    (loop for index from start below end
+                                          nconc (multiple-value-bind (r g b a)
+                                                    (argb-components (aref array row index))
+                                                  (mapcar #'round
+                                                          (if (= a 255)
+                                                              (list r g b)
+                                                              (mapcar (lambda (component)
+                                                                        (* 255 component))
+                                                                      (multiple-value-list
+                                                                       (blend-with-background
+                                                                        medium (/ r 255) (/ g 255)
+                                                                        (/ b 255) (/ a 255)))))))))
+                      do (setf column end)))))
+
+(defun postscript-set-pattern (stream medium ink)
+  (multiple-value-bind (array x y) (ink-picture medium ink)
+    (when array
+      (destructuring-bind (height width) (array-dimensions array)
+        (format stream "<< /PatternType 1 /PaintType 1 /TilingType 1 ~
+                           /BBox [ 0 0 ~D ~D ] /XStep ~2:*~D /YStep ~D~%/PaintProc {~%pop~%"
+                width height)
+        (loop for strips = (picture-strips medium array) then (nthcdr 1000 strips)
+              while strips
+              do (format stream "{~%")
+                 (loop for (column row colors) in strips
+                       repeat 1000
+                       do (put-strip stream column row colors))
+                 (format stream "} exec~%"))
+        (format stream "} >>~%")
+        (multiple-value-call #'write-transformation* stream
+          (get-transformation (picture-transformation medium x y height)))
+        (format stream "makepattern setpattern~%")))))
 
 (defmethod postscript-set-graphics-state (stream medium (kind (eql :color)))
-  (multiple-value-bind (r g b)
-      (medium-color-rgb medium (medium-ink medium))
-    (write-number stream r)
-    (write-number stream g)
-    (write-number stream b)
-    (format stream "setrgbcolor~%")))
+  (let ((ink (resolve-ink (medium-ink medium))))
+    (flet ((set-color (red green blue)
+             (write-number stream red)
+             (write-number stream green)
+             (write-number stream blue)
+             (format stream "setrgbcolor~%")))
+      (cond ((climi::flipping-ink-p ink)
+             (warn "~s: unsupported ink ~s." medium ink)
+             (set-color 1 0 1))
+            ((uniform-ink-p ink)
+             (multiple-value-call #'set-color
+               (multiple-value-call #'blend-with-background medium
+                 (uniform-ink-values ink))))
+            (t
+             (postscript-set-pattern stream medium ink))))))
+
+(defun visible-ink-p (ink)
+  (let ((ink (resolve-ink ink)))
+    (not (and (uniform-ink-p ink)
+              (zerop (nth-value 3 (uniform-ink-values ink)))))))
 
 ;;; Medium drawing functions
+
+(defun stroke-distance (medium)
+  "How far from its path a stroke may reach."
+  (* (medium-line-thickness medium) (max 2 (/ (miter-limit medium) 2))))
+
+(defun points-extent (medium coordinates)
+  (values (coerce (climi::transform-positions (medium-device-transformation medium)
+                                              coordinates)
+                  'list)
+          (stroke-distance medium)))
+
+(defun text-extent (medium string x y toward-x toward-y transform-glyphs)
+  (multiple-value-bind (width height) (text-size medium string)
+    (values (coerce (climi::transform-positions
+                     (compose-transformations
+                      (medium-native-transformation medium)
+                      (draw-text-transformation* medium x y toward-x toward-y transform-glyphs))
+                     (list (- width) (- height) width (- height)
+                           width height (- width) height))
+                    'list)
+            height)))
 
 (defun put-points (stream medium coord-seq)
   (let ((tr (medium-device-transformation medium))
@@ -319,11 +405,11 @@ state KINDS set. STREAM is bound to the stream to write to."
                            coord-seq)))
 
 (defmethod medium-draw-point* ((medium postscript-medium) x y)
-  (with-postscript-drawing (stream medium :color)
+  (with-postscript-drawing (stream medium (points-extent medium (list x y)) :color)
     (put-points stream medium (list x y))))
 
 (defmethod medium-draw-points* ((medium postscript-medium) coord-seq)
-  (with-postscript-drawing (stream medium :color)
+  (with-postscript-drawing (stream medium (points-extent medium coord-seq) :color)
     (put-points stream medium coord-seq)))
 
 (defmethod medium-draw-line* ((medium postscript-medium) x1 y1 x2 y2)
@@ -331,7 +417,8 @@ state KINDS set. STREAM is bound to the stream to write to."
 
 (defmethod medium-draw-lines* ((medium postscript-medium) coord-seq)
   (let ((tr (medium-device-transformation medium)))
-    (with-postscript-drawing (stream medium :line-style :color)
+    (with-postscript-drawing (stream medium (points-extent medium coord-seq)
+                              :line-style :color)
       (format stream "newpath~%")
       (map-repeated-sequence 'nil 4
                              (lambda (x1 y1 x2 y2)
@@ -343,7 +430,10 @@ state KINDS set. STREAM is bound to the stream to write to."
 
 (defun draw-outline (medium outline closed filled)
   (let ((outline (transform-outline (medium-device-transformation medium) outline)))
-    (with-postscript-drawing (stream medium :line-style :color)
+    (with-postscript-drawing (stream medium
+                              (values (outline-coordinates outline)
+                                      (if filled 0 (stroke-distance medium)))
+                              :line-style :color)
       (format stream "newpath~%")
       (put-outline stream outline closed)
       (format stream (if filled "eofill~%" "stroke~%")))))
@@ -361,7 +451,8 @@ state KINDS set. STREAM is bound to the stream to write to."
     ((medium postscript-medium) position-seq filled)
   (assert (evenp (length position-seq)))
   (let ((tr (medium-device-transformation medium)))
-    (with-postscript-drawing (stream medium :line-style :color)
+    (with-postscript-drawing (stream medium (points-extent medium position-seq)
+                              :line-style :color)
       (format stream "newpath~%")
       (map-repeated-sequence 'nil 4
                              (lambda (x1 y1 x2 y2)
@@ -437,7 +528,9 @@ state KINDS set. STREAM is bound to the stream to write to."
                               toward-x toward-y transform-glyphs)
   (setf string (representable-string medium (subseq (string string) start end)
                                      (medium-font medium)))
-  (with-postscript-drawing (file-stream medium :color :text-style)
+  (with-postscript-drawing (file-stream medium
+                            (text-extent medium string x y toward-x toward-y transform-glyphs)
+                            :color :text-style)
     (multiple-value-bind (total-width total-height final-x final-y baseline)
         (let* ((font-name (medium-font medium))
                (font (clim-postscript-font:font-name-metrics-key font-name))

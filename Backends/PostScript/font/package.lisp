@@ -17,6 +17,7 @@
            #:postscript-device-font-name-font-file
            #:text-size-in-font
            #:representable-string
+           #:report-once
            #:get-font-info
            #:font-info-name
            #:font-name-name

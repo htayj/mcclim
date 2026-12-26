@@ -16,7 +16,7 @@
 
 (defclass postscript-font-medium (basic-medium)
   ((device-fonts :initform nil :accessor device-fonts)
-   (substitution-reported-p :initform nil :accessor substitution-reported-p)))
+   (reported :initform (list) :accessor reported)))
 
 (defclass postscript-font-port (basic-port) ())
 
@@ -76,6 +76,12 @@
                               :xmin xmin
                               :xmax xmax)))))
 
+(defun report-once (medium key control &rest arguments)
+  "Warn about KEY the first time that it occurs in the document of MEDIUM."
+  (unless (member key (reported medium))
+    (push key (reported medium))
+    (apply #'warn control arguments)))
+
 (defun find-character-metrics (char font-info)
   (let ((code (char-code char)))
     (when (< code 256)
@@ -94,10 +100,9 @@
              (not (find-character-metrics char font-info))))
       (alexandria:if-let ((char (find-if #'missing-p string)))
         (progn
-          (unless (substitution-reported-p medium)
-            (setf (substitution-reported-p medium) t)
-            (warn "The font ~A has no glyph for ~S; the document shows ? for such characters."
-                  (font-info-name font-info) char))
+          (report-once medium :glyph
+                       "The font ~A has no glyph for ~S; the document shows ? for such characters."
+                       (font-info-name font-info) char)
           (substitute-if #\? #'missing-p string))
         string))))
 

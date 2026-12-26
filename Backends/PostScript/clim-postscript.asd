@@ -12,6 +12,7 @@
                (:file "paper")
                (:file "class")
                (:file "paths")
+               (:file "inks")
                (:file "graphics")
                (:file "sheet")
                (:file "output-destination"))

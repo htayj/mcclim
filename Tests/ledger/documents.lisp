@@ -417,3 +417,105 @@ distance of at most 2, so that smooth and sharp edges agree."
                  (draw-rectangle* stream 10 10 50 50 :filled nil :line-thickness 10
                                                      :line-unit :coordinate))
                :device-type '(200 200) :scale-to-fit t))
+
+(defun sample-pattern (size inks function)
+  (let ((array (make-array (list size size))))
+    (dotimes (row size (make-pattern array inks))
+      (dotimes (column size)
+        (setf (aref array row column) (funcall function row column))))))
+
+(defun corner-pattern ()
+  (sample-pattern 60 (list +red+ +green+ +blue+)
+                  (lambda (row column)
+                    (cond ((< row 20) 0) ((< column 20) 1) (t 2)))))
+
+(defun checked-pattern (&rest inks)
+  (sample-pattern 100 inks
+                  (lambda (row column)
+                    (mod (+ (floor row 10) (floor column 10)) 2))))
+
+(defun move-design (x y design)
+  (transform-region (make-translation-transformation x y) design))
+
+(define-drawings ledger.documents.ink (stream)
+  ("pattern" (draw-rectangle* stream 0 0 200 200 :ink (corner-pattern)))
+  ("moved and rotated pattern"
+   (draw-rectangle* stream 0 0 200 200 :ink (move-design 20 20 (corner-pattern)))
+   (draw-rectangle* stream 80 80 200 200
+                    :ink (transform-region
+                          (make-rotation-transformation 0.5 (make-point 130 130))
+                          (move-design 100 100 (corner-pattern)))))
+  ("pattern with holes"
+   (draw-rectangle* stream 0 30 200 60 :ink +yellow+)
+   (draw-rectangle* stream 0 0 200 200 :ink (checked-pattern +red+ +transparent-ink+)))
+  ("tile"
+   (draw-rectangle* stream 0 0 200 200 :ink (make-rectangular-tile (corner-pattern) 60 60)))
+  ("tile with a gap"
+   (draw-rectangle* stream 0 0 200 200 :ink (make-rectangular-tile (corner-pattern) 80 80)))
+  ("pattern over a color"
+   (draw-rectangle* stream 20 20 180 180
+                    :ink (compose-over (move-design 40 40 (corner-pattern)) +yellow+)))
+  ("ellipse, line and outline"
+   (let ((ink (make-rectangular-tile (corner-pattern) 60 60)))
+     (draw-ellipse* stream 100 60 80 0 0 50 :ink ink)
+     (draw-line* stream 10 140 190 140 :line-thickness 30 :ink ink)
+     (draw-rectangle* stream 20 170 180 190 :ink ink :filled nil :line-thickness 6)))
+  ("draw-pattern*"
+   (draw-pattern* stream (corner-pattern) 50 70))
+  ("clip"
+   (draw-rectangle* stream 0 0 200 200
+                    :ink (make-rectangular-tile (corner-pattern) 60 60)
+                    :clipping-region (circle-region 100 100 60)))
+  ("color after a pattern"
+   (draw-rectangle* stream 0 0 90 90 :ink (corner-pattern))
+   (draw-rectangle* stream 100 100 180 180 :ink +red+))
+  ("indirect"
+   (draw-rectangle* stream 0 0 90 90 :ink +foreground-ink+)
+   (draw-rectangle* stream 100 100 200 200
+                    :ink (checked-pattern +foreground-ink+ +background-ink+)))
+  ("translucent on the background"
+   (draw-rectangle* stream 0 0 90 90 :ink (compose-in +red+ (make-opacity 1/2)))
+   (draw-rectangle* stream 100 0 190 90 :ink (make-opacity 1/4))
+   (draw-rectangle* stream 0 100 90 190 :ink (compose-out +blue+ (make-opacity 1/4)))
+   (draw-rectangle* stream 100 100 200 200
+                    :ink (compose-in (checked-pattern +red+ +green+) (make-opacity 1/2))))
+  ("transparent"
+   (draw-rectangle* stream 0 0 90 90 :ink +red+)
+   (draw-rectangle* stream 0 0 200 200 :ink +transparent-ink+)))
+
+(define-drawings ledger.documents.translucent-ink (stream :types '(:pdf :svg))
+  ("overlap"
+   (draw-rectangle* stream 20 20 120 120 :ink (compose-in +red+ (make-opacity 1/2)))
+   (draw-rectangle* stream 80 80 180 180 :ink (compose-in +blue+ (make-opacity 1/2))))
+  ("line"
+   (draw-rectangle* stream 0 80 200 120 :ink +yellow+)
+   (draw-line* stream 20 20 180 180 :line-thickness 30
+                                    :ink (compose-in +red+ (make-opacity 1/2))))
+  ("pattern"
+   (draw-rectangle* stream 0 30 200 60 :ink +yellow+)
+   (draw-rectangle* stream 0 0 200 200
+                    :ink (compose-in (checked-pattern +red+ +green+) (make-opacity 1/2))))
+  ("clip"
+   (draw-rectangle* stream 0 80 200 120 :ink +yellow+)
+   (draw-rectangle* stream 0 0 200 200
+                    :ink (compose-in +red+ (make-opacity 1/2))
+                    :clipping-region (region-difference (circle-region 100 100 80)
+                                                        (circle-region 100 100 30))))
+  ("flipping"
+   (draw-rectangle* stream 0 80 200 120 :ink +yellow+)
+   (draw-rectangle* stream 20 20 180 180 :ink (make-flipping-ink +white+ +red+))))
+
+(test ledger.documents.opacity-warning
+  "Only PostScript cannot show what is under a translucent ink; it says so once."
+  (flet ((warnings (type)
+           (document-warnings
+            type
+            (lambda (stream)
+              (dotimes (index 3)
+                (draw-rectangle* stream 0 (* 20 index) 50 (+ 10 (* 20 index))
+                                 :ink (compose-in +red+ (make-opacity 1/2))))))))
+    (is (equal '() (warnings :pdf)))
+    (is (equal '() (warnings :svg)))
+    (let ((warnings (warnings :ps)))
+      (is (= 1 (length warnings)))
+      (is (search "opacity" (first warnings))))))

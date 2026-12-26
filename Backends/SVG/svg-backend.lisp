@@ -207,6 +207,15 @@
     (uniform-design-values design))
   (:method ((medium svg-medium) (design indirect-ink))
     (medium-design-ink medium (indirect-ink-ink design)))
+  (:method ((medium svg-medium) (design climi::standard-flipping-ink))
+    (multiple-value-bind (r1 g1 b1)
+        (color-rgba (climi::flipping-ink-design1 design))
+      (multiple-value-bind (r2 g2 b2)
+          (color-rgba (climi::flipping-ink-design2 design))
+        (uniform-design-values (make-rgb-color (abs (- r1 r2)) (abs (- g1 g2))
+                                               (abs (- b1 b2)))))))
+  (:method ((medium svg-medium) (design climi::over-compositum))
+    (compose-stencil medium design))
   (:method ((medium svg-medium) design)
     (warn "SVG: Unsupported design ~s." (class-name (class-of design)))
     (medium-design-ink medium +deep-pink+)))
@@ -297,9 +306,14 @@
                    (when clip
                      (cl-who:htm
                       (ecase clip
-                        (:clip (cl-who:htm (:g :clip-path value (configure-draw))))
-                        (:mask (cl-who:htm (:g :mask      value (configure-draw))))
+                        (:clip (cl-who:htm (:g :clip-path value :style (blend-mode)
+                                               (configure-draw))))
+                        (:mask (cl-who:htm (:g :mask      value :style (blend-mode)
+                                               (configure-draw))))
                         (:none))))))
+               (blend-mode ()
+                 (when (climi::flipping-ink-p (medium-ink medium))
+                   "mix-blend-mode:difference"))
                (configure-draw ()
                  (multiple-value-bind (paint opacity)
                      (medium-design-ink medium (medium-ink medium))
@@ -455,7 +469,7 @@
 
 ;;; Patterns
 
-(defun encode-svg-pattern (pattern &optional (format :jpeg))
+(defun encode-svg-pattern (pattern &optional (format :png))
   (check-type format (member :png :jpeg))
   (with-output-to-string (stream)
     (format stream "data:image/~(~a~);base64," format)
@@ -466,7 +480,7 @@
 
 (defmethod medium-design-ink ((medium svg-medium) (pattern image-pattern))
   (let ((id (ensure-resource-id (medium (cons :image pattern))
-              (let* ((href (encode-svg-pattern pattern)) ;; :png for alpha channel
+              (let* ((href (encode-svg-pattern pattern))
                      (width (pattern-width pattern))
                      (height (pattern-height pattern)))
                 (cl-who:with-html-output (drawable (medium-drawable medium))
