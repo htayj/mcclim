@@ -161,6 +161,7 @@ Property names omit the prefix `drawing.`.
    - Required: `(merge-text-styles ts (medium-text-style medium))`
      (drawing-options.tex:288-290). Franz does that (`silica/medium.lisp:443-452`).
    - Property `options.text-style-merges-with-the-current-one`.
+   - **Fixed** on `w/drawing-options`, see `drawing-options.md`.
 4. **An assignment inside `with-drawing-options` leaks out** if the option
    given equals the current value, for ink, line style, text style,
    transformation and clipping region.
@@ -172,6 +173,7 @@ Property names omit the prefix `drawing.`.
      unconditionally (`silica/medium.lisp:326-373`).
    - Properties `options.assigned-ink-is-undone` and the same for `line-style`,
      `text-style`, `transformation` and `clip`.
+   - **Fixed** on `w/drawing-options`, see `drawing-options.md`.
 
 ### Designs
 
