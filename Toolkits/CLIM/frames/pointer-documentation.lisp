@@ -67,43 +67,65 @@
               (%pointer-documentation-blank-area pd-stream) record))
     record))
 
+(defstruct button-documentation
+  presentation translator context box
+  ;; Only the first translator for a presentation and a context counts, as for a click.
+  last-presentation last-context)
+
 (defun compute-pointer-documentation-state (frame input-context stream x y)
   (let* ((current-modifier (port-modifier-state (port frame)))
          (result '())
-         (other-modifiers '())
-         (known-size nil))
-    (labels ((presentation-size (presentation)
-               (or known-size
-                   (multiple-value-bind (min-x min-y max-x max-y)
-                       (output-record-hit-detection-rectangle* presentation)
-                     (* (- max-x min-x) (- max-y min-y)))))
-             (consider-gesture (translator presentation context button size)
-               (let* ((new-type (input-context-type context))
-                      (existing (assoc-value result button))
-                      (existing-type (third existing))
-                      (existing-size (fourth existing)))
-                 (when (or (not existing)
-                           (and (eq new-type existing-type)
-                                (< size existing-size)))
-                   (setf (assoc-value result button)
-                         (list presentation translator new-type size)))))
-             (consider-translator (translator presentation context)
-               (let ((gesture (gestures-for-pointer-documentation (gesture translator))))
-                   (loop with size = (presentation-size presentation)
-                         for (nil button modifier) in gesture
-                         do (if (or (eql modifier t) (eql modifier current-modifier))
-                                (consider-gesture translator presentation context
-                                                  button size)
-                                (pushnew modifier other-modifiers)))))
-             (map-translators (history)
+         (other-modifiers '()))
+    (labels ((better-p (existing translator context box)
+               (with-slots ((existing-translator translator)
+                            (existing-context context)
+                            (existing-box box))
+                   existing
+                 (or (and (eq context existing-context)
+                          (< (box-size box) (box-size existing-box)))
+                     (and (box-equal box existing-box)
+                          (> (priority translator) (priority existing-translator))))))
+             (consider-gesture (translator presentation context button)
+               (let ((box (presentation-box presentation))
+                     (existing (assoc-value result button)))
+                 (cond ((null existing)
+                        (setf (assoc-value result button)
+                              (make-button-documentation
+                               :presentation presentation :translator translator
+                               :context context :box box
+                               :last-presentation presentation :last-context context)))
+                       ((and (eq presentation (button-documentation-last-presentation existing))
+                             (eq context (button-documentation-last-context existing))))
+                       (t
+                        (when (better-p existing translator context box)
+                          (setf (button-documentation-presentation existing) presentation
+                                (button-documentation-translator existing) translator
+                                (button-documentation-context existing) context
+                                (button-documentation-box existing) box))
+                        (setf (button-documentation-last-presentation existing) presentation
+                              (button-documentation-last-context existing) context)))))
+             (map-translators (record documented-buttons)
                (map-applicable-translators
-                #'consider-translator history
-                input-context frame stream x y :for-menu :for-documentation)))
-      (map-translators (stream-output-history stream))
-      (setf known-size most-positive-fixnum)
-      (map-translators (pointer-documentation-blank-area stream x y)))
+                (lambda (translator presentation context)
+                  (loop for (nil button modifier)
+                          in (gestures-for-pointer-documentation (gesture translator))
+                        do (cond ((not (or (eql modifier t)
+                                           (eql modifier current-modifier)))
+                                  (pushnew modifier other-modifiers))
+                                 ((not (member button documented-buttons))
+                                  (consider-gesture translator presentation context
+                                                    button)))))
+                record input-context frame stream x y :for-menu :for-documentation)))
+      (map-translators (stream-output-history stream) '())
+      (map-translators (pointer-documentation-blank-area stream x y) (mapcar #'car result)))
     (list current-modifier
-          (sort result #'< :key #'car)
+          (sort (loop for (button . documentation) in result
+                      collect (list button
+                                    (button-documentation-presentation documentation)
+                                    (button-documentation-translator documentation)
+                                    (input-context-type
+                                     (button-documentation-context documentation))))
+                #'< :key #'car)
           (sort other-modifiers #'<))))
 
 (defun print-pointer-documentation (pstream stream state x y)

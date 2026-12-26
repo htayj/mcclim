@@ -55,11 +55,11 @@
 
 (define-generator gen-presentations-translator
     (&key (from #'presentations-gen-numeric-name) (to #'presentations-gen-numeric-name)
-          (gestures '(:select :edit :menu nil)))
+          (gestures '(:select :edit :menu nil)) (priority (lambda () (gen-integer-in -5 35))))
     (lambda (value) (descriptor-kind-p value :ptranslator))
   (tuple :ptranslator
          (tuple :ptype (funcall from)) (tuple :ptype (funcall to))
-         (gen-integer-in -5 35)
+         (funcall priority)
          (apply #'gen-member gestures)
          (gen-member t t t nil) (gen-boolean) (integer)))
 
@@ -504,3 +504,123 @@ LEVELS. Return the first table and the candidates."
                (holds (eq result object))
                (when (or (eq context t) (eq context type))
                  (holds (eq name 'climi::default-translator)))))))))
+
+;;; Which translator a click runs when input contexts are nested. After 23.7.3 the
+;;; smallest presentation that matches the innermost context is the first choice; as
+;;; on Genera, a higher priority wins for the same box in any context.
+
+(defclass presentations-window ()
+  ((history :initarg :history :reader stream-output-history)
+   (blank-area :initform nil :accessor climi::%pointer-documentation-blank-area)))
+
+(defmethod bounding-rectangle* ((window presentations-window))
+  (values 0 0 100 100))
+
+(defmethod sheet-native-transformation ((window presentations-window))
+  +identity-transformation+)
+
+(defclass presentations-port () ())
+
+(defmethod climi::port-modifier-state ((port presentations-port))
+  0)
+
+(defmethod port ((frame presentations-frame))
+  (make-instance 'presentations-port))
+
+(defun presentations-naive-match (presentations input-context frame window &rest criteria)
+  "A list of presentation, translator and context, or NIL. Every pair is searched."
+  (let* ((matches
+           (loop for context in input-context
+                 append (loop for presentation in presentations
+                              for found = (first (apply #'find-applicable-translators
+                                                        presentation (list context) frame
+                                                        window 5 5 criteria))
+                              when found
+                                collect (list presentation (first found) context))))
+         (innermost (remove (third (first matches)) matches :key #'third :test-not #'eq)))
+    (flet ((size (match)
+             (rectangle-width (first match))))
+      (when matches
+        (let ((smallest (reduce #'min innermost :key #'size)))
+          (reduce (lambda (best match)
+                    (if (> (climi::priority (second match)) (climi::priority (second best)))
+                        match
+                        best))
+                  (remove smallest matches :key #'size :test #'/=)))))))
+
+(defun presentations-naive-click (presentations input-context frame window event)
+  (or (presentations-naive-match presentations input-context frame window :event event)
+      (presentations-naive-match
+       (list (climi::make-blank-area-presentation window 5 5 event))
+       input-context frame window :event event)))
+
+(defproperty presentations.translators.nested-contexts
+    ((translators (list (gen-presentations-translator
+                         :priority (lambda () (gen-member 0 0 0 1 2 10 11)))
+                        :min-length 1 :max-length 6))
+     (presented (list (tuple (presentations-gen-numeric-name) (gen-integer-in 1 2))
+                      :max-length 3))
+     (contexts (list (presentations-gen-numeric-name) :min-length 1 :max-length 3)))
+    (:suite :mcclim.properties.presentations)
+  (multiple-value-bind (table candidates) (presentations-table-chain (list translators '()))
+    (declare (ignore candidates))
+    (let* ((frame (make-instance 'presentations-frame :table table))
+           (*application-frame* frame)
+           (history (make-instance 'standard-sequence-output-record))
+           (window (make-instance 'presentations-window :history history))
+           (*pointer-documentation-output* window)
+           (thrown nil)
+           (input-context
+             (loop for name in contexts
+                   collect (let ((name name))
+                             (cons (presentations-standard-name name)
+                                   (lambda (object type event options)
+                                     (declare (ignore object type event options))
+                                     (push name thrown))))))
+           (presentations
+             (loop for (name size) in presented
+                   for presentation = (make-instance 'standard-presentation
+                                                     :object 1 :view +textual-view+
+                                                     :type (presentations-standard-name name)
+                                                     :single-box t
+                                                     :x1 0 :y1 0 :x2 (* 10 size) :y2 10)
+                   do (add-output-record presentation history)
+                   collect presentation))
+           (presentations (reverse presentations)))
+      (holds (equal (let ((naive (or (presentations-naive-match
+                                      presentations input-context frame window
+                                      :modifier-state 0)
+                                     (presentations-naive-match
+                                      (list climi::*null-presentation*)
+                                      input-context frame window :modifier-state 0))))
+                      (if (member (first naive) presentations) (first naive) (and naive t)))
+                    (let ((found (find-innermost-applicable-presentation
+                                  input-context window 5 5 :frame frame :modifier-state 0)))
+                      (if (member found presentations) found (and found t)))))
+      (loop with documented = (second (climi::compute-pointer-documentation-state
+                                       frame input-context window 5 5))
+            for button in (list +pointer-left-button+ +pointer-right-button+)
+            for event = (make-instance 'pointer-button-press-event
+                                       :sheet window :x 5 :y 5 :button button
+                                       :modifier-state 0)
+            for (presentation translator context)
+              = (presentations-naive-click presentations input-context frame window event)
+            do (multiple-value-bind (found found-translator found-context)
+                   (climi::find-innermost-presentation-context
+                    input-context window 5 5 :frame frame :event event)
+                 (classify (cond ((null context) :nothing)
+                                 ((not (member presentation presentations)) :blank-area)
+                                 ((eq context (first input-context)) :inner)
+                                 (t :outer)))
+                 (holds (eq translator found-translator))
+                 (holds (eq context found-context))
+                 (when (member presentation presentations)
+                   (holds (eq presentation found)))
+                 (holds (eq translator (third (assoc button documented))))
+                 (holds (equal (first context) (fourth (assoc button documented))))
+                 (when found
+                   (setf thrown '())
+                   (climi::throw-highlighted-presentation found input-context event)
+                   (holds (equal thrown
+                                 (list (elt contexts
+                                            (position context input-context)))))))))))

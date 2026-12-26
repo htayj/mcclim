@@ -34,6 +34,8 @@ Signal an error, for example with `assert`, to fail the replay.
 
 `smoke/` is a complete small example. The application sees no window manager,
 no user configuration and no Quicklisp. The screen is 1280x900x24.
+Nothing gives the keyboard back when a menu closes on SDL2, so call
+`(xd "windowfocus" *win*)` before typing after a menu.
 
 The `command-output-*` cases share one application. `command-output-visible`
 checks that output of commands and callbacks appears without `finish-output`,

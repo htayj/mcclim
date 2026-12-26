@@ -170,3 +170,34 @@
 (define-regression presentations.translators.identity.form-stays-unquoted
     presentations.translators.identity
   10 form nil)
+
+(define-regression presentations.translators.nested-contexts.outer-has-higher-priority
+    presentations.translators.nested-contexts
+  ((:ptranslator (:ptype :integer) (:ptype :rational) 0 :select t t 0)
+   (:ptranslator (:ptype :integer) (:ptype :real) 1 :select t t 0))
+  ((:integer 1)) (:rational :real))
+
+(define-regression presentations.translators.nested-contexts.inner-at-a-tie
+    presentations.translators.nested-contexts
+  ((:ptranslator (:ptype :integer) (:ptype :rational) 0 :select t t 0)
+   (:ptranslator (:ptype :integer) (:ptype :real) 0 :select t t 0))
+  ((:integer 1)) (:rational :real))
+
+(define-regression presentations.translators.nested-contexts.superior-with-the-same-box
+    presentations.translators.nested-contexts
+  ((:ptranslator (:ptype :integer) (:ptype :real) 0 :select t t 0)
+   (:ptranslator (:ptype :rational) (:ptype :real) 2 :select t t 0))
+  ((:rational 1) (:integer 1)) (:real))
+
+(define-regression presentations.translators.nested-contexts.first-in-a-context-counts
+    presentations.translators.nested-contexts
+  ((:ptranslator (:ptype :integer) (:ptype :ratio) 1 :select t t 0)
+   (:ptranslator (:ptype :integer) (:ptype :real) 0 :select t t 0)
+   (:ptranslator (:ptype :number) (:ptype :real) 2 :select t t 0))
+  ((:integer 1)) (:ratio :real))
+
+(define-regression presentations.translators.nested-contexts.larger-presentation
+    presentations.translators.nested-contexts
+  ((:ptranslator (:ptype :integer) (:ptype :real) 0 :select t t 0)
+   (:ptranslator (:ptype :rational) (:ptype :real) 2 :select t t 0))
+  ((:rational 2) (:integer 1)) (:real))

@@ -71,3 +71,30 @@
   (lambda (object presentation context-type)
     (declare (ignore object presentation context-type))
     t))
+
+(define-planted-defect presentations.outer-priority-is-ignored
+    (:suite :mcclim.properties.presentations :function climi::find-preferred-translator)
+  (lambda (presentation context-type frame window x y priority &rest criteria)
+    (and (null priority)
+         (apply #'call-original presentation context-type frame window x y priority
+                criteria))))
+
+(define-planted-defect presentations.priority-before-order
+    (:suite :mcclim.properties.presentations :function climi::find-preferred-translator)
+  (lambda (presentation context-type frame window x y priority &rest criteria)
+    (let ((found (apply #'call-original presentation context-type frame window x y nil
+                        criteria)))
+      (if (null priority)
+          found
+          (loop for (translator) in (apply #'find-applicable-translators
+                                           presentation (list (list context-type)) frame
+                                           window x y
+                                           (alexandria:remove-from-plist criteria :button))
+                when (> (climi::priority translator) priority)
+                  return translator)))))
+
+(define-planted-defect presentations.documentation-names-the-inner-context
+    (:suite :mcclim.properties.presentations
+     :function climi::compute-pointer-documentation-state)
+  (lambda (frame input-context stream x y)
+    (call-original frame (list (first input-context)) stream x y)))
