@@ -35,6 +35,11 @@ counts as new.
 | 10 more lines, in a scroller | 52 | 33 | 210 | 162 |
 | One repaint of the window | 10 to 12 | 8 to 11 | 18 to 20 | 19 to 22 |
 
+With the change of the stream panes that follow their output only for `:compute`, measured on
+master d5b0c3bd: display without a scroller 60 on CLX and 77 on SDL2, in a scroller 117 and 299;
+10 more lines without a scroller 1.5 and 1.6, in a scroller 32 and 160. The cheaper lookup of the
+stream variables comes on top, see `dynamic-variables.md`.
+
 20 displays and 10 times 10 lines in each case, SDL2 with the software renderer, on master
 01ce024e. Another job ran on the machine. The time of the X server is not included.
 
@@ -50,13 +55,11 @@ shrink, are moved, scaled, mirrored, hidden, adopted again, covered, written to 
 sheet. A pane in a scroller gets lines. After each step the window equals a full repaint. Four
 planted defects, each with a pin.
 
-## Found on the way, not changed
+## Found on the way
 
-Both are on master af0e0f85 without this change.
-
-- A pane that gets a rotated transformation shows 190 other pixels than a full repaint, in the
-  area of the pane. Replay: `:plain ((:transform :rotation))`.
-- Text that is written into a scaled pane leaves wrong pixels:
-  `:plain ((:write) (:transform :scaling) (:write))`.
-
-The property leaves out rotations, and writes and partial exposures while the pane is scaled.
+- Text that is written into a scaled pane leaves wrong pixels. Known failure
+  `repaint.text-in-a-scaled-pane-equals-repaint`; `repaint.grown-pane-equals-repaint` leaves out
+  writes and partial exposures while the pane is scaled.
+- A pane that got a rotated transformation showed 190 other pixels than a full repaint on master
+  af0e0f85. It does not on d5b0c3bd. Which commit in between ended it was not looked for.
+  `repaint.rotated-pane-equals-repaint` keeps it.

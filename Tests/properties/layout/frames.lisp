@@ -492,6 +492,7 @@
   ((shows :initarg :shows :reader layout-measured-shows
           :documentation "Functions of the pane, for WIDE and for TALL.")
    (calls :initform '() :accessor layout-measured-calls)
+   (openings :initform 0 :accessor layout-measured-openings)
    (observer :initarg :observer :reader layout-measured-observer))
   (:menu-bar nil)
   (:pointer-documentation nil)
@@ -579,7 +580,7 @@
          given))
 
 (defproperty layout.open.display-is-like-any-other
-    ((width (gen-integer-in 1 300)) (height (gen-integer-in 10 300)) (text (gen-ascii-string)))
+    ((width (gen-integer-in 1 300)) (height (gen-integer-in 1 300)) (text (gen-ascii-string)))
     (:suite :mcclim.properties.layout :cost :heavy)
   (layout-run-measured
    (list (layout-show-rectangle width 10)
@@ -700,3 +701,83 @@
                                                (sheet-region fixed)))))))
                given))))
     (holds observed)))
+
+(defmethod climi::note-frame-enabled :after (manager (frame layout-measured-frame))
+  (declare (ignore manager))
+  (incf (layout-measured-openings frame)))
+
+(defun layout-leave-display (frame way)
+  (ecase way
+    (:frame-exit (frame-exit frame))
+    (:exit-frame (invoke-restart 'climi::exit-frame))
+    (:return-to-top-level (invoke-restart 'climi::return-to-top-level))
+    (:outer-restart (invoke-restart 'layout-leave))))
+
+(defun layout-run-and-leave (way adopted leaving-pane &rest options)
+  "Leave the first display of LEAVING-PANE by WAY. Return the frame, the values of its top
+level, its state and how often its window opened, and a function that runs it again."
+  (let* ((leaving t)
+         (observed 0)
+         (frame nil))
+    (flet ((show (name width height)
+             (lambda (pane)
+               (draw-rectangle* pane 0 0 width height)
+               (when (and leaving (eq name leaving-pane))
+                 (setf leaving nil)
+                 (layout-leave-display (pane-frame pane) way))))
+           (run ()
+             (multiple-value-list
+              (restart-case (run-frame-top-level frame :port (port (layout-null-manager)))
+                (layout-leave () :left)))))
+      (setf frame (apply #'make-application-frame 'layout-measured-frame
+                         :shows (list (show 'wide 250 10) (show 'tall 10 180))
+                         :observer (lambda (frame)
+                                     (incf observed)
+                                     (holds (equal '(250 280)
+                                                   (mapcar #'round
+                                                           (layout-sizes
+                                                            (frame-top-level-sheet frame)))))
+                                     (dolist (name '(wide tall))
+                                       (holds (= 1 (output-record-count
+                                                    (stream-output-history
+                                                     (find-pane-named frame name)))))))
+                         :frame-manager (layout-null-manager)
+                         :state (if adopted :disabled :disowned)
+                         options))
+      (let ((values (run)))
+        (values frame values (frame-state frame) (layout-measured-openings frame)
+                (lambda ()
+                  (setf observed 0)
+                  (run)
+                  observed))))))
+
+(defproperty layout.open.frame-is-left-before-its-window-opens
+    ((way (gen-member :frame-exit :exit-frame :outer-restart))
+     (adopted (gen-boolean))
+     (leaving-pane (gen-member 'wide 'tall))
+     (*layout-display-time* (gen-member t :no-clear)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (multiple-value-bind (frame returned state openings run-again)
+      (layout-run-and-leave way adopted leaving-pane)
+    (multiple-value-bind (usual-frame usual-returned usual-state usual-openings)
+        (layout-run-and-leave way adopted leaving-pane :width 250 :height 280)
+      (holds (equal usual-returned returned))
+      (holds (eq usual-state state))
+      (holds (= 1 usual-openings))
+      (layout-disown usual-frame))
+    (holds (zerop openings))
+    (holds (eq (if adopted :disabled :disowned) state))
+    (holds (= 1 (funcall run-again)))
+    (holds (= 1 (layout-measured-openings frame)))
+    (layout-disown frame)))
+
+(defproperty layout.open.top-level-restart-opens-the-window
+    ((adopted (gen-boolean)) (leaving-pane (gen-member 'wide 'tall))
+     (*layout-display-time* (gen-member t :no-clear)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (multiple-value-bind (frame returned state openings)
+      (layout-run-and-leave :return-to-top-level adopted leaving-pane)
+    (declare (ignore returned))
+    (holds (= 1 openings))
+    (holds (eq (if adopted :disabled :disowned) state))
+    (layout-disown frame)))
