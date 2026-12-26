@@ -21,11 +21,34 @@
   ((color-table
     :initform (climi::make-shared-table #'eql #'identity)
     :documentation "The pixels of the colors of a screen that is not true color.")
+   ;; SBCL allows no two lookups in a weak table at the same time, so also a
+   ;; lookup needs the lock. See ENSURE-DESIGN-ENTRY.
+   (design-lock
+    :initform (clim-sys:make-lock "CLX designs")
+    :reader port-design-lock)
    ;; The design cache maintains pixmaps that are shared between drawables on
    ;; the same display. To avoid race conditions they are immutable.
    (design-cache
     :initform (trivial-garbage:make-weak-hash-table :weakness :key :test #'eq)
-    :reader port-design-cache)))
+    :reader port-design-cache)
+   (pattern-layers
+    :initform (trivial-garbage:make-weak-hash-table :weakness :key :test #'eq)
+    :reader port-pattern-layers)))
+
+(defun ensure-design-entry (port table pattern make &optional (discard #'identity))
+  "The entry of PATTERN in TABLE. MAKE is called without the lock of PORT, so another
+process may enter its own first. Then this one is discarded."
+  (flet ((find-entry ()
+           (gethash pattern table)))
+    (or (clim-sys:with-lock-held ((port-design-lock port))
+          (find-entry))
+        (let* ((new (funcall make))
+               (entry (clim-sys:with-lock-held ((port-design-lock port))
+                        (or (find-entry)
+                            (setf (gethash pattern table) new)))))
+          (unless (eq entry new)
+            (funcall discard new))
+          entry))))
 
 ;;; CLX-RENDER-PORT is also subclassed by CLX-FREETYPE-PORT.
 (defclass clx-render-port (clx-port) ())

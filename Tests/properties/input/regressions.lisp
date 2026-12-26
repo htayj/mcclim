@@ -212,6 +212,18 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
     input.accept.wrapped-streams-read-as-their-stream
   ("a" ""))
 
+(define-regression input.cursor.stays-on-its-line.two-lines
+    input.cursor.stays-on-its-line
+  (((:text 1)) ((:text 1))) 0 0)
+
+(define-regression input.cursor.stays-on-its-line.small-text-before-a-wrapped-line
+    input.cursor.stays-on-its-line
+  (((:small 1) (:text 9) (:text 12))) 0 1)
+
+(define-regression input.cursor.stays-on-its-line.behind-a-flat-object
+    input.cursor.stays-on-its-line
+  (((:box 3)) ((:box 43) (:text 10)) ((:small 3) (:text 5))) 1 0)
+
 (define-regression input.editor.accepts-share-an-editor.two-numbers
     input.editor.accepts-share-an-editor
   (1 2) 0 "")

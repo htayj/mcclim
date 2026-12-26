@@ -155,17 +155,19 @@
 
 (defconstant +sdl-syswm-x11+ 2)
 
-(defun find-x11-display (window)
+(defun find-x11-window (window)
+  "The X display and the X window of an SDL2 window, or NIL."
   (cffi:with-foreign-object (info :uint8 256)
     (cffi:foreign-funcall "SDL_GetVersion" :pointer info :void)
     (when (and (= 1 (cffi:foreign-funcall "SDL_GetWindowWMInfo"
                                           :pointer (autowrap:ptr window) :pointer info :int))
                (= +sdl-syswm-x11+ (cffi:mem-ref info :int 4)))
-      (cffi:mem-ref info :pointer 8))))
+      (values (cffi:mem-ref info :pointer 8)
+              (cffi:make-pointer (cffi:mem-ref info :unsigned-long 16))))))
 
 (defun watch-connection (window)
   (unless *x11-display*
-    (alx:when-let ((display (find-x11-display window)))
+    (alx:when-let ((display (find-x11-window window)))
       (sb-alien:load-shared-object "libX11.so.6" :dont-save t)
       (when (cffi:foreign-symbol-pointer "XSetIOErrorExitHandler")
         (setf *x11-display* display)

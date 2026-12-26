@@ -355,39 +355,73 @@ in the buffer of STREAM. To change the buffer set the place.")
         (let ((item (smooth-forward-item scan)))
           (replay-item item inner-stream))))))
 
-;;; FIXME this works only for lines that have the same metrics as the current
-;;; text style. That means - no higher output records nor varying text size.
-;;; Keep in mind that there may be multiple lines after wrapping and each could
-;;; have possibly a different baseline. -- jd 2025-09-09
+(defun input-line-extent (record index y height)
+  "The top and the bottom of the cursor at INDEX of RECORD, for text that is HEIGHT high.
+Y is the top of the thing at INDEX, which may be lower than the text of its line. The
+bounds of text have the ascent and the descent rounded up, so a line that is less than
+two pixels higher than HEIGHT leaves the cursor as it is."
+  (let ((bottom (+ y height))
+        (line-top nil) (line-bottom nil) (own nil)
+        (left nil) (right nil) (next nil))
+    (flet ((finish-line ()
+             (when (and own (< line-top bottom) (< (+ y 2) line-bottom))
+               (let ((line-height (- line-bottom line-top)))
+                 (return-from input-line-extent
+                   (cond ((<= (+ height 2) line-height)
+                          (values line-top line-bottom))
+                         ((< (- height 1) line-height)
+                          (values line-top (+ line-top height)))
+                         (t
+                          (values (min y line-top) (max bottom line-bottom)))))))))
+      (map-over-text-records
+       (lambda (item start end item-index)
+         (declare (ignore start end))
+         (with-bounding-rectangle* (x1 y1 x2 y2) item
+           (let ((item-end (+ item-index (output-record-line-length item))))
+             (when (or (null next)
+                       (/= item-index next)
+                       (< x1 left)
+                       (and (= x1 left) (< left right)))
+               (when next (finish-line))
+               (setf line-top y1 line-bottom y2 own nil))
+             (setf line-top (min line-top y1)
+                   line-bottom (max line-bottom y2)
+                   own (or own (<= item-index index item-end))
+                   left x1 right x2 next item-end))))
+       record)
+      (when next (finish-line)))
+    (values y bottom)))
+
 (defun replay-input-cursor (stream)
   (unless (sheet-grafted-p stream)
     (return-from replay-input-cursor))
-  (multiple-value-bind (x y)
-      (position-from-text-index stream
-                                (%stream-prompt-record stream)
-                                (stream-insertion-pointer stream))
-    (let* ((ts (medium-text-style stream))
-           (above (text-style-ascent ts stream))
-           (below (text-style-descent ts stream))
-           (inner-stream (encapsulating-stream-stream stream))
-           (editing-cursor (editing-cursor stream)))
-      ;; We update the cursor position to:
-      ;; - avoid scrolling to the end after new output
-      ;; - draw editing cursor at the correct position
-      (setf (cursor-position (stream-text-cursor stream)) (values x y))
-      (setf (cursor-position editing-cursor) (values x y))
-      (setf (cursor-offset editing-cursor) (values 0 above))
-      (setf (cursor-extent editing-cursor) (values 0 below))
-      (draw-design inner-stream editing-cursor)
-      ;; This shows the current index below the cursor.
-      #+ (or)
-      (progn
-        (draw-circle* stream x (+ y above below 20) 20 :ink +light-yellow+)
-        (draw-circle* stream x (+ y above below 20) 20 :filled nil)
-        (draw-text* stream (format nil "~s"
-                                   (stream-insertion-pointer stream))
-                    x (+ y above below 20) :align-x :center :align-y :center
-                    :text-size :normal)))))
+  (let ((ts (medium-text-style stream))
+        (record (%stream-prompt-record stream))
+        (inner-stream (encapsulating-stream-stream stream))
+        (editing-cursor (editing-cursor stream)))
+    (multiple-value-bind (x y)
+        (position-from-text-index stream record (stream-insertion-pointer stream))
+      (let ((below (text-style-descent ts stream)))
+        (multiple-value-bind (top bottom)
+            (input-line-extent record (stream-insertion-pointer stream) y
+                               (+ (text-style-ascent ts stream) below))
+          ;; We update the cursor position to:
+          ;; - avoid scrolling to the end after new output
+          ;; - draw editing cursor at the correct position
+          (setf (cursor-position (stream-text-cursor stream)) (values x y))
+          (setf (cursor-position editing-cursor) (values x top))
+          (setf (cursor-offset editing-cursor) (values 0 (- bottom top below)))
+          (setf (cursor-extent editing-cursor) (values 0 below))
+          (draw-design inner-stream editing-cursor)
+          ;; This shows the current index below the cursor.
+          #+ (or)
+          (progn
+            (draw-circle* stream x (+ bottom 20) 20 :ink +light-yellow+)
+            (draw-circle* stream x (+ bottom 20) 20 :filled nil)
+            (draw-text* stream (format nil "~s"
+                                       (stream-insertion-pointer stream))
+                        x (+ bottom 20) :align-x :center :align-y :center
+                        :text-size :normal)))))))
 
 (defun replay-input-select (stream slide)
   (unless (mark-attached-p slide)
@@ -980,7 +1014,7 @@ OBJECT is a string that begins with it."
       (let* ((text-style (medium-text-style sheet))
              (ts-height (text-style-height text-style sheet))
              (ts-width (text-style-width text-style sheet))
-             (y-offset 4))
+             (y-offset (+ 4 (- (cursor-height (editing-cursor sheet)) ts-height))))
         (transform-region
          (make-translation-transformation cursor-x (+ cursor-y y-offset))
          (make-bounding-rectangle 0 0 ts-width ts-height))))))

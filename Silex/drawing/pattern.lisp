@@ -321,10 +321,9 @@ are passed to READ-BITMAP-FILE. Returns a pattern representing this file."
   (let* ((source-pattern (transformed-design-design design))
          (transformation (transformed-design-transformation design))
          (inv-tr (invert-transformation transformation)))
-    (multiple-value-bind (x y) (transform-position inv-tr x y)
-      ;; It is important to not use ROUND here, since when the fractional part
-      ;; is exactly 0.5, we get wrong dimensions -- loke 2019-01-06
-      (design-ink source-pattern (floor (+ x 0.5)) (floor (+ y 0.5))))))
+    ;; The centre of a pixel decides which cell covers it.
+    (multiple-value-bind (x y) (transform-position inv-tr (+ x 0.5) (+ y 0.5))
+      (design-ink source-pattern (floor x) (floor y)))))
 
 (defmethod pattern-array ((self transformed-design))
   (pattern-array (transformed-design-design self)))

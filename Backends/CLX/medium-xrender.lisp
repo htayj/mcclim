@@ -75,18 +75,6 @@
     (clx-wipe-picture picture 1 1 +solid-black+)
     picture))
 
-;;; FIXME this method is wrong because we collapse the pattern's designs along
-;;; with the pattern, while "14.2 Patterns and Stencils" says:
-;;;
-;;;  Applying a coordinate transformation to a pattern does not affect the
-;;;  designs that make up the pattern. It only changes the position, size, and
-;;;  shape of the cells' holes, allowing different portions of the designs in
-;;;  the cells to show through. Consequently, applying make-rectangular-tile
-;;;  to a pattern of nonuniform designs can produce a different appearance in
-;;;  each tile.
-;;;
-;;; The "right thing" could be achieved by composing each design over the
-;;; source pattern with masks for each array cell. -- jd 2021-01-25
 (defun make-clx-render-pixmap (medium pattern)
   (let* ((drawable (clx-drawable medium))
          (width  (ceiling (pattern-width pattern)))
@@ -106,20 +94,100 @@
     (xlib:free-gcontext gcontext)
     pixmap))
 
+;;; All windows share the pixmap of a pattern. The transformation belongs to the
+;;; picture, so each drawing has a picture of its own.
 (defun clx-render-pattern-picture (medium pattern transformation repeat)
-  (let* ((pixmap
-           (ensure-gethash pattern (port-design-cache (port medium))
-             (make-clx-render-pixmap medium pattern)))
-         (picture
-           (ensure-clx-drawable-object (pixmap 'clx-picture)
-             (let* ((display (clx-drawable-display pixmap))
-                    (format (xlib:find-standard-picture-format display :argb32)))
-               (xlib:render-create-picture pixmap :format format)))))
-    (setf (xlib:picture-repeat picture) repeat)
+  (let* ((port (port medium))
+         (pixmap (ensure-design-entry port (port-design-cache port) pattern
+                                      (lambda () (make-clx-render-pixmap medium pattern))
+                                      #'xlib:free-pixmap))
+         (format (xlib:find-standard-picture-format (clx-drawable-display pixmap) :argb32))
+         (picture (xlib:render-create-picture pixmap :format format :repeat repeat)))
+    (push (lambda () (xlib:render-free-picture picture)) ^cleanup)
     (let* ((ntr (medium-native-transformation medium))
            (etr (compose-transformations ntr transformation)))
       (transform-picture etr picture))
     picture))
+
+;;; A transformation changes the cells of a pattern, but not the designs in them
+;;; (14.2 Patterns and Stencils). When these are patterns themselves, each is
+;;; drawn on its own through the cells that show it.
+(defun pattern-cell-designs (pattern)
+  (typecase pattern
+    (transformed-pattern
+     (pattern-cell-designs (transformed-design-design pattern)))
+    (rectangular-tile
+     (pattern-cell-designs (rectangular-tile-design pattern)))
+    (climi::indexed-pattern
+     (climi::pattern-designs pattern))))
+
+(defun replace-cell-designs (function pattern)
+  (etypecase pattern
+    (transformed-pattern
+     (transform-region (transformed-design-transformation pattern)
+                       (replace-cell-designs function (transformed-design-design pattern))))
+    (rectangular-tile
+     (make-rectangular-tile (replace-cell-designs function (rectangular-tile-design pattern))
+                            (pattern-width pattern)
+                            (pattern-height pattern)))
+    (climi::indexed-pattern
+     (make-pattern (pattern-array pattern)
+                   (map 'vector function (climi::pattern-designs pattern))))))
+
+(defun make-pattern-layers (pattern)
+  "PATTERN without the patterns in its cells, and a list of (DESIGN . HOLES) for these."
+  (flet ((nested-p (design)
+           (typep design 'pattern)))
+    (cons (replace-cell-designs (lambda (design)
+                                  (if (nested-p design) +transparent-ink+ design))
+                                pattern)
+          (loop for nested in (remove-duplicates
+                               (remove-if-not #'nested-p (pattern-cell-designs pattern)))
+                collect (cons nested
+                              (replace-cell-designs (lambda (design)
+                                                      (if (eq design nested)
+                                                          +black+
+                                                          +transparent-ink+))
+                                                    pattern))))))
+
+(defun pattern-layers (port pattern)
+  (ensure-design-entry port (port-pattern-layers port) pattern
+                       (lambda () (make-pattern-layers pattern))))
+
+(defvar *pattern-nesting* 0)
+
+(defun clx-render-nested-pattern-picture (medium pattern transformation repeat)
+  (destructuring-bind (base . layers) (pattern-layers (port medium) pattern)
+    (let* ((mirror (medium-drawable medium))
+           (width (mirror-width mirror))
+           (height (mirror-height mirror))
+           (pixmap (resize-pixmap (ensure-help-buffer mirror *pattern-nesting*
+                                    (create-pixmap mirror width height 32))
+                                  width height))
+           (picture
+             (ensure-clx-drawable-object (pixmap 'clx-picture)
+               (let* ((display (clx-drawable-display medium))
+                      (format (xlib:find-standard-picture-format display :argb32)))
+                 (xlib:render-create-picture pixmap :format format)))))
+      (with-bounding-rectangle* (x1 y1 x2 y2) (medium-device-region medium)
+        (flet ((fill-picture (op source mask)
+                 (clx-fill-composite op source mask picture
+                                     +identity-transformation+ x1 y1 x2 y2)))
+          (fill-picture :src
+                        (clx-render-pattern-picture medium base transformation repeat)
+                        nil)
+          (loop for (nested . holes) in layers
+                for source = (let ((*pattern-nesting* (1+ *pattern-nesting*)))
+                               (medium-source-picture medium nested))
+                do (fill-picture :over source
+                                 (clx-render-pattern-picture medium holes transformation repeat)))))
+      picture)))
+
+(defun clx-pattern-picture (medium pattern transformation)
+  (let ((repeat (if (typep pattern 'rectangular-tile) :on :off)))
+    (if (some (lambda (design) (typep design 'pattern)) (pattern-cell-designs pattern))
+        (clx-render-nested-pattern-picture medium pattern transformation repeat)
+        (clx-render-pattern-picture medium pattern transformation repeat))))
 
 (defun invert-drawable (pixmap flipper w h)
   (let ((gcontext (ensure-clx-drawable-object (pixmap :flipper)
@@ -265,14 +333,11 @@
   (:method ((medium clx-render-medium) (design standard-flipping-ink))
     (clx-render-flipping-picture medium design))
   (:method ((medium clx-render-medium) (pattern transformed-pattern))
-    (let* ((design (transformed-design-design pattern))
-           (transf (transformed-design-transformation pattern))
-           (picture (if (typep design 'clime:rectangular-tile)
-                        (clx-render-pattern-picture medium design transf :on)
-                        (clx-render-pattern-picture medium design transf :off))))
-      picture))
+    (clx-pattern-picture medium
+                         (transformed-design-design pattern)
+                         (transformed-design-transformation pattern)))
   (:method ((medium clx-render-medium) (design rectangular-tile))
-    (clx-render-pattern-picture medium design +identity-transformation+ :on))
+    (clx-pattern-picture medium design +identity-transformation+))
   (:method ((medium clx-render-medium) (design pattern))
     (clx-render-pattern-picture medium design +identity-transformation+ :off))
   (:method ((medium clx-render-medium) design)
@@ -286,22 +351,21 @@
        (invoke-with-render-context (function ,cont) ,medium))))
 
 (defun invoke-with-render-context (cont medium)
-  (let ((target  (medium-target-picture medium))
-        (source  (medium-source-picture medium (medium-ink medium))))
-    (let* (;; "legacy" clipping.
-           (^cleanup nil)
-           (drawable (clx-drawable medium))
-           (gcontext (ensure-clx-drawable-object (drawable :gcontext)
-                       (xlib:create-gcontext :drawable drawable))))
-      (unwind-protect
+  (let ((^cleanup nil))
+    (unwind-protect
+         (let* ((target (medium-target-picture medium))
+                (source (medium-source-picture medium (medium-ink medium)))
+                (drawable (clx-drawable medium))
+                (gcontext (ensure-clx-drawable-object (drawable :gcontext)
+                            (xlib:create-gcontext :drawable drawable))))
+           ;; "legacy" clipping.
            ;; FIXME write an optimized and antialiased equivalent of
            ;; %set-gc-clipping-region for pictures.
-           (progn
-             (%set-gc-clipping-region medium gcontext)
-             (setf (xlib:picture-clip-mask target)
-                   (xlib:gcontext-clip-mask gcontext))
-             (funcall cont source target))
-        (mapc #'funcall ^cleanup)))))
+           (%set-gc-clipping-region medium gcontext)
+           (setf (xlib:picture-clip-mask target)
+                 (xlib:gcontext-clip-mask gcontext))
+           (funcall cont source target))
+      (mapc #'funcall ^cleanup))))
 
 (defmethod invoke-with-clx-graphics (cont (medium clx-render-medium))
   (when (legacy-ink-p (medium-ink medium))

@@ -163,7 +163,9 @@ interface management system."
                                            (:file "progress-notes")
                                            (:file "activities")
                                            (:file "histories")
-                                           (:file "palettes"))))))
+                                           (:file "palettes")
+                                           (:file "motion-translators")
+                                           (:file "input-cursor"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 
@@ -250,6 +252,7 @@ interface management system."
                               :serial t
                               :components ((:file "buffer-model")
                                            (:file "editor")
+                                           (:file "cursor")
                                            (:file "gestures")
                                            (:file "queue-model")
                                            (:file "planted")
