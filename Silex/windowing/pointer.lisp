@@ -65,9 +65,10 @@
 
 (defun sheet-pointer-position (sheet pointer)
   (multiple-value-bind (screen-x screen-y) (pointer-screen-position pointer)
-    (multiple-value-bind (sheet-x sheet-y)
-        (sheet-position-from-screen-position sheet screen-x screen-y)
-      (values sheet-x sheet-y))))
+    (when screen-x
+      (multiple-value-bind (sheet-x sheet-y)
+          (sheet-position-from-screen-position sheet screen-x screen-y)
+        (values sheet-x sheet-y)))))
 
 (defun set-sheet-pointer-position (sheet pointer sheet-x sheet-y)
   (multiple-value-bind (screen-x screen-y)
@@ -95,8 +96,9 @@
 
 (defmethod pointer-native-position ((pointer standard-pointer))
   (if-let ((window (pointer-window pointer)))
-    (multiple-value-call #'transform-position (sheet-native-transformation window)
-      (sheet-pointer-position window pointer))
+    (multiple-value-bind (x y) (sheet-pointer-position window pointer)
+      (when x
+        (transform-position (sheet-native-transformation window) x y)))
     (pointer-screen-position pointer)))
 
 (defmethod pointer-set-native-position

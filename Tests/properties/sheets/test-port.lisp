@@ -21,10 +21,13 @@
 
 (defclass sheets-pointer (standard-pointer)
   ((x :initform -1000 :accessor sheets-pointer-x)
-   (y :initform -1000 :accessor sheets-pointer-y)))
+   (y :initform -1000 :accessor sheets-pointer-y)
+   (elsewhere :initform nil :accessor sheets-pointer-elsewhere-p
+              :documentation "Whether the pointer is on a screen of another port.")))
 
 (defmethod climb:pointer-screen-position ((pointer sheets-pointer))
-  (values (sheets-pointer-x pointer) (sheets-pointer-y pointer)))
+  (unless (sheets-pointer-elsewhere-p pointer)
+    (values (sheets-pointer-x pointer) (sheets-pointer-y pointer))))
 
 (clim-sys:defmethod* (setf climb:pointer-screen-position) (x y (pointer sheets-pointer))
   (setf (sheets-pointer-x pointer) x

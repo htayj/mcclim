@@ -802,10 +802,9 @@ ignored, except those of OR and AND, which are types."
 
 (defun highlight-applicable-presentation (frame stream input-context
                                           &optional (prefer-pointer-window t))
-  (let* ((*input-context* input-context)
-         (port (port frame))
-         (port-pointer (port-pointer port))
-         (event (synthesize-pointer-motion-event port port-pointer))
-         (sheet (event-sheet event)))
+  (when-let* ((port (port frame))
+              (event (synthesize-pointer-motion-event port (port-pointer port)))
+              (sheet (event-sheet event)))
     (when (or prefer-pointer-window (eq stream sheet))
-      (frame-input-context-wait-handler frame sheet event))))
+      (let ((*input-context* input-context))
+        (frame-input-context-wait-handler frame sheet event)))))

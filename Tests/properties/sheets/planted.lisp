@@ -174,3 +174,9 @@
     (:suite :mcclim.properties.sheets :function climi::pointer-reference-sheet)
   (lambda (pointer)
     (find-graft :port (port pointer))))
+
+(define-planted-defect sheets.pointer-elsewhere-has-a-position
+    (:suite :mcclim.properties.sheets :function climi::sheet-pointer-position)
+  (lambda (sheet pointer)
+    (multiple-value-bind (x y) (call-original sheet pointer)
+      (values (or x 0) (or y 0)))))

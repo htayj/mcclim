@@ -444,9 +444,10 @@ size.  If size is nil, the resulting text style does not specify a size."))
 (defgeneric pointer-button-state (instance))
 (define-accessor pointer-position (x y pointer)
   (:documentation "The position of POINTER in the sheet under it, or on the graft
-if there is none."))
+if there is none. NIL if it is not on the screen of the port."))
 (define-accessor pointer-screen-position (x y pointer)
-  (:documentation "The position of POINTER in the native coordinates of the graft."))
+  (:documentation "The position of POINTER in the native coordinates of the graft,
+or NIL if it is not on that screen."))
 (defgeneric pointer-set-position (pointer x y &optional port-did-it)
   (:documentation "The setter of POINTER-POSITION as a function. If PORT-DID-IT is
 true the pointer is there already."))

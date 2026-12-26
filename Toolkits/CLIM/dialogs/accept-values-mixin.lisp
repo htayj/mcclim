@@ -362,7 +362,11 @@
   (when-let* ((sheet (encapsulating-stream-stream* (query-stream query)))
               (port (port sheet))
               (pptr (port-pointer port))
-              (event (synthesize-pointer-motion-event port pptr sheet)))
+              (event (or (synthesize-pointer-motion-event port pptr sheet)
+                         (make-instance 'pointer-motion-event
+                                        :sheet sheet :pointer pptr
+                                        :modifier-state (port-modifier-state port)
+                                        :x -1 :y -1))))
     (dispatch-event sheet event)))
 
 ;;; When we invoke the query, it may be possible to still use other translators,
