@@ -63,6 +63,28 @@ text costs the same with every bound.
 
 The clock of the window runs shows whole milliseconds, and the machine was busy (load 5 to 7).
 
+## Lines, polygons and ellipses
+
+`draw-contours` noted the whole clip for each of them, so at the next flush CLX-fb and SDL2
+copied all of it for a short line. The code that fills the contours knows their bounds within
+the clip. It returns them now, and only they are noted. This is no work for each pixel.
+
+The flush of a window of 1000x800, medians, before and after run twice in turns:
+
+| | CLX-fb | SDL2 |
+|---|---|---|
+| A line of 40 pixels | 3.1 to 0.003 ms | 10.2 to 0.2 ms |
+| 20 such lines | 3.2 to 0.06 ms | 10.7 to 0.5 ms |
+| A polygon, 100 pixels wide | 3.1 to 0.05 ms | 10.6 to 0.3 ms |
+| An ellipse of 120x80 | 3.2 to 0.05 ms | 10.6 to 0.4 ms |
+| An ellipse of 800x600 | 3.2 to 2.0 ms | 10.4 to 6.8 ms |
+| 100 outlined rectangles | 3.1 to 2.6 ms | 10.9 to 8.5 ms |
+| 1000 lines | 3.2 to 2.8 ms | 12.0 to 8.9 ms |
+
+The last two are above the 32 rectangles, so they become one. Drawing on a raster image takes as
+long as before for lines, polygons and ellipses, small and large. A checksum over the pixels of
+3000 random paths with random inks, clips and transformations is the same before and after.
+
 ## No pixel changes
 
 - A checksum over the pixels of 3000 random texts is the same before step 2, after it and
@@ -82,14 +104,13 @@ The clock of the window runs shows whole milliseconds, and the machine was busy 
 | `render.changes-are-noted` | Every changed pixel is in a noted rectangle, there are at most 32, and a flush forgets them | `changes-above-the-bound-are-lost` |
 | `render.new-pixels-are-noted` | Every pixel that a text changes is noted | `text-is-noted-at-its-origin` |
 | `render.cleared-pixels-are-noted` | The same for a cleared area | `clearing-is-not-noted` |
+| `render.new-pixels-of-paths-are-noted` | Every pixel that a line, polygon, ellipse or point changes is noted | `paths-are-noted-without-their-last-column` |
+| `render.a-line-is-noted-near-itself` | Nothing is noted that is further from a line than its thickness and a pixel | `paths-are-noted-as-the-whole-clip` |
 | `render.text-allocates-little` | A string allocates less than 4000 bytes, and not more with 2500 others on the image | `every-glyph-adds-to-a-region`, `whole-edges-become-ratios` |
 | Replay `text-between-flushes` | On CLX-fb and SDL2 each text is in the window after its own flush, and gone after it is cleared | Fails with the rectangle at the origin and with the old clearing |
 
 ## Left as it is
 
-- `draw-contours` notes the whole image or the whole clip for each line, polygon and ellipse,
-  so on CLX-fb and SDL2 a short line copies all of that at the next flush. It did so before.
-  Read, and seen in a trace of the replay; its price was not measured.
 - Of the time that is left, not measured again after step 3: the state of the output stream (8 %
   after step 1) and the metrics of a line (4 %).
 
@@ -102,6 +123,10 @@ All with exit 0. The first group ran on the product code of the branch with mast
 - `scripts/gui-replay-all` on CLX and on SDL2, 84 runs each. Of these only
   `text-between-flushes` uses CLX-fb.
 - The suite `render` on seeds 11 to 14 with `design-ink` at the centre of the pixel (27ae4a00).
+
+For the paths, with `next` d452b4d2: suite `render` on seeds 1 to 6, `drawing` on seed 1,
+planted suite `render` on seed 1 with 20 of 20 pinned, `scripts/test` with 87 warnings, and
+`scripts/gui-replay-all` on CLX and on SDL2.
 
 Not run here: the other suites, the other planted suites, the parity probes, CLX-fb with any
 other replay.
