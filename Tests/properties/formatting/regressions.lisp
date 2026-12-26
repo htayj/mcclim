@@ -175,3 +175,9 @@
 (define-regression formatting.border.highlighting-keeps-the-bounds.pin-1
   formatting.border.highlighting-keeps-the-bounds
   "a" :rounded 0 43)
+
+(define-regression formatting.page.text-starts-at-the-margins.lower-than-its-margins
+    formatting.page.text-starts-at-the-margins 60 4 (5 5 5 5) "Text")
+
+(define-regression formatting.page.text-starts-at-the-margins.narrower-than-its-margins
+    formatting.page.text-starts-at-the-margins 4 60 (5 5 5 5) "Text")
