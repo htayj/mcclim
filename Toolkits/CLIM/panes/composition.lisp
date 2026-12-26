@@ -234,7 +234,11 @@ application since the last such change that a map or unmap event confirmed.")
     :initform nil
     :type (member nil :own :current)
     :accessor asked-layout
-    :documentation "What was asked for in the meantime. See CALL-WITH-ONLY-LAYOUT."))
+    :documentation "What was asked for in the meantime. See CALL-WITH-ONLY-LAYOUT.")
+   (layout-asked-by-other
+    :initform nil
+    :accessor layout-asked-by-other
+    :documentation "Whether a process asked that does not run the layout."))
   (:documentation "For the first pane in the layout."))
 
 (defun top-level-sheet-pane-p (pane)
@@ -246,8 +250,13 @@ application since the last such change that a map or unmap event confirmed.")
 ;;; process that runs it goes on until there is none. LAYOUT-LOCK is held only to read and
 ;;; set the slots.
 
+(defparameter *most-layouts-within-layouts* 20
+  "How often a layout is repeated only because it asked for that itself.")
+
 (defmethod call-with-only-layout ((sheet top-level-sheet-pane) size function)
-  (let ((process (clim-sys:current-process)))
+  (let ((process (clim-sys:current-process))
+        (repeats 0)
+        (endless nil))
     (labels ((leave-note (size)
                (when (or (eq size :own) (null (asked-layout sheet)))
                  (setf (asked-layout sheet) size)))
@@ -261,11 +270,22 @@ application since the last such change that a map or unmap event confirmed.")
                         :within)
                        (t
                         (leave-note size)
+                        (unless (eq process (layout-process sheet))
+                          (setf (layout-asked-by-other sheet) t))
                         :noted))))
              (next ()
                (clim-sys:with-lock-held ((layout-lock sheet))
-                 (or (shiftf (asked-layout sheet) nil)
-                     (setf (layout-process sheet) nil))))
+                 (if (shiftf (layout-asked-by-other sheet) nil)
+                     (setf repeats 0)
+                     (incf repeats))
+                 (let ((size (shiftf (asked-layout sheet) nil)))
+                   (cond ((null size)
+                          (setf (layout-process sheet) nil))
+                         ((< *most-layouts-within-layouts* repeats)
+                          (setf endless t
+                                (layout-process sheet) nil))
+                         (t
+                          size)))))
              (stop (size)
                (clim-sys:with-lock-held ((layout-lock sheet))
                  (leave-note size)
@@ -288,7 +308,10 @@ application since the last such change that a map or unmap event confirmed.")
                         do (repeat running)))
              ;; The next layout makes up for one that ends with a throw.
              (when running
-               (stop running))))))
+               (stop running)))
+           (when endless
+             (warn "Each layout of ~S asks for another one. The last request is ignored."
+                   sheet)))))
       nil)))
 
 (defmethod allocate-space :around ((sheet top-level-sheet-pane) width height)

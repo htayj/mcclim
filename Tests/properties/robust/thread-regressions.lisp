@@ -109,3 +109,12 @@
 (define-regression threads.layout.nothing-asked-is-lost.after-a-throw
   threads.layout.nothing-asked-is-lost
   ((left 80 left :allocate right 70 :throw) (left 20 right :allocate right 30 :worker)) nil)
+
+(define-regression threads.layout.ends-if-each-asks-for-another.always
+  threads.layout.ends-if-each-asks-for-another 40)
+
+(define-regression threads.layout.ends-if-each-asks-for-another.a-few
+  threads.layout.ends-if-each-asks-for-another 3)
+
+(define-regression threads.layout.who-leaves-a-note-reads-the-old-size.pin-1
+  threads.layout.who-leaves-a-note-reads-the-old-size)

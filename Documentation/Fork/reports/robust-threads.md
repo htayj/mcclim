@@ -291,18 +291,27 @@ repeats it until there is no note.
 
 What remains:
 
-- Who leaves a note goes on before the layout is done, and may read the old sizes for a moment.
-  This can happen only while another process lays out the same frame.
-- A process that asks again and again keeps the one that runs the layout busy.
+- Who leaves a note goes on before the layout is done. The size of a pane that is read right after
+  is the old one, or one in between if the running layout has placed that pane already. This can
+  happen only while another process lays out the same frame. The property
+  `threads.layout.who-leaves-a-note-reads-the-old-size` shows the first case. Code that needs the
+  final size cannot read it right after it asked.
+- A layout that asks for another one each time is repeated 20 times
+  (`*most-layouts-within-layouts*`). Then it ends with a warning, and the last request is
+  ignored. Before, such a pane called the layout from within itself without an end (read, not
+  tried).
+- Requests of other processes are not counted there. A process that asks again and again keeps
+  the one that runs the layout busy.
 - A pane in a viewport lays out its own part and does not come here. A pane that grew in a
   scroller while the frame was resized gave the right end in 100 of 100 rounds, before the fix
   and with it.
 
 Checked with `next` 51623e2d: 320 of 320 rounds with two processes end right on CLX and on SDL2,
 with panes that ask for `:compute`. The suite `threads` passes on seeds 1 to 5, the other suites
-on seed 1 except `input.editor.or-and-and-types-share-an-editor`, which fails in the same way
-without the fix. The planted suite `threads` ran on seed 1 before `next` was merged, 25 of 25
-pinned. `scripts/gui-replay-all` passes on CLX and on SDL2. Not run: the other planted suites and
+on seed 1 except `input.editor.or-and-and-types-share-an-editor`, which failed in the same way
+without the fix. With `next` 4b3a3c89 and the limit of 20: `threads`, `layout` and `robust` on seed
+6, the 320 rounds on both backends, `scripts/test`, and the planted suite `threads` on seed 1, 26
+of 26 pinned. `scripts/gui-replay-all` passes on CLX and on SDL2. Not run: the other planted suites and
 the parity probes.
 
 ## Properties
@@ -320,6 +329,8 @@ the parity probes.
 | `shared.*` | See above |
 | `frames.fault-does-not-stop-neighbour` | A frame in its own process signals at one of 8 places and is held in the debugger. The other frame on the port answers 1 to 4 commands. The first goes on after its restart, and both end |
 | `threads.layout.nothing-asked-is-lost` | A pane grows while the frame is laid out, by another thread, by the same one, or before a throw. The end is that of a new frame with these sizes |
+| `threads.layout.ends-if-each-asks-for-another` | A layout that asks for 0 to 40 others ends, with a warning above 20, and the next one is right |
+| `threads.layout.who-leaves-a-note-reads-the-old-size` | See "Two processes lay out one frame" |
 
 Differences from the brief:
 

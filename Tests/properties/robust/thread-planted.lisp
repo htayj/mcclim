@@ -216,3 +216,11 @@
                         (setf finished t))
         (unless finished
           (setf (climi::layout-process sheet) :gone))))))
+
+(define-planted-defect threads.a-layout-forgets-what-it-asks-for
+    (:suite :mcclim.properties.threads
+     :method (climi::call-with-only-layout (climi::top-level-sheet-pane t t)))
+  (lambda (sheet size function)
+    (let ((climi::*most-layouts-within-layouts* 0))
+      (handler-bind ((warning #'muffle-warning))
+        (call-original sheet size function)))))
