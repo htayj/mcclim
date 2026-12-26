@@ -203,6 +203,7 @@
      ;; mallet:suppress unused-local-functions -- NEST puts the rest inside
      (labels ((take-default (&rest args)
                 (setf accepted-object default accepted-type default-type)
+                (keep-left-blank stream default)
                 (apply #'presentation-replace-input
                        stream default default-type view :rescan nil args)
                 (return-from accept-1

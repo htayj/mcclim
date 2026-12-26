@@ -295,3 +295,7 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.types-share-an-editor.pathname-default-first
     input.editor.types-share-an-editor
   9 :first t t)
+
+(define-regression input.editor.types-share-an-editor.or-default-keeps-the-blank
+    input.editor.types-share-an-editor
+  0 :second t t)
