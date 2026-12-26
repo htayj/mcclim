@@ -2,7 +2,7 @@
 
 (defclass sdl2-sw-port (sdl2-port mcclim-render:render-port-mixin) ())
 
-(defclass sdl2-sw-mirror (sdl2-mirror mcclim-render:image-mirror-mixin)
+(defclass sdl2-sw-mirror (sdl2-mirror mcclim-render:flushed-image-mirror-mixin)
   ())
 
 (defclass sdl2-sw-medium (mcclim-render:render-medium-mixin basic-medium)
@@ -56,22 +56,22 @@
                      (aref array y x))))))
     (sdl2-ffi.functions:sdl-unlock-surface surface)))
 
-(defun update-surface (mirror pattern dirty-region)
+(defun update-surface (mirror)
   (let* ((window (sdl2-mirror-window mirror))
          (surface (sdl2:get-window-surface window))
+         ;; The window and the image are resized at different times.
          (width (sdl2:surface-width surface))
          (height (sdl2:surface-height surface))
-         ;; The window and the image are resized at different times.
-         (visible-region
-           (region-intersection
-            dirty-region
-            (make-rectangle* 0 0
-                             (min width (pattern-width pattern))
-                             (min height (pattern-height pattern))))))
-    (unless (region-equal visible-region +nowhere+)
-      (with-bounding-rectangle* (x1 y1 x2 y2) visible-region
-        (update-surface-from-pattern surface pattern x1 y1 x2 y2)
-        (sdl2-ffi.functions:sdl-update-window-surface window)))))
+         (copied nil))
+    (flet ((copy (x1 y1 x2 y2)
+             (let ((x2 (min x2 width)) (y2 (min y2 height)))
+               (when (and (< x1 x2) (< y1 y2))
+                 (update-surface-from-pattern
+                  surface (mcclim-render:image-mirror-image mirror) x1 y1 x2 y2)
+                 (setf copied t)))))
+      (mcclim-render:map-over-image-changes #'copy mirror))
+    (when copied
+      (sdl2-ffi.functions:sdl-update-window-surface window))))
 
 ;;; TODO Mention in the documentation that we lock the mirror /inside/ the
 ;;; handler, not over the request. Consider the alternative strategy:
@@ -87,14 +87,11 @@
 ;;; Now consider that first we enqueue 2, then we lock in 1 and enqueue it,
 ;;; then we handle 2 - a classic deadlock.
 (define-sdl2-request %mirror-force-output (mirror)
-  (unless (or (sdl2-resource-deallocated-p mirror)
-              (region-equal (mcclim-render:image-dirty-region mirror) +nowhere+))
+  (when (and (not (sdl2-resource-deallocated-p mirror))
+             (mcclim-render:image-changed-p mirror))
     (mcclim-render:with-image-locked (mirror)
-      (let* ((dirty (mcclim-render:image-dirty-region mirror))
-             (image (mcclim-render:image-mirror-image mirror)))
-        (unless (region-equal dirty +nowhere+)
-          (setf (mcclim-render:image-dirty-region mirror) +nowhere+)
-          (update-surface mirror image dirty))))))
+      (when (mcclim-render:image-changed-p mirror)
+        (update-surface mirror)))))
 
 (defmethod port-force-output ((port sdl2-sw-port))
   (flet ((sync (id resource)

@@ -57,7 +57,6 @@ the application to block.")))
 
 (defstruct (robust-window (:include sheets-window) (:copier nil) (:predicate nil))
   (image nil)
-  (dirty-region +nowhere+)
   (state (aa:make-state))
   (mcclim-render::image-lock (clim-sys:make-lock "image")))
 
@@ -66,12 +65,6 @@ the application to block.")))
 
 (defmethod (setf mcclim-render::image-mirror-image) (image (window robust-window))
   (setf (robust-window-image window) image))
-
-(defmethod mcclim-render::image-dirty-region ((window robust-window))
-  (robust-window-dirty-region window))
-
-(defmethod (setf mcclim-render::image-dirty-region) (region (window robust-window))
-  (setf (robust-window-dirty-region window) region))
 
 (defmethod mcclim-render::image-mirror-state ((window robust-window))
   (robust-window-state window))
