@@ -67,4 +67,4 @@
   (run-frame-top-level frame)
   (note "SECOND PORT WORKS"))
 
-(sb-ext:exit :code (if (zerop *failures*) 0 1) :abort t)
+(gui-log:leave :code (if (zerop *failures*) 0 1))

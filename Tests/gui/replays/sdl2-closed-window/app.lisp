@@ -85,4 +85,4 @@
     (gui-log:note "CLOSED-WINDOW open"))
 (gui-log:note "CLOSED-WINDOW done")
 (sleep 1/2)
-(sb-ext:exit :code 0 :abort t)
+(gui-log:leave)

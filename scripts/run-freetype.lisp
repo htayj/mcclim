@@ -10,7 +10,7 @@
   (asdf:load-system "mcclim")
   (asdf:load-system "mcclim-fonts/clx-freetype")
   (assert-loaded-from-checkout)
-  (uiop:quit 0))
+  (end-run t))
 
 (load-quietly "mcclim")
 (assert-loaded-from-checkout)
@@ -179,4 +179,4 @@
 
 (format t "~&FreeType: ~D unexpected~%" *failures*)
 (finish-output)
-(uiop:quit (if (zerop *failures*) 0 1) nil)
+(fork-scripts::end-run (zerop *failures*) :finish-output nil)

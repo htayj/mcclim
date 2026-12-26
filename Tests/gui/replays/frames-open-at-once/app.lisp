@@ -54,4 +54,4 @@
 (run-frame-top-level (make-application-frame 'host))
 (note "HOST ENDED")
 
-(sb-ext:exit :code (if (zerop *failures*) 0 1) :abort t)
+(gui-log:leave :code (if (zerop *failures*) 0 1))

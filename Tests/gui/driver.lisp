@@ -204,7 +204,8 @@ seconds in total or have used three times as much CPU time."
           (list "sbcl" "--noinform" "--no-sysinit" "--no-userinit" "--non-interactive"
                 "--load" (uiop:native-namestring (merge-pathnames "load-case.lisp" *here*)))
           (backend-options)
-          (list "--load" (uiop:native-namestring (merge-pathnames "app.lisp" *case*))))
+          (list "--load" (uiop:native-namestring (merge-pathnames "app.lisp" *case*))
+                "--eval" "(gui-log:note-end)"))
          :output (path "app" "log") :if-output-exists :supersede
          :error-output :output))
   (wait-until (lambda ()
@@ -239,7 +240,12 @@ seconds in total or have used three times as much CPU time."
         (t
          (let ((status (uiop:wait-process *proc*)))
            (format t "~&The application exited with status ~D~%" status)
-           (if (and failed (zerop status)) +driver-error+ status)))))
+           (cond ((plusp status) status)
+                 ((not (probe-file (path "app" "end")))
+                  (format t "~&The application ended before its last form~%")
+                  +driver-error+)
+                 (failed +driver-error+)
+                 (t status))))))
 
 (defun run ()
   (let ((failed nil))
@@ -251,7 +257,11 @@ seconds in total or have used three times as much CPU time."
         (format t "~&Driver: ~A~%" condition)))
     (exit-status failed)))
 
-(uiop:quit
- (with-open-file (log (path "run" "log") :direction :output :if-exists :supersede)
-   (let ((*standard-output* (make-broadcast-stream *standard-output* log)))
-     (run))))
+(let ((status (with-open-file (log (path "run" "log")
+                                   :direction :output :if-exists :supersede)
+                (let ((*standard-output* (make-broadcast-stream *standard-output* log)))
+                  (run)))))
+  (with-open-file (mark (uiop:getenv "MCCLIM_RUN_END")
+                        :direction :output :if-exists :supersede)
+    (write-line "end" mark))
+  (uiop:quit status))
