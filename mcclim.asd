@@ -164,7 +164,8 @@ interface management system."
                                            (:file "activities")
                                            (:file "histories")
                                            (:file "palettes")
-                                           (:file "motion-translators"))))))
+                                           (:file "motion-translators")
+                                           (:file "input-cursor"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 
