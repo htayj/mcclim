@@ -199,6 +199,14 @@
   (declare (ignore editor))
   (smooth-insert-input cursor string))
 
+;;; A gadget without line breaks can have newlines inside its line. They are shown as
+;;; blanks and end a word.
+(defun shown-line-string (line)
+  (substitute #\space #\newline (line-string line)))
+
+(defun word-break-item-p (item)
+  (member item '(#\space #\newline)))
+
 (defun edward-buffer-extent (editor)
   "Computes the space requied to show all text in the buffer."
   (let ((maximal-x 0)
@@ -206,7 +214,7 @@
         (line-height (text-style-height (medium-text-style editor) editor)))
     (flet ((account-for-line (line)
              (incf maximal-y line-height)
-             (maxf maximal-x (text-size editor (line-string line)))))
+             (maxf maximal-x (text-size editor (shown-line-string line)))))
       (map-over-lines #'account-for-line (editor-buffer editor))
       (values maximal-x maximal-y))))
 
@@ -221,7 +229,7 @@
     (when (>= linum licnt)
       (return-from edward-cursor-position-from-coordinates
         (values line (cluffer:item-count line))))
-    (let* ((string (line-string line))
+    (let* ((string (shown-line-string line))
            (breaks (line-breaks string (lambda (string start end)
                                          (text-size editor string :start start :end end))
                                 :break-strategy nil
@@ -280,7 +288,7 @@
                  until (or (cluffer:end-of-line-p cursor)
                            (cluffer:end-of-buffer-p cursor)
                            (not (characterp (cluffer:item-after-cursor cursor)))
-                           (eql (cluffer:item-after-cursor cursor) #\space)))))
+                           (word-break-item-p (cluffer:item-after-cursor cursor))))))
 
 (defmethod ie-backward-object
     ((sheet edward-mixin) (buffer cluffer:buffer) event numeric-argument)
@@ -300,7 +308,7 @@
                  until (or (cluffer:beginning-of-line-p cursor)
                            (cluffer:beginning-of-buffer-p cursor)
                            (not (characterp (cluffer:item-before-cursor cursor)))
-                           (eql (cluffer:item-before-cursor cursor) #\space)))))
+                           (word-break-item-p (cluffer:item-before-cursor cursor))))))
 
 (defun edward-scan (editor scanner count)
   "The items, the edit cursor position, and the position COUNT things away."
@@ -408,7 +416,7 @@
                  until (or (cluffer:beginning-of-line-p cursor)
                            (cluffer:beginning-of-buffer-p cursor)
                            (not (characterp (cluffer:item-before-cursor cursor)))
-                           (eql (cluffer:item-before-cursor cursor) #\space)))
+                           (word-break-item-p (cluffer:item-before-cursor cursor))))
         finally (edward-kill-object sheet (make-vector killed) :front)))
 
 (defmethod ie-delete-word
@@ -422,7 +430,7 @@
                  until (or (cluffer:end-of-line-p cursor)
                            (cluffer:end-of-buffer-p cursor)
                            (not (characterp (cluffer:item-after-cursor cursor)))
-                           (eql (cluffer:item-after-cursor cursor) #\space)))
+                           (word-break-item-p (cluffer:item-after-cursor cursor))))
         finally (edward-kill-object sheet (make-vector (nreverse killed)) :back)))
 
 (defun edward-kill-over (editor scanner count)

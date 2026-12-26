@@ -351,17 +351,11 @@
         for item = (aref items idx)
         do (smooth-insert-item cursor item)))
 
-(defun smooth-insert-items (cursor items &key start end)
+(defun smooth-insert-line (cursor items &key start end)
+  ;; This "insert" keeps a newline character as an item of the line.
   (loop for idx from (or start 0) below (or end (length items))
         for item = (aref items idx)
         do (cluffer:insert-item cursor item)))
-
-(defun smooth-insert-line (cursor items &key start end)
-  ;; This "insert" ignores a newline character.
-  (loop for idx from (or start 0) below (or end (length items))
-        for item = (aref items idx)
-        unless (eql item #\newline)
-          do (cluffer:insert-item cursor item)))
 
 (defun smooth-replace-input (slide items &rest args &key start end)
   (declare (ignore start end))

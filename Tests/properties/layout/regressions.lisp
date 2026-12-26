@@ -133,3 +133,12 @@
     layout.compose.after-change
     (:vbox 1 :left :top (:leaf 0 0 0 0 0 0) (:spacing 0 :left :top (:leaf 0 0 0 0 0 0))) 0
     (:leaf 0 0 0 0 0 0))
+
+(define-regression layout.stream-pane.only-compute-follows-the-output.no-size-given
+    layout.stream-pane.only-compute-follows-the-output (nil nil) (nil nil) 250 30 20)
+
+(define-regression layout.stream-pane.only-compute-follows-the-output.limited
+    layout.stream-pane.only-compute-follows-the-output (:compute 40) (:compute nil) 30 30 20)
+
+(define-regression layout.stream-pane.panes-that-share-a-scroller-grow.higher-than-the-window
+    layout.stream-pane.panes-that-share-a-scroller-grow (500 400) (50 60))

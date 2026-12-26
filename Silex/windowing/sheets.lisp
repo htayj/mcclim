@@ -78,7 +78,12 @@
    (enabled-p :type boolean
               :initarg :enabled-p
               :initform t
-              :accessor sheet-enabled-p)))
+              :accessor sheet-enabled-p)
+   (shown-whole-p :type boolean
+                  :initform nil
+                  :accessor sheet-shown-whole-p
+                  :documentation "Whether a change of the geometry has repainted the
+whole sheet since it was grafted.")))
 
 (defmethod sheet-parent ((sheet basic-sheet))
   nil)
@@ -406,6 +411,9 @@ to ANCESTOR, which is one of them."
 (defmethod note-sheet-grafted ((sheet basic-sheet))
   (declare (ignorable sheet))
   nil)
+
+(defmethod note-sheet-grafted :after ((sheet basic-sheet))
+  (setf (sheet-shown-whole-p sheet) nil))
 
 (defmethod note-sheet-degrafted ((sheet basic-sheet))
   (declare (ignorable sheet))

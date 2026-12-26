@@ -54,3 +54,25 @@
                           (multiple-value-list (bounding-rectangle-size sheet))))
         (allocate-space sheet width height)
         (call-original sheet width height))))
+
+(define-planted-defect layout.stream-pane-grows-with-its-output
+    (:suite :mcclim.properties.layout :method (compose-space (climi::clim-stream-pane)))
+  (lambda (pane &rest options)
+    (declare (ignore options))
+    (with-bounding-rectangle* (:width width :height height) (stream-output-history pane)
+      (make-space-requirement :width (max width 100) :min-width (min width 100)
+                              :height (max height 100) :min-height (min height 100)
+                              :max-width +fill+ :max-height +fill+))))
+
+(define-planted-defect layout.every-output-causes-a-layout
+    (:suite :mcclim.properties.layout
+     :method (climi::output-changes-space-p (climi::clim-stream-pane)))
+  (lambda (pane)
+    (declare (ignore pane))
+    t))
+
+(define-planted-defect layout.only-the-parent-is-the-viewport
+    (:suite :mcclim.properties.layout :method (pane-viewport (sheet)))
+  (lambda (pane)
+    (let ((parent (sheet-parent pane)))
+      (and (typep parent 'climi::viewport-pane) parent))))
