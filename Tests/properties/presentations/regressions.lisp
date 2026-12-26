@@ -142,3 +142,15 @@
 (define-regression presentations.describe.names-the-bounds.description-drops-the-high-bound
     presentations.describe.names-the-bounds
     (:ptyped (:ptype-range :integer nil 2) 1 2))
+
+(define-regression presentations.translators.ties.redefined
+    presentations.translators.ties
+  ((:define 0 0) (:define 0 1) (:define 0 0)) 0)
+
+(define-regression presentations.translators.ties.removed-and-defined-again
+    presentations.translators.ties
+  ((:define 0 0) (:define 0 1) (:remove 0 0) (:define 0 0)) 0)
+
+(define-regression presentations.translators.ties.own-table-first
+    presentations.translators.ties
+  ((:define 1 2) (:define 2 4) (:define 0 1)) 3)

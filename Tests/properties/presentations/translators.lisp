@@ -26,6 +26,9 @@
 
 ;;; Translators
 
+(defclass presentations-frame ()
+  ((table :initarg :table :reader frame-command-table)))
+
 (defparameter *presentations-gestures*
   '((t) (nil) (:select (:pointer-button-press :left 0))
     (:edit (:pointer-button-press :left :shift) (:keyboard nil 0))
@@ -240,6 +243,58 @@ LEVELS. Return the first table and the candidates."
              (holds (same-presentations-set-p
                      expected (presentations-find from to (aref tables index)))))))))))
 
+;;; Translators that tie completely, after 23.7.2 and Genera: those of the table
+;;; itself, then inherited ones, each in the order of definition.
+
+(defparameter *presentations-tie-names*
+  '(tie-m tie-z tie-a tie-q tie-b tie-y tie-c tie-x))
+
+(defun presentations-tied-translator (name)
+  (let ((translator (realize '(:ptranslator (:ptype :integer) (:ptype :number) 0 :select
+                               t t 0))))
+    (setf (slot-value translator 'climi::name) name)
+    translator))
+
+(defproperty presentations.translators.ties
+    ((operations (list (tuple (gen-member :define :define :remove) (gen-integer-in 0 2)
+                              (gen-integer-in 0 (1- (length *presentations-tie-names*))))
+                       :max-length 24))
+     (inheritance (gen-integer-in 0 (1- (length *presentations-inheritance*)))))
+    (:suite :mcclim.properties.presentations)
+  (let ((tables (vector (presentations-make-table) (presentations-make-table)
+                        (presentations-make-table)))
+        (inheritance (elt *presentations-inheritance* inheritance))
+        (model (vector '() '() '())))
+    (loop for table across tables
+          for superiors in inheritance
+          do (setf (command-table-inherit-from table)
+                   (loop for superior in superiors collect (aref tables superior))))
+    (loop for (operation index name-index) in operations
+          for name = (elt *presentations-tie-names* name-index)
+          for translators = (climi::presentation-translators (aref tables index))
+          do (ecase operation
+               (:define
+                (climi::add-translator translators (presentations-tied-translator name))
+                (unless (member name (aref model index))
+                  (setf (aref model index) (append (aref model index) (list name)))))
+               (:remove
+                (climi::remove-translator translators name)
+                (setf (aref model index) (remove name (aref model index))))))
+    (labels ((expected (index)
+               (append (aref model index)
+                       (loop for superior in (elt inheritance index)
+                             append (expected superior)))))
+      (let ((names (mapcar #'climi::name (presentations-find :integer :number
+                                                             (aref tables 0)))))
+        (classify (if (rest names) :tie :none))
+        (holds (equal names (expected 0))))
+      (let* ((frame (make-instance 'presentations-frame :table (aref tables 0)))
+             (menu (find-applicable-translators
+                    (presentations-make-presentation 1 '(:ptype :integer))
+                    (list (cons 'number #'identity)) frame nil nil nil :for-menu t)))
+        (holds (equal (loop for (translator) in menu collect (climi::name translator))
+                      (expected 0)))))))
+
 ;;; TEST-PRESENTATION-TRANSLATOR against the six steps of 23.7.4
 
 (defun presentations-button (button)
@@ -362,9 +417,6 @@ LEVELS. Return the first table and the candidates."
         (holds (presentations-expected-match-p descriptor type object context-type))))))
 
 ;;; Lookup through a frame
-
-(defclass presentations-frame ()
-  ((table :initarg :table :reader frame-command-table)))
 
 (defproperty presentations.translators.applicable
     ((near (list (gen-presentations-translator)))

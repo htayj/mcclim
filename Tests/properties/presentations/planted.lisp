@@ -52,3 +52,9 @@
   (lambda (low high base stream)
     (declare (ignore high))
     (call-original low '* base stream)))
+
+(define-planted-defect presentations.redefined-translator-goes-last
+    (:suite :mcclim.properties.presentations :function climi::add-translator)
+  (lambda (table translator)
+    (climi::remove-translator table translator)
+    (call-original table translator)))

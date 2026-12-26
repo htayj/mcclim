@@ -861,3 +861,28 @@ with ACCEPT, not in Genera's Listener).
 
 Tests: 12 pins of `input.editor.types-share-an-editor`, the planted defect
 `input.lisp-types-ignore-their-default`, and the replay `listener-empty-line`.
+
+## Twelfth round: which translator wins
+
+### Translators that tie completely
+
+Two translators can agree in priority, `from-type` and command table. Which of them came first was
+left to an unstable sort over a hash table, so it could change when an unrelated translator was
+added. Now the order is that of Genera (measured) and Franz (source):
+
+1. the translators of the command table itself, then those of the inherited tables in their order;
+2. within a table, the one defined first. One that is defined again keeps its place.
+
+The body of the winning translator was compared before and after, for 36 objects in 12 contexts and
+all command tables of 15 systems. No combination lost its translator. These change:
+
+- Listener, Clouseau and the ESA example, where an `expression` is wanted: `X-to-expression` instead
+  of `X-to-form`. In the Listener a list clicked there was quoted, now it is returned as it is.
+- Listener, context `t`: the symbol `integer` gives the class instead of the class name with the
+  right button; with the left one this holds for the inherited tables `lisp-dev-commands` and
+  `show-commands` alone.
+- `lisp-commands` of the Listener: a class name runs Show Class Documentation instead of Show Class
+  Subclasses or Show Class Generic Functions.
+
+Tests: `presentations.translators.ties` checks the lookup and the menu, with 3 pins and the planted
+defect `presentations.redefined-translator-goes-last`.
