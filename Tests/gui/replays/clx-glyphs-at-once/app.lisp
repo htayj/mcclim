@@ -20,7 +20,8 @@ can come between this and what it writes.")
         do (dolist (slot '(mcclim-truetype::ltr-glyph-info mcclim-truetype::rtl-glyph-info
                            mcclim-truetype::ttb-glyph-info mcclim-truetype::btt-glyph-info))
              (setf (slot-value font slot) (mcclim-truetype::make-glyph-table))))
-  (clim-clx::free-glyph-set port))
+  (when (typep port 'clim-clx::clx-ttf-port)
+    (clim-clx::free-glyph-set port)))
 
 (defun draw-lines (pane sizes)
   (dolist (size sizes)
