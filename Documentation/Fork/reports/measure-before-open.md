@@ -82,3 +82,13 @@ is needed to scroll. This holds for a normal display too.
 - `layout.open.window-opens-after-an-error`
 - `layout.open.window-fits-on-the-screen`
 - Planted defects: the window opens first, the second call adds to the first, no limit.
+
+What ran on the finished code, on `73fe9b84`: `scripts/test` (87 warnings, the baseline), the
+suites layout (six seeds), redisplay, threads and robust, the planted defects of layout, lint, the
+comparison of all frames, 17 replays on CLX and 29 on SDL2. The other replays did not run.
+
+## Left open
+
+In a pane less than 10 pixels high the margins do not fit, the corners of the page region change
+places, and text starts above the pane. That was so before, and a computed pane with one very
+small line can meet it.
