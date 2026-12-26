@@ -13,7 +13,8 @@
                           (type octet alpha))
                  (set-value x y)))
           (declare (dynamic-extent #'draw))
-          (map-contour-coverage contours mask transformation x1 y1 x2 y2 #'draw))))))
+          (setf (values x1 y1 x2 y2)
+                (map-contour-coverage contours mask transformation x1 y1 x2 y2 #'draw)))))))
 
 (defun stroke-paths (medium image design paths line-style transformation clipping-region)
   (draw-contours image design
