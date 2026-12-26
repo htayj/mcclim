@@ -349,22 +349,55 @@
 (defparameter *input-combined-types*
   '(((or integer string) "12" 12) ((or integer string) "ab" "ab")
     ((or integer boolean) "12" 12) ((or integer boolean) "Yes" t)
+    (boolean "Yes" t) ((member :red :green) "Red" :red) (keyword ":A" :a)
+    ((subset :red :green) "Red" (:red)) (character "a" #\a) (pathname "/a/b.c" #p"/a/b.c")
+    ((sequence integer) "3,4" (3 4)) (expression "(1 2)" (1 2)) (input-line "ab" (:line "ab"))
     ((and integer (satisfies evenp)) "12" 12)
     ((or (and integer (satisfies evenp)) string) "13" "13")
-    ((or (and integer (satisfies evenp)) boolean) "No" nil)))
+    ((or (and integer (satisfies evenp)) boolean) "No" nil)
+    (input-completed "ab" (:completed "ab"))))
 
-(defproperty input.editor.or-and-and-types-share-an-editor
-    ((case (gen-integer-in 0 (1- (length *input-combined-types*))))
-     (place (gen-member :alone :first :second)) (empty (gen-boolean)) (blank (gen-boolean)))
-    (:suite :mcclim.properties.input)
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type input-line ())
+  (define-presentation-type input-completed ()))
+
+(define-presentation-method accept
+    ((type input-line) stream (view textual-view) &key)
+  (let ((token (read-token stream)))
+    (if (string= token "")
+        (climi::empty-input-for-type type)
+        (list :line token))))
+
+(define-presentation-method presentation-typep (object (type input-line))
+  (and (consp object) (eq (first object) :line)))
+
+(define-presentation-method accept
+    ((type input-completed) stream (view textual-view) &key)
+  (let ((string (nth-value 2 (complete-input stream
+                                             (lambda (string action)
+                                               (declare (ignore action))
+                                               (values string t string 1))))))
+    (if (string= string "")
+        (climi::empty-input-for-type type)
+        (list :completed string))))
+
+(define-presentation-method presentation-typep (object (type input-completed))
+  (and (consp object) (eq (first object) :completed)))
+
+(defun input-ignores-its-default-p (type)
+  "Does ACCEPT of TYPE wait at the end of empty input though it has a default?"
+  (member type '(expression keyword)))
+
+(defun input-check-types (case place empty blank)
   (destructuring-bind (type text object) (nth case *input-combined-types*)
     (let ((typed (if empty "" text))
-          (object (if empty 4 object)))
+          (default (if (stringp object) 4 object))
+          (object (if (and empty (stringp object)) 4 object)))
       (input-call-with-pane
        (lambda (pane)
          (flet ((read-it (stream &rest arguments)
-                  (values (apply #'accept type :stream stream :prompt nil :default 4
-                                 arguments)))
+                  (values (apply #'accept type :stream stream :prompt nil
+                                 (append (when empty (list :default default)) arguments))))
                 (read-integer (stream &rest arguments)
                   (values (apply #'accept 'integer :stream stream :prompt nil arguments))))
            (ecase place
@@ -378,15 +411,24 @@
                                     (read-integer pane :default -2)))
                             (list object (if blank 5 -2)))))
              (:second
-              (let ((text (format nil "~:[~; ~]~A" (or blank (not empty)) typed)))
-                (input-type-text pane (format nil "5~A" text))
+              (let ((text (format nil "~:[~; ~]~A" (or blank (not empty)) typed))
+                    (buffer nil))
+                (input-type-text pane (concatenate 'string "5" text))
                 (holds (equal (with-input-editing (pane)
-                                (list (read-integer pane :delimiter-gestures '(#\Space))
-                                      (read-it pane)))
-                              (list 5 (if (and (find 'string type) (plusp (length text))
-                                               (or empty (stringp object)))
-                                          text
-                                          object)))))))))))))
+                                (prog1 (list (read-integer pane :delimiter-gestures '(#\Space))
+                                             (read-it pane))
+                                  (setf buffer (coerce (input-editor-text pane) 'string))))
+                              (list 5 (if (stringp object) text object))))
+                (unless (or (stringp object) (string= text ""))
+                  (holds (string= (subseq buffer 0 2) "5 "))))))))))))
+
+(defproperty input.editor.types-share-an-editor
+    ((case (gen-integer-in 0 (1- (length *input-combined-types*))))
+     (place (gen-member :alone :first :second)) (empty (gen-boolean)) (blank (gen-boolean)))
+    (:suite :mcclim.properties.input)
+  (when (and empty (input-ignores-its-default-p (first (nth case *input-combined-types*))))
+    (discard))
+  (input-check-types case place empty blank))
 
 ;;; Numeric arguments
 

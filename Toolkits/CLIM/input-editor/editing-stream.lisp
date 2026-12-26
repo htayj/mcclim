@@ -777,15 +777,34 @@ two pixels higher than HEIGHT leaves the cursor as it is."
              (eql (stream-accept-end stream) position))
     (item-at-position stream position)))
 
-(defun position-after-left-blank (stream &key object (start (stream-zero-pointer stream)))
-  "Where the input of an ACCEPT begins: after a blank that the last one left, unless
-OBJECT is a string that begins with it."
-  (let ((delimiter (delimiter-left-by-accept stream start)))
-    (if (and (whitespace-character-p delimiter)
-             (< start (stream-scan-pointer stream))
-             (not (and (stringp object) (eql 0 (position delimiter object)))))
-        (1+ start)
-        start)))
+(defun reads-strings-p (type)
+  "Is TYPE a subtype of STRING, or an OR with one?"
+  (let ((type (expand-presentation-type-abbreviation type)))
+    (with-presentation-type-decoded (name parameters) type
+      (if (eq name 'or)
+          (some #'reads-strings-p parameters)
+          (values (presentation-subtypep type 'string))))))
+
+(defun left-blank (stream)
+  "The blank at the start of the input, if the last ACCEPT left it."
+  (when (typep stream 'standard-input-editing-stream)
+    (let ((delimiter (delimiter-left-by-accept stream (stream-zero-pointer stream))))
+      (when (whitespace-character-p delimiter)
+        delimiter))))
+
+(defun skip-left-blank (stream type)
+  "Begin the input after a blank that the last ACCEPT left, so that no reader but
+that of a string has to deal with it. A blank that ends the input of TYPE stays."
+  (when-let ((blank (left-blank stream)))
+    (unless (or (delimiter-gesture-p blank) (reads-strings-p type))
+      (setf (stream-scan-pointer stream) (incf *rescan-loop-start-position*)))))
+
+(defun keep-left-blank (stream object)
+  "Do not replace a blank that the last ACCEPT left if it is no part of OBJECT."
+  (when (and (left-blank stream)
+             (not (stringp object))
+             (< (stream-zero-pointer stream) (stream-scan-pointer stream)))
+    (incf *rescan-loop-start-position*)))
 
 (defmethod stream-accept ((stream standard-input-editing-stream) type
                           &rest args
@@ -797,7 +816,7 @@ OBJECT is a string that begins with it."
                  (gesture (accelerator-gesture-event condition)))
              (when (and (accept-result-p gesture)
                         (presentation-subtypep (accept-result-type gesture) type)
-                        (= (position-after-left-blank stream)
+                        (= (stream-zero-pointer stream)
                            (1- (stream-scan-pointer stream)))
                         (or (delimiter-gesture-p next-gesture)
                             (activation-gesture-p next-gesture)

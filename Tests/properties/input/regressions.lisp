@@ -256,14 +256,46 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
     input.editor.accept-skips-the-delimiter-before-it
   (13 4) nil t "Number")
 
-(define-regression input.editor.or-and-and-types-share-an-editor.or-first
-    input.editor.or-and-and-types-share-an-editor
+(define-regression input.editor.types-share-an-editor.or-first
+    input.editor.types-share-an-editor
   0 :first nil t)
 
-(define-regression input.editor.or-and-and-types-share-an-editor.and-first
-    input.editor.or-and-and-types-share-an-editor
-  4 :first nil nil)
+(define-regression input.editor.types-share-an-editor.and-first
+    input.editor.types-share-an-editor
+  13 :first nil nil)
 
-(define-regression input.editor.or-and-and-types-share-an-editor.blank-and-default
-    input.editor.or-and-and-types-share-an-editor
+(define-regression input.editor.types-share-an-editor.blank-and-default
+    input.editor.types-share-an-editor
   2 :second t t)
+
+(define-regression input.editor.types-share-an-editor.boolean-after-a-blank
+    input.editor.types-share-an-editor
+  4 :second nil nil)
+
+(define-regression input.editor.types-share-an-editor.pathname-after-a-blank
+    input.editor.types-share-an-editor
+  9 :second nil nil)
+
+(define-regression input.editor.types-share-an-editor.own-type-after-a-blank
+    input.editor.types-share-an-editor
+  12 :second nil nil)
+
+(define-regression input.editor.types-share-an-editor.own-completion-after-a-blank
+    input.editor.types-share-an-editor
+  16 :second nil nil)
+
+(define-regression input.editor.types-share-an-editor.default-of-a-completing-type-first
+    input.editor.types-share-an-editor
+  5 :first t t)
+
+(define-regression input.editor.types-share-an-editor.or-with-string-takes-its-default
+    input.editor.types-share-an-editor
+  1 :second t nil)
+
+(define-regression input.editor.types-share-an-editor.pathname-default-first
+    input.editor.types-share-an-editor
+  9 :first t t)
+
+(define-regression input.editor.types-share-an-editor.or-default-keeps-the-blank
+    input.editor.types-share-an-editor
+  0 :second t t)

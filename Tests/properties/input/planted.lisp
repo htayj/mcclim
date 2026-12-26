@@ -238,3 +238,8 @@
   (lambda (character)
     (declare (ignore character))
     nil))
+
+(define-planted-defect input.readers-see-the-blank
+    (:suite :mcclim.properties.input :function climi::skip-left-blank)
+  (lambda (stream type)
+    (declare (ignore stream type))))

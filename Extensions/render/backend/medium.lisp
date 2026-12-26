@@ -29,13 +29,20 @@
                    (transform-region (medium-native-transformation medium)
                                      (medium-ink medium)))))
 
+(defvar *collect-contour* nil
+  "A function that takes the outline of a shape in the coordinates of the mirrored sheet when a
+medium would fill the shape, or NIL. The transformation of the medium is the identity then.")
+
 (defun %medium-fill-paths (medium paths)
-  (when-let ((mirror (medium-drawable medium)))
-    (%fill-paths mirror paths
-                 (medium-device-transformation medium)
-                 (medium-device-region medium)
-                 (transform-region (medium-native-transformation medium)
-                                   (medium-ink medium)))))
+  (if *collect-contour*
+      (dolist (path paths)
+        (funcall *collect-contour* (path-reversed-points path)))
+      (when-let ((mirror (medium-drawable medium)))
+        (%fill-paths mirror paths
+                     (medium-device-transformation medium)
+                     (medium-device-region medium)
+                     (transform-region (medium-native-transformation medium)
+                                       (medium-ink medium))))))
 
 (defun %medium-draw-image (target source x y width height to-x to-y)
   (%draw-image target source
@@ -43,12 +50,22 @@
                (round width) (round height)
                (round to-x) (round to-y)))
 
+(defun rectangle-contour (medium x1 y1 x2 y2)
+  "The outline of the pixels of a rectangle, in the coordinates of the mirrored sheet."
+  (let ((transformation (medium-native-transformation medium)))
+    (flet ((corner (x y)
+             (multiple-value-call #'path-point (untransform-position transformation x y))))
+      (multiple-value-bind (x1 y1 x2 y2) (rectangle-pixels x1 y1 x2 y2)
+        (list (corner x1 y1) (corner x2 y1) (corner x2 y2) (corner x1 y2))))))
+
 (defun %medium-fill-image (medium x1 y1 x2 y2)
-  (when-let ((mirror (medium-drawable medium)))
-    (%fill-image mirror x1 y1 x2 y2
-                 (transform-region (medium-native-transformation medium)
-                                   (medium-ink medium))
-                 (medium-device-region medium))))
+  (if *collect-contour*
+      (funcall *collect-contour* (rectangle-contour medium x1 y1 x2 y2))
+      (when-let ((mirror (medium-drawable medium)))
+        (%fill-image mirror x1 y1 x2 y2
+                     (transform-region (medium-native-transformation medium)
+                                       (medium-ink medium))
+                     (medium-device-region medium)))))
 
 ;;; standard medium protocol
 
@@ -91,6 +108,18 @@
       (if filled
           (%medium-fill-paths medium (list path))
           (%medium-stroke-paths medium (list path))))))
+
+(defmethod climi::medium-draw-areas* ((medium render-medium-mixin) areas)
+  (when-let ((mirror (medium-drawable medium)))
+    (let ((contours '()))
+      (let ((*collect-contour* (lambda (contour) (push contour contours))))
+        (dolist (area areas)
+          (draw-design medium area)))
+      (%fill-areas mirror contours
+                   (medium-native-transformation medium)
+                   (medium-device-region medium)
+                   (transform-region (medium-native-transformation medium)
+                                     (medium-ink medium))))))
 
 (defmethod medium-draw-line* ((medium render-medium-mixin) x1 y1 x2 y2)
   (let ((path (make-path x1 y1)))

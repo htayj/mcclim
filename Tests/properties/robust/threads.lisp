@@ -1007,3 +1007,161 @@ and none of THREADS processes gets the entry that NEW makes. Then all get the sa
     ((site (apply #'gen-member *threads-fault-sites*)) (questions (gen-integer-in 1 4)))
     (:suite :mcclim.properties.threads :cost :stateful)
   (threads-check-isolation site questions))
+
+;;; Layout
+
+(defvar *threads-in-layout* nil
+  "A function to call once with a pane and :COMPOSE or :ALLOCATE, or NIL.")
+
+(defclass threads-pane (climi::sheet-leaf-mixin climi::basic-pane)
+  ((size :initform 10 :accessor threads-pane-size)))
+
+(defun threads-note-layout (pane point)
+  (when *threads-in-layout*
+    (funcall *threads-in-layout* pane point)))
+
+(defmethod compose-space ((pane threads-pane) &key width height)
+  (declare (ignore width height))
+  (let ((size (threads-pane-size pane)))
+    (threads-note-layout pane :compose)
+    (make-space-requirement :width size :min-width size :max-width +fill+
+                            :height 20 :min-height 20 :max-height 20)))
+
+(defmethod allocate-space ((pane threads-pane) width height)
+  (declare (ignore width height))
+  (threads-note-layout pane :allocate))
+
+(define-application-frame threads-layout-frame () ()
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (left (make-pane 'threads-pane :name 'left))
+          (right (make-pane 'threads-pane :name 'right)))
+  (:layouts (default (horizontally () (1/2 left) (1/2 right))))
+  (:geometry :width 100 :height 20))
+
+(defun threads-ask-layout (frame name size)
+  (let ((pane (find-pane-named frame name)))
+    (setf (threads-pane-size pane) size)
+    (change-space-requirements pane)))
+
+(defun threads-geometry (frame)
+  (cons (multiple-value-list (bounding-rectangle-size (frame-top-level-sheet frame)))
+        (loop for name in '(left right)
+              collect (layout-rectangle (find-pane-named frame name)))))
+
+(defun threads-new-geometry (sizes resize)
+  "The geometry of a new frame whose panes have SIZES."
+  (layout-call-with-frame
+   (make-application-frame 'threads-layout-frame :resize-frame resize)
+   (lambda (frame)
+     (loop for name in '(left right)
+           for size in sizes
+           do (threads-ask-layout frame name size))
+     (threads-geometry frame))))
+
+(defproperty threads.layout.ends-if-each-asks-for-another ((asks (gen-integer-in 0 40)))
+    (:suite :mcclim.properties.threads)
+  (layout-call-with-frame
+   (make-application-frame 'threads-layout-frame)
+   (lambda (frame)
+     (let ((layouts 0) (warnings 0) (sheet (frame-top-level-sheet frame)))
+       (handler-bind ((warning (lambda (condition)
+                                 (when (search "asks for another" (princ-to-string condition))
+                                   (incf warnings)
+                                   (muffle-warning condition)))))
+         (let ((*threads-in-layout*
+                 (lambda (pane point)
+                   (when (and (eq point :allocate) (eq (pane-name pane) 'left))
+                     (incf layouts)
+                     (when (<= layouts asks)
+                       (threads-ask-layout frame 'right (+ 20 layouts)))))))
+           (threads-ask-layout frame 'left 60)))
+       (let ((most climi::*most-layouts-within-layouts*))
+         (holds (= layouts (1+ (min asks most))))
+         (holds (= warnings (if (< most asks) 1 0))))
+       (holds (null (climi::layout-process sheet)))
+       (threads-ask-layout frame 'right 70)
+       (holds (equal (threads-geometry frame) (threads-new-geometry '(60 70) nil)))))))
+
+(defproperty threads.layout.who-leaves-a-note-reads-the-old-size ()
+    (:suite :mcclim.properties.threads)
+  (layout-call-with-frame
+   (make-application-frame 'threads-layout-frame)
+   (lambda (frame)
+     (flet ((width (name)
+              (bounding-rectangle-width (find-pane-named frame name))))
+       (let* ((seen '())
+              (*threads-in-layout*
+                (lambda (pane point)
+                  (when (and (null seen) (eq point :allocate) (eq (pane-name pane) 'left))
+                    (setf seen (list (width 'right)))
+                    (push (first (first (threads-run
+                                         (lambda ()
+                                           (threads-ask-layout frame 'right 70)
+                                           (width 'right)))))
+                          seen)))))
+         (threads-ask-layout frame 'left 80)
+         (holds (equal seen '(50 50)))
+         (holds (= 70 (width 'right))))))))
+
+(define-generator gen-threads-layouts ()
+    (lambda (value)
+      (and (consp value)
+           (every (lambda (step)
+                    (typep step '(cons (member left right)
+                                  (cons (integer 0 200)
+                                   (cons (member left right)
+                                    (cons (member :compose :allocate)
+                                     (cons (member left right)
+                                      (cons (integer 0 200)
+                                       (cons (member :worker :same :throw) null)))))))))
+                  value)))
+  (generator
+   (list (tuple (gen-member 'left 'right) (gen-integer-in 0 200)
+                (gen-member 'left 'right) (gen-member :compose :allocate)
+                (gen-member 'left 'right) (gen-integer-in 0 200)
+                (gen-member :worker :same :throw))
+         :min-length 1 :max-length 4)))
+
+(defun threads-lay-out (frame step)
+  "Change a pane. While the layout is at a certain place, change a pane again, in another
+thread or in this one, or throw out of the layout afterwards."
+  (destructuring-bind (first first-size place point second second-size how) step
+    (let* ((asked nil)
+           (*threads-in-layout*
+             (lambda (pane at)
+               (when (and (not asked) (eq at point) (eq (pane-name pane) place))
+                 (setf asked t)
+                 (if (eq how :same)
+                     (threads-ask-layout frame second second-size)
+                     (let ((workers
+                             (list (threads-start
+                                    "worker"
+                                    (lambda ()
+                                      (threads-ask-layout frame second second-size))))))
+                       (with-threads-ended (workers)
+                         (threads-join workers))
+                       (when (eq how :throw)
+                         (throw 'layout nil))))))))
+      (catch 'layout
+        (threads-ask-layout frame first first-size))
+      (when (and asked (eq how :throw))
+        (relayout-frame frame)))))
+
+(defproperty threads.layout.nothing-asked-is-lost
+    ((steps (gen-threads-layouts)) (resize (gen-boolean)))
+    (:suite :mcclim.properties.threads)
+  (let ((frame (make-application-frame 'threads-layout-frame :resize-frame resize)))
+    (layout-call-with-frame
+     frame
+     (lambda (frame)
+       (dolist (step steps)
+         (classify (first (last step)))
+         (threads-lay-out frame step)
+         (let ((geometry (threads-geometry frame))
+               (expected (threads-new-geometry
+                          (loop for name in '(left right)
+                                collect (threads-pane-size (find-pane-named frame name)))
+                          resize)))
+           (holds (equal expected geometry)
+                  "~S, but a new frame gives ~S" geometry expected)))))))
