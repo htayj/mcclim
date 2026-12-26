@@ -640,7 +640,7 @@ Each of the three properties has pins and a planted defect that it catches.
 
 - Two `accept`s in one editor, `1 2` with Space as delimiter: Genera returns both, the fork
   waits after the first.
-- The type `form` has no option `:auto-activate`.
+- The type `form` had no option `:auto-activate`; the eleventh round adds it.
 - `accept` of a type that reads nothing returns at once on Genera. The fork waits for Return.
 
 `Documentation/Notes/input-editing.org` still describes the wait as it was decided upstream.
@@ -791,8 +791,8 @@ Empty input and a default, here now as on Genera:
 
 Differences from Genera that remain:
 
-- `expression`, `form` and `keyword` with a default wait on empty input. Genera gives the default.
-  It was so before.
+- `expression`, `form` and `keyword` with a default waited on empty input; the eleventh round
+  changes it.
 - `string` with a default gives the default for empty input. Genera gives `""`.
 - `1⏎2⏎` without a default gives 1 2 here, after an error for the empty second number. Genera
   still waited.
@@ -802,10 +802,62 @@ Differences from Genera that remain:
 Tests: `input.editor.accepts-share-an-editor`, `input.editor.accept-leaves-its-delimiter` and
 `input.editor.accept-skips-the-delimiter-before-it`, with 8 pins and 3 planted defects.
 `input.editor.types-share-an-editor` reads 17 types alone, first and second, with and without a
-default. `commands.parser.keyword-arguments-as-typed` covers keyword arguments typed in full and
+default.
+`commands.parser.keyword-arguments-as-typed` covers keyword arguments typed in full and
 completed, a value left out, two in a row, Return after the name, and one erased, alone and before
 another ACCEPT; the replay `app-listener-keywords` does so in the Listener. Suite
 `input` 114 of 114, its planted defects 36 of 36 (seed 521). Replays on CLX and SDL2, all passed:
 `listener-needs-return`, `app-listener-function`, `app-listener-sort`, `app-wrapped-command`,
 `app-two-prompts`, `app-dialog-cancel`, `app-emptied-field`, `app-sequence-default`,
 `app-text-field`, `command-output-visible`.
+
+## Eleventh round: `:auto-activate`, and defaults of types that `read` parses
+
+### `:auto-activate`
+
+`expression`, `form` and `command-or-form` have the option `:auto-activate`, off by default. With it
+an object ends the ACCEPT as soon as it is complete, without Return:
+
+    (accept '((form) :auto-activate t))
+
+As measured on Genera:
+
+- A list, a string, a quoted list, `#(1 2)` and a backquoted list end with their last character.
+- A symbol, a keyword, a number, a character, `'ab` and `#'car` can go on. They end at the next
+  space or at Return.
+- A list inside a list and a parenthesis inside a string end nothing.
+- With `:preserve-whitespace nil` the blank after the object is read too.
+
+The Listener does not use the option; a form there still needs Return.
+
+Different from Genera, on purpose:
+
+- Only a blank is eaten after the object. Genera also swallows another character: of `(a)(b)` it
+  leaves `b)`, here `(b)` is left.
+- `|a b|` ends at the next space, as other symbols do. On Genera it ends at once.
+- Comments are read as `read` does. Genera reports that the input is not complete.
+- `ab(c)` waits for Return. Genera gave no answer.
+
+Tests: `input.editor.auto-activate-ends-with-the-object` and
+`input.editor.auto-activate-leaves-what-follows`, with 5 pins and 2 planted defects.
+The replay `app-auto-activate` types an object and then nothing for a second: a list and a string
+have returned by then, a symbol only after its space.
+
+The blank after the object is eaten only if it is already there when the ACCEPT returns. One that is
+typed later goes to the next reader.
+
+### Defaults of `expression`, `form`, `keyword` and `symbol`
+
+These types ignored their default: with nothing typed, or only blanks, Return did nothing. Now the
+ACCEPT returns the default, as on Genera, where it was measured for the type alone and as the first
+and the second of two ACCEPTs, after Return and after a blank. The blank between two ACCEPTs stays.
+
+What applications will notice: Return on empty input ends such an ACCEPT if it has a default.
+Without a default it waits as before.
+
+`command-or-form` is left as it was: with a default it waits on empty input, so Return on an empty
+line of the Listener does nothing. Genera's `command-or-form` returns the default there (measured
+with ACCEPT, not in Genera's Listener).
+
+Tests: 12 pins of `input.editor.types-share-an-editor`, the planted defect
+`input.lisp-types-ignore-their-default`, and the replay `listener-empty-line`.
