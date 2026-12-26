@@ -16,6 +16,7 @@
                 #:ellipse-outline
                 #:make-outline
                 #:medium-clipping-cells
+                #:line-style-scale
                 #:miter-limit
                 #:trace-outline
                 #:transform-outline)

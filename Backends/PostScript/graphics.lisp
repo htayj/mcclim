@@ -230,14 +230,17 @@ state KINDS set. STREAM is bound to the stream to write to."
 
 (defconstant +normal-line-width+ (/ 2.0 3.0))
 
+(defun transformation-scale (transformation)
+  (multiple-value-bind (x y) (transform-distance transformation 1 1)
+    (sqrt (/ (+ (expt x 2) (expt y 2)) 2))))
+
 (defun line-style-scale (line-style medium)
-  (let ((unit (line-style-unit line-style)))
-    (ecase unit
-      (:normal +normal-line-width+)
-      ((:point :device) 1)
-      (:coordinate (multiple-value-bind (x y)
-                       (transform-distance (medium-transformation medium) 1 1)
-                     (sqrt (/ (+ (expt x 2) (expt y 2)) 2)))))))
+  "The length of the unit of LINE-STYLE on the page, which may be scaled to fit."
+  (* (transformation-scale (sheet-transformation (medium-sheet medium)))
+     (ecase (line-style-unit line-style)
+       (:normal +normal-line-width+)
+       ((:point :device) 1)
+       (:coordinate (transformation-scale (medium-transformation medium))))))
 
 (defmethod line-style-effective-thickness
     (line-style (medium postscript-medium))

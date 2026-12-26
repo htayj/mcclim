@@ -37,30 +37,24 @@
 (defun picture-file (directory index)
   (merge-pathnames (format nil "~3,'0D.png" index) directory))
 
-(defun run-ghostscript (source directory &rest options)
+(defun run-ghostscript (source directory)
   (uiop:run-program
    `("gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r72"
           "-dGraphicsAlphaBits=4" "-dTextAlphaBits=4"
           ,(format nil "-g~Dx~:*~D" +drawing-side+)
           ,(format nil "-sOutputFile=~A%03d.png" (uiop:native-namestring directory))
-          ,@options "-f" ,(uiop:native-namestring source))
+          ,(uiop:native-namestring source))
    :error-output :output :output :string))
 
 (defun write-pictures (type drawers directory)
   "Make a document with a page for each of DRAWERS and a picture of each page."
   (let ((source (merge-pathnames (format nil "source.~(~A~)" type) directory)))
     (ecase type
-      (:pdf
+      ((:pdf :ps)
        (with-output-to-drawing-stream
-           (stream :pdf source :device-type (list +drawing-side+ +drawing-side+))
+           (stream type source :device-type (list +drawing-side+ +drawing-side+))
          (draw-pages stream drawers))
        (run-ghostscript source directory))
-      (:ps
-       (with-output-to-drawing-stream (stream :ps source :device-type :a4)
-         (draw-pages stream drawers))
-       (run-ghostscript source directory "-c"
-                        (format nil "<</Install {0 ~D translate}>> setpagedevice"
-                                (- +drawing-side+ 842))))
       (:svg
        (loop for drawer in drawers
              for index from 1
@@ -270,7 +264,7 @@ distance of at most 2, so that smooth and sharp edges agree."
   (if (document-program-p :ps)
       (uiop:with-temporary-file (:pathname source :type "eps")
         (with-output-to-drawing-stream (stream :ps source :device-type :eps)
-          (draw-rectangle* stream 30 40 130 100 :ink +red+))
+          (draw-rectangle* stream -30 -40 70 20 :ink +red+))
         (let ((report (uiop:run-program
                        (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=bbox"
                              (uiop:native-namestring source))
@@ -361,3 +355,65 @@ distance of at most 2, so that smooth and sharp edges agree."
                                      20 (* 20 index)))))))
       (is (= 1 (length warnings)))
       (is (search "glyph" (first warnings))))))
+
+(defun document-ink-boxes (source)
+  "The boxes (LEFT BOTTOM RIGHT TOP) of the ink on the pages of SOURCE, in points."
+  (let ((report (uiop:run-program
+                 (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=bbox"
+                       (uiop:native-namestring source))
+                 :error-output :output :output :string))
+        (marker "%%BoundingBox:"))
+    (loop for start = (search marker report)
+            then (search marker report :start2 (1+ start))
+          while start
+          collect (with-input-from-string (input report :start (+ start (length marker)))
+                    (list (read input) (read input) (read input) (read input))))))
+
+(defun check-pages (expected drawer &rest options)
+  (dolist (type '(:pdf :ps))
+    (if (document-program-p type)
+        (uiop:with-temporary-file (:pathname source :type (string-downcase type))
+          (apply #'climi::invoke-with-output-to-drawing-stream drawer type source options)
+          (let ((found (document-ink-boxes source)))
+            (is (and (= (length expected) (length found))
+                     (every (lambda (box other)
+                              (every (lambda (a b) (<= (abs (- a b)) 1)) box other))
+                            expected found))
+                "~A: ink in ~A, expected ~A" type found expected)))
+        (skip "gs is not on PATH"))))
+
+(test ledger.documents.pages
+  "Each page has its own drawing."
+  (check-pages '((10 792 60 822) (500 42 580 142) (0 832 10 842))
+               (lambda (stream)
+                 (draw-rectangle* stream 10 20 60 50)
+                 (new-page stream)
+                 (draw-rectangle* stream 500 700 580 800)
+                 (new-page stream)
+                 (draw-rectangle* stream 0 0 10 10))
+               :device-type :a4))
+
+(test ledger.documents.landscape
+  "A page in landscape orientation is as wide as the paper is high."
+  (check-pages '((800 5 830 35))
+               (lambda (stream)
+                 (draw-rectangle* stream 800 560 830 590))
+               :device-type :a4 :orientation :landscape))
+
+(test ledger.documents.scale-to-fit
+  "The drawing fills the page from its upper left corner, lines included."
+  (check-pages '((0 100 200 200))
+               (lambda (stream)
+                 (draw-rectangle* stream 300 500 1300 1000))
+               :device-type '(200 200) :scale-to-fit t)
+  (check-pages '((0 0 200 200) (0 100 200 200))
+               (lambda (stream)
+                 (draw-rectangle* stream 5 5 15 15)
+                 (new-page stream)
+                 (draw-rectangle* stream 300 500 1300 1000))
+               :device-type '(200 200) :scale-to-fit t)
+  (check-pages '((0 0 200 200))
+               (lambda (stream)
+                 (draw-rectangle* stream 10 10 50 50 :filled nil :line-thickness 10
+                                                     :line-unit :coordinate))
+               :device-type '(200 200) :scale-to-fit t))

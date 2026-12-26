@@ -472,15 +472,13 @@ file and the PNG file to make, draws from it."
   (drawing-rasterized
    "ps"
    (lambda (file)
-     (with-output-to-drawing-stream (stream :ps file :device-type :a4)
+     (with-output-to-drawing-stream (stream :ps file :device-type (list +canvas-size+
+                                                                        +canvas-size+))
        (draw-scene stream scene)))
    (lambda (source target)
      (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r72"
            (format nil "-g~Dx~:*~D" +canvas-size+)
-           (format nil "-sOutputFile=~A" target)
-           "-c" (format nil "<</Install {0 ~D translate}>> setpagedevice"
-                        (- +canvas-size+ 842))
-           "-f" source))))
+           (format nil "-sOutputFile=~A" target) source))))
 
 (defun gen-drawing-portable-scene ()
   "Opaque scenes with an optional rectangular clip, which every backend can draw."

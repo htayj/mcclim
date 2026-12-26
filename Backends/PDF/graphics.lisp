@@ -173,17 +173,6 @@ state KINDS set."
                                :square 2 ; extended butt caps
                                :No-end-point 0))
 
-(defconstant +normal-line-width+ (/ 2.0 3.0))
-
-(defun line-style-scale (line-style medium)
-  (let ((unit (line-style-unit line-style)))
-    (ecase unit
-      (:normal +normal-line-width+)
-      ((:point :device) 1)
-      (:coordinate (multiple-value-bind (x y)
-                       (transform-distance (medium-transformation medium) 1 1)
-                     (sqrt (/ (+ (expt x 2) (expt y 2)) 2)))))))
-
 (defmethod line-style-effective-thickness (line-style (medium pdf-medium))
   (* (line-style-thickness line-style)
      (line-style-scale line-style medium)))
