@@ -261,8 +261,7 @@ value from before in the variable BEFORE and the one from after in AFTER."
 
 (defproperty drawing.options.assigned-ink-is-undone
     ((bound (gen-ink)) (assigned (gen-ink)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "an assignment leaks if the option equals the current value")
+    (:suite :mcclim.properties.drawing)
   (with-raster-image (stream :width 8 :height 8)
     (setf (medium-ink stream) (realize '(:rgb 0 0 0)))
     (with-drawing-options (stream :ink (realize bound))
@@ -272,16 +271,14 @@ value from before in the variable BEFORE and the one from after in AFTER."
 
 (defproperty drawing.options.assigned-line-style-is-undone
     ((bound (gen-line-style)) (assigned (gen-line-style)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "an assignment leaks if the option equals the current value")
+    (:suite :mcclim.properties.drawing)
   (drawing-check-setf-undone (stream (:line-style (realize bound))
                               medium-line-style (realize assigned))
     (holds (climi::line-style-equalp before after))))
 
 (defproperty drawing.options.assigned-text-style-is-undone
     ((bound (frequency (1 (gen-text-style)) (1 nil))) (assigned (gen-text-style)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "an assignment leaks if the option equals the current value")
+    (:suite :mcclim.properties.drawing)
   (drawing-check-setf-undone (stream (:text-style (if bound
                                                       (realize bound)
                                                       (medium-text-style stream)))
@@ -292,8 +289,7 @@ value from before in the variable BEFORE and the one from after in AFTER."
     ((bound (frequency (1 (gen-translation)) (1 (map (constantly '(:tr 1 0 0 1 0 0))
                                                      (gen-boolean)))))
      (assigned (gen-translation)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "an assignment leaks if the option equals the current value")
+    (:suite :mcclim.properties.drawing)
   (drawing-check-setf-undone (stream (:transformation (realize bound))
                               medium-transformation (realize assigned))
     (holds (transformation-equal before after))))
@@ -301,14 +297,42 @@ value from before in the variable BEFORE and the one from after in AFTER."
 (defproperty drawing.options.assigned-clip-is-undone
     ((outer (gen-canvas-rectangle)) (bound (gen-canvas-rectangle))
      (assigned (gen-canvas-rectangle)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "an assignment leaks if the option equals the current value")
+    (:suite :mcclim.properties.drawing)
   (with-raster-image (stream :width 8 :height 8)
     (with-drawing-options (stream :clipping-region (realize outer))
       (let ((before (medium-clipping-region stream)))
         (with-drawing-options (stream :clipping-region (realize bound))
           (setf (medium-clipping-region stream) (realize assigned)))
         (holds (region-equal before (medium-clipping-region stream)))))))
+
+(defproperty drawing.options.every-assignment-is-undone
+    ((outer (gen-drawing-options)) (given (gen-drawing-options))
+     (assigned (gen-drawing-options)) (record (gen-boolean)) (draw (gen-boolean))
+     (exit (gen-member :normal :throw)))
+    (:suite :mcclim.properties.drawing)
+  (classify (if (every #'null (rest given)) :no-options :options))
+  (with-raster-image (stream :width 8 :height 8)
+    (with-output-recording-options (stream :record record :draw draw)
+      (drawing-call-with-options
+       stream (list outer)
+       (lambda ()
+         (let ((before (drawing-state stream)))
+           (catch 'leave
+             (drawing-call-with-options
+              stream (list given)
+              (lambda ()
+                (destructuring-bind (&key ink line-style text-style transformation
+                                     clipping-region)
+                    (realize assigned)
+                  (when ink (setf (medium-ink stream) ink))
+                  (when line-style (setf (medium-line-style stream) line-style))
+                  (when text-style (setf (medium-text-style stream) text-style))
+                  (when transformation (setf (medium-transformation stream) transformation))
+                  (when clipping-region
+                    (setf (medium-clipping-region stream) clipping-region)))
+                (when (eq exit :throw)
+                  (throw 'leave nil)))))
+           (drawing-check-state before stream)))))))
 
 (defproperty drawing.options.text-style-is-completed-by-the-default-of-the-medium
     ((default (gen-text-style)) (family (gen-member nil :fix :serif :sans-serif))

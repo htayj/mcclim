@@ -41,6 +41,19 @@
                options)
         (apply #'call-original medium function options))))
 
+(define-planted-defect drawing.assigned-transformation-leaks
+    (:suite :mcclim.properties.drawing :function climi::do-graphics-with-options-internal)
+  (lambda (medium function &rest options &key transformation &allow-other-keys)
+    (let ((left nil))
+      (multiple-value-prog1
+          (apply #'call-original medium
+                 (lambda (medium)
+                   (multiple-value-prog1 (funcall function medium)
+                     (setf left (medium-transformation medium))))
+                 options)
+        (when (and left (null transformation))
+          (setf (medium-transformation medium) left))))))
+
 (define-planted-defect drawing.default-text-style-is-ignored
     (:suite :mcclim.properties.drawing :method (medium-merged-text-style (medium)))
   (lambda (medium)

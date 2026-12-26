@@ -192,11 +192,11 @@ saves no time; it is an error to nest it for one medium."
 (defmethod (setf medium-drawable) (new-drawable (medium basic-medium))
   (setf (%medium-drawable medium) new-drawable))
 
-(defmethod medium-clipping-region ((medium basic-medium))
+(defmethod medium-clipping-region ((medium complete-medium-state))
   (untransform-region (medium-transformation medium)
                       (medium-region medium)))
 
-(defmethod (setf medium-clipping-region) (region (medium basic-medium))
+(defmethod (setf medium-clipping-region) (region (medium complete-medium-state))
   (setf (medium-region medium)
         (transform-region (medium-transformation medium) region)))
 
@@ -274,15 +274,22 @@ saves no time; it is an error to nest it for one medium."
   (declare (ignore region))
   (funcall continuation medium))
 
-(defmethod invoke-with-clipping-region ((medium medium) continuation region)
+(defun call-with-clipping-region (medium continuation region)
   (let ((old-region (medium-clipping-region medium)))
     (if (or (eq region +everywhere+)
             (eq region old-region)
             (region-contains-region-p region old-region))
         (funcall continuation medium)
-        (letf (((medium-clipping-region medium)
-                (region-intersection region old-region)))
-          (funcall continuation medium)))))
+        (let ((old-clip (medium-region medium)))
+          (unwind-protect
+               (progn
+                 (setf (medium-clipping-region medium)
+                       (region-intersection region old-region))
+                 (funcall continuation medium))
+            (setf (medium-region medium) old-clip))))))
+
+(defmethod invoke-with-clipping-region ((medium medium) continuation region)
+  (call-with-clipping-region medium continuation region))
 
 
 ;;; Pixmaps

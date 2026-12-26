@@ -539,7 +539,7 @@ infinite recursion on (setf sheet-*).")
                    sheet)
   (note-sheet-region-changed sheet :port-did-it (eq sheet *configuration-event-p*)))
 
-(defmethod (setf medium-clipping-region) :after (region (medium medium))
+(defmethod (setf medium-region) :after (region (medium medium))
   (declare (ignore region))
   (when-let ((sheet (medium-sheet medium)))
     (%invalidate-cached-device-regions sheet)))

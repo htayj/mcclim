@@ -731,6 +731,18 @@ add output recording facilities. It is not instantiable."))
   (frob medium-background)
   (frob medium-default-text-style))
 
+(defmethod invoke-with-medium-state
+    (continuation (stream standard-output-recording-stream))
+  (if (or (stream-recording-p stream) (stream-drawing-p stream))
+      (call-next-method)
+      (funcall continuation stream)))
+
+(defmethod invoke-with-clipping-region
+    ((stream standard-output-recording-stream) continuation region)
+  (if (or (stream-recording-p stream) (stream-drawing-p stream))
+      (call-next-method)
+      (call-with-clipping-region stream continuation region)))
+
 ;;; Pixmaps are port-dependent and specialization is on medium.
 (defmethod allocate-pixmap
     ((self standard-output-recording-stream) width height)
