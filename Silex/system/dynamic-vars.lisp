@@ -266,10 +266,10 @@
     ((class standard-class)
      object
      (slotd dynamic-effective-slot))
-  (let ((dvar (slot-dvar object slotd)))
-    (if (dynamic-variable-bound-p dvar)
-        (dref dvar)
-        (slot-unbound class object (mop:slot-definition-name slotd)))))
+  (let ((value (%dynamic-variable-value (slot-dvar object slotd))))
+    (if (eq value +fake-unbound+)
+        (slot-unbound class object (mop:slot-definition-name slotd))
+        value)))
 
 (defmethod (setf mop:slot-value-using-class)
     (new-value
