@@ -207,6 +207,15 @@
     (uniform-design-values design))
   (:method ((medium svg-medium) (design indirect-ink))
     (medium-design-ink medium (indirect-ink-ink design)))
+  (:method ((medium svg-medium) (design climi::standard-flipping-ink))
+    (multiple-value-bind (r1 g1 b1)
+        (color-rgba (climi::flipping-ink-design1 design))
+      (multiple-value-bind (r2 g2 b2)
+          (color-rgba (climi::flipping-ink-design2 design))
+        (uniform-design-values (make-rgb-color (abs (- r1 r2)) (abs (- g1 g2))
+                                               (abs (- b1 b2)))))))
+  (:method ((medium svg-medium) (design climi::over-compositum))
+    (compose-stencil medium design))
   (:method ((medium svg-medium) design)
     (warn "SVG: Unsupported design ~s." (class-name (class-of design)))
     (medium-design-ink medium +deep-pink+)))
@@ -297,9 +306,14 @@
                    (when clip
                      (cl-who:htm
                       (ecase clip
-                        (:clip (cl-who:htm (:g :clip-path value (configure-draw))))
-                        (:mask (cl-who:htm (:g :mask      value (configure-draw))))
+                        (:clip (cl-who:htm (:g :clip-path value :style (blend-mode)
+                                               (configure-draw))))
+                        (:mask (cl-who:htm (:g :mask      value :style (blend-mode)
+                                               (configure-draw))))
                         (:none))))))
+               (blend-mode ()
+                 (when (climi::flipping-ink-p (medium-ink medium))
+                   "mix-blend-mode:difference"))
                (configure-draw ()
                  (multiple-value-bind (paint opacity)
                      (medium-design-ink medium (medium-ink medium))
@@ -351,7 +365,9 @@
                              :font-style font-style
                              :font-weight font-weight
                              :font-variant font-variant
-                             :font-size size
+                             :font-size (fmt (/ (* (normalize-font-size size)
+                                                   (mcclim-truetype::font-dpi (port medium)))
+                                                72))
                              (funcall cont drawable))))))))
         (let ((*configuring-device-p* t))
           (configure-clip))))))
@@ -423,7 +439,6 @@
 (defmethod medium-draw-text* ((medium svg-medium) string x y start end
                               align-x align-y toward-x toward-y
                               transform-glyphs)
-  (declare (ignore transform-glyphs))
   (with-drawing-context (drawable medium :text)
     (let ((text-anchor
             (ecase align-x
@@ -433,16 +448,19 @@
               (:right "end")))
           (dominant-baseline
             (ecase align-y
-              (:top "text-after-edge")
+              (:top "text-before-edge")
               (:center "central")
               (:baseline "alphabetic")
-              (:bottom "text-before-edge"))))
+              (:bottom "text-after-edge"))))
       ;; FIXME SVG can do LTR, RTL and TTB, but not BTT -- implement that and
       ;; replace :LEFT-TO-RIGHT with (MEDIUM-LINE-DIRECTION MEDIUM).
-      (let ((transformation (draw-text-rotation* x y toward-x toward-y)))
+      (let ((transformation
+              (compose-transformations
+               (invert-transformation (medium-transformation medium))
+               (draw-text-transformation* medium x y toward-x toward-y transform-glyphs))))
         (cl-who:with-html-output (stream drawable)
-          (:text :x (fmt x)
-                 :y (fmt y)
+          (:text :x 0
+                 :y 0
                  :transform (svg-transform transformation)
                  :text-anchor text-anchor
                  :dominant-baseline dominant-baseline
@@ -451,7 +469,7 @@
 
 ;;; Patterns
 
-(defun encode-svg-pattern (pattern &optional (format :jpeg))
+(defun encode-svg-pattern (pattern &optional (format :png))
   (check-type format (member :png :jpeg))
   (with-output-to-string (stream)
     (format stream "data:image/~(~a~);base64," format)
@@ -462,7 +480,7 @@
 
 (defmethod medium-design-ink ((medium svg-medium) (pattern image-pattern))
   (let ((id (ensure-resource-id (medium (cons :image pattern))
-              (let* ((href (encode-svg-pattern pattern)) ;; :png for alpha channel
+              (let* ((href (encode-svg-pattern pattern))
                      (width (pattern-width pattern))
                      (height (pattern-height pattern)))
                 (cl-who:with-html-output (drawable (medium-drawable medium))

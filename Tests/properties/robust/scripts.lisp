@@ -279,6 +279,36 @@ when the pointer is outside of the window."
                         (holds (null (climi::frame-highlited-presentation
                                       (robust-frame session)))))))
 
+(defun robust-keys-after (pane keys function)
+  "What can be read from PANE when KEYS were typed before the call of FUNCTION."
+  (dolist (key keys)
+    (climi::stream-append-gesture pane (if (characterp key)
+                                           (input-character-event pane key)
+                                           (input-command-event pane key))))
+  (funcall function)
+  (loop for gesture = (read-gesture :stream pane :timeout 0)
+        while gesture
+        collect (if (characterp gesture) gesture (keyboard-event-key-name gesture))))
+
+(defproperty robust.null.dialog-fields-leave-typed-keys
+    ((keys (list (gen-member :activate #\a #\1) :max-length 4)) (fields (gen-integer-in 1 3)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (robust-run
+   '(:robust-null) :dialogs '()
+   :finish (lambda (session)
+             (let ((pane (find-pane-named (robust-frame session) 'output)))
+               (flet ((dialog ()
+                        (block dialog
+                          (accepting-values (pane)
+                            (dotimes (field fields)
+                              (holds (eql (accept 'integer :stream pane :default field
+                                                           :prompt (format nil "Field ~D" field))
+                                          field)))
+                            (return-from dialog)))))
+                 (let ((typed (robust-keys-after pane keys (constantly nil))))
+                   (holds (= (length typed) (length keys)))
+                   (holds (equal (robust-keys-after pane keys #'dialog) typed))))))))
+
 (defproperty robust.null.cursor-follows-text
     ((text (gen-member "a" "abc " "Row 1: 1 ")))
     (:suite :mcclim.properties.robust :cost :stateful)

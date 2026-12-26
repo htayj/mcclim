@@ -74,7 +74,7 @@
                                    transform))
                       (replay page stream
                               (if (or scale-to-fit trim-page-to-output-size)
-                                  nil
+                                  +everywhere+
                                   (make-rectangle*
                                    0 0
                                    (- right *pdf-left-margin* *pdf-right-margin*)

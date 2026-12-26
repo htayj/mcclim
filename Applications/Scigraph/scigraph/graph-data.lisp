@@ -220,7 +220,7 @@ PROTOCOL:
       (values (- u1 u0) (- v1 v0)))))
 
 (defmethod datum-displayer :around ((self GRAPH-DATA-DITHER-MIXIN) graph)
-  (with-slots (x-dither y-dither dither-seed) self
+  (with-slots (x-dither y-dither) self
     (let ((f (call-next-method self graph)))
       (declare (compiled-function f))
       (if (and x-dither x-dither (zerop x-dither) (zerop y-dither))

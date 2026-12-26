@@ -30,11 +30,14 @@
     (:b5 501 . 709)
     (:11x17 792 . 1224)))
 
-(defun paper-size (name)
-  (let ((size (cdr (assoc name *paper-sizes*))))
-    (unless size
-      (error "Unknown paper size: ~S." name))
-    (values (car size) (cdr size))))
+(defun paper-size (device-type)
+  "The width and height of DEVICE-TYPE, a name or a list of the two."
+  (if (listp device-type)
+      (values-list device-type)
+      (let ((size (cdr (assoc device-type *paper-sizes*))))
+        (unless size
+          (error "Unknown paper size: ~S." device-type))
+        (values (car size) (cdr size)))))
 
 (defun paper-region (paper-size-name orientation)
   (if (eq :eps paper-size-name)
@@ -53,5 +56,8 @@
                               (max (bounding-rectangle-width output) 1))
                            (/ (bounding-rectangle-height drawing-region)
                               (max (bounding-rectangle-height output) 1)))))
-           (make-scaling-transformation* scale scale)))
+           (compose-transformations
+            (make-scaling-transformation* scale scale)
+            (make-translation-transformation (- (bounding-rectangle-min-x output))
+                                             (- (bounding-rectangle-min-y output))))))
         (t +identity-transformation+)))))

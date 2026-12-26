@@ -109,9 +109,7 @@
 
 (defproperty drawing.design.intersection-without-a-clip
     ((region (gen-drawing-composed-region :intersection)) (color (gen-ink)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "signals no applicable method unless the medium has a clip"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-check-region (drawing-design-image (realize region) :ink (realize color))
                         region (realize color) :band 2))
 
@@ -123,9 +121,7 @@
 (defproperty drawing.design.unbounded-designs-paint-the-plane
     ((kind (gen-member :color :opacity :everywhere :foreground :transparent :complement))
      (color (gen-ink)) (opacity (gen-member 1/2 1/4 3/4)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "signals no applicable method unless the medium has a clip"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (classify kind)
   (ecase kind
     (:color (drawing-check-uniform (drawing-design-image (realize color)) (realize color)))
@@ -152,6 +148,23 @@
            (draw-design stream (realize color))
            (draw-design stream +everywhere+ :ink (realize color)))))
    clip (realize color)))
+
+(defproperty drawing.design.moved-tile-fills-the-plane
+    ((size (gen-integer-in 2 20)) (dx (gen-integer-in -40 40)) (dy (gen-integer-in -40 40)))
+    (:suite :mcclim.properties.drawing)
+  (let* ((array (make-array (list size size) :initial-element 2))
+         (tile (progn
+                 (setf (aref array 0 0) 0 (aref array 0 1) 1)
+                 (make-rectangular-tile (make-pattern array (list +red+ +green+ +blue+))
+                                        size size))))
+    (flet ((image (ink)
+             (with-raster-image (stream)
+               (draw-rectangle* stream 0 0 +canvas-size+ +canvas-size+ :ink ink))))
+      (let ((plain (image tile))
+            (moved (image (transform-region (make-translation-transformation dx dy) tile))))
+        (do-drawing-pixels (x y moved)
+          (holds (= (pixel moved x y) (pixel plain (mod (- x dx) size) (mod (- y dy) size)))
+                 "pixel (~D ~D)" x y))))))
 
 (defproperty drawing.design.nowhere-paints-nothing ((color (gen-ink)))
     (:suite :mcclim.properties.drawing :cost :heavy)
@@ -472,15 +485,13 @@ file and the PNG file to make, draws from it."
   (drawing-rasterized
    "ps"
    (lambda (file)
-     (with-output-to-drawing-stream (stream :ps file :device-type :a4)
+     (with-output-to-drawing-stream (stream :ps file :device-type (list +canvas-size+
+                                                                        +canvas-size+))
        (draw-scene stream scene)))
    (lambda (source target)
      (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r72"
            (format nil "-g~Dx~:*~D" +canvas-size+)
-           (format nil "-sOutputFile=~A" target)
-           "-c" (format nil "<</Install {0 ~D translate}>> setpagedevice"
-                        (- +canvas-size+ 842))
-           "-f" source))))
+           (format nil "-sOutputFile=~A" target) source))))
 
 (defun gen-drawing-portable-scene ()
   "Opaque scenes with an optional rectangular clip, which every backend can draw."
@@ -618,3 +629,54 @@ and across column 50."
         (:point
          (dolist (backend '(:pdf :ps))
            (check backend #'draw (* 2 half-thickness))))))))
+
+;;; Text of documents in several fonts
+
+(defun drawing-pdf-text-image (string text-style)
+  "STRING drawn at once above the same string drawn by the character, each where
+TEXT-SIZE ends the text before it. Twice the size of the page of 240 by 80."
+  (drawing-rasterized
+   "pdf"
+   (lambda (file)
+     (with-output-to-drawing-stream (stream :pdf file :device-type '(240 80))
+       (draw-text* stream string 10 30 :text-style text-style)
+       (loop for index below (length string)
+             for width = (nth-value 2 (text-size stream string :text-style text-style
+                                                               :end index))
+             do (draw-text* stream (string (char string index)) (+ 10 width) 70
+                            :text-style text-style))))
+   (lambda (source target)
+     (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r144" "-g480x160"
+           (format nil "-sOutputFile=~A" target) source))))
+
+(defparameter *drawing-mixed-characters*
+  (append (coerce "aZ 9" 'list)
+          (code-range #x00C0 #x00FF)
+          (code-range #x03B1 #x03C9)
+          (code-range #x0410 #x042F)
+          (code-range #x4E00 #x4E03)
+          (code-range #x1F600 #x1F603)))
+
+(defproperty drawing.backend.pdf-text-agrees-with-text-size
+    ((string (gen-string-of *drawing-mixed-characters* :max-length 10))
+     (family (gen-member :fix :serif :sans-serif))
+     (face (gen-member :roman :bold :italic)))
+    (:suite :mcclim.properties.drawing :cost :heavy
+     :skip-when (drawing-program-missing "gs"))
+  (let ((image (handler-bind ((warning #'muffle-warning))
+                 (drawing-pdf-text-image string (make-text-style family face 12)))))
+    (flet ((inked-p (x y)
+             (< (ldb (byte 8 8) (pixel image x y)) 128))
+           (row-of (y) (if (< y 80) (+ y 80) (- y 80))))
+      (classify (cond ((every (lambda (char) (< (char-code char) 256)) string) :latin-1)
+                      ((some (lambda (char) (< (char-code char) 256)) string) :mixed)
+                      (t :foreign)))
+      (loop for y from 2 below 158
+            do (loop for x from 2 below 478
+                     when (inked-p x y)
+                       do (holds (loop for dy from -2 to 2
+                                       thereis (loop for dx from -2 to 2
+                                                     thereis (inked-p
+                                                              (+ x dx)
+                                                              (max 0 (min 159 (+ (row-of y) dy))))))
+                                 "pixel (~D ~D) has no counterpart" x y))))))

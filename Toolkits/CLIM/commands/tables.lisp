@@ -496,7 +496,7 @@ menu item to see if it is `:menu'."
 (defun map-over-command-table-keystrokes (function table &key (inherited t))
   (flet ((fun (item table)
            (declare (ignore table))
-           (with-slots (menu-name keystroke type) item
+           (with-slots (menu-name keystroke) item
              (when keystroke
                (funcall function menu-name keystroke item)))))
     (map-over-command-table-menu

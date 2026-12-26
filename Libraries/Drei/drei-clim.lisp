@@ -559,6 +559,7 @@ record."))
     (redisplay-frame-pane (pane-frame *minibuffer*) *minibuffer* :force-p t))
   (let ((pane (editor-pane drei)))
     (when pane                          ;sigh
+      ;; mallet:suppress no-ignore-errors -- the pane may be gone
       (ignore-errors (dispatch-repaint pane +everywhere+)))))
 
 ;;; Programmer interface stuff
@@ -598,13 +599,13 @@ is not T, NIL or a `minibuffer-pane'."))))
            (view (view drei-pane)))
       (letf (((read-only-p (buffer view)) nil))
         (insert-buffer-sequence (buffer view) 0 initial-contents))
-      (if syntax
-          (setf (syntax view)
-                (make-instance (or (when (syntaxp syntax)
-                                     syntax)
-                                   (syntax-from-name (string syntax))
-                                   (error "Syntax ~A not found" (string syntax)))
-                               :buffer (buffer view))))
+      (when syntax
+        (setf (syntax view)
+              (make-instance (or (when (syntaxp syntax)
+                                   syntax)
+                                 (syntax-from-name (string syntax))
+                                 (error "Syntax ~A not found" (string syntax)))
+                             :buffer (buffer view))))
       (when scroll-bars
         (setf pane (scrolling (:scroll-bar scroll-bars)
                      pane)))

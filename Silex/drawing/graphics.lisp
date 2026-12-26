@@ -282,11 +282,30 @@
   (declare (ignore medium design options))
   nil)
 
+(defun bounded-region-p (region)
+  (typecase region
+    ((or everywhere-region standard-region-complement) nil)
+    (standard-region-intersection (some #'bounded-region-p (region-set-regions region)))
+    (standard-region-union (every #'bounded-region-p (region-set-regions region)))
+    (t t)))
+
+(defun medium-drawing-bounds (medium)
+  "A rectangle that covers what may be seen of a drawing on MEDIUM, a medium or a
+sheet."
+  (let ((clip (medium-clipping-region medium))
+        (region (sheet-region (if (sheetp medium) medium (medium-sheet medium)))))
+    (cond ((bounded-region-p clip)
+           (bounding-rectangle clip))
+          ((bounded-region-p region)
+           (bounding-rectangle
+            (untransform-region (medium-transformation medium) region)))
+          (t
+           (make-rectangle* -32000 -32000 32000 32000)))))
+
 (defmethod draw-design (medium (design everywhere-region)
                         &rest options &key &allow-other-keys)
-  (apply #'draw-design medium
-         (bounding-rectangle (medium-clipping-region medium))
-         options))
+  (with-drawing-options* (medium options)
+    (draw-design medium (medium-drawing-bounds medium))))
 
 ;;;
 

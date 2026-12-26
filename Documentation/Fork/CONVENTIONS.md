@@ -39,6 +39,10 @@ decisions and the phases.
 - Use the flake: `nix develop -c scripts/test` runs the unit suite and the
   warning gate, and `nix develop -c scripts/gui-replay CASE` runs a GUI
   replay. Both check that McCLIM was loaded from the checkout.
+- `nix develop .#lint -c scripts/lint` checks the Lisp files with Mallet in a few
+  seconds; `.mallet.lisp` says which rules hold where. Suppress a finding in place,
+  with a reason, only if the code is right. `scripts/lint-known.txt` lists what
+  upstream left behind and only shrinks. Never run `mallet --fix` unchecked.
 - GUI cases follow `Tests/gui/README.md` (`app.lisp`, `input.lisp` defining
   `exercise`).
 - `/tmp` is RAM-backed and small. Keep scratch files, build output and logs
