@@ -28,7 +28,7 @@
 ;;;
 ;;;   '((:exit "Submit this form" :label "OK")
 ;;;     (:abort "Abort this form" :label "Cancel"))
-;;; 
+;;;
 ;;; To add other buttons use ACCEPT-VALUES-COMMAND-BUTTON. They will be
 ;;; displayed in the same row as "OK" and "Cancel", that is below the dialog.
 

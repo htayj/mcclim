@@ -7,7 +7,7 @@
 ;;; LTR/TTB text is supported, with some limited support for RTL/TTB. Other text
 ;;; directions are very much broken (i.e not implemented). Currently it nicely
 ;;; illustrates embedding graphics on the line.
-;;; 
+;;;
 ;;; Rectangles are inserted as elements on the text line (move cursor is true),
 ;;; and circles are on the line, but do not advance the cursor nor change the
 ;;; line dimensions.
