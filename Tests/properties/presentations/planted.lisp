@@ -98,3 +98,14 @@
      :function climi::compute-pointer-documentation-state)
   (lambda (frame input-context stream x y)
     (call-original frame (list (first input-context)) stream x y)))
+
+(define-planted-defect presentations.inner-context-before-size
+    (:suite :mcclim.properties.presentations :function climi::find-presentation-match)
+  (lambda (presentations input-context &rest arguments)
+    (dolist (context input-context)
+      (let ((found (apply #'call-original presentations (list context) arguments)))
+        (when found
+          (return (apply #'call-original
+                         (remove (climi::presentation-box found) presentations
+                                 :key #'climi::presentation-box :test-not #'climi::box-equal)
+                         input-context arguments)))))))
