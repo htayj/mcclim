@@ -110,3 +110,16 @@ Only the first two are covered by the pictures above; the others are from readin
 | Highlighting | 2 | The outline is kept with the record, as a region fixed when it was highlighted. If the record moves or goes, the old outline has to be in the region. |
 | Direct calls | 1 | A program that calls `incremental-redisplay` itself sees the change at the next flush only. |
 | Other output meanwhile | 2 | What else becomes dirty during the redisplay must stay so. The prototype drops it. |
+
+## Step 1, done: paint once
+
+Branch `w/paint-once`. `redisplay-output-record` marks its stream while it reports the difference
+set, and `incremental-redisplay` then adds the region to the dirty region of the stream instead
+of painting it. The flush at the end of `redisplay-output-record` paints. A program that calls
+`incremental-redisplay` itself sees the change at once, as before.
+
+- `redisplay.paints-its-region-once` and `redisplay.a-direct-call-paints-at-once` count the
+  repaints, each with a pin and a planted defect.
+- Run before `next` `59d0076e` was merged: `--suite redisplay` on the seeds 11, 12 and 13, the
+  planted defects of the suite (12 of 12), `scripts/test` with 87 warnings, the baseline.
+- Not run: replays on a backend, and loading all systems.

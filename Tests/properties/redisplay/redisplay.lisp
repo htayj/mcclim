@@ -623,3 +623,62 @@ to the right and lower side."
               (holds (equal new expected) "redisplay ~D: ~S" (1+ step)
                      (first-difference new expected)))))
         (destroy-redisplay-stream stream)))))
+
+;;; How often a redisplay paints
+
+(defvar *redisplay-painted* '()
+  "The regions that a redisplay stream was asked to paint, most recent first.")
+
+(defmethod handle-repaint :before ((stream redisplay-stream) region)
+  (push region *redisplay-painted*))
+
+(defun cached-blocks (stream values)
+  (loop for value in values
+        for id from 0
+        do (updating-output (stream :unique-id id :cache-value value)
+             (redisplay-draw-block stream value))))
+
+(defproperty redisplay.paints-its-region-once
+    ((before (list (gen-redisplay-value) :min-length 1 :max-length 5))
+     (after (list (gen-redisplay-value) :min-length 1 :max-length 5))
+     (check-overlapping (gen-member t nil)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((stream (make-redisplay-stream port '(64 64)))
+           (full (make-redisplay-stream port '(64 64)))
+           (values before)
+           (record (updating-output (stream) (cached-blocks stream values))))
+      (unwind-protect
+           (progn
+             (finish-output stream)
+             (setf values after
+                   *redisplay-painted* '())
+             (redisplay record stream :check-overlapping check-overlapping)
+             (finish-output stream)
+             (holds (= 1 (length *redisplay-painted*)) "painted ~S" *redisplay-painted*)
+             (cached-blocks full after)
+             (holds (images-equal (redisplay-image full) (redisplay-image stream))))
+        (destroy-redisplay-stream full)
+        (destroy-redisplay-stream stream)))))
+
+(defproperty redisplay.a-direct-call-paints-at-once
+    ((value (gen-redisplay-value)) (list (gen-member :erases :draws :erase-overlapping)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(64 64))))
+      (unwind-protect
+           (let* ((record (with-new-output-record (stream)
+                            (redisplay-draw-block stream value)))
+                  (change (list (list record (climi::copy-bounding-rectangle record)))))
+             (finish-output stream)
+             (setf *redisplay-painted* '())
+             (incremental-redisplay stream nil
+                                    (when (eq list :erases) change)
+                                    '()
+                                    (when (eq list :draws) change)
+                                    (when (eq list :erase-overlapping) change)
+                                    '())
+             (holds (= 1 (length *redisplay-painted*)) "painted ~S" *redisplay-painted*)
+             (holds (region-contains-region-p (first *redisplay-painted*)
+                                              (climi::copy-bounding-rectangle record))))
+        (destroy-redisplay-stream stream)))))
