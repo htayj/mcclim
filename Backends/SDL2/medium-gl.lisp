@@ -217,6 +217,10 @@
   (gl-draw-polygon medium coords closed filled :synchronize t)
   (gl-stop-stencil :synchronize t))
 
+;;; This medium clips to nothing but rectangles.
+(defmethod climi::medium-draw-areas* ((medium sdl2-gl-medium) areas)
+  (climi::draw-areas-one-by-one medium areas))
+
 ;;; FIXME currently we rely on TTF fallback that rasterizes glyphs to polygons.
 ;;; This is very inefficient. We can speed things up by:
 ;;; - caching polygons -- extension of this hacky fallback implementation

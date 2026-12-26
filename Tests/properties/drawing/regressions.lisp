@@ -95,6 +95,15 @@
   drawing.design.union-of-opaque-areas
   (:union (:polygon (0 0) (8 0) (0 8)) (:polygon (1 11) (0 0) (18 0))) (:rgb 0 0 0))
 
+(define-regression drawing.design.union-without-records-is-one-shape.pin-1
+  drawing.design.union-without-records-is-one-shape
+  ((:polygon (4 4) (30 4) (30 30) (4 30)) (:polygon (10 10) (10 40) (40 40) (40 10)))
+  (:rgb 0 0 0) 1/2)
+
+(define-regression drawing.design.union-without-records-is-one-shape.pin-2
+  drawing.design.union-without-records-is-one-shape
+  ((:polygon (4 4) (40 40) (40 4) (4 40)) (:rect 10 2 20 50)) (:rgb 0 0 0) 1)
+
 (define-regression drawing.design.union-is-painted-once.pin-1
   drawing.design.union-is-painted-once
   (:union (:ellipse 0 0 4 0 0 4 nil nil) (:polygon (0 0) (8 0) (0 8))) (:rgb 0 0 0) 1/2)

@@ -114,6 +114,13 @@
 (defun url (id)
   (format nil "url(#~a)" id))
 
+;;; DRAW-DESIGN may clip to a union in order to draw it.
+(defun draw-clip-path (medium region)
+  (if (typep region 'standard-region-union)
+      (dolist (part (region-set-regions region))
+        (draw-design medium part))
+      (draw-design medium region)))
+
 (defgeneric medium-clip (medium region)
   (:method ((medium svg-medium) (region climi::nowhere-region))
     (values :none nil))
@@ -122,7 +129,7 @@
   (:method ((medium svg-medium) (region bounding-rectangle))
     (let ((id (ensure-resource-id (medium (cons :clip region))
                 (cl-who:with-html-output (drawable (medium-drawable medium))
-                  (:defs (:|clipPath| :id ^resource-id (draw-design medium region)))))))
+                  (:defs (:|clipPath| :id ^resource-id (draw-clip-path medium region)))))))
       (values :clip (url id)))))
 
 (defmethod medium-clip :around ((medium svg-medium) (region standard-region-union))
@@ -379,6 +386,14 @@
         (if (or filled closed)
             (cl-who:htm (:polygon  :points points :fill-rule "evenodd" :clip-rule "evenodd"))
             (cl-who:htm (:polyline :points points)))))))
+
+;;; The opacity belongs to the group around the members, not to each of them.
+(defmethod climi::medium-draw-areas* ((medium svg-medium) areas)
+  (if (typep (medium-ink medium) 'pattern)
+      (call-next-method)
+      (with-drawing-context (drawable medium :area)
+        (declare (ignore drawable))
+        (climi::draw-areas-one-by-one medium areas))))
 
 (defmethod medium-draw-point* ((medium svg-medium) x y)
   (with-drawing-context (drawable medium :area)

@@ -20,6 +20,18 @@
       (when ink
         (setf (medium-ink medium) ink)))))
 
+(define-planted-defect drawing.members-of-a-union-are-drawn-alone
+    (:suite :mcclim.properties.drawing
+     :method (climi::medium-draw-areas* (mcclim-render:render-medium-mixin t)))
+  (lambda (medium areas)
+    (dolist (area areas)
+      (draw-design medium area))))
+
+(define-planted-defect drawing.outlines-of-a-union-are-not-aligned
+    (:suite :mcclim.properties.drawing :function mcclim-render::aligned-contours)
+  (lambda (contour)
+    (list contour)))
+
 (define-planted-defect drawing.close-colors-are-one-object
     (:suite :mcclim.properties.drawing :function make-rgb-color)
   (let ((colors (make-hash-table :test #'equal)))

@@ -205,6 +205,7 @@ next one. A presentation that was clicked on ends only its own ACCEPT."
 ;;; A single step of iteration of the rescan loop.
 (defun input-editing-rescan-step (editing-stream continuation sp &optional activator)
   (reset-scan-pointer editing-stream sp)
+  (setf *rescan-loop-start-position* sp)
   ;; Before rescan we deactivate the stream. This is to ensure that
   ;; pressing an activation gesture before the gesture that terminates
   ;; the continuation does not cause the activation -- jd 2025-06-10.

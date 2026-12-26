@@ -31,12 +31,13 @@
 ;;; builtin-commands.lisp
 
 (define-presentation-type expression ()
-  :options ((preserve-whitespace t))
+  :options ((preserve-whitespace t) auto-activate)
   :inherit-from t)
 
 (define-presentation-type form ()
-  :options ((preserve-whitespace t))
-  :inherit-from `((expression) :preserve-whitespace ,preserve-whitespace))
+  :options ((preserve-whitespace t) auto-activate)
+  :inherit-from `((expression) :preserve-whitespace ,preserve-whitespace
+                               :auto-activate ,auto-activate))
 
 ;;; Standard presentation type `null'
 
@@ -530,12 +531,14 @@
                                    :value-key #'identity))))
 
 (define-presentation-method accept ((type pathname) stream (view textual-view)
-                                    &key (default *default-pathname-defaults*)
+                                    &key (default *default-pathname-defaults* defaultp)
                                          ((:default-type accept-default-type) type))
   (orf default *default-pathname-defaults*)
   (multiple-value-bind (pathname success string)
       (complete-input stream #'filename-completer :allow-any-input t)
     (when (and (not success) (zerop (length string)))
+      (when (and defaultp (not (typep stream 'string-input-stream)))
+        (empty-input-for-type type))
       (return-from accept
         (values default accept-default-type)))
     (unless pathname
@@ -986,11 +989,22 @@
 (define-presentation-method accept ((type or)
                                     stream
                                     (view textual-view)
-                                    &key &allow-other-keys)
+                                    &key (default nil defaultp) &allow-other-keys)
+  (declare (ignore default))
   (loop with string = (read-token stream)
         for or-type in types
+        for string-type-p = (reads-strings-p or-type)
+        ;; As on Genera, the default comes before a type after the first one that
+        ;; would take the empty input for a string.
+        when (and defaultp (not string-type-p) (every #'whitespace-character-p string))
+          do (empty-input-for-type type)
         do (handler-case
-               (return (accept-from-string or-type string :view view))
+               (return (accept-from-string
+                        or-type
+                        (if string-type-p
+                            string
+                            (string-left-trim '(#\Space #\Tab #\Newline #\Return) string))
+                        :view view))
              (parse-error ()))
         finally
            (if (every #'whitespace-character-p string)

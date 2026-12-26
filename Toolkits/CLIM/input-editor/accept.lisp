@@ -81,6 +81,10 @@
 
 (defvar *recursive-accept-p* nil)
 (defvar *recursive-accept-1-p* nil)
+(defvar *input-ends-with-object-p* nil
+  "Set by an accept method whose object is complete without an activation gesture.")
+(defvar *accept-inside-editor-p* nil
+  "True if the stream given to ACCEPT is an input editor.")
 (defvar *active-type-history* nil)
 (defvar *active-type-buffer-start* nil)
 
@@ -119,7 +123,9 @@
                                     (t (expand-presentation-type-abbreviation
                                         history))))
            (*recursive-accept-p* *recursive-accept-1-p*)
-           (*recursive-accept-1-p* t))
+           (*recursive-accept-1-p* t)
+           (*input-ends-with-object-p* nil)
+           (*accept-inside-editor-p* (input-editing-stream-p stream)))
       (with-keywords-removed (rest-args (:stream))
         (when (or default-type-p defaultp)
           (setf rest-args
@@ -153,11 +159,18 @@
                     activatorsp additional-activators-p
                     (or delimiter-gestures additional-delimiter-gestures)
                     delimitersp additional-delimiters-p)
-          (apply #'stream-accept stream real-type rest-args))))))
+          (multiple-value-prog1 (apply #'stream-accept stream real-type rest-args)
+            (when (and *input-ends-with-object-p*
+                       (not *recursive-accept-p*)
+                       (not *accept-inside-editor-p*)
+                       (not (typep stream 'string-stream))
+                       (accept-reads-input-p stream))
+              (eat-blank-after-object stream))))))))
 
 (defun ended-without-input-p (stream start delimiter-gestures)
-  "Did an ACCEPT that began at START with DELIMITER-GESTURES get no input?"
-  (and (every #'noise-record-p
+  "Did an ACCEPT that began at START with DELIMITER-GESTURES get no input but blanks?"
+  (and (every (lambda (item)
+                (or (noise-record-p item) (whitespace-character-p item)))
               (slide-items (find-slide stream :replace start
                                        (find-cursor stream :scan))))
        (let ((next (scan-peek-item stream))
@@ -165,6 +178,18 @@
          (or (null next)
              (activation-gesture-p next)
              (delimiter-gesture-p next)))))
+
+(defun at-end-of-word-p (stream)
+  (or (not (typep stream 'standard-input-editing-stream))
+      (let ((next (scan-peek-item stream)))
+        (or (null next) (whitespace-character-p next)))))
+
+(defun eat-blank-after-object (stream)
+  (let ((gesture (read-gesture :stream stream :peek-p t)))
+    (when (whitespace-character-p (if (typep gesture 'keyboard-event)
+                                      (keyboard-event-character gesture)
+                                      gesture))
+      (stream-discard-gesture stream gesture))))
 
 (defun accept-1 (stream type &rest args
                  &key (view (stream-default-view stream))
@@ -201,15 +226,11 @@
     (nest
      (with-input-editing (stream :initial-contents initial-contents))
      ;; mallet:suppress unused-local-functions -- NEST puts the rest inside
-     (labels ((input-start (object &rest args)
-                (when (typep stream 'standard-input-editing-stream)
-                  (list :buffer-start (apply #'position-after-left-blank stream
-                                             :object object args))))
-              (take-default (&rest args)
+     (labels ((take-default (&rest args)
                 (setf accepted-object default accepted-type default-type)
+                (keep-left-blank stream default)
                 (apply #'presentation-replace-input
-                       stream default default-type view :rescan nil
-                       (apply #'input-start default args))
+                       stream default default-type view :rescan nil args)
                 (return-from accept-1
                   (values accepted-object accepted-type)))
               (call-with-enclosing-default (continuation)
@@ -221,11 +242,12 @@
                                (if (and (eq stream inner-stream)
                                         (ended-without-input-p
                                          stream start own-delimiter-gestures))
-                                   (lambda () (take-default :start start))
+                                   (lambda () (take-default :buffer-start start))
                                    (funcall enclosing-default inner-stream)))))
                       (funcall continuation))
                     (funcall continuation)))
               (invoke-accept (stream)
+                (setf *input-ends-with-object-p* nil)
                 (multiple-value-bind (object object-type)
                     (if defaultp
                         (funcall-presentation-generic-function accept type stream view
@@ -261,12 +283,16 @@
          (object object-type event options)
          (handler-bind ((input-not-of-required-type #'empty-input-handler)
                         (end-of-file #'end-of-file-handler))
+           (skip-left-blank stream type)
            (call-with-enclosing-default (lambda () (invoke-accept stream)))
            (when (input-editing-stream-p stream)
+             (keep-left-blank stream accepted-object)
              (unless (= (stream-scan-pointer stream) (stream-zero-pointer stream))
-               (apply #'sensitize-input stream accepted-object accepted-type view
-                      :rescan nil (input-start accepted-object)))
-             (stream-read-until-activated-p stream))
+               (sensitize-input stream accepted-object accepted-type view :rescan nil))
+             (unless (and *input-ends-with-object-p*
+                          (or *accept-inside-editor-p* (at-end-of-word-p stream)))
+               (setf *input-ends-with-object-p* nil)
+               (stream-read-until-activated-p stream)))
            (values accepted-object accepted-type))
        ;; A presentation was clicked on, or something.
        (t
@@ -277,8 +303,7 @@
           (unless (getf options :maintain-history t)
             (setf *active-type-history* nil)))
         (if (and replace-input (getf options :echo t))
-            (apply #'presentation-replace-input stream object object-type view
-                   :rescan nil (input-start object))
+            (presentation-replace-input stream object object-type view :rescan nil)
             (setf accepted-type
                   (make-presentation-type-specifier accepted-type :echo nil)))
         (return-from accept-1
@@ -321,10 +346,21 @@
              (not (stream-listen stream)))
     (empty-input-for-type type)))
 
+(defun read-or-take-default (reader stream)
+  "Call READER with STREAM. If there is no input, the ACCEPT returns its default."
+  (flet ((take-default (&optional condition)
+           (declare (ignore condition))
+           (maybe-funcall (funcall *default-for-empty-input* stream))))
+    (when (and (typep stream 'standard-input-editing-stream)
+               (delimiter-gesture-p (read-gesture :stream stream :peek-p t)))
+      (take-default))
+    (handler-bind ((end-of-file #'take-default))
+      (funcall reader stream))))
+
 (defun accept-using-read
     (stream ptype &key ((:read-eval *read-eval*) nil) &allow-other-keys)
   (check-for-empty-input ptype stream)
-  (let ((result (handler-case (read-preserving-whitespace stream)
+  (let ((result (handler-case (read-or-take-default #'read-preserving-whitespace stream)
                   (error (c)
                     (simple-parse-error "~a" (princ-to-string c))))))
     (if (presentation-typep result ptype)

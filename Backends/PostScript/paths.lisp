@@ -113,6 +113,21 @@ cubic segments when it is 4. An outline is simple when it does not cross itself.
         (ellipse-outline center-x center-y rdx1 rdy1 rdx2 rdy2
                          (ellipse-start-angle region) (ellipse-end-angle region) t)))))
 
+(defun union-outlines (areas transformation)
+  "Outlines that do not cross themselves and run the same way round. Filled at once
+with the non-zero rule they fill the union of AREAS."
+  (flet ((simple-outlines (area)
+           (let ((outline (region-outline area)))
+             (if (or (null outline) (outline-simplep outline))
+                 (list outline)
+                 (mapcar #'region-outline
+                         (region-set-regions (climi::decompose-polygon area)))))))
+    (loop for area in areas
+          nconc (loop for outline in (simple-outlines area)
+                      when outline
+                        collect (outline-counterclockwise
+                                 (transform-outline transformation outline))))))
+
 ;;; A page description language intersects the clipping path with the inside of
 ;;; a path. A region becomes a list of cells that do not overlap. A cell is a
 ;;; list of constraints (KIND . OUTLINES) which all hold in it, where KIND is

@@ -26,6 +26,11 @@
                                               (line-style-cap-shape line-style)))
                  +non-zero+ transformation clipping-region))
 
+(defun fill-areas (image design contours transformation clipping-region)
+  "Fill the union of what CONTOURS enclose."
+  (draw-contours image design (mapcan #'aligned-contours contours)
+                 +non-zero+ transformation clipping-region))
+
 (defun fill-paths (image design paths transformation clipping-region)
   (draw-contours image design (mapcar #'path-reversed-points paths)
                  +odd-even+ transformation clipping-region))

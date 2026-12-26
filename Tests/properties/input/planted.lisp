@@ -233,8 +233,30 @@
     (declare (ignore editor position))
     nil))
 
+(define-planted-defect input.auto-activate-waits-for-return
+    (:suite :mcclim.properties.input :function climi::sensitize-input)
+  (lambda (editor &rest arguments)
+    (setf climi::*input-ends-with-object-p* nil)
+    (apply #'call-original editor arguments)))
+
+(define-planted-defect input.forms-never-wait-for-return
+    (:suite :mcclim.properties.input :function climi::sensitize-input)
+  (lambda (editor &rest arguments)
+    (setf climi::*input-ends-with-object-p* t)
+    (apply #'call-original editor arguments)))
+
 (define-planted-defect input.blanks-are-no-empty-input
     (:suite :mcclim.properties.input :function climi::whitespace-character-p)
   (lambda (character)
     (declare (ignore character))
     nil))
+
+(define-planted-defect input.readers-see-the-blank
+    (:suite :mcclim.properties.input :function climi::skip-left-blank)
+  (lambda (stream type)
+    (declare (ignore stream type))))
+
+(define-planted-defect input.lisp-types-ignore-their-default
+    (:suite :mcclim.properties.input :function climi::read-or-take-default)
+  (lambda (reader stream)
+    (funcall reader stream)))
