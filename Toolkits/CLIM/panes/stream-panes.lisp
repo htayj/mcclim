@@ -121,47 +121,43 @@
               (:character (* value (stream-character-width pane #\m)))
               (:line      (* value (stream-line-height pane))))))))
 
-#+ (or)
-;;; XXX this method may seem like a good idea, but in practice it is rather
-;;; annoying. Usually the user specifies the initial width and height of the
-;;; pane and expects, that it will be resized as new output is added.
-;;;
-;;; With this method, unless the user specified :COMPUTE, output outside of the
-;;; window will be clipped without updating the scroller pane. -- jd 2025-02-05
+;;; A pane in a viewport is as large as its output. Any other pane depends on its output
+;;; only in the options that are :COMPUTE.
 (defmethod compose-space ((pane clim-stream-pane) &key (width 100) (height 100))
-  (let ((default-sr (call-next-method))
-        (history-sr (with-bounding-rectangle* (min-x min-y max-x max-y)
-                        (stream-output-history pane)
-                      (let* ((w (max max-x (- max-x min-x)))
-                             (h (max max-y (- max-y min-y)))
-                             (width (max w width))
-                             (height (max h height)))
-                        (make-space-requirement
-                         :min-width (clamp w 0 width)
-                         :width width
-                         :max-width +fill+
-                         :min-height (clamp h 0 height)
-                         :height height
-                         :max-height +fill+)))))
-    (space-requirement-combine
-     (lambda (user data)
-       (if (eq user :compute) data user))
-     default-sr history-sr)))
+  (with-bounding-rectangle* (min-x min-y max-x max-y) (stream-output-history pane)
+    (let ((extent-x (max max-x (- max-x min-x)))
+          (extent-y (max max-y (- max-y min-y))))
+      (flet ((scrolled (extent default)
+               (let ((size (max extent default)))
+                 (values size (clamp extent 0 size) +fill+)))
+             (placed (extent preferred min max)
+               (let ((size (if (plusp extent) extent 100)))
+                 (values (if (eq preferred :compute) size 100)
+                         (if (eq min :compute) size 0)
+                         (if (eq max :compute) size +fill+)))))
+        (multiple-value-bind (width min-width max-width)
+            (if (pane-viewport pane)
+                (scrolled extent-x width)
+                (placed extent-x (pane-user-width pane)
+                        (pane-user-min-width pane) (pane-user-max-width pane)))
+          (multiple-value-bind (height min-height max-height)
+              (if (pane-viewport pane)
+                  (scrolled extent-y height)
+                  (placed extent-y (pane-user-height pane)
+                          (pane-user-min-height pane) (pane-user-max-height pane)))
+            (make-space-requirement
+             :width width :min-width min-width :max-width max-width
+             :height height :min-height min-height :max-height max-height)))))))
 
-(defmethod compose-space ((pane clim-stream-pane) &key (width 100) (height 100))
-  (with-bounding-rectangle* (min-x min-y max-x max-y)
-      (stream-output-history pane)
-    (let* ((w (max max-x (- max-x min-x)))
-           (h (max max-y (- max-y min-y)))
-           (width (max w width))
-           (height (max h height)))
-      (make-space-requirement
-       :min-width (clamp w 0 width)
-       :width width
-       :max-width +fill+
-       :min-height (clamp h 0 height)
-       :height height
-       :max-height +fill+))))
+(defmethod output-changes-space-p ((pane clim-stream-pane))
+  (let ((space (pane-space-requirement pane)))
+    (or (null space)
+        (pane-viewport pane)
+        (progn
+          (setf (pane-space-requirement pane) nil)
+          (not (equal (multiple-value-list (space-requirement-components space))
+                      (multiple-value-list
+                       (space-requirement-components (compose-space pane)))))))))
 
 (defmethod resize-sheet ((pane clim-stream-pane) width height)
   (multiple-value-bind (w h)
@@ -240,7 +236,11 @@
   ()
   (:default-initargs :display-time :command-loop
                      :incremental-redisplay t
-                     :display-function 'display-command-menu))
+                     :display-function 'display-command-menu
+                     :width :compute
+                     :max-width +fill+
+                     :height :compute
+                     :end-of-line-action :allow))
 
 ;;; TITLE PANE
 
@@ -251,7 +251,11 @@
   (:default-initargs :display-time t
                      :title-string "Default Title"
                      :text-style (make-text-style :serif :bold :very-large)
-                     :display-function 'display-title))
+                     :display-function 'display-title
+                     :width :compute
+                     :max-width +fill+
+                     :height :compute
+                     :end-of-line-action :allow))
 
 (defmethod display-title (frame (pane title-pane))
   (declare (ignore frame))

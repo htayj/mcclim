@@ -29,7 +29,11 @@
 (defclass accept-values-pane (accept-values-mixin clim-stream-pane)
   ()
   (:default-initargs :default-view +gadget-dialog-view+
-                     :display-time t))
+                     :display-time t
+                     :width :compute
+                     :max-width +fill+
+                     :height :compute
+                     :end-of-line-action :allow))
 
 (defmethod clim:redisplay-frame-pane :before
     (frame (stream accept-values-pane) &key force-p)

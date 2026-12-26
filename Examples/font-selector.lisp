@@ -132,7 +132,7 @@
     (multiple-value-bind (width height final-x final-y baseline)
         (text-size stream str :text-style style)
       (declare (ignore final-x final-y))
-      (let* ((x1 (/ (- pane-width width) 2))
+      (let* ((x1 (max 0 (/ (- pane-width width) 2)))
              (y1 (/ (- pane-height height) 2))
              (y2 (+ y1 height))
              (ybase (+ y1 baseline)))
