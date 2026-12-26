@@ -181,3 +181,10 @@ steelblue steelblue1 steelblue2 steelblue3 tan tan1 tan2 tan3 tan4 thistle thist
 thistle3 tomato tomato1 tomato2 tomato3 tomato4 turquoise turquoise2 turquoise3 violet
 violet-red violetred violetred1 violetred2 violetred3 violetred4 wheat1 wheat2 wheat3
 wheat4 yellow-green yellow2 yellow3 yellowgreen
+
+## Gray 1/2 in documents
+
+A PDF or PostScript file contains the level itself, `0.5 0.5 0.5 rg` or `0.500 0.500 0.500
+setrgbcolor`. On a device with 8 bits that is 127.5. Ghostscript makes 127 of it, the renderer and
+rsvg make 128. The properties that compare a document with the drawing therefore allow one level
+in what Ghostscript painted with an ink. The background, SVG and the renderer must agree exactly.

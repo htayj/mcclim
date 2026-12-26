@@ -75,7 +75,7 @@ difference comes from where the build puts the code, not from the change.
 - `drawing.design.union-without-records-is-one-shape`: a pixel that one member touches is as if
   that member was drawn alone. Before that, 12000 random unions had no wrong pixel, and the 3725
   whose members are apart looked exactly as drawn one by one.
-- `drawing.backend.documents-paint-a-union-once`: SVG, PDF and PostScript, deep budget only.
+- `drawing.backend.documents-paint-a-union-once`: SVG, PDF and PostScript.
 - `records.union.is-one-record`, `records.union.equal-if-the-members-are`,
   `redisplay.union.shows-its-members`.
 - Planted defects: members drawn alone, outlines not aligned, members that do not move with

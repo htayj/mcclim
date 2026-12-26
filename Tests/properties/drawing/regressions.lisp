@@ -180,3 +180,15 @@
 
 (define-regression drawing.design.moved-tile-fills-the-plane.pin-2
     drawing.design.moved-tile-fills-the-plane 7 3 -5)
+
+(define-regression drawing.backend.pdf-agrees-with-raster.gray-between-two-levels
+    drawing.backend.pdf-agrees-with-raster
+    (:scene ((:draw-rectangle (:rect 0 0 64 64) t (:rgb 1/2 1/2 1/2)
+              (:line-style 1 :butt :miter nil)))
+     nil nil))
+
+(define-regression drawing.backend.ps-agrees-with-raster.gray-between-two-levels
+    drawing.backend.ps-agrees-with-raster
+    (:scene ((:draw-rectangle (:rect 0 0 64 64) t (:rgb 1/2 1/2 1/2)
+              (:line-style 1 :butt :miter nil)))
+     nil nil))
