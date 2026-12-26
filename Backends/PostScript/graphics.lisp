@@ -316,7 +316,7 @@ setmatrix")
   (let ((unit (line-style-unit line-style)))
     (ecase unit
       (:normal +normal-line-width+)
-      (:point 1)
+      ((:point :device) 1)
       (:coordinate (multiple-value-bind (x y)
                        (transform-distance (medium-transformation medium) 0.71 0.71)
                      (sqrt (+ (expt x 2) (expt y 2))))))))
