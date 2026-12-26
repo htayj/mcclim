@@ -153,3 +153,7 @@
 (define-regression sheets.events.sheet-follows-its-window.foreign-change-after-a-request
     sheets.events.sheet-follows-its-window
   ((:request 2 2 8 8) (:foreign 4 4 6 6)))
+
+(define-regression sheets.events.pointer-position.inner-window
+    sheets.events.pointer-position
+  3 2 1)

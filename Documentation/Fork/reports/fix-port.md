@@ -664,3 +664,34 @@ still took it for highlighted.
   `*application-frame*`.
 - `drag-outline` passed 10 of 10 on SDL2 and 3 of 3 on CLX.
 - Not tested: C-c as a key during a drag. Not known: why some builds hit the race more often.
+
+## Ninth round: the position of the pointer
+
+`pointer-position` gave the position on the screen. Measured on Genera, with a pane whose native
+offset is 3,3 and the pointer at 40,30 in it:
+
+| Call | Genera |
+|---|---|
+| `pointer-position` | 40 30 |
+| `pointer-native-position` | 43 33 |
+| `stream-pointer-position` of the pane | 40 30 |
+| `(setf pointer-position)` or `pointer-set-position` to 60 50, then `pointer-position` | 60 50 |
+| the same, then `pointer-native-position` | 63 53 |
+
+- `pointer-position` and its setters now count in the sheet under the pointer (`pointer-sheet`).
+  If there is none, or it is not grafted, they count on the graft.
+- **Applications** that need the position on the graft call `sheet-pointer-position` with the
+  graft. No application, example or extension in this repository used the old meaning.
+- A backend implements `clim-backend:pointer-screen-position` and its setter instead, in the
+  native coordinates of the graft. **A backend outside this repository has to rename its methods.**
+- The transformation of the graft is applied in one place. CLX applied it twice for positions in
+  a sheet, SDL2 left it out in `pointer-position`. It is the identity for every graft today, so
+  this was not visible.
+- `drag-output-record` and the placing of windows near the pointer ask for the graft.
+
+Tests: `sheets.events.pointer-position` with a pin and a planted defect,
+`ledger.pointer-native-position` extended, and the replay `sdl2-pointer-position` compares both
+positions on a real server.
+
+Open: on CLX, with the pointer on another screen, `pointer-screen-position` still returns no
+position, and `pointer-position` then signals an error. Before, it returned `nil`.

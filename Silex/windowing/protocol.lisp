@@ -442,7 +442,11 @@ size.  If size is nil, the resulting text style does not specify a size."))
 (pledge :class standard-pointer)
 (define-accessor pointer-sheet (new-value instance))
 (defgeneric pointer-button-state (instance))
-(define-accessor pointer-position (x y pointer))
+(define-accessor pointer-position (x y pointer)
+  (:documentation "The position of POINTER in the sheet under it, or on the graft
+if there is none."))
+(define-accessor pointer-screen-position (x y pointer)
+  (:documentation "The position of POINTER in the native coordinates of the graft."))
 (defgeneric pointer-set-position (pointer x y &optional port-did-it)
   (:documentation "The setter of POINTER-POSITION as a function. If PORT-DID-IT is
 true the pointer is there already."))

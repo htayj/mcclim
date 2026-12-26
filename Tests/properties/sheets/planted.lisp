@@ -169,3 +169,8 @@
     (let ((open (length (climi::%sheet-mirror-requests sheet))))
       (or (call-original sheet region)
           (< (length (climi::%sheet-mirror-requests sheet)) open)))))
+
+(define-planted-defect sheets.pointer-position-on-the-screen
+    (:suite :mcclim.properties.sheets :function climi::pointer-reference-sheet)
+  (lambda (pointer)
+    (find-graft :port (port pointer))))

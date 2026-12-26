@@ -23,8 +23,13 @@
   ((x :initform -1000 :accessor sheets-pointer-x)
    (y :initform -1000 :accessor sheets-pointer-y)))
 
-(defmethod pointer-position ((pointer sheets-pointer))
+(defmethod climb:pointer-screen-position ((pointer sheets-pointer))
   (values (sheets-pointer-x pointer) (sheets-pointer-y pointer)))
+
+(clim-sys:defmethod* (setf climb:pointer-screen-position) (x y (pointer sheets-pointer))
+  (setf (sheets-pointer-x pointer) x
+        (sheets-pointer-y pointer) y)
+  (values x y))
 
 (defclass sheets-port (clim-null:null-port)
   ((root :initform (make-sheets-window :id 0 :mapped t) :reader sheets-port-root)
@@ -103,11 +108,11 @@ its windows.")
         finally (return window)))
 
 (defun sheets-port-window-under-pointer (port)
-  (multiple-value-bind (x y) (pointer-position (port-pointer port))
+  (multiple-value-bind (x y) (climb:pointer-screen-position (port-pointer port))
     (sheets-window-at (sheets-port-root port) x y)))
 
 (defun sheets-window-pointer-position (port window)
-  (multiple-value-bind (x y) (pointer-position (port-pointer port))
+  (multiple-value-bind (x y) (climb:pointer-screen-position (port-pointer port))
     (multiple-value-bind (origin-x origin-y) (sheets-window-origin window)
       (values (- x origin-x) (- y origin-y)))))
 

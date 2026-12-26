@@ -6,7 +6,7 @@
 (defclass ledger-pointer (standard-pointer)
   ((moves :initform 0 :accessor pointer-moves)))
 
-(clim-sys:defmethod* (setf pointer-position) (x y (pointer ledger-pointer))
+(clim-sys:defmethod* (setf climb:pointer-screen-position) (x y (pointer ledger-pointer))
   (incf (pointer-moves pointer))
   (values x y))
 
@@ -42,14 +42,15 @@
 
 (defclass placed-pointer (standard-pointer)
   ((place :initform '(0 0) :accessor pointer-place)))
-(defmethod pointer-position ((pointer placed-pointer))
+(defmethod climb:pointer-screen-position ((pointer placed-pointer))
   (values-list (pointer-place pointer)))
-(clim-sys:defmethod* (setf pointer-position) (x y (pointer placed-pointer))
+(clim-sys:defmethod* (setf climb:pointer-screen-position) (x y (pointer placed-pointer))
   (setf (pointer-place pointer) (list (round x) (round y)))
   (values x y))
 
 (test ledger.pointer-native-position
-  "Native positions are those in the window under the pointer."
+  "Native positions are those in the window under the pointer, others those in the
+sheet under it."
   (with-ledger-frame (frame 'viewport-frame :width 300 :height 400)
     (let* ((top (frame-top-level-sheet frame))
            (pointer (make-instance 'placed-pointer :port (port top))))
@@ -57,6 +58,11 @@
       (clim:pointer-set-position pointer 250 160)
       (is (equal '(250 160) (pointer-place pointer)))
       (is (equalp '(250 160) (multiple-value-list (clim:pointer-native-position pointer))))
+      (setf (pointer-sheet pointer) top)
+      (is (equalp '(50 60) (multiple-value-list (pointer-position pointer))))
+      (clim:pointer-set-position pointer 30 40)
+      (is (equal '(230 140) (pointer-place pointer)))
+      (clim:pointer-set-position pointer 50 60)
       (setf (pointer-sheet pointer) (find-pane-named frame 'scrolled))
       (is (equalp '(50 60) (multiple-value-list (clim:pointer-native-position pointer))))
       (clim:pointer-set-native-position pointer 70 80)
