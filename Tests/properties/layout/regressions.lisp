@@ -142,3 +142,15 @@
 
 (define-regression layout.stream-pane.panes-that-share-a-scroller-grow.higher-than-the-window
     layout.stream-pane.panes-that-share-a-scroller-grow (500 400) (50 60))
+
+(define-regression layout.open.window-has-the-size-of-the-output.wider-than-at-first
+    layout.open.window-has-the-size-of-the-output 250 180 nil)
+
+(define-regression layout.open.second-call-replaces-the-first.wider-than-at-first
+    layout.open.second-call-replaces-the-first 250 :no-clear)
+
+(define-regression layout.open.window-fits-on-the-screen.fixed-pane-below-a-higher-one
+    layout.open.window-fits-on-the-screen 800 below nil 0)
+
+(define-regression layout.open.display-is-like-any-other.panes-in-a-small-window
+    layout.open.display-is-like-any-other 1 191 "")

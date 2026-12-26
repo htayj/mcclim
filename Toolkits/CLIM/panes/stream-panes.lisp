@@ -149,6 +149,14 @@
              :width width :min-width min-width :max-width max-width
              :height height :min-height min-height :max-height max-height)))))))
 
+(defmethod pane-size-awaits-output-p ((pane clim-stream-pane))
+  (and (member :compute (list (pane-user-width pane) (pane-user-min-width pane)
+                              (pane-user-max-width pane) (pane-user-height pane)
+                              (pane-user-min-height pane) (pane-user-max-height pane)))
+       (null (pane-viewport pane))
+       (zerop (output-record-count (stream-output-history pane)))
+       (values (pane-needs-redisplay pane))))
+
 (defmethod output-changes-space-p ((pane clim-stream-pane))
   (let ((space (pane-space-requirement pane)))
     (or (null space)

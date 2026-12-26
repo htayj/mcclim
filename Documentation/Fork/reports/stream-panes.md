@@ -21,9 +21,8 @@ as high as its output all the same and is 20 pixels high now. ESA applications: 
 `:height :compute` by default, so remove a height of your own from an info pane, or give it one
 that fits. In the default text style a line and its margin need 29.
 
-**The window does not follow.** A window without a size of its own is made before its panes are
-displayed. A computed pane counts as 100 then and takes its space from its neighbors later. If
-such a pane is most of the window, give a number, as `Examples/pixmaps.lisp` does.
+**The window opens with the computed size**, see [measure-before-open](measure-before-open.md). It
+does not follow output that comes later.
 
 ## The rule
 
@@ -45,8 +44,6 @@ Probes and answers of Genera: `stream-panes`, `stream-panes-again` and `pane-kin
   that waits for the next `layout-frame` or for `:resize-frame t`. The specification lets
   `change-space-requirements` lead to a new layout, and a computed pane that is right only after
   a call by hand helps nobody.
-- **The window is made before the output is measured.** Franz and Genera run the display function
-  of a computed pane before the window opens. This is a task of its own.
 - **`:min-width` is respected** for panes with a share of a box. Genera ignores it.
 
 ## Layouts

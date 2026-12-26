@@ -76,3 +76,19 @@
   (lambda (pane)
     (let ((parent (sheet-parent pane)))
       (and (typep parent 'climi::viewport-pane) parent))))
+
+(define-planted-defect layout.window-opens-before-the-display
+    (:suite :mcclim.properties.layout :function climi::open-frame)
+  (lambda (frame)
+    (enable-frame frame)))
+
+(define-planted-defect layout.second-call-adds-to-the-first
+    (:suite :mcclim.properties.layout :method (window-clear (clim-stream-pane)))
+  (lambda (pane)
+    (declare (ignore pane))
+    nil))
+
+(define-planted-defect layout.measured-size-ignores-the-screen
+    (:suite :mcclim.properties.layout :function climi::frame-size-on-screen)
+  (lambda (frame)
+    (climi::frame-geometry* frame)))

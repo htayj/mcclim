@@ -172,6 +172,7 @@ returned or error is signaled depending on the argument ERRORP.")
             (and do-redisplay (not (eq do-redisplay :no-clear))))))
 
 (defmethod (setf pane-needs-redisplay) (value (pane pane))
+  (setf (pane-displayed-ahead-p pane) nil)
   (setf (pane-redisplay-needed pane) value))
 
 (defmethod window-clear ((pane pane))
@@ -208,7 +209,9 @@ returned or error is signaled depending on the argument ERRORP.")
                       :type text-style)
    ;; Display state
    (redisplay-needed  :accessor pane-redisplay-needed
-                      :initarg :redisplay-needed :initform nil))
+                      :initarg :redisplay-needed :initform nil)
+   (displayed-ahead :accessor pane-displayed-ahead-p :initform nil
+                    :documentation "Whether the next display is already in the output history."))
   (:default-initargs
    :foreground +black+
    :background *3d-normal-color*
