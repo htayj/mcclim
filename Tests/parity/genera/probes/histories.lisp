@@ -1,0 +1,103 @@
+(take-results)
+
+(defun history-item (object)
+  (make-presentation-history-element :object object :type 'integer))
+(defun filled-history (objects &rest options)
+  (let ((history (apply #'make-presentation-type-history 'integer options)))
+    (dolist (object objects history)
+      (push-history-element history (history-item object)))))
+(defun item-object (item) (and item (presentation-history-element-object item)))
+(defun history-objects (history)
+  (let ((objects '()))
+    (do-history-elements (history item index)
+      (push (list (item-object item) index) objects))
+    (reverse objects)))
+
+(probe "history.new"
+  (let ((history (filled-history '())))
+    (list (history-length history) (history-maximum-length history)
+          (history-top-element history) (yank-from-history history)
+          (yank-next-from-history history))))
+(probe "history.push" (history-objects (filled-history '(1 2 3 3))))
+(probe "history.maximum-length"
+  (let ((history (filled-history '(1 2 3 4) :maximum-length 3)))
+    (list (history-objects history)
+          (progn (setf (history-maximum-length history) 2) (history-objects history)))))
+(probe "history.element"
+  (let ((history (filled-history '(1 2 3))))
+    (mapcar #'(lambda (index)
+                (list (item-object (history-element history index))
+                      (item-object (history-element history index t))))
+            '(-1 0 2 3))))
+(probe "history.pop"
+  (let ((history (filled-history '(1 2 3))))
+    (list (item-object (pop-history-element history)) (history-objects history))))
+(probe "history.set-top"
+  (let ((history (filled-history '(1 2))))
+    (setf (history-top-element history) (history-item 9))
+    (history-objects history)))
+(probe "history.reset"
+  (let ((history (filled-history '(1 2))))
+    (list (reset-history history) (history-length history))))
+(defmacro objects-in-order (history &rest options)
+  `(let ((objects '()))
+     (do-history-elements (,history item index ,@options)
+       (push (list (item-object item) index) objects))
+     (reverse objects)))
+(probe "history.do.index"
+  (let ((history (filled-history '(1 2 3))))
+    (list (objects-in-order history :index 2)
+          (objects-in-order history :index -1)
+          (objects-in-order history :offset 1)
+          (objects-in-order history :cutoff-length 2)
+          (objects-in-order history :test #'(lambda (item) (oddp (item-object item)))))))
+(probe "history.yank"
+  (let ((history (filled-history '(1 2 3))))
+    (mapcar #'item-object
+            (list (yank-from-history history)
+                  (yank-next-from-history history)
+                  (yank-next-from-history history)
+                  (yank-next-from-history history)
+                  (yank-from-history history :index 2)
+                  (yank-from-history history)
+                  (yank-from-history history :index 7)
+                  (yank-from-history history :index 1
+                                             :test #'(lambda (item) (evenp (item-object item))))))))
+(probe "history.yank.index-and-place"
+  (flet ((after (&rest steps)
+           (let ((history (filled-history '(1 2 3 4 5))))
+             (mapcar #'(lambda (step)
+                         (item-object
+                          (cond ((eq step :yank) (yank-from-history history))
+                                ((eq step :next) (yank-next-from-history history))
+                                ((eq (first step) :yank)
+                                 (yank-from-history history :index (second step)))
+                                (t (yank-next-from-history history :index (second step))))))
+                     steps))))
+    (list (after '(:yank 3) :yank :next)
+          (after '(:yank 3) :next :yank)
+          (after '(:yank 3) '(:yank 2) :next)
+          (after :yank :next :next '(:yank 2) :yank)
+          (after :yank :next :next '(:yank 1) :next)
+          (after :next :next :yank)
+          (after '(:next 2) :yank '(:next -1) :yank))))
+(probe "history.yank.after-push"
+  (let ((history (filled-history '(1 2 3))))
+    (yank-from-history history :index 3)
+    (push-history-element history (history-item 4))
+    (item-object (yank-from-history history))))
+(probe "history.yank.zero" (yank-from-history (filled-history '(1 2)) :index 0))
+(probe "history.yank-next.single" (yank-next-from-history (filled-history '(1))))
+(probe "history.element-object"
+  (let ((item (history-item 1)))
+    (setf (presentation-history-element-object item) 2)
+    (list (presentation-history-element-object item)
+          (presentation-history-element-type item))))
+(probe "history.print"
+  (call-with-parity-window
+   #'(lambda (window)
+       (declare (ignore window))
+       (with-output-to-string (stream)
+         (print-history-element (filled-history '()) (history-item 17) stream)))))
+
+(take-results)
