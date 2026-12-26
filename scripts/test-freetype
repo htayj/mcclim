@@ -26,14 +26,14 @@ export FONTCONFIG_FILE=$MCCLIM_FONTS_CONF
 lisp=(sbcl --noinform --no-sysinit --no-userinit --non-interactive
       --load "$MCCLIM_ROOT/scripts/run-freetype.lisp")
 log="$scratch/build.log"
-MCCLIM_FREETYPE_STAGE=build flock "$build_cache/$checkout_id.lock" \
+MCCLIM_FREETYPE_STAGE=build run_to_end flock "$build_cache/$checkout_id.lock" \
   "${lisp[@]}" > "$log" 2>&1 || {
   tail -n 80 "$log"
   echo "FAIL: mcclim-fonts/clx-freetype did not load"
   exit 1
 }
 
-if timeout --kill-after=10 300 \
+if run_to_end timeout --kill-after=10 300 \
   xvfb-run --server-num=$((100 + $$ % 10000)) -a -s '-noreset -nolisten tcp -screen 0 1280x900x24' \
   "${lisp[@]}"; then
   echo "PASS"

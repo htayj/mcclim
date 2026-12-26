@@ -23,7 +23,9 @@ Create `Tests/gui/replays/CASE/` with these files:
 | `runs`       | no       | Argument sets for `scripts/gui-replay-all`, one per line      |
 
 `app.lisp` must run the frame in the main thread and return when the frame
-exits; SBCL then exits 0. An unhandled condition makes it exit 1. Log with
+exits; SBCL then exits 0. An unhandled condition makes it exit 1. An application
+that exits 0 before the end of `app.lisp` has failed, for example by the outermost
+`abort` restart. One that must exit itself calls `(gui-log:leave :code code)`. Log with
 `(gui-log:note control arguments...)`, which writes one line to `app.log`. The
 standard streams are shared with other threads, such as the logger of the SDL2
 loop, which damage lines. Inside a command, `*standard-output*` is a CLIM pane.
@@ -115,6 +117,7 @@ Each run writes to its own directory, `Tests/gui/output/CASE-TIME-XXXX` unless
 
 - `build.log`: compilation of the systems
 - `app.log`: output of the application, including the path McCLIM came from
+- `app.end`: written when the application got to its end
 - `run.log`: output of the driver and the application's exit status
 - `start.png` and one file per `snap`
 
@@ -122,11 +125,12 @@ Each run writes to its own directory, `Tests/gui/output/CASE-TIME-XXXX` unless
 
 | Status | Meaning                                                               |
 |--------|-----------------------------------------------------------------------|
-| 0      | The application exited 0 and `exercise` signalled nothing             |
+| 0      | The application got to its end and `exercise` signalled nothing       |
 | 1      | Unhandled condition in the application, or the build failed           |
 | 2      | Bad command line or missing case file                                 |
 | 124    | The application did not exit after `exercise` returned                |
-| 125    | `exercise` failed or timed out, and the application did not fail      |
+| 125    | `exercise` failed, timed out or left the driver, or the application   |
+|        | exited 0 before its end                                               |
 | other  | The application's own status; 128 + N if signal N killed it           |
 
 If the application exits nonzero, its status wins over a driver error.

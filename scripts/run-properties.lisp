@@ -32,4 +32,4 @@
                   (build)
                   (run))))
   (finish-output)
-  (uiop:quit (if passed 0 1)))
+  (end-run passed))

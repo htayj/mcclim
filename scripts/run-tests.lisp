@@ -97,4 +97,4 @@ the other suites, which test the toolkit without it."
                           :direction :output :if-exists :supersede)
     (format stream "~{~A~%~}" (reverse *skipped*)))
   (finish-output)
-  (uiop:quit (if (and silex-passed clim-passed drei-passed scigraph-passed) 0 1)))
+  (end-run (and silex-passed clim-passed drei-passed scigraph-passed)))
