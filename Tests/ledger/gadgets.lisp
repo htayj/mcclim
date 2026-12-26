@@ -75,3 +75,20 @@
     (dolist (style '(:dotted :dashed))
       (is (< 0 (gaps style) 30) "~S has ~D gaps in 30 pixels" style (gaps style)))
     (finishes (gaps :double))))
+
+(test ledger.border-color
+  "A border has the given color, and its lit and shaded sides are lighter and darker."
+  (flet ((sides (style)
+           (let ((image (with-output-to-drawing-stream (stream :raster :pattern
+                                                               :width 40 :height 40)
+                          (climi::draw-bordered-rectangle* stream 0 0 40 40 :style style
+                                                           :border-width 4 :color +blue+))))
+             (flet ((color (x y)
+                      (subseq (multiple-value-list
+                               (climi::color-rgba (climi::design-ink image x y)))
+                              0 3)))
+               (list (color 20 1) (color 20 38))))))
+    (is (every (lambda (color) (every #'= '(0 0 1) color)) (sides :solid)))
+    (destructuring-bind (light dark) (sides :outset)
+      (is (< (reduce #'+ dark) 1 (reduce #'+ light))))
+    (is (equal (reverse (sides :outset)) (sides :inset)))))
