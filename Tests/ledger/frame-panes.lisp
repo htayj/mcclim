@@ -172,3 +172,19 @@
       (finishes (force-output pane))
       (finishes (finish-output pane))
       (is (equal '() *flushes*)))))
+
+(test ledger.make-application-frame.state
+  "A frame can be made in each state of the specification, without a warning."
+  (with-ledger-frame (frame 'ledger-command-frame)
+    (let ((manager (frame-manager frame)))
+      (dolist (state '(:enabled :disabled :shrunk :disowned))
+        (let ((other nil))
+          (handler-bind ((warning (lambda (condition)
+                                    (fail "~S: ~A" state condition))))
+            (setf other (make-application-frame 'ledger-command-frame
+                                                :frame-manager manager :state state)))
+          (is (eq state (frame-state other)))
+          (unless (eq state :disowned)
+            (disown-frame manager other))))
+      (signals error (make-application-frame 'ledger-command-frame
+                                             :frame-manager manager :state :other)))))

@@ -200,6 +200,30 @@
     (cursor-set-position cursor 4 5)
     (reverse *cursor-notes*)))
 
+(defun page-positions (action)
+  (let ((window (open-window-stream :port (port (frame-manager (parity-application-frame)))
+                                    :left 50 :top 50 :width 400 :height 200
+                                    :scroll-bars :vertical :end-of-page-action action))
+        (positions '()))
+    (window-expose window)
+    (draw-rectangle* window 0 0 100 1000)
+    (dotimes (i 100)
+      (format window "line ~D~%" i)
+      (force-output window)
+      (push (list (nth-value 1 (stream-cursor-position window))
+                  (nth-value 1 (window-viewport-position window)))
+            positions))
+    (setf (window-visibility window) nil)
+    positions))
+
+(probe "window.end-of-page-action"
+  (let ((scroll (page-positions :scroll))
+        (allow (page-positions :allow)))
+    (list (truth (equal scroll (page-positions :wrap)))
+          (truth (plusp (second (first scroll))))
+          (truth (zerop (second (first allow))))
+          (truth (apply #'> (mapcar #'first scroll))))))
+
 (probe "graph.default-separations"
   (list *default-generation-separation* *default-within-generation-separation*))
 (take-results)

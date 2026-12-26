@@ -41,3 +41,21 @@
         (is (string= "Two" (presentation-object
                             (climi::draw-standard-menu stream 'menu-item items
                                                        (elt items 1)))))))))
+
+(test ledger.menu-divider
+  "A divider is a horizontal line, as wide as the menu or as its :WIDTH says."
+  (with-ledger-frame (frame 'ledger-command-frame)
+    (let ((stream (frame-standard-output frame)))
+      (flet ((size (&rest options)
+               (multiple-value-list
+                (bounding-rectangle-size
+                 (with-output-to-output-record (stream)
+                   (climi::draw-standard-menu stream 'menu-item
+                                              (list (list* "Text" :type :divider options))
+                                              nil))))))
+        (destructuring-bind (width height) (size)
+          (is (<= 50 width 52))
+          (is (<= height 2)))
+        (destructuring-bind (width height) (size :width 200 :thickness 6)
+          (is (<= 200 width 206))
+          (is (<= 6 height 7)))))))

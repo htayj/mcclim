@@ -192,15 +192,6 @@
         (:top-to-bottom (- cy y1))
         (:bottom-to-top (- y2 cy))))))
 
-(defun stream-page-offset (sheet cursor)
-  (multiple-value-bind (cx cy) (cursor-position cursor)
-    (with-bounding-rectangle* (x1 y1 x2 y2) (stream-page-region sheet)
-      (ecase (stream-page-direction sheet)
-        (:left-to-right (- cx x1))
-        (:right-to-left (- x2 cx))
-        (:top-to-bottom (- cy y1))
-        (:bottom-to-top (- y2 cy))))))
-
 ;;; To measure the text line metrics CLIM II defines the function TEXT-SIZE
 ;;; which returns values:
 ;;;
@@ -541,42 +532,29 @@
     (map-over-text-chunks #'update-cursor record :start start :end end)
     (map-over-text-chunks #'process record :start start :end end)))
 
-;;; FIXME when we encounter both EOL-P and EOP-P, then we should first try to
-;;; break the line and see if the part before the split fits on the page. In
-;;; that case we break the line and carry on, otherwise we break the page.
 (defun stream-rewrap-text-record (stream cursor record &key (place-p t))
   (let ((break-line-p (member (stream-end-of-line-action stream) '(:wrap :wrap*)))
-        (break-page-p (member (stream-end-of-page-action stream) '(:wrap :wrap*)))
         (fresh-line-p (zerop (stream-text-offset stream cursor)))
-        (fresh-page-p (zerop (stream-page-offset stream cursor)))
         (start 0)
         (split nil))
     (declare (ignorable fresh-line-p))
-    (unless (or break-line-p break-page-p)
+    (unless break-line-p
       (return-from stream-rewrap-text-record
         (stream-display-text-items stream cursor record 0 nil place-p)))
     (tagbody
        (go :start-line)
-     :break-page
-       (stream-advance-one-page stream cursor)
-       (setf fresh-page-p t)
-       (setf fresh-line-p t)
-       (go :start-line)
      :break-line
        (stream-advance-one-line stream cursor t place-p)
        (setf start split split nil)
-       (setf fresh-page-p nil)
        (setf fresh-line-p t)
        (go :start-line)
      :start-line
        ;; FIXME use TEXT-METRICS here.
        (multiple-value-bind (dx dy fx fy bx by ex ey eol-p eop-p)
            (stream-cursor-motion stream cursor record :start start :end nil)
-         (declare (ignore dx dy fx fy bx by ex ey))
+         (declare (ignore dx dy fx fy bx by ex ey eop-p))
          (cond
-           ((and eop-p break-page-p (not fresh-page-p))
-            (go :break-page))
-           ((and eol-p break-line-p)
+           (eol-p
             (setf split (stream-text-break stream cursor record start fresh-line-p))
             (unless split
               (stream-display-text-items stream cursor record start split place-p)
