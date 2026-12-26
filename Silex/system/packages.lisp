@@ -1848,10 +1848,16 @@
    #:color-stream-p
    #:command-callback
    #:destroy-activity
+   #:display-invalid-queries
+   #:frame-menu-translator-documentation
+   #:frame-modifier-key-documentation
+   #:frame-pointer-button-documentation
    #:gadget-current-selection
    #:gesture-name-button-and-modifiers
    #:gesture-name-keysym-and-modifiers
    #:iconic-view
+   #:note-sheet-gain-focus
+   #:note-sheet-lose-focus
    #:remove-colors-from-palette)
 
    ;;; x11 color names - some are not in the spec - mikemac

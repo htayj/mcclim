@@ -26,6 +26,21 @@ code. The groups that were agreed on are added one by one:
   or the key of a gesture name, and the modifier state. The state is `t` for any modifiers. A
   key is a character or a name such as `:up`; in Franz it is always a name.
 - `destroy-activity` destroys the frames of an activity.
+- A text field or editor that gets a new value drops its selection. Before, the new text was
+  selected if some of the old text had been.
+
+**C2, methods that an application can define, in `CLIM`:**
+
+- `(frame-pointer-button-documentation frame button)` and
+  `(frame-modifier-key-documentation frame modifier)` return the words of the pointer
+  documentation for a keyword such as `:left` or `:shift`: `"L"` and `"sh"` by default.
+  `(frame-menu-translator-documentation frame)` is the text for the menu, `"Menu"` by default.
+- `(display-invalid-queries frame stream query-info)` is called when the user leaves a dialog
+  and values are missing or wrong. `query-info` has a list `(query query-identifier condition)`
+  for each; the condition is the error that refused the text, or `nil`. In Franz the default
+  method shows a window. Here it does nothing, the fields turn red as before.
+- `(note-sheet-gain-focus sheet)` and `(note-sheet-lose-focus sheet)` are called after the
+  keyboard focus has changed. `note-input-focus-changed` of the fork still works.
 
 ## Count
 

@@ -170,7 +170,9 @@
 
 (define-presentation-action presentation-menu
     (t nil global-command-table
-       :documentation "Menu"
+       :documentation ((object frame stream)
+                       (declare (ignore object))
+                       (write-string (frame-menu-translator-documentation frame) stream))
        :menu nil
        :gesture :menu
        :tester ((object presentation frame window x y event)

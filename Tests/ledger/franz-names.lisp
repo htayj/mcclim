@@ -152,3 +152,114 @@
            (destroy-activity activity)
            (is (every (lambda (frame) (eq :disowned (frame-state frame))) frames)))
       (destroy-port port))))
+
+(define-application-frame german-frame (ledger-number-frame)
+  ()
+  (:menu-bar nil)
+  (:command-table (german-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer display-ledger-number)))
+  (:layouts (default dialog)))
+
+(defmethod frame-pointer-button-documentation ((frame german-frame) button)
+  (if (eq button :right) "Rechts" (call-next-method)))
+
+(defmethod frame-modifier-key-documentation ((frame german-frame) modifier)
+  (if (eq modifier :shift) "Umschalt" (call-next-method)))
+
+(defmethod frame-menu-translator-documentation ((frame german-frame))
+  "Auswahl")
+
+(defun documentation-line (modifiers buttons)
+  (let ((translator (find-presentation-translator 'climi::presentation-menu
+                                                  'global-command-table))
+        (presentation (make-instance 'standard-presentation :object 1 :type 'integer
+                                                            :single-box t)))
+    (with-output-to-string (stream)
+      (climi::print-pointer-documentation
+       stream *standard-output*
+       (list modifiers
+             (loop for button in buttons collect (list button presentation translator t))
+             '())
+       0 0))))
+
+(test ledger.pointer-documentation-words
+  (let ((modifiers (logior +shift-key+ +control-key+))
+        (buttons (list +pointer-left-button+ +pointer-right-button+)))
+    (with-ledger-frame (frame 'ledger-number-frame)
+      (is (equal "sh-c-L: Menu; sh-c-R: Menu." (documentation-line modifiers buttons)))
+      (is (equal "WheelUp: Menu." (documentation-line 0 (list +pointer-wheel-up+)))))
+    (with-ledger-frame (frame 'german-frame)
+      (is (equal "Umschalt-c-L: Auswahl; Umschalt-c-Rechts: Auswahl."
+                 (documentation-line modifiers buttons))))))
+
+(defvar *invalid-queries* '())
+
+(defmethod display-invalid-queries ((frame german-frame) stream query-info)
+  (push (list* stream (mapcar #'rest query-info)) *invalid-queries*))
+
+(defclass typed-text ()
+  ((text :initarg :text :reader stream-input-buffer)
+   (insertion-pointer :accessor stream-insertion-pointer)
+   (scan-pointer :accessor stream-scan-pointer)))
+
+(defmethod climi::reset-scan-pointer ((stream typed-text) &optional scan-pointer)
+  (declare (ignore scan-pointer)))
+
+(defmethod climi::stream-fill-pointer ((stream typed-text))
+  (length (stream-input-buffer stream)))
+
+(defmethod stream-read-gesture ((stream typed-text) &key &allow-other-keys)
+  nil)
+
+(test ledger.display-invalid-queries
+  "The frame hears of the wrong fields when the dialog should end, and not otherwise."
+  (let ((*displayed-number* nil)
+        (*invalid-queries* '()))
+    (with-ledger-frame (frame 'german-frame)
+      (let* ((stream (find-pane-named frame 'dialog))
+             (climi::*accepting-values-stream* stream))
+        (redisplay-frame-pane frame stream :force-p t)
+        (flet ((submit (text)
+                 (setf *invalid-queries* '())
+                 (climi::av-apply-stream (make-instance 'typed-text :text text)
+                                         (climi::find-av-query 'number stream))
+                 (press-dialog-key 'climi::av-submit)
+                 *invalid-queries*))
+          (is (null (submit "7")))
+          (destructuring-bind (((shown (identifier condition)) . more)) (list (submit "seven"))
+            (is (null more))
+            (is (eq stream shown))
+            (is (eq 'number identifier))
+            (is (typep condition 'error)))
+          (is (null (submit "8"))))
+        (setf *invalid-queries* '())
+        (display-invalid-queries
+         (make-instance 'climi::accept-values :name 'dialog :calling-frame frame
+                                              :displayer #'identity :stream stream)
+         stream '((query name nil)))
+        (is (equal `((,stream (name nil))) *invalid-queries*))))))
+
+(defclass focus-pane (basic-pane)
+  ((notes :initform '() :accessor focus-notes)))
+
+(defmethod note-sheet-gain-focus ((pane focus-pane))
+  (push :gain (focus-notes pane)))
+
+(defmethod note-sheet-lose-focus ((pane focus-pane))
+  (push :lose (focus-notes pane)))
+
+(test ledger.note-sheet-focus
+  (let ((port (make-instance 'focus-port))
+        (one (make-instance 'focus-pane))
+        (two (make-instance 'focus-pane)))
+    (flet ((focus (sheet)
+             (setf (focus-notes one) '()
+                   (focus-notes two) '())
+             (setf (port-keyboard-input-focus port) sheet)
+             (list (focus-notes one) (focus-notes two))))
+      (is (equal '((:gain) ()) (focus one)))
+      (is (equal '((:lose) (:gain)) (focus two)))
+      (is (equal '(() ()) (focus two)))
+      (is (equal '((:gain) (:lose)) (focus one))))))
