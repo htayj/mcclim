@@ -871,6 +871,11 @@ to the right and lower side."
 
 ;;; Changes in place
 
+(defun copied-extent (record)
+  "As Documentation/Fork/reports/redisplay-surplus.md tells applications to do it:
+BOUNDING-RECTANGLE returns the record itself."
+  (multiple-value-call #'make-bounding-rectangle (bounding-rectangle* record)))
+
 (defproperty redisplay.reported-change-is-shown
     ((change (gen-member :move :delete :add)) (value (gen-redisplay-value))
      (x (gen-integer-in 0 40)) (y (gen-integer-in 0 40)))
@@ -887,7 +892,7 @@ to the right and lower side."
              (finish-output stream)
              (let* ((parent (climi::sub-record inner))
                     (child (elt (output-record-children parent) 0))
-                    (old (climi::copy-bounding-rectangle child))
+                    (old (copied-extent child))
                     (mode :change))
                (ecase change
                  (:move (setf (output-record-position child) (values x y)
@@ -896,14 +901,14 @@ to the right and lower side."
                   (setf mode :delete))
                  (:add (setf child (with-output-to-output-record (stream)
                                      (draw-piece stream :solid value x y))
-                             old (climi::copy-bounding-rectangle child)
+                             old (copied-extent child)
                              mode :add)
                   (add-output-record child parent)))
                (note-output-record-child-changed
                 parent child mode nil old stream
                 '() '()
                 (unless (eq change :delete)
-                  (list (list child (climi::copy-bounding-rectangle child))))
+                  (list (list child (bounding-rectangle child))))
                 (unless (eq change :add) (list (list child old)))
                 '())
                (let ((shown (redisplay-image stream)))
