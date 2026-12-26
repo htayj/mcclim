@@ -72,3 +72,13 @@
   (lambda (record &rest arguments)
     (declare (ignore arguments))
     record))
+
+(define-planted-defect redisplay.region-is-painted-twice
+    (:suite :mcclim.properties.redisplay :function climi::paint-redisplayed-region)
+  (lambda (stream region)
+    (dispatch-repaint stream region)))
+
+(define-planted-defect redisplay.direct-call-waits-for-the-flush
+    (:suite :mcclim.properties.redisplay :function climi::paint-redisplayed-region)
+  (lambda (stream region)
+    (climi::stream-add-dirty-region stream region)))

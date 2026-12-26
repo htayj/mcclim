@@ -91,6 +91,9 @@
 
 (defvar *current-updating-output* nil)
 
+(defvar *stream-to-flush* nil
+  "The stream that is flushed after the current call of INCREMENTAL-REDISPLAY.")
+
 (defvar *unnamed-output-count* 0
   "The number of bodies without a unique id that the current one contains so far.")
 
@@ -467,10 +470,11 @@
         (compute-new-output-records record stream))
       (multiple-value-bind (erases moves draws erase-overlapping move-overlapping)
           (compute-difference-set record check-overlapping)
-        (note-output-record-child-changed
-         (output-record-parent record) record :change
-         nil (old-bounds record) stream
-         erases moves draws erase-overlapping move-overlapping))))
+        (let ((*stream-to-flush* stream))
+          (note-output-record-child-changed
+           (output-record-parent record) record :change
+           nil (old-bounds record) stream
+           erases moves draws erase-overlapping move-overlapping)))))
   (force-output stream))
 
 ;;; X and Y are relative to the parent of the record. PARENT-X and PARENT-Y stand in
@@ -544,6 +548,12 @@
             (propagate-to-updating-output
              parent record :move (make-bounding-rectangle x1 y1 x2 y2))))))))
 
+(defun paint-redisplayed-region (stream region)
+  "Show what changed in REGION, or leave it to the flush of STREAM that follows."
+  (if (eq stream *stream-to-flush*)
+      (stream-add-dirty-region stream region)
+      (dispatch-repaint stream region)))
+
 ;;; INCREMENTAL-REDISPLAY takes as input the difference set computed by
 ;;; COMPUTE-DIFFERENCE-SET and updates the screen. The 5 kinds of updates are
 ;;; not very well defined in the spec. I understand their semantics thus:
@@ -587,7 +597,7 @@
                (add-region bbox))
       (loop for (nil bbox) in move-overlapping
             do (add-region bbox)))
-    (dispatch-repaint stream regions)))
+    (paint-redisplayed-region stream regions)))
 
 
 ;;; Notification protocol for the record change propagation. The function

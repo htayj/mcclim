@@ -91,3 +91,11 @@
 (define-regression redisplay.many-redisplays-equal-a-new-display.row-that-changes-its-height
     redisplay.many-redisplays-equal-a-new-display
   :both-cached ((:long-row 1 1) (:long-row 2 0) (:long-row 3 2)) ((:long-edit :set 1 1)) 30)
+
+(define-regression redisplay.paints-its-region-once.one-block-changes
+    redisplay.paints-its-region-once
+  (1 2 3) (1 3 3) t)
+
+(define-regression redisplay.a-direct-call-paints-at-once.one-block
+    redisplay.a-direct-call-paints-at-once
+  1 :draws)
