@@ -514,7 +514,9 @@ and leave FRAME and the frames that called it."))
                          (find-pane-named frame pane))))
     (restart-case
         (multiple-value-bind (redisplayp clearp)
-            (pane-needs-redisplay pane-object)
+            (if (and (shiftf (pane-displayed-ahead-p pane-object) nil) (not force-p))
+                (values nil nil)
+                (pane-needs-redisplay pane-object))
           (if (or force-p clearp)
               (unhighlight-highlighted-presentation pane)
               (highlight-applicable-presentation frame pane *input-context*))
@@ -548,6 +550,89 @@ and leave FRAME and the frames that called it."))
   (with-simple-restart (return-to-top-level "~A top level" (frame-pretty-name frame))
     (funcall continuation)))
 
+;;; The size of a window comes from the output of the panes whose size is :COMPUTE, so
+;;; they are displayed before it opens. The normal display then finds that done.
+
+(defgeneric pane-size-awaits-output-p (pane)
+  (:documentation "Whether PANE computes its size from output that it does not have yet.")
+  (:method (pane)
+    (declare (ignore pane))
+    nil))
+
+(defun frame-given-size (frame)
+  "(values width height), with NIL for one that FRAME leaves to its panes."
+  (with-slots (geometry-left geometry-top geometry-right geometry-bottom
+               geometry-width geometry-height)
+      frame
+    (values (or geometry-width
+                (and geometry-left geometry-right (- geometry-right geometry-left)))
+            (or geometry-height
+                (and geometry-top geometry-bottom (- geometry-bottom geometry-top))))))
+
+(defun frame-size-given-p (frame)
+  (multiple-value-bind (width height) (frame-given-size frame)
+    (and width height)))
+
+(defun frame-size-on-screen (frame)
+  "The size of FRAME, where a dimension that it does not give is at most that of the graft."
+  (flet ((limited (size given limit)
+           (if (or given (null limit)) size (min size limit))))
+    (let ((graft (graft (frame-top-level-sheet frame))))
+      (multiple-value-bind (width height) (frame-geometry* frame)
+        (multiple-value-bind (given-width given-height) (frame-given-size frame)
+          (values (limited width given-width (graft-width graft))
+                  (limited height given-height (graft-height graft))))))))
+
+(defun pane-given-size (pane)
+  "The width and the height of PANE, with NIL for one that is :COMPUTE."
+  (multiple-value-bind (width height) (bounding-rectangle-size pane)
+    (list (unless (eq (pane-user-width pane) :compute) width)
+          (unless (eq (pane-user-height pane) :compute) height))))
+
+(defun display-panes-ahead (frame panes)
+  (flet ((display (pane)
+           (invoke-at-command-level frame (lambda () (redisplay-frame-pane frame pane)))
+           (setf (pane-displayed-ahead-p pane) (and (pane-needs-redisplay pane) t)))
+         (lay-out ()
+           (forget-space-requirements (frame-top-level-sheet frame))
+           (multiple-value-bind (width height) (frame-size-on-screen frame)
+             (layout-frame frame width height))))
+    (let ((sizes (mapcar #'pane-given-size panes))
+          (needs (mapcar #'pane-redisplay-needed panes)))
+      (changing-space-requirements ()
+        (mapc #'display panes)
+        (lay-out))
+      (when-let ((changed (loop for pane in panes
+                                for size in sizes
+                                for need in needs
+                                unless (equal size (pane-given-size pane))
+                                  collect (cons pane need))))
+        (changing-space-requirements ()
+          (loop for (pane . need) in changed
+                do (window-clear pane)
+                   (setf (pane-needs-redisplay pane) need)
+                   (display pane))
+          (lay-out))))))
+
+(defun open-frame (frame)
+  (let ((panes '()))
+    (unless (or (not (typep frame 'frame-geometry-mixin)) (frame-size-given-p frame))
+      (map-over-sheets (lambda (sheet)
+                         (when (pane-size-awaits-output-p sheet)
+                           (push sheet panes)))
+                       (frame-top-level-sheet frame)))
+    (when panes
+      (block display
+        (handler-bind ((frame-exit
+                         (lambda (condition)
+                           (when (eq (frame-exit-frame condition) frame)
+                             (orf (frame-ending-p frame) t)
+                             (return-from display)))))
+          (invoke-with-frame-streams
+           frame (lambda () (display-panes-ahead frame (nreverse panes)))))))
+    (unless (frame-ended-p frame)
+      (enable-frame frame))))
+
 (defgeneric frame-runnable-p (frame)
   (:method (frame)
     (member (frame-state frame) '(:disowned :disabled))))
@@ -577,7 +662,7 @@ and leave FRAME and the frames that called it."))
                                frame))
                 (unless (or (eq (frame-state frame) :enabled)
                             (eq (frame-state frame) :shrunk))
-                  (enable-frame frame))
+                  (open-frame frame))
                 (loop named run-frame-loop
                       for query-io = (frame-query-io frame)
                       for *default-frame-manager* = (frame-manager frame)
@@ -672,6 +757,16 @@ and leave FRAME and the frames that called it."))
                   (setf (cursor-position cursor) (values prev-cx prev-cy))))))
           t)))))
 
+(defun invoke-with-frame-streams (frame continuation)
+  "Call CONTINUATION with the standard streams of FRAME."
+  (let ((*standard-input*  (or (frame-standard-input frame)  *standard-input*))
+        (*standard-output* (or (frame-standard-output frame) *standard-output*))
+        (*query-io* (or (frame-query-io frame) *query-io*))
+        ;; during development, don't alter *error-output*
+        ;; (*error-output* (frame-error-output frame))
+        (*pointer-documentation-output* (frame-pointer-documentation-output frame)))
+    (funcall continuation)))
+
 (defmethod default-frame-top-level
     ((frame application-frame)
      &key command-parser command-unparser partial-command-parser
@@ -688,13 +783,6 @@ and leave FRAME and the frames that called it."))
       ;; whenever frame has the query IO stream associated with it..
       (let* ((frame-query-io (frame-query-io frame))
              (interactorp (typep frame-query-io 'interactor-pane))
-             (*standard-input*  (or (frame-standard-input frame)  *standard-input*))
-             (*standard-output* (or (frame-standard-output frame) *standard-output*))
-             (*query-io* (or frame-query-io *query-io*))
-             ;; during development, don't alter *error-output*
-             ;; (*error-output* (frame-error-output frame))
-             (*pointer-documentation-output*
-               (frame-pointer-documentation-output frame))
              (*command-parser*
                (or command-parser
                    (if interactorp
@@ -708,11 +796,14 @@ and leave FRAME and the frames that called it."))
                    (if interactorp
                        #'command-line-read-remaining-arguments-for-partial-command
                        #'menu-read-remaining-arguments-for-partial-command))))
-        (when needs-redisplay
-          (invoke-at-command-level frame (lambda () (redisplay-frame-panes frame))))
-        (setq needs-redisplay
-              (default-frame-top-level/process-command
-               frame frame-query-io :prompt prompt))))))
+        (invoke-with-frame-streams
+         frame
+         (lambda ()
+           (when needs-redisplay
+             (invoke-at-command-level frame (lambda () (redisplay-frame-panes frame))))
+           (setq needs-redisplay
+                 (default-frame-top-level/process-command
+                  frame frame-query-io :prompt prompt))))))))
 
 (defmethod read-frame-command :around
     ((frame application-frame) &key (stream *standard-input*))
