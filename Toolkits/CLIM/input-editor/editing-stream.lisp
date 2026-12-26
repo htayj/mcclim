@@ -353,26 +353,42 @@ in the buffer of STREAM. To change the buffer set the place.")
         (let ((item (smooth-forward-item scan)))
           (replay-item item inner-stream))))))
 
-(defun input-line-extent (record y height)
-  "The top and the bottom of the line of RECORD at Y, which is at least HEIGHT high.
-Whatever overlaps vertically is on the same line, for example an object that
-hangs from the baseline. The bounds of text have the ascent and the
-descent rounded up, so less than two pixels do not count."
-  (let ((top y)
-        (bottom (+ y height)))
-    (loop for grown = nil
-          do (map-over-text-records
-              (lambda (item start end index)
-                (declare (ignore start end index))
-                (with-bounding-rectangle* (:y1 y1 :y2 y2) item
-                  (when (and (< y1 bottom) (< top y2)
-                             (or (<= y1 (- top 2)) (<= (+ bottom 2) y2)))
-                    (setf top (min top y1)
-                          bottom (max bottom y2)
-                          grown t))))
-              record)
-          while grown)
-    (values top bottom)))
+(defun input-line-extent (record index y height)
+  "The top and the bottom of the cursor at INDEX of RECORD, for text that is HEIGHT high.
+Y is the top of the thing at INDEX, which may be lower than the text of its line. The
+bounds of text have the ascent and the descent rounded up, so a line that is less than
+two pixels higher than HEIGHT leaves the cursor as it is."
+  (let ((bottom (+ y height))
+        (line-top nil) (line-bottom nil) (own nil)
+        (left nil) (right nil) (next nil))
+    (flet ((finish-line ()
+             (when (and own (< line-top bottom) (< (+ y 2) line-bottom))
+               (let ((line-height (- line-bottom line-top)))
+                 (return-from input-line-extent
+                   (cond ((<= (+ height 2) line-height)
+                          (values line-top line-bottom))
+                         ((< (- height 1) line-height)
+                          (values line-top (+ line-top height)))
+                         (t
+                          (values (min y line-top) (max bottom line-bottom)))))))))
+      (map-over-text-records
+       (lambda (item start end item-index)
+         (declare (ignore start end))
+         (with-bounding-rectangle* (x1 y1 x2 y2) item
+           (let ((item-end (+ item-index (output-record-line-length item))))
+             (when (or (null next)
+                       (/= item-index next)
+                       (< x1 left)
+                       (and (= x1 left) (< left right)))
+               (when next (finish-line))
+               (setf line-top y1 line-bottom y2 own nil))
+             (setf line-top (min line-top y1)
+                   line-bottom (max line-bottom y2)
+                   own (or own (<= item-index index item-end))
+                   left x1 right x2 next item-end))))
+       record)
+      (when next (finish-line)))
+    (values y bottom)))
 
 (defun replay-input-cursor (stream)
   (unless (sheet-grafted-p stream)
@@ -385,7 +401,8 @@ descent rounded up, so less than two pixels do not count."
         (position-from-text-index stream record (stream-insertion-pointer stream))
       (let ((below (text-style-descent ts stream)))
         (multiple-value-bind (top bottom)
-            (input-line-extent record y (+ (text-style-ascent ts stream) below))
+            (input-line-extent record (stream-insertion-pointer stream) y
+                               (+ (text-style-ascent ts stream) below))
           ;; We update the cursor position to:
           ;; - avoid scrolling to the end after new output
           ;; - draw editing cursor at the correct position

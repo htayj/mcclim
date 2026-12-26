@@ -206,3 +206,8 @@
      :method (climi::stream-discard-gesture (climi::standard-encapsulating-stream t)))
   (lambda (stream gesture)
     (declare (ignore stream gesture))))
+
+(define-planted-defect input.cursor-reaches-the-next-line
+    (:suite :mcclim.properties.input :function climi::input-line-extent)
+  (lambda (record index y height)
+    (call-original record index y (* 2 height))))

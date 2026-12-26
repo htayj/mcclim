@@ -251,6 +251,7 @@ interface management system."
                               :serial t
                               :components ((:file "buffer-model")
                                            (:file "editor")
+                                           (:file "cursor")
                                            (:file "gestures")
                                            (:file "queue-model")
                                            (:file "planted")
