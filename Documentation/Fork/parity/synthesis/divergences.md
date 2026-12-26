@@ -23,76 +23,40 @@ The column *Spec* is the status the ledger gives the fork against the specificat
 | `invoke-with-text-style` | conforms | accepts at most 3 positional arguments, Genera 4 | takes the Genera calls | `(medium style continuation original-stream)` | `(medium cont text-style)` |
 | `with-aligned-prompts` | no | in nested list: limits &rest to named keywords: align-prompts | takes the Genera calls | `((stream &rest args) &body body)` | `((stream &rest rest &key align-prompts) &rest rest)` |
 
-## B. Names of `CLIM` and `CLIM-SYS` that the fork does not export (64)
+## B. Names of `CLIM` and `CLIM-SYS` that the fork does not export (28)
 
 *Ledger* says whether the ledger lists the name among the Franz extensions.
 
 | Name | Spec | Ledger | Franz | Genera |
 | --- | --- | --- | --- | --- |
-| `*activity*` | no | Franz extension | defined |  |
-| `*current-progress-note*` | no | Franz extension | defined |  |
-| `*kill-ring*` | no | not listed | absent |  |
 | `*x11-bitmap-search-path*` | no | not listed | absent |  |
-| `activity-frame-window-close` | no | Franz extension | takes the Genera calls | `(frame)` |
-| `activity-frame-window-select` | no | Franz extension | takes the Genera calls | `(frame)` |
-| `activity-frame` | no | Franz extension | defined |  |
-| `activity-quit` | no | Franz extension | takes the Genera calls | `(activity)` |
-| `activity` | no | Franz extension | defined |  |
 | `add-color-to-palette` | no | not listed | absent | `(palette &rest colors)` |
 | `add-watcher` | no | Franz extension | exported, nothing defined | `(port watcher)` |
 | `color-not-found` | no | Franz extension | defined |  |
 | `define-genera-application` | no | not listed | absent | `(frame-name &body keys &key pretty-name select-key left top right bottom (width +fill+ width-p) (height +fill+ height-p) &allow-other-keys)` |
-| `do-history-elements` | no | Franz extension | takes the Genera calls | `((history element-var index-var &key index offset cutoff-length test) &body body)` |
-| `dolist-noting-progress` | no | Franz extension | takes the Genera calls | `((var listform name &optional stream (note-var (quote *current-progress-note*))) &body body)` |
-| `dotimes-noting-progress` | no | Franz extension | takes the Genera calls | `((var countform name &optional stream (note-var (quote *current-progress-note*))) &body body)` |
 | `dynamic-color-color` | no | Franz extension | takes the Genera calls | `(dynamic-color)` |
 | `find-named-color` | no | Franz extension | takes the Genera calls | `(name palette &key)` |
-| `frame-activity` | no | Franz extension | takes the Genera calls | `(activity-frame)` |
-| `frame-manager-clear-progress-note` | no | Franz extension | takes the Genera calls | `(framem note)` |
-| `frame-manager-display-progress-note` | no | Franz extension | takes the Genera calls | `(framem note)` |
 | `frame-manager-palette` | no | Franz extension | takes the Genera calls | `(standard-frame-manager)` |
 | `frame-manager-select-file` | no | Franz extension | takes the Genera calls | `(framem &rest options &key frame associated-window title documentation exit-boxes name file-search-proc directory-list-label file-list-label)` |
 | `frame-palette` | no | Franz extension | takes the Genera calls | `(frame)` |
-| `history-element` | no | not listed | absent | `(history index &optional fixup-p)` |
-| `history-length` | no | not listed | absent | `(history)` |
-| `history-maximum-length` | no | not listed | absent | `(basic-history)` |
-| `history-top-element` | no | Franz extension | takes the Genera calls | `(history)` |
 | `layered-color-color` | no | Franz extension | exported, nothing defined |  |
 | `layered-color` | no | Franz extension | takes the Genera calls | `(layered-color-set &rest layers)` |
 | `make-dynamic-color` | no | Franz extension | takes the Genera calls | `(color)` |
 | `make-layered-color-set` | no | Franz extension | takes the Genera calls | `(&rest layers)` |
 | `make-palette` | no | Franz extension | takes the Genera calls | `(port &key)` |
-| `make-presentation-history-element` | no | not listed | absent | `(&key (#:object (quote nil)) (#:type (quote nil)) (#:string nil) (#:view nil) ((storage-area storage-area) *default-cons-area*))` |
-| `make-presentation-type-history` | no | Franz extension | takes the Genera calls | `(type &key (maximum-length *default-history-length*) history-name)` |
-| `note-progress-in-phases` | no | Franz extension | takes the Genera calls | `(numerator &optional (denominator 1) (phase-number 1) (n-phases 1) (note *current-progress-note*))` |
-| `note-progress` | no | Franz extension | takes the Genera calls | `(numerator &optional (denominator 1) (note *current-progress-note*))` |
-| `noting-progress` | no | Franz extension | takes the Genera calls | `((stream name &optional (note-var (quote *current-progress-note*))) &body body)` |
 | `palette-color-p` | no | Franz extension | takes the Genera calls | `(basic-palette)` |
 | `palette-dynamic-p` | no | Franz extension | takes the Genera calls | `(basic-palette)` |
 | `palette-full` | no | Franz extension | defined |  |
 | `palette` | no | Franz extension | defined |  |
 | `palettep` | no | Franz extension | takes the Genera calls | `(object)` |
-| `pop-history-element` | no | Franz extension | takes the Genera calls | `(history)` |
 | `port-default-palette` | no | Franz extension | takes the Genera calls | `(basic-port)` |
-| `presentation-history-element-object` | no | Franz extension | takes the Genera calls | `(structure)` |
-| `presentation-history-element-type` | no | Franz extension | takes the Genera calls | `(structure)` |
 | `primitive-sheet-output-mixin` | no | Franz extension | defined |  |
-| `print-history-element` | no | not listed | absent | `(history element stream)` |
-| `progress-note-name` | no | Franz extension | takes the Genera calls | `(progress-note)` |
-| `push-history-element` | no | Franz extension | takes the Genera calls | `(history element)` |
 | `realize-graft` | no | Franz extension | takes the Genera calls | `(port graft)` |
 | `remove-color-from-palette` | no | not listed | absent | `(palette &rest colors)` |
-| `reset-history` | no | Franz extension | takes the Genera calls | `(history)` |
 | `reset-watcher` | no | Franz extension | exported, nothing defined | `(watcher how)` |
-| `select-activity-active-frame` | no | Franz extension | takes the Genera calls | `(activity frame)` |
-| `start-application-frame` | no | Franz extension | takes the Genera calls | `(activity frame-name &rest frame-options)` |
-| `start-initial-application-frame` | no | Franz extension | takes the Genera calls | `(activity)` |
-| `stop-application-frame` | no | Franz extension | takes the Genera calls | `(activity frame)` |
 | `stream-pointers` | no | Franz extension | takes the Genera calls | `(stream)` |
 | `window-label` | no | Franz extension | exported, nothing defined | `(stream)` |
 | `with-delayed-recoloring` | no | Franz extension | takes the Genera calls | `(&body body)` |
-| `yank-from-history` | no | Franz extension | takes the Genera calls | `(history &key)` |
-| `yank-next-from-history` | no | Franz extension | takes the Genera calls | `(history &key)` |
 
 ## C. Names of `CLIM-SILICA` that the fork does not export (199)
 
@@ -300,7 +264,7 @@ The fork has no package of this name; some of these are internals of the Genera 
 | `with-mouse-grabbed-in-window` | no | takes the Genera calls | `((window &rest options) &body body)` |
 | `wrapping-space-mixin` | no | defined |  |
 
-## D. Setf functions of Genera that were not found in the fork (74)
+## D. Setf functions of Genera that were not found in the fork (69)
 
 Found by a scan of the source text, not in a loaded image.
 
@@ -311,8 +275,6 @@ Found by a scan of the source text, not in a loaded image.
 | `(setf cursor-focus)` | exported | takes the Genera calls |
 | `(setf displayed-output-record-ink)` | exported | takes the Genera calls |
 | `(setf dynamic-color-color)` | absent | takes the Genera calls |
-| `(setf frame-activity)` | absent | takes the Genera calls |
-| `(setf frame-manager-frames)` | exported | takes the Genera calls |
 | `(setf frame-manager-palette)` | absent | takes the Genera calls |
 | `(setf frame-name)` | exported | takes the Genera calls |
 | `(setf frame-shell)` | absent | takes the Genera calls |
@@ -325,8 +287,6 @@ Found by a scan of the source text, not in a loaded image.
 | `(setf gadget-lines)` | absent | takes the Genera calls |
 | `(setf gadget-orientation)` | exported | takes the Genera calls |
 | `(setf graph-node-object)` | exported | takes the Genera calls |
-| `(setf history-maximum-length)` | absent | absent |
-| `(setf history-top-element)` | absent | takes the Genera calls |
 | `(setf layered-color-color)` | absent | takes the Genera calls |
 | `(setf medium-+y-upward-p)` | absent | takes the Genera calls |
 | `(setf medium-merged-text-style)` | exported | takes the Genera calls |
@@ -353,9 +313,8 @@ Found by a scan of the source text, not in a loaded image.
 | `(setf port-modifier-state)` | exported | takes the Genera calls |
 | `(setf port-process)` | absent | takes the Genera calls |
 | `(setf port-undefined-text-style)` | absent | takes the Genera calls |
-| `(setf presentation-history-element-object)` | absent | absent |
-| `(setf presentation-history-element-type)` | absent | absent |
-| `(setf progress-note-name)` | absent | takes the Genera calls |
+| `(setf presentation-history-element-object)` | exported | absent |
+| `(setf presentation-history-element-type)` | exported | absent |
 | `(setf rectangle-max-x)` | exported | takes the Genera calls |
 | `(setf rectangle-max-y)` | exported | takes the Genera calls |
 | `(setf rectangle-min-x)` | exported | takes the Genera calls |
