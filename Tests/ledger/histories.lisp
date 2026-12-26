@@ -236,3 +236,12 @@
     (is (= 4000 (history-length all)))
     (is (<= (history-length short) 5))
     (is (every #'stringp (climi::history-elements short)))))
+
+(test ledger.histories.provide-default
+  "Without input the newest object that was accepted is the default."
+  (with-history-pane (pane)
+    (history-input pane 'history-word "one")
+    (climi::stream-append-gesture pane (history-gesture pane #\Return))
+    (is (string= "one" (within-seconds (10)
+                         (nth-value 0 (accept 'history-word :stream pane :prompt nil
+                                                            :provide-default t)))))))
