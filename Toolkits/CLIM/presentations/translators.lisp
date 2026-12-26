@@ -695,29 +695,35 @@ PRIORITY, only if its own is higher; most searches then end before any tester ru
 (defun find-presentation-match
     (presentations input-context frame window x y event modifier-state button)
   "Returns presentation, translator, and matching input context. The smallest
-presentation that matches the innermost context is the first choice. A translator with
-a higher priority wins instead, for any presentation with the same box in any context."
-  (let ((boxes (stable-sort (mapcar (lambda (presentation)
-                                      (cons presentation (presentation-box presentation)))
-                                    presentations)
-                            #'< :key (lambda (entry) (box-size (cdr entry)))))
+presentation that matches any context is the first choice, in the innermost context
+that it matches. A translator with a higher priority wins instead, for any presentation
+with the same box in any context."
+  (let ((entries (stable-sort (mapcar (lambda (presentation)
+                                        (let ((box (presentation-box presentation)))
+                                          (list presentation box (box-size box))))
+                                      presentations)
+                              #'< :key #'third))
         (result nil)
         (result-translator nil)
         (result-context nil)
         (result-box nil))
-    (dolist (context input-context)
-      (loop for (presentation . box) in boxes
-            when (or (null result) (box-equal box result-box))
-              do (when-let ((translator (find-preferred-translator
-                                         presentation (input-context-type context)
-                                         frame window x y
-                                         (and result (priority result-translator))
-                                         :event event :modifier-state modifier-state
-                                         :button button)))
-                   (setf result presentation
-                         result-translator translator
-                         result-context context
-                         result-box box))))
+    (loop while (and entries (null result))
+          do (let* ((size (third (first entries)))
+                    (larger (member size entries :key #'third :test #'/=)))
+               (dolist (context input-context)
+                 (loop for (presentation box) in (ldiff entries larger)
+                       when (or (null result) (box-equal box result-box))
+                         do (when-let ((translator (find-preferred-translator
+                                                    presentation (input-context-type context)
+                                                    frame window x y
+                                                    (and result (priority result-translator))
+                                                    :event event :modifier-state modifier-state
+                                                    :button button)))
+                              (setf result presentation
+                                    result-translator translator
+                                    result-context context
+                                    result-box box))))
+               (setf entries larger)))
     (values result result-translator result-context)))
 
 (defun find-innermost-presentation-match

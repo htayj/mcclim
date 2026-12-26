@@ -76,13 +76,9 @@
   (let* ((current-modifier (port-modifier-state (port frame)))
          (result '())
          (other-modifiers '()))
-    (labels ((better-p (existing translator context box)
-               (with-slots ((existing-translator translator)
-                            (existing-context context)
-                            (existing-box box))
-                   existing
-                 (or (and (eq context existing-context)
-                          (< (box-size box) (box-size existing-box)))
+    (labels ((better-p (existing translator box)
+               (with-slots ((existing-translator translator) (existing-box box)) existing
+                 (or (< (box-size box) (box-size existing-box))
                      (and (box-equal box existing-box)
                           (> (priority translator) (priority existing-translator))))))
              (consider-gesture (translator presentation context button)
@@ -97,7 +93,7 @@
                        ((and (eq presentation (button-documentation-last-presentation existing))
                              (eq context (button-documentation-last-context existing))))
                        (t
-                        (when (better-p existing translator context box)
+                        (when (better-p existing translator box)
                           (setf (button-documentation-presentation existing) presentation
                                 (button-documentation-translator existing) translator
                                 (button-documentation-context existing) context
