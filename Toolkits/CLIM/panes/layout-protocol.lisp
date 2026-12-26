@@ -250,16 +250,38 @@
     :initform nil
     :documentation "The cache of the space requirements of the pane. NIL means: need to recompute.") ))
 
+(defvar *sheet-in-layout* nil
+  "The top-level sheet for whose panes the current process computes the size or the place.")
+
+(defgeneric call-with-only-layout (sheet size function)
+  (:documentation "Call FUNCTION, which lays out SHEET. SIZE is :OWN if it gives SHEET the size
+that its contents ask for, and :CURRENT if it uses the size that SHEET has.")
+  (:method (sheet size function)
+    (declare (ignore sheet size))
+    (funcall function)))
+
 (defun %layout-sheet (sheet &optional width height)
-  (when (and (null width) (null height))
-    (let ((space (compose-space sheet)))
-      (setq width (space-requirement-width space))
-      (setq height (space-requirement-height space))))
-  (let ((region (sheet-region sheet)))
-    (resize-sheet sheet width height)
-    ;; A change of the region has allocated the space already.
-    (when (region-equal region (sheet-region sheet))
-      (allocate-space sheet width height))))
+  (flet ((lay-out (width height)
+           (let ((region (sheet-region sheet)))
+             (resize-sheet sheet width height)
+             ;; A change of the region has allocated the space already.
+             (when (region-equal region (sheet-region sheet))
+               (allocate-space sheet width height)))))
+    (if (or width height)
+        (lay-out width height)
+        (call-with-only-layout
+         sheet :own
+         (lambda ()
+           (let ((space (let ((*sheet-in-layout* sheet))
+                          (compose-space sheet))))
+             (lay-out (space-requirement-width space)
+                      (space-requirement-height space))))))))
+
+(defun forget-space-requirements (sheet)
+  (map-over-sheets (lambda (sheet)
+                     (when (typep sheet 'layout-protocol-mixin)
+                       (setf (pane-space-requirement sheet) nil)))
+                   sheet))
 
 ;;; Composite panes call LAYOUT-CHILD and not MOVE-AND-RESIZE-SHEET or
 ;;; RESIZE-SHEET, which do not allocate space if the child keeps its region.

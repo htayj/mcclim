@@ -399,6 +399,33 @@ DOMAIN with its trial."
       (5am:is (eq :passed (status 'self-test.clamped-numbers)))
       (5am:is (eq :passed (status 'self-test.described-integers))))))
 
+(defun main-for-replay (name &key (seed *self-test-seed*) (trial 0) (size 2))
+  "What MAIN returns when a replay is asked for, or the condition that escapes from it."
+  (let* ((variables '("MCCLIM_PROPERTY_REPLAY" "MCCLIM_PROPERTY_DEFECT"))
+         (values (mapcar #'uiop:getenv variables)))
+    (unwind-protect
+         (let ((*standard-output* (make-broadcast-stream)))
+           (setf (uiop:getenv (first variables))
+                 (format nil "~A:~D:~D:~D" name seed trial size)
+                 (uiop:getenv (second variables)) "")
+           (handler-case (main)
+             (trapped-condition (condition) condition)))
+      (loop for variable in variables
+            for value in values
+            do (setf (uiop:getenv variable) (or value ""))))))
+
+(5am:test self-test.a-failing-replay-is-no-success
+  "scripts/properties exits with 0 only if MAIN returns true."
+  (5am:is (eq t (main-for-replay 'self-test.clamped-numbers)))
+  (let ((failure (outcome-failure
+                  (check-property 'self-test.addition-is-off-by-one
+                                  :seed *self-test-seed* :budget :quick))))
+    (5am:is (typep (main-for-replay (property-name (failure-property failure))
+                                    :seed (failure-seed failure)
+                                    :trial (failure-trial failure)
+                                    :size (failure-size failure))
+                   'trapped-condition))))
+
 ;;; Raster images
 
 (5am:test self-test.raster-images
