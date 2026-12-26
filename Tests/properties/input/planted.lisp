@@ -186,3 +186,10 @@
     (:suite :mcclim.properties.input :function climi::stream-read-until-activated-p)
   (lambda (editor &optional delimited-too)
     (declare (ignore editor delimited-too))))
+
+(define-planted-defect input.every-scan-finds-an-empty-object
+    (:suite :mcclim.properties.input :function climi::stream-read-until-activated-p)
+  (lambda (editor &rest arguments)
+    (when (= (stream-scan-pointer editor) (climi::stream-zero-pointer editor))
+      (climi::sensitize-input editor nil 'null +textual-view+))
+    (apply #'call-original editor arguments)))

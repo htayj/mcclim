@@ -240,6 +240,8 @@
            (holds (equal (append read (input-read-characters pane left))
                          (coerce text 'list)))))))))
 
+(defvar *input-nothing-calls* 0)
+
 (defparameter *input-typed-objects*
   '((form "(a b)") (expression "(a b)") (symbol "foo") (integer "42") (string "ab")))
 
@@ -256,6 +258,23 @@
     (holds (equal object (cond ((not activate) :still-waiting)
                                ((eq type 'string) text)
                                (t (read-from-string text)))))))
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type input-nothing ()))
+
+(define-presentation-method accept ((type input-nothing) stream view &key)
+  (declare (ignore stream view))
+  (holds (<= (incf *input-nothing-calls*) 200) "ACCEPT runs again and again")
+  :nothing)
+
+(defproperty input.editor.accept-without-reading-ends
+    ((characters (list (gen-member #\a #\b) :max-length 4)))
+    (:suite :mcclim.properties.input)
+  (let ((*input-nothing-calls* 0))
+    (input-call-with-pane
+     (lambda (pane)
+       (input-type-text pane (coerce characters 'string))
+       (holds (eq (accept 'input-nothing :stream pane :prompt nil) :nothing))))))
 
 ;;; Numeric arguments
 

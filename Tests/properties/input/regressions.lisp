@@ -199,3 +199,7 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.accept-waits-for-activation.activated-form
     input.editor.accept-waits-for-activation
   form t)
+
+(define-regression input.editor.accept-without-reading-ends.one-character
+    input.editor.accept-without-reading-ends
+  (#\a))
