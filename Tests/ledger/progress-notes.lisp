@@ -51,7 +51,11 @@
       (loop for (arguments expected) in '(((1 4 2 3) (5 12)) ((1/2 1 2 3) (3/2 3))
                                           ((1 4 1 1) (1 4)))
             do (apply #'note-progress-in-phases (append arguments (list note)))
-               (is (equal expected (progress-of note)))))))
+               (is (equal expected (progress-of note)))))
+    (noting-progress (pane "Count")
+      (loop for (arguments expected) in '(((3) (3 1)) ((1/4) (1 4)) ((1 4) (1 4)) ((1 4 2) (5 4)))
+            do (apply #'note-progress-in-phases arguments)
+               (is (equal expected (progress-of *current-progress-note*)))))))
 
 (test ledger.progress-notes.values-and-nesting
   (with-progress-pane (pane)

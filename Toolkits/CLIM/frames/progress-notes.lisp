@@ -56,8 +56,9 @@
   (display-progress-note note)
   nil)
 
-(defun note-progress-in-phases (numerator denominator phase-number n-phases
-                                &optional (note *current-progress-note*))
+(defun note-progress-in-phases (numerator
+                                &optional (denominator 1) (phase-number 1) (n-phases 1)
+                                  (note *current-progress-note*))
   (note-progress (+ (* (1- phase-number) denominator) numerator)
                  (* denominator n-phases)
                  note))
