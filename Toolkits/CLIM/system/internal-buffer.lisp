@@ -351,11 +351,6 @@
         for item = (aref items idx)
         do (smooth-insert-item cursor item)))
 
-(defun smooth-insert-items (cursor items &key start end)
-  (loop for idx from (or start 0) below (or end (length items))
-        for item = (aref items idx)
-        do (cluffer:insert-item cursor item)))
-
 (defun smooth-insert-line (cursor items &key start end)
   ;; This "insert" ignores a newline character.
   (loop for idx from (or start 0) below (or end (length items))

@@ -299,3 +299,23 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.types-share-an-editor.or-default-keeps-the-blank
     input.editor.types-share-an-editor
   0 :second t t)
+
+(define-regression input.editor.every-newline-makes-a-line.down-to-the-second-line
+    input.editor.every-newline-makes-a-line
+  "ab
+b" :set-buffer :next-line 0)
+
+(define-regression input.editor.every-newline-makes-a-line.kill-the-first-line
+    input.editor.every-newline-makes-a-line
+  "ab
+b" :set-buffer :kill-line 0)
+
+(define-regression input.editor.the-text-of-a-result-has-lines.backward
+    input.editor.the-text-of-a-result-has-lines
+  "ab
+b" :backward-word)
+
+(define-regression input.editor.a-click-keeps-the-lines-of-a-result.two-lines
+    input.editor.a-click-keeps-the-lines-of-a-result
+  "ab
+b")

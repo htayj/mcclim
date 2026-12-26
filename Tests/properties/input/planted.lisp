@@ -243,3 +243,15 @@
     (:suite :mcclim.properties.input :function climi::skip-left-blank)
   (lambda (stream type)
     (declare (ignore stream type))))
+
+(define-planted-defect input.newlines-are-items-of-a-line
+    (:suite :mcclim.properties.input :function climi::smooth-insert-input)
+  (lambda (cursor items &key (start 0) (end (length items)))
+    (loop for index from start below end
+          do (cluffer:insert-item cursor (aref items index)))))
+
+(define-planted-defect input.unparsed-text-loses-its-newlines
+    (:suite :mcclim.properties.input :function climi::unparse-item-after-cursor)
+  (lambda (cursor)
+    (climi::smooth-insert-line
+     cursor (climi::accept-result-items (climi::smooth-delete-item cursor)))))

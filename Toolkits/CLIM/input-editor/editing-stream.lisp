@@ -214,7 +214,7 @@ in the buffer of STREAM. To change the buffer set the place.")
     (let ((buffer (editor-buffer stream))
           (cursor (find-cursor stream :edit)))
       (smooth-clean-buffer buffer cursor)
-      (smooth-insert-items cursor items))
+      (smooth-insert-input cursor items))
     (redraw-input-buffer stream)
     items))
 
@@ -443,6 +443,15 @@ two pixels higher than HEIGHT leaves the cursor as it is."
   (and (accept-result-p item)
        (not (accept-result-atomic item))))
 
+;;; Put the text of an accept result in its place. A newline in the text makes a line.
+(defun unparse-item-after-cursor (cursor)
+  (let ((position (cursor-linear-position cursor)))
+    (smooth-insert-input cursor (accept-result-items (smooth-delete-item cursor)))
+    (setf (cursor-linear-position cursor) position)))
+
+(defun unparse-item-before-cursor (cursor)
+  (smooth-insert-input cursor (accept-result-items (smooth-erase-item cursor))))
+
 (defun update-cursor-position (cursor stream event)
   (let ((x (pointer-event-x event))
         (y (pointer-event-y event)))
@@ -452,8 +461,7 @@ two pixels higher than HEIGHT leaves the cursor as it is."
   ;; Unparse the accept result.
   (when-let ((item (smooth-item-after-cursor cursor)))
     (when (ie-unparse-accept-result-p item)
-      (smooth-delete-item cursor)
-      (smooth-insert-line cursor (accept-result-items item))
+      (unparse-item-after-cursor cursor)
       (redraw-input-buffer stream)
       (update-cursor-position cursor stream event))))
 
@@ -478,10 +486,7 @@ two pixels higher than HEIGHT leaves the cursor as it is."
        (smooth-forward-item cursor)
        (ie-forward-object self buffer event numeric-argument))
       ((ie-unparse-accept-result-p item)
-       (smooth-delete-item cursor)
-       (let ((position (cluffer:cursor-position cursor)))
-         (smooth-insert-items cursor (accept-result-items item))
-         (setf (cluffer:cursor-position cursor) position))
+       (unparse-item-after-cursor cursor)
        (ie-forward-object self buffer event numeric-argument))
       (t
        (call-next-method)))))
@@ -496,10 +501,7 @@ two pixels higher than HEIGHT leaves the cursor as it is."
        (smooth-forward-item cursor)
        (ie-forward-word self buffer event numeric-argument))
       ((ie-unparse-accept-result-p item)
-       (smooth-delete-item cursor)
-       (let ((position (cluffer:cursor-position cursor)))
-         (smooth-insert-items cursor (accept-result-items item))
-         (setf (cluffer:cursor-position cursor) position))
+       (unparse-item-after-cursor cursor)
        (ie-forward-word self buffer event numeric-argument))
       (t
        (call-next-method)))))
@@ -514,8 +516,7 @@ two pixels higher than HEIGHT leaves the cursor as it is."
        (smooth-backward-item cursor)
        (ie-backward-object self buffer event numeric-argument))
       ((ie-unparse-accept-result-p item)
-       (smooth-erase-item cursor)
-       (smooth-insert-items cursor (accept-result-items item))
+       (unparse-item-before-cursor cursor)
        (ie-backward-object self buffer event numeric-argument))
       (t
        (call-next-method)))))
@@ -530,8 +531,7 @@ two pixels higher than HEIGHT leaves the cursor as it is."
        (smooth-backward-item cursor)
        (ie-backward-word self buffer event numeric-argument))
       ((ie-unparse-accept-result-p item)
-       (smooth-erase-item cursor)
-       (smooth-insert-items cursor (accept-result-items item))
+       (unparse-item-before-cursor cursor)
        (ie-backward-word self buffer event numeric-argument))
       (t
        (call-next-method)))))
@@ -547,7 +547,7 @@ two pixels higher than HEIGHT leaves the cursor as it is."
        (ie-delete-object self buffer event numeric-argument))
       ((ie-unparse-accept-result-p item)
        (smooth-delete-item cursor)
-       (smooth-insert-items cursor (accept-result-items item))
+       (smooth-insert-input cursor (accept-result-items item))
        (ie-delete-object self buffer event numeric-argument))
       (t
        (call-next-method)))))
@@ -562,8 +562,7 @@ two pixels higher than HEIGHT leaves the cursor as it is."
        (smooth-backward-item cursor)
        (ie-erase-object self buffer event numeric-argument))
       ((ie-unparse-accept-result-p item)
-       (smooth-erase-item cursor)
-       (smooth-insert-items cursor (accept-result-items item))
+       (unparse-item-before-cursor cursor)
        (ie-erase-object self buffer event numeric-argument))
       (t
        (call-next-method)))))
