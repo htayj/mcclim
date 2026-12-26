@@ -93,6 +93,7 @@
 
 (defmethod medium-finish-output ((medium clx-medium))
   (when-let ((port (port medium)))
+    (free-collected-resources port)
     (when (medium-buffering-output-p medium)
       (when-let ((mirror (medium-drawable medium)))
         (swap-buffers mirror)))
@@ -100,6 +101,7 @@
 
 (defmethod medium-force-output ((medium clx-medium))
   (when-let ((port (port medium)))
+    (free-collected-resources port)
     (unless (medium-buffering-output-p medium)
       (xlib:display-force-output (clx-port-display port)))))
 

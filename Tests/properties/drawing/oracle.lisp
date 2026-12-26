@@ -411,10 +411,12 @@ may be inked, and TIPS pairs of a vertex and the tip of its miter."
      (dotimes (,x (image-width ,image))
        ,@body)))
 
-(defun drawing-check-operations (image operations &key (band 1) (dx 0) (dy 0) clip)
+(defun drawing-check-operations (image operations
+                                 &key (band 1) (dx 0) (dy 0) clip (tolerance 0))
   "Check IMAGE, on which only opaque OPERATIONS were drawn, moved by DX and DY and
 clipped to the region descriptor CLIP. The last operation that may touch a pixel
-decides it; where that one is not certain, any pixel will do."
+decides it; where that one is not certain, any pixel will do. The levels of an ink
+may differ by TOLERANCE, those of the background may not."
   (let ((layers (loop for operation in (reverse operations)
                       collect (cons (drawing-operation-classifier operation)
                                     (ink-pixel (realize (drawing-operation-ink operation))))))
@@ -432,7 +434,11 @@ decides it; where that one is not certain, any pixel will do."
                                 (:out))
                            finally (return *drawing-background*))))))
         (when expected
-          (holds (= expected (pixel image x y)) "at pixel (~D ~D)" x y))))
+          (if (= expected *drawing-background*)
+              (holds (= expected (pixel image x y)) "at pixel (~D ~D)" x y)
+              (holds (<= (pixel-distance expected (pixel image x y)) tolerance)
+                     "at pixel (~D ~D), ~8,'0X instead of ~8,'0X"
+                     x y (pixel image x y) expected)))))
     (classify (if (plusp inside) :inside-sampled :nothing-inside))))
 
 (defun drawing-image-of (operation &rest options)

@@ -145,6 +145,12 @@
 ;;; for the sheet to enable correct scrolling. This should go away when we pivot
 ;;; to a repaint queue where everything is batched. -- jd 2025-07-14
 
+(defgeneric output-changes-space-p (stream)
+  (:documentation "Whether the space that STREAM asks for differs because of its output.")
+  (:method (stream)
+    (declare (ignore stream))
+    t))
+
 (declaim (special *changing-space-requirements*))
 (defun seos-update-layout (stream)
   (if *changing-space-requirements*
@@ -166,7 +172,7 @@
               (needs-layout-p stream) nil
               (needs-scroll-p stream) nil
               region (stream-pop-dirty-region stream)))
-      (when layout-p
+      (when (and layout-p (output-changes-space-p stream))
         (seos-update-layout stream))
       (when scroll-p
         (seos-update-scroll stream))

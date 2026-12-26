@@ -140,7 +140,6 @@
 
 (define-presentation-translator default-translator
     (t nil global-command-table
-     :priority 100
      :gesture :select
      :tester ((object presentation context-type)
               (default-translator-applicable-p
@@ -215,6 +214,16 @@
     (write-char #\' stream))
   (present object 'form :stream stream))
 
+(defun expression-translator-applicable-p (object presentation context-type)
+  "The identity comes first: a symbol clicked on for a T stays a symbol."
+  (not (default-translator-applicable-p
+        object (presentation-type presentation) context-type)))
+
+(defun form-translator-applicable-p (object presentation context-type)
+  "FORM is a subtype of EXPRESSION, but nothing is quoted where an expression will do."
+  (and (expression-translator-applicable-p object presentation context-type)
+       (not (presentation-subtypep 'expression context-type))))
+
 (macrolet ((%frob-exp (type-name)
              (let ((expression-translator-name (symbol-concat
                                                 type-name
@@ -222,6 +231,10 @@
                `(define-presentation-translator ,expression-translator-name
                     (,type-name expression global-command-table
                                 :gesture :select
+                                :tester ((object presentation context-type)
+                                         (expression-translator-applicable-p
+                                          object presentation context-type))
+                                :tester-definitive t
                                 :menu nil)
                   (object)
                   object)))
@@ -230,6 +243,10 @@
               `(define-presentation-translator ,form-translator-name
                    (,type-name form global-command-table
                                :gesture :select
+                               :tester ((object presentation context-type)
+                                        (form-translator-applicable-p
+                                         object presentation context-type))
+                               :tester-definitive t
                                :menu nil
                                :documentation document-form-translator)
                  (object)
@@ -239,6 +256,10 @@
                `(define-presentation-translator ,form-translator-name
                     (,type-name form global-command-table
                                 :gesture :select
+                                :tester ((object presentation context-type)
+                                         (form-translator-applicable-p
+                                          object presentation context-type))
+                                :tester-definitive t
                                 :menu nil
                                 :documentation document-form-translator)
                   (object)
@@ -266,13 +287,19 @@
 
 (define-presentation-translator sequence-to-expression
     ((sequence t) expression global-command-table
-     :gesture :select :menu nil)
+     :gesture :select :menu nil
+     :tester ((object presentation context-type)
+              (expression-translator-applicable-p object presentation context-type))
+     :tester-definitive t)
     (object)
   object)
 
 (define-presentation-translator sequence-to-form
     ((sequence t) form global-command-table
      :gesture :select :menu nil
+     :tester ((object presentation context-type)
+              (form-translator-applicable-p object presentation context-type))
+     :tester-definitive t
      :documentation document-form-translator)
     (object)
   (if (constantp object)
@@ -282,8 +309,10 @@
 (define-presentation-translator expression-to-form
     (expression form global-command-table
      :gesture :select
-     :menu nil
-     :priority 11)
+     :tester ((object presentation context-type)
+              (form-translator-applicable-p object presentation context-type))
+     :tester-definitive t
+     :menu nil)
   (object)
   (if (or (consp object)
           (and (symbolp object)

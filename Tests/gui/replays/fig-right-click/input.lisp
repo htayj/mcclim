@@ -1,0 +1,25 @@
+(in-package "GUI-DRIVER")
+
+(defun drag (button from to)
+  (xd "mousemove" "--window" *win* (first from) (second from) "mousedown" button "sleep" ".2"
+      "mousemove" "--window" *win* (floor (+ (first from) (first to)) 2)
+      (floor (+ (second from) (second to)) 2) "sleep" ".1"
+      "mousemove" "--window" *win* (first to) (second to) "sleep" ".2" "mouseup" button)
+  (settle))
+
+(defun exercise ()
+  (settle)
+  (click 110 410)
+  (click 30 80)
+  (click 12 240)
+  (drag 1 '(410 120) '(660 290))
+  (away)
+  (snap "drawn")
+  (drag 3 '(535 205) '(535 305))
+  (wait-for-log "MOVE")
+  (away)
+  (snap "moved")
+  (assert (plusp (diff "drawn" "moved")) () "The figure did not move")
+  (click 15 13 .22)
+  (click 18 46 .6)
+  (wait-for-log "Fig stopped"))

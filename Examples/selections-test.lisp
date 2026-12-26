@@ -137,19 +137,19 @@
   (defcopy copy-float float))
 
 (define-selection-translator int->float
-    (integer float global-command-table) (object)
+    (integer float selections-test) (object)
   (coerce object 'float))
 
 (define-selection-translator figure->int
-    (figure integer global-command-table) (object)
+    (figure integer selections-test) (object)
   (values 31337 'integer))
 
 (define-selection-translator image->int
-    (image integer global-command-table) (object)
+    (image integer selections-test) (object)
   42)
 
 (define-selection-translator int->string
-    (integer string global-command-table) (object)
+    (integer string selections-test) (object)
   (format nil "~d" object))
 
 ;;; this selection translator shows how to add testers to translators.
@@ -158,15 +158,15 @@
   (parse-integer obj :junk-allowed t))
 
 (define-selection-translator string->int
-    (string integer global-command-table :tester test--string->int) (object)
+    (string integer selections-test :tester test--string->int) (object)
   (values (parse-integer object :junk-allowed t) 'integer))
 
 (define-selection-translator figure->string
-    (figure string global-command-table) (object)
+    (figure string selections-test) (object)
   (caption object))
 
 (define-selection-translator figure->image
-    (figure image global-command-table) (object)
+    (figure image selections-test) (object)
   object)
 
 ;; (find-application-frame 'selections-test)

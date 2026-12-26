@@ -1,0 +1,17 @@
+(in-package "GUI-DRIVER")
+
+(defun logged-position ()
+  (wait-for-log "AT (")
+  (read-from-string (app-log) t nil :start (+ 3 (search "AT (" (app-log)))))
+
+(defun exercise ()
+  (settle)
+  (destructuring-bind (x y) (logged-position)
+    (click x y)
+    (settle)
+    (key "ctrl+v")
+    (wait-for-log "PASTED")
+    (snap "pasted")
+    (dolist (expected '("(STRING \"42\")" "(INTEGER 42)" "(FLOAT 42.0)"))
+      (assert (search expected (app-log)) () "~A was not pasted" expected)))
+  (key "ctrl+l"))

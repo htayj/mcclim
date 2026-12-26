@@ -1,0 +1,16 @@
+(in-package "GUI-DRIVER")
+
+(defun number-after (prefix)
+  (let ((log (app-log)))
+    (parse-integer log :start (+ (search prefix log) (length prefix)) :junk-allowed t)))
+
+(defun exercise ()
+  (unless (wait-until (lambda () (search "DRAWN" (app-log))) :timeout 60)
+    (error "The patterns were not drawn"))
+  (settle)
+  (let ((made (number-after "MADE ")) (kept (number-after "KEPT ")))
+    (format t "~&PIXMAPS ~D made, ~D kept~%" made kept)
+    (assert (< kept 20) () "~D of ~D pixmaps stay on the server" kept made))
+  (xd "windowfocus" *win*)
+  (xd "key" "q")
+  (wait-for-log "STOPPED"))

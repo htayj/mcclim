@@ -548,45 +548,41 @@ file and the PNG file to make, draws from it."
          5)
         (frequency (2 nil) (1 (gen-canvas-rectangle))))))
 
-(defun drawing-check-scene (image scene band)
+;;; Ghostscript makes the level 127 of the 0.5 in a document, where 127.5 is exact.
+(defconstant +ghostscript-tolerance+ 1)
+
+(defun drawing-check-scene (image scene band &optional (tolerance 0))
   (destructuring-bind (operations transformation clip) (rest scene)
     (declare (ignore transformation))
-    (drawing-check-operations image operations :band band :clip clip)))
+    (drawing-check-operations image operations :band band :clip clip
+                                               :tolerance tolerance)))
 
 (defproperty drawing.backend.svg-agrees-with-raster
     ((scene (gen-drawing-portable-scene)))
     (:suite :mcclim.properties.drawing :cost :heavy
-     :skip-when (if (deep-budget-p)
-                    (drawing-program-missing "rsvg-convert")
-                    "deep budget only"))
+     :skip-when (drawing-program-missing "rsvg-convert"))
   (drawing-check-scene (render-scene scene) scene 2)
   (drawing-check-scene (drawing-svg-image scene) scene 2))
 
 (defproperty drawing.backend.pdf-agrees-with-raster
     ((scene (gen-drawing-portable-scene)))
     (:suite :mcclim.properties.drawing :cost :heavy
-     :skip-when (if (deep-budget-p)
-                    (drawing-program-missing "gs")
-                    "deep budget only"))
+     :skip-when (drawing-program-missing "gs"))
   (drawing-check-scene (render-scene scene) scene 2)
-  (drawing-check-scene (drawing-pdf-image scene) scene 2))
+  (drawing-check-scene (drawing-pdf-image scene) scene 2 +ghostscript-tolerance+))
 
 (defproperty drawing.backend.ps-agrees-with-raster
     ((scene (gen-drawing-portable-scene)))
     (:suite :mcclim.properties.drawing :cost :heavy
-     :skip-when (if (deep-budget-p)
-                    (drawing-program-missing "gs")
-                    "deep budget only"))
+     :skip-when (drawing-program-missing "gs"))
   (drawing-check-scene (render-scene scene) scene 2)
-  (drawing-check-scene (drawing-ps-image scene) scene 2))
+  (drawing-check-scene (drawing-ps-image scene) scene 2 +ghostscript-tolerance+))
 
 (defproperty drawing.backend.documents-paint-a-union-once
     ((region (gen-drawing-composed-region :union)) (color (gen-ink))
      (opacity (gen-member 1/2 1/4 3/4)) (type (gen-member :svg :pdf :ps)))
     (:suite :mcclim.properties.drawing :cost :heavy
-     :skip-when (if (deep-budget-p)
-                    (or (drawing-program-missing "gs") (drawing-program-missing "rsvg-convert"))
-                    "deep budget only"))
+     :skip-when (or (drawing-program-missing "gs") (drawing-program-missing "rsvg-convert")))
   (classify type)
   (let* ((ink (realize (list :translucent color opacity)))
          (once (ink-pixel (compose-over ink +white+)))
@@ -607,14 +603,12 @@ file and the PNG file to make, draws from it."
     ((shape (gen-drawing-area)) (ink (gen-ink)) (line-style (gen-drawing-solid-line-style)))
     (:suite :mcclim.properties.drawing
      :cost :heavy
-     :skip-when (if (deep-budget-p)
-                    (drawing-program-missing "gs")
-                    "deep budget only"))
+     :skip-when (drawing-program-missing "gs"))
   (let ((scene (list :scene
                      (list (list (if (eq (first shape) :polygon) :draw-polygon :draw-ellipse)
                                  shape t ink line-style))
                      nil nil)))
-    (drawing-check-scene (drawing-pdf-image scene) scene 1)))
+    (drawing-check-scene (drawing-pdf-image scene) scene 1 +ghostscript-tolerance+)))
 
 ;;; Line widths, read from the documents
 
