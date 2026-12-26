@@ -249,7 +249,7 @@ Next to the tables, by reading only:
 
 ## Two processes lay out one frame
 
-Not fixed. Tried on master 678d1df5 with two stream panes without scroll bars in
+Tried on master 678d1df5 with two stream panes without scroll bars in
 `(horizontally () (1/2 left) (1/2 right))`, in a window 1000 pixels wide.
 
 **One process.** The end does not depend on who draws first, on CLX and on SDL2. The state
@@ -263,15 +263,40 @@ its output, and `merge-one-option` lets that win over a `:max-width` of the user
 CLIM a pane follows its output only where the user gives `:compute`
 (`compute-space-for-clim-stream-pane`). Both are read; Genera was not asked.
 
-**Two processes.** The layout of a frame is not protected. `seos-finish-output` holds a lock of
+**Two processes.** The layout of a frame was not protected. `seos-finish-output` holds a lock of
 its own stream, but it lays out the whole frame, and two streams have two locks. In 44 of 100
 rounds without any pause the right pane ended with a width of 0. In 2 of 100 it did so when the
 processes started up to 40 ms apart, and in none of 60 with another definition of the panes. In
 each wrong round the cached space requirements of both panes were right, and laying out the
 frame once more gave the right end. So the requirements are not lost: a process that has
-divided the space before the other pane grew writes its result last. That order is concluded
-from the ends, not traced. The gate that failed showed the same with the left pane at 0, which
-these rounds did not show.
+divided the space before the other pane grew writes its result last. The property below puts
+the two in this order and gets the same end.
+
+**The fix.** `call-with-only-layout` lets one process at a time lay out a top-level sheet. Who asks
+while a layout runs leaves a note on the sheet and goes on. The process that runs the layout
+repeats it until there is no note.
+
+- *Why nobody waits.* A layout repaints the panes that it moves, and a repaint takes the lock of
+  the output history. The process that asks may hold that lock. If it waited for the layout,
+  both could wait for ever. The lock of the notes is held only to read and set two slots. This
+  is concluded from the code; the deadlock was not provoked.
+- *What is noted.* Whether the frame has to find its own size again, or only to divide the
+  size that it has. A new size is already on the sheet when the note is left.
+- *A repeat forgets all space requirements first.* A running layout can store a requirement just
+  after another process has cleared it.
+- *A pane that asks from inside the layout* leaves a note too. An inner layout would run at once,
+  and the outer one would then write its older division over it.
+- *A throw or an error* out of a layout ends it and leaves a note for the next layout, which makes
+  up for it.
+
+What remains:
+
+- Who leaves a note goes on before the layout is done, and may read the old sizes for a moment.
+  This can happen only while another process lays out the same frame.
+- A process that asks again and again keeps the one that runs the layout busy.
+- A pane in a viewport lays out its own part and does not come here. A pane that grew in a
+  scroller while the frame was resized gave the right end in 100 of 100 rounds, before the fix
+  and with it.
 
 ## Properties
 
@@ -287,6 +312,7 @@ these rounds did not show.
 | `tables.entries-stay-found` | While 1 to 3 processes add 400 entries each, 1 to 3 others find every entry that was added, with its own value |
 | `shared.*` | See above |
 | `frames.fault-does-not-stop-neighbour` | A frame in its own process signals at one of 8 places and is held in the debugger. The other frame on the port answers 1 to 4 commands. The first goes on after its restart, and both end |
+| `threads.layout.nothing-asked-is-lost` | A pane grows while the frame is laid out, by another thread, by the same one, or before a throw. The end is that of a new frame with these sizes |
 
 Differences from the brief:
 

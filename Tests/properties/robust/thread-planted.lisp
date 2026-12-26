@@ -193,3 +193,26 @@
   (lambda (sheet region)
     (declare (ignore sheet region))
     nil))
+
+(define-planted-defect threads.layouts-run-at-once
+    (:suite :mcclim.properties.threads
+     :method (climi::call-with-only-layout (climi::top-level-sheet-pane t t)))
+  (lambda (sheet size function)
+    (declare (ignore sheet size))
+    (funcall function)))
+
+(define-planted-defect threads.a-repeated-layout-uses-old-requirements
+    (:suite :mcclim.properties.threads :function climi::forget-space-requirements)
+  (lambda (sheet)
+    (unless (climi::layout-process (climi::get-top-level-sheet sheet))
+      (call-original sheet))))
+
+(define-planted-defect threads.a-throw-leaves-the-layout-running
+    (:suite :mcclim.properties.threads
+     :method (climi::call-with-only-layout (climi::top-level-sheet-pane t t)))
+  (lambda (sheet size function)
+    (let ((finished nil))
+      (unwind-protect (multiple-value-prog1 (call-original sheet size function)
+                        (setf finished t))
+        (unless finished
+          (setf (climi::layout-process sheet) :gone))))))

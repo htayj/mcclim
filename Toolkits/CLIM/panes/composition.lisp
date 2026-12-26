@@ -222,11 +222,81 @@
     :initform 0
     :accessor unconfirmed-visibility-changes
     :documentation "How many times the sheet was enabled or disabled by the
-application since the last such change that a map or unmap event confirmed."))
+application since the last such change that a map or unmap event confirmed.")
+   (layout-lock
+    :initform (clim-sys:make-lock "layout")
+    :reader layout-lock)
+   (layout-process
+    :initform nil
+    :accessor layout-process
+    :documentation "The process that lays out the contents, or NIL.")
+   (asked-layout
+    :initform nil
+    :type (member nil :own :current)
+    :accessor asked-layout
+    :documentation "What was asked for in the meantime. See CALL-WITH-ONLY-LAYOUT."))
   (:documentation "For the first pane in the layout."))
 
 (defun top-level-sheet-pane-p (pane)
   (typep pane 'top-level-sheet-pane))
+
+;;; A layout repaints the panes that it moves, which takes the locks of their output
+;;; histories, and the process that asks for a layout may hold one of these. So nobody waits
+;;; for a layout. Who asks for one while another one runs only leaves a note, and the
+;;; process that runs it goes on until there is none. LAYOUT-LOCK is held only to read and
+;;; set the slots.
+
+(defmethod call-with-only-layout ((sheet top-level-sheet-pane) size function)
+  (let ((process (clim-sys:current-process)))
+    (labels ((leave-note (size)
+               (when (or (eq size :own) (null (asked-layout sheet)))
+                 (setf (asked-layout sheet) size)))
+             (start ()
+               (clim-sys:with-lock-held ((layout-lock sheet))
+                 (cond ((null (layout-process sheet))
+                        (setf (layout-process sheet) process)
+                        :first)
+                       ((and (eq process (layout-process sheet))
+                             (not (eq sheet *sheet-in-layout*)))
+                        :within)
+                       (t
+                        (leave-note size)
+                        :noted))))
+             (next ()
+               (clim-sys:with-lock-held ((layout-lock sheet))
+                 (or (shiftf (asked-layout sheet) nil)
+                     (setf (layout-process sheet) nil))))
+             (stop (size)
+               (clim-sys:with-lock-held ((layout-lock sheet))
+                 (leave-note size)
+                 (setf (layout-process sheet) nil)))
+             (repeat (size)
+               (forget-space-requirements sheet)
+               (if (eq size :own)
+                   (%layout-sheet sheet)
+                   (multiple-value-call #'allocate-space
+                     sheet (bounding-rectangle-size sheet)))))
+      (ecase (start)
+        (:noted)
+        (:within (funcall function))
+        (:first
+         (let ((running size))
+           (unwind-protect
+                (progn
+                  (funcall function)
+                  (loop while (setf running (next))
+                        do (repeat running)))
+             ;; The next layout makes up for one that ends with a throw.
+             (when running
+               (stop running))))))
+      nil)))
+
+(defmethod allocate-space :around ((sheet top-level-sheet-pane) width height)
+  (declare (ignore width height))
+  (call-with-only-layout sheet :current
+                         (lambda ()
+                           (let ((*sheet-in-layout* sheet))
+                             (call-next-method)))))
 
 (defmethod change-space-requirements ((pane top-level-sheet-pane)
                                       &rest space-req-keys
@@ -1109,10 +1179,7 @@ application since the last such change that a map or unmap event confirmed."))
     ;; transformation and region of the child and the scrollbars.
     ;;
     ;; Step 1: Allocate space of CHILD. This will resize but not move CHILD.
-    (map-over-sheets (lambda (sheet)
-                       (when (typep sheet 'layout-protocol-mixin)
-                         (setf (pane-space-requirement sheet) nil)))
-                     child)
+    (forget-space-requirements child)
     (let* ((child-space (compose-space child :width width :height height))
            ;;      brutal vvv
            (child-width  (max (space-requirement-width  child-space) width))
