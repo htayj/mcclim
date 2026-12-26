@@ -38,7 +38,7 @@ ends as expected.")
     (report "~%UNHANDLED ~A~%~A" text stack)
     (when known
       (report "KNOWN FAILURE"))
-    (sb-ext:exit :code (if known 0 1) :abort t)))
+    (gui-log:leave :code (if known 0 1))))
 
 (setf sb-ext:*invoke-debugger-hook* #'quit-on-condition)
 
@@ -132,4 +132,4 @@ input is most interesting."
     (destructuring-bind (seed rounds inputs &rest names) (driver-arguments)
       (declare (ignore seed inputs))
       (run-examples names (parse-integer rounds))))
-(sb-ext:exit :code 0 :abort t)
+(gui-log:leave)
