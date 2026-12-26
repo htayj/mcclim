@@ -80,3 +80,14 @@
           (,(make-text-style nil nil :larger))
           ;; Must be returned as-is
           (,(make-text-style :fix :roman 10) :no-op))))
+
+(test merge-text-styles.relative-sizes
+  "A relative size stays as it is until it is merged with a size."
+  (flet ((size (size1 size2)
+           (text-style-size (merge-text-styles (make-text-style nil nil size1)
+                                               (make-text-style nil nil size2)))))
+    (is (eq :larger (size :larger nil)))
+    (is (eq :smaller (size :smaller nil)))
+    (is (eq :normal (size :larger :small)))
+    (is (eql 16 (size :larger 12)))
+    (is (null (size nil nil)))))

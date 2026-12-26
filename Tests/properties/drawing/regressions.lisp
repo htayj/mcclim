@@ -10,7 +10,10 @@
   drawing.clip.polygons-signal-nothing (:polygon (20 17) (-2 20) (0 0)))
 
 (define-regression drawing.options.text-style-merges-with-the-current-one.pin-1
-  drawing.options.text-style-merges-with-the-current-one nil nil 8 nil)
+  drawing.options.text-style-merges-with-the-current-one nil nil 8 nil nil)
+
+(define-regression drawing.options.text-style-merges-with-the-current-one.pin-2
+  drawing.options.text-style-merges-with-the-current-one nil nil :larger nil nil)
 
 (define-regression drawing.options.assigned-ink-is-undone.pin-1
   drawing.options.assigned-ink-is-undone (:rgb 0 0 0) (:rgb 1 0 0))

@@ -32,6 +32,15 @@
   (lambda (value)
     (values (truncate (* 255 value)))))
 
+(define-planted-defect drawing.nulls-are-filled-from-the-default
+    (:suite :mcclim.properties.drawing :function climi::do-graphics-with-options-internal)
+  (lambda (medium function &rest options &key text-style &allow-other-keys)
+    (if text-style
+        (apply #'call-original medium function
+               :text-style (merge-text-styles text-style (medium-merged-text-style medium))
+               options)
+        (apply #'call-original medium function options))))
+
 (define-planted-defect drawing.painters-order-reversed
     (:suite :mcclim.properties.drawing :function draw-scene)
   (lambda (stream scene)

@@ -31,7 +31,7 @@
        line-unit line-thickness
        (line-dashes nil dashes-p)
        line-joint-shape line-cap-shape
-       (text-style nil text-style-p)
+       text-style
        (text-family nil text-family-p)
        (text-face nil text-face-p)
        (text-size nil text-size-p)
@@ -63,17 +63,15 @@
                  new-line-style))))
          (compute-text ()
            (when (or text-style text-family-p text-face-p text-size-p)
-             (let* ((merged-text-style (medium-merged-text-style medium))
-                    (text-style (if text-style-p
-                                    (merge-text-styles text-style merged-text-style)
-                                    merged-text-style))
+             (let* ((old-text-style (medium-text-style medium))
+                    (text-style (merge-text-styles text-style old-text-style))
                     (text-style (if (or text-family-p text-face-p text-size-p)
                                     (merge-text-styles (make-text-style text-family
                                                                         text-face
                                                                         text-size)
                                                        text-style)
                                     text-style)))
-               (unless (text-style-equalp text-style merged-text-style)
+               (unless (text-style-equalp text-style old-text-style)
                  text-style))))
          (compute-ldir ()
            (when ldir-p

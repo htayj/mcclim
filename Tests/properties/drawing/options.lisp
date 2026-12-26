@@ -233,19 +233,21 @@
 
 (defproperty drawing.options.text-style-merges-with-the-current-one
     ((family (gen-member nil :fix :serif :sans-serif)) (face (gen-member nil :roman :bold))
-     (size (frequency (1 nil) (1 (gen-integer-in 8 20))))
-     (current-face (gen-member nil :roman :italic)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "null components are filled from the default text style")
+     (size (frequency (1 nil) (1 (gen-integer-in 8 20)) (1 (gen-member :smaller :larger))))
+     (current-face (gen-member nil :roman :italic))
+     (current-size (gen-member nil :small 12)))
+    (:suite :mcclim.properties.drawing)
   (with-raster-image (stream :width 8 :height 8)
-    (let ((current (make-text-style nil current-face nil))
+    (let ((current (make-text-style nil current-face current-size))
           (style (make-text-style family face size)))
       (setf (medium-text-style stream) current)
       (with-drawing-options (stream :text-style style)
         (holds (equal (multiple-value-list
                        (text-style-components (merge-text-styles style current)))
                       (multiple-value-list
-                       (text-style-components (medium-text-style stream)))))))))
+                       (text-style-components (medium-text-style stream)))))
+        (unless (or size current-size)
+          (holds (null (text-style-size (medium-text-style stream)))))))))
 
 (defmacro drawing-check-setf-undone ((stream options reader value) &body checks)
   "Bind a component, assign VALUE to it inside and run CHECKS outside, with the
