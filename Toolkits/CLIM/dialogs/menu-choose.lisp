@@ -23,8 +23,6 @@
 ;;; - Documentation.
 ;;;
 ;;; - Empty menu.
-;;;
-;;; - :DIVIDER type menu items.
 
 (in-package #:clim-internals)
 
@@ -94,6 +92,19 @@
                                                 (medium-background stream)))
             (princ (menu-item-display menu-item) stream))))))
 
+(defun menu-items-width (items item-printer stream)
+  "The width of the widest item that is no divider, and at least 50."
+  (reduce #'max items
+          :key (lambda (item)
+                 (if (eq (menu-item-option item :type) :divider)
+                     0
+                     (bounding-rectangle-width
+                      (with-output-to-output-record (stream)
+                        (with-text-style (stream (menu-item-option
+                                                  item :style '(:sans-serif nil nil)))
+                          (funcall item-printer item stream))))))
+          :initial-value 50))
+
 ;; Spec function.
 (defun draw-standard-menu
     (stream presentation-type items default-item
@@ -137,11 +148,12 @@
                                                '(:sans-serif nil nil)))
                        (funcall item-printer item stream)))
                     (:divider
-                     ;; FIXME: Should draw a line instead.
-                     (with-text-style (stream (menu-item-option
-                                               item :style
-                                               '(:sans-serif :italic nil)))
-                       (funcall item-printer item stream)))))
+                     (draw-line* stream 0 0
+                                 (or (menu-item-option item :width)
+                                     (menu-items-width items item-printer stream))
+                                 0
+                                 :line-thickness (menu-item-option item :thickness 1)
+                                 :ink (menu-item-option item :ink *3d-dark-color*)))))
                 :presentation-type nil
                 :x-spacing x-spacing
                 :y-spacing y-spacing
