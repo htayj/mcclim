@@ -201,9 +201,7 @@ top-left. Useful when we iterate over the same array and mutate its state."
                                  (let* ((rgba/dest (aref image-array ,y ,x))
                                         (rgba/flip (logxor rgba rgba/dest)))
                                    (let-rgba ((r.fg g.fg b.fg) rgba/flip)
-                                     (let-rgba ((r.bg g.bg b.bg a.bg) rgba/dest)
-                                       (octet-blend-function* r.fg g.fg b.fg a.fg
-                                                              r.bg g.bg b.bg a.bg))))))))
+                                     (blend-pixel r.fg g.fg b.fg a.fg rgba/dest)))))))
              ,form))
         (fill-form/fill
           `(macrolet ((src-value (x y)
@@ -214,9 +212,8 @@ top-left. Useful when we iterate over the same array and mutate its state."
                         `(if-alpha (,x ,y)
                            (setf (aref image-array ,y ,x) rgba)
                            (setf (aref image-array ,y ,x)
-                                 (let-rgba ((r.bg g.bg b.bg a.bg) (aref image-array ,y ,x))
-                                   (octet-blend-function* r.fg g.fg b.fg a.fg
-                                                          r.bg g.bg b.bg a.bg))))))
+                                 (blend-pixel r.fg g.fg b.fg a.fg
+                                              (aref image-array ,y ,x))))))
              ,form)))
     (if (eq type 'standard-flipping-ink)
         fill-form/flip
@@ -358,11 +355,27 @@ top-left. Useful when we iterate over the same array and mutate its state."
           (%byte-blend-value b.fg b.bg a.fg a.bg)
           (%prelerp a.fg a.bg a.bg)))
 
+(declaim (ftype (function (octet octet octet octet octet octet octet octet)
+                          (values argb-pixel &optional))
+                octet-blend-function*))
 (defun octet-blend-function* (r.fg g.fg b.fg a.fg r.bg g.bg b.bg a.bg)
   (logior (ash (%prelerp a.fg a.bg a.bg)               24)
           (ash (%byte-blend-value r.fg r.bg a.fg a.bg) 16)
           (ash (%byte-blend-value g.fg g.bg a.fg a.bg)  8)
           (ash (%byte-blend-value b.fg b.bg a.fg a.bg)  0)))
+
+(declaim (inline blend-pixel)
+         (ftype (function (octet octet octet octet argb-pixel) (values argb-pixel &optional))
+                blend-pixel))
+(defun blend-pixel (r.fg g.fg b.fg a.fg pixel)
+  "OCTET-BLEND-FUNCTION* on PIXEL. An opaque pixel needs no division."
+  (let-rgba ((r.bg g.bg b.bg a.bg) pixel)
+    (if (= a.bg #xff)
+        (logior #xff000000
+                (ash (%lerp r.bg r.fg a.fg) 16)
+                (ash (%lerp g.bg g.fg a.fg) 8)
+                (%lerp b.bg b.fg a.fg))
+        (octet-blend-function* r.fg g.fg b.fg a.fg r.bg g.bg b.bg a.bg))))
 
 (declaim (inline octet-rgba-blend-function)
          (ftype (function (octet octet octet octet octet octet octet octet)
