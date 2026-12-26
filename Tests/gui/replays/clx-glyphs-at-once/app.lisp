@@ -1,8 +1,7 @@
 (in-package "CLIM-USER")
 
 (defparameter *texts* '("ABCDEFGHIJKLMNOPQRSTU" "VWXYZabcdefghijklmnop" "qrstuvwxyz0123456789")
-  "Short enough for half of the window. A pane grows with its output, whatever its
-:MAX-WIDTH is, and then the place of the glyphs depends on who draws first.")
+  "Short enough for half of the window, so that every glyph can be seen.")
 
 (defvar *pause* nil
   "True while a process that reads the state of the glyphs waits, so that another one

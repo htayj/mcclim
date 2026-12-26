@@ -176,6 +176,7 @@
                        :default-view (make-instance 'file-manager-view))
    (explanation :application
                 :scroll-bars nil
+                :height :compute
                 :display-time t
                 :display-function (lambda (frame stream)
                                     (declare (ignore frame))

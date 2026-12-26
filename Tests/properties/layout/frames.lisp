@@ -380,3 +380,76 @@
       (setf (frame-manager frame) manager)
       (holds (eq manager (frame-manager frame)))
       (holds (eq state (frame-state frame))))))
+
+;;; Stream panes without a viewport
+
+(defclass layout-stream-pane (application-pane) ())
+
+(defmethod allocate-space :after ((pane layout-stream-pane) width height)
+  (declare (ignore width height))
+  (incf *layout-allocations*))
+
+(defun layout-stream-axis (extent user limit)
+  "The size, the least and the greatest size of a pane that shows EXTENT pixels."
+  (let* ((size (case user
+                 ((nil) 100)
+                 (:compute (min extent (or limit +fill+)))
+                 (t user)))
+         (least (if user size 0))
+         (most (max least (cond (limit) (user size) (t +fill+)))))
+    (list (climi::clamp size least most) least most)))
+
+(defun gen-layout-stream-options ()
+  (generator (tuple (gen-member nil :compute 60) (gen-member nil 40 500))))
+
+(defproperty layout.stream-pane.only-compute-follows-the-output
+    ((across (gen-layout-stream-options)) (down (gen-layout-stream-options))
+     (right (gen-integer-in 1 300)) (bottom (gen-integer-in 1 300))
+     (more (gen-integer-in 0 200)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (destructuring-bind ((width max-width) (height max-height)) (list across down)
+    (layout-with-wrapped (frame 'layout-stream-pane
+                                :width width :max-width max-width
+                                :height height :max-height max-height)
+      (layout-frame frame 200 200)
+      (let ((pane (layout-wrapped-pane frame 'clim-stream-pane)))
+        (flet ((show (right bottom)
+                 (prog1 (layout-counting ()
+                          (draw-rectangle* pane 0 0 right bottom)
+                          (finish-output pane))
+                   (holds (equal (append (layout-stream-axis right width max-width)
+                                         (layout-stream-axis bottom height max-height))
+                                 (layout-requirement pane))))))
+          (show right bottom)
+          (holds (zerop (show right bottom)))
+          (let ((before (layout-requirement pane))
+                (allocations (show (+ right more) (+ bottom more))))
+            (holds (eq (zerop allocations) (equal before (layout-requirement pane))))))))))
+
+(defproperty layout.stream-pane.larger-window-shows-what-was-cut-off
+    ((right (gen-integer-in 1 300)) (bottom (gen-integer-in 1 300)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (layout-with-wrapped (frame 'application-pane)
+    (layout-frame frame 50 50)
+    (let ((pane (layout-wrapped-pane frame 'clim-stream-pane)))
+      (draw-rectangle* pane 0 0 right bottom)
+      (finish-output pane)
+      (holds (equal '(50 50) (mapcar #'round (layout-sizes pane))))
+      (layout-frame frame 300 300)
+      (holds (region-contains-region-p (climi::sheet-visible-region pane)
+                                       (stream-output-history pane)))
+      (holds (region-equal (make-rectangle* 0 0 right bottom)
+                           (bounding-rectangle (stream-output-history pane)))))))
+
+(defproperty layout.stream-pane.kinds-that-follow-their-output
+    ((type (gen-member 'title-pane 'command-menu-pane 'climi::accept-values-pane))
+     (width (gen-member nil 60)) (right (gen-integer-in 1 300)) (bottom (gen-integer-in 1 300)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (layout-with-wrapped (frame type :display-function nil :width (or width :compute))
+    (layout-frame frame 200 200)
+    (let ((pane (layout-wrapped-pane frame 'clim-stream-pane)))
+      (draw-rectangle* pane 0 0 right bottom)
+      (finish-output pane)
+      (let ((size (or width right)))
+        (holds (equal (list size size +fill+ bottom bottom bottom)
+                      (layout-requirement pane)))))))
