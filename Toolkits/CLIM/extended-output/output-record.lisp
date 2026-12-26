@@ -1220,16 +1220,11 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                        (,method-name stream ,@arg-names)))))))))))
 
 (defun fix-line-style-unit (graphic medium)
-  (let* ((line-style (graphics-state-line-style graphic))
-         (thickness (line-style-effective-thickness line-style medium)))
-    (unless (eq (line-style-unit line-style) :normal)
-      (let ((dashes (line-style-effective-dashes line-style medium)))
-        (setf (graphics-state-line-style graphic)
-              (make-line-style :thickness thickness
-                               :joint-shape (line-style-joint-shape line-style)
-                               :cap-shape (line-style-cap-shape line-style)
-                               :dashes dashes))))
-    thickness))
+  (let ((line-style (graphics-state-line-style graphic)))
+    (unless (member (line-style-unit line-style) '(:normal :device))
+      (setf (graphics-state-line-style graphic)
+            (line-style-in-device-units line-style medium)))
+    (line-style-effective-thickness line-style medium)))
 
 ;;; Helper function
 (defun normalize-coords (dx dy &optional unit)
@@ -2578,7 +2573,6 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
 (defmethod clear-output-record :after ((obj standard-updating-output-record))
   (clear-map obj))
 
-;; XXX Update :{X,Y}-OFFSET? -- jd 2024-01-12
 #+ (or)
 (defmethod replay-output-record ((record updating-output-record) stream
                                  &optional region (x-offset 0) (y-offset 0))

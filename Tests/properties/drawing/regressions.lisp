@@ -126,3 +126,16 @@
 (define-regression drawing.text.cursor-motion-is-additive.text-measured-short
     drawing.text.cursor-motion-is-additive
     "a" "aa" (:text-style :fix :roman 8))
+
+(define-regression drawing.line.width-in-coordinate-units.device-units-called-normal
+    drawing.line.width-in-coordinate-units 3 2 :coordinate nil)
+
+(define-regression drawing.backend.pdf-text-agrees-with-text-size.foreign-glyphs-measured-narrow
+    drawing.backend.pdf-text-agrees-with-text-size
+    "αβa" :sans-serif :roman)
+
+(define-regression drawing.design.moved-tile-fills-the-plane.pin-1
+    drawing.design.moved-tile-fills-the-plane 2 0 0)
+
+(define-regression drawing.design.moved-tile-fills-the-plane.pin-2
+    drawing.design.moved-tile-fills-the-plane 7 3 -5)

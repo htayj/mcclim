@@ -15,7 +15,6 @@
                 #:atan*
 
                 #:get-transformation
-                #:untransform-angle
                 #:with-transformed-position
 
                 #:maxf

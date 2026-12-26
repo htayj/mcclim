@@ -53,3 +53,14 @@
   robust.raster.window-equals-repaint :document (((:command 2) nil)))
 (define-regression robust.raster.window-equals-repaint.resize
   robust.raster.window-equals-repaint :gadgets (((:resize 262 2) nil)))
+
+(define-regression robust.null.input-is-handled.key-before-a-dialog
+  robust.null.input-is-handled
+  :dialogs (((:click (4 5 5) :left) nil) ((:command 0) nil) ((:key :return) t)
+            ((:click (0 5 5) :left) nil)))
+
+(define-regression robust.null.dialog-fields-leave-typed-keys.return
+  robust.null.dialog-fields-leave-typed-keys (:activate) 1)
+
+(define-regression robust.null.dialog-fields-leave-typed-keys.line
+  robust.null.dialog-fields-leave-typed-keys (#\1 #\a :activate) 2)

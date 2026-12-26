@@ -580,18 +580,17 @@ Assumes that GENERATE-GRAPH-NODES has generated only nodes up to the cutoff-dept
   ;; If arc-drawer is unsupplied, the default behavior is to draw a
   ;; thin line...
   (setf arc-drawer (or arc-drawer #'standard-arc-drawer))
-  (with-slots (orientation) graph
-    ;; We transformed the position of the nodes when we inserted them
-    ;; into output history, so the bounding rectangles queried below
-    ;; will be transformed. Therefore, disable the transformation now,
-    ;; otherwise the transformation is effectively applied twice to
-    ;; the edges.
-    (with-identity-transformation (stream)
-      (traverse-graph-nodes graph
-                            (lambda (node children continuation)
-                              (unless (eq node graph)
-                                (layout-edges graph node stream arc-drawer arc-drawing-options))
-                              (map nil continuation children))))))
+  ;; We transformed the position of the nodes when we inserted them
+  ;; into output history, so the bounding rectangles queried below
+  ;; will be transformed. Therefore, disable the transformation now,
+  ;; otherwise the transformation is effectively applied twice to
+  ;; the edges.
+  (with-identity-transformation (stream)
+    (traverse-graph-nodes graph
+                          (lambda (node children continuation)
+                            (unless (eq node graph)
+                              (layout-edges graph node stream arc-drawer arc-drawing-options))
+                            (map nil continuation children)))))
 
 (defmethod layout-graph-edges :around ((graph-output-record digraph-graph-output-record)
                                        stream arc-drawer arc-drawing-options)

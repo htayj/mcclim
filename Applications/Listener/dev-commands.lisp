@@ -144,6 +144,7 @@
     ;;
     (when (typep fn 'generic-function)
       (return-from accept fn))
+    ;; mallet:suppress no-ignore-errors -- FN may be any object
     (let ((function (ignore-errors (fdefinition fn))))
       (if (typep function 'generic-function)
           function
@@ -1071,10 +1072,24 @@ if you are interested in fixing this."))
           (directory-namestring pathname))
       (native-namestring (file-namestring pathname))))
 
+(defun pathname-status (pathname reader)
+  "What READER returns for the status of the file, or -1 if it has none."
+  (handler-case (funcall reader (sb-posix:stat (native-namestring pathname)))
+    (sb-posix:syscall-error () -1)))
+
 (defun sort-pathnames (list sort-by)
-  (case sort-by            ; <--- FIXME
-    ('name  (sort list #'string-lessp :key #'actual-name))
-    (t list)))
+  "Sort by name, or with the largest or the newest file first and equal ones by name."
+  (flet ((sort-by-status (reader)
+           (mapcar #'cdr
+                   (stable-sort (mapcar (lambda (pathname)
+                                          (cons (pathname-status pathname reader) pathname))
+                                        (sort-pathnames list 'name))
+                                #'> :key #'car))))
+    (ecase sort-by
+      (name (sort (copy-list list) #'string-lessp :key #'actual-name))
+      (size (sort-by-status #'sb-posix:stat-size))
+      (modify (sort-by-status #'sb-posix:stat-mtime))
+      (none list))))
 
 (defun split-sort-pathnames (list group-dirs sort-by)
   (mapcar (lambda (x) (sort-pathnames x sort-by))
@@ -1543,6 +1558,7 @@ if you are interested in fixing this."))
         (debugger-hook *debugger-hook*)
 	(application-frame *application-frame*))
     (flet ((evaluate ()
+             ;; mallet:suppress unused-variables -- the variable of the Lisp reader
              (let ((- form)
                    (*standard-output* standard-output)
                    (*standard-input* standard-input)

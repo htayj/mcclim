@@ -161,22 +161,21 @@
 (defmethod handle-repaint ((pane toggle-button-pane) region)
   (declare (ignore region))
   (when (sheet-grafted-p pane)
-    (with-slots (armed) pane
-      (with-bounding-rectangle* (x1 y1 x2 y2 :center-y cy) (sheet-region pane)
-        (draw-rectangle* pane x1 y1 x2 y2 :ink (effective-gadget-background pane))
-        (let* ((as (text-style-ascent (pane-text-style pane) pane))
-               (ds (text-style-descent (pane-text-style pane) pane)) )
-          (multiple-value-bind (tx1 ty1 tx2 ty2)
-              (values (+ x1 (pane-x-spacing pane))
-                      (- cy (/ (+ as ds) 2))
-                      (+ x1 (pane-x-spacing pane) (+ as ds))
-                      (+ cy (/ (+ as ds) 2)))
-            (draw-toggle-button-indicator pane (toggle-button-indicator-type pane) (gadget-value pane)
-                                          tx1 ty1 tx2 ty2)
-            (if (gadget-active-p pane)
-                (draw-label* pane (+ tx2 (pane-x-spacing pane)) y1 x2 y2
-                             :ink (effective-gadget-foreground pane))
-                (draw-engraved-label* pane (+ tx2 (pane-x-spacing pane)) y1 x2 y2))))))))
+    (with-bounding-rectangle* (x1 y1 x2 y2 :center-y cy) (sheet-region pane)
+      (draw-rectangle* pane x1 y1 x2 y2 :ink (effective-gadget-background pane))
+      (let* ((as (text-style-ascent (pane-text-style pane) pane))
+             (ds (text-style-descent (pane-text-style pane) pane)) )
+        (multiple-value-bind (tx1 ty1 tx2 ty2)
+            (values (+ x1 (pane-x-spacing pane))
+                    (- cy (/ (+ as ds) 2))
+                    (+ x1 (pane-x-spacing pane) (+ as ds))
+                    (+ cy (/ (+ as ds) 2)))
+          (draw-toggle-button-indicator pane (toggle-button-indicator-type pane) (gadget-value pane)
+                                        tx1 ty1 tx2 ty2)
+          (if (gadget-active-p pane)
+              (draw-label* pane (+ tx2 (pane-x-spacing pane)) y1 x2 y2
+                           :ink (effective-gadget-foreground pane))
+              (draw-engraved-label* pane (+ tx2 (pane-x-spacing pane)) y1 x2 y2)))))))
 
 (defmethod handle-event ((pane toggle-button-pane) (event pointer-button-release-event))
   (with-slots (armed) pane
@@ -845,11 +844,6 @@
 ;;;       Currently the list and option panes are usable up to several thousand
 ;;;       items on a reasonably fast P4.
 
-;;; TODO: Consider appearance of nonexclusive option-pane when multiple items are
-;;;       selected.
-
-;;; TODO: I think the list/option gadgets currently ignore enabled/disabled status.
-
 ;;; Notes
 ;;;   A some-of/nonexclusive list pane (or option-pane popup window) supports
 ;;;   the following behaviors:
@@ -1104,15 +1098,14 @@ Returns :select or :deselect, depending on what action was performed."
 Returns two values, the item itself, and the index within the item list."
   (declare (ignore mx))
   (with-bounding-rectangle* (nil sy0 nil nil) (sheet-region pane)
-    (with-slots (items) pane
-      (let* ((item-height (generic-list-pane-item-height pane))
-             (number-of-items (generic-list-pane-items-length pane))
-             (n (+ (items-origin pane) (floor (- my sy0) item-height)))
-             (index (and (>= n 0)
-                         (< n number-of-items)
-                         n))
-             (item-value (and index (elt (generic-list-pane-item-values pane) index))))
-        (values item-value index)))))
+    (let* ((item-height (generic-list-pane-item-height pane))
+           (number-of-items (generic-list-pane-items-length pane))
+           (n (+ (items-origin pane) (floor (- my sy0) item-height)))
+           (index (and (>= n 0)
+                       (< n number-of-items)
+                       n))
+           (item-value (and index (elt (generic-list-pane-item-values pane) index))))
+      (values item-value index))))
 
 (defun generic-list-pane-handle-click (pane x y modifier)
   (multiple-value-bind (item-value index)
@@ -1124,7 +1117,7 @@ Returns two values, the item itself, and the index within the item list."
                 (generic-list-pane-select-item pane item-value)))
         ;; Nonexclusive mode
         (when index
-          (with-slots (last-index last-action items prefer-single-selection) pane
+          (with-slots (last-index last-action prefer-single-selection) pane
             (cond
               ;; Add single selection
               ((not (zerop (logand modifier +control-key+)))

@@ -57,3 +57,38 @@
       (is (eq t (push-button-show-as-default default)))
       (is (not (heavy-border-p plain)))
       (is (heavy-border-p default)))))
+
+(test ledger.border-styles
+  "Every style that is listed can be drawn, and a dashed border has gaps."
+  (flet ((gaps (style)
+           (let ((image (with-output-to-drawing-stream (stream :raster :pattern
+                                                               :width 40 :height 40)
+                          (climi::draw-bordered-rectangle* stream 0 0 40 40
+                                                           :style style :border-width 4))))
+             (flet ((color (x y)
+                      (multiple-value-list (climi::color-rgba (climi::design-ink image x y)))))
+               (loop with background = (color 20 20)
+                     for x from 5 below 35
+                     count (equal background (color x 2)))))))
+    (dolist (style '(:inset :outset :groove :ridge :solid))
+      (is (zerop (gaps style)) "~S has ~D gaps" style (gaps style)))
+    (dolist (style '(:dotted :dashed))
+      (is (< 0 (gaps style) 30) "~S has ~D gaps in 30 pixels" style (gaps style)))
+    (finishes (gaps :double))))
+
+(test ledger.border-color
+  "A border has the given color, and its lit and shaded sides are lighter and darker."
+  (flet ((sides (style)
+           (let ((image (with-output-to-drawing-stream (stream :raster :pattern
+                                                               :width 40 :height 40)
+                          (climi::draw-bordered-rectangle* stream 0 0 40 40 :style style
+                                                           :border-width 4 :color +blue+))))
+             (flet ((color (x y)
+                      (subseq (multiple-value-list
+                               (climi::color-rgba (climi::design-ink image x y)))
+                              0 3)))
+               (list (color 20 1) (color 20 38))))))
+    (is (every (lambda (color) (every #'= '(0 0 1) color)) (sides :solid)))
+    (destructuring-bind (light dark) (sides :outset)
+      (is (< (reduce #'+ dark) 1 (reduce #'+ light))))
+    (is (equal (reverse (sides :outset)) (sides :inset)))))

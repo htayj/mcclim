@@ -13,8 +13,13 @@
 
 ;;; Designs
 
+(defun transformed-tile-p (design)
+  (and (typep design 'transformed-pattern)
+       (typep (transformed-design-design design) 'rectangular-tile)))
+
 (deftype bounded-region ()
   `(and (not rectangular-tile)
+        (not (satisfies transformed-tile-p))
         (not (or climi::everywhere-region standard-region-complement))
         (or region pattern)))
 

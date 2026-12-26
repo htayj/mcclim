@@ -253,7 +253,7 @@ advised of the possiblity of such damages.
 	   &body CLAUSES)
   (declare (ignore stream))
   `(clim:with-input-context (,PRESENTATION-TYPE :override ,OVERRIDE)
-			    (,OBJECT-VAR ,PT-VAR ,@(if gesture-p GESTURE-VAR))
+			    (,OBJECT-VAR ,PT-VAR ,@(when gesture-p (list GESTURE-VAR)))
 	,NON-BLIP-FORM
       ,@CLAUSES))
 

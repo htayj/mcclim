@@ -199,11 +199,7 @@ saves no time; it is an error to nest it for one medium."
 (defun medium-effective-line-style (medium)
   (let ((line-style (medium-line-style medium)))
     (if (eq (line-style-unit line-style) :coordinate)
-        (make-line-style :unit :normal
-                         :thickness (line-style-effective-thickness line-style medium)
-                         :dashes (line-style-effective-dashes line-style medium)
-                         :joint-shape (line-style-joint-shape line-style)
-                         :cap-shape (line-style-cap-shape line-style))
+        (line-style-in-device-units line-style medium)
         line-style)))
 
 (defmethod medium-miter-limit ((medium medium))
@@ -340,7 +336,7 @@ it does not, an operation other than BOOLE-1 is an error.")
 ;;; identity in order to avoid transforming coordinates multiple times by the
 ;;; backends. On the other hand LINE-STYLE-EFFECTIVE-{THICKNESS,DASHES} uses the
 ;;; medium transformation when the line unit is :COORDINATE. We address this
-;;; issue by supplementing a line style with the unit :normal. -- jd 2022-04-05
+;;; issue by supplementing a line style with the unit :device. -- jd 2022-04-05
 
 (defmacro with-identity-transformation* ((medium &rest coords) &body body)
   (with-gensyms (transformation)
@@ -674,7 +670,7 @@ it does not, an operation other than BOOLE-1 is an error.")
   (let (text-transf dx dy)
     (labels ((text-transf ()
                (or text-transf
-                   (let ((base-transf (medium-device-transformation medium)))
+                   (let ((base-transf (medium-transformation medium)))
                      (if transform-glyphs
                          (draw-text-rotation* x y toward-x toward-y)
                          (with-transformed-positions*

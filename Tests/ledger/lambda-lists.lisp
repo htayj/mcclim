@@ -54,3 +54,10 @@
                (list x1 y2 x2 (- width 1)))))
   (is (= 4 (with-bounding-rectangle* (:y2 y2) (make-rectangle* 1 2 3 4) y2)))
   (is (= 2 (with-bounding-rectangle* (nil y1) (make-rectangle* 1 2 3 4) y1))))
+
+(test ledger.without-scheduling
+  "The form can be compiled and returns the values of its body."
+  (is (equal '(1 2) (multiple-value-list
+                     (funcall (compile nil '(lambda ()
+                                             (clim-sys:without-scheduling
+                                               (values 1 2)))))))))

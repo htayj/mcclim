@@ -1312,7 +1312,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
 
 (defun scroller-pane/vertical-drag-callback (pane new-value)
   "Callback for the vertical scroll-bar of a scroller-pane."
-  (with-slots (viewport hscrollbar vscrollbar) pane
+  (with-slots (viewport hscrollbar) pane
     (let ((scrollee (sheet-child viewport)))
       (when (pane-viewport scrollee)
         (let ((transform (sheet-transformation scrollee)))
@@ -1351,7 +1351,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
 
 (defun scroller-pane/horizontal-drag-callback (pane new-value)
   "Callback for the horizontal scroll-bar of a scroller-pane."
-  (with-slots (viewport hscrollbar vscrollbar) pane
+  (with-slots (viewport vscrollbar) pane
     (let ((scrollee (sheet-child viewport)))
       (when (pane-viewport scrollee)
         (let ((transform (sheet-transformation scrollee)))

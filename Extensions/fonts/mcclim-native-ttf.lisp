@@ -82,7 +82,7 @@
 
 (defmethod initialize-instance :after
     ((font truetype-font) &key dpi &allow-other-keys)
-  (with-slots (face size ascent descent vascent vdescent font-loader) font
+  (with-slots (face size ascent descent vascent vdescent) font
     (let* ((loader (zpb-ttf-font-loader face))
            (em->units (zpb-ttf:units/em loader))
            (dpi-factor (/ dpi 72))
@@ -141,24 +141,24 @@
 ;;; This long explanation is because I've confused myself with font coordinates
 ;;; and origins too many times and decided to go step by step with explanations.
 ;;; -- jd 2024-06-19
-;;; 
+;;;
 ;;;
 ;;; The glyph bounding rectangle MN is specified in graphics coordinates
 ;;; (y grows upwards) relative to [0 0].
 ;;; M=[x1 y1], N=[x2 y2], O=[x1 y2], P=[x2 y1].
 ;;;
-;;;    ^     
+;;;    ^
 ;;;  y2|     O...........N
 ;;;    |     :           :
 ;;;    |     :           :
 ;;;    |     :           :
-;;;    |     :           : 
+;;;    |     :           :
 ;;;  --L-----:-----------:-----R--
 ;;;    |     :           :
 ;;;  y1|     M...........P     dx
-;;;    |      
-;;; 
-;;; 
+;;;    |
+;;;
+;;;
 ;;; Depending on the text direction the glyph origin (the cursor position when
 ;;; drawing a glyph) differs. We need to compute the origin now and transform it
 ;;; along with the glyph. L=[0 0], R=[dx 0], T=[cx, ascent], B=[cx, -descent].
@@ -171,11 +171,11 @@
 ;;;    |     :           :
 ;;;    |     :           :
 ;;;    |     :           :
-;;;    |     :           : 
+;;;    |     :           :
 ;;;  --L-----:-----------:-----R--
 ;;;    |     :           :
 ;;;  y1|     M...........P     dx
-;;;    |      
+;;;    |
 ;;;    |           B
 ;;;
 ;;; Internally glyphs are represented as bitmaps in screen coordinates in [em]
@@ -185,27 +185,27 @@
 ;;; This step may seem not intuitive. For me it is easier to imagine that
 ;;; the glyph stays at place, and that we rotate y-axis. For clarity I'm
 ;;; leaving the same labels, but all points are transformed.
-;;; 
-;;;    |           T                ;;          |     T              
-;;;    |                            ;;          |                    
-;;;    |                            ;;          |                    
+;;;
+;;;    |           T                ;;          |     T
+;;;    |                            ;;          |
+;;;    |                            ;;          |
 ;;; -y2|     O...........N          ;;  --------O-----------N--------
-;;;    |     :           :          ;;          |           :        
-;;;    |     :           :          ;;          |           :        
-;;;    |     :           :          ;;          |           :        
-;;;    |     :           :          ;;          |           :        
-;;;  --L-----:-----------:-----R--  ;;    L     |           :     R  
-;;;    |     :           :          ;;          |           :        
+;;;    |     :           :          ;;          |           :
+;;;    |     :           :          ;;          |           :
+;;;    |     :           :          ;;          |           :
+;;;    |     :           :          ;;          |           :
+;;;  --L-----:-----------:-----R--  ;;    L     |           :     R
+;;;    |     :           :          ;;          |           :
 ;;; -y1|     M...........P     dx   ;;          M...........P     dx
-;;;    |                            ;;          |                    
-;;;    v           B                ;;          v     B              
+;;;    |                            ;;          |
+;;;    v           B                ;;          v     B
 ;;;
 ;;; In other words the transformation is scaling by [dpi, -dpi] and
 ;;; transformation by [-x1 +y2].
 ;;;
 ;;; To avoid rounding errors we compute and round coordiantes by hand and use
 ;;; the transformation to draw this array.
-;;; 
+;;;
 (defun make-glyph-pixarray (font char next direction)
   "Render a character of 'face', returning a 2D (unsigned-byte 8) array suitable
    as an alpha mask, and dimensions. This function returns seven values: alpha
@@ -390,21 +390,26 @@ of resulting sequence are equal."
   (x2 0 :type fixnum)
   (y2 0 :type fixnum))
 
+(defun make-glyph-table ()
+  (climi::make-shared-table #'eql #'identity))
+
 (defclass cached-truetype-font (truetype-font)
   ;; FIXME cache pixarrays.
   (;(all-glyph-data :initform (make-hash-table :size ))
-   (ltr-glyph-info :initform (make-hash-table :size 512))
-   (rtl-glyph-info :initform (make-hash-table :size 512))
-   (ttb-glyph-info :initform (make-hash-table :size 512))
-   (btt-glyph-info :initform (make-hash-table :size 512))))
+   (ltr-glyph-info :initform (make-glyph-table))
+   (rtl-glyph-info :initform (make-glyph-table))
+   (ttb-glyph-info :initform (make-glyph-table))
+   (btt-glyph-info :initform (make-glyph-table))))
 
 (defun font-glyph-info (font code direction)
-  (ensure-gethash code (ecase direction
-                         (:left-to-right (slot-value font 'ltr-glyph-info))
-                         (:right-to-left (slot-value font 'rtl-glyph-info))
-                         (:top-to-bottom (slot-value font 'ttb-glyph-info))
-                         (:bottom-to-top (slot-value font 'btt-glyph-info)))
-    (font-generate-glyph (font-port font) font code direction)))
+  (declare (type glyph-code code))
+  (let ((glyphs (ecase direction
+                  (:left-to-right (slot-value font 'ltr-glyph-info))
+                  (:right-to-left (slot-value font 'rtl-glyph-info))
+                  (:top-to-bottom (slot-value font 'ttb-glyph-info))
+                  (:bottom-to-top (slot-value font 'btt-glyph-info)))))
+    (climi::ensure-shared-entry (glyphs code code #'eql)
+      (font-generate-glyph (font-port font) font code direction))))
 
 (defgeneric font-generate-glyph (port font code direction)
   (:documentation "Truetype TTF renderer internal interface.")
@@ -553,6 +558,7 @@ and the bounds of the ink."
 ;;; some ports can create grafts only after their own initialization.
 (defmethod slot-unbound (class (port ttf-port-mixin) (slot (eql 'font-dpi)))
   (let ((dpi (or *dpi*
+                 ;; mallet:suppress no-ignore-errors -- a port may have no graft yet
                  (ignore-errors
                   (clim:graft-pixels-per-inch (clim:find-graft :port port)))
                  72)))
@@ -562,12 +568,15 @@ and the bounds of the ink."
     (setf (slot-value port 'font-dpi) dpi)))
 
 (defun invalidate-port-font-cache (port)
-  (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
-    (maphash-values (lambda (val) (zpb-ttf:close-font-loader val)) font-loader-cache)
-    (clrhash font-loader-cache)
-    (clrhash font-family-cache)
-    (clrhash font-direct-cache)
-    (clrhash text-style-cache))
+  (clim-sys:with-lock-held (*zpb-font-lock*)
+    (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
+      (maphash-values (lambda (val) (zpb-ttf:close-font-loader val)) font-loader-cache)
+      (clrhash font-loader-cache)
+      (clrhash font-family-cache)
+      (clrhash font-direct-cache)
+      (clrhash text-style-cache))
+    (climi::remove-shared-entries (climi::port-text-style-mappings port)
+                                  (lambda (mapping) (typep mapping 'truetype-font))))
   (setf (font-families port) nil))
 
 (defmethod destroy-port :before ((port ttf-port-mixin))
@@ -631,6 +640,7 @@ and the bounds of the ink."
       (handler-case (dolist (size '(8 10 12 14 18 24 48 72))
                       (ensure-truetype-font port filename source size preload))
         (error ()
+          ;; mallet:suppress no-ignore-errors -- the font is given up already
           (ignore-errors (and (streamp source) (close source)))
           (remhash filename (slot-value port 'back-memory-cache)))))))
 
@@ -648,11 +658,12 @@ and the bounds of the ink."
                                &optional charset window)
   (declare (ignore charset window))
   (setf text-style (parse-text-style* text-style))
-  (or (gethash text-style (slot-value port 'text-style-cache))
-      (multiple-value-bind (family face size) (text-style-components text-style)
-        (when-let ((source (assoc-value *families/faces* (list family face) :test #'equal)))
-          (clim-sys:with-lock-held (*zpb-font-lock*)
-            (ensure-truetype-font port source source size))))
+  (or (clim-sys:with-lock-held (*zpb-font-lock*)
+        (or (gethash text-style (slot-value port 'text-style-cache))
+            (multiple-value-bind (family face size) (text-style-components text-style)
+              (when-let ((source (assoc-value *families/faces* (list family face)
+                                              :test #'equal)))
+                (ensure-truetype-font port source source size)))))
       (error "~s can't map the text style ~s." port text-style)))
 
 (defclass ttf-device-text-style (climi::device-font-text-style)

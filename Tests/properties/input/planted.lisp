@@ -193,3 +193,16 @@
     (when (= (stream-scan-pointer editor) (climi::stream-zero-pointer editor))
       (climi::sensitize-input editor nil 'null +textual-view+))
     (apply #'call-original editor arguments)))
+
+(define-planted-defect input.string-stream-is-read-to-its-end
+    (:suite :mcclim.properties.input
+     :method (climi::stream-accept (string-stream t)))
+  (lambda (stream type &rest arguments)
+    (multiple-value-prog1 (apply #'call-original stream type arguments)
+      (loop while (read-char stream nil)))))
+
+(define-planted-defect input.wrapped-streams-keep-a-gesture
+    (:suite :mcclim.properties.input
+     :method (climi::stream-discard-gesture (climi::standard-encapsulating-stream t)))
+  (lambda (stream gesture)
+    (declare (ignore stream gesture))))

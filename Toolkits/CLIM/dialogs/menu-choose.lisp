@@ -17,16 +17,12 @@
 ;;; - VIEW.
 ;;;
 ;;; - Caching.
-;;;
-;;; - Default item.
 
 ;;; Mid time TODO:
 ;;;
 ;;; - Documentation.
 ;;;
 ;;; - Empty menu.
-;;;
-;;; - :DIVIDER type menu items.
 
 (in-package #:clim-internals)
 
@@ -96,13 +92,27 @@
                                                 (medium-background stream)))
             (princ (menu-item-display menu-item) stream))))))
 
+(defun menu-items-width (items item-printer stream)
+  "The width of the widest item that is no divider, and at least 50."
+  (reduce #'max items
+          :key (lambda (item)
+                 (if (eq (menu-item-option item :type) :divider)
+                     0
+                     (bounding-rectangle-width
+                      (with-output-to-output-record (stream)
+                        (with-text-style (stream (menu-item-option
+                                                  item :style '(:sans-serif nil nil)))
+                          (funcall item-printer item stream))))))
+          :initial-value 50))
+
 ;; Spec function.
 (defun draw-standard-menu
     (stream presentation-type items default-item
      &key item-printer
      max-width max-height n-rows n-columns x-spacing y-spacing row-wise
-     cell-align-x cell-align-y)
-  (declare (ignore default-item))
+     cell-align-x cell-align-y
+     &aux default-presentation)
+  "Returns the presentation of DEFAULT-ITEM, or NIL."
   (orf item-printer #'print-menu-item)
   (format-items items
                 :stream stream
@@ -119,14 +129,17 @@
                                (stream (menu-item-option
                                         item :style
                                         '(:sans-serif nil nil)))
-                             (with-output-as-presentation
-                                 (stream
-                                  item
-                                  `((,name ,@params)
-                                    :description ,(getf (menu-item-options item) :documentation)
-                                    ,@options)
-                                  :single-box t)
-                               (funcall item-printer item stream)))))))
+                             (let ((presentation
+                                     (with-output-as-presentation
+                                         (stream
+                                          item
+                                          `((,name ,@params)
+                                            :description ,(getf (menu-item-options item) :documentation)
+                                            ,@options)
+                                          :single-box t)
+                                       (funcall item-printer item stream))))
+                               (when (and default-item (eql item default-item))
+                                 (setf default-presentation presentation))))))))
                     (:label
                      ;; This is a static label, it should not be
                      ;; mouse-sensitive, but not grayed out either.
@@ -135,11 +148,12 @@
                                                '(:sans-serif nil nil)))
                        (funcall item-printer item stream)))
                     (:divider
-                     ;; FIXME: Should draw a line instead.
-                     (with-text-style (stream (menu-item-option
-                                               item :style
-                                               '(:sans-serif :italic nil)))
-                       (funcall item-printer item stream)))))
+                     (draw-line* stream 0 0
+                                 (or (menu-item-option item :width)
+                                     (menu-items-width items item-printer stream))
+                                 0
+                                 :line-thickness (menu-item-option item :thickness 1)
+                                 :ink (menu-item-option item :ink *3d-dark-color*)))))
                 :presentation-type nil
                 :x-spacing x-spacing
                 :y-spacing y-spacing
@@ -150,7 +164,8 @@
                 :cell-align-x cell-align-x
                 :cell-align-y (or cell-align-y :top)
                 :row-wise row-wise)
-  (finish-output stream))
+  (finish-output stream)
+  default-presentation)
 
 (defclass menu-pane (clim-stream-pane)
   ((menu-frame))
@@ -180,8 +195,8 @@
     `(flet ((,with-menu-cont (,menu)
               ,@body))
        (invoke-with-menu #',with-menu-cont
-                         ,associated-window ; XXX
-                         ',deexpose         ; XXX!!!
+                         ,associated-window
+                         ',deexpose
                          ,label
                          ,scroll-bars))))
 
@@ -226,34 +241,33 @@
     (frame-manager items    ; XXX specialize on STANDARD-FRAME-MANAGER
      &rest options
      &key associated-window printer presentation-type
-     (default-item nil default-item-p)
+     default-item
      text-style label cache unique-id id-test cache-value cache-test
      max-width max-height n-rows (n-columns 1) x-spacing y-spacing row-wise
      cell-align-x cell-align-y (scroll-bars :vertical)
      ;; We provide pointer documentation by default.
      (pointer-documentation *pointer-documentation-output*)
-     x-position y-position foreground background)
+     x-position y-position foreground background
+     &aux default-presentation)
   (flet ((drawer (stream type)
-           (draw-standard-menu stream type items
-                               (if default-item-p
-                                   default-item
-                                   (first items))
-                               :item-printer
-                               (cond
-                                 (presentation-type
-                                  (lambda (menu-item stream)
-                                    (present menu-item presentation-type :stream stream)))
-                                 (printer printer)
-                                 (t #'print-menu-item))
-                               :max-width max-width
-                               :max-height max-height
-                               :n-rows n-rows
-                               :n-columns n-columns
-                               :x-spacing x-spacing
-                               :y-spacing y-spacing
-                               :row-wise row-wise
-                               :cell-align-x cell-align-x
-                               :cell-align-y cell-align-y)))
+           (setf default-presentation
+                 (draw-standard-menu stream type items default-item
+                                     :item-printer
+                                     (cond
+                                       (presentation-type
+                                        (lambda (menu-item stream)
+                                          (present menu-item presentation-type :stream stream)))
+                                       (printer printer)
+                                       (t #'print-menu-item))
+                                     :max-width max-width
+                                     :max-height max-height
+                                     :n-rows n-rows
+                                     :n-columns n-columns
+                                     :x-spacing x-spacing
+                                     :y-spacing y-spacing
+                                     :row-wise row-wise
+                                     :cell-align-x cell-align-x
+                                     :cell-align-y cell-align-y))))
     (multiple-value-bind (object event)
         (with-menu (menu associated-window
                          :label label
@@ -276,6 +290,7 @@
                                      :id-test id-test
                                      :cache-value cache-value
                                      :cache-test cache-test
+                                     :default-presentation (lambda () default-presentation)
                                      :pointer-documentation pointer-documentation)))
       (unless (null event)              ; Event is NIL if user aborted.
         (let ((subitems (menu-item-option object :items 'menu-item-no-items)))
@@ -383,22 +398,23 @@ maximum size according to `frame')."
 `menu-choose-from-drawer'.")
 
 ;;; Spec function.
-;;;
-;;; FIXME we wrap the body in WITH-POINTER-GRABBED to ensure that another menu
-;;; is not opened until we exit this one. that effectively prevents highlight
-;;; for selected options in the popup menu. -- jd 2025-02-11
 (defmethod menu-choose-from-drawer
     (menu presentation-type drawer
      &key x-position y-position cache unique-id id-test cache-value cache-test
      leave-menu-visible default-presentation pointer-documentation menu-type)
   (declare (ignore cache unique-id
-                   id-test cache-value cache-test default-presentation menu-type))
+                   id-test cache-value cache-test menu-type))
   (with-identity-transformation (menu)
     (funcall drawer menu presentation-type))
   (adjust-menu-size-and-position menu :x-position x-position
                                       :y-position y-position)
   ;; The menu is enabled (make visible) after the size is adjusted.
   (enable-menu menu)
+  (when (functionp default-presentation)
+    (setf default-presentation (funcall default-presentation)))
+  (when default-presentation
+    (multiple-value-bind (x y) (bounding-rectangle-center* default-presentation)
+      (stream-set-pointer-position menu x y)))
   (let ((*pointer-documentation-output* pointer-documentation)
         (*abort-gestures* (append *menu-choose-abort-gestures* *abort-gestures*)))
     (unwind-protect

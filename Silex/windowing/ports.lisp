@@ -98,14 +98,14 @@
    (lock
     :initform (make-recursive-lock "port lock")
     :accessor port-lock)
-   (text-style-mappings :initform (make-hash-table :test #'eq)
+   (text-style-mappings :initform (make-shared-table #'eq #'sxhash)
                         :reader port-text-style-mappings)
    (focused-sheet :initform nil :accessor port-focused-sheet
                   :reader port-keyboard-input-focus
                   :documentation "The sheet for the keyboard events, if any")
    (pointer :initform nil :initarg :pointer :accessor port-pointer
             :documentation "The pointer of the port")
-   (cursors :initform (make-hash-table) :reader port-cursors)
+   (cursors :initform (make-hash-table :synchronized t) :reader port-cursors)
    ;; The difference between grabbed-sheet and pressed-sheet is that
    ;; the former takes all pointer events while pressed-sheet receives
    ;; replicated pointer motion events. -- jd 2019-08-21
@@ -322,7 +322,7 @@
   ;; consider children with a direct mirror since for those EVENT's
   ;; sheet would have been the child in question).
   (labels ((rec (sheet x y)
-             (if-let ((child (child-containing-position sheet x y))) ; TODO this only considers enabled children
+             (if-let ((child (child-containing-position sheet x y)))
                (if (sheet-direct-mirror child)
                    sheet
                    (multiple-value-call #'rec
@@ -633,9 +633,9 @@
   (when (null port)
     (setq port (find-port :server-path server-path)))
   (map-over-grafts #'(lambda (graft)
-                       (if (and (eq orientation (graft-orientation graft))
-                                (eq units (graft-units graft)))
-                           (return-from find-graft graft)))
+                       (when (and (eq orientation (graft-orientation graft))
+                                  (eq units (graft-units graft)))
+                         (return-from find-graft graft)))
                    port)
   (make-graft port :orientation orientation :units units))
 

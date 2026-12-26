@@ -127,7 +127,7 @@
 ;;; effect (for the same reason as in the previous paragraph). -- jd 2025-07-14
 (defun seos-update-scroll (stream)
   (let ((lscroll (eq (stream-end-of-line-action stream) :scroll))
-        (pscroll (eq (stream-end-of-page-action stream) :scroll))
+        (pscroll (member (stream-end-of-page-action stream) '(:scroll :wrap :wrap*)))
         (cursor (stream-text-cursor stream)))
     (when (and (null lscroll)
                (null pscroll))

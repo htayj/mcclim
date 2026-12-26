@@ -203,3 +203,11 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.accept-without-reading-ends.one-character
     input.editor.accept-without-reading-ends
   (#\a))
+
+(define-regression input.string-stream.keeps-what-follows.two-lines
+    input.string-stream.keeps-what-follows
+  1 2)
+
+(define-regression input.accept.wrapped-streams-read-as-their-stream.empty-line-follows
+    input.accept.wrapped-streams-read-as-their-stream
+  ("a" ""))

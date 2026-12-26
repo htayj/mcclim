@@ -521,6 +521,7 @@ references)."
     (is (equal (get-object) '(list list))))
   (testing-lisp-syntax ("#1=(list . #1#)")
     (finishes
+      ;; mallet:suppress unused-loop-variables -- it ends the circular list
       (loop for x in (get-object)
          for y in '#1=(list . #1#)
          for i from 0 upto 100

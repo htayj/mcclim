@@ -503,5 +503,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
 
 (defmethod queue-schedule :around ((queue concurrent-queue) event delay)
   (declare (ignore event delay))
-  (with-lock-held ((schedule-queue-lock queue))
-    (call-next-method)))
+  (multiple-value-prog1 (with-lock-held ((schedule-queue-lock queue))
+                          (call-next-method))
+    (with-lock-held ((queue-lock queue))
+      (condition-notify (queue-processes queue)))))

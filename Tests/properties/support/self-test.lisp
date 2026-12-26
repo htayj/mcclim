@@ -351,6 +351,14 @@ DOMAIN with its trial."
     (dolist (share '("0/2" "3/2" "2" "a/2"))
       (5am:signals error (planted-share defects share)))))
 
+(5am:test self-test.planted-runs-name-what-they-leave-out
+  (let ((suites '(:mcclim.property-fixtures)))
+    (let ((*self-test-seed* 1))
+      (5am:is (equal '((self-test.fixture-skipped "always skipped"))
+                     (left-out-properties (append suites suites)))))
+    (let ((*self-test-seed* nil))
+      (5am:is (equal '() (left-out-properties suites))))))
+
 (5am:test self-test.planted-defects-need-a-pin
   (let ((defect (find-planted-defect 'self-test.clamp-to-eleven))
         (property (find-property 'self-test.clamped-numbers)))

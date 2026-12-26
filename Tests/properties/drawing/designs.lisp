@@ -109,9 +109,7 @@
 
 (defproperty drawing.design.intersection-without-a-clip
     ((region (gen-drawing-composed-region :intersection)) (color (gen-ink)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "signals no applicable method unless the medium has a clip"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-check-region (drawing-design-image (realize region) :ink (realize color))
                         region (realize color) :band 2))
 
@@ -123,9 +121,7 @@
 (defproperty drawing.design.unbounded-designs-paint-the-plane
     ((kind (gen-member :color :opacity :everywhere :foreground :transparent :complement))
      (color (gen-ink)) (opacity (gen-member 1/2 1/4 3/4)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "signals no applicable method unless the medium has a clip"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (classify kind)
   (ecase kind
     (:color (drawing-check-uniform (drawing-design-image (realize color)) (realize color)))
@@ -152,6 +148,23 @@
            (draw-design stream (realize color))
            (draw-design stream +everywhere+ :ink (realize color)))))
    clip (realize color)))
+
+(defproperty drawing.design.moved-tile-fills-the-plane
+    ((size (gen-integer-in 2 20)) (dx (gen-integer-in -40 40)) (dy (gen-integer-in -40 40)))
+    (:suite :mcclim.properties.drawing)
+  (let* ((array (make-array (list size size) :initial-element 2))
+         (tile (progn
+                 (setf (aref array 0 0) 0 (aref array 0 1) 1)
+                 (make-rectangular-tile (make-pattern array (list +red+ +green+ +blue+))
+                                        size size))))
+    (flet ((image (ink)
+             (with-raster-image (stream)
+               (draw-rectangle* stream 0 0 +canvas-size+ +canvas-size+ :ink ink))))
+      (let ((plain (image tile))
+            (moved (image (transform-region (make-translation-transformation dx dy) tile))))
+        (do-drawing-pixels (x y moved)
+          (holds (= (pixel moved x y) (pixel plain (mod (- x dx) size) (mod (- y dy) size)))
+                 "pixel (~D ~D)" x y))))))
 
 (defproperty drawing.design.nowhere-paints-nothing ((color (gen-ink)))
     (:suite :mcclim.properties.drawing :cost :heavy)
@@ -437,11 +450,15 @@ file and the PNG file to make, draws from it."
                                  (uiop:native-namestring target)))
       (make-pattern-from-bitmap-file target :format :png))))
 
-(defun drawing-svg-image (scene)
+(defun drawing-load-svg ()
   "SVG is not among the dependencies of this system, so it is loaded on demand."
-  (let ((*standard-output* (make-broadcast-stream))
-        (*error-output* (make-broadcast-stream)))
-    (asdf:load-system "mcclim-svg"))
+  (unless (find-package "MCCLIM-SVG")
+    (let ((*standard-output* (make-broadcast-stream))
+          (*error-output* (make-broadcast-stream)))
+      (asdf:load-system "mcclim-svg"))))
+
+(defun drawing-svg-image (scene)
+  (drawing-load-svg)
   (drawing-rasterized
    "svg"
    (lambda (file)
@@ -458,6 +475,18 @@ file and the PNG file to make, draws from it."
    (lambda (file)
      (with-output-to-drawing-stream (stream :pdf file :device-type (list +canvas-size+
                                                                          +canvas-size+))
+       (draw-scene stream scene)))
+   (lambda (source target)
+     (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r72"
+           (format nil "-g~Dx~:*~D" +canvas-size+)
+           (format nil "-sOutputFile=~A" target) source))))
+
+(defun drawing-ps-image (scene)
+  (drawing-rasterized
+   "ps"
+   (lambda (file)
+     (with-output-to-drawing-stream (stream :ps file :device-type (list +canvas-size+
+                                                                        +canvas-size+))
        (draw-scene stream scene)))
    (lambda (source target)
      (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r72"
@@ -496,19 +525,8 @@ file and the PNG file to make, draws from it."
   (drawing-check-scene (render-scene scene) scene 2)
   (drawing-check-scene (drawing-svg-image scene) scene 2))
 
-(defun drawing-with-thin-fills (scene)
-  "SCENE with the thinnest line style on filled shapes, which PDF also strokes."
-  (destructuring-bind (operations &rest others) (rest scene)
-    (list* :scene
-           (loop for operation in operations
-                 collect (if (eq t (third operation))
-                             (append (butlast operation)
-                                     '((:line-style 1 :butt :round nil)))
-                             operation))
-           others)))
-
 (defproperty drawing.backend.pdf-agrees-with-raster
-    ((scene (map #'drawing-with-thin-fills (gen-drawing-portable-scene))))
+    ((scene (gen-drawing-portable-scene)))
     (:suite :mcclim.properties.drawing :cost :heavy
      :skip-when (if (deep-budget-p)
                     (drawing-program-missing "gs")
@@ -516,10 +534,18 @@ file and the PNG file to make, draws from it."
   (drawing-check-scene (render-scene scene) scene 2)
   (drawing-check-scene (drawing-pdf-image scene) scene 2))
 
+(defproperty drawing.backend.ps-agrees-with-raster
+    ((scene (gen-drawing-portable-scene)))
+    (:suite :mcclim.properties.drawing :cost :heavy
+     :skip-when (if (deep-budget-p)
+                    (drawing-program-missing "gs")
+                    "deep budget only"))
+  (drawing-check-scene (render-scene scene) scene 2)
+  (drawing-check-scene (drawing-ps-image scene) scene 2))
+
 (defproperty drawing.backend.pdf-fills-without-stroking
     ((shape (gen-drawing-area)) (ink (gen-ink)) (line-style (gen-drawing-solid-line-style)))
     (:suite :mcclim.properties.drawing
-     :known-failure "filled polygons and ellipses are also stroked"
      :cost :heavy
      :skip-when (if (deep-budget-p)
                     (drawing-program-missing "gs")
@@ -529,3 +555,128 @@ file and the PNG file to make, draws from it."
                                  shape t ink line-style))
                      nil nil)))
     (drawing-check-scene (drawing-pdf-image scene) scene 1)))
+
+;;; Line widths, read from the documents
+
+(defun drawing-number-before (text marker)
+  "The number that precedes the last occurrence of MARKER in TEXT."
+  (let* ((end (search marker text :from-end t))
+         (start (position-if-not (lambda (character) (find character "0123456789."))
+                                 text :end end :from-end t)))
+    (read-from-string text t nil :start (1+ start) :end end)))
+
+(defun drawing-line-width (backend drawer)
+  "The width in device units of the last line that DRAWER draws, black, horizontal
+and across column 50."
+  (ecase backend
+    (:raster
+     (let ((image (with-raster-image (stream) (funcall drawer stream))))
+       (loop for row below +canvas-size+
+             sum (- 1 (/ (ldb (byte 8 0) (pixel image 50 row)) 255)))))
+    (:pdf
+     (drawing-number-before
+      (map 'string #'code-char
+           (flexi-streams:with-output-to-sequence (output)
+             (with-output-to-drawing-stream (stream :pdf output)
+               (funcall drawer stream))))
+      (format nil " w~%")))
+    (:ps
+     (drawing-number-before
+      (with-output-to-string (output)
+        (with-output-to-drawing-stream (stream :ps output)
+          (funcall drawer stream)))
+      " setlinewidth"))
+    (:svg
+     (drawing-number-before
+      (with-output-to-string (output)
+        (with-output-to-drawing-stream (stream :svg output :width +canvas-size+
+                                                           :height +canvas-size+)
+          (funcall drawer stream)))
+      "' stroke-dasharray='"))))
+
+(defproperty drawing.line.width-in-coordinate-units
+    ((half-thickness (gen-integer-in 1 6)) (scale (gen-integer-in 1 3))
+     (unit (gen-member :coordinate :point)) (dashes (gen-member nil '(200 1))))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (drawing-load-svg)
+  (labels ((draw (stream)
+             (with-scaling (stream scale scale)
+               (draw-line* stream 0 (/ 30 scale) 100 (/ 30 scale)
+                           :line-thickness (* 2 half-thickness)
+                           :line-unit unit :line-dashes dashes)))
+           (draw-directly (stream)
+             (with-output-recording-options (stream :record nil :draw t)
+               (draw stream)))
+           (replay-later (stream)
+             (let ((record (with-output-recording-options (stream :record t :draw nil)
+                             (with-new-output-record (stream) (draw stream)))))
+               (with-output-recording-options (stream :draw t)
+                 (with-translation (stream 1 2)
+                   (replay-output-record record stream))))))
+    (flet ((check (backend drawer expected)
+             (let ((found (drawing-line-width backend drawer)))
+               (holds (<= (abs (- expected found)) (/ expected 100))
+                      "~A draws ~F units, expected ~D" backend found expected))))
+      (classify unit)
+      (ecase unit
+        (:coordinate
+         (let ((width (* 2 half-thickness scale)))
+           (check :raster #'draw-directly width)
+           (check :raster #'draw width)
+           (check :raster #'replay-later width)
+           (dolist (backend '(:pdf :ps :svg))
+             (check backend #'draw width))))
+        (:point
+         (dolist (backend '(:pdf :ps))
+           (check backend #'draw (* 2 half-thickness))))))))
+
+;;; Text of documents in several fonts
+
+(defun drawing-pdf-text-image (string text-style)
+  "STRING drawn at once above the same string drawn by the character, each where
+TEXT-SIZE ends the text before it. Twice the size of the page of 240 by 80."
+  (drawing-rasterized
+   "pdf"
+   (lambda (file)
+     (with-output-to-drawing-stream (stream :pdf file :device-type '(240 80))
+       (draw-text* stream string 10 30 :text-style text-style)
+       (loop for index below (length string)
+             for width = (nth-value 2 (text-size stream string :text-style text-style
+                                                               :end index))
+             do (draw-text* stream (string (char string index)) (+ 10 width) 70
+                            :text-style text-style))))
+   (lambda (source target)
+     (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r144" "-g480x160"
+           (format nil "-sOutputFile=~A" target) source))))
+
+(defparameter *drawing-mixed-characters*
+  (append (coerce "aZ 9" 'list)
+          (code-range #x00C0 #x00FF)
+          (code-range #x03B1 #x03C9)
+          (code-range #x0410 #x042F)
+          (code-range #x4E00 #x4E03)
+          (code-range #x1F600 #x1F603)))
+
+(defproperty drawing.backend.pdf-text-agrees-with-text-size
+    ((string (gen-string-of *drawing-mixed-characters* :max-length 10))
+     (family (gen-member :fix :serif :sans-serif))
+     (face (gen-member :roman :bold :italic)))
+    (:suite :mcclim.properties.drawing :cost :heavy
+     :skip-when (drawing-program-missing "gs"))
+  (let ((image (handler-bind ((warning #'muffle-warning))
+                 (drawing-pdf-text-image string (make-text-style family face 12)))))
+    (flet ((inked-p (x y)
+             (< (ldb (byte 8 8) (pixel image x y)) 128))
+           (row-of (y) (if (< y 80) (+ y 80) (- y 80))))
+      (classify (cond ((every (lambda (char) (< (char-code char) 256)) string) :latin-1)
+                      ((some (lambda (char) (< (char-code char) 256)) string) :mixed)
+                      (t :foreign)))
+      (loop for y from 2 below 158
+            do (loop for x from 2 below 478
+                     when (inked-p x y)
+                       do (holds (loop for dy from -2 to 2
+                                       thereis (loop for dx from -2 to 2
+                                                     thereis (inked-p
+                                                              (+ x dx)
+                                                              (max 0 (min 159 (+ (row-of y) dy))))))
+                                 "pixel (~D ~D) has no counterpart" x y))))))

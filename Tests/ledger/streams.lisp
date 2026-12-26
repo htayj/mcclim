@@ -121,3 +121,29 @@
           (is (equalp (list width height)
                       (let ((clim:*default-generation-separation* 100))
                         (size :generation-separation 20)))))))))
+
+(define-application-frame page-action-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (lines :application :scroll-bars :vertical :width 300 :height 120))
+  (:layouts (default lines)))
+
+(test ledger.end-of-page-action
+  "At the end of the page :WRAP scrolls like :SCROLL, as on Genera, and :ALLOW does not."
+  (flet ((positions (action)
+           (with-ledger-frame (frame 'page-action-frame)
+             (let ((pane (find-pane-named frame 'lines)))
+               (draw-rectangle* pane 0 0 100 1000)
+               (finish-output pane)
+               (with-end-of-page-action (pane action)
+                 (loop for number below 100
+                       do (format pane "line ~D~%" number)
+                          (finish-output pane)
+                       collect (list (nth-value 1 (stream-cursor-position pane))
+                                     (nth-value 1 (window-viewport-position pane)))))))))
+    (let ((scrolled (positions :scroll))
+          (allowed (positions :allow)))
+      (is (equal scrolled (positions :wrap)))
+      (is (apply #'< (mapcar #'first scrolled)))
+      (is (plusp (second (first (last scrolled)))))
+      (is (every #'zerop (mapcar #'second allowed))))))

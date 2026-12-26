@@ -100,10 +100,18 @@
                  (format file-stream "%%BoundingBox: 0 0 ~A ~A~@
                                                %%DocumentMedia: ~A ~A ~A 0 () ()~@
                                                %%Pages: (atend)~%"
-                         width height paper width height)))
+                         width height
+                         (if (listp paper) "Custom" paper)
+                         width height)))
            (format file-stream "%%DocumentNeededResources: (atend)~@
                                            %%EndComments~%~%")
            (write-postscript-dictionary file-stream)
+           (unless trim-page-to-output-size
+             (format file-stream "%%BeginSetup~@
+                                  << /PageSize [ ~A ~A ] >> setpagedevice~@
+                                  %%EndSetup~%"
+                     (graft-width (graft stream))
+                     (graft-height (graft stream))))
            (dolist (text-style (clim-postscript-font:device-fonts stream))
              (write-font-to-postscript-stream stream text-style))
            (start-page stream)
@@ -112,7 +120,7 @@
            (with-output-recording-options (stream :draw t :record nil)
              (with-graphics-state (stream)
                (if trim-page-to-output-size
-                   (replay (stream-output-history stream) stream)
+                   (replay (stream-output-history stream) stream +everywhere+)
                    (let ((last-page (first (postscript-pages stream))))
                      (dolist (page (reverse (postscript-pages stream)))
                        (climi::letf (((sheet-transformation stream)
@@ -120,7 +128,10 @@
                                        (sheet-native-region (graft stream))
                                        page
                                        scale-to-fit)))
-                         (replay page stream))
+                         (replay page stream
+                                 (if scale-to-fit
+                                     +everywhere+
+                                     (sheet-region stream))))
                        (unless (eql page last-page)
                          (emit-new-page stream))))))))
 
@@ -134,7 +145,7 @@
         (finish-output file-stream)))))
 
 (defun start-page (stream)
-  (with-slots (current-page transformation) stream
+  (with-slots (current-page) stream
     (let ((file-stream (sheet-mirror stream)))
       (format file-stream "%%Page: ~D ~:*~D~%" (incf current-page))
       (format file-stream "~A begin~%" *dictionary-name*))))
@@ -148,8 +159,6 @@
         (stream-cursor-initial-position stream)))
 
 (defun emit-new-page (stream)
-  ;; FIXME: it is necessary to do smth with GS -- APD, 2002-02-11
-  ;; FIXME^2:  what do you mean by that? -- TPD, 2005-12-23
   (postscript-restore-graphics-state stream)
   (format (sheet-mirror stream) "end~%showpage~%")
   (start-page stream)
@@ -220,7 +229,7 @@
 (defun graft-orientation-transformation (graft)
   (ecase (graft-orientation graft)
     (:graphics +identity-transformation+)
-    (:default (if (eql (sheet-native-region graft) +everywhere+)
+    (:default (if (eql :eps (device-type (port graft)))
                   (make-reflection-transformation* 0 0 1 0)
                   (compose-transformations
                    (make-translation-transformation

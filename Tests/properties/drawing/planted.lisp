@@ -44,3 +44,25 @@
     (destructuring-bind (width height x y baseline)
         (multiple-value-list (apply #'call-original medium string options))
       (values width height (if (> (length string) 2) (- x 4) x) y baseline))))
+
+(define-planted-defect drawing.device-units-called-normal
+    (:suite :mcclim.properties.drawing :function climi::line-style-in-device-units)
+  (lambda (line-style medium)
+    (let ((style (call-original line-style medium)))
+      (make-line-style :unit :normal
+                       :thickness (line-style-thickness style)
+                       :dashes (line-style-dashes style)
+                       :joint-shape (line-style-joint-shape style)
+                       :cap-shape (line-style-cap-shape style)))))
+
+(define-planted-defect drawing.foreign-glyphs-measured-narrow
+    (:suite :mcclim.properties.drawing
+     :method (clim-postscript-font:foreign-character-metrics (clim-pdf::pdf-medium t t)))
+  (lambda (medium font-info char)
+    (alexandria:when-let ((metrics (call-original medium font-info char)))
+      (make-instance 'clim-postscript-font:char-metrics
+                     :width (/ (clim-postscript-font::char-width metrics) 2)
+                     :ascent (clim-postscript-font::char-ascent metrics)
+                     :descent (clim-postscript-font::char-descent metrics)
+                     :xmin (clim-postscript-font::char-xmin metrics)
+                     :xmax (clim-postscript-font::char-xmax metrics)))))

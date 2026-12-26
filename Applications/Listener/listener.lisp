@@ -42,7 +42,7 @@
 ;;; Hack of the day.. let McCLIM determine presentation type to use, except for
 ;;; sequences, because the list presentation method is inappropriate for lisp
 ;;; return values. -- Hefner 2003-07-29
-;;; 
+;;;
 ;;; FIXME we should be smarter and apply only to the evaluation results and not
 ;;; as a default specialization for the listener. -- jd 2025-100-02
 (define-presentation-method present :around

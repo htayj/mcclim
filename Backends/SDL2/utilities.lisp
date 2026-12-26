@@ -185,6 +185,8 @@
       (error "SDL2 cannot be started again after its server was shut down."))
     (setf *connection-lost-p* nil
           *x11-display* nil)
+    ;; Otherwise every application keeps the monitor awake.
+    (sdl2-ffi.functions:sdl-set-hint "SDL_VIDEO_ALLOW_SCREENSAVER" "1")
     (sdl2-ffi.functions:sdl-init (autowrap:mask-apply 'sdl-init-flags '(:everything)))
     ;; Otherwise SDL2 drops a click that comes together with the focus.
     (sdl2-ffi.functions:sdl-set-hint "SDL_MOUSE_FOCUS_CLICKTHROUGH" "1")
@@ -268,7 +270,6 @@
             (*connection-lost-p*
              (error 'sdl2-connection-lost))))))
 
-;;; FIXME ensure that the port is running.
 ;;; FIXME queues should be reused (make a pool).
 ;;; NIH implement our own "user events" similar to cl-sdl2
 ;;; FIXME we want to return multiple values from handlers

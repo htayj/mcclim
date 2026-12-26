@@ -871,6 +871,38 @@ several pages long and shows its start."
   (holds (pathnamep (accept-from-string 'pathname
                                         (format nil "/no-such-directory/~A" text)))))
 
+(defproperty input.string-stream.keeps-what-follows
+    ((first (gen-integer-in -99 99)) (second (gen-integer-in -99 99)))
+    (:suite :mcclim.properties.input)
+  (with-input-from-string (stream (format nil "~D~%~D~%end" first second))
+    (holds (eql (accept 'integer :stream stream :prompt nil) first))
+    (holds (eql (read-char stream nil) #\Newline))
+    (holds (eql (accept 'integer :stream stream :prompt nil) second))
+    (holds (eql (read-char stream nil) #\Newline))
+    (holds (equal (read-line stream nil) "end"))))
+
+(defun input-accept-lines (lines wrap)
+  (input-call-with-pane
+   (lambda (pane)
+     (dolist (line lines)
+       (loop for character across line
+             do (climi::stream-append-gesture pane (input-character-event pane character)))
+       (climi::stream-append-gesture pane (input-command-event pane :activate)))
+     (list (funcall wrap pane (lambda (stream) (accept 'string :stream stream :prompt nil)))
+           (loop for gesture = (handler-case (read-gesture :stream pane :timeout 0)
+                                 (climi::sheet-is-mute-for-input () nil))
+                 while gesture
+                 collect (if (characterp gesture) gesture (keyboard-event-key-name gesture)))))))
+
+(defproperty input.accept.wrapped-streams-read-as-their-stream
+    ((lines (list (gen-member "" "a" "ab") :min-length 1 :max-length 3)))
+    (:suite :mcclim.properties.input)
+  (holds (equal (input-accept-lines
+                 lines (lambda (pane function)
+                         (funcall function (make-instance 'standard-encapsulating-stream
+                                                          :stream pane))))
+                (input-accept-lines lines (lambda (pane function) (funcall function pane))))))
+
 (defproperty input.completion.suggestions-pass-on-their-keywords
     ((text (gen-member "a" "ab" "b" "ba" "aa")) (allow-any-input (gen-boolean)))
     (:suite :mcclim.properties.input :cost :stateful)

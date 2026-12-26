@@ -84,3 +84,10 @@
   (lambda (sheet region)
     (declare (ignore sheet))
     region))
+
+(define-planted-defect robust.dialog-fields-read-input
+    (:suite :mcclim.properties.robust
+     :method (climi::accept-reads-input-p (climi::accept-values-mixin)))
+  (lambda (dialog)
+    (declare (ignore dialog))
+    t))

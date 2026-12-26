@@ -27,6 +27,7 @@ trap 'rm -rf "$scratch"' EXIT
 use_build_directory "$scratch/fasl"
 
 export MCCLIM_WARNINGS="$scratch/warnings.txt"
+export MCCLIM_SKIPPED="$scratch/skipped.txt"
 status=0
 sbcl --noinform --non-interactive --no-sysinit --no-userinit \
   --load "$MCCLIM_ROOT/scripts/run-tests.lisp" || status=$?
@@ -49,6 +50,9 @@ if ! diff --unchanged-line-format= --old-line-format='- %L' --new-line-format='+
      "$baseline" "$MCCLIM_WARNINGS"; then
   echo "Lines marked + are not in the baseline; lines marked - are gone from it."
 fi
+if [ -s "$MCCLIM_SKIPPED" ]; then
+  sed 's/^/SKIPPED: /' "$MCCLIM_SKIPPED"
+fi
 if [ "$count" -gt "$allowed" ]; then
   echo "FAIL: warning count grew from $allowed to $count"
   exit 1
@@ -57,4 +61,8 @@ if [ "$status" -ne 0 ]; then
   echo "FAIL: tests failed (sbcl exit $status)"
   exit 1
 fi
-echo "PASS"
+if [ -s "$MCCLIM_SKIPPED" ]; then
+  echo "PASS, but $(cut -d: -f1 "$MCCLIM_SKIPPED" | sort -u | wc -l) tests were skipped"
+else
+  echo "PASS"
+fi
