@@ -298,6 +298,13 @@ What remains:
   scroller while the frame was resized gave the right end in 100 of 100 rounds, before the fix
   and with it.
 
+Checked with `next` 51623e2d: 320 of 320 rounds with two processes end right on CLX and on SDL2,
+with panes that ask for `:compute`. The suite `threads` passes on seeds 1 to 5, the other suites
+on seed 1 except `input.editor.or-and-and-types-share-an-editor`, which fails in the same way
+without the fix. The planted suite `threads` ran on seed 1 before `next` was merged, 25 of 25
+pinned. `scripts/gui-replay-all` passes on CLX and on SDL2. Not run: the other planted suites and
+the parity probes.
+
 ## Properties
 
 | Property | Law |
