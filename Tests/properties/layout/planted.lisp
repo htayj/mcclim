@@ -98,3 +98,14 @@
   (lambda (panes continuation)
     (declare (ignore panes))
     (funcall continuation)))
+
+(define-planted-defect layout.changed-contents-are-not-painted
+    (:suite :mcclim.properties.layout :function climi::note-pane-contents-changed)
+  (lambda (pane)
+    (change-space-requirements pane)))
+
+(define-planted-defect layout.changed-contents-get-no-space
+    (:suite :mcclim.properties.layout :function climi::note-pane-contents-changed)
+  (lambda (pane)
+    (when (sheet-grafted-p pane)
+      (dispatch-repaint pane +everywhere+))))

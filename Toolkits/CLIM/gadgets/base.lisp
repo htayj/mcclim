@@ -317,6 +317,13 @@
                 :initform ""
                 :accessor gadget-label)))
 
+(defmethod (setf gadget-label) :around (label (gadget labelled-gadget))
+  (if (equal label (gadget-label gadget))
+      label
+      (multiple-value-prog1 (call-next-method)
+        (when (panep gadget)
+          (note-pane-contents-changed gadget)))))
+
 (defclass labelled-gadget-mixin (labelled-gadget)
   ((align-x :initarg :align-x
             :initform :center

@@ -166,3 +166,9 @@
 
 (define-regression layout.open.display-is-like-any-other.lower-than-its-margins
     layout.open.display-is-like-any-other 101 1 "")
+
+(define-regression layout.setter.label.pin-1 layout.setter.label
+  :row (push-button :label "a") ((push-button :label "b")) ("abcabcabcabc" "abcabc") 0 nil)
+
+(define-regression layout.setter.label.pin-2 layout.setter.label
+  :column (toggle-button :label "abcabc") ((push-button :label "b" :width 30)) ("abc" "a") 0 t)

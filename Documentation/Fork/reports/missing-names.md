@@ -29,6 +29,13 @@ code. The groups that were agreed on are added one by one:
 - A text field or editor that gets a new value drops its selection. Before, the new text was
   selected if some of the old text had been.
 
+**C3, a new label of a gadget shows:**
+
+- `(setf gadget-label)` paints a gadget that is on the screen again and gives it the space that
+  the new label asks for, as new items of a list pane do. Its neighbours may move. The window
+  keeps its size, unless the frame has `:resize-frame t`. A size that the application gave stays.
+  The same label again does nothing. Before, the new label was only stored; on Genera it still is.
+
 **C2, methods that an application can define, in `CLIM`:**
 
 - `(frame-pointer-button-documentation frame button)` and

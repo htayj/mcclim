@@ -283,6 +283,7 @@ interface management system."
                                            (:file "space")
                                            (:file "panes")
                                            (:file "frames")
+                                           (:file "setters")
                                            (:file "planted")
                                            (:file "regressions")))
                              (:module "robust"
