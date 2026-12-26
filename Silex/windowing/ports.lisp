@@ -724,6 +724,12 @@
 (defmethod set-sheet-pointer-cursor :before ((port basic-port) sheet cursor)
   (setf (gethash sheet (port-cursors port)) cursor))
 
+(defmethod port-set-pointer-cursor ((port basic-port) pointer cursor)
+  (when-let* ((sheet (pointer-sheet pointer))
+              (window (sheet-mirrored-ancestor sheet)))
+    (set-sheet-pointer-cursor port window cursor))
+  cursor)
+
 (defmethod port-lookup-current-pointer-cursor ((port basic-port) sheet)
   (gethash sheet (port-cursors port)))
 

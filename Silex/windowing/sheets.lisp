@@ -86,6 +86,12 @@
 (defmethod sheet-children ((sheet basic-sheet))
   nil)
 
+(defmethod sheet-child ((sheet basic-sheet))
+  (let ((children (sheet-children sheet)))
+    (when (rest children)
+      (error 'sheet-supports-only-one-child :sheet sheet))
+    (first children)))
+
 ;;; This method is a canary which signals, that something is wrong
 ;;; with the inheritance in the sheet class, i.e that basic-sheet is
 ;;; before the sheet-multiple-child-mixin in the cpl. -- jd 2020-01-20
@@ -687,6 +693,11 @@ infinite recursion on (setf sheet-*).")
 ;;;
 ;;; sheet geometry classes
 
+(defclass sheet-permanently-enabled-mixin ()
+  ()
+  (:default-initargs :enabled-p t)
+  (:documentation "A sheet that is enabled when it is made."))
+
 (defclass sheet-identity-transformation-mixin ()
   ())
 
@@ -756,6 +767,9 @@ this might be different from the sheet's native region and transformation.")))
 
 (defmethod sheet-mirrored-ancestor ((sheet mirrored-sheet-mixin))
   sheet)
+
+(defmethod sheet-native-region* ((sheet mirrored-sheet-mixin))
+  (bounding-rectangle* (sheet-native-region sheet)))
 
 (defmacro with-mirror-locked ((sheet state) &body body)
   `(with-recursive-lock-held

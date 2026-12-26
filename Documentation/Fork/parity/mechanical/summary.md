@@ -23,9 +23,9 @@ the most serious of its findings. The ledger keeps every finding.
 | `exported-elsewhere` | 0 | 10 | matches, but is exported from another package than the spec's |
 | `keywords-unnamed` | 3 | 20 | accepts the spec's keywords without naming them in an argument list |
 | `genera-agrees` | 54 | 0 | differs from the spec, or takes more than it, as CLIM 2 on Genera does, which decides |
-| `extended` | 34 | 51 | accepts every call the spec allows, and more |
+| `extended` | 36 | 51 | accepts every call the spec allows, and more |
 | `optional-absent` | 3 | 0 | the spec recommends it and does not require it |
-| `conforms` | 1393 | 1234 | present, exported and matching in every measured respect |
+| `conforms` | 1391 | 1234 | present, exported and matching in every measured respect |
 | Total | 1512 | 1512 |  |
 
 ## By kind
@@ -221,7 +221,7 @@ Marked in the source and not stubs:
 
 | Package | McCLIM | Franz |
 |---|---|---|
-| clim | 1957 | 1437 |
+| clim | 2083 | 1437 |
 | clim-sys | 47 | 32 |
 | clim-lisp | 1010 | 1008 |
 | clim-extensions | 182 | - |
@@ -229,15 +229,18 @@ Marked in the source and not stubs:
 | clim-silica | - | 235 |
 | clim-utils | - | 232 |
 
-Of the 2299 exports of `clim`, `clim-sys`, `clim-extensions` and
-`clim-backend`, 2272 are defined, 2 are stubs and
+Of the 2425 exports of `clim`, `clim-sys`, `clim-extensions` and
+`clim-backend`, 2398 are defined, 2 are stubs and
 25 name nothing in the image (some are only parameter or option names):
 `documentation-key` `echo-space` `element-type` `highlighter` `name-key` `part-type` `partial-completers` `printer` `separator` `test` `value-key` `bitmap-format` `compose-space-aux` `draw-image` `draw-label` `image-pane` `rgb-image` `selection-convert-error` `align-bounding-rectangle` `selection-object` `selection-object-content` `selection-object-owner` `selection-object-type` `text-input-event` `text-input-event-string`
 
 - Franz `clim` exports outside the spec: 296;
-  absent from every McCLIM package: 247.
+  absent from every McCLIM package: 132.
+- Genera `clim` and `clim-sys` exports outside the spec that McCLIM answers as Genera does:
+  126; listed and absent:
+  0.
 - McCLIM `clim` exports in neither the spec nor Franz:
-  761.
+  771.
 
 ## Franz against the spec
 

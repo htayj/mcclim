@@ -33,6 +33,12 @@ with the next output, so that FASTP, which asks not to draw it, has no effect.")
 (define-accessor cursor-active (value cursor))
 (define-accessor cursor-state (value cursor))
 (define-accessor cursor-visibility (value cursor))
+(defgeneric note-cursor-change (cursor type old new)
+  (:documentation "Called after the part of CURSOR that TYPE names, one of
+CURSOR-ACTIVE, CURSOR-STATE and CURSOR-FOCUS, has changed from OLD to NEW.")
+  (:method (cursor type old new)
+    (declare (ignore cursor type old new))
+    nil))
 
 ;;; Extra:
 (define-accessor cursor-offset (offset-x offset-y cursor))
@@ -53,6 +59,15 @@ with the next output, so that FASTP, which asks not to draw it, has no effect.")
   (:documentation "The text style is given after the character or as the
 keyword argument :TEXT-STYLE."))
 (defgeneric stream-string-width (stream character &key start end text-style))
+(defgeneric stream-string-output-size (stream string &key start end text-style)
+  (:documentation "Five values: the x position after the last character, the
+width of the widest line, the y position of the last line, the height of all
+lines and the baseline.")
+  (:method (stream string &rest args &key start end text-style)
+    (declare (ignore start end text-style))
+    (multiple-value-bind (width height final-x final-y baseline)
+        (apply #'text-size stream string args)
+      (values final-x width final-y height baseline))))
 (define-accessor stream-text-margin (margin stream))
 (defgeneric stream-line-height (stream &rest text-style)
   (:documentation "The text style is given after the stream or as the keyword
@@ -107,6 +122,21 @@ argument :TEXT-STYLE."))
 (define-accessor output-record-position (x y record))
 (define-accessor output-record-start-cursor-position (x y record))
 (define-accessor output-record-end-cursor-position (x y record))
+
+(defgeneric output-record-set-position (record x y)
+  (:method (record x y)
+    (setf (output-record-position record) (values x y))))
+(defgeneric output-record-set-start-cursor-position (record x y)
+  (:method (record x y)
+    (setf (output-record-start-cursor-position record) (values x y))))
+(defgeneric output-record-set-end-cursor-position (record x y)
+  (:method (record x y)
+    (setf (output-record-end-cursor-position record) (values x y))))
+
+(declfun convert-from-relative-to-absolute-coordinates (stream record))
+(declfun convert-from-absolute-to-relative-coordinates (stream record))
+(declfun convert-from-ancestor-to-descendant-coordinates (ancestor descendant))
+(declfun convert-from-descendant-to-ancestor-coordinates (descendant ancestor))
 
 ;;; The setter is McCLIM extension.
 (define-accessor output-record-parent (new-value record))

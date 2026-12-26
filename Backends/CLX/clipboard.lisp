@@ -34,12 +34,14 @@
 (defclass selection-token ()
   ((timestamp :initarg :timestamp :accessor %selection-token-timestamp)
    (remaining :initarg :remaining :accessor %selection-token-remaining)
-   (property  :initarg :property  :accessor %selection-token-property))
+   (property  :initarg :property  :accessor %selection-token-property)
+   (window    :initarg :window    :reader   %selection-token-window))
   (:default-initargs :timestamp nil :remaining nil :property nil))
 
-(defun make-selection-token (timestamp)
+(defun make-selection-token (timestamp window)
   (make-instance 'selection-token
                  :timestamp timestamp
+                 :window window
                  :property (string (gensym "CLX"))))
 
 (defmacro selection-token-timestamp (action)
@@ -50,6 +52,9 @@
 
 (defun selection-token-property (action)
   (%selection-token-property (sel:selection-token action)))
+
+(defun selection-token-window (action)
+  (%selection-token-window (sel:selection-token action)))
 
 
 ;;; Formats
@@ -160,7 +165,7 @@
       (setf (sel:stored-object port box) action)
       (setf (sel:selection-box action) box)
       (setf (sel:selection-state action) :published)
-      (setf (sel:selection-token action) (make-selection-token timestamp))
+      (setf (sel:selection-token action) (make-selection-token timestamp window))
       (xlib:set-selection-owner display box window timestamp)
       (unless (eq (xlib:selection-owner display box) window)
         (setf abort-event (make-instance 'sel:selection-abort-event
@@ -245,15 +250,13 @@
 
 (define-selection-method sel:port-release-selection
     (port box (action sel:selection-publish))
-  (let* ((sheet (sel:selection-sheet action))
-         (mirror (sheet-mirror sheet))
-         (window (window mirror))
-         (display (xlib:window-display window))
-         (timestamp (selection-token-timestamp action))
-         (event nil))
+  (let ((sheet (sel:selection-sheet action))
+        (display (clx-port-display port))
+        (event nil))
     (sel:with-box-locked (port box)
       (when (eql action (sel:stored-object port box))
-        (xlib:set-selection-owner display box nil timestamp)
+        (xlib:set-selection-owner display box nil (selection-token-timestamp action))
+        (xlib:display-force-output display)
         (setf event (make-instance 'sel:selection-clear-event
                                    :sheet sheet
                                    :action action)
@@ -298,33 +301,33 @@
 (defun push-outstanding-request (port box action)
   (declare (ignore box))
   (with-port-locked (port)
-    (push action (outstanding-requests port)))
-  (call-outstanding-request action))
+    (push action (outstanding-requests port))
+    (climi::port-add-selection-action port action))
+  (call-outstanding-request port action))
 
 (defun kill-outstanding-request (port box action event)
   (declare (ignore box))
   (with-port-locked (port)
     (setf (outstanding-requests port)
           (remove action (outstanding-requests port)))
+    (climi::port-del-selection-action port action)
     (when (eql (sel:selection-state action) :terminated)
       (return-from kill-outstanding-request nil))
     (setf (sel:selection-event action) event
           (sel:selection-state action) :terminated))
-  (let* ((sheet (sel:selection-sheet action))
-         (window (window (sheet-mirror sheet)))
-         (property (selection-token-property action)))
-    (sel:selection-token action) nil
-    (xlib:delete-property window property))
+  (let ((window (selection-token-window action)))
+    (when (getf (xlib:window-plist window) 'sheet)
+      (xlib:delete-property window (selection-token-property action))))
   (distribute-event port event)
   t)
 
-(defun call-outstanding-request (action)
-  (let* ((sheet (sel:selection-sheet action))
-         (box (sel:selection-box action))
-         (window (window (sheet-mirror sheet)))
-         (timestamp (selection-token-timestamp action))
-         (property (selection-token-property action)))
-    (xlib:convert-selection box :targets window property timestamp)))
+(defun call-outstanding-request (port action)
+  (xlib:convert-selection (sel:selection-box action)
+                          :targets
+                          (selection-token-window action)
+                          (selection-token-property action)
+                          (selection-token-timestamp action))
+  (xlib:display-force-output (clx-port-display port)))
 
 (defmethod sel:port-cancel-selection-request ((port clx-basic-port)
                                               (box symbol)
@@ -374,22 +377,25 @@
   ;;
   ;; 1. request targets (available formats) -> notify -> process-targets
   ;; 2. request selection (the final value) -> notify -> process-convert
-  (let ((timestamp (clx-port-timestamp port)))
+  (let* ((sheet (sel:selection-sheet action))
+         (window (window (sheet-mirror sheet))))
     (setf (sel:selection-box action) box
           (sel:selection-state action) :requested
-          (sel:selection-token action) (make-selection-token timestamp))
+          (sel:selection-token action) (make-selection-token (clx-port-timestamp port) window))
     (push-outstanding-request port box action)
+    (unless (sheet-grafted-p sheet)
+      (sel:port-cancel-selection-request port box action :failure :degrafted))
     t))
 
 (defun process-selection-notify (port window target property box time)
   (when-let ((action (if (member property '(nil :none))
                          (find-oldest-refused-request port box time)
                          (find-outstanding-request port property))))
-    (labels ((clx-request-none-selection-target ()
+    (labels ((clx-request-none-selection-target (&optional (failure :unavailable))
                (let ((event (make-instance 'sel:selection-abort-event
                                            :sheet (sel:selection-sheet action)
                                            :action action
-                                           :failure :unavailable)))
+                                           :failure failure)))
                  (kill-outstanding-request port box action event)
                  (return-from process-selection-notify)))
              (clx-request-done-selection-target (value format)
@@ -430,7 +436,9 @@
         ;; This means that the peer can't return a requested type. This
         ;; should not happen when we negotiate types. -- jd 2019-06-05
         (clx-request-none-selection-target))
-      (if (eql target :targets)
-          (clx-selection-targets)
-          (clx-selection-convert))
+      (handler-case (if (eql target :targets)
+                        (clx-selection-targets)
+                        (clx-selection-convert))
+        (xlib:window-error ()
+          (clx-request-none-selection-target :degrafted)))
       t)))

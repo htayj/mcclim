@@ -70,3 +70,84 @@
       (let ((record (with-new-output-record (stream)
                       (write-string "inner" stream))))
         (is (equal "inner" (string-left-trim " " (copied-output stream nil record))))))))
+
+(defun call-with-nested-records (continuation)
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let ((stream (find-pane-named frame 'plain)) inner leaf)
+      (let ((outer (with-new-output-record (stream)
+                     (draw-point* stream 20 30)
+                     (setf inner (with-new-output-record (stream)
+                                   (setf leaf (with-new-output-record (stream)
+                                                (draw-rectangle* stream 100 120 150 170))))))))
+        (funcall continuation stream outer inner leaf)))))
+
+(defun edges (region)
+  (multiple-value-list (bounding-rectangle* region)))
+
+(test ledger.output-record-setters
+  "The setter functions move a record with its children and store the cursor."
+  (call-with-nested-records
+   (lambda (stream outer inner leaf)
+     (declare (ignore stream outer))
+     (clim:output-record-set-position inner 7 9)
+     (is (equalp '(7 9 57 59) (edges leaf)))
+     (is (eq inner (clim:bounding-rectangle-set-position inner 5 6)))
+     (is (equalp '(5 6 55 56) (edges leaf)))
+     (clim:output-record-set-start-cursor-position leaf 1 2)
+     (clim:output-record-set-end-cursor-position leaf 3 4)
+     (is (equalp '(5 6 55 56) (edges leaf)))))
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let* ((stream (find-pane-named frame 'plain))
+           (record (with-new-output-record (stream 'standard-updating-output-record)
+                     (write-string "hello" stream))))
+      (clim:output-record-set-start-cursor-position record 1 2)
+      (clim:output-record-set-end-cursor-position record 3 4)
+      (is (equalp '(1 2 3 4)
+                  (append (multiple-value-list (output-record-start-cursor-position record))
+                          (multiple-value-list (output-record-end-cursor-position record))))))))
+
+(test ledger.output-record-coordinates
+  "The offset of a record takes its coordinates to those of the stream and back."
+  (call-with-nested-records
+   (lambda (stream outer inner leaf)
+     (dolist (record (list nil outer inner leaf))
+       (is (equalp '(0 0) (multiple-value-list
+                           (clim:convert-from-relative-to-absolute-coordinates stream record))))
+       (is (equalp '(0 0) (multiple-value-list
+                           (clim:convert-from-absolute-to-relative-coordinates stream record)))))
+     (dolist (pair (list (list outer leaf) (list outer outer) (list inner leaf)))
+       (destructuring-bind (ancestor descendant) pair
+         (is (equalp '(0 0) (multiple-value-list
+                             (clim:convert-from-ancestor-to-descendant-coordinates
+                              ancestor descendant))))
+         (is (equalp '(0 0) (multiple-value-list
+                             (clim:convert-from-descendant-to-ancestor-coordinates
+                              descendant ancestor))))))
+     (signals error (clim:convert-from-ancestor-to-descendant-coordinates leaf outer))
+     (signals error (clim:convert-from-descendant-to-ancestor-coordinates outer leaf)))))
+
+(defclass ledger-r-tree-record (clim:r-tree-output-record) ())
+(defgeneric r-tree-name (record)
+  (:method (record) nil)
+  (:method ((record clim:r-tree-output-record)) :record)
+  (:method ((record clim:r-tree-output-history)) :history))
+
+(test ledger.r-tree-output-record
+  "The names of the r-tree classes make, name, specialize and extend tree records."
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let* ((stream (find-pane-named frame 'plain))
+           (record (with-new-output-record (stream 'clim:r-tree-output-record)
+                     (dotimes (i 12) (draw-point* stream (* 10 i) 5))))
+           (found 0))
+      (map-over-output-records-overlapping-region
+       (lambda (child) (declare (ignore child)) (incf found))
+       record (make-bounding-rectangle 0 0 35 10))
+      (is (= 12 (output-record-count record)))
+      (is (= 4 found))
+      (is (typep record 'clim:r-tree-output-record))
+      (is (eq :record (r-tree-name record)))
+      (is (eq :record (r-tree-name (make-instance 'ledger-r-tree-record))))
+      (is (typep (stream-output-history stream) 'clim:r-tree-output-history))
+      (is (eq :history (r-tree-name (stream-output-history stream))))
+      (is (eq 'standard-tree-output-record
+              (class-name (find-class 'clim:r-tree-output-record)))))))

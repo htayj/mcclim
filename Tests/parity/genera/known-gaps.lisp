@@ -112,6 +112,28 @@
 ("Genera signals an array error when it copies the text of an empty history"
  "copy-text.empty")
 
+("Genera drops the half unit from the center of a rectangle with integer edges"
+ "geometry.center.odd")
+
+("MAKE-RECTANGLE* returns a standard bounding rectangle in the fork, which can be moved"
+ "geometry.set-position.rectangle")
+
+("Genera moves the record with its starting cursor position, against the specification"
+ "record.set-start-cursor-position")
+
+("Fonts are scaled to any size in the fork"
+ "text.style-mapping-exists-p.size")
+
+("The medium of a stream that records output only records in the fork, so that no text can be drawn on it"
+ "draw.medium-string")
+
+("Genera places the bounding rectangle of the record of a pixmap at the origin instead of where the pixmap is drawn"
+ "shape.pixmap")
+
+("The bounding rectangle of a Bezier curve holds its control points in Genera and only the curve in the fork"
+ "shape.bezier.filled"
+ "shape.bezier.moved")
+
 ("A toggle button without an indicator type is a check box in the fork and a radio button on Genera"
  "name.gadget-indicator-type.default")
 

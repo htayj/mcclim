@@ -34,11 +34,24 @@ jobs:
       run: nix develop -c sbcl --version
     - name: Run the property suites
       run: nix develop -c scripts/properties --seed 1
-    - name: Check that a pinned case catches every planted defect
-      run: nix develop -c scripts/properties --planted --seed 1
     - name: Look for new failures with a random seed
       continue-on-error: true
       run: nix develop -c scripts/properties
+
+  planted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [ 1/4, 2/4, 3/4, 4/4 ]
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@v31
+    - name: Build the development shell
+      run: nix develop -c sbcl --version
+    - name: Check that a pinned case catches every planted defect
+      run: nix develop -c scripts/properties --planted --seed 1 --share ${{ matrix.share }}
 
   parity-genera:
     runs-on: ubuntu-latest

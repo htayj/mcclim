@@ -1651,6 +1651,82 @@
    #:+toggle-button-view+               ;constant
    #:sheet-pointer-cursor)
 
+  ;;; Drawing, geometry, window and output record names of CLIM 2 on Genera.
+  (:export
+   #:*default-generation-separation*    ;variable
+   #:*default-within-generation-separation* ;variable
+   #:bounding-rectangle-bottom          ;function
+   #:bounding-rectangle-center          ;function
+   #:bounding-rectangle-center*         ;function
+   #:bounding-rectangle-left            ;function
+   #:bounding-rectangle-right           ;function
+   #:bounding-rectangle-set-position    ;generic function
+   #:bounding-rectangle-top             ;function
+   #:clim-stream-sheet                  ;class
+   #:contrasting-dash-patterns-limit    ;function
+   #:convert-from-absolute-to-relative-coordinates ;function
+   #:convert-from-ancestor-to-descendant-coordinates ;function
+   #:convert-from-descendant-to-ancestor-coordinates ;function
+   #:convert-from-relative-to-absolute-coordinates ;function
+   #:draw-bezier-curve                  ;function
+   #:draw-bezier-curve*                 ;function
+   #:draw-pixmap                        ;function
+   #:draw-regular-polygon               ;function
+   #:draw-regular-polygon*              ;function
+   #:draw-triangle                      ;function
+   #:draw-triangle*                     ;function
+   #:fix-coordinate                     ;function
+   #:fix-coordinates                    ;macro
+   #:graft-pixels-per-point             ;function
+   #:medium-draw-bezier-curve*          ;function
+   #:medium-draw-character*             ;generic function
+   #:medium-draw-pixmap*                ;generic function
+   #:medium-draw-string*                ;generic function
+   #:note-cursor-change                 ;generic function
+   #:output-record-set-end-cursor-position ;generic function
+   #:output-record-set-position         ;generic function
+   #:output-record-set-start-cursor-position ;generic function
+   #:pointer-click-hold-event           ;class
+   #:pointer-native-position            ;generic function
+   #:pointer-set-native-position        ;generic function
+   #:pointer-set-position               ;generic function
+   #:port-alive-p                       ;function
+   #:port-set-pointer-cursor            ;generic function
+   #:position-sheet-carefully           ;function
+   #:position-sheet-near-pointer        ;function
+   #:r-tree-output-history              ;class
+   #:r-tree-output-record               ;class
+   #:sheet-child                        ;generic function
+   #:sheet-native-region*               ;generic function
+   #:sheet-permanently-enabled-mixin    ;class
+   #:standard-graft                     ;class
+   #:stream-primary-pointer             ;function
+   #:stream-restore-input-focus         ;generic function
+   #:stream-set-pointer-position        ;generic function
+   #:stream-string-output-size          ;generic function
+   #:text-style-mapping-exists-p        ;generic function
+   #:top-level-sheet                    ;class
+   #:translate-coordinates              ;macro
+   #:translate-positions                ;macro
+   #:viewport                           ;class
+   #:viewport-viewport-region           ;function
+   #:window-children                    ;function
+   #:window-inside-bottom               ;function
+   #:window-inside-height               ;function
+   #:window-inside-left                 ;function
+   #:window-inside-right                ;function
+   #:window-inside-top                  ;function
+   #:window-inside-width                ;function
+   #:window-margins                     ;generic function
+   #:window-parent                      ;function
+   #:window-root                        ;function
+   #:window-set-inside-size             ;generic function
+   #:window-set-viewport-position       ;generic function
+   #:window-stream-p                    ;function
+   #:window-top-level-window            ;function
+   #:windowp                            ;function
+   #:with-medium-state-cached)          ;macro
+
   ;;; Names that CLIM 2 on Genera exports and the specification does not define.
   (:export
    #:accept-method

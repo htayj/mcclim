@@ -22,8 +22,24 @@
    ;; XXX what does "cursor is active" mean?
    ;; It means that the sheet (stream) updates the cursor, though currently the
    ;; cursor appears to be always updated after stream text operations. -- moore
-   (cursor-active :accessor cursor-active)
-   (cursor-state  :accessor cursor-state)))
+   (cursor-active :reader cursor-active)
+   (cursor-state  :reader cursor-state)))
+
+(macrolet ((def (name)
+             `(defmethod (setf ,name) (new (cursor standard-text-cursor))
+                (let ((old (slot-value cursor ',name)))
+                  (setf (slot-value cursor ',name) new)
+                  (unless (eql old new)
+                    (note-cursor-change cursor ',name old new))
+                  new))))
+  (def cursor-active)
+  (def cursor-state))
+
+(defun decode-cursor-visibility (visibility)
+  (ecase visibility
+    ((:on t) (values t t))
+    (:off    (values t nil))
+    ((nil)   (values nil nil))))
 
 (defmethod equals ((a standard-text-cursor) (b standard-text-cursor))
   (and (coordinate= (slot-value a 'x) (slot-value b 'x))
@@ -35,7 +51,8 @@
 
 (defmethod initialize-instance :after
     ((object standard-text-cursor) &key (visibility :on))
-  (setf (cursor-visibility object) visibility)
+  (with-slots (cursor-active cursor-state) object
+    (setf (values cursor-active cursor-state) (decode-cursor-visibility visibility)))
   (setf (cursor-position object) (values 0 0))
   (setf (cursor-offset object) (values 0 0))
   (setf (cursor-extent object) (values 0 0)))
@@ -58,11 +75,7 @@
       nil))
 
 (defmethod (setf cursor-visibility) (nv (cursor standard-text-cursor))
-  (multiple-value-bind (active state)
-      (ecase nv
-        ((:on t) (values t t))
-        (:off    (values t nil))
-        ((nil)   (values nil nil)))
+  (multiple-value-bind (active state) (decode-cursor-visibility nv)
     (setf (cursor-state cursor)  state
           (cursor-active cursor) active)))
 

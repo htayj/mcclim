@@ -177,6 +177,9 @@
   (declare (ignore port))
   (length +contrasting-dash-patterns+))
 
+(defun contrasting-dash-patterns-limit (port)
+  (contrasting-dash-pattern-limit port))
+
 (defun make-contrasting-dash-patterns (n &optional k)
   (let ((contrasting-dash-patterns +contrasting-dash-patterns+))
     (unless (<= 1 n (length contrasting-dash-patterns))

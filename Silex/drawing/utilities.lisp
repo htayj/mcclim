@@ -34,6 +34,14 @@
     (long-float   (values (floor (+ x .5l0))))
     (ratio        (values (floor (+ x 1/2))))))
 
+(defun fix-coordinate (coordinate)
+  (round-coordinate coordinate))
+
+(defmacro fix-coordinates (&body coordinates)
+  `(progn
+     ,@(loop for coordinate in coordinates
+             collect `(setq ,coordinate (fix-coordinate ,coordinate)))))
+
 (defmacro with-round-positions ((transformation &rest coordinates) &body body)
   (destructuring-bind (x y &rest rest-coords) coordinates
     (if (null rest-coords)

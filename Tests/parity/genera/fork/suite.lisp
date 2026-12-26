@@ -13,6 +13,7 @@
   '(("regions" 1/1000) ("transformations" 1/1000) ("layout" 1/1000)
     ("presentations" nil) ("types" nil) ("commands" nil) ("editor" nil)
     ("accept" nil) ("ledger" nil) ("arguments" nil)
+    ("geometry" 1/1000) ("windows" 1/1000) ("shapes" 1) ("sheets" 1/1000)
     ("names" nil)))
 
 (defun read-forms (name)

@@ -340,6 +340,17 @@ DOMAIN with its trial."
 (define-regression self-test.clamped-numbers.eleven self-test.clamped-numbers 11)
 (define-regression self-test.described-integers.zero self-test.described-integers 0)
 
+(5am:test self-test.shares-make-up-the-planted-defects
+  (let ((defects '(a b c d e f g)))
+    (5am:is (equal defects (planted-share defects nil)))
+    (loop for count from 1 to 7
+          for shares = (loop for index from 1 to count
+                             collect (planted-share defects (format nil "~D/~D" index count)))
+          do (5am:is (equal defects (sort (reduce #'append shares) #'string<)))
+             (5am:is (notany #'null shares)))
+    (dolist (share '("0/2" "3/2" "2" "a/2"))
+      (5am:signals error (planted-share defects share)))))
+
 (5am:test self-test.planted-defects-need-a-pin
   (let ((defect (find-planted-defect 'self-test.clamp-to-eleven))
         (property (find-property 'self-test.clamped-numbers)))
