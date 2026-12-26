@@ -540,10 +540,10 @@
   (av-delete-query object))
 
 (define-av-accelerator (kbd-submit :keystroke av-submit) (av)
-  (xxx "kbd-submit: implementme"))
+  (av-submit av))
 
 (define-av-accelerator (kbd-cancel :keystroke av-cancel) (av)
-  (xxx "kbd-cancel: implementme"))
+  (av-cancel av))
 
 (define-av-accelerator (kbd-invoke-selected-query :keystroke av-invoke) (av)
   (when-let ((query (selected-query av)))

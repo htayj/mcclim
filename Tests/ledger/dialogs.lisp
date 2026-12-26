@@ -55,3 +55,43 @@ action of the latest pass."
             (is (equal '((:given 3)) (next-pass (list 2)))))
           (funcall (climi::av-command-button-action (climi::current-av-button displayed)))
           (is (equal '(:default 3) *executed-button*)))))))
+
+(defvar *displayed-number*)
+
+(defun display-ledger-number (frame stream)
+  (declare (ignore frame))
+  (setf *displayed-number*
+        (accept 'integer :stream stream :default 5 :query-identifier 'number)))
+
+(define-application-frame ledger-number-frame ()
+  ()
+  (:menu-bar nil)
+  (:command-table (ledger-number-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer display-ledger-number)))
+  (:layouts (default dialog)))
+
+(defun press-dialog-key (gesture-name)
+  (map-over-command-table-keystrokes
+   (lambda (menu-name keystroke item)
+     (declare (ignore menu-name))
+     (when (equal keystroke gesture-name)
+       (funcall (command-menu-item-value item) gesture-name 1)))
+   'climi::accept-values-pane))
+
+(test ledger.accept-values-pane.keys
+  "The submit key displays the dialog with the new value, and the cancel key resets it."
+  (let ((*displayed-number* nil))
+    (with-ledger-frame (frame 'ledger-number-frame)
+      (let* ((stream (find-pane-named frame 'dialog))
+             (climi::*accepting-values-stream* stream))
+        (redisplay-frame-pane frame stream :force-p t)
+        (is (eql 5 *displayed-number*))
+        (climi::av-update-query (climi::find-av-query 'number stream) 7 'integer)
+        (setf *displayed-number* nil)
+        (press-dialog-key 'climi::av-submit)
+        (is (eql 7 *displayed-number*))
+        (press-dialog-key 'climi::av-cancel)
+        (is (eql 5 (climi::query-current-value
+                    (climi::find-av-query 'number stream))))))))
