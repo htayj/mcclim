@@ -292,6 +292,7 @@ interface management system."
                                            (:file "faults")
                                            (:file "fault-planted")
                                            (:file "fault-regressions")
+                                           (:file "growth")
                                            (:file "threads")
                                            (:file "thread-planted")
                                            (:file "thread-regressions"))))))

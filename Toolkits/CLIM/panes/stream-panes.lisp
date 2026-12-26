@@ -172,6 +172,19 @@
         (setf (sheet-region pane)
               (make-rectangle* x0 y0 (+ x0 w) (+ y0 h)))))))
 
+(defun drawn-by-stream-methods-p (pane function)
+  "Whether no subclass of CLIM-STREAM-PANE has its own method of FUNCTION for PANE."
+  (every (lambda (method)
+           (let ((specializer (first (c2mop:method-specializers method))))
+             (and (typep specializer 'class)
+                  (subtypep 'clim-stream-pane specializer))))
+         (compute-applicable-methods function (list pane +everywhere+))))
+
+(defmethod growth-keeps-pixels-p ((pane clim-stream-pane))
+  (and (null (sheet-children pane))
+       (drawn-by-stream-methods-p pane #'handle-repaint)
+       (drawn-by-stream-methods-p pane #'repaint-sheet)))
+
 (defmethod window-clear ((pane clim-stream-pane))
   (stream-clear-output-history pane)
   (scroll-extent pane 0 0)

@@ -206,6 +206,30 @@
 ;;; Integration with region and transformation changes
 (defparameter *skip-repaint-p* nil)
 
+(defgeneric growth-keeps-pixels-p (sheet)
+  (:documentation "Whether SHEET draws the same in its old region after it has grown.")
+  (:method ((sheet basic-sheet))
+    nil))
+
+(defun sheet-growth (sheet old-region new-region)
+  "The part of NEW-REGION that OLD-REGION did not show, in the coordinates of the parent.
+NIL if SHEET must be repainted whole. Pixels at the old edges count as not shown."
+  (let ((native (sheet-native-transformation sheet)))
+    (when (and (sheet-shown-whole-p sheet)
+               (rectanglep old-region)
+               (rectanglep new-region)
+               (region-contains-region-p new-region old-region)
+               (translation-transformation-p native)
+               (growth-keeps-pixels-p sheet))
+      (with-bounding-rectangle* (x1 y1 x2 y2) (transform-region native old-region)
+        (let ((x1 (ceiling x1)) (y1 (ceiling y1)) (x2 (floor x2)) (y2 (floor y2)))
+          (when (and (< x1 x2) (< y1 y2))
+            (untransform-region
+             (sheet-native-transformation (sheet-parent sheet))
+             (region-difference
+              (rounded-bounding-rectangle (transform-region native new-region))
+              (make-rectangle* x1 y1 x2 y2)))))))))
+
 (defun dispatch-repaint-region (sheet
                                 old-transformation old-region
                                 new-transformation new-region)
@@ -215,12 +239,19 @@
     (if (sheet-direct-mirror sheet)
         (dispatch-repaint sheet new-region)
         (when-let ((parent (sheet-parent sheet)))
-          (dispatch-repaint parent
-                            (region-union
-                             (rounded-bounding-rectangle
-                              (transform-region old-transformation old-region))
-                             (rounded-bounding-rectangle
-                              (transform-region new-transformation new-region))))))))
+          (if-let ((growth (and (transformation-equal old-transformation
+                                                      new-transformation)
+                                (sheet-growth sheet old-region new-region))))
+            (unless (region-equal growth +nowhere+)
+              (dispatch-repaint parent growth))
+            (progn
+              (dispatch-repaint parent
+                                (region-union
+                                 (rounded-bounding-rectangle
+                                  (transform-region old-transformation old-region))
+                                 (rounded-bounding-rectangle
+                                  (transform-region new-transformation new-region))))
+              (setf (sheet-shown-whole-p sheet) t)))))))
 
 (defmethod (setf sheet-region) :around (new-region (sheet basic-sheet))
   (let ((old-region (sheet-region sheet)))
