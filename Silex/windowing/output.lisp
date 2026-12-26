@@ -168,8 +168,19 @@ process has degrafted SHEET."
     (degraft-medium medium port sheet)
     (deallocate-medium port medium)))
 
+(defmethod invoke-with-medium-state (continuation (sheet sheet))
+  (invoke-with-sheet-medium continuation sheet))
+
 (defmethod invoke-with-drawing-options ((self sheet) cont &rest opts)
   (apply #'do-graphics-with-options-internal self cont opts))
+
+(defmethod invoke-without-drawing-options ((sheet sheet) continuation)
+  (flet ((draw (state)
+           (let ((*foreground-ink* (medium-foreground state))
+                 (*background-ink* (medium-background state)))
+             (funcall continuation sheet))))
+    (declare (dynamic-extent #'draw))
+    (invoke-with-medium-state #'draw sheet)))
 
 (defmethod invoke-with-clipping-region ((self sheet) cont region)
   (with-sheet-medium (medium self)
@@ -183,12 +194,16 @@ process has degrafted SHEET."
 ;;; 12 Graphics
 (defmacro define-drawing-function ((name sheet &rest position-args)
                                    extra-keys &body body)
-  (let ((medium-options (gensym)))
+  (with-gensyms (medium-options draw medium)
     `(defun ,name (,sheet ,@position-args
                    &rest ,medium-options &key ,@extra-keys &allow-other-keys)
        (with-stream-designator (,sheet *standard-output*)
-         (with-drawing-options* (,sheet ,medium-options)
-           ,@body)))))
+         (flet ((,draw (,medium)
+                  (declare (ignore ,medium))
+                  ,@body))
+           (if ,medium-options
+               (apply #'invoke-with-drawing-options ,sheet #',draw ,medium-options)
+               (invoke-without-drawing-options ,sheet #',draw)))))))
 
 (define-drawing-function (draw-point sheet point) ()
   (multiple-value-bind (x y) (point-position point)
@@ -479,11 +494,13 @@ process has degrafted SHEET."
   (check-type y-radius (real 0))
   (with-stream-designator (sheet *standard-output*)
     (with-drawing-options* (sheet drawing-options)
-      (if (or (coordinate= x-radius 0) (coordinate= y-radius 0))
+      (if (or (coordinate= x-radius 0) (coordinate= y-radius 0)
+              (coordinate= x-radius y-radius))
           (draw-circle* sheet center-x center-y (max x-radius y-radius)
                         :filled filled)
           (if (coordinate<= y-radius x-radius)
-              (let ((x1 (- center-x x-radius)) (x2 (+ center-x x-radius))
+              (let ((x1 (- center-x (- x-radius y-radius)))
+                    (x2 (+ center-x (- x-radius y-radius)))
                     (y1 (- center-y y-radius)) (y2 (+ center-y y-radius)))
                 (if filled
                     (draw-rectangle* sheet x1 y1 x2 y2)

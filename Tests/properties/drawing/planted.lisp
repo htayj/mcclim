@@ -32,6 +32,42 @@
   (lambda (value)
     (values (truncate (* 255 value)))))
 
+(define-planted-defect drawing.nulls-are-filled-from-the-default
+    (:suite :mcclim.properties.drawing :function climi::do-graphics-with-options-internal)
+  (lambda (medium function &rest options &key text-style &allow-other-keys)
+    (if text-style
+        (apply #'call-original medium function
+               :text-style (merge-text-styles text-style (medium-merged-text-style medium))
+               options)
+        (apply #'call-original medium function options))))
+
+(define-planted-defect drawing.assigned-transformation-leaks
+    (:suite :mcclim.properties.drawing :function climi::do-graphics-with-options-internal)
+  (lambda (medium function &rest options &key transformation &allow-other-keys)
+    (let ((left nil))
+      (multiple-value-prog1
+          (apply #'call-original medium
+                 (lambda (medium)
+                   (multiple-value-prog1 (funcall function medium)
+                     (setf left (medium-transformation medium))))
+                 options)
+        (when (and left (null transformation))
+          (setf (medium-transformation medium) left))))))
+
+(define-planted-defect drawing.default-text-style-is-ignored
+    (:suite :mcclim.properties.drawing :method (medium-merged-text-style (medium)))
+  (lambda (medium)
+    (medium-text-style medium)))
+
+(define-planted-defect drawing.oval-too-long
+    (:suite :mcclim.properties.drawing :function draw-oval*)
+  (lambda (medium x y x-radius y-radius &rest options)
+    (let ((end (min x-radius y-radius)))
+      (apply #'call-original medium x y
+             (if (< y-radius x-radius) (+ x-radius end) x-radius)
+             (if (< x-radius y-radius) (+ y-radius end) y-radius)
+             options))))
+
 (define-planted-defect drawing.painters-order-reversed
     (:suite :mcclim.properties.drawing :function draw-scene)
   (lambda (stream scene)

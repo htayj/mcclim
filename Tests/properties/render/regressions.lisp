@@ -110,3 +110,44 @@
 (define-regression render.text-moves-with-a-rectangle.fractional
     render.text-moves-with-a-rectangle
   15/4 13/4)
+
+(define-regression render.text-is-the-same-pixel-by-pixel.moved-tile
+  render.text-is-the-same-pixel-by-pixel
+  "Wj" 0 0 (:fix :roman 6) :moved-tile :none :none :opaque nil)
+
+(define-regression render.text-is-the-same-pixel-by-pixel.round-clip
+  render.text-is-the-same-pixel-by-pixel
+  "Wj" 8 26 (:serif :roman 24) :glass :ellipse :none :glass nil)
+
+(define-regression render.text-is-the-same-pixel-by-pixel.flipping
+  render.text-is-the-same-pixel-by-pixel
+  "AVA fi" 3 20 (:sans-serif :italic 15) :red-or-blue :two :moved :glass nil)
+
+(define-regression render.text-is-the-same-pixel-by-pixel.turned
+  render.text-is-the-same-pixel-by-pixel
+  "gjpqy|" 5 20 (:serif :bold 18) :thin :hole :turned :empty t)
+
+(define-regression render.changes-are-noted.above-the-bound
+  render.changes-are-noted
+  ((0 0 2 2) (4 0 2 2) (8 0 2 2) (12 0 2 2) (16 0 2 2) (20 0 2 2) (24 0 2 2) (28 0 2 2)
+   (32 0 2 2) (36 0 2 2) (0 6 2 2) (4 6 2 2) (8 6 2 2) (12 6 2 2) (16 6 2 2) (20 6 2 2)
+   (24 6 2 2) (28 6 2 2) (32 6 2 2) (36 6 2 2) (0 12 2 2) (4 12 2 2) (8 12 2 2) (12 12 2 2)
+   (16 12 2 2) (20 12 2 2) (24 12 2 2) (28 12 2 2) (32 12 2 2) (36 12 2 2) (0 18 2 2)
+   (4 18 2 2) (8 18 2 2) (12 18 2 2) (16 18 2 2) (-3 30 5 5) (38 38 4 4)))
+
+(define-regression render.new-pixels-are-noted.away-from-the-origin
+  render.new-pixels-are-noted "Wj" 12 30 :black :none :none nil)
+
+(define-regression render.text-allocates-little.pin-1
+  render.text-allocates-little)
+
+(define-regression render.cleared-pixels-are-noted.pin-1
+  render.cleared-pixels-are-noted 10 12 9/2 6 :none)
+
+(define-regression render.text-is-the-same-pixel-by-pixel.turned-pattern
+  render.text-is-the-same-pixel-by-pixel
+  "gjpqy|" 4 20 (:serif :bold 22) :turned-pattern :rectangle :none :opaque nil)
+
+(define-regression render.text-is-the-same-pixel-by-pixel.scaled-pattern
+  render.text-is-the-same-pixel-by-pixel
+  "Wj" 4 26 (:serif :bold 26) :scaled-pattern :none :scaled :glass t)

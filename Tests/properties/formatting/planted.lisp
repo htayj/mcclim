@@ -70,6 +70,12 @@
   (lambda (record cells columns rows)
     (call-original record cells (1+ columns) rows)))
 
+(define-planted-defect formatting.equal-column-widths-ignored
+    (:suite :mcclim.properties.formatting :function climi::adjust-item-list-1)
+  (lambda (record cells columns rows)
+    (setf (slot-value record 'climi::equalize-column-widths) nil)
+    (call-original record cells columns rows)))
+
 (define-planted-defect formatting.border-padding-dropped
     (:suite :mcclim.properties.formatting
      :function climi::invoke-surrounding-output-with-border)

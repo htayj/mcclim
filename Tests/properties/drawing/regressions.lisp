@@ -10,7 +10,33 @@
   drawing.clip.polygons-signal-nothing (:polygon (20 17) (-2 20) (0 0)))
 
 (define-regression drawing.options.text-style-merges-with-the-current-one.pin-1
-  drawing.options.text-style-merges-with-the-current-one nil nil 8 nil)
+  drawing.options.text-style-merges-with-the-current-one nil nil 8 nil nil)
+
+(define-regression drawing.shape.oval.pin-1
+  drawing.shape.oval 32 32 30 10 (:rgb 0 0 0))
+
+(define-regression drawing.options.every-assignment-is-undone.pin-1
+  drawing.options.every-assignment-is-undone
+  (:drawing-options nil nil nil nil nil) (:drawing-options nil nil nil nil nil)
+  (:drawing-options (:rgb 1 0 0) (:line-style 3 :butt :miter nil)
+                    (:text-style :fix :bold 12) (:tr 1 0 0 1 3 4) (:rect 0 0 2 2))
+  t t :normal)
+
+(define-regression drawing.options.every-assignment-is-undone.pin-2
+  drawing.options.every-assignment-is-undone
+  (:drawing-options nil nil nil nil (:rect 0 0 1 1)) (:drawing-options nil nil nil nil nil)
+  (:drawing-options nil nil nil nil (:rect 0 0 1 2))
+  nil nil :normal)
+
+(define-regression drawing.options.text-size-uses-the-current-text-style.pin-1
+  drawing.options.text-size-uses-the-current-text-style (:text-style :fix :roman 40) t)
+
+(define-regression drawing.options.text-style-is-completed-by-the-default-of-the-medium.pin-1
+  drawing.options.text-style-is-completed-by-the-default-of-the-medium
+  (:text-style :fix :roman 8) nil nil nil t)
+
+(define-regression drawing.options.text-style-merges-with-the-current-one.pin-2
+  drawing.options.text-style-merges-with-the-current-one nil nil :larger nil nil)
 
 (define-regression drawing.options.assigned-ink-is-undone.pin-1
   drawing.options.assigned-ink-is-undone (:rgb 0 0 0) (:rgb 1 0 0))

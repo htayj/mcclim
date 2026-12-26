@@ -353,7 +353,7 @@ or NIL if the current transformation is the identity transformation."
       (return-from clim:medium-draw-text*))
     (clim-clx::with-clx-graphics (mirror gc tr) medium
       (unless (eq align-y :baseline)
-        (let* ((font (clim:text-style-mapping (clim:port medium) (clim:medium-text-style medium)))
+        (let* ((font (clim:text-style-mapping (clim:port medium) (clim:medium-merged-text-style medium)))
                (ascent (mcclim-truetype:font-ascent font))
                (descent (mcclim-truetype:font-descent font))
                (text-height (+ ascent descent)))
@@ -386,7 +386,7 @@ or NIL if the current transformation is the identity transformation."
                       (direction :ltr)
                       transformation transform-glyphs
                     &aux
-                      (font (clim:text-style-mapping (clim:port medium) (clim:medium-text-style medium))))
+                      (font (clim:text-style-mapping (clim:port medium) (clim:medium-merged-text-style medium))))
   (unless (or transform-glyphs (clim:translation-transformation-p transformation))
     (multiple-value-setq (x y) (clim:transform-position transformation x y))
     (setq transformation clim:+identity-transformation+))
@@ -396,7 +396,7 @@ or NIL if the current transformation is the identity transformation."
                              :start start :end end :direction direction
                              :transformation transformation)))
   ;; font replacement logic
-  (let* ((text-style (clim:medium-text-style medium))
+  (let* ((text-style (clim:medium-merged-text-style medium))
          (string (subseq string start end))
          (blocks (find-replacement-fonts (clim:port medium) text-style string))
          (size (clim:text-style-size text-style)))

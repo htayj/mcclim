@@ -219,7 +219,7 @@
 
 (defmethod stream-string-width ((stream standard-extended-output-stream) string
                                 &key (start 0) (end nil)
-                                     (text-style (medium-text-style stream)))
+                                     (text-style (medium-merged-text-style stream)))
   (multiple-value-bind (total-width total-height final-x)
       (text-size stream string :text-style text-style
                                :start start :end end)

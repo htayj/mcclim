@@ -24,6 +24,12 @@
 
 (in-package #:clim-internals)
 
+(defgeneric invoke-with-medium-state (continuation medium)
+  (:documentation "Call CONTINUATION with the object that keeps the components of MEDIUM, a medium
+or a sheet, at this moment.")
+  (:method (continuation (medium medium))
+    (funcall continuation medium)))
+
 (defun do-graphics-with-options-internal
     (medium func &rest args
      &key ink clipping-region transformation
@@ -31,7 +37,7 @@
        line-unit line-thickness
        (line-dashes nil dashes-p)
        line-joint-shape line-cap-shape
-       (text-style nil text-style-p)
+       text-style
        (text-family nil text-family-p)
        (text-face nil text-face-p)
        (text-size nil text-size-p)
@@ -39,15 +45,14 @@
        (page-direction nil pdir-p)
      &allow-other-keys)
   (declare (ignore args))
-  (flet ((compute-ink ()
+  (flet ((compute-ink (old)
            (when ink
-             (unless (design-equalp ink (medium-ink medium))
+             (unless (design-equalp ink old)
                ink)))
-         (compute-line ()
+         (compute-line (old)
            (when (or line-style line-unit line-thickness dashes-p
                      line-joint-shape line-cap-shape)
-             (let* ((old-line-style (medium-line-style medium))
-                    (line-style (or line-style old-line-style))
+             (let* ((line-style (or line-style old))
                     (line-unit (or line-unit (line-style-unit line-style)))
                     (line-thickness (or line-thickness (line-style-thickness line-style)))
                     (line-dashes (if dashes-p line-dashes (line-style-dashes line-style)))
@@ -59,61 +64,71 @@
                                                      :joint-shape line-joint-shape
                                                      :cap-shape line-cap-shape
                                                      :dashes line-dashes)))
-               (unless (line-style-equalp old-line-style new-line-style)
+               (unless (line-style-equalp old new-line-style)
                  new-line-style))))
-         (compute-text ()
+         (compute-text (old)
            (when (or text-style text-family-p text-face-p text-size-p)
-             (let* ((merged-text-style (medium-merged-text-style medium))
-                    (text-style (if text-style-p
-                                    (merge-text-styles text-style merged-text-style)
-                                    merged-text-style))
+             (let* ((text-style (merge-text-styles text-style old))
                     (text-style (if (or text-family-p text-face-p text-size-p)
                                     (merge-text-styles (make-text-style text-family
                                                                         text-face
                                                                         text-size)
                                                        text-style)
                                     text-style)))
-               (unless (text-style-equalp text-style merged-text-style)
+               (unless (text-style-equalp text-style old)
                  text-style))))
-         (compute-ldir ()
+         (compute-ldir (old)
            (when ldir-p
-             (unless (eql line-direction (medium-line-direction medium))
+             (unless (eql line-direction old)
                line-direction)))
-         (compute-pdir ()
+         (compute-pdir (old)
            (when pdir-p
-             (unless (eql page-direction (medium-page-direction medium))
+             (unless (eql page-direction old)
                page-direction)))
-         (compute-transformation ()
+         (compute-transformation (old)
            (when (and transformation
                       (not (identity-transformation-p transformation)))
-             (compose-transformations (medium-transformation medium)
-                                      transformation))))
+             (compose-transformations old transformation))))
     (macrolet ((with-options (bindings &body body)
-                 (loop for (place form) in bindings
-                       for old-value = (gensym "OLD")
-                       for new-value = (gensym "NEW")
-                       collect old-value into old-vars
-                       collect `(,new-value ,form) into new-vars
-                       collect `(when ,new-value
-                                  (setf ,old-value ,place
-                                        ,place ,new-value))
-                         into sets
-                       collect `(when ,new-value
-                                  (setf ,place ,old-value))
+                 ;; What the body assigns is undone, whether an option was given
+                 ;; or not.
+                 (loop for (place compute) in bindings
+                       for old = (gensym "OLD")
+                       for new = (gensym "NEW")
+                       collect `(,old ,place) into variables
+                       when compute
+                         collect `(,new (funcall ,compute ,old)) into variables
+                         and collect `(when ,new (setf ,place ,new)) into sets
+                       collect `(unless (eq ,place ,old)
+                                  (setf ,place ,old))
                          into undo
-                       finally (return `(let (,@old-vars ,@new-vars)
+                       finally (return `(let* ,variables
                                           (unwind-protect (progn ,@sets ,@body)
                                             ,@(nreverse undo)))))))
-      (let ((*foreground-ink* (medium-foreground medium))
-            (*background-ink* (medium-background medium)))
-        (with-options (((medium-ink medium) (compute-ink))
-                       ((medium-line-style medium) (compute-line))
-                       ((medium-text-style medium) (compute-text))
-                       ((medium-line-direction medium) (compute-ldir))
-                       ((medium-page-direction medium) (compute-pdir))
-                       ((medium-transformation medium) (compute-transformation)))
-          (with-clipping-region (medium clipping-region)
-            (funcall func medium)))))))
+      (flet ((call-with-options (state)
+               (let ((*foreground-ink* (medium-foreground state))
+                     (*background-ink* (medium-background state)))
+                 (with-options (((medium-ink state) #'compute-ink)
+                                ((medium-line-style state) #'compute-line)
+                                ((medium-text-style state) #'compute-text)
+                                ((medium-line-direction state) #'compute-ldir)
+                                ((medium-page-direction state) #'compute-pdir)
+                                ((medium-transformation state) #'compute-transformation)
+                                ((medium-region state)))
+                   (with-clipping-region (medium clipping-region)
+                     (funcall func medium))))))
+        (declare (dynamic-extent #'call-with-options))
+        (invoke-with-medium-state #'call-with-options medium)))))
+
+(defgeneric invoke-without-drawing-options (medium continuation)
+  (:documentation "Like INVOKE-WITH-DRAWING-OPTIONS without options, for a CONTINUATION that assigns
+no component of MEDIUM.")
+  (:method (medium continuation)
+    (invoke-with-drawing-options medium continuation))
+  (:method ((medium medium) continuation)
+    (let ((*foreground-ink* (medium-foreground medium))
+          (*background-ink* (medium-background medium)))
+      (funcall continuation medium))))
 
 (defmacro with-drawing-options ((medium &rest drawing-options) &body body)
   (with-stream-designator (medium '*standard-output*)
