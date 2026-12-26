@@ -942,7 +942,7 @@ Needs the identity at the priority 0: with 100, the identity of an outer context
 translators of the inner one.
 
 While input contexts are nested, for example an argument inside a command, a click used to take the
-innermost context that had any translator. Now, as on Genera (measured) and in Franz (source):
+innermost context that had any translator. The fork now chooses as follows:
 
 1. The first choice is the smallest presentation that matches the innermost context.
 2. A translator with a higher priority wins instead, in any context, if its presentation has the same
@@ -952,9 +952,12 @@ innermost context that had any translator. Now, as on Genera (measured) and in F
 
 This departs from the specification (23.7), where a priority counts only within one context.
 
-It also departs from Franz in one point. Where a small presentation matches only an outer context, and
-a larger one around it the inner context, Franz takes the small one. Here the larger one wins, as
-before and as the specification says.
+Genera CLIM 72 and Franz agree on priority for presentations with the same box, but differ from
+this fork when the boxes differ. In the Genera probe, the small `tp-place` box lay inside a larger
+`tp-animal` box. With `tp-animal` as the inner context and `tp-place` as the outer, a click at
+(50,50), inside both, returned `:small` to `tp-place`. At the same point with only the inner context
+it returned `:large`; at (15,15), outside the small box, it returned `:large` even with both contexts.
+The fork keeps the larger presentation for the inner context, as before and as the specification says.
 
 `with-null-input-context` still separates contexts: nothing outside it is searched.
 
