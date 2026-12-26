@@ -20,6 +20,9 @@
            #:report-once
            #:get-font-info
            #:font-info-name
+           #:char-metrics
+           #:find-character-metrics
+           #:foreign-character-metrics
            #:font-name-name
            #:font-name-size
            #:font-name-metrics-key

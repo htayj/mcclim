@@ -351,7 +351,7 @@ distance of at most 2, so that smooth and sharp edges agree."
                      type
                      (lambda (stream)
                        (dotimes (index 3)
-                         (draw-text* stream (format nil "a~Cb" (code-char 955))
+                         (draw-text* stream (format nil "a~Cb" (code-char #x4E00))
                                      20 (* 20 index)))))))
       (is (= 1 (length warnings)))
       (is (search "glyph" (first warnings))))))
@@ -519,3 +519,43 @@ distance of at most 2, so that smooth and sharp edges agree."
     (let ((warnings (warnings :ps)))
       (is (= 1 (length warnings)))
       (is (search "opacity" (first warnings))))))
+
+(test ledger.documents.embedded-font
+  "A font is embedded in a PDF document only for characters outside Latin-1."
+  (flet ((embedded-p (string)
+           (and (search "/FontFile2"
+                        (write-document :pdf (lambda (stream)
+                                               (draw-text* stream string 20 40))))
+                t))
+         (string-of (&rest codes)
+           (map 'string #'code-char codes)))
+    (is (eq nil (embedded-p "Latin")))
+    (is (eq nil (embedded-p (string-of 228 233 223))))
+    (is (eq t (embedded-p (string-of 97 955 98))))
+    (is (equal '() (document-warnings
+                    :pdf (lambda (stream)
+                           (draw-text* stream (string-of 97 955 98) 20 40)))))
+    (is (eq nil (embedded-p (string-of 97 #x4E00))))
+    (is (= 1 (length (document-warnings
+                      :pdf (lambda (stream)
+                             (draw-text* stream (string-of 97 #x4E00) 20 40))))))
+    (let ((mcclim-truetype:*families/faces* '()))
+      (is (eq nil (embedded-p (string-of 97 955))))
+      (is (= 1 (length (document-warnings
+                        :pdf (lambda (stream)
+                               (draw-text* stream (string-of 97 955) 20 40)))))))))
+
+(test ledger.documents.embedding-permission
+  "The field fsType of a font decides whether it may be embedded."
+  (flet ((font-file (type)
+           (let ((data (make-array 64 :element-type '(unsigned-byte 8) :initial-element 0)))
+             (replace data '(0 1 0 0 0 1) :start1 0)
+             (replace data '(#x4F #x53 #x2F #x32 0 0 0 0 0 0 0 32) :start1 12)
+             (setf (aref data 40) (ldb (byte 8 8) type)
+                   (aref data 41) (ldb (byte 8 0) type))
+             data)))
+    (is-true (clim-pdf::font-embeddable-p (font-file 0)))
+    (is-true (clim-pdf::font-embeddable-p (font-file 4)))
+    (is-true (clim-pdf::font-embeddable-p (font-file 8)))
+    (is (not (clim-pdf::font-embeddable-p (font-file 2))))
+    (is (not (clim-pdf::font-embeddable-p (font-file #x200))))))

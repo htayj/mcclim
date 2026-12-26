@@ -129,3 +129,7 @@
 
 (define-regression drawing.line.width-in-coordinate-units.device-units-called-normal
     drawing.line.width-in-coordinate-units 3 2 :coordinate nil)
+
+(define-regression drawing.backend.pdf-text-agrees-with-text-size.foreign-glyphs-measured-narrow
+    drawing.backend.pdf-text-agrees-with-text-size
+    "αβa" :sans-serif :roman)

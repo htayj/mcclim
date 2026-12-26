@@ -616,3 +616,54 @@ and across column 50."
         (:point
          (dolist (backend '(:pdf :ps))
            (check backend #'draw (* 2 half-thickness))))))))
+
+;;; Text of documents in several fonts
+
+(defun drawing-pdf-text-image (string text-style)
+  "STRING drawn at once above the same string drawn by the character, each where
+TEXT-SIZE ends the text before it. Twice the size of the page of 240 by 80."
+  (drawing-rasterized
+   "pdf"
+   (lambda (file)
+     (with-output-to-drawing-stream (stream :pdf file :device-type '(240 80))
+       (draw-text* stream string 10 30 :text-style text-style)
+       (loop for index below (length string)
+             for width = (nth-value 2 (text-size stream string :text-style text-style
+                                                               :end index))
+             do (draw-text* stream (string (char string index)) (+ 10 width) 70
+                            :text-style text-style))))
+   (lambda (source target)
+     (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r144" "-g480x160"
+           (format nil "-sOutputFile=~A" target) source))))
+
+(defparameter *drawing-mixed-characters*
+  (append (coerce "aZ 9" 'list)
+          (code-range #x00C0 #x00FF)
+          (code-range #x03B1 #x03C9)
+          (code-range #x0410 #x042F)
+          (code-range #x4E00 #x4E03)
+          (code-range #x1F600 #x1F603)))
+
+(defproperty drawing.backend.pdf-text-agrees-with-text-size
+    ((string (gen-string-of *drawing-mixed-characters* :max-length 10))
+     (family (gen-member :fix :serif :sans-serif))
+     (face (gen-member :roman :bold :italic)))
+    (:suite :mcclim.properties.drawing :cost :heavy
+     :skip-when (drawing-program-missing "gs"))
+  (let ((image (handler-bind ((warning #'muffle-warning))
+                 (drawing-pdf-text-image string (make-text-style family face 12)))))
+    (flet ((inked-p (x y)
+             (< (ldb (byte 8 8) (pixel image x y)) 128))
+           (row-of (y) (if (< y 80) (+ y 80) (- y 80))))
+      (classify (cond ((every (lambda (char) (< (char-code char) 256)) string) :latin-1)
+                      ((some (lambda (char) (< (char-code char) 256)) string) :mixed)
+                      (t :foreign)))
+      (loop for y from 2 below 158
+            do (loop for x from 2 below 478
+                     when (inked-p x y)
+                       do (holds (loop for dy from -2 to 2
+                                       thereis (loop for dx from -2 to 2
+                                                     thereis (inked-p
+                                                              (+ x dx)
+                                                              (max 0 (min 159 (+ (row-of y) dy))))))
+                                 "pixel (~D ~D) has no counterpart" x y))))))

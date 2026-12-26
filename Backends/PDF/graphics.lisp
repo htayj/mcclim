@@ -106,18 +106,6 @@ state KINDS set. EXTENT returns the values of *DRAWING-EXTENT*."
                     (<= (* 2 pi) (abs (- end-angle start-angle)))
                     filled))))
 
-(defmethod text-size ((medium pdf-medium) string
-                      &key text-style (start 0) end)
-  (when (characterp string) (setq string (string string)))
-  (unless end (setq end (length string)))
-  (let* ((font-name (text-style-mapping (port medium)
-                                        (merge-text-styles text-style
-                                                           (medium-merged-text-style medium))))
-         (size (clim-postscript-font:font-name-size font-name))
-         (metrics-key (clim-postscript-font:font-name-metrics-key font-name)))
-    (clim-postscript-font:text-size-in-font metrics-key size
-                                            string start end)))
-
 (defun medium-font (medium)
   (text-style-mapping (port medium) (medium-merged-text-style medium)))
 
@@ -131,13 +119,12 @@ state KINDS set. EXTENT returns the values of *DRAWING-EXTENT*."
                      (text-extent medium string x y toward-x toward-y transform-glyphs)
                      :color)
     (pdf:in-text-mode
-      (pdf-actualize-graphics-state medium :text-style)
       (multiple-value-bind (total-width total-height
                             final-x final-y baseline)
           (let* ((font-name (medium-font medium))
                  (font (clim-postscript-font:font-name-metrics-key font-name))
                  (size (clim-postscript-font:font-name-size font-name)))
-            (clim-postscript-font:text-size-in-font font size string 0 nil))
+            (clim-postscript-font:text-size-in-font font size string 0 nil medium))
         (declare (ignore final-x final-y))
         (multiple-value-bind (mxx mxy myx myy tx ty)
             (climi::get-transformation
@@ -157,7 +144,7 @@ state KINDS set. EXTENT returns the values of *DRAWING-EXTENT*."
                    (:center (- (- (/ total-height 2) baseline)))
                    (:bottom (- (- total-height baseline))))))
           (pdf:set-text-matrix 1 0 0 -1 x y)
-          (pdf:draw-text string))))))
+          (draw-text-runs string (medium-font medium)))))))
 
 ;;; Graphics state
 
@@ -297,12 +284,3 @@ state KINDS set. EXTENT returns the values of *DRAWING-EXTENT*."
        (clim-postscript-font:font-info-name font-info)))
     (clim-postscript-font:postscript-font-name
      (clim-postscript-font:font-name-name font-name))))
-
-(defmethod pdf-set-graphics-state (medium (kind (eql :text-style)))
-  (let* ((font-name (medium-font medium))
-         (font (%font-name-pdf-name font-name))
-         (size (clim-postscript-font:font-name-size font-name)))
-    (pushnew font (slot-value (medium-sheet medium) 'document-fonts)
-             :test #'string=)
-    (let ((font (pdf:get-font font)))
-      (pdf:set-font font size))))
