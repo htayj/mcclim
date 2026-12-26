@@ -391,3 +391,7 @@ b")
 (define-regression input.editor.types-share-an-editor.default-of-expression-second-blank
     input.editor.types-share-an-editor
   11 :second t t)
+
+(define-regression input.buffer.linear-positions-match-a-string.three-lines
+    input.buffer.linear-positions-match-a-string
+  ((:put 0 #\a) (:put 1 #\Newline) (:put 2 #\b) (:put 3 #\Newline)) 1)

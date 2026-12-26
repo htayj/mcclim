@@ -160,27 +160,38 @@
         (pos (1+ (cluffer:line-number cursor))))
     (cluffer:find-line buf pos)))
 
+;;; Each node of the tree that holds the lines counts the lines and the items below it. A
+;;; line ends with a newline, that is one more position.
+(defun line-tree-size (node)
+  (if node
+      (+ (cluffer-standard-buffer::line-count node) (cluffer-standard-buffer::item-count node))
+      0))
+
 (defun cursor-linear-position (cursor)
-  (loop with buffer = (cluffer:buffer cursor)
-        with newlines = (cluffer:line-number cursor)
-        with position = (+ newlines (cluffer:cursor-position cursor))
-        for linum from 0 below newlines
-        for line = (cluffer:find-line buffer linum)
-        for count = (cluffer:item-count line)
-        do (incf position count)
-        finally (return (values position linum count))))
+  (let* ((line (cluffer:line cursor))
+         (node (cluffer-internal:dock line)))
+    (clump-binary-tree:splay node)
+    (+ (line-tree-size (clump-binary-tree:left node))
+       (cluffer:cursor-position cursor))))
 
 (defun (setf cursor-linear-position) (new-position cursor)
-  (loop with buffer = (cluffer:buffer cursor)
-        with position = 0
-        for linum from 0 below (cluffer:line-count buffer)
-        for line = (cluffer:find-line buffer linum)
-        when (<= new-position (+ position (cluffer:item-count line))) do
-          (cluffer:detach-cursor cursor)
-          (cluffer:attach-cursor cursor line (- new-position position))
-          (return-from cursor-linear-position
-            (cluffer:cursor-position cursor))
-        do (incf position (1+ (cluffer:item-count line)))))
+  "Attach CURSOR at NEW-POSITION. A position outside the buffer leaves the cursor in its place."
+  (loop with node = (cluffer-standard-buffer::contents (cluffer:buffer cursor))
+        with position = new-position
+        while node
+        do (let* ((line (cluffer-internal:line node))
+                  (before (line-tree-size (clump-binary-tree:left node)))
+                  (end (+ before (cluffer:item-count line))))
+             (cond ((< position before)
+                    (setf node (clump-binary-tree:left node)))
+                   ((<= position end)
+                    (cluffer:detach-cursor cursor)
+                    (cluffer:attach-cursor cursor line (- position before))
+                    (clump-binary-tree:splay node)
+                    (return (cluffer:cursor-position cursor)))
+                   (t
+                    (decf position (1+ end))
+                    (setf node (clump-binary-tree:right node)))))))
 
 ;;; Peeking before and after cursor
 (defun smooth-item-before-cursor (cursor)

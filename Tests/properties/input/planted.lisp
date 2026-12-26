@@ -272,3 +272,8 @@
     (:suite :mcclim.properties.input :function climi::read-or-take-default)
   (lambda (reader stream)
     (funcall reader stream)))
+
+(define-planted-defect input.positions-do-not-count-newlines
+    (:suite :mcclim.properties.input :function climi::line-tree-size)
+  (lambda (node)
+    (if node (cluffer-standard-buffer::item-count node) 0)))
