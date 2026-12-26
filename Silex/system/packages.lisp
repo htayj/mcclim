@@ -1781,7 +1781,63 @@
    #:size-frame-from-contents
    #:slider-decimal-places
    #:with-aligned-prompts
-   #:with-presentations-to-string)
+   #:with-presentations-to-string
+   #:*activity*
+   #:*current-progress-note*
+   #:activity
+   #:activity-frame
+   #:activity-frame-window-close
+   #:activity-frame-window-select
+   #:activity-quit
+   #:dolist-noting-progress
+   #:dotimes-noting-progress
+   #:frame-activity
+   #:frame-manager-clear-progress-note
+   #:frame-manager-display-progress-note
+   #:note-progress
+   #:note-progress-in-phases
+   #:noting-progress
+   #:progress-note-name
+   #:select-activity-active-frame
+   #:start-application-frame
+   #:start-initial-application-frame
+   #:stop-application-frame
+   #:do-history-elements
+   #:history-element
+   #:history-length
+   #:history-maximum-length
+   #:history-top-element
+   #:make-presentation-history-element
+   #:make-presentation-type-history
+   #:pop-history-element
+   #:presentation-history-element-object
+   #:presentation-history-element-type
+   #:print-history-element
+   #:push-history-element
+   #:reset-history
+   #:yank-from-history
+   #:yank-next-from-history
+   #:*kill-ring*
+   #:add-color-to-palette
+   #:color-not-found
+   #:dynamic-color-color
+   #:find-named-color
+   #:frame-manager-palette
+   #:frame-manager-select-file
+   #:frame-palette
+   #:layered-color
+   #:layered-color-color
+   #:make-dynamic-color
+   #:make-layered-color-set
+   #:make-palette
+   #:palette
+   #:palette-color-p
+   #:palette-dynamic-p
+   #:palette-full
+   #:palettep
+   #:port-default-palette
+   #:remove-color-from-palette
+   #:with-delayed-recoloring)
 
    ;;; x11 color names - some are not in the spec - mikemac
   (:export

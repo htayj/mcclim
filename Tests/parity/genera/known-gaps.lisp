@@ -145,3 +145,12 @@
 
 ("Genera keeps the first items of a list pane as objects of its own, the fork as they were given"
  "name.set-gadget-items")
+
+("ACTIVITY-QUIT on Genera stops one frame and runs the next, the fork stops all frames and ends the activity"
+ "activity.quit")
+
+("Palettes on Genera have no method for changing their colors, so that WITH-DELAYED-RECOLORING always signals an error"
+ "palette.delayed-recoloring")
+
+("The fork signals an error for a layered color outside its set, Genera returns one that cannot be drawn with"
+ "palette.layered-color.outside")

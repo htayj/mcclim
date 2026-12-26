@@ -101,3 +101,21 @@
                                        :text-style text-style)))
     (run-frame-top-level frame)
     (slot-value frame 'return-value)))
+
+(defmethod frame-manager-select-file
+    ((fm standard-frame-manager)
+     &key (default nil defaultp) frame
+       (associated-window (and frame (frame-top-level-sheet frame)))
+       (title "Select a file") documentation
+       (exit-boxes '(:exit :abort)) name
+     &allow-other-keys)
+  (declare (ignore documentation name))
+  (let ((stream associated-window)
+        (default-arguments (if defaultp
+                               (list :default default)
+                               (list :provide-default t))))
+    (accepting-values (stream :own-window t :frame-manager fm
+                              :label title
+                              :exit-boxes (mapcar #'ensure-list (remove :help exit-boxes)))
+      (nth-value 0 (apply #'accept 'pathname :stream stream :prompt "Pathname"
+                          default-arguments)))))

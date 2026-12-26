@@ -297,7 +297,7 @@ for a dashed line, rendered on MEDIUM with the style LINE-STYLE."))
 (pledge :variable *background-ink*)
 (pledge :class indirect-ink (design))
 (declfun indirect-ink-p (design))
-(declfun indirect-ink-ink (indirect-ink))
+(defgeneric indirect-ink-ink (indirect-ink))
 
 ;;; 13.7 Flipping Ink
 (pledge :class standard-flipping-ink (design))

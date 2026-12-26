@@ -112,6 +112,7 @@ windowing abstraction Silica."
                  (:file "text-style")
                  (:file "line-style")
                  (:file "colors"   :depends-on ("design"))
+                 (:file "palettes" :depends-on ("design" "colors"))
                  (:file "pattern"  :depends-on ("design"))
                  (:file "medium"   :depends-on ("design" "text-style" "colors"))
                  (:file "graphics" :depends-on ("design" "text-style" "medium"))))))
