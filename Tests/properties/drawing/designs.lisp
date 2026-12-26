@@ -488,6 +488,12 @@ file and the PNG file to make, draws from it."
           (*error-output* (make-broadcast-stream)))
       (asdf:load-system "mcclim-svg"))))
 
+(defun drawing-draw (stream scene)
+  "Draw SCENE, which is a scene or a function of the stream."
+  (if (functionp scene)
+      (funcall scene stream)
+      (draw-scene stream scene)))
+
 (defun drawing-svg-image (scene)
   (drawing-load-svg)
   (drawing-rasterized
@@ -495,7 +501,7 @@ file and the PNG file to make, draws from it."
    (lambda (file)
      (with-output-to-drawing-stream (stream :svg file :width +canvas-size+
                                                       :height +canvas-size+)
-       (draw-scene stream scene)))
+       (drawing-draw stream scene)))
    (lambda (source target)
      (let ((size (princ-to-string +canvas-size+)))
        (list "rsvg-convert" "-b" "white" "-w" size "-h" size "-o" target source)))))
@@ -506,7 +512,7 @@ file and the PNG file to make, draws from it."
    (lambda (file)
      (with-output-to-drawing-stream (stream :pdf file :device-type (list +canvas-size+
                                                                          +canvas-size+))
-       (draw-scene stream scene)))
+       (drawing-draw stream scene)))
    (lambda (source target)
      (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r72"
            (format nil "-g~Dx~:*~D" +canvas-size+)
@@ -518,7 +524,7 @@ file and the PNG file to make, draws from it."
    (lambda (file)
      (with-output-to-drawing-stream (stream :ps file :device-type (list +canvas-size+
                                                                         +canvas-size+))
-       (draw-scene stream scene)))
+       (drawing-draw stream scene)))
    (lambda (source target)
      (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r72"
            (format nil "-g~Dx~:*~D" +canvas-size+)
@@ -573,6 +579,29 @@ file and the PNG file to make, draws from it."
                     "deep budget only"))
   (drawing-check-scene (render-scene scene) scene 2)
   (drawing-check-scene (drawing-ps-image scene) scene 2))
+
+(defproperty drawing.backend.documents-paint-a-union-once
+    ((region (gen-drawing-composed-region :union)) (color (gen-ink))
+     (opacity (gen-member 1/2 1/4 3/4)) (type (gen-member :svg :pdf :ps)))
+    (:suite :mcclim.properties.drawing :cost :heavy
+     :skip-when (if (deep-budget-p)
+                    (or (drawing-program-missing "gs") (drawing-program-missing "rsvg-convert"))
+                    "deep budget only"))
+  (classify type)
+  (let* ((ink (realize (list :translucent color opacity)))
+         (once (ink-pixel (compose-over ink +white+)))
+         (classifier (drawing-region-classifier region))
+         (image (funcall (ecase type
+                           (:svg #'drawing-svg-image)
+                           (:pdf #'drawing-pdf-image)
+                           (:ps #'drawing-ps-image))
+                         (lambda (stream)
+                           (draw-design stream (realize region) :ink ink)))))
+    (do-drawing-pixels (x y image)
+      (ecase (drawing-pixel-class classifier x y 2)
+        (:in (holds (<= (pixel-distance once (pixel image x y)) 3) "at pixel (~D ~D)" x y))
+        (:out (holds (= *drawing-background* (pixel image x y)) "at pixel (~D ~D)" x y))
+        (:edge)))))
 
 (defproperty drawing.backend.pdf-fills-without-stroking
     ((shape (gen-drawing-area)) (ink (gen-ink)) (line-style (gen-drawing-solid-line-style)))

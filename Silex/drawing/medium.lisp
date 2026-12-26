@@ -480,10 +480,6 @@ it does not, an operation other than BOOLE-1 is an error.")
 
 ;;; Fall-through Methods For Multiple Objects Drawing Functions
 
-(defmethod medium-draw-areas* ((medium basic-medium) areas)
-  (dolist (area areas)
-    (draw-design medium area)))
-
 (defmethod medium-draw-points* ((medium transform-coordinates-mixin) coord-seq)
   (do-sequence ((x y) coord-seq)
     (medium-draw-point* medium x y)))
