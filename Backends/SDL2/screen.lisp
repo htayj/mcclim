@@ -38,7 +38,7 @@
 
 ;;; XXX :native-region?
 (defmethod climb:make-graft ((port sdl2-port) &key orientation units)
-  (let ((region (apply #'make-bounding-rectangle 
+  (let ((region (apply #'make-bounding-rectangle
                        (sdl2-get-display-bounds 0 :synchronize t)))
         (density (sdl2-get-display-dpi 0 :synchronize t)))
     (make-instance 'sdl2-graft :port port

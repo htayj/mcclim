@@ -11,7 +11,7 @@
 ;;; to implement animations using this method, but they are not very performant
 ;;; because the output record history is a shared resource. That said it is a
 ;;; good way to show output of independent programs and for rapid prototyping.
-;;; 
+;;;
 ;;; Note that thread-safety applies to the history access and drawing options.
 ;;; There are still possible race conditions on the display level and other
 ;;; frame operations. Generally this demo is experimental.

@@ -98,6 +98,7 @@ advised of the possiblity of such damages.
   ;; A somewhat consful implementation, but entirely portable.
   (let ((test #'(lambda (x) (typep 't x))))
     (when (or (symbolp object) (listp object))
+      ;; mallet:suppress no-ignore-errors -- whether TYPEP takes it is the question
       (multiple-value-bind (v errorp) (ignore-errors (funcall test object))
 	(declare (ignore v))
 	(not errorp)))))

@@ -194,6 +194,7 @@
                                  (present-to-string default))))))
     (nest
      (with-input-editing (stream :initial-contents initial-contents))
+     ;; mallet:suppress unused-local-functions -- NEST puts the rest inside
      (labels ((take-default (&rest args)
                 (setf accepted-object default accepted-type default-type)
                 (apply #'presentation-replace-input

@@ -136,7 +136,7 @@
     (when other-modifiers
       (setf other-modifiers (sort other-modifiers #'cmp-modifiers))
       (terpri pstream)
-      (write-string "To see other commands, press "	pstream)
+      (write-string "To see other commands, press "     pstream)
       (loop for modifier-tail on other-modifiers
             for (modifier) = modifier-tail
             for count from 0

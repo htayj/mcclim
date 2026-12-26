@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "${1:-}" = -h ] || [ "${1:-}" = --help ]; then
+  cat <<'USAGE'
+Usage: scripts/test-lint
+
+Checks that scripts/lint fails: on one planted finding for each rule that .mallet.lisp
+enforces, on code that Mallet cannot check, on an entry of the list of known findings
+that is too high or too low, and when Mallet does not run.
+USAGE
+  exit 0
+fi
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+source "$root/scripts/scratch.sh"
+own=$(mktemp -d "$TMPDIR/mcclim-test-lint.XXXXXX")
+trap 'rm -rf "$own"' EXIT
+mkdir -p "$own/scripts" "$own/Silex" "$own/Applications/Scigraph" "$own/Tests"
+cp "$root/.mallet.lisp" "$own"
+cp "$root/scripts/lint" "$root/scripts/scratch.sh" "$own/scripts"
+git -C "$own" init -q
+known="$own/scripts/lint-known.txt"
+: > "$known"
+head='(defpackage #:sample (:use #:cl))\n(in-package #:sample)\n'
+printf "$head(defun run (x)\n  (print x))\n" > "$own/Silex/clean.lisp"
+
+checks=0 failures=0
+
+expect() {
+  local name=$1 wanted=$2 text=$3 status=0 output
+  output=$("$own/scripts/lint" 2>&1) || status=$?
+  checks=$((checks + 1))
+  if [ "$status" -eq "$wanted" ] && [[ $output == *"$text"* ]]; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name: exit $status instead of $wanted, or no '$text' in:"
+    echo "$output"
+    failures=$((failures + 1))
+  fi
+}
+
+plant() {
+  local rule=$1 file=$2 content=$3
+  printf "$content" > "$own/$file"
+  expect "$rule in $file" 1 "[$rule]"
+  rm "$own/$file"
+}
+
+allow() {
+  local rule=$1 file=$2 content=$3
+  printf "$content" > "$own/$file"
+  expect "$rule allowed in $file" 0 PASS
+  rm "$own/$file"
+}
+
+expect "clean tree" 0 PASS
+
+lisp=Silex/planted.lisp system=Silex/planted.asd
+one_armed='(defun f (x)\n  (if x (print x)))\n'
+ignoring='(defun f (x)\n  (ignore-errors (print x)))\n'
+plant no-ignore-errors $lisp "$head$ignoring"
+plant unused-variables $lisp "$head(defun f ()\n  (let ((x 1))\n    (print 2)))\n"
+plant unused-loop-variables $lisp "$head(defun f ()\n  (loop for x in '(1) for y in '(2) do (print x)))\n"
+plant unused-local-functions $lisp "$head(defun f ()\n  (flet ((g () 1))\n    (print 2)))\n"
+plant missing-else $lisp "$head$one_armed"
+plant no-tabs $lisp "$head(defun f (x)\n\t(print x))\n"
+plant trailing-whitespace $lisp "$head(defun f (x) \n  (print x))\n"
+plant missing-final-newline $lisp "$head(defun f (x)\n  (print x))"
+plant wrong-otherwise $lisp "$head(defun f (x)\n  (ecase x (1 2) (otherwise 3)))\n"
+plant stale-suppression $lisp "$head;; mallet:suppress no-ignore-errors -- why\n(defun f (x)\n  (print x))\n"
+plant parse-error $lisp "$head(defun f (x)\n  (print x)\n"
+plant file-read-error $lisp "$head(defun f (x)\n  \"\\xff\\xfe\" x)\n"
+plant asdf-component-strings $system '(defsystem "planted" :components ((:file planted)))\n'
+plant asdf-secondary-system-name $system '(defsystem "other")\n'
+plant asdf-operate-in-perform $system \
+  '(defsystem "planted"\n  :perform (test-op (o c) (asdf:load-system "other")))\n'
+plant asdf-if-feature-keyword $system '(defsystem "planted" :components ((:file "a" :if-feature sbcl)))\n'
+plant missing-final-newline Applications/Scigraph/planted.lisp "$head(defun f (x)\n  (print x))"
+
+allow no-ignore-errors Tests/planted.lisp "$head$ignoring"
+allow missing-else Applications/Scigraph/planted.lisp "$head$one_armed"
+
+printf "$head(defun f (x)\n  #<unreadable> x)\n" > "$own/$lisp"
+expect "skipped form" 1 "did not check this code"
+printf "$head$one_armed" > "$own/$lisp"
+echo "1 missing-else $lisp" > "$known"
+expect "known finding" 0 PASS
+printf "(defun g (x)\n  (if x (print x)))\n" >> "$own/$lisp"
+expect "second finding in a known file" 1 "allows 1 of these"
+echo "3 missing-else $lisp" > "$known"
+expect "number too high" 1 "only 2 left"
+"$own/scripts/lint" --update > /dev/null
+expect "number lowered by --update" 0 "2 known findings"
+rm "$own/$lisp"
+expect "entry for a file that is gone" 1 "only 0 left"
+"$own/scripts/lint" --update > /dev/null
+expect "entry removed by --update" 0 "0 known findings"
+echo "(:mallet-config (:no-such-clause))" > "$own/.mallet.lisp"
+expect "broken configuration" 1 "mallet did not run"
+
+[ "$failures" -eq 0 ] || { echo "FAIL: $failures of $checks"; exit 1; }
+echo "PASS: $checks checks"

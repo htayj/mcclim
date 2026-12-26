@@ -111,15 +111,28 @@ one count are disjoint and make up DEFECTS. All of DEFECTS if SHARE is NIL."
         when failure
           return failure))
 
+(defun property-left-out-p (property)
+  (funcall (property-skip-reason property)))
+
+(defun left-out-properties (suites)
+  "The properties of SUITES that do not run in this budget or on this machine, as
+lists of the name and the reason. No planted defect is tried on them."
+  (sort (remove-duplicates
+         (loop for suite in suites
+               append (loop for property in (suite-properties suite)
+                            for reason = (property-left-out-p property)
+                            when reason
+                              collect (list (property-name property) reason)))
+         :key #'first)
+        #'string< :key #'first))
+
 (defun sound-properties (suite seed)
   "The properties of SUITE that pass on the unmodified code."
-  (loop for property in (suite-properties suite)
-        for reason = (cond ((funcall (property-skip-reason property)))
-                           ((or (property-known-failure property)
-                                (failing-property (list property) seed))
-                            "fails without a planted defect"))
-        if reason
-          do (format t "~&PLANTED-SKIPPED ~(~A~): ~A~%" (property-name property) reason)
+  (loop for property in (remove-if #'property-left-out-p (suite-properties suite))
+        if (or (property-known-failure property)
+               (failing-property (list property) seed))
+          do (format t "~&PLANTED-SKIPPED ~(~A~): fails without a planted defect~%"
+                     (property-name property))
         else
           collect property))
 
@@ -128,7 +141,7 @@ one count are disjoint and make up DEFECTS. All of DEFECTS if SHARE is NIL."
 as lists of a property and its descriptors."
   (loop for property in (suite-properties suite)
         unless (or (property-known-failure property)
-                   (funcall (property-skip-reason property)))
+                   (property-left-out-p property))
           append (loop for descriptors in (pinned-descriptors property)
                        unless (run-pinned property descriptors)
                          collect (cons property descriptors))))
@@ -185,6 +198,7 @@ normal run."
          (pins (loop for name in suites collect (cons name (sound-pins name))))
          (sound (loop for name in suites
                       collect (cons name (sound-properties name seed))))
+         (left-out (left-out-properties suites))
          (pinned 0)
          (by-trials 0))
     (dolist (defect defects)
@@ -194,7 +208,8 @@ normal run."
                                   (cdr (assoc suite sound)) seed))
         (when pinned-p (incf pinned))
         (when random-p (incf by-trials))))
-    (format t "~&PLANTED-SUMMARY defects=~D pinned=~D random=~D~%"
-            (length defects) pinned by-trials)
+    (format t "~&~:{PLANTED-LEFT-OUT ~(~A~): ~A~%~}" left-out)
+    (format t "~&PLANTED-SUMMARY defects=~D pinned=~D random=~D left-out=~D~%"
+            (length defects) pinned by-trials (length left-out))
     (finish-output)
     (and defects (= pinned (length defects)))))

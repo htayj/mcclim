@@ -25,7 +25,8 @@
                  (:file "scigraph/popup-accept")
                  (:file "scigraph/popup-accept-methods")
                  (:file "scigraph/frame")
-                 (:file "scigraph/demo-frame")))
+                 (:file "scigraph/demo-frame"))
+    :in-order-to ((test-op (test-op "scigraph/test"))))
 
 (defsystem "scigraph/dwim"
   :depends-on ("mcclim")
@@ -36,3 +37,11 @@
                (:file "dwim/present")
                (:file "dwim/extensions")
                (:file "dwim/wholine")))
+
+(defsystem "scigraph/test"
+  :depends-on ("scigraph/dwim" "fiveam")
+  :serial t
+  :components ((:file "test/package")
+               (:file "test/dwim"))
+  :perform (test-op (operation component)
+             (uiop:symbol-call "SCIGRAPH.TEST" "RUN-TESTS")))

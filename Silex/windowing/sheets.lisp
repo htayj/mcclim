@@ -855,8 +855,7 @@ that its mirror was mapped or unmapped.")
     (set-mirror-icon port sheet new-value)))
 
 (defmethod invalidate-cached-transformations ((sheet mirrored-sheet-mixin))
-  (with-slots (native-transformation device-transformation) sheet
-    ;; (setf native-transformation nil)
+  (with-slots (device-transformation) sheet
     (setf device-transformation nil))
   (mapc #'invalidate-cached-transformations (sheet-children sheet)))
 

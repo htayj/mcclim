@@ -11,6 +11,17 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@v31
+    - name: Check that the lint script fails when it must
+      run: nix develop .#lint -c scripts/test-lint
+    - name: Check the Lisp files with Mallet
+      run: nix develop .#lint -c scripts/lint
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 45
