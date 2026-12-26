@@ -538,6 +538,7 @@ process has degrafted SHEET."
 (def-graphic-op draw-lines (coord-seq))
 (def-graphic-op draw-polygon (coord-seq closed filled))
 (def-graphic-op draw-bezigon (coord-seq closed filled))
+(def-graphic-op draw-areas (areas))
 (def-graphic-op draw-rectangle (left top right bottom filled))
 (def-graphic-op draw-rectangles (position-seq filled))
 (def-graphic-op draw-ellipse (center-x center-y

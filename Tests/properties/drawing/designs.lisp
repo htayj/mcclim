@@ -64,18 +64,14 @@
 
 (defproperty drawing.design.union-of-opaque-areas
     ((region (tuple :union (gen-drawing-area) (gen-drawing-area))) (color (gen-ink)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "the seam between members of a union is lighter"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-check-region (drawing-design-image (realize region) :ink (realize color))
                         region (realize color)))
 
 (defproperty drawing.design.union-is-painted-once
     ((region (gen-drawing-composed-region :union))
      (color (gen-ink)) (opacity (gen-member 1/2 1/4 3/4)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "a translucent ink blends twice where members of a union overlap"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (let* ((ink (compose-over (realize (list :translucent color opacity)) +white+))
          (image (drawing-design-image (realize region)
                                       :ink (realize (list :translucent color opacity))))
@@ -84,6 +80,41 @@
       (when (eq :in (drawing-pixel-class classifier x y 1))
         (holds (<= (pixel-distance (ink-pixel ink) (pixel image x y)) 2)
                "at pixel (~D ~D)" x y)))))
+
+(defun drawing-union-image (members ink one-by-one)
+  (let ((regions (mapcar #'realize members)))
+    (with-raster-image (stream)
+      (with-output-recording-options (stream :record nil)
+        (if one-by-one
+            (dolist (region regions)
+              (draw-design stream region :ink ink))
+            (draw-design stream (make-instance 'climi::standard-region-union :regions regions)
+                         :ink ink))))))
+
+(defproperty drawing.design.union-without-records-is-one-shape
+    ((members (list (frequency (2 (gen-drawing-area)) (1 (gen-canvas-rectangle)))
+                    :min-length 2 :max-length 4))
+     (color (gen-ink)) (opacity (gen-member 1 1/2 1/4)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (let* ((ink (if (= opacity 1)
+                  (realize color)
+                  (realize (list :translucent color opacity))))
+         (once (ink-pixel (if (= opacity 1) ink (compose-over ink +white+))))
+         (image (drawing-union-image members ink nil))
+         (separate (drawing-union-image members ink t))
+         (classifiers (mapcar #'drawing-region-classifier members))
+         (apart t))
+    (do-drawing-pixels (x y image)
+      (let* ((classes (loop for classifier in classifiers
+                            collect (drawing-pixel-class classifier x y 1)))
+             (touching (count :out classes :test-not #'eq)))
+        (when (member :in classes)
+          (holds (<= (pixel-distance once (pixel image x y)) 2) "at pixel (~D ~D)" x y))
+        (if (< 1 touching)
+            (setf apart nil)
+            (holds (= (pixel separate x y) (pixel image x y))
+                   "at pixel (~D ~D), which one member touches" x y))))
+    (classify (if apart :apart :touching))))
 
 (defun gen-drawing-composed-region (operation)
   "Compositions with an ellipse, which McCLIM does not reduce to polygons."
@@ -457,6 +488,12 @@ file and the PNG file to make, draws from it."
           (*error-output* (make-broadcast-stream)))
       (asdf:load-system "mcclim-svg"))))
 
+(defun drawing-draw (stream scene)
+  "Draw SCENE, which is a scene or a function of the stream."
+  (if (functionp scene)
+      (funcall scene stream)
+      (draw-scene stream scene)))
+
 (defun drawing-svg-image (scene)
   (drawing-load-svg)
   (drawing-rasterized
@@ -464,7 +501,7 @@ file and the PNG file to make, draws from it."
    (lambda (file)
      (with-output-to-drawing-stream (stream :svg file :width +canvas-size+
                                                       :height +canvas-size+)
-       (draw-scene stream scene)))
+       (drawing-draw stream scene)))
    (lambda (source target)
      (let ((size (princ-to-string +canvas-size+)))
        (list "rsvg-convert" "-b" "white" "-w" size "-h" size "-o" target source)))))
@@ -475,7 +512,7 @@ file and the PNG file to make, draws from it."
    (lambda (file)
      (with-output-to-drawing-stream (stream :pdf file :device-type (list +canvas-size+
                                                                          +canvas-size+))
-       (draw-scene stream scene)))
+       (drawing-draw stream scene)))
    (lambda (source target)
      (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r72"
            (format nil "-g~Dx~:*~D" +canvas-size+)
@@ -487,7 +524,7 @@ file and the PNG file to make, draws from it."
    (lambda (file)
      (with-output-to-drawing-stream (stream :ps file :device-type (list +canvas-size+
                                                                         +canvas-size+))
-       (draw-scene stream scene)))
+       (drawing-draw stream scene)))
    (lambda (source target)
      (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r72"
            (format nil "-g~Dx~:*~D" +canvas-size+)
@@ -542,6 +579,29 @@ file and the PNG file to make, draws from it."
                     "deep budget only"))
   (drawing-check-scene (render-scene scene) scene 2)
   (drawing-check-scene (drawing-ps-image scene) scene 2))
+
+(defproperty drawing.backend.documents-paint-a-union-once
+    ((region (gen-drawing-composed-region :union)) (color (gen-ink))
+     (opacity (gen-member 1/2 1/4 3/4)) (type (gen-member :svg :pdf :ps)))
+    (:suite :mcclim.properties.drawing :cost :heavy
+     :skip-when (if (deep-budget-p)
+                    (or (drawing-program-missing "gs") (drawing-program-missing "rsvg-convert"))
+                    "deep budget only"))
+  (classify type)
+  (let* ((ink (realize (list :translucent color opacity)))
+         (once (ink-pixel (compose-over ink +white+)))
+         (classifier (drawing-region-classifier region))
+         (image (funcall (ecase type
+                           (:svg #'drawing-svg-image)
+                           (:pdf #'drawing-pdf-image)
+                           (:ps #'drawing-ps-image))
+                         (lambda (stream)
+                           (draw-design stream (realize region) :ink ink)))))
+    (do-drawing-pixels (x y image)
+      (ecase (drawing-pixel-class classifier x y 2)
+        (:in (holds (<= (pixel-distance once (pixel image x y)) 3) "at pixel (~D ~D)" x y))
+        (:out (holds (= *drawing-background* (pixel image x y)) "at pixel (~D ~D)" x y))
+        (:edge)))))
 
 (defproperty drawing.backend.pdf-fills-without-stroking
     ((shape (gen-drawing-area)) (ink (gen-ink)) (line-style (gen-drawing-solid-line-style)))

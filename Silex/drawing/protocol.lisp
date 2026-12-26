@@ -223,6 +223,8 @@
 (defgeneric medium-draw-character*
     (medium character x y align-x align-y toward-x toward-y transform-glyphs))
 (defgeneric medium-draw-bezigon* (medium coord-seq closed filled))
+(defgeneric medium-draw-areas* (medium areas)
+  (:documentation "Fill the union of AREAS, a list of polygons and ellipses, as one shape.")) ;int
 (pledge :macro with-medium-state-cached ((medium) &body body))
 (declfun medium-draw-bezier-curve* (medium coord-seq filled))
 (defgeneric medium-draw-pattern* (medium pattern x y))

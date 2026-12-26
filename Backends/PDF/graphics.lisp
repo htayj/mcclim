@@ -76,6 +76,16 @@ state KINDS set. EXTENT returns the values of *DRAWING-EXTENT*."
           (pdf:even-odd-fill)
           (pdf:stroke)))))
 
+(defmethod climi::medium-draw-areas* ((medium pdf-medium) areas)
+  (let ((outlines (union-outlines areas (medium-device-transformation medium))))
+    (when outlines
+      (with-pdf-drawing (medium
+                         (values (alexandria:mappend #'outline-coordinates outlines) 0)
+                         :color)
+        (dolist (outline outlines)
+          (put-outline outline t))
+        (pdf:fill-path)))))
+
 (defmethod medium-draw-polygon* ((medium pdf-medium) coord-seq closed filled)
   (draw-outline medium (make-outline 2 (coerce coord-seq 'list) nil) closed filled))
 

@@ -90,3 +90,31 @@
 
 (define-regression threads.shared.font-changes-are-seen.pin-1
   threads.shared.font-changes-are-seen)
+
+(define-regression threads.layout.nothing-asked-is-lost.old-division
+  threads.layout.nothing-asked-is-lost ((left 80 left :allocate right 70 :worker)) nil)
+
+(define-regression threads.layout.nothing-asked-is-lost.old-requirement
+  threads.layout.nothing-asked-is-lost ((left 80 left :compose left 70 :worker)) nil)
+
+(define-regression threads.layout.nothing-asked-is-lost.own-size
+  threads.layout.nothing-asked-is-lost ((left 80 left :compose left 70 :worker)) t)
+
+(define-regression threads.layout.nothing-asked-is-lost.while-the-size-is-computed
+  threads.layout.nothing-asked-is-lost ((right 0 right :compose left 0 :same)) t)
+
+(define-regression threads.layout.nothing-asked-is-lost.within-itself
+  threads.layout.nothing-asked-is-lost ((left 80 left :allocate right 70 :same)) nil)
+
+(define-regression threads.layout.nothing-asked-is-lost.after-a-throw
+  threads.layout.nothing-asked-is-lost
+  ((left 80 left :allocate right 70 :throw) (left 20 right :allocate right 30 :worker)) nil)
+
+(define-regression threads.layout.ends-if-each-asks-for-another.always
+  threads.layout.ends-if-each-asks-for-another 40)
+
+(define-regression threads.layout.ends-if-each-asks-for-another.a-few
+  threads.layout.ends-if-each-asks-for-another 3)
+
+(define-regression threads.layout.who-leaves-a-note-reads-the-old-size.pin-1
+  threads.layout.who-leaves-a-note-reads-the-old-size)
