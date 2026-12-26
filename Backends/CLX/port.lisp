@@ -24,7 +24,10 @@
    ;; the same display. To avoid race conditions they are immutable.
    (design-cache
     :initform (trivial-garbage:make-weak-hash-table :weakness :key :test #'eq)
-    :reader port-design-cache)))
+    :reader port-design-cache)
+   (pattern-layers
+    :initform (trivial-garbage:make-weak-hash-table :weakness :key :test #'eq)
+    :reader port-pattern-layers)))
 
 ;;; CLX-RENDER-PORT is also subclassed by CLX-FREETYPE-PORT.
 (defclass clx-render-port (clx-port) ())
