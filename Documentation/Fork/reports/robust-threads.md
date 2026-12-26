@@ -162,8 +162,10 @@ A planted defect is listed at the property it was made for. The run may catch it
   server. The replay `clx-glyphs-at-once` tests it: two processes draw the same letters in
   opposite order with new glyphs, then one process does, and the screenshots must be equal.
   The replay pauses after each read of the number or of a missing glyph set. Without the
-  pauses it also passed on the old code. With them the old counting differs in 76,754 and
-  79,731 pixels, the old creation of the glyph set in 12,775, and the fixed code in none.
+  pauses it also passed on the old code. With them the old counting differs in 150,054 and
+  135,850 pixels, the old creation of the glyph set in 10,276, and the fixed code in none.
+  The texts fit in the panes, and the replay fails if a pane changes its size: see "Two
+  processes lay out one frame" below.
   On SDL2 there are no glyph numbers and no glyph set. There the replay only checks that two
   processes can fill the glyph tables at once.
 
@@ -244,6 +246,32 @@ Next to the tables, by reading only:
   `ensure-glyph-set` tested and set in two steps. Both are fixed; see `clx-glyphs-at-once`.
 - `make-graft :around` pushes on `port-grafts`, and the property list of a port is changed,
   both without a lock.
+
+## Two processes lay out one frame
+
+Not fixed. Tried on master 678d1df5 with two stream panes without scroll bars in
+`(horizontally () (1/2 left) (1/2 right))`, in a window 1000 pixels wide.
+
+**One process.** The end does not depend on who draws first, on CLX and on SDL2. The state
+between the two drawings does: the first pane takes what it needs and leaves the rest. At the
+end each pane is as wide as its output, or half of the window if that is more. With output 1079
+pixels wide in both, the left pane reaches from 1 to 1080 and the right one from 1082 to
+2161, outside of the window.
+
+The reason is `compose-space` of `clim-stream-pane`: the least width of a pane is the width of
+its output, and `merge-one-option` lets that win over a `:max-width` of the user. In Franz
+CLIM a pane follows its output only where the user gives `:compute`
+(`compute-space-for-clim-stream-pane`). Both are read; Genera was not asked.
+
+**Two processes.** The layout of a frame is not protected. `seos-finish-output` holds a lock of
+its own stream, but it lays out the whole frame, and two streams have two locks. In 44 of 100
+rounds without any pause the right pane ended with a width of 0. In 2 of 100 it did so when the
+processes started up to 40 ms apart, and in none of 60 with another definition of the panes. In
+each wrong round the cached space requirements of both panes were right, and laying out the
+frame once more gave the right end. So the requirements are not lost: a process that has
+divided the space before the other pane grew writes its result last. That order is concluded
+from the ends, not traced. The gate that failed showed the same with the left pane at 0, which
+these rounds did not show.
 
 ## Properties
 

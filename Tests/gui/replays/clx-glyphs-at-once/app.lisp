@@ -1,6 +1,8 @@
 (in-package "CLIM-USER")
 
-(defparameter *text* "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+(defparameter *texts* '("ABCDEFGHIJKLMNOPQRSTU" "VWXYZabcdefghijklmnop" "qrstuvwxyz0123456789")
+  "Short enough for half of the window. A pane grows with its output, whatever its
+:MAX-WIDTH is, and then the place of the glyphs depends on who draws first.")
 
 (defvar *pause* nil
   "True while a process that reads the state of the glyphs waits, so that another one
@@ -25,8 +27,10 @@ can come between this and what it writes.")
 
 (defun draw-lines (pane sizes)
   (dolist (size sizes)
-    (draw-text* pane *text* 5 (* 20 (- size 6))
-                :text-style (make-text-style :sans-serif :roman size)))
+    (loop for text in *texts*
+          for row from (+ 1 (* 3 (- size 7)))
+          do (draw-text* pane text 5 (* 19 row)
+                         :text-style (make-text-style :sans-serif :roman size))))
   (finish-output pane))
 
 (define-application-frame glyphs ()
@@ -44,7 +48,13 @@ can come between this and what it writes.")
   (:layouts (default (vertically ()
                        (horizontally () together alone leave)
                        (:fill (horizontally () (1/2 left) (1/2 right))))))
-  (:geometry :left 0 :top 0 :width 1000 :height 400))
+  (:geometry :left 0 :top 0 :width 1000 :height 860))
+
+(defun pane-sizes (frame)
+  (loop for name in '(left right)
+        for pane = (find-pane-named frame name)
+        collect (list (round (bounding-rectangle-width pane))
+                      (round (bounding-rectangle-height pane)))))
 
 (defun draw (gadget together)
   (let* ((frame (gadget-client gadget))
@@ -53,7 +63,8 @@ can come between this and what it writes.")
          (drawings (loop for (name order) in `((left ,sizes) (right ,(reverse sizes)))
                          collect (let ((pane (find-pane-named frame name)) (order order))
                                    (window-clear pane)
-                                   (lambda () (draw-lines pane order))))))
+                                   (lambda () (draw-lines pane order)))))
+         (pane-sizes (pane-sizes frame)))
     (fresh-glyphs (port frame))
     (if together
         (let ((processes (loop for drawing in drawings
@@ -67,6 +78,8 @@ can come between this and what it writes.")
           (mapc #'sb-thread:join-thread processes)
           (setf *pause* nil))
         (mapc #'funcall drawings))
+    (gui-log:note "~:[SIZES CHANGED~;SIZES KEPT~] ~S ~S" (equal pane-sizes (pane-sizes frame))
+                  pane-sizes (pane-sizes frame))
     (gui-log:note "DRAWN ~A" (if together "TOGETHER" "ALONE"))))
 
 (defmethod run-frame-top-level :before ((frame glyphs) &key)
