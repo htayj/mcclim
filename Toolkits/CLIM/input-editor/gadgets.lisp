@@ -132,6 +132,9 @@
 
 (defmethod (setf gadget-value) (new-value (sheet text-editing-gadget) &rest args)
   (declare (ignore args))
+  (let ((selection (find-slide sheet :select)))
+    (when (mark-attached-p selection)
+      (detach-mark selection)))
   (smooth-clean-buffer (editor-buffer sheet) (edit-cursor sheet))
   (insert-gadget-text sheet new-value)
   (change-space-requirements sheet)

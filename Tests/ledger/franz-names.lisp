@@ -1,5 +1,8 @@
 (cl:in-package #:clim-tests)
 
+(def-suite* :mcclim.ledger.franz-names
+  :in :mcclim.ledger)
+
 (defvar *franz-calls* '())
 
 (defun note-franz-call (&rest arguments)
@@ -79,6 +82,7 @@
 (test ledger.bulletin-board
   "Each pane has its own size at its position, and the board holds them all."
   (with-ledger-frame (frame 'franz-names-frame)
+    (declare (ignorable frame))
     (let* ((small (make-pane 'basic-pane :width 20 :height 10))
            (large (make-pane 'basic-pane :width 50 :height 40))
            (at-point (make-pane 'basic-pane :width 5 :height 6))
