@@ -1,0 +1,246 @@
+# robust-threads: stress with real threads
+
+Brief 6.3 of `Documentation/Fork/plans/properties.md`, and the error that
+`robust-faults.md` had "Seen once". Tests and pins only; the product is unchanged.
+
+- New suite `mcclim.properties.threads`, in `Tests/properties/robust/threads.lisp`,
+  `thread-planted.lisp` and `thread-regressions.lisp`. `scripts/properties` and
+  `scripts/properties --planted` run it by default.
+- The error seen once is explained: two processes that make a text style at the same time
+  damage `*text-style-hash-table*`.
+- 10 known failures: 8 shared tables without a lock, one timer that wakes nobody, and one
+  that needs no threads (`sheets.reports-keep-inner-windows`). The first 9 are to be fixed
+  on `w/fix-threads`.
+- Concurrent queues, port lock, selections and the isolation of two frames held.
+
+## The error seen once
+
+"Unsafe concurrent operations on #<HASH-TABLE :TEST EQL :COUNT 9>" on CLX, with two
+frames on one port.
+
+**Cause.** `make-text-style`, `Silex/drawing/text-style.lisp`, looks into the global
+`*text-style-hash-table*` and adds what is missing, without a lock. Every frame draws with
+it. If two processes insert at once, SBCL may count both insertions and store one. Nothing
+is signalled then. The table is damaged from that moment, and fails later, each time it has
+to grow for a new style. So the message comes late, from one process, and comes again.
+
+**Evidence.**
+
+1. SBCL 2.6.8, `target-hash-table.lisp`: a small EQL table signals this message from
+   `grow-hash-table` when its count differs from its number of used places. In a scratch
+   program two threads damaged 2410 of 137636 new tables that way. One thread with a
+   garbage collection every millisecond damaged none of 310002.
+2. A replay of two frames that recorded the writers of every table found three EQL tables
+   that both processes, or a process and the start of the program, had written. The other
+   two are far larger than 9 entries. The table of text styles had 8 places and 6 entries.
+3. The original input uses 6 text styles up to its first `Report`. `Fail display`, where
+   the original run failed, needs 4 more, so the table must grow just there.
+4. In a copy of `fault-two-frames`, two threads made those 6 styles with
+   `make-text-style` until one insertion was counted twice (812 attempts). The rest of the
+   replay was unchanged. It passed `CLEARED 1` and the first `Report` and then failed while
+   `Fail display` was typed, with the same message, `:COUNT 9`, on the same table each
+   time. The backtrace goes from `make-text-style` to `grow-hash-table`.
+
+**Not explained.** The original run also had "is not a child of" an updating output record,
+between two of these errors. The copy did not show it. An error in the middle of
+redisplay may well leave such a record, but that is a guess.
+
+The original log has no backtrace, so the identity of its table is inferred from the four
+points above, not read from it.
+
+**What is right.** A lock around the lookup and the insertion. A synchronized table is not
+enough: two processes could still get two objects for one style, and the comment in that
+file promises EQL styles.
+
+## Do not reproduce this with a stress test
+
+SBCL compiles table operations with safety 0. Four threads that used an unsynchronized EQ
+table, the font mappings of a port, ended the Lisp with memory faults and "GC invariant
+lost" within 10 runs. In an application the same defect can therefore crash the image, not
+only signal an error.
+
+The properties for shared tables avoid it. They replace the three functions that a table
+keeps for lookup, insertion and removal. The first writer waits until another thread
+arrives or no other thread can run. The real operations then run one after the other. So
+the pins do not depend on timing: see the hit rates.
+
+## Known failures
+
+Property names are without `threads.`.
+
+| Known failure | Table or place | Cause | What is right |
+|---|---|---|---|
+| `shared.text-styles` | `*text-style-hash-table*`, global | `make-text-style`, `Silex/drawing/text-style.lisp:128` | Lock lookup and insertion |
+| `shared.extended-text-styles` | `*extended-text-style-hash-table*`, global | The same function | The same |
+| `shared.text-style-mappings` | `port-text-style-mappings`, one for each port | `text-style-mapping :around`, the same file, line 278 | Lock, or a synchronized table |
+| `shared.fonts` | `text-style-cache` of a TrueType port | `text-style-mapping`, `Extensions/fonts/mcclim-native-ttf.lisp:648`, looks before it takes `*zpb-font-lock*` | Look inside the lock |
+| `shared.glyphs` | Four glyph tables of each font | `font-glyph-info`, the same file, line 401 | Lock, or synchronized tables |
+| `shared.cursors` | `port-cursors` | `set-sheet-pointer-cursor :before` and `destroy-mirror :after`, `Silex/windowing/ports.lisp:724, 750` | Take the port lock |
+| `shared.gestures` | `*gesture-for-pointer-documetation-cache*`, global | `gestures-for-pointer-documentation`, `Toolkits/CLIM/extended-input/gestures.lisp:187` | Lock, or a synchronized table |
+| `shared.translators` | Cache of each command table | `find-presentation-translators`, `Toolkits/CLIM/presentations/translators.lisp:290` | Lock, with the `clrhash` for a new generation inside |
+| `queue.timer-wakes-reader` | `queue-schedule :around` on `concurrent-queue`, `Silex/windowing/queues.lisp` | It does not notify `queue-processes`. A process that already waits in `event-read`, or for a later timer, sleeps on | The new timer ends the wait, as `queue-append` does |
+
+The last one matters for `schedule-event` from another process: the event arrives only when
+some other event wakes the frame. A frame that schedules an event for itself is not
+affected, because it computes its waiting time afterwards.
+
+`sheets.reports-keep-inner-windows` is a defect of a single process that this suite found.
+A window lies inside another inner window. The outer one is moved and made smaller, and the
+server reports the old and the new geometry of both. The inner sheet stays 38 wide instead
+of 40. Cause: `%configure-inner-sheet`, `Silex/windowing/sheets.lisp:895`, changes a sheet
+by the difference from the last known geometry, so that old reports cancel out. But an old
+report about the outer window puts the outer sheet back for a moment, and the port then
+asks for a new geometry of the inner window. After that the differences do not cancel.
+Right: the last report leaves both sheets as the program set them. `fix-sheets.md` says that
+no backend sends these reports for inner windows today, so no user sees it. The serial
+property `sheets.events.distribution` has the same reports but does not compare regions.
+
+Each of the 9 others passed 10 of 10 runs with a trial fix in a scratch image: one lock around
+the function, or a notification after `queue-schedule`. So the pins will report "Unexpected
+success" when the product is fixed.
+
+## Shared tables
+
+"Tested" means by a property of this suite. "Read" means that only the source was read.
+
+| Table | Shared by | Synchronized | State |
+|---|---|---|---|
+| The 8 above | See above | No | Tested, known failures |
+| `*color-hash-table*` | All frames | Yes, SBCL synchronizes weak tables | Tested, passes. Two processes may get two objects for one color |
+| `:selection-boxes`, `:selection-actions` of a port | Frames of a port | No, but used under the port lock | Tested, passes |
+| `clim->resource`, `sdl2->resource`, `sdl2->manager` (SDL2) | Frames of a port | Yes | Read. `register-resource` still tests and inserts in two steps; see "Seen once" in `robust-faults.md` for its failed assertion |
+| `sdl2::*user-events*` | All SDL2 ports | Yes | Read |
+| `design-cache` (CLX) | Frames of a port | Yes, weak | Read |
+| `color-table` (CLX) | Frames of a port | No | Read: `ensure-gethash` without a lock, `Backends/CLX/medium.lisp:19`. Suspected |
+| `cursor-table` (CLX) | Frames of a port | No | Read: written when the port is made |
+| `help-buffers` (CLX) | One mirror | No | Read: one frame, unless another process draws into it |
+| `font-loader-cache`, `font-family-cache`, `font-direct-cache`, `back-memory-cache` | Frames of a port, the last one all ports | No, but used under `*zpb-font-lock*` | Read. `invalidate-port-font-cache` clears them without that lock |
+| `*text-styles*`, `*replacement-font-cache*`, faces and glyphs (FreeType) | All frames | No | Read. Suspected |
+| `naive-atlas` | One medium | No | Read: one frame |
+| Commands and names of a command table, `*command-tables*`, `*command-parser-table*` | All frames | No | Read: written by definitions and by `add-command-to-command-table`, so a frame that changes a shared command table at run time is exposed |
+| `*gesture-names*`, tables of presentation types, functions and translators | All frames | No | Read: written by definitions |
+| Keysym tables, `*dead-key-table*`, bitmap readers and writers, graph types | All frames | No | Read: written at load time |
+| `*resource-table*` | All frames | No | Read: written by `defresource` |
+| Variables local to a process, `Silex/system/dynamic-vars.lisp` | All processes | Weak and under a lock | Read |
+| Children of an output record, histories of presentations, queries of a dialog | One frame | No | Read: histories have a lock for output from other processes |
+
+A graft and a frame manager have no hash tables. Their lists are covered by `fix-port.md`.
+
+Next to the tables, by reading only:
+
+- `Backends/CLX/fonts-truetype.lisp:28` increments `next-glyph-id` without a lock, and
+  `ensure-glyph-set` tests and sets in two steps. Two processes could give one glyph id to
+  two letters. There was no test for it, because it needs an X server.
+- `make-graft :around` pushes on `port-grafts`, and the property list of a port is changed,
+  both without a lock.
+
+## Properties
+
+| Property | Law |
+|---|---|
+| `queue.events-arrive-once` | 1 to 4 producers and 1 to 3 readers, six ways of reading. Each event that is not compressed arrives once, events of a producer keep their order for each reader, compressed events leave a last one, repaint regions keep their union, and every reader ends after the producers |
+| `queue.event-wakes-reader` | A reader that waits gets an event that is appended or prepended |
+| `queue.operations-wait-for-lock` | No operation of a queue ends while another process has the queue |
+| `queue.timers-arrive-once` | Timers from 1 to 4 threads arrive once and not early |
+| `sheets.port-lock-keeps-invariants` | Threads adopt, disown, enable, move, focus and inject input, each operation under the port lock. The sheets then agree with the model (`sheets-check-world`), and no degrafted sheet is pressed or has a cursor |
+| `sheets.reports-keep-inner-windows` | Reports about a window that was moved leave it and the window inside it as the program set them. One process; known failure |
+| `shared.*` | See above |
+| `frames.fault-does-not-stop-neighbour` | A frame in its own process signals at one of 8 places and is held in the debugger. The other frame on the port answers 1 to 4 commands. The first goes on after its restart, and both end |
+
+Differences from the brief:
+
+- A deadlock is recognized when the kernel shows every thread asleep for a second. That
+  does not depend on the load of the machine, as a plain time limit would. It is reported
+  as a suspected deadlock with a backtrace of each thread. Threads that still run after 20
+  seconds are reported as a timeout, which the harness does not count for a planted defect.
+- I9 covers the pressed sheet and the cursors. The pointer sheet, the grab and the focus
+  keep a degrafted sheet on Genera too, as `sheets.hygiene.*` already records.
+- The event process of the port is played by the test thread. The CLX event process itself
+  is only covered by the replays.
+- The port-lock property takes over the changes that `sheets.reports-keep-inner-windows`
+  describes, for inner windows only. Before that it failed on seed 1601, without load.
+- No worker outlives its trial: each property ends its workers and waits for them.
+- An error in a worker fails the trial. Before, a worker that was interrupted could end the
+  whole run: SBCL cannot describe every frame of an interrupted thread, and printing the
+  backtrace signalled `unknown-code-location` where no handler was left. With busy readers
+  and a limit of 1/5 s the old code ended the process; the new one survived 100 such trials.
+- The two-frame property runs with synchronized copies of the unsafe tables. Otherwise the
+  known failures would make it fail now and then.
+
+A failure of these properties depends on the scheduler, so a replay with its seed may pass.
+
+## Hit rates
+
+Each pin ran 100 times or more in one image.
+
+| Pins | Failed |
+|---|---|
+| The 8 shared tables with a known failure | 100 of 100 each |
+| `queue.timer-wakes-reader`, 2 pins | 300 of 300 each, in six images at once |
+| All pins of the other properties | 0 of 100 each |
+| `sheets.reports-keep-inner-windows` | 20 of 20 |
+
+No known failure needs a mark that it may also pass, so the harness is unchanged.
+
+An earlier form of the second timer pin failed only 99 of 100 times. It took a sleeping
+reader for a waiting one. The property now watches the queue until the reader has given up
+the lock, which it does only by waiting. The one miss itself was not traced. A garbage
+collection was suspected, and is not the cause: it woke the reader 0 of 20 times.
+
+## Planted defects
+
+| Defect | Caught by the pin of |
+|---|---|
+| `append-takes-no-lock`: `queue-append` on `concurrent-queue` without the lock, as in the brief | `queue.operations-wait-for-lock`. `queue.events-arrive-once` finds lost and doubled events with it, in most runs |
+| `append-wakes-nobody` | `queue.event-wakes-reader` |
+| `schedule-takes-no-lock` | `queue.operations-wait-for-lock` |
+| `destroyed-windows-keep-cursors` | `sheets.port-lock-keeps-invariants` |
+| `port-lock-excludes-nobody` | `shared.selections` |
+| `commands-hold-the-port`: a command runs under the port lock | `frames.fault-does-not-stop-neighbour` |
+| `close-grays-are-one-color` | `shared.colors` |
+
+- The properties with a known failure have no planted defect of their own, because the
+  planted check skips them. The trial fixes above show that they can pass.
+- The first pins for unlocked and silent appends were races, and one planted run missed a
+  defect. The two properties in the table do not depend on timing.
+- A property that passes in every trial of the stress kind shows only that this machine
+  did not meet the failure.
+
+## Not run and not tested
+
+- `--deep`.
+- Everything marked "Read" in the table of shared tables, and the two items after it.
+- The CLX and SDL2 ports under stress. On CLX only single replays with two frames ran, for
+  the hunt. On SDL2 nothing ran.
+- `scripts/properties` with all suites on six seeds, `scripts/gui-replay-all` and
+  `scripts/gui-replay-all --backend sdl2`. The lead runs them, and the planted and parity
+  gates, on the merge with 330d2ba5.
+- Genera was not asked: it has no question here that the symbols or a probe could settle.
+
+## Time added
+
+| Run | Thread suite |
+|---|---|
+| `scripts/properties --suite threads` | 24 to 30 s, with the build. The part without the build was not measured, so a full run grows by less than that |
+| `scripts/properties --planted --suite threads` | 84 s and 128 s, each beside two other suites |
+
+The suite is separate from `robust`, which took 1415 s and 1467 s in the same planted runs.
+
+## Gates
+
+| Check | Merged master | Result |
+|---|---|---|
+| Thread suite, seeds 21 and 22 | 253c82d3 | Exit 0, 38 checks each, no failure |
+| Planted thread suite, seeds 1 to 3 | 253c82d3 | 7 of 7 pinned each |
+| Planted, all 14 suites, seed 1 | a8aba901 | Exit 0, 174 of 174 pinned, as many as there are `define-planted-defect` forms |
+| `scripts/test` | a8aba901 | Exit 0, 87 warnings (baseline 87) |
+| `scripts/parity-genera` | a8aba901 | Exit 0, 898 checks |
+| Thread suite, seed 1 | 330d2ba5 | Exit 0, 38 checks, no failure |
+| Planted thread suite, seed 1 | 330d2ba5 | 7 of 7 pinned |
+| `scripts/test` | 330d2ba5 | Exit 0, 87 warnings |
+| Planted thread suite, seed 1601 | 330d2ba5 | Failed: the two findings above |
+| Port-lock property after the correction, 136 seeds | 330d2ba5 | No failure |
+| Planted thread suite, seeds 1601 to 1603 and 31 to 33, three at once | 330d2ba5, corrected | Exit 0, 7 of 7 pinned each |
+
+Each result was read from the summary line of its log, not from the exit code alone: until
+a8aba901 a run that was killed with SIGTERM ended with `PASS` and exit 0.

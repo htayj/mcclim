@@ -47,8 +47,8 @@ the second build replaces files the first may be loading.
 
 - `:suite` is required. It is one of `:mcclim.properties.` followed by
   `geometry`, `drawing`, `records`, `redisplay`, `formatting`, `presentations`,
-  `input`, `commands`, `sheets`, `layout`. `NIL` registers the property without
-  a test.
+  `input`, `commands`, `sheets`, `layout`, `robust`, `threads`.
+  `NIL` registers the property without a test.
 - `:cost` is `:light` (default), `:stateful` or `:heavy`; see Budgets.
 - `:max-size` lowers the largest size. Nothing raises the time cap.
 - `:known-failure "symptom"` marks a product defect; see below.
