@@ -903,7 +903,7 @@ In the Listener, where anything is wanted (`(accept t)`):
 | Clicked | Result |
 |---|---|
 | a class | its class name |
-| a class name | runs Show Class Slots |
+| a class name | runs Show Class Documentation, the first of five that tie |
 | a symbol that names a class | the class |
 | a package | becomes the current package |
 | a memory figure | runs its Room translator |
