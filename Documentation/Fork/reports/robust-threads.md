@@ -164,6 +164,8 @@ A planted defect is listed at the property it was made for. The run may catch it
   The replay pauses after each read of the number or of a missing glyph set. Without the
   pauses it also passed on the old code. With them the old counting differs in 76,754 and
   79,731 pixels, the old creation of the glyph set in 12,775, and the fixed code in none.
+  On SDL2 there are no glyph numbers and no glyph set. There the replay only checks that two
+  processes can fill the glyph tables at once.
 
 **Why the hash is stable.** A hash table with objects as keys hashes by address. SBCL 2.6.8
 allows several readers, and lets one of them rehash after a collection moved a key. Its source
