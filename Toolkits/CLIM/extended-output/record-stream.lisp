@@ -888,9 +888,6 @@ add output recording facilities. It is not instantiable."))
     (when-let ((medium (sheet-medium self)))
       (medium-force-output medium))))
 
-;;; FIXME: Change things so the rectangle below is only drawn in response
-;;;        to explicit repaint requests from the user, not exposes from X.
-;;; FIXME: Use DRAW-DESIGN, that is fix DRAW-DESIGN.
 (defmethod handle-repaint ((stream output-recording-stream) region)
   (let ((region-1 (region-intersection region (sheet-region stream))))
     (unless (region-equal region-1 +nowhere+)

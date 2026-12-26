@@ -322,7 +322,7 @@
   ;; consider children with a direct mirror since for those EVENT's
   ;; sheet would have been the child in question).
   (labels ((rec (sheet x y)
-             (if-let ((child (child-containing-position sheet x y))) ; TODO this only considers enabled children
+             (if-let ((child (child-containing-position sheet x y)))
                (if (sheet-direct-mirror child)
                    sheet
                    (multiple-value-call #'rec

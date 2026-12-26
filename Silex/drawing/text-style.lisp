@@ -14,15 +14,6 @@
 
 (in-package #:clim-internals)
 
-;;; TODO
-
-;;; - *UNDEFINED-TEXT-STYLE* is missing
-;;; - Why is (EQ (MAKE-TEXT-STYLE NIL NIL 10) (MAKE-TEXT-STYLE NIL NIL 10.0005)) = T?
-;;;   Does it matter?
-;;; - Don't we want a weak hash-table for *TEXT-STYLE-HASH-TABLE*
-;;;
-;;; --GB 2002-02-26
-
 ;;; Notes
 
 ;;; The text-style protocol is kind of useless for now. How is an

@@ -1,18 +1,5 @@
 (in-package #:clim-tests)
 
-;;; TODO
-;;;
-;;; - add tests for the standard region sets (union, difference,
-;;;   intersection and rectangle-set). Sets should be tested for
-;;;   elements of different dimensions (points, paths and areas).
-;;; - add tests for unbounded regions (should signal error).
-;;; - add tests which verify correctness of a bounding rectangle.
-;;; - add tests for rotated regions
-;;; - randomize coordinates (translation and scaling affect the
-;;;   bounding-rectangle in a predictable way)
-;;; - test other instationable bounding-rectangle subclasses
-
-
 (def-suite* :mcclim.bounding-rectangles
   :in :mcclim)
 

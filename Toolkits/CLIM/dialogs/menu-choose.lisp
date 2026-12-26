@@ -180,8 +180,8 @@
     `(flet ((,with-menu-cont (,menu)
               ,@body))
        (invoke-with-menu #',with-menu-cont
-                         ,associated-window ; XXX
-                         ',deexpose         ; XXX!!!
+                         ,associated-window
+                         ',deexpose
                          ,label
                          ,scroll-bars))))
 
@@ -383,10 +383,6 @@ maximum size according to `frame')."
 `menu-choose-from-drawer'.")
 
 ;;; Spec function.
-;;;
-;;; FIXME we wrap the body in WITH-POINTER-GRABBED to ensure that another menu
-;;; is not opened until we exit this one. that effectively prevents highlight
-;;; for selected options in the popup menu. -- jd 2025-02-11
 (defmethod menu-choose-from-drawer
     (menu presentation-type drawer
      &key x-position y-position cache unique-id id-test cache-value cache-test
