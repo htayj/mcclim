@@ -2,10 +2,8 @@
 
 Branch `w/fix-markers`, from master `3a2ed880`. Source: the entries marked "fix" in
 `robust-markers-ledger.tsv`. Of these 25, 4 are in PDF and PostScript and belong to the
-documents. The other 21 are 17 defects. The first 8, three more (`:border-color`, the
-divider and `:state`) and three defects that were found on the way are done. Open are
-patterns of patterns on CLX, translators on pointer motion, possibilities on a right click,
-`bury-frame` on SDL2, the keys of an accept-values pane, and the height of the input cursor.
+documents. The other 21 are 17 defects. All 17 are done, and three defects that were found on
+the way.
 
 ## What an application notices
 
@@ -34,6 +32,16 @@ patterns of patterns on CLX, translators on pointer motion, possibilities on a r
   is open. `SDL_VIDEO_ALLOW_SCREENSAVER=0` in the environment brings back the old behaviour.
 - **SDL2:** the pointer can be moved to a position that is no integer.
 - **CLX:** a frame can have a position that is no integer.
+- **Translators** run on pointer motion and on the release of a button if their gesture is of
+  type `:pointer-motion` or `:pointer-button-release`. They never ran before. The gesture `t`
+  and gestures of type `:pointer-button` still stand for presses.
+- **A right click during completion** on an empty area shows or hides the possibilities.
+- **Control-[ and Control-]** in an accept-values pane of an application display it with the
+  new values, and reset them to their defaults. They only printed a note.
+- **The input cursor** is as high as its line, also beside a high object.
+- **CLX:** a pattern with patterns in its cells can be scaled, turned and tiled. Only the cells
+  change, not the patterns in them.
+- **SDL2:** `bury-frame` and `bury-sheet` work on X11. Elsewhere there is still a warning.
 
 ## Commits and tests
 
@@ -58,6 +66,26 @@ fixes together, not after each commit.
 | `e7e62011` | `:border-color` | `ledger.border-color` |
 | `e19a3668` | divider of a menu | `ledger.menu-divider`, replay `menu-divider` with a screenshot |
 | `7d76dbe5` | screensaver on SDL2 | replays `sdl2-screensaver` and `sdl2-screensaver-environment` |
+| `b9801755` | keys of an accept-values pane | `ledger.accept-values-pane.keys` |
+| `f52f5437` | possibilities on a right click | replay `right-click-possibilities` |
+| `fc4d922c` | translators on motion and release | `ledger.motion-translators` and `.focus` |
+| `035de8f6` | patterns of patterns on CLX | replay `clx-pattern-of-patterns`, which counts pixels |
+| `88148909` | `bury-frame` on SDL2 | replay `bury-window`, which asks X for the window on top |
+| `1502cd2c`, `4a099e4f` | height of the input cursor | `ledger.input-cursor`, replay `tall-input-cursor` with a screenshot |
+
+## Cost of translators on motion
+
+Time to queue and read one motion event over 200 presentations on the null port, in
+microseconds. Five alternating rounds of the code before and after `fc4d922c`, each the median
+of 7 runs of 4000 events:
+
+| | before | after |
+| --- | --- | --- |
+| no translator with such a gesture | 7.3 to 7.5 | 7.3 to 7.8 |
+| one translator with such a gesture | 7.0 to 8.0, it did not run | 19.2 to 20.7, it runs |
+
+Without such a translator the median of the five rounds is 7.5 before and after. A motion costs
+one look at a list that is kept until a translator or a gesture is defined.
 
 ## Where Genera decided
 
@@ -90,8 +118,8 @@ fixes together, not after each commit.
 
 ## Checks
 
-On `7d76dbe5`, which has master `431d4356`: `scripts/test` passes with 87 warnings, as in the
-baseline, and `scripts/parity-genera --list` has 832 agreements, 87 known gaps and no
-disagreement. The new replays pass on CLX and SDL2. The planted defects of the input suite
-were caught, 28 of 28, before the last two merges. Not run: the property suites with other
-seeds, all planted defects, and the full sets of replays.
+On `4a099e4f`, which has `next` `6a46e48a`: `scripts/test` passes with 87 warnings, as in the
+baseline, `scripts/lint` has no new finding, `scripts/parity-genera --list` has 832 agreements,
+87 known gaps and no disagreement, and 72 in-tree systems load. The new replays pass on CLX and
+SDL2, `clx-pattern-of-patterns` on CLX only. Not run after the last merges: the property suites,
+all planted defects, and the full sets of replays.
