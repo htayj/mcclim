@@ -468,12 +468,6 @@ add output recording facilities. It is not instantiable."))
       (funcall after-line-break-fn stream soft-newline-p)
       (stream-close-text-output-record stream))))
 
-;; FIXME wrapping the page to the beginning is a nonsense - the text overlaps
-;; with past output and is not readable at all. Figure out the right thing to
-;; do, for example (+ (* PAGE-NUM PAGE-OFF) INITIAL-POS). -- jd 2024-11-18
-(defun stream-advance-one-page (stream cursor)
-  (setf (cursor-position cursor) (stream-cursor-initial-position stream)))
-
 ;;; This function takes TEXT-OUTPUT-RECORD-CHUNKS and depending on the record's
 ;;; start position, stream margins and overflow actions splits them into parts
 ;;; that are replayed onto the stream. These parts are added to the text output

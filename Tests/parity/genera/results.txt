@@ -817,6 +817,7 @@ agree	text.string-output-size	((T T T))	((T T T))
 agree	text.style-mapping-exists-p	((T T T NIL T T))	((T T T NIL T T))
 known-gap	text.style-mapping-exists-p.size	(NIL)	(T)
 agree	cursor.note-change	((((:SYMBOL "CURSOR-ACTIVE") NIL T) ((:SYMBOL "CURSOR-STATE") NIL T) ((:SYMBOL "CURSOR-STATE") T NIL) ((:SYMBOL "CURSOR-ACTIVE") T NIL)))	((((:SYMBOL "CURSOR-ACTIVE") NIL T) ((:SYMBOL "CURSOR-STATE") NIL T) ((:SYMBOL "CURSOR-STATE") T NIL) ((:SYMBOL "CURSOR-ACTIVE") T NIL)))
+agree	window.end-of-page-action	((T T T T))	((T T T T))
 agree	graph.default-separations	((20 10))	((20 10))
 agree	shape.bezier.accepted-points	((NIL T NIL NIL T NIL NIL T NIL T))	((NIL T NIL NIL T NIL NIL T NIL T))
 agree	shape.bezier.points	(T)	(T)
@@ -916,4 +917,4 @@ agree	palette.dynamic-color.draw	(:DRAWN)	(:DRAWN)
 agree	palette.layered-color	((T NIL T T))	((T NIL T T))
 known-gap	palette.layered-color.outside	((:OBJECT))	(:ERROR :OTHER)
 known-gap	palette.delayed-recoloring	(:ERROR :OTHER)	((1 2))
-total	known-gap 87, agree 831
+total	known-gap 87, agree 832

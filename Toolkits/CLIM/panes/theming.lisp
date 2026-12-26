@@ -75,8 +75,7 @@
 ;;;  :border-style       The border's style one of :inset, :outset, :groove, :ridge, :solid,
 ;;;                      :double, :dotted, :dashed
 ;;;
-;;;  :border-color       The border's color
-;;;                      [Not implemented yet]
+;;;  :border-color       The border's color, or NIL for the usual colors
 ;;;
 ;;; [These options are modelled after CSS].
 ;;;
@@ -90,7 +89,7 @@
 (defclass 3D-border-mixin ()
   ((border-width :initarg :border-width :initform 2)
    (border-style :initarg :border-style :initform :outset)
-   (border-color :initarg :border-color :initform "???")))
+   (border-color :initarg :border-color :initform nil)))
 
 (defgeneric pane-inner-region (pane)
   (:method  ((pane 3D-border-mixin))
@@ -101,16 +100,22 @@
 
 (defmethod handle-repaint :after ((pane 3D-border-mixin) region)
   (declare (ignore region))
-  (with-slots (border-width border-style) pane
+  (with-slots (border-width border-style border-color) pane
     (draw-bordered-polygon pane (polygon-points (bounding-rectangle (sheet-region pane)))
                            :border-width border-width
-                           :style border-style)))
+                           :style border-style
+                           :color border-color)))
 
 ;;; 3D-ish Look
 
 ;; DRAW-BORDERED-POLYGON medium point-seq &key border-width style
 ;;
 ;; -GB
+(defun mix-colors (color other)
+  (multiple-value-call (lambda (r1 g1 b1 r2 g2 b2)
+                         (make-rgb-color (/ (+ r1 r2) 2) (/ (+ g1 g2) 2) (/ (+ b1 b2) 2)))
+    (color-rgb color) (color-rgb other)))
+
 (defgeneric compose-label-space (gadget &key wider higher))
 (defgeneric draw-label* (pane x1 y1 x2 y2 &key ink))
 
@@ -218,7 +223,8 @@
 
   (defun draw-bordered-polygon (medium point-seq
                                 &key (border-width 2)
-                                  (style        :inset))
+                                  (style        :inset)
+                                  color)
     (labels ((draw-pieces (outer-points inner-points dark light)
                (let ((n (length outer-points)))
                  (dotimes (i n)
@@ -235,8 +241,9 @@
                                    :ink
                                    (if (<= (* 1/4 pi) a (* 5/4 pi))
                                        dark light)))))))
-      (let ((light  *3d-light-color*)
-            (dark   *3d-dark-color*))
+      (let ((light (if color (mix-colors color +white+) *3d-light-color*))
+            (dark  (if color (mix-colors color +black+) *3d-dark-color*))
+            (color (or color +black+)))
         ;;
         (ecase style
           ((:dotted :dashed)
@@ -245,12 +252,12 @@
              (declare (ignore outer-points))
              (let ((dash (if (eq style :dotted) border-width (* 3 border-width))))
                (draw-polygon medium middle-points
-                             :filled nil :closed t :ink +black+
+                             :filled nil :closed t :ink color
                              :line-thickness border-width :line-cap-shape :butt
                              :line-dashes (list dash dash)))))
           (:solid
            (multiple-value-call #'draw-pieces (shrink-polygon point-seq border-width)
-             +black+ +black+))
+             color color))
           (:inset
            (multiple-value-call #'draw-pieces (shrink-polygon point-seq border-width)
              dark light))
@@ -302,8 +309,8 @@
                (declare (ignore outer-points))
                (multiple-value-bind (outer-points omiddle-points)
                    (shrink-polygon point-seq (* 1/3 border-width))
-                 (draw-pieces outer-points omiddle-points +black+ +black+)
-                 (draw-pieces imiddle-points inner-points +black+ +black+)))))))))
+                 (draw-pieces outer-points omiddle-points color color)
+                 (draw-pieces imiddle-points inner-points color color)))))))))
 
   (defun draw-bordered-rectangle* (medium x1 y1 x2 y2 &rest options)
     (apply #'draw-bordered-polygon

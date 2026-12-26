@@ -931,12 +931,13 @@ and leave FRAME and the frames that called it."))
                                &rest options
                                &key frame-manager
                                     enable
-                                    (state nil state-supplied-p)
+                                    state
                                     save-under (frame-class frame-name)
                                     pretty-name
                                     left top right bottom width height
                                &allow-other-keys)
   (declare (ignore save-under pretty-name left top right bottom width height))
+  (check-type state (member nil :enabled :disabled :shrunk :disowned))
   (with-keywords-removed (options (:frame-manager :enable :state
                                    :save-under :frame-class))
     (let ((frame (apply #'make-instance frame-class :name frame-name options)))
@@ -948,9 +949,7 @@ and leave FRAME and the frames that called it."))
                (shrink-frame frame))
               ((and (eq state :disowned)
                     (not (eq (frame-state frame) :disowned)))
-               (disown-frame (frame-manager frame) frame))
-              (state-supplied-p
-               (warn ":state ~S not supported yet." state))))
+               (disown-frame (frame-manager frame) frame))))
       frame)))
 
 (defgeneric clim-extensions:find-frame-type (frame)
