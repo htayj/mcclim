@@ -158,6 +158,10 @@
     :initform nil
     :documentation "True when the top level must return, whatever it does now. It
 disowns the frame if the value is :DESTROY.")
+   (palette
+    :initarg :palette
+    :initform nil
+    :documentation "A palette, or NIL for the palette of the frame manager.")
    (client-settings
     :accessor client-settings
     :initform nil)
@@ -544,6 +548,10 @@ and leave FRAME and the frames that called it."))
   (with-simple-restart (return-to-top-level "~A top level" (frame-pretty-name frame))
     (funcall continuation)))
 
+(defgeneric frame-runnable-p (frame)
+  (:method (frame)
+    (member (frame-state frame) '(:disowned :disabled))))
+
 (defmethod run-frame-top-level :around ((frame application-frame) &key port)
   (let ((*application-frame* frame)
         (*top-level-frame* frame)
@@ -554,8 +562,7 @@ and leave FRAME and the frames that called it."))
         (original-state (frame-state frame)))
     (declare (special *input-context* *input-wait-test* *input-wait-handler*
                       *pointer-button-press-handler*))
-    (unless (or (eq original-state :disowned)
-                (eq original-state :disabled))
+    (unless (frame-runnable-p frame)
       (return-from run-frame-top-level))
     (letf (((frame-process frame) (current-process))
            ((frame-ending-p frame) nil))
@@ -598,7 +605,8 @@ and leave FRAME and the frames that called it."))
                    (eq (frame-ending-p frame) :destroy))
                (when-let ((fm (frame-manager frame)))
                  (disown-frame fm frame))
-               (disable-frame frame))))))))
+               (unless (member original-state '(:enabled :shrunk))
+                 (disable-frame frame)))))))))
 
 (defparameter +default-prompt-style+ (make-text-style nil :bold nil))
 

@@ -339,6 +339,11 @@ FRAME, managed by FRAME-MANAGER, changed to NEW-COMMAND-TABLE."))
      &key frame associated-window title
        documentation exit-boxes name style text-style))
 
+(defgeneric frame-manager-select-file
+    (framem &key default frame associated-window title documentation exit-boxes name
+     &allow-other-keys)
+  (:documentation "Asks for a pathname in a window of its own and returns it."))
+
 (defgeneric generate-panes (frame-manager frame))
 (defgeneric find-pane-for-frame (frame-manager frame))
 

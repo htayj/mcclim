@@ -12,34 +12,27 @@
 
 (in-package #:drei-kill-ring)
 
-(defgeneric kill-ring-chain (ring)
-  (:documentation "Return the cursorchain associated with the
-kill ring `ring'."))
+(defconstant +kill-ring-smallest-max-size+ 5)
 
-(defgeneric kill-ring-cursor (ring)
-  (:documentation "Return the flexicursor associated with the
-kill ring."))
+(defclass kill-ring (climi::kill-ring-history)
+  ()
+  (:documentation "A kill ring that a program makes for itself. The
+operations also take the kill ring of CLIM."))
 
-(defclass kill-ring ()
-  ((max-size :type (integer 5 *) ; 5 element minimum from flexichain protocol
-             :initarg :max-size
-             :documentation "The limitation placed upon the
-number of elements held by the kill ring.  Once the maximum size
-has been reached, older entries must first be removed before new
-ones can be added. When altered, any surplus elements will be
-silently dropped.")
-   (cursorchain :type standard-cursorchain
-                :accessor kill-ring-chain
-                :initform (make-instance 'standard-cursorchain)
-                :documentation "The cursorchain associated with
-the kill ring.")
-   (yankpoint   :type left-sticky-flexicursor
-                :accessor kill-ring-cursor
-                :documentation "The flexicursor associated with
-the kill ring.")
-   (append-next-p :type boolean :initform nil
-                  :accessor append-next-p))
-  (:documentation "A class for all kill rings"))
+(defmethod initialize-instance :after ((kr kill-ring) &key max-size)
+  "MAX-SIZE is the number of elements held by the kill ring. Once it
+has been reached, older entries are dropped when new ones are added."
+  (when max-size
+    (setf (kill-ring-max-size kr) max-size)))
+
+(defgeneric append-next-p (kr)
+  (:documentation "Is the next kill appended to the newest element?")
+  (:method ((kr climi::kill-ring-history))
+    (climi::kill-ring-append-next-p kr)))
+
+(defgeneric (setf append-next-p) (new-value kr)
+  (:method (new-value (kr climi::kill-ring-history))
+    (setf (climi::kill-ring-append-next-p kr) new-value)))
 
 (define-condition empty-kill-ring (simple-error)
   ()
@@ -48,12 +41,6 @@ the kill ring.")
              (format stream "The kill ring is empty")))
   (:documentation "This condition is signaled whenever a yank
   operation is performed on an empty kill ring."))
-
-(defmethod initialize-instance :after ((kr kill-ring) &rest args)
-  "Adds in the yankpoint"
-  (declare (ignore args))
-  (with-slots (cursorchain yankpoint) kr
-    (setf yankpoint (make-instance 'left-sticky-flexicursor :chain cursorchain))))
 
 (defgeneric kill-ring-length (kr)
   (:documentation "Returns the current length of the kill-ring.
@@ -103,84 +90,57 @@ pointed to by the cursor.  If `reset' is T, a call to
 default for reset is NIL.  If the kill ring is empty, a condition
 of type `empty-kill-ring' is signalled."))
 
-(defmethod kill-ring-length ((kr kill-ring))
-  (nb-elements (kill-ring-chain kr)))
+(defmethod kill-ring-length ((kr climi::kill-ring-history))
+  (clim:history-length kr))
 
-(defmethod kill-ring-max-size ((kr kill-ring))
-  (with-slots (max-size) kr
-     max-size))
+(defmethod kill-ring-max-size ((kr climi::kill-ring-history))
+  (clim:history-maximum-length kr))
 
-(defmethod (setf kill-ring-max-size) (size (kr kill-ring))
+(defmethod (setf kill-ring-max-size) (size (kr climi::kill-ring-history))
   (unless (typep size 'integer)
     (error "Error, ~S, is not an integer value" size))
-  (if (< size 5)
-      (setf (slot-value kr 'max-size) 5)
-      (setf (slot-value kr 'max-size) size))
-  (let ((len (kill-ring-length kr)))
-    (if (> len size)
-        (loop for n from 1 to (- len size)
-              do (pop-end (kill-ring-chain kr))))))
+  (setf (clim:history-maximum-length kr) (max size +kill-ring-smallest-max-size+)))
 
-(defmethod reset-yank-position ((kr kill-ring))
-  (setf (cursor-pos (kill-ring-cursor kr)) 0)
+(defmethod reset-yank-position ((kr climi::kill-ring-history))
+  (climi::with-history-locked (kr)
+    (setf (climi::history-position kr) nil
+          (climi::history-last-yanked kr) nil))
   t)
 
-(defmethod rotate-yank-position ((kr kill-ring) &optional (times 1))
-    (if (> (kill-ring-length kr) 0)
-        (let* ((curs (kill-ring-cursor kr))
-               (pos (mod (+ times (cursor-pos curs))
-                         (kill-ring-length kr))))
-          (setf (cursor-pos curs) pos))))
+(defmethod rotate-yank-position ((kr climi::kill-ring-history) &optional (times 1))
+  (climi::with-history-locked (kr)
+    (when (plusp (kill-ring-length kr))
+      (let ((position (mod (+ times (or (climi::history-position kr) 0))
+                           (kill-ring-length kr))))
+        (climi::yank-history-position kr position)
+        position))))
 
-(defun push-start-and-copy (chain vector)
-  (push-start chain vector)
-  (when (every #'characterp vector)
-    (alexandria:when-let ((pane (drei:editor-pane (drei:drei-instance))))
-      (clime:publish-selection pane :clipboard (coerce vector 'string) 'string))))
-
-(defmethod kill-ring-standard-push ((kr kill-ring) vector)
+(defun push-kill (kr vector merge)
   (check-type vector vector)
-  (cond ((append-next-p kr)
-         (kill-ring-concatenating-push kr vector)
-         (setf (append-next-p kr) nil))
-        (t (let ((chain (kill-ring-chain kr)))
-             (if (>= (kill-ring-length kr)
-                     (kill-ring-max-size kr))
-                 (progn
-                   (pop-end chain)
-                   (push-start-and-copy chain vector))
-                 (push-start-and-copy chain vector)))
-           (reset-yank-position kr))))
+  (climi::with-history-locked (kr)
+    (climi::add-kill kr vector merge)
+    (reset-yank-position kr)
+    (let ((top (clim:history-top-element kr)))
+      (when (stringp top)
+        (alexandria:when-let ((pane (drei:editor-pane (drei:drei-instance))))
+          (clime:publish-selection pane :clipboard top 'string)))))
+  t)
 
-(defmethod kill-ring-concatenating-push ((kr kill-ring) vector)
-  (check-type vector vector)
-  (let ((chain (kill-ring-chain kr)))
-    (if (zerop (kill-ring-length kr))
-        (push-start-and-copy chain vector)
-        (push-start-and-copy chain
-                             (concatenate 'vector
-                                          (pop-start chain)
-                                          vector)))
-    (reset-yank-position kr)))
+(defmethod kill-ring-standard-push ((kr climi::kill-ring-history) vector)
+  (climi::with-history-locked (kr)
+    (push-kill kr vector (and (append-next-p kr) :back))
+    (setf (append-next-p kr) nil)))
 
-(defmethod kill-ring-reverse-concatenating-push ((kr kill-ring) vector)
-  (check-type vector vector)
-  (let ((chain (kill-ring-chain kr)))
-    (if (zerop (kill-ring-length kr))
-        (push-start-and-copy chain vector)
-        (push-start-and-copy chain
-                             (concatenate 'vector
-                                          vector
-                                          (pop-start chain))))
-    (reset-yank-position kr)))
+(defmethod kill-ring-concatenating-push ((kr climi::kill-ring-history) vector)
+  (push-kill kr vector :back))
 
-(defmethod kill-ring-yank ((kr kill-ring) &optional (reset nil))
-  (assert (plusp (kill-ring-length kr))
-          ()
-          (make-condition 'empty-kill-ring))
-  (if reset (reset-yank-position kr))
-  (element> (kill-ring-cursor kr)))
+(defmethod kill-ring-reverse-concatenating-push ((kr climi::kill-ring-history) vector)
+  (push-kill kr vector :front))
 
-(defparameter *kill-ring* (make-instance 'kill-ring :max-size 7)
-  "This special variable is bound to the kill ring of the running
-application or Drei instance whenever a command is executed.")
+(defmethod kill-ring-yank ((kr climi::kill-ring-history) &optional (reset nil))
+  (climi::with-history-locked (kr)
+    (when reset
+      (reset-yank-position kr))
+    (when (zerop (kill-ring-length kr))
+      (error 'empty-kill-ring))
+    (climi::text-of-input-items (clim:yank-from-history kr))))

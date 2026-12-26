@@ -641,8 +641,7 @@
       (queue-pointer near 'pointer-button-press-event 5 5 :button +pointer-left-button+)
       (list (within-seconds (5)
               (nth-value 0 (accept 'genera-history-type :stream near :prompt nil)))
-            (length (climi::presentation-history-array
-                     (climi::presentation-type-history 'genera-history-type)))))))
+            (history-length (climi::presentation-type-history 'genera-history-type))))))
 
 (test ledger.genera-arguments.maintain-history
   "A translator decides whether its object is put on the history."

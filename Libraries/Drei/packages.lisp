@@ -58,8 +58,9 @@ not user-oriented at all."))
            #:add-undo #:flip-undo-record #:undo #:redo))
 
 (cl:defpackage #:drei-kill-ring
-  (:use #:clim-lisp #:flexichain)
-  (:export #:kill-ring #:kill-ring-chain #:kill-ring-cursor
+  (:use #:clim-lisp)
+  (:import-from #:clim #:*kill-ring*)
+  (:export #:kill-ring
            #:empty-kill-ring
            #:kill-ring-length #:kill-ring-max-size
            #:append-next-p

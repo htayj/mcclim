@@ -16,7 +16,8 @@
     :components ((:file "protocol")
                  (:file "encapsulating-streams")
                  (:file "cluffer-clim")
-                 (:file "internal-buffer" :depends-on ("cluffer-clim"))))
+                 (:file "internal-buffer" :depends-on ("cluffer-clim"))
+                 (:file "histories" :depends-on ("internal-buffer"))))
    (:module "extended-output"
     :components ((:file "protocol")
                  (:file "utilities"        :depends-on ("protocol"))
@@ -100,9 +101,12 @@
                  (:file "pointer-documentation")
                  (:file "menu-frame")
                  (:file "frame-managers")
+                 (:file "progress-notes")
+                 (:file "palettes")
                  (:file "define-application-frame")
                  (:file "window-stream")
-                 (:file "default-frame")))
+                 (:file "default-frame")
+                 (:file "activities")))
    (:module "gadgets"
     :depends-on ("commands" "input-editor" "frames" "panes" "presentations")
     :serial t

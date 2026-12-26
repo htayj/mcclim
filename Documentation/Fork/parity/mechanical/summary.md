@@ -221,7 +221,7 @@ Marked in the source and not stubs:
 
 | Package | McCLIM | Franz |
 |---|---|---|
-| clim | 2083 | 1437 |
+| clim | 2139 | 1437 |
 | clim-sys | 47 | 32 |
 | clim-lisp | 1010 | 1008 |
 | clim-extensions | 182 | - |
@@ -229,18 +229,18 @@ Marked in the source and not stubs:
 | clim-silica | - | 235 |
 | clim-utils | - | 232 |
 
-Of the 2425 exports of `clim`, `clim-sys`, `clim-extensions` and
-`clim-backend`, 2398 are defined, 2 are stubs and
+Of the 2481 exports of `clim`, `clim-sys`, `clim-extensions` and
+`clim-backend`, 2454 are defined, 2 are stubs and
 25 name nothing in the image (some are only parameter or option names):
 `documentation-key` `echo-space` `element-type` `highlighter` `name-key` `part-type` `partial-completers` `printer` `separator` `test` `value-key` `bitmap-format` `compose-space-aux` `draw-image` `draw-label` `image-pane` `rgb-image` `selection-convert-error` `align-bounding-rectangle` `selection-object` `selection-object-content` `selection-object-owner` `selection-object-type` `text-input-event` `text-input-event-string`
 
 - Franz `clim` exports outside the spec: 296;
-  absent from every McCLIM package: 132.
+  absent from every McCLIM package: 84.
 - Genera `clim` and `clim-sys` exports outside the spec that McCLIM answers as Genera does:
-  126; listed and absent:
+  182; listed and absent:
   0.
 - McCLIM `clim` exports in neither the spec nor Franz:
-  771.
+  779.
 
 ## Franz against the spec
 

@@ -108,9 +108,8 @@
          (:kill-line (input-model-command model :kill-line))
          (t (loop repeat 4 do (input-model-command model argument))))))))
 
-(defun input-clear-kill-history (editor)
-  (let ((history (climi::kill-history editor)))
-    (climi::smooth-clean-buffer history (climi::internal-buffer-cursor history))))
+(defun input-clear-kill-history ()
+  (climi::reset-history climi::*kill-ring*))
 
 (defun input-call-with-pane (function)
   (let ((climi::*killring-uses-clipboard* nil)
@@ -125,7 +124,7 @@
    (lambda (pane)
      (block editing
        (with-input-editing (pane)
-         (input-clear-kill-history pane)
+         (input-clear-kill-history)
          (return-from editing (funcall function pane)))))))
 
 (defun input-send (editor &rest events)
@@ -181,7 +180,7 @@
        (with-input-editing (pane)
          (unless editor
            (setf editor pane)
-           (input-clear-kill-history pane))
+           (input-clear-kill-history))
          (loop until (climi::activation-gesture-p (read-gesture :stream pane))))
        (holds (string= (input-editor-text editor) (input-expected-text operations)))))))
 
@@ -195,7 +194,7 @@
            (with-input-editing (pane)
              (unless cleared
                (setf cleared t)
-               (input-clear-kill-history pane))
+               (input-clear-kill-history))
              (accept type :stream pane :prompt nil))
          (climi::sheet-is-mute-for-input () :still-waiting))))))
 

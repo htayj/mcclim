@@ -160,8 +160,8 @@
     (call-original editor scanner)))
 
 (define-planted-defect input.own-kill-counts-as-foreign
-    (:suite :mcclim.properties.input :function climi::smooth-newest-kill-object)
-  (constantly #()))
+    (:suite :mcclim.properties.input :function climi::yank-from-history)
+  (constantly nil))
 
 (define-planted-defect input.counted-deletion-starts-an-entry
     (:suite :mcclim.properties.input :function climi::edward-delete-objects)
