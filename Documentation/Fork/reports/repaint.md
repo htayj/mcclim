@@ -61,5 +61,7 @@ planted defects, each with a pin.
   `repaint.text-in-a-scaled-pane-equals-repaint`; `repaint.grown-pane-equals-repaint` leaves out
   writes and partial exposures while the pane is scaled.
 - A pane that got a rotated transformation showed 190 other pixels than a full repaint on master
-  af0e0f85. It does not on d5b0c3bd. Which commit in between ended it was not looked for.
-  `repaint.rotated-pane-equals-repaint` keeps it.
+  af0e0f85. The rotation alone is right since d5b0c3bd, but a change in the rotated pane is not: a
+  child sheet or hiding the pane leaves wrong pixels. Known failure
+  `repaint.changed-rotated-pane-equals-repaint`. `repaint.grown-pane-equals-repaint` leaves out
+  rotations.

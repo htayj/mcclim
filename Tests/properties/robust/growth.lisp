@@ -112,7 +112,7 @@
    (8 (tuple :grow (gen-growth-amount) (gen-growth-amount)
              (gen-growth-amount) (gen-growth-amount)))
    (2 (tuple :resize (gen-integer-in 1 220) (gen-integer-in 1 220)))
-   (2 (tuple :transform (gen-member :move :fraction :left :scaling :flip :rotation)))
+   (2 (tuple :transform (gen-member :move :fraction :left :scaling :flip)))
    (2 (tuple :write))
    (2 (tuple :lines (gen-integer-in 1 12)))
    (1 (tuple :expose (gen-integer-in 0 250) (gen-integer-in 0 180)
@@ -170,6 +170,13 @@
     ((kind (gen-member :plain :bordered :cornered)))
     (:suite :mcclim.properties.repaint :cost :heavy)
   (growth-run kind '((:transform :rotation))))
+
+(defproperty repaint.changed-rotated-pane-equals-repaint
+    ((kind (gen-member :plain :bordered :cornered))
+     (operation (gen-member '(:child) '(:toggle))))
+    (:suite :mcclim.properties.repaint :cost :heavy
+     :known-failure "a change in a rotated pane leaves wrong pixels")
+  (growth-run kind (list '(:transform :rotation) operation)))
 
 (defproperty repaint.text-in-a-scaled-pane-equals-repaint
     ((kind (gen-member :plain :bordered :cornered)) (transformation (gen-member :scaling :flip))
@@ -292,3 +299,9 @@
     (apply #'call-original font codes length medium x y
            (compose-transformations (medium-native-transformation medium) transformation)
            arguments)))
+
+(define-regression repaint.changed-rotated-pane-equals-repaint.child
+  repaint.changed-rotated-pane-equals-repaint :plain (:child))
+
+(define-regression repaint.changed-rotated-pane-equals-repaint.hidden
+  repaint.changed-rotated-pane-equals-repaint :plain (:toggle))
