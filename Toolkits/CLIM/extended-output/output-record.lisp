@@ -299,13 +299,9 @@ the associated sheet can be determined."
     (and nx (setf x nx))
     (and ny (setf y ny))))
 
-;;; Moves the origin and the output record accordingly.
-(defun set-output-record-origin* (self nx ny)
-  (multiple-value-bind (ox oy) (output-record-origin self)
-    (let ((dx (- nx ox))
-          (dy (- ny oy)))
-      (multiple-value-bind (x1 y1) (output-record-position self)
-        (setf (output-record-position self) (values (+ x1 dx) (+ y1 dy)))))))
+(defun move-output-record (record dx dy)
+  (multiple-value-bind (x y) (output-record-position record)
+    (setf (output-record-position record) (values (+ x dx) (+ y dy)))))
 
 (defun set-output-record-offset* (self nx ny)
   (multiple-value-bind (ox oy) (output-record-offset self)
