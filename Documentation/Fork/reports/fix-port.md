@@ -691,7 +691,9 @@ offset is 3,3 and the pointer at 40,30 in it:
 
 Tests: `sheets.events.pointer-position` with a pin and a planted defect,
 `ledger.pointer-native-position` extended, and the replay `sdl2-pointer-position` compares both
-positions on a real server.
+positions on a real server. In the new replay `program-moves-pointer` the program sets the
+position inside `tracking-pointer` and inside `drag-output-record`; the pointer arrives at the
+right place of the pane, and the record moves with it, on CLX and SDL2.
 
 Open: on CLX, with the pointer on another screen, `pointer-screen-position` still returns no
 position, and `pointer-position` then signals an error. Before, it returned `nil`.
