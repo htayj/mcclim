@@ -91,3 +91,17 @@
   (lambda (dialog)
     (declare (ignore dialog))
     t))
+
+(define-planted-defect robust.drags-leave-the-highlight
+    (:suite :mcclim.properties.robust :function climi::set-highlighted-presentation)
+  (lambda (stream presentation &rest arguments)
+    (if (and climi::*dragged-presentation* (null presentation))
+        presentation
+        (apply #'call-original stream presentation arguments))))
+
+(define-planted-defect robust.drags-unhighlight-in-the-current-frame
+    (:suite :mcclim.properties.robust :function climi::set-highlighted-presentation)
+  (lambda (stream presentation &rest arguments)
+    (if (and climi::*dragged-presentation* (null presentation))
+        (climi::unhighlight-highlighted-presentation stream)
+        (apply #'call-original stream presentation arguments))))
