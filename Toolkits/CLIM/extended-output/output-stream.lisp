@@ -142,7 +142,7 @@
 ;;; KLUDGE redisplay wraps the display function in CHANGING-SPACE-REQUIREMENTS
 ;;; to batch resizes. That means that subsequent SCROLL-EXTENT will be clamped
 ;;; to the old value. This function ensures that layout is performed immedietely
-;;; for the sheet to enable correct scrolling. This should go away when we pivot
+;;; for a sheet in a viewport to enable correct scrolling. This should go away when we pivot
 ;;; to a repaint queue where everything is batched. -- jd 2025-07-14
 
 (defgeneric output-changes-space-p (stream)
@@ -153,7 +153,7 @@
 
 (declaim (special *changing-space-requirements*))
 (defun seos-update-layout (stream)
-  (if *changing-space-requirements*
+  (if (and *changing-space-requirements* (pane-viewport stream))
       (let ((*changing-space-requirements* nil))
         (setf (cdr *changed-space-requirements*)
               (remove stream (cdr *changed-space-requirements*)))
