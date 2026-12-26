@@ -105,7 +105,7 @@
                   :documentation "The sheet for the keyboard events, if any")
    (pointer :initform nil :initarg :pointer :accessor port-pointer
             :documentation "The pointer of the port")
-   (cursors :initform (make-hash-table) :reader port-cursors)
+   (cursors :initform (make-hash-table :synchronized t) :reader port-cursors)
    ;; The difference between grabbed-sheet and pressed-sheet is that
    ;; the former takes all pointer events while pressed-sheet receives
    ;; replicated pointer motion events. -- jd 2019-08-21

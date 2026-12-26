@@ -423,8 +423,7 @@ the trial."
 (defproperty threads.queue.timer-wakes-reader
     ((how (gen-member :read :read-or-wait :listen)) (later (gen-boolean))
      (delay (gen-integer-in 0 20)))
-    (:suite :mcclim.properties.threads
-     :known-failure "a new timer does not wake a process that waits for events")
+    (:suite :mcclim.properties.threads)
   (let ((queue (make-instance 'threads-observed-queue)))
     (when later
       (climi::queue-schedule queue :late 3600)
@@ -549,9 +548,7 @@ THREADS.SHEETS.REPORTS-KEEP-INNER-WINDOWS."
     (:suite :mcclim.properties.threads :cost :stateful)
   (with-sheets-world (world)
     (let ((port (sheets-world-port world)))
-      (setf (sheets-port-echo-p port) t
-            (slot-value port 'climi::cursors)
-            (threads-synchronized-table (climi::port-cursors port)))
+      (setf (sheets-port-echo-p port) t)
       (sheets-standard-tree world)
       (sheets-pump-port port)
       (apply #'threads-run
@@ -699,8 +696,7 @@ one of them writes. Return the first values."
      ,@body))
 
 (defproperty threads.shared.fonts ((threads (gen-threads-count)))
-    (:suite :mcclim.properties.threads
-     :known-failure "looking for a font does not wait for a process that adds one")
+    (:suite :mcclim.properties.threads)
   (with-synchronized-tables (climi::*text-style-hash-table*
                              climi::*extended-text-style-hash-table*)
     (let ((port (robust-font-port))
@@ -737,9 +733,9 @@ one of them writes. Return the first values."
 ;;; A port keeps the cursor of each window that shows one.
 
 (defproperty threads.shared.cursors ((threads (gen-threads-count)))
-    (:suite :mcclim.properties.threads
-     :known-failure "two processes that change pointer cursors at once damage the table of the port")
+    (:suite :mcclim.properties.threads)
   (with-sheets-port (port)
+    (climi::port-cursors port)
     (with-threads-table (table (slot-value port 'climi::cursors))
       (threads-check-table table threads
                            (threads-numbers
@@ -748,8 +744,7 @@ one of them writes. Return the first values."
                                port (make-instance 'basic-sheet) number)))))))
 
 (defproperty threads.shared.gestures ((threads (gen-threads-count)))
-    (:suite :mcclim.properties.threads
-     :known-failure "two processes that document gestures at once damage the cache of gestures")
+    (:suite :mcclim.properties.threads)
   (with-threads-table (table climi::*gesture-for-pointer-documetation-cache*)
     (threads-check-table table threads
                          (lambda (index)
@@ -760,8 +755,7 @@ one of them writes. Return the first values."
 (define-command-table threads-translators)
 
 (defproperty threads.shared.translators ((threads (gen-threads-count)))
-    (:suite :mcclim.properties.threads
-     :known-failure "two processes that look for translators at once damage the cache of a command table")
+    (:suite :mcclim.properties.threads)
   (let ((translators (climi::presentation-translators
                       (find-command-table 'threads-translators))))
     (climi::presentation-translators-cache translators)

@@ -562,12 +562,13 @@ and the bounds of the ink."
     (setf (slot-value port 'font-dpi) dpi)))
 
 (defun invalidate-port-font-cache (port)
-  (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
-    (maphash-values (lambda (val) (zpb-ttf:close-font-loader val)) font-loader-cache)
-    (clrhash font-loader-cache)
-    (clrhash font-family-cache)
-    (clrhash font-direct-cache)
-    (clrhash text-style-cache))
+  (clim-sys:with-lock-held (*zpb-font-lock*)
+    (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
+      (maphash-values (lambda (val) (zpb-ttf:close-font-loader val)) font-loader-cache)
+      (clrhash font-loader-cache)
+      (clrhash font-family-cache)
+      (clrhash font-direct-cache)
+      (clrhash text-style-cache)))
   (setf (font-families port) nil))
 
 (defmethod destroy-port :before ((port ttf-port-mixin))
@@ -648,11 +649,12 @@ and the bounds of the ink."
                                &optional charset window)
   (declare (ignore charset window))
   (setf text-style (parse-text-style* text-style))
-  (or (gethash text-style (slot-value port 'text-style-cache))
-      (multiple-value-bind (family face size) (text-style-components text-style)
-        (when-let ((source (assoc-value *families/faces* (list family face) :test #'equal)))
-          (clim-sys:with-lock-held (*zpb-font-lock*)
-            (ensure-truetype-font port source source size))))
+  (or (clim-sys:with-lock-held (*zpb-font-lock*)
+        (or (gethash text-style (slot-value port 'text-style-cache))
+            (multiple-value-bind (family face size) (text-style-components text-style)
+              (when-let ((source (assoc-value *families/faces* (list family face)
+                                              :test #'equal)))
+                (ensure-truetype-font port source source size)))))
       (error "~s can't map the text style ~s." port text-style)))
 
 (defclass ttf-device-text-style (climi::device-font-text-style)

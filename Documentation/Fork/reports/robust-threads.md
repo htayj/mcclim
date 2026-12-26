@@ -9,8 +9,8 @@ Brief 6.3 of `Documentation/Fork/plans/properties.md`, and the error that
 - The error seen once is explained: two processes that make a text style at the same time
   damage `*text-style-hash-table*`.
 - 10 known failures: 8 shared tables without a lock, one timer that wakes nobody, and one
-  that needs no threads (`sheets.reports-keep-inner-windows`). The first 9 are to be fixed
-  on `w/fix-threads`.
+  that needs no threads (`sheets.reports-keep-inner-windows`). 5 of them are fixed, see
+  "Fixed on `w/fix-threads`".
 - Concurrent queues, port lock, selections and the isolation of two frames held.
 
 ## The error seen once
@@ -98,6 +98,32 @@ property `sheets.events.distribution` has the same reports but does not compare 
 Each of the 9 others passed 10 of 10 runs with a trial fix in a scratch image: one lock around
 the function, or a notification after `queue-schedule`. So the pins will report "Unexpected
 success" when the product is fixed.
+
+## Fixed on `w/fix-threads`
+
+Five of the known failures are fixed. Their pins are normal cases now, and each has a
+planted defect that undoes the fix.
+
+| Property | Fix | Planted defect |
+|---|---|---|
+| `queue.timer-wakes-reader` | `queue-schedule` notifies `queue-processes` under the lock of the queue, after it has released the lock of the schedule | `schedule-wakes-nobody` |
+| `shared.fonts` | `text-style-mapping` of a TrueType port looks inside `*zpb-font-lock*`. `invalidate-port-font-cache` takes that lock too | `fonts-are-found-without-the-lock` |
+| `shared.translators` | A lock for the caches of all command tables. It is held only while the table is used, never while presentation types are compared. A result is kept only if no translator was defined meanwhile | `translators-are-cached-without-a-lock` |
+| `shared.cursors` | The table is synchronized | `cursor-table-is-not-synchronized` |
+| `shared.gestures` | A lock for the cache, also taken by `add-gesture-name` and `delete-gesture-name` | `gestures-are-cached-without-a-lock` |
+
+- The cursors do not use the port lock. On SDL2 a frame may hold that lock while it waits for
+  the main thread, which also sets cursors. This was read, not tested. Each use of the
+  table is a single operation, so a synchronized table is enough.
+- `add-translator` invalidates the caches after it has added the translator. Before, a
+  cache that was filled in between kept the old list.
+- None of these locks is taken for each drawing or output call.
+- `queue-schedule` wakes one reader, as `queue-append` does.
+
+Checked with 3a2ed880 merged: thread suite on seeds 1 and 1601, planted on the same seeds
+(12 of 12 pinned), suites `presentations`, `input` and `commands` on seed 1, and
+`scripts/test` (87 warnings), all with exit 0. The replays, the parity probes and the full
+seeds were not run here.
 
 ## Shared tables
 
@@ -241,6 +267,7 @@ The suite is separate from `robust`, which took 1415 s and 1467 s in the same pl
 | Planted thread suite, seed 1601 | 330d2ba5 | Failed: the two findings above |
 | Port-lock property after the correction, 136 seeds | 330d2ba5 | No failure |
 | Planted thread suite, seeds 1601 to 1603 and 31 to 33, three at once | 330d2ba5, corrected | Exit 0, 7 of 7 pinned each |
+| Planted thread suite, seeds 34 to 39, one after the other | 330d2ba5, corrected | Exit 0, 7 of 7 pinned each |
 
 Each result was read from the summary line of its log, not from the exit code alone: until
 a8aba901 a run that was killed with SIGTERM ended with `PASS` and exit 0.

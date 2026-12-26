@@ -79,6 +79,7 @@
 (defvar *current-translator-cache-generation* 0
   "This is incremented whenever presentation translators are defined,
 and used to ensure that presentation-translators-caches are up to date.")
+(defvar *translator-cache-lock* (clim-sys:make-lock "translator cache"))
 
 (defclass translator-table ()
   ((translators
@@ -98,7 +99,8 @@ and used to ensure that presentation-translators-caches are up to date.")
     :reader translator-table-cache)))
 
 (defun invalidate-translator-caches ()
-  (incf *current-translator-cache-generation*))
+  (clim-sys:with-lock-held (*translator-cache-lock*)
+    (incf *current-translator-cache-generation*)))
 
 (defun presentation-translators-cache (table)
   (check-type table translator-table)
@@ -111,13 +113,26 @@ and used to ensure that presentation-translators-caches are up to date.")
           *current-translator-cache-generation*)
     cache))
 
+(defun cached-translators (table key)
+  "The translators for KEY, and the generation in which others may be cached."
+  (clim-sys:with-lock-held (*translator-cache-lock*)
+    (values (gethash key (presentation-translators-cache table))
+            *current-translator-cache-generation*)))
+
+(defun cache-translators (table key translators generation)
+  "Keep TRANSLATORS, unless a translator was defined or removed since GENERATION."
+  (clim-sys:with-lock-held (*translator-cache-lock*)
+    (when (= generation *current-translator-cache-generation*)
+      (setf (gethash key (presentation-translators-cache table)) translators)))
+  translators)
+
 (defun default-translator-tester (object-arg &key &allow-other-keys)
   (declare (ignore object-arg))
   t)
 
 (defun add-translator (table translator)
-  (invalidate-translator-caches)
   (setf (gethash (name translator) (translators table)) translator)
+  (invalidate-translator-caches)
   translator)
 
 (defun remove-translator (table translator)
@@ -292,10 +307,12 @@ and used to ensure that presentation-translators-caches are up to date.")
          (from-name     (presentation-type-name from-type))
          (to-name       (presentation-type-name to-type))
          (cache-key     (cons from-name to-name))
-         (cache-table   (presentation-translators-cache
-                         (presentation-translators command-table))))
-    (when-let ((cached-translators (gethash cache-key cache-table)))
-      (return-from find-presentation-translators cached-translators))
+         (cache-table   (presentation-translators command-table))
+         (generation    nil))
+    (multiple-value-bind (translators current) (cached-translators cache-table cache-key)
+      (when translators
+        (return-from find-presentation-translators translators))
+      (setf generation current))
     (let ((translator-vector (make-array 8 :adjustable t :fill-pointer 0))
           (table-counter 0))
       (do-command-table-inheritance (table command-table)
@@ -353,8 +370,8 @@ and used to ensure that presentation-translators-caches are up to date.")
           ;; Add translators to their caches.
           (let* ((sorted (sort translator-vector #'translator-lessp))
                  (translators (map 'list #'car sorted)))
-            (setf (gethash cache-key cache-table)
-                  (remove-duplicates translators))))))))
+            (cache-translators cache-table cache-key
+                               (remove-duplicates translators) generation)))))))
 
 ;;; When we test the presentation translator we may do it for various reasons.
 ;;;
