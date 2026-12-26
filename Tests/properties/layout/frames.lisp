@@ -426,6 +426,36 @@
                 (allocations (show (+ right more) (+ bottom more))))
             (holds (eq (zerop allocations) (equal before (layout-requirement pane))))))))))
 
+(define-application-frame layout-shared-scroller-frame ()
+  ()
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (upper (make-pane 'application-pane))
+          (lower (make-pane 'application-pane)))
+  (:layouts (default (scrolling () (vertically () upper lower)))))
+
+(defproperty layout.stream-pane.panes-that-share-a-scroller-grow
+    ((heights (tuple (gen-integer-in 1 600) (gen-integer-in 1 600)))
+     (widths (tuple (gen-integer-in 1 600) (gen-integer-in 1 600))))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (layout-call-with-frame
+   (make-application-frame 'layout-shared-scroller-frame)
+   (lambda (frame)
+     (layout-frame frame 200 200)
+     (let ((panes (list (find-pane-named frame 'upper) (find-pane-named frame 'lower))))
+       (loop for pane in panes
+             for width in widths
+             for height in heights
+             do (draw-rectangle* pane 0 0 width height)
+                (finish-output pane))
+       (loop for pane in panes
+             for width in widths
+             for height in heights
+             do (holds (region-contains-region-p (sheet-region pane)
+                                                 (make-rectangle* 0 0 width height))))
+       (holds (<= (reduce #'+ heights)
+                  (second (layout-sizes (sheet-parent (first panes))))))))))
+
 (defproperty layout.stream-pane.larger-window-shows-what-was-cut-off
     ((right (gen-integer-in 1 300)) (bottom (gen-integer-in 1 300)))
     (:suite :mcclim.properties.layout :cost :heavy)
