@@ -935,3 +935,27 @@ its priority, as in Franz.
 Tests: `presentations.translators.identity`, with 4 pins and 2 planted defects, and the replays
 `listener-right-click`, `fig-right-click` and `selections-demo`, which pass before and after the
 change on CLX and SDL2.
+
+## SDL2: the keyboard after a menu
+
+In a replay on SDL2, letters typed after a menu has closed are lost, though Return and clicks still
+arrive. The backend is not changed, because this needs a server without a window manager. The Listener
+was run on the state before the priority change: right click on a class name, Escape, a click beside
+the menu, `4242`, Return.
+
+| Window manager | Focus in X after the menu | Letters |
+|---|---|---|
+| none, as in the replays | no window | lost |
+| twm 1.0.13.1 | the Listener | arrive |
+| openbox 3.6.1 | the Listener | arrive |
+
+SDL gives the menu's window the keyboard focus. When the window is hidden, SDL does not give the focus
+back; a window manager does. The text input of SDL stays on all the time, and starting it again
+changes nothing. `SDL_SetWindowInputFocus` reported success and changed nothing without a window
+manager; setting the focus in X brought the letters back.
+
+A replay that types after a menu sets the focus itself with `(xd "windowfocus" *win*)`, as
+`app-two-prompts` does.
+
+Not tried: Wayland, a library of SDL2 itself (the one here is sdl2-compat 2.32.74 on SDL3), and
+other windows than a menu (a dialog, a second frame, an iconified frame).
