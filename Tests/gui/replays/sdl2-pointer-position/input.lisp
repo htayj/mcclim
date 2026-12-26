@@ -5,5 +5,6 @@
   (xd "mousemove" 333 222 "sleep" ".3")
   (enter "Where")
   (wait-for-log "SDL2-POINTER at 333,222")
+  (wait-for-log "SDL2-POINTER in a sheet that is not the screen, at 333,222")
   (enter "Quit")
   (wait-for-log "SDL2-POINTER stopped"))

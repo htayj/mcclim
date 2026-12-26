@@ -291,7 +291,8 @@
      &key feedback finish-on-release multiple-window
        (erase #'erase-output-record) (repaint t))
   (nest
-   (multiple-value-bind (abs-x0 abs-y0) (pointer-position (port-pointer (port stream))))
+   (multiple-value-bind (abs-x0 abs-y0)
+       (sheet-pointer-position (graft stream) (port-pointer (port stream))))
    (multiple-value-bind (str-x0 str-y0) (stream-pointer-position stream))
    (multiple-value-bind (rx ry)         (output-record-position record))
    (let* (;; last-sheet, last-x and last-y show the last pointer

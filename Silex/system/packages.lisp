@@ -2340,6 +2340,7 @@
    #:with-pointer-grabbed
    #:queue-callback
    #:set-sheet-pointer-cursor
+   #:pointer-screen-position
    #:synthesize-pointer-motion-event
    ;; Events
    #:window-manager-focus-event

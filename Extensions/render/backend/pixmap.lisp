@@ -47,8 +47,7 @@
             (when (%check-coords from-array to-array x y to-x to-y width height)
               (%combine-pixels climi::*copy-function* from-array x y width height
                                to-array to-x to-y)
-              (%notify-image-updated
-               target (make-rectangle* to-x to-y (+ to-x width) (+ to-y height)))))))))
+              (note-image-change target to-x to-y (+ to-x width) (+ to-y height))))))))
 
 (defmethod medium-copy-area ((from-drawable render-medium-mixin) from-x from-y
                              width height

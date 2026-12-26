@@ -93,5 +93,5 @@ fits. A sheet inside a frame is placed by the layout and stays."
 (defun position-sheet-near-pointer (sheet &optional x y)
   "Move the top level sheet SHEET to the pointer unless both X and Y are given."
   (unless (and x y)
-    (setf (values x y) (pointer-position (port-pointer (port sheet)))))
+    (setf (values x y) (sheet-pointer-position (graft sheet) (port-pointer (port sheet)))))
   (position-sheet-carefully sheet x y))

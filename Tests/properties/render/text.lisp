@@ -1,0 +1,265 @@
+(cl:in-package #:clim-properties)
+
+;;; Text pixel by pixel. The reference applies the definitions of the inks, the clipping
+;;; region and the blending to each pixel of each glyph, with no shortcut.
+
+(defun render-reference-blend (fg alpha pixel)
+  "FG with ALPHA over PIXEL, in octets, rounded as OCTET-BLEND-FUNCTION* rounds."
+  (labels ((times (a b)
+             (let ((product (+ (* a b) 128))) (ash (+ (ash product -8) product) -8)))
+           (between (p q)
+             (if (>= q p) (+ p (times alpha (- q p))) (- p (times alpha (- p q)))))
+           (part (value position) (ldb (byte 8 position) value)))
+    (let* ((below (part pixel 24))
+           (opacity (- (+ alpha below) (times below alpha))))
+      (loop with result = (ash opacity 24)
+            for position in '(16 8 0)
+            for value = (between (times (part pixel position) below) (part fg position))
+            do (setf (ldb (byte 8 position) result)
+                     (logand 255 (floor (* 255 value) (max 1 opacity))))
+            finally (return result)))))
+
+(defun render-reference-ink (ink x y pixel)
+  "The color to blend with PIXEL at (X Y), and its opacity."
+  (loop while (indirect-ink-p ink)
+        do (setf ink (indirect-ink-ink ink)))
+  (if (typep ink 'climi::standard-flipping-ink)
+      (values (logxor pixel (climi::%rgba-value (climi::flipping-ink-design1 ink))
+                      (climi::%rgba-value (climi::flipping-ink-design2 ink)))
+              255 t)
+      (let ((value (climi::%rgba-value (climi::design-ink* ink x y))))
+        (values value (ldb (byte 8 24) value) nil))))
+
+(defun render-clipped-p (clip x y)
+  (if (rectanglep clip)
+      (with-bounding-rectangle* (x1 y1 x2 y2) clip
+        (not (and (<= x1 (+ x 1/2)) (< (+ x 1/2) x2) (<= y1 (+ y 1/2)) (< (+ y 1/2) y2))))
+      (not (region-contains-position-p clip (+ x mcclim-render::+pixel-center+)
+                                       (+ y mcclim-render::+pixel-center+)))))
+
+(defun render-reference-glyphs (target x y ink clip direction font glyph-codes length)
+  "What MCCLIM-RENDER::SOFT-RENDER-COMPOSITE-GLYPHS has to do."
+  (let ((pixels (pattern-array (mcclim-render:image-mirror-image target))))
+    (loop for index below length
+          for info = (mcclim-truetype:font-glyph-info font (aref glyph-codes index) direction)
+          for levels = (mcclim-truetype::glyph-info-pixarray info)
+          for left = (- x (mcclim-truetype::glyph-info-origin-x info))
+          for top = (- y (mcclim-truetype::glyph-info-origin-y info))
+          do (dotimes (row (array-dimension levels 0))
+               (dotimes (column (array-dimension levels 1))
+                 (let ((px (+ left column)) (py (+ top row)))
+                   (when (and (array-in-bounds-p pixels py px)
+                              (not (render-clipped-p clip px py)))
+                     (multiple-value-bind (color opacity flipping)
+                         (render-reference-ink ink px py (aref pixels py px))
+                       (let ((alpha (mcclim-render::octet-mult opacity
+                                                               (aref levels row column))))
+                         (cond ((zerop alpha))
+                               ((< alpha 255)
+                                (setf (aref pixels py px)
+                                      (render-reference-blend color alpha (aref pixels py px))))
+                               (flipping
+                                (setf (aref pixels py px) color))
+                               (t
+                                (setf (aref pixels py px) color)))))))))
+             (incf x (mcclim-truetype::glyph-info-advance-dx info))
+             (incf y (mcclim-truetype::glyph-info-advance-dy info)))))
+
+(defun call-with-reference-glyphs (function)
+  (let ((original #'mcclim-render::soft-render-composite-glyphs))
+    (sb-ext:without-package-locks
+      (setf (fdefinition 'mcclim-render::soft-render-composite-glyphs)
+            #'render-reference-glyphs))
+    (unwind-protect (funcall function)
+      (sb-ext:without-package-locks
+        (setf (fdefinition 'mcclim-render::soft-render-composite-glyphs) original)))))
+
+(defparameter *render-inks*
+  (let ((tile (make-pattern (make-array '(3 4) :initial-contents '((0 1 2 0) (1 2 0 1) (2 0 1 2)))
+                            (list +red+ +transparent-ink+
+                                  (compose-in +blue+ (make-opacity 1/3)))))
+        (stripes (make-pattern (make-array '(8 8) :initial-contents
+                                           (loop for row below 8
+                                                 collect (loop for column below 8
+                                                               collect (mod (+ row (* 2 column)) 3))))
+                               (list +orange+ +transparent-ink+
+                                     (compose-in +blue+ (make-opacity 1/3))))))
+    (list :black +black+ :green +dark-green+
+          :glass (compose-in +red+ (make-opacity 1/2))
+          :thin (compose-in +blue+ (make-opacity 1/10))
+          :background +background-ink+
+          :flipping +flipping-ink+
+          :red-or-blue (make-flipping-ink +red+ +blue+)
+          :pattern (transform-region (make-translation-transformation 6 5)
+                                     (make-pattern (make-array '(20 25) :initial-element 0)
+                                                   (list +orange+)))
+          :scaled-pattern (transform-region (make-scaling-transformation 5 7/2) stripes)
+          :turned-pattern (transform-region
+                           (compose-rotation-with-transformation
+                            (make-scaling-transformation 4 4) 1/3)
+                           stripes)
+          :tile (make-rectangular-tile tile 4 3)
+          :moved-tile (transform-region (make-translation-transformation 1 2)
+                                        (make-rectangular-tile tile 4 3)))))
+
+(defparameter *render-clips*
+  (list :none nil
+        :rectangle (make-rectangle* 5 4 30 25)
+        :between-pixels (make-rectangle* 41/8 33/8 243/8 201/8)
+        :ellipse (make-ellipse* 20 18 14 0 0 9)
+        :two (region-union (make-rectangle* 3 3 14 30) (make-rectangle* 20 10 35 22))
+        :hole (region-difference (make-rectangle* 0 0 48 40) (make-rectangle* 12 8 20 24))))
+
+(defparameter *render-motions*
+  (list :none +identity-transformation+
+        :moved (make-translation-transformation 3/8 21/8)
+        :scaled (make-scaling-transformation 3/2 5/4)
+        :turned (make-rotation-transformation* 1/2 20 20)
+        :mirrored (make-reflection-transformation* 20 0 20 1)))
+
+(defparameter *render-grounds* '(:opaque :glass :empty))
+
+(defun gen-key (table)
+  (apply #'gen-member (loop for key in table by #'cddr collect key)))
+
+(defun render-draw-text (stream string x y style ink clip motion ground glyphs-turn)
+  (let ((medium (sheet-medium stream)))
+    (unless (eq ground :opaque)
+      (let ((pixels (pattern-array (mcclim-render:image-mirror-image (medium-drawable medium)))))
+        (dotimes (index (array-total-size pixels))
+          (setf (row-major-aref pixels index)
+                (if (eq ground :empty) 0 (logior #x60000000 (mod (* index 7919) #x1000000)))))))
+    (destructuring-bind (family face size) style
+      (with-drawing-options (stream :ink (getf *render-inks* ink)
+                                    :clipping-region (or (getf *render-clips* clip) +everywhere+))
+        (with-drawing-options (stream :transformation (getf *render-motions* motion))
+          (draw-text* stream string x y :transform-glyphs glyphs-turn
+                                        :text-style (make-text-style family face size)))))))
+
+(defproperty render.text-is-the-same-pixel-by-pixel
+    ((string (gen-member "Wj" "AVA fi" "(%@)" " " "Tay" "éß" "gjpqy|"))
+     (x (generator (map #'render-eighths (gen-integer-in -80 360))))
+     (y (generator (map #'render-eighths (gen-integer-in -40 360))))
+     (style (tuple (gen-member :fix :serif :sans-serif) (gen-member :roman :bold :italic)
+                   (gen-integer-in 6 26)))
+     (ink (gen-key *render-inks*)) (clip (gen-key *render-clips*))
+     (motion (gen-key *render-motions*)) (ground (apply #'gen-member *render-grounds*))
+     (glyphs-turn (gen-boolean)))
+    (:suite :mcclim.properties.render)
+  (flet ((image ()
+           (pattern-array
+            (with-raster-image (stream :width 48 :height 40)
+              (render-draw-text stream string x y style ink clip motion ground glyphs-turn)))))
+    (let ((actual (image)) (expected (call-with-reference-glyphs #'image)))
+      (classify ink) (classify clip) (classify motion) (classify ground)
+      (dotimes (index (array-total-size expected))
+        (holds (= (row-major-aref expected index) (row-major-aref actual index))
+               "#x~8,'0X instead of #x~8,'0X at (~D ~D)" (row-major-aref actual index)
+               (row-major-aref expected index) (mod index 48) (floor index 48))))))
+
+;;; What a window has to copy
+
+(defun gen-render-changes ()
+  (generator (list (tuple (gen-integer-in -5 45) (gen-integer-in -5 45)
+                          (gen-integer-in 0 12) (gen-integer-in 0 12))
+                   :max-length 60)))
+
+(defun make-flushed-mirror (width height)
+  (let ((mirror (make-instance 'mcclim-render:flushed-image-mirror-mixin)))
+    (mcclim-render::%create-mirror-image mirror width height)
+    mirror))
+
+(defun render-noted-pixels (mirror)
+  "The pixels in the rectangles that MIRROR has noted, and the number of these."
+  (let ((noted (make-hash-table :test #'equal)) (count 0))
+    (mcclim-render:map-over-image-changes
+     (lambda (x1 y1 x2 y2)
+       (incf count)
+       (loop for x from x1 below x2
+             do (loop for y from y1 below y2 do (setf (gethash (list x y) noted) t))))
+     mirror)
+    (values noted count)))
+
+(defproperty render.changes-are-noted ((changes (gen-render-changes)))
+    (:suite :mcclim.properties.render)
+  (let ((mirror (make-flushed-mirror 40 40)))
+    (loop for (x y width height) in changes
+          do (mcclim-render::note-image-change mirror x y (+ x width) (+ y height)))
+    (multiple-value-bind (noted count) (render-noted-pixels mirror)
+      (holds (<= count mcclim-render::*most-image-changes*))
+      (loop for (x y width height) in changes
+            do (loop for px from (max 0 x) below (min 40 (+ x width))
+                     do (loop for py from (max 0 y) below (min 40 (+ y height))
+                              do (holds (gethash (list px py) noted) "(~D ~D) is lost" px py))))
+      (loop for (x y) being the hash-keys of noted
+            do (holds (and (< -1 x 40) (< -1 y 40)) "(~D ~D) is outside" x y)))
+    (holds (not (mcclim-render:image-changed-p mirror)))
+    (holds (zerop (nth-value 1 (render-noted-pixels mirror))))))
+
+(defproperty render.new-pixels-are-noted
+    ((string (gen-member "Wj" "AVA fi" "gjpqy|"))
+     (x (generator (map #'render-eighths (gen-integer-in -40 320))))
+     (y (generator (map #'render-eighths (gen-integer-in 0 320))))
+     (ink (gen-key *render-inks*)) (clip (gen-key *render-clips*))
+     (motion (gen-key *render-motions*)) (glyphs-turn (gen-boolean)))
+    (:suite :mcclim.properties.render)
+  (with-raster-image (stream :width 48 :height 40)
+    (let* ((mirror (change-class (sheet-mirror stream) 'mcclim-render:flushed-image-mirror-mixin))
+           (pixels (pattern-array (mcclim-render:image-mirror-image mirror)))
+           (before (alexandria:copy-array pixels)))
+      (render-draw-text stream string x y '(:serif :roman 14) ink clip motion :opaque glyphs-turn)
+      (let ((noted (render-noted-pixels mirror)))
+        (dotimes (y 40)
+          (dotimes (x 48)
+            (holds (or (= (aref before y x) (aref pixels y x)) (gethash (list x y) noted))
+                   "the new pixel at (~D ~D) is not noted" x y)))))))
+
+(defproperty render.cleared-pixels-are-noted
+    ((x (gen-render-place)) (y (gen-render-place))
+     (width (gen-render-extent 1)) (height (gen-render-extent 1))
+     (clip (gen-key *render-clips*)))
+    (:suite :mcclim.properties.render)
+  (with-raster-image (stream :width 48 :height 40)
+    (let ((mirror (change-class (sheet-mirror stream) 'mcclim-render:flushed-image-mirror-mixin)))
+      (draw-rectangle* stream 0 0 48 40)
+      (render-noted-pixels mirror)
+      (let* ((pixels (pattern-array (mcclim-render:image-mirror-image mirror)))
+             (before (alexandria:copy-array pixels)))
+        (with-drawing-options (stream :clipping-region (or (getf *render-clips* clip)
+                                                           +everywhere+))
+          (medium-clear-area (sheet-medium stream) x y (+ x width) (+ y height)))
+        (let ((noted (render-noted-pixels mirror)))
+          (dotimes (y 40)
+            (dotimes (x 48)
+              (holds (or (= (aref before y x) (aref pixels y x)) (gethash (list x y) noted))
+                     "the cleared pixel at (~D ~D) is not noted" x y))))))))
+
+;;; The price of text, without a clock
+
+(defparameter *render-text-bytes* 4000
+  "The most bytes that a string of 17 characters may allocate.")
+
+(defun render-text-bytes (stream strings)
+  "The bytes that drawing each of STRINGS strings allocates."
+  (let ((strings-drawn (coerce (loop for index below 100
+                                     collect (format nil "Line ~4,'0D of text" index))
+                               'simple-vector))
+        (medium (sheet-medium stream)))
+    (flet ((draw (count)
+             (dotimes (index count)
+               (draw-text* medium (svref strings-drawn (mod index 100))
+                           (* 7 (mod index 40)) (+ 12 (mod (* index 13) 380))))))
+      (draw 100)
+      (let ((before (sb-ext:get-bytes-consed)))
+        (draw strings)
+        (/ (- (sb-ext:get-bytes-consed) before) strings)))))
+
+(defproperty render.text-allocates-little ()
+    (:suite :mcclim.properties.render)
+  (with-raster-image (stream :width 640 :height 400)
+    (let* ((first (render-text-bytes stream 500))
+           (later (progn (render-text-bytes stream 2000) (render-text-bytes stream 500))))
+      (holds (< first *render-text-bytes*))
+      (holds (< later *render-text-bytes*))
+      (holds (< later (+ first (/ *render-text-bytes* 4)))
+             "~D bytes for a string, ~D with more text on the image" (round first) (round later)))))

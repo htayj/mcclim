@@ -10,7 +10,7 @@ Brief 6.3 of `Documentation/Fork/plans/properties.md`, and the error that
   damage `*text-style-hash-table*`.
 - 10 known failures: 8 shared tables without a lock, one timer that wakes nobody, and one
   that needs no threads (`sheets.reports-keep-inner-windows`). The first 9 are fixed, see
-  "Fixed on `w/fix-threads`". The last one is still a known failure and belongs to fix-port.
+  "Fixed on `w/fix-threads`". The last one is fixed too, see "Seventh round" in `fix-port.md`.
 - Concurrent queues, port lock, selections and the isolation of two frames held.
 
 ## The error seen once
@@ -254,7 +254,7 @@ Next to the tables, by reading only:
 | `queue.operations-wait-for-lock` | No operation of a queue ends while another process has the queue |
 | `queue.timers-arrive-once` | Timers from 1 to 4 threads arrive once and not early |
 | `sheets.port-lock-keeps-invariants` | Threads adopt, disown, enable, move, focus and inject input, each operation under the port lock. The sheets then agree with the model (`sheets-check-world`), and no degrafted sheet is pressed or has a cursor |
-| `sheets.reports-keep-inner-windows` | Reports about a window that was moved leave it and the window inside it as the program set them. One process; known failure |
+| `sheets.reports-keep-inner-windows` | Reports about a window that was moved leave it and the window inside it as the program set them. One process |
 | `tables.like-a-hash-table` | Additions, changes and removals leave a shared table with the entries of a hash table |
 | `tables.entries-stay-found` | While 1 to 3 processes add 400 entries each, 1 to 3 others find every entry that was added, with its own value |
 | `shared.*` | See above |
@@ -270,8 +270,8 @@ Differences from the brief:
   keep a degrafted sheet on Genera too, as `sheets.hygiene.*` already records.
 - The event process of the port is played by the test thread. The CLX event process itself
   is only covered by the replays.
-- The port-lock property takes over the changes that `sheets.reports-keep-inner-windows`
-  describes, for inner windows only. Before that it failed on seed 1601, without load.
+- The port-lock property failed on seed 1601, without load, because of the defect that
+  `sheets.reports-keep-inner-windows` describes. It took over those changes until the fix.
 - No worker outlives its trial: each property ends its workers and waits for them.
 - An error in a worker fails the trial. Before, a worker that was interrupted could end the
   whole run: SBCL cannot describe every frame of an interrupted thread, and printing the
