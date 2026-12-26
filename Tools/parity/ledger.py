@@ -234,6 +234,7 @@ frame-manager-display-progress-note
 frame-manager-exit-box-labels
 frame-manager-palette
 frame-manager-pointer-documentation-stream
+frame-manager-select-file
 frame-palette
 gadget-indicator-type
 graft-pixels-per-point

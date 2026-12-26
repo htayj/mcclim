@@ -1823,6 +1823,7 @@
    #:dynamic-color-color
    #:find-named-color
    #:frame-manager-palette
+   #:frame-manager-select-file
    #:frame-palette
    #:layered-color
    #:layered-color-color
