@@ -64,18 +64,14 @@
 
 (defproperty drawing.design.union-of-opaque-areas
     ((region (tuple :union (gen-drawing-area) (gen-drawing-area))) (color (gen-ink)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "the seam between members of a union is lighter"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (drawing-check-region (drawing-design-image (realize region) :ink (realize color))
                         region (realize color)))
 
 (defproperty drawing.design.union-is-painted-once
     ((region (gen-drawing-composed-region :union))
      (color (gen-ink)) (opacity (gen-member 1/2 1/4 3/4)))
-    (:suite :mcclim.properties.drawing
-     :known-failure "a translucent ink blends twice where members of a union overlap"
-     :cost :heavy)
+    (:suite :mcclim.properties.drawing :cost :heavy)
   (let* ((ink (compose-over (realize (list :translucent color opacity)) +white+))
          (image (drawing-design-image (realize region)
                                       :ink (realize (list :translucent color opacity))))
@@ -84,6 +80,41 @@
       (when (eq :in (drawing-pixel-class classifier x y 1))
         (holds (<= (pixel-distance (ink-pixel ink) (pixel image x y)) 2)
                "at pixel (~D ~D)" x y)))))
+
+(defun drawing-union-image (members ink one-by-one)
+  (let ((regions (mapcar #'realize members)))
+    (with-raster-image (stream)
+      (with-output-recording-options (stream :record nil)
+        (if one-by-one
+            (dolist (region regions)
+              (draw-design stream region :ink ink))
+            (draw-design stream (make-instance 'climi::standard-region-union :regions regions)
+                         :ink ink))))))
+
+(defproperty drawing.design.union-without-records-is-one-shape
+    ((members (list (frequency (2 (gen-drawing-area)) (1 (gen-canvas-rectangle)))
+                    :min-length 2 :max-length 4))
+     (color (gen-ink)) (opacity (gen-member 1 1/2 1/4)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (let* ((ink (if (= opacity 1)
+                  (realize color)
+                  (realize (list :translucent color opacity))))
+         (once (ink-pixel (if (= opacity 1) ink (compose-over ink +white+))))
+         (image (drawing-union-image members ink nil))
+         (separate (drawing-union-image members ink t))
+         (classifiers (mapcar #'drawing-region-classifier members))
+         (apart t))
+    (do-drawing-pixels (x y image)
+      (let* ((classes (loop for classifier in classifiers
+                            collect (drawing-pixel-class classifier x y 1)))
+             (touching (count :out classes :test-not #'eq)))
+        (when (member :in classes)
+          (holds (<= (pixel-distance once (pixel image x y)) 2) "at pixel (~D ~D)" x y))
+        (if (< 1 touching)
+            (setf apart nil)
+            (holds (= (pixel separate x y) (pixel image x y))
+                   "at pixel (~D ~D), which one member touches" x y))))
+    (classify (if apart :apart :touching))))
 
 (defun gen-drawing-composed-region (operation)
   "Compositions with an ellipse, which McCLIM does not reduce to polygons."

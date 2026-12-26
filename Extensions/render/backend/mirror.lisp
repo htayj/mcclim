@@ -150,6 +150,11 @@ rectangle, clipped to the image. The image is locked."
       (let ((region (fill-paths image ink paths transformation region)))
         (note-image-region mirror region)))))
 
+(defun %fill-areas (mirror contours transformation region ink)
+  (with-image-locked (mirror)
+    (when-let ((image (image-mirror-image mirror)))
+      (note-image-region mirror (fill-areas image ink contours transformation region)))))
+
 (defun %stroke-paths (medium mirror paths line-style transformation region ink)
   (with-image-locked (mirror)
     (when-let ((image (image-mirror-image mirror)))
