@@ -132,6 +132,7 @@ and used to ensure that presentation-translators-caches are up to date.")
 
 (defun add-translator (table translator)
   (setf (gethash (name translator) (translators table)) translator)
+  (note-translator-gesture (gesture translator))
   (invalidate-translator-caches)
   translator)
 
@@ -430,12 +431,14 @@ ignored, except those of OR and AND, which are types."
                      (otherwise
                       :ignore))
             gesture-type (event-type event)))
-  (when (or (eq (gesture translator) t)
-            (event-data-matches-gesture-p
-             (if for-menu :ignore gesture-type)
-             (if for-menu :ignore button)
-             (if for-menu :ignore modifier-state)
-             `((:indirect ,(gesture translator) t))))
+  (when (and (or (eq (gesture translator) t)
+                 (event-data-matches-gesture-p
+                  (if for-menu :ignore gesture-type)
+                  (if for-menu :ignore button)
+                  (if for-menu :ignore modifier-state)
+                  `((:indirect ,(gesture translator) t))))
+             (or (null *required-gesture-type*)
+                 (member *required-gesture-type* (gesture-name-types (gesture translator)))))
     (let ((from-type (from-type translator))
           (to-type (to-type translator))
           (ptype (presentation-type presentation))

@@ -163,7 +163,8 @@ interface management system."
                                            (:file "progress-notes")
                                            (:file "activities")
                                            (:file "histories")
-                                           (:file "palettes"))))))
+                                           (:file "palettes")
+                                           (:file "motion-translators"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 

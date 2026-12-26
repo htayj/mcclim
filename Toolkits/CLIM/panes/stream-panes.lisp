@@ -221,12 +221,12 @@
 ;;; DISPATCH-EVENT, just in a slightly different place.
 (defmethod frame-input-context-button-press-handler :before
     ((frame application-frame) (stream interactor-pane) button-press-event)
-  (declare (ignore button-press-event))
-  (let ((previous (stream-set-input-focus stream)))
-    (when (and previous (typep previous 'gadget))
-      (let ((client (gadget-client previous))
-            (id (gadget-id previous)))
-        (disarmed-callback previous client id)))))
+  (unless (typep (event-type button-press-event) 'awaited-gesture-type)
+    (let ((previous (stream-set-input-focus stream)))
+      (when (and previous (typep previous 'gadget))
+        (let ((client (gadget-client previous))
+              (id (gadget-id previous)))
+          (disarmed-callback previous client id))))))
 
 ;;; APPLICATION PANES
 
