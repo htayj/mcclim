@@ -513,13 +513,30 @@ times as it finds something."
   (loop repeat (- end start) do (smooth-delete-item cursor))
   (smooth-insert-input cursor items))
 
+;;; Reading the number of a line moves it to the root of the tree. When two lines are
+;;; compared again and again, only the first one is moved, and the other one is near it.
+(defun line-compare (line-1 line-2)
+  "-1, 0 or 1 when LINE-1 is before, the same as or after LINE-2."
+  (if (eq line-1 line-2)
+      0
+      (let ((root (cluffer-internal:dock line-1)))
+        (clump-binary-tree:splay root)
+        (loop repeat 8
+              for node = (cluffer-internal:dock line-2) then parent
+              for parent = (clump-binary-tree:parent node)
+              when (eq parent root)
+                return (if (eq node (clump-binary-tree:left root)) 1 -1)
+              while parent
+              finally (return (signum (- (cluffer:line-number line-1)
+                                         (cluffer:line-number line-2))))))))
+
 ;;; This DWIM operator compares line and cursor positions. When a cursor is
 ;;; compared with a line then 0 means "attached to a line". [-1 0 +1]
 (defun cursor-compare (c1 c2)
-  (let ((l1 (cluffer:line-number c1))
-        (l2 (cluffer:line-number c2)))
-    (cond ((< l1 l2) -1)
-          ((> l1 l2) +1)
+  (flet ((line (object)
+           (if (typep object 'cluffer:line) object (cluffer:line object))))
+    (cond ((let ((order (line-compare (line c1) (line c2))))
+             (unless (zerop order) order)))
           ((or (typep c1 'cluffer:line)
                (typep c2 'cluffer:line))
            0)

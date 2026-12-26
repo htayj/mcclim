@@ -281,3 +281,8 @@
 (define-planted-defect input.noise-strings-are-not-noted
     (:suite :mcclim.properties.input :function climi::note-noise-string)
   #'identity)
+
+(define-planted-defect input.lines-compare-the-wrong-way
+    (:suite :mcclim.properties.input :function climi::line-compare)
+  (lambda (line-1 line-2)
+    (- (call-original line-1 line-2))))

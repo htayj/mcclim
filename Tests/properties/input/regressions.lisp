@@ -399,3 +399,8 @@ b")
 (define-regression input.editor.a-rescan-removes-the-noise-strings-behind-it.before-and-behind
     input.editor.a-rescan-removes-the-noise-strings-behind-it
   (:noise #\a #\Newline :noise #\a) 2 :set-buffer)
+
+(define-regression input.buffer.cursors-compare-like-their-positions.far-apart
+    input.buffer.cursors-compare-like-their-positions
+  "a
+b" 40 ((0 40) (40 0) (3 2) (1 1)))

@@ -96,3 +96,28 @@
      (reset-scan-pointer editor 0)
      (holds (= (stream-scan-pointer editor) 0))
      (holds (equal (noisy-buffer-contents editor) (remove :noise items))))))
+
+;;; Order of cursors
+
+(defproperty input.buffer.cursors-compare-like-their-positions
+    ((text (gen-input-lines)) (length (gen-integer-in 0 60))
+     (places (list (tuple (gen-integer-in 0 200) (gen-integer-in 0 200)))))
+    (:suite :mcclim.properties.input)
+  (let* ((buffer (climi::make-internal-buffer))
+         (cursor (climi::internal-buffer-cursor buffer))
+         (other (climi::make-buffer-cursor :lsticky))
+         (text (concatenate 'string text (make-string length :initial-element #\Newline))))
+    (climi::smooth-insert-input cursor text)
+    (climi::attach-mark other cursor)
+    (loop for (place other-place) in places
+          for position = (mod place (1+ (length text)))
+          for other-position = (mod other-place (1+ (length text)))
+          for line = (first (position-in-lines text position))
+          for other-line = (first (position-in-lines text other-position))
+          do (setf (climi::cursor-linear-position cursor) position
+                   (climi::cursor-linear-position other) other-position)
+             (unless (= line other-line) (classify :other-line))
+             (holds (= (climi::cursor-compare cursor other)
+                       (signum (- position other-position))))
+             (holds (= (climi::cursor-compare cursor (cluffer:line other))
+                       (signum (- line other-line)))))))
