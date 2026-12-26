@@ -175,3 +175,9 @@
   (lambda (stream type &rest arguments)
     (multiple-value-prog1 (apply #'call-original stream type arguments)
       (loop while (read-char stream nil)))))
+
+(define-planted-defect input.wrapped-streams-keep-a-gesture
+    (:suite :mcclim.properties.input
+     :method (climi::stream-discard-gesture (climi::standard-encapsulating-stream t)))
+  (lambda (stream gesture)
+    (declare (ignore stream gesture))))

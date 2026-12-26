@@ -91,3 +91,10 @@ command has moved it.")
   (:method ((stream input-stream) gesture)
     (declare (ignore gesture))
     (stream-read-gesture stream)))
+
+;;; McCLIM internal function: false if ACCEPT on STREAM only makes a field, so
+;;; that waiting gestures belong to somebody else.
+(defgeneric accept-reads-input-p (stream)
+  (:method (stream)
+    (declare (ignore stream))
+    t))
