@@ -348,8 +348,8 @@
              (size2 (text-style-size s2))
              (size (case size1
                      ((nil) size2)
-                     (:smaller (find-smaller-size size2))
-                     (:larger (find-larger-size size2))
+                     (:smaller (if size2 (find-smaller-size size2) size1))
+                     (:larger (if size2 (find-larger-size size2) size1))
                      (t size1))))
         (make-text-style family face size))
       s1))

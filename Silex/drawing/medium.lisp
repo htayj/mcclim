@@ -32,7 +32,9 @@
   (:documentation "Stores those parts of the medium/stream graphics state
   that need to be restored when drawing an output record"))
 
-(defmacro define-graphics-state-mixin (class-name slot-names)
+(defmacro define-graphics-state-mixin (class-name slot-names &rest readers)
+  "READERS is a plist of slot names and the functions that read them from a stream, if
+not the accessor of the medium."
   `(progn
      (defclass ,class-name (graphics-state)
        ,(loop for slot-name in slot-names
@@ -43,7 +45,7 @@
          ((object ,class-name) &key (stream nil))
        (when stream
          ,@(loop for slot-name in slot-names
-                 for reader-name = (symbol-concat "MEDIUM-" slot-name)
+                 for reader-name = (getf readers slot-name (symbol-concat "MEDIUM-" slot-name))
                  collect `(unless (slot-boundp object ',slot-name)
                             (setf (slot-value object ',slot-name)
                                   (,reader-name stream))))))
@@ -66,7 +68,8 @@
     (line-style))
 
 (define-graphics-state-mixin gs-text-style-mixin
-    (text-style))
+    (text-style)
+  text-style medium-merged-text-style)
 
 (define-graphics-state-mixin gs-layout-mixin
     (line-direction
@@ -132,6 +135,10 @@
 (defmethod (setf graphics-state) ((new-gs graphics-state) (gs graphics-state))
   #+(or) "This is a no-op, but :after methods don't work without a primary method.")
 
+(defmethod (setf graphics-state) :after
+    ((new-gs complete-medium-state) (gs complete-medium-state))
+  (setf (slot-value gs 'default-text-style) (slot-value new-gs 'default-text-style)))
+
 (defmethod graphics-state-line-style-border
     ((record gs-line-style-mixin) (medium medium))
   (let ((style (graphics-state-line-style record)))
@@ -185,11 +192,11 @@ saves no time; it is an error to nest it for one medium."
 (defmethod (setf medium-drawable) (new-drawable (medium basic-medium))
   (setf (%medium-drawable medium) new-drawable))
 
-(defmethod medium-clipping-region ((medium basic-medium))
+(defmethod medium-clipping-region ((medium complete-medium-state))
   (untransform-region (medium-transformation medium)
                       (medium-region medium)))
 
-(defmethod (setf medium-clipping-region) (region (medium basic-medium))
+(defmethod (setf medium-clipping-region) (region (medium complete-medium-state))
   (setf (medium-region medium)
         (transform-region (medium-transformation medium) region)))
 
@@ -267,15 +274,22 @@ saves no time; it is an error to nest it for one medium."
   (declare (ignore region))
   (funcall continuation medium))
 
-(defmethod invoke-with-clipping-region ((medium medium) continuation region)
+(defun call-with-clipping-region (medium continuation region)
   (let ((old-region (medium-clipping-region medium)))
     (if (or (eq region +everywhere+)
             (eq region old-region)
             (region-contains-region-p region old-region))
         (funcall continuation medium)
-        (letf (((medium-clipping-region medium)
-                (region-intersection region old-region)))
-          (funcall continuation medium)))))
+        (let ((old-clip (medium-region medium)))
+          (unwind-protect
+               (progn
+                 (setf (medium-clipping-region medium)
+                       (region-intersection region old-region))
+                 (funcall continuation medium))
+            (setf (medium-region medium) old-clip))))))
+
+(defmethod invoke-with-clipping-region ((medium medium) continuation region)
+  (call-with-clipping-region medium continuation region))
 
 
 ;;; Pixmaps

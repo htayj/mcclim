@@ -157,3 +157,6 @@
 (define-regression sheets.events.pointer-position.inner-window
     sheets.events.pointer-position
   3 2 1)
+
+(define-regression sheets.tracking.pointer-elsewhere.pin-1 sheets.tracking.pointer-elsewhere
+  300 200)

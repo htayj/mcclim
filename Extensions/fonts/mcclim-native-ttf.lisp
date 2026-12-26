@@ -728,15 +728,21 @@ a font implementing the protocol defined below."))
                                    (text-transformation x0 y0 x1 y1))))))
 
 (defmethod text-style-ascent (text-style (medium ttf-medium-mixin))
-  (let ((font (text-style-mapping (port medium) text-style)))
+  (let ((font (text-style-mapping (port medium)
+                                  (merge-text-styles text-style
+                                                     (medium-default-text-style medium)))))
     (font-ascent font)))
 
 (defmethod text-style-descent (text-style (medium ttf-medium-mixin))
-  (let ((font (text-style-mapping (port medium) text-style)))
+  (let ((font (text-style-mapping (port medium)
+                                  (merge-text-styles text-style
+                                                     (medium-default-text-style medium)))))
     (font-descent font)))
 
 (defmethod text-style-character-width (text-style (medium ttf-medium-mixin) char)
-  (let* ((font (text-style-mapping (port medium) text-style))
+  (let* ((font (text-style-mapping (port medium)
+                                   (merge-text-styles text-style
+                                                      (medium-default-text-style medium))))
          (info (font-glyph-info font (char-code char) :left-to-right)))
     (abs (- (glyph-info-advance-dx info) (glyph-info-origin-x info)))))
 
@@ -854,7 +860,7 @@ a font implementing the protocol defined below."))
                 (text-transformation medium x y toward-x toward-y direction transform-glyphs)))
          ;; Glyph things.
          (font (text-style-mapping (port medium)
-                                   (medium-text-style medium)))
+                                   (medium-merged-text-style medium)))
          (glyph-codes (string-glyph-codes string :start start :end end)))
     (multiple-value-bind (x y xmin ymin xmax ymax)
         (font-prepare-glyphs medium font string start end align-x align-y)

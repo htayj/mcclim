@@ -368,21 +368,22 @@
                                             &optional sheet)
   (orf sheet (pointer-sheet pointer) (find-graft :port port))
   (multiple-value-bind (screen-x screen-y) (pointer-screen-position pointer)
-    (let* ((sheets (sheet-ancestry (sheet-mirrored-ancestor sheet)))
-           (graft (first (last sheets))))
-      (unless (graftp graft)
-        (setf graft (find-graft :port port)
-              sheet graft
-              sheets (list graft)))
-      (multiple-value-bind (graft-x graft-y)
-          (untransform-position (sheet-native-transformation graft) screen-x screen-y)
-        (multiple-value-bind (x y)
-            (untransform-position (ancestry-transformation sheets graft) graft-x graft-y)
-          (make-instance 'pointer-motion-event
-                         :sheet sheet
-                         :pointer pointer
-                         :modifier-state (port-modifier-state port)
-                         :x x :y y))))))
+    (when screen-x
+      (let* ((sheets (sheet-ancestry (sheet-mirrored-ancestor sheet)))
+             (graft (first (last sheets))))
+        (unless (graftp graft)
+          (setf graft (find-graft :port port)
+                sheet graft
+                sheets (list graft)))
+        (multiple-value-bind (graft-x graft-y)
+            (untransform-position (sheet-native-transformation graft) screen-x screen-y)
+          (multiple-value-bind (x y)
+              (untransform-position (ancestry-transformation sheets graft) graft-x graft-y)
+            (make-instance 'pointer-motion-event
+                           :sheet sheet
+                           :pointer pointer
+                           :modifier-state (port-modifier-state port)
+                           :x x :y y)))))))
 
 ;;; Synthesizing and dispatching boundary events
 ;;;
@@ -740,14 +741,13 @@
         (pointer-cursor (port-pointer port)))))
 
 (defun port-refresh-current-pointer-cursor (port pointer)
-  (let* ((event (synthesize-pointer-motion-event port pointer))
-         (esheet (event-sheet event))
-         (msheet (sheet-mirrored-ancestor esheet)))
-    (when msheet
-      (let ((old-cursor (port-lookup-current-pointer-cursor port msheet))
-            (new-cursor (port-lookup-sheet-pointer-cursor port esheet)))
-        (unless (eql old-cursor new-cursor)
-          (set-sheet-pointer-cursor port msheet new-cursor))))))
+  (when-let* ((event (synthesize-pointer-motion-event port pointer))
+              (esheet (event-sheet event))
+              (msheet (sheet-mirrored-ancestor esheet)))
+    (let ((old-cursor (port-lookup-current-pointer-cursor port msheet))
+          (new-cursor (port-lookup-sheet-pointer-cursor port esheet)))
+      (unless (eql old-cursor new-cursor)
+        (set-sheet-pointer-cursor port msheet new-cursor)))))
 
 (defmethod note-sheet-degrafted-internal :after ((port basic-port) (sheet basic-sheet))
   (when (eq sheet (port-pressed-sheet port))

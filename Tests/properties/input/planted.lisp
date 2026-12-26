@@ -171,14 +171,14 @@
 
 (define-planted-defect input.finished-editors-swallow-the-line
     (:suite :mcclim.properties.input :function climi::input-editing-rescan-step)
-  (lambda (editor continuation start)
-    (multiple-value-prog1 (call-original editor continuation start)
+  (lambda (editor &rest arguments)
+    (multiple-value-prog1 (apply #'call-original editor arguments)
       (climi::stream-read-until-activated-p editor))))
 
 (define-planted-defect input.finished-bodies-run-again
     (:suite :mcclim.properties.input :function climi::input-editing-rescan-step)
-  (lambda (editor continuation start)
-    (multiple-value-prog1 (call-original editor continuation start)
+  (lambda (editor &rest arguments)
+    (multiple-value-prog1 (apply #'call-original editor arguments)
       (when (plusp (climi::stream-fill-pointer editor))
         (immediate-rescan editor)))))
 
@@ -206,3 +206,24 @@
      :method (climi::stream-discard-gesture (climi::standard-encapsulating-stream t)))
   (lambda (stream gesture)
     (declare (ignore stream gesture))))
+
+(define-planted-defect input.accept-eats-its-delimiter
+    (:suite :mcclim.properties.input :function accept)
+  (lambda (type &rest arguments &key stream &allow-other-keys)
+    (multiple-value-prog1 (apply #'call-original type arguments)
+      (when (and (null climi::*recursive-accept-1-p*)
+                 (climi::input-editing-stream-p stream)
+                 (eql (read-gesture :stream stream :peek-p t) #\Space))
+        (read-gesture :stream stream)))))
+
+(define-planted-defect input.return-ends-only-one-accept
+    (:suite :mcclim.properties.input :function climi::activator-left-by-accept)
+  (lambda (editor)
+    (declare (ignore editor))
+    nil))
+
+(define-planted-defect input.accept-forgets-the-delimiter-it-left
+    (:suite :mcclim.properties.input :function climi::delimiter-left-by-accept)
+  (lambda (editor position)
+    (declare (ignore editor position))
+    nil))

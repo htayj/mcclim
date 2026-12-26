@@ -159,13 +159,12 @@
                        (with-sheet-medium (medium (event-sheet event))
                          (transform-position (medium-transformation medium) x y))))))
              (track-synthesized-motion ()
-               (let* ((event (synthesize-pointer-motion-event port pointer))
-                      (sheet (event-sheet event)))
+               (when-let* ((event (synthesize-pointer-motion-event port pointer))
+                           (sheet (event-sheet event)))
                  (when (if multiple-window
                            (not (graftp sheet))
                            (eql tracked-sheet sheet))
-                   (track-pointer-event event))
-                 event))
+                   (track-pointer-event event))))
              (do-it ()
                (with-pointer-grabbed (tracked-sheet
                                       :pointer pointer :multiple-window multiple-window)
@@ -183,8 +182,8 @@
                  ;; gesture or programmatically and the pointer is not over
                  ;; TRACKED-SHEET or, if MULTIPLE-WINDOW is true, not over any
                  ;; window of the application.
-                 (setf modifier-state
-                       (event-modifier-state (track-synthesized-motion)))
+                 (setf modifier-state (port-modifier-state port))
+                 (track-synthesized-motion)
                  (loop for event = (event-read tracked-sheet)
                        for sheet = (event-sheet event)
                        ;; We let HANDLE-EVENT take care of events that are not

@@ -233,7 +233,7 @@ font FONT-INFO has no glyph for it, or NIL.")
         (if text-style
             (merge-text-styles text-style
                                (medium-merged-text-style medium))
-            (medium-text-style medium)))
+            (medium-merged-text-style medium)))
   (let* ((font-name (text-style-mapping (port medium) text-style))
          (metrics-key (font-name-metrics-key font-name))
          (size (font-name-size font-name))

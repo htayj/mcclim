@@ -133,6 +133,35 @@ before it, faster than the application reads."
       (holds (typep (sheets-window-sheet (first opened))
                     'climi::menu-unmanaged-top-level-sheet-pane)))))
 
+(defproperty sheets.tracking.pointer-elsewhere
+    ((x (gen-integer-in 50 500)) (y (gen-integer-in 100 300)))
+    (:suite :mcclim.properties.sheets :cost :stateful)
+  (with-sheets-frame (port frame)
+    (let* ((pointer (port-pointer port))
+           (pane (frame-standard-output frame))
+           (*application-frame* frame)
+           (motions 0))
+      (sheets-server-move-pointer port x y)
+      (sheets-drain-frame port frame)
+      (holds (pointer-position pointer))
+      (setf (sheets-pointer-elsewhere-p pointer) t)
+      (holds (null (pointer-position pointer)))
+      (holds (null (pointer-native-position pointer)))
+      (holds (null (stream-pointer-position pane)))
+      (holds (null (climb:synthesize-pointer-motion-event port pointer)))
+      (climi::port-refresh-current-pointer-cursor port pointer)
+      (climi::input-context-wait-handler pane)
+      (highlight-applicable-presentation frame pane '())
+      (setf (sheets-port-script port)
+            (list (list :paced (lambda ()
+                                 (setf (sheets-pointer-elsewhere-p pointer) nil)
+                                 (sheets-server-press port +pointer-left-button+)))))
+      (holds (block tracking
+               (tracking-pointer (pane)
+                 (:pointer-motion () (incf motions))
+                 (:pointer-button-press () (return-from tracking t)))))
+      (holds (zerop motions)))))
+
 ;;; Frame life cycle
 
 (define-generator gen-sheets-frame-operations () #'sheets-operations-p
