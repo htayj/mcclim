@@ -151,6 +151,7 @@ interface management system."
                                            (:file "output-records")
                                            (:file "compose")
                                            (:file "copy-area")
+                                           (:file "documents")
                                            (:file "streams")
                                            (:file "dialogs")
                                            (:file "genera-arguments")

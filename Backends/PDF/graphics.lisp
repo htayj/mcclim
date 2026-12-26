@@ -9,90 +9,78 @@
 
 (in-package #:clim-pdf)
 
-(defun put-line* (x1 y1 x2 y2)
-  (pdf:move-to x1 y1)
-  (pdf:line-to x2 y2)
-  (pdf:stroke))
+(defun put-outline (outline closed)
+  (trace-outline outline closed
+                 #'pdf:move-to #'pdf:line-to #'pdf:bezier-to #'pdf:close-path))
 
-(defun put-circle* (x y radius)
-  (pdf:circle x y radius)
-  (pdf:close-fill-and-stroke))
+(defun pdf-clip (cell)
+  (loop for (kind . outlines) in cell
+        do (when (eq kind :outside)
+             (put-outline *page-outline* t))
+           (dolist (outline outlines)
+             (put-outline outline t))
+           (if (eq kind :nonzero)
+               (pdf:clip-path)
+               (pdf:even-odd-clip-path))
+           (pdf:end-path-no-op)))
+
+(defmacro with-pdf-drawing ((medium &rest kinds) &body body)
+  "Evaluate BODY in each part of the clipping region of MEDIUM with the graphics
+state KINDS set."
+  (alexandria:with-gensyms (cell)
+    (alexandria:once-only (medium)
+      `(dolist (,cell (medium-clipping-cells ,medium))
+         (pdf:with-saved-state
+           (pdf-clip ,cell)
+           (pdf-actualize-graphics-state ,medium ,@kinds)
+           ,@body)))))
 
 (defmethod medium-draw-line* ((medium pdf-medium) x1 y1 x2 y2)
-  (let ((tr (medium-device-transformation medium)))
-    (pdf:with-saved-state
-      (pdf-actualize-graphics-state medium :line-style :color)
-      (with-transformed-position (tr x1 y1)
-        (with-transformed-position (tr x2 y2)
-          (put-line* x1 y1 x2 y2))))))
+  (medium-draw-lines* medium (list x1 y1 x2 y2)))
 
 (defmethod medium-draw-lines* ((medium pdf-medium) coord-seq)
   (let ((tr (medium-device-transformation medium)))
-    (pdf:with-saved-state
-      (pdf-actualize-graphics-state medium :line-style :color)
+    (with-pdf-drawing (medium :line-style :color)
       (map-repeated-sequence 'nil 4
                              (lambda (x1 y1 x2 y2)
                                (with-transformed-position (tr x1 y1)
                                  (with-transformed-position (tr x2 y2)
-                                   (put-line* x1 y1 x2 y2))))
+                                   (pdf:move-to x1 y1)
+                                   (pdf:line-to x2 y2)
+                                   (pdf:stroke))))
                              coord-seq))))
 
-
 (defmethod medium-draw-point* ((medium pdf-medium) x y)
-  (let ((tr (medium-device-transformation medium))
-        (radius (/ (medium-line-thickness medium) 2)))
-    (pdf:with-saved-state
-      (pdf-actualize-graphics-state medium :line-style :color)
-      (with-transformed-position (tr x y)
-        (put-circle* x y radius)))))
+  (medium-draw-points* medium (list x y)))
 
 (defmethod medium-draw-points* ((medium pdf-medium) coord-seq)
   (let ((tr (medium-device-transformation medium))
         (radius (/ (medium-line-thickness medium) 2)))
-    (pdf:with-saved-state
-      (pdf-actualize-graphics-state medium :line-style :color)
+    (with-pdf-drawing (medium :color)
       (map-repeated-sequence 'nil 2
                              (lambda (x y)
                                (with-transformed-position (tr x y)
-                                 (put-circle* x y radius)))
+                                 (pdf:circle x y radius)
+                                 (pdf:fill-path)))
                              coord-seq))))
 
+(defun draw-outline (medium outline closed filled)
+  (let ((outline (transform-outline (medium-device-transformation medium) outline)))
+    (with-pdf-drawing (medium :line-style :color)
+      (put-outline outline closed)
+      (if filled
+          (pdf:even-odd-fill)
+          (pdf:stroke)))))
+
 (defmethod medium-draw-polygon* ((medium pdf-medium) coord-seq closed filled)
-  (let ((tr (medium-device-transformation medium)))
-    (pdf:with-saved-state
-      (pdf-actualize-graphics-state medium :line-style :color)
-      (pdf:polyline
-       (map-repeated-sequence 'list 2
-                              (lambda (x y)
-                                (with-transformed-position (tr x y)
-                                  (list x y)))
-                              coord-seq))
-      (cond
-        ((and closed filled)
-         (pdf:close-fill-and-stroke))
-        (closed
-         (pdf:close-and-stroke))
-        (filled
-         (pdf:fill-and-stroke))
-        (t
-         (pdf:stroke))))))
+  (draw-outline medium (make-outline 2 (coerce coord-seq 'list) nil) closed filled))
 
 (defmethod medium-draw-rectangle* ((medium pdf-medium) x1 y1 x2 y2 filled)
-  (let ((tr (medium-device-transformation medium)))
-    (pdf:with-saved-state
-      (pdf-actualize-graphics-state medium :line-style :color)
-      (with-transformed-position (tr x1 y1)
-        (with-transformed-position (tr x2 y2)
-          (pdf:rectangle x1 y1 (- x2 x1) (- y2 y1))
-          (if filled
-              (pdf:fill-path)
-              (pdf:stroke)))))))
-
+  (medium-draw-rectangles* medium (list x1 y1 x2 y2) filled))
 
 (defmethod medium-draw-rectangles* ((medium pdf-medium) position-seq filled)
   (let ((tr (medium-device-transformation medium)))
-    (pdf:with-saved-state
-      (pdf-actualize-graphics-state medium :line-style :color)
+    (with-pdf-drawing (medium :line-style :color)
       (map-repeated-sequence 'nil 4
                              (lambda (x1 y1 x2 y2)
                                (with-transformed-position (tr x1 y1)
@@ -103,114 +91,16 @@
                                        (pdf:stroke)))))
                              position-seq))))
 
-(defun clamp-minus2pi-to-2pi (theta)
-  (let ((sign (signum theta))
-        (new-angle (rem theta (* pi 2))))
-    (if (zerop new-angle)
-        (* sign (* pi 2))
-        new-angle)))
-
-(defun clamp-zero-to-2pi (theta)
-  (let ((sign (signum theta))
-        (new-angle (mod theta (* pi 2))))
-    (if (zerop new-angle)
-        (* (abs sign) (* pi 2))
-        new-angle)))
-
-(defun put-ellipse (center-x center-y
-                    a b theta
-                    start-angle end-angle tr filled)
-  "Calls cl-pdf routines to draw a series of cubic bezier curves that
-approximate the ellipse having its center at CENTER-X, CENTER-Y, radii
-A and B angle angle to the postiive x axis theta. If start-angle and
-end-angle are NIL and filled is T, then a solid ellipse is drawn. If
-START-ANGLE and END-ANGLE are specified, draws an ellipse arc between
-the two angles, or a pie-wedge if filled is T."
-  (let ((first-segment t))
-    (flet ((draw-ellipse-segment (lambda1 lambda2)
-             (multiple-value-bind (p1x p1y q1x q1y q2x q2y p2x p2y)
-                 (ellipse-cubic-bezier-points lambda1 lambda2
-                                              center-x center-y
-                                              a b theta)
-               (with-transformed-position (tr p1x p1y)
-                 (with-transformed-position (tr q1x q1y)
-                   (with-transformed-position (tr q2x q2y)
-                     (with-transformed-position (tr p2x p2y)
-                       (when first-segment
-                         (pdf:move-to p1x p1y)
-                         (setf first-segment nil))
-                       (pdf:bezier-to q1x q1y q2x q2y p2x p2y))))))))
-      (if (or (and start-angle end-angle
-                   (zerop start-angle) (= (* pi 2) end-angle))
-              (and start-angle end-angle
-                   (zerop end-angle) (= (* pi 2) start-angle)))
-          (let* ((sweep (* pi 2))
-                 (steps 16)
-                 (step (/ sweep steps)))
-            (let ((seg-start-angle 0)
-                  (seg-end-angle (+ start-angle step)))
-              (loop for i below steps
-                 do (draw-ellipse-segment seg-start-angle seg-end-angle)
-                   (incf seg-start-angle step)
-                   (incf seg-end-angle step))))
-          ;; our bezier approximation of ellipse code treats the 0
-          ;; angle as being parallel to theta, and the angles go
-          ;; counter-clockwise in a :first-quadrant t sense, but
-          ;; McCLIM wants 0 to be parallel to positive X axis, and the
-          ;; angles to go CCW in a :first-quadrant nil sense so we
-          ;; need to:
-          ;; 1. swap end-angle and start-angle
-          ;; 2. subtract minus theta from both start-angle and end-angle.
-          ;; 3. reverse the signs
-          ;; that reduces to:
-          (let ((start-angle (- (+ end-angle theta)))
-                (end-angle (- (+ start-angle theta))))
-            ;; sweep can be positive or negative, but let's
-            ;; limit it to the range [-2pi 2pi] so we don't loop
-            ;; here.
-            (let* ((sweep (clamp-minus2pi-to-2pi (- end-angle start-angle)))
-                   ;; and let's limit start angle to be be [0 2pi]
-                   (start-angle (clamp-zero-to-2pi start-angle)))
-              (unless (zerop sweep)
-                (let* ((segment-count (ceiling (abs (/ sweep (/ pi 4)))))
-                       (step (/ sweep segment-count)))
-                  (let ((seg-start-angle start-angle)
-                        (seg-end-angle (+ start-angle step)))
-                    (loop for i below segment-count
-                       do (draw-ellipse-segment seg-start-angle
-                                                seg-end-angle)
-                         (incf seg-start-angle step)
-                         (incf seg-end-angle step))))))))
-      (when filled
-        (with-transformed-position (tr center-x center-y)
-          (pdf:line-to center-x center-y))))))
-
-(defun put-ellipse* (center-x center-y
-                     radius1-dx radius1-dy radius2-dx radius2-dy
-                     start-angle end-angle tr filled)
-  "Calls cl-pdf routines to draw a series of cubic bezier curves that
-approximate the ellipse having its center at CENTER-X, CENTER-Y, with
-two radii described by RADIUS1-DX, RADIUS1-DY and RADIUS2-DX,
-RADIUS2-DY. If start-angle and end-angle are NIL and filled is T, then
-a solid ellipse is drawn. If START-ANGLE and END-ANGLE are specified,
-draws an ellipse arc between the two angles, or a pie-wedge if filled
-is T."
-  (multiple-value-bind (a b theta)
-      (reparameterize-ellipse radius1-dx radius1-dy radius2-dx radius2-dy)
-    (put-ellipse center-x center-y a b theta start-angle end-angle tr filled)))
-
 (defmethod medium-draw-ellipse* ((medium pdf-medium) center-x center-y
                                  radius1-dx radius1-dy radius2-dx radius2-dy
                                  start-angle end-angle filled)
-  (pdf:with-saved-state
-    (let ((tr (medium-device-transformation medium)))
-      (pdf-actualize-graphics-state medium :line-style :color)
-      (put-ellipse* center-x center-y
-                    radius1-dx radius1-dy radius2-dx radius2-dy
-                    start-angle end-angle tr filled)
-      (if filled
-          (pdf:close-fill-and-stroke)
-          (pdf:stroke)))))
+  (let ((outline (ellipse-outline center-x center-y
+                                  radius1-dx radius1-dy radius2-dx radius2-dy
+                                  start-angle end-angle filled)))
+    (when outline
+      (draw-outline medium outline
+                    (<= (* 2 pi) (abs (- end-angle start-angle)))
+                    filled))))
 
 (defmethod text-size ((medium pdf-medium) string
                       &key text-style (start 0) end)
@@ -234,9 +124,9 @@ is T."
   (unless (and (zerop start)
                (or (null end) (= end (length string))))
     (setf string (subseq string 0 end)))
-  (pdf:with-saved-state
+  (with-pdf-drawing (medium :color)
     (pdf:in-text-mode
-      (pdf-actualize-graphics-state medium :text-style :color)
+      (pdf-actualize-graphics-state medium :text-style)
       (multiple-value-bind (total-width total-height
                             final-x final-y baseline)
           (let* ((font-name (medium-font medium))
@@ -264,96 +154,25 @@ is T."
           (pdf:set-text-matrix 1 0 0 -1 x y)
           (pdf:draw-text string))))))
 
-;;; Postscript path functions
-
-(defgeneric pdf-add-path (medium region)
-  (:documentation
-   "Adds REGION (if it is a path) or its boundary (if it is an area)
-   to the current path of MEDIUM.")
-  (:method (medium region)
-    (warn "~s: unsupported region ~s." medium region)))
-
-(defmethod pdf-add-path (medium (region (eql +nowhere+)))
-  (declare (ignore medium)))
-
-(defmethod pdf-add-path (medium (region standard-region-union))
-  (map-over-region-set-regions (lambda (region)
-                                 (pdf-add-path medium region))
-                               region))
-
-(defmethod pdf-add-path (medium (region standard-region-intersection))
-  (loop for subregion in (region-set-regions region)
-     do (pdf-add-path medium subregion)))
-
-;;; Primitive paths
-(defmethod pdf-add-path (medium (polygon polygon))
-  (let ((points (polygon-points polygon))
-        (tr (medium-device-transformation medium)))
-    (let ((x0 (point-x (first points)))
-          (y0 (point-y (first points))))
-      (with-transformed-position (tr x0 y0)
-        (pdf:move-to x0 y0)
-        (loop for point in (rest points)
-           do
-             (let ((x1 (point-x point))
-                   (y1 (point-y point)))
-               (with-transformed-position (tr x1 y1)
-                 (cl-pdf:line-to x1 y1))))
-        ))))
-
-(defmethod pdf-add-path (medium (ellipse ellipse))
-  (declare (ignore medium ellipse))
-  #+(or)
-  (progn
-    (put-ellipse medium ellipse t)
-    (pdf:clip-path)
-    (pdf:end-path-no-op)))
-
-(defmethod pdf-add-path (medium (rs climi::standard-rectangle-set))
-  (map-over-region-set-regions
-   (lambda (r) (pdf-add-path medium r))
-   rs))
-
-
 ;;; Graphics state
 
 (defgeneric pdf-set-graphics-state (medium kind))
 
-(defvar *pdf-graphics-states*
-  '((:line-style . medium-line-style)
-    (:color . medium-ink)
-    (:clipping-region . medium-clipping-region)
-    (:text-style . medium-text-style)))
-
-(defun pdf-current-state (medium kind)
-  (funcall (cdr (assoc kind *pdf-graphics-states*)) medium))
-
-(defmacro pdf-saved-state (medium kind)
-  `(getf (pdf-medium-graphics-state ,medium) ,kind))
-
 (defun pdf-actualize-graphics-state (medium &rest kinds)
-  "Sets graphics parameters named in STATES."
-  (loop for kind in (cons :clipping-region kinds)
-     ;; every drawing function depends on clipping region
-     ;;
-     ;; KLUDGE: clipping-region MUST be actualized first due to its
-     ;; dirty dealing with graphics state. -- APD, 2002-02-11
-     unless (eql (pdf-current-state medium kind)
-                 (pdf-saved-state medium kind))
-     do (pdf-set-graphics-state medium kind)))
+  "Sets the graphics parameters named in KINDS."
+  (dolist (kind kinds)
+    (pdf-set-graphics-state medium kind)))
 
 ;;; Line style
 (defconstant +pdf-line-joints+ '(:miter 0
                                  :round 1
                                  :bevel 2
-                                 :none 0))
+                                 :none 2))
 
 (defconstant +pdf-line-caps+ '(:butt 0
                                :round 1
                                :square 2 ; extended butt caps
                                :No-end-point 0))
-
-(defconstant +pdf-default-line-dashes+ '(30 30))
 
 (defconstant +normal-line-width+ (/ 2.0 3.0))
 
@@ -361,10 +180,10 @@ is T."
   (let ((unit (line-style-unit line-style)))
     (ecase unit
       (:normal +normal-line-width+)
-      (:point 1)
+      ((:point :device) 1)
       (:coordinate (multiple-value-bind (x y)
-                       (transform-distance (medium-transformation medium) 0.71 0.71)
-                     (sqrt (+ (expt x 2) (expt y 2))))))))
+                       (transform-distance (medium-transformation medium) 1 1)
+                     (sqrt (/ (+ (expt x 2) (expt y 2)) 2)))))))
 
 (defmethod line-style-effective-thickness (line-style (medium pdf-medium))
   (* (line-style-thickness line-style)
@@ -373,16 +192,21 @@ is T."
 (defun medium-line-thickness (medium)
   (line-style-effective-thickness (medium-line-style medium) medium))
 
+(defmethod line-style-effective-dashes (line-style (medium pdf-medium))
+  (let ((dashes (line-style-dashes line-style))
+        (scale (line-style-scale line-style medium)))
+    (map 'list (lambda (length) (coerce (* scale length) 'single-float))
+         (if (eq dashes t) '(3 3) dashes))))
+
 (defmethod pdf-set-graphics-state (medium (kind (eql :line-style)))
-  (let* ((line-style (medium-line-style medium))
-         (scale (line-style-scale line-style medium)))
-    (pdf:set-line-width (* scale (line-style-thickness line-style)))
+  (let ((line-style (medium-line-style medium)))
+    (pdf:set-line-width (line-style-effective-thickness line-style medium))
     (pdf:set-line-join (getf +pdf-line-joints+
                              (line-style-joint-shape line-style)))
     (pdf:set-line-cap (getf +pdf-line-caps+
                             (line-style-cap-shape line-style)))
-    ;; FIXME!!! dashes not yet implemented!
-    ))
+    (pdf:set-miter-limit (miter-limit medium))
+    (pdf:set-dash-pattern (line-style-effective-dashes line-style medium) 0)))
 
 ;;; Color
 (defmethod pdf-set-graphics-state (medium (kind (eql :color)))
@@ -390,24 +214,6 @@ is T."
       (medium-color-rgb medium (medium-ink medium))
     (pdf:set-rgb-fill r g b)
     (pdf:set-rgb-stroke r g b)))
-
-;;; Clipping region
-(defgeneric pdf-set-clipping-region (medium region)
-  (:method (medium (region (eql +everywhere+)))
-    (declare (ignore medium region)))
-  (:method (medium (region (eql +nowhere+)))
-    (declare (ignore medium region))
-    (pdf:basic-rect 0 0 0 0)
-    (pdf:clip-path)
-    (pdf:end-path-no-op))
-  (:method (medium region)
-    (pdf-add-path medium region)
-    (pdf:clip-path)
-    (pdf:end-path-no-op)))
-
-(defmethod pdf-set-graphics-state (medium (kind (eql :clipping-region)))
-  (declare (ignore kind))
-  (pdf-set-clipping-region medium (medium-clipping-region medium)))
 
 (defun %font-name-pdf-name (font-name)
   (etypecase font-name
