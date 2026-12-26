@@ -3,6 +3,15 @@
 Branch `w/drawing-options`, from master `2d92322c` with `w/exact-colors`. Not pushed.
 Findings 3 and 4 of `prop-drawing.md`.
 
+## Note for applications
+
+- An application that set the ink or another component inside `with-drawing-options`, and relied
+  on it afterwards, must set it outside.
+- In the body, `medium-text-style` can have null components where it had those of the default.
+  `medium-merged-text-style` has them all.
+- `text-size` on a stream that records measures in the current text style, where it used the
+  style from outside `with-drawing-options` before. Sizes computed that way change.
+
 ## What was wrong
 
 - **An assignment in the body of `with-drawing-options` leaked** if the option given was equal
@@ -48,13 +57,6 @@ Forms and answers: `Tests/properties/drawing/genera/`.
 **Where Genera is not followed:** there an assigned text style stays if no text option was given.
 Here it is undone, because the specification says that a change in the body "is undone when the
 dynamic binding context is exited" (drawing-options.tex:22) and makes no exception.
-
-## What applications will notice
-
-- An application that set the ink or another component inside `with-drawing-options`, and relied
-  on it afterwards, must set it outside.
-- In the body, `medium-text-style` can have null components where it had those of the default.
-  `medium-merged-text-style` has them all.
 
 ## Cost
 
