@@ -356,7 +356,8 @@ in the buffer of STREAM. To change the buffer set the place.")
 (defun input-line-extent (record y height)
   "The top and the bottom of the line of RECORD at Y, which is at least HEIGHT high.
 Whatever overlaps vertically is on the same line, for example an object that
-hangs from the baseline. The bounds of text are rounded, so a pixel does not count."
+hangs from the baseline. The bounds of text have the ascent and the
+descent rounded up, so less than two pixels do not count."
   (let ((top y)
         (bottom (+ y height)))
     (loop for grown = nil
@@ -365,7 +366,7 @@ hangs from the baseline. The bounds of text are rounded, so a pixel does not cou
                 (declare (ignore start end index))
                 (with-bounding-rectangle* (:y1 y1 :y2 y2) item
                   (when (and (< y1 bottom) (< top y2)
-                             (or (< y1 (1- top)) (< (1+ bottom) y2)))
+                             (or (<= y1 (- top 2)) (<= (+ bottom 2) y2)))
                     (setf top (min top y1)
                           bottom (max bottom y2)
                           grown t))))
