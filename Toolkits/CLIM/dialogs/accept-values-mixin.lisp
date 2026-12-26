@@ -11,18 +11,18 @@
 ;;; representing queries. ACCEPT-VALUES-QUERY class represents a query. This way
 ;;; we can call ACCEPT within a display function, and that in turn will remember
 ;;; the query and show its current value isng ACCEPT-PRESENT-DEFAULT.
-;;; 
+;;;
 ;;; Now that queries are displayed, it is possible to interact with them using
 ;;; presentation actions. We don't use commands to avoid progressing command
 ;;; loop when a dialog is executed in a frame (i.e using ACCEPT-VALUES-PANE).
 ;;; When the query is activated, then the query record is redisplayed and the
 ;;; interacgtive dialog is opened using the presentation method ACCEPT.
-;;; 
+;;;
 ;;; By default, for TEXTUAL-VIEW, we use input editing streams to accept new
 ;;; value of the query, but each call to ACCEPT may have specialized view, or if
 ;;; the STREAM-VIEW is GADGET-VIEW, then we pick up the most appropriate gadget
 ;;; for interacting with the user. I.e. for range types it may be a slider.
-;;; 
+;;;
 ;;; Depending on the value of the flag RESYNCHRONIZE-EVERY-PASS successfully
 ;;; modifying the query will result in either redisplaying only this query, or
 ;;; re-running whole continuation to update queries, Other actions, like chaning
@@ -31,10 +31,10 @@
 ;;; When the query is resynchronized, it is possible that the quary has changed
 ;;; its presentation type, default value and such; this implementations makes an
 ;;; attempt to rescast the old value to conform to new requirements.
-;;; 
+;;;
 ;;; Buttons created with ACCEPT-VALUES-COMMAND-BUTTON and buttons created with
 ;;; EXIT-BOXES argument to ACCEPTING-VALUES-MACRO are displayed at the bottom,
-;;; disregarding of the place where the invocation happened. 
+;;; disregarding of the place where the invocation happened.
 
 (in-package "CLIM-INTERNALS")
 
@@ -272,6 +272,9 @@
       (accept-present-default ptype real-stream view value
                               (query-current-ptype query)
                               query query-identifier))))
+
+(defmethod accept-reads-input-p ((stream accept-values-mixin))
+  nil)
 
 ;;; This method is used to intercept calls to ACCEPT create when necessary the
 ;;; intermediate query object. The object maintains the state and the output

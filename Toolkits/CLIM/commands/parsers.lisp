@@ -104,7 +104,7 @@
               do (if (constantp when-p)
                      (when (eval when-p)
                        (key-pos-1 keyword))
-                     (key-pos-2 `(when (ignore-errors ,when-p)
+                     (key-pos-2 `(when (ignore-errors ,when-p) ; mallet:suppress no-ignore-errors -- arguments may be missing
                                    (push ,keyword ,all-keys))))
               do (key-clauses  `(,keyword ,(make-val arg ptype args))))
         `(defun ,name (,argument-parser ,delimiter-parser ,stream)

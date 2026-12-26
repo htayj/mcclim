@@ -77,6 +77,7 @@ STREAM in the direction DIRECTION."
               (/ value (sqrt (+ (* dx dx) (* dy dy))))))))))))
 
 (defun valid-margin-spec-p (margins)
+  ;; mallet:suppress no-ignore-errors -- a malformed list is no margin spec
   (ignore-errors ; destructuring-bind may error; that yields invalid spec
    (destructuring-bind (&key left top right bottom) margins
      (flet ((margin-spec-p (margin)

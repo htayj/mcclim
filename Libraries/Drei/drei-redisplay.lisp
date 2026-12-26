@@ -508,7 +508,7 @@ any actual output takes place."
            (roman-text-style (merge-text-styles +roman-face-style+ merged-text-style))
            (text-style-ascent (text-style-ascent roman-text-style stream))
            (text-style-descent (text-style-descent roman-text-style stream)))
-      (with-accessors ((x1 x1) (x2 x2) (center center)) dimensions
+      (with-accessors ((x1 x1) (x2 x2)) dimensions
         (multiple-value-bind (width stroke-parts part-widths)
             (if (stroke-modified stroke)
                 (calculate-stroke-width stroke-string merged-text-style stream cursor-x)
@@ -715,8 +715,7 @@ type (found via `presentation-type-of') to generate output."
     #'(lambda (stream view stroke cursor-x cursor-y
                default-drawing-fn draw)
         (declare (ignore default-drawing-fn))
-        (with-accessors ((start-offset stroke-start-offset)
-                         (drawing-options stroke-drawing-options)) stroke
+        (with-accessors ((start-offset stroke-start-offset)) stroke
           (let* ((object (buffer-object (buffer view) start-offset)))
             (when (or (null output-record) (stroke-modified stroke))
               (setf output-record
@@ -918,37 +917,36 @@ the end of the buffer."))
   (flet ((worker ()
            (do-displayed-lines (line view)
              (when (<= (line-start-offset line) offset (line-end-offset line))
-               (with-accessors ((line-dimensions line-dimensions)) line
-                 (do-displayed-line-strokes (stroke line)
-                   (with-accessors ((start-offset stroke-start-offset)
-                                    (end-offset stroke-end-offset)
-                                    (stroke-dimensions stroke-dimensions)) stroke
-                     (cond ((and (= start-offset offset)
-                                 (/= start-offset end-offset))
-                            (return-from worker
-                              (values (x1 stroke-dimensions) (y1 stroke-dimensions)
+               (do-displayed-line-strokes (stroke line)
+                 (with-accessors ((start-offset stroke-start-offset)
+                                  (end-offset stroke-end-offset)
+                                  (stroke-dimensions stroke-dimensions)) stroke
+                   (cond ((and (= start-offset offset)
+                               (/= start-offset end-offset))
+                          (return-from worker
+                            (values (x1 stroke-dimensions) (y1 stroke-dimensions)
+                                    (dimensions-height stroke-dimensions)
+                                    (if (= end-offset (1+ start-offset))
+                                        (dimensions-width stroke-dimensions)
+                                        (offset-in-stroke-position pane view stroke (1+ offset))))))
+                         ((and (<= start-offset offset)
+                               (< offset end-offset))
+                          (return-from worker
+                            (let* ((relative-x-position (offset-in-stroke-position pane view stroke offset))
+                                   (absolute-x-position (+ (x1 stroke-dimensions) relative-x-position)))
+                              (values absolute-x-position (y1 stroke-dimensions)
                                       (dimensions-height stroke-dimensions)
-                                      (if (= end-offset (1+ start-offset))
-                                          (dimensions-width stroke-dimensions)
-                                          (offset-in-stroke-position pane view stroke (1+ offset))))))
-                           ((and (<= start-offset offset)
-                                 (< offset end-offset))
-                            (return-from worker
-                              (let* ((relative-x-position (offset-in-stroke-position pane view stroke offset))
-                                     (absolute-x-position (+ (x1 stroke-dimensions) relative-x-position)))
-                                (values absolute-x-position (y1 stroke-dimensions)
-                                        (dimensions-height stroke-dimensions)
-                                        (if (= (1+ offset) end-offset)
-                                            (- (x2 stroke-dimensions) absolute-x-position)
-                                            (- (offset-in-stroke-position pane view stroke (1+ offset))
-                                               relative-x-position)))))))))
-                 ;; If we reach this point, we are just past the last
-                 ;; stroke, so let's extract information from it.
-                 (let ((stroke-dimensions (stroke-dimensions (line-last-stroke line))))
-                   (return-from
-                    worker (values (x2 stroke-dimensions) (y1 stroke-dimensions)
-                                   (dimensions-height stroke-dimensions)))))))))
-    (with-accessors ((buffer buffer) (top top) (bot bot)) view
+                                      (if (= (1+ offset) end-offset)
+                                          (- (x2 stroke-dimensions) absolute-x-position)
+                                          (- (offset-in-stroke-position pane view stroke (1+ offset))
+                                             relative-x-position)))))))))
+               ;; If we reach this point, we are just past the last
+               ;; stroke, so let's extract information from it.
+               (let ((stroke-dimensions (stroke-dimensions (line-last-stroke line))))
+                 (return-from
+                  worker (values (x2 stroke-dimensions) (y1 stroke-dimensions)
+                                 (dimensions-height stroke-dimensions))))))))
+    (with-accessors ((top top) (bot bot)) view
       (let ((default-object-width
               (text-style-width (medium-merged-text-style pane) pane)))
         (cond
@@ -1095,6 +1093,7 @@ calculated by `drei-bounding-rectangle*'."
   ;;
   ;; Confusing redisplay and replay has other nasty consequences, so we just put
   ;; a lid on it by ignoring errors. Sue me. -- jd 2024-10-14
+  ;; mallet:suppress no-ignore-errors unused-variables -- replaying redisplays, as described above
   (ignore-errors
    (when %%replay-output-record-drei-area-kludge%%
      (return-from replay-output-record))
@@ -1110,7 +1109,7 @@ calculated by `drei-bounding-rectangle*'."
   (display-drei-view-cursor stream (view cursor) cursor))
 
 (defun display-drei-area (drei)
-  (with-accessors ((stream editor-pane) (view view)) drei
+  (with-accessors ((stream editor-pane)) drei
     (with-bounding-rectangle* (old-x1 old-y1 old-x2 old-y2) drei
       (with-bounding-rectangle* (new-x1 new-y1 new-x2 new-y2) drei
         (unless (or (and (= new-x1 old-x1) (= new-y1 old-y2)
@@ -1137,19 +1136,18 @@ on `region' and call the default method, which will in turn call
   (declare (ignore region))
   (let ((frame (pane-frame drei-pane))
         (view (view drei-pane)))
-    (with-accessors ((buffer buffer)) view
-      (when (typep view 'point-mark-view)
-        (when (full-redisplay-p view)
-          (fully-redisplay-pane drei-pane view)))
-      (setf (stream-cursor-position drei-pane) (values 0 0))
-      (display-drei-view-contents drei-pane view)
-      (if (adjust-pane drei-pane)
-          (display-drei-pane frame drei-pane)
-          ;; Point must be on top of all other cursors.
-          (progn
-            (dolist (cursor (cursors drei-pane))
-              (display-drei-view-cursor drei-pane view cursor))
-            (make-room-for-view drei-pane view))))))
+    (when (typep view 'point-mark-view)
+      (when (full-redisplay-p view)
+        (fully-redisplay-pane drei-pane view)))
+    (setf (stream-cursor-position drei-pane) (values 0 0))
+    (display-drei-view-contents drei-pane view)
+    (if (adjust-pane drei-pane)
+        (display-drei-pane frame drei-pane)
+        ;; Point must be on top of all other cursors.
+        (progn
+          (dolist (cursor (cursors drei-pane))
+            (display-drei-view-cursor drei-pane view cursor))
+          (make-room-for-view drei-pane view)))))
 
 (defmethod handle-redisplay ((pane drei-pane) (view drei-buffer-view) (region region))
   (invalidate-all-strokes (view pane) :cleared t)
@@ -1175,8 +1173,7 @@ half a pane-size up."
 by the top/bot marks of its view. Returns true if adjustment was
 needed."
   (when (typep (view drei-pane) 'point-mark-view)
-    (with-accessors ((buffer buffer) (top top) (bot bot)
-                     (point point)) (view drei-pane)
+    (with-accessors ((top top) (bot bot) (point point)) (view drei-pane)
       (when (or (mark< point top)
                 (mark> point bot))
         (reposition-pane drei-pane)
@@ -1193,7 +1190,7 @@ needed."
 
 (defmethod page-up (pane (view drei-buffer-view))
   (declare (ignore pane))
-  (with-accessors ((top top) (bot bot)) view
+  (with-accessors ((top top)) view
     (when (> (offset top) 0)
       (setf (offset (point view)) (offset top))
       (backward-object (point view))
@@ -1221,19 +1218,18 @@ setting the `full-redisplay-p' flag to false.")
   "Display `pane'. If `pane' has focus, `current-p' should be
 non-NIL."
   (let ((view (view drei-pane)))
-    (with-accessors ((buffer buffer)) view
-      (when (typep view 'point-mark-view)
-        (when (full-redisplay-p view)
-          (fully-redisplay-pane drei-pane view)))
-      (setf (stream-cursor-position drei-pane) (values 0 0))
-      (display-drei-view-contents drei-pane view)
-      (if (adjust-pane drei-pane)
-          (display-drei-pane frame drei-pane)
-          ;; Point must be on top of all other cursors.
-          (progn
-            (dolist (cursor (cursors drei-pane))
-              (display-drei-view-cursor drei-pane view cursor))
-            (make-room-for-view drei-pane view))))))
+    (when (typep view 'point-mark-view)
+      (when (full-redisplay-p view)
+        (fully-redisplay-pane drei-pane view)))
+    (setf (stream-cursor-position drei-pane) (values 0 0))
+    (display-drei-view-contents drei-pane view)
+    (if (adjust-pane drei-pane)
+        (display-drei-pane frame drei-pane)
+        ;; Point must be on top of all other cursors.
+        (progn
+          (dolist (cursor (cursors drei-pane))
+            (display-drei-view-cursor drei-pane view cursor))
+          (make-room-for-view drei-pane view)))))
 
 (defgeneric full-redisplay (pane)
   (:documentation "Queue a full redisplay for `pane'."))

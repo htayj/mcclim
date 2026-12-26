@@ -41,7 +41,9 @@
           (multiple-value-prog1 (progn ,@body)
             ;; Eat trailing activation and delimiter gestures. As on Genera, a
             ;; string stream keeps them.
-            (unless (or *recursive-accept-p* (typep ,stream 'string-stream))
+            (unless (or *recursive-accept-p*
+                        (typep ,stream 'string-stream)
+                        (not (accept-reads-input-p ,stream)))
               (when-let ((,gesture (read-gesture :stream stream :peek-p t :timeout 0)))
                 (when (or (activation-gesture-p ,gesture)
                           (delimiter-gesture-p ,gesture))
@@ -194,6 +196,7 @@
                                  (present-to-string default))))))
     (nest
      (with-input-editing (stream :initial-contents initial-contents))
+     ;; mallet:suppress unused-local-functions -- NEST puts the rest inside
      (labels ((take-default (&rest args)
                 (setf accepted-object default accepted-type default-type)
                 (apply #'presentation-replace-input

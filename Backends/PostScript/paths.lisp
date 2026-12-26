@@ -133,7 +133,7 @@ cubic segments when it is 4. An outline is simple when it does not cross itself.
 
 (defun invert-cells (cells)
   (flet ((invert-cell (cell)
-           (loop for (constraint . others) on cell
+           (loop for (constraint) on cell
                  for before = '() then (cons previous before)
                  for previous = constraint
                  collect (append (invert-constraint constraint) before))))

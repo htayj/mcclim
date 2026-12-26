@@ -4,18 +4,18 @@
 ;;; CLX implementation of clipboard management
 ;;;
 ;;; The clipboard managament on X11 is as follows:
-;;; 
+;;;
 ;;; Publication:
 ;;;   xlib:set-selection-owner - notify x11 that we own the selection
 ;;;   <- :SELECTION-REQUEST - someone asks us for the selection
 ;;;   <- :SELECTION-CLEAR   - someone overwrites our selection
-;;; 
+;;;
 ;;; Requests:
 ;;;   xlib:convert-selection :targets   - ask peer about available types
 ;;;   xlib:convert-selection final-type - ask peer to transmit data
 ;;;   <- :SELECTION-NOTIFY - peer answers
 ;;;   xlib:get-property - get whatever peer sent us
-;;; 
+;;;
 ;;; Protocol description: https://tronche.com/gui/x/icccm/sec-2.html
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 

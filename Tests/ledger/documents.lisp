@@ -37,35 +37,30 @@
 (defun picture-file (directory index)
   (merge-pathnames (format nil "~3,'0D.png" index) directory))
 
-(defun run-ghostscript (source directory &rest options)
+(defun run-ghostscript (source directory)
   (uiop:run-program
    `("gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r72"
           "-dGraphicsAlphaBits=4" "-dTextAlphaBits=4"
           ,(format nil "-g~Dx~:*~D" +drawing-side+)
           ,(format nil "-sOutputFile=~A%03d.png" (uiop:native-namestring directory))
-          ,@options "-f" ,(uiop:native-namestring source))
+          ,(uiop:native-namestring source))
    :error-output :output :output :string))
 
 (defun write-pictures (type drawers directory)
   "Make a document with a page for each of DRAWERS and a picture of each page."
   (let ((source (merge-pathnames (format nil "source.~(~A~)" type) directory)))
     (ecase type
-      (:pdf
+      ((:pdf :ps)
        (with-output-to-drawing-stream
-           (stream :pdf source :device-type (list +drawing-side+ +drawing-side+))
+           (stream type source :device-type (list +drawing-side+ +drawing-side+))
          (draw-pages stream drawers))
        (run-ghostscript source directory))
-      (:ps
-       (with-output-to-drawing-stream (stream :ps source :device-type :a4)
-         (draw-pages stream drawers))
-       (run-ghostscript source directory "-c"
-                        (format nil "<</Install {0 ~D translate}>> setpagedevice"
-                                (- +drawing-side+ 842))))
       (:svg
        (loop for drawer in drawers
              for index from 1
              do (with-output-to-drawing-stream
-                    (stream :svg source :width +drawing-side+ :height +drawing-side+)
+                    (stream :svg source :width +drawing-side+ :height +drawing-side+
+                                        :dpi 72)
                   (draw-on-white stream drawer))
                 (uiop:run-program
                  (list "rsvg-convert" "-b" "white" "-w" (princ-to-string +drawing-side+)
@@ -269,7 +264,7 @@ distance of at most 2, so that smooth and sharp edges agree."
   (if (document-program-p :ps)
       (uiop:with-temporary-file (:pathname source :type "eps")
         (with-output-to-drawing-stream (stream :ps source :device-type :eps)
-          (draw-rectangle* stream 30 40 130 100 :ink +red+))
+          (draw-rectangle* stream -30 -40 70 20 :ink +red+))
         (let ((report (uiop:run-program
                        (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=bbox"
                              (uiop:native-namestring source))
@@ -280,3 +275,290 @@ distance of at most 2, so that smooth and sharp edges agree."
                      '(0 0 100 60))
               "Ghostscript found ~A" report)))
       (skip "gs is not on PATH")))
+
+;;; Text is not the same on two backends, so only its place is checked.
+
+(defun ink-box (picture)
+  "The smallest box (LEFT TOP RIGHT BOTTOM) that holds the dark pixels."
+  (let ((rows '()) (columns '()))
+    (dotimes (row (array-dimension picture 0))
+      (dotimes (column (array-dimension picture 1))
+        (when (< (ldb (byte 8 8) (aref picture row column)) 128)
+          (push row rows)
+          (push column columns))))
+    (when rows
+      (list (reduce #'min columns) (reduce #'min rows)
+            (1+ (reduce #'max columns)) (1+ (reduce #'max rows))))))
+
+(defun check-text (texts)
+  "TEXTS is a list of (NAME EXPECTED-BOX DRAWER)."
+  (dolist (type '(:pdf :ps :svg))
+    (if (document-program-p type)
+        (loop for (name expected) in texts
+              for picture in (document-pictures type (mapcar #'third texts))
+              for found = (ink-box picture)
+              do (is (and found
+                          (every (lambda (a b) (<= (abs (- a b)) 10)) expected found))
+                     "~A on ~A: ink in ~A, expected ~A" name type found expected))
+        (skip "~A is not on PATH" (cdr (assoc type *document-programs*))))))
+
+(defmacro define-texts (name (stream) &body texts)
+  `(test ,name
+     (check-text (list ,@(loop for (label box . forms) in texts
+                               collect `(list ,label ',box (lambda (,stream) ,@forms)))))))
+
+(define-texts ledger.documents.text (stream)
+  ("baseline" (103 71 126 100)
+   (draw-text* stream "H" 100 100 :text-size 40 :text-family :sans-serif))
+  ("top right" (74 108 97 137)
+   (draw-text* stream "H" 100 100 :text-size 40 :text-family :sans-serif
+                                  :align-x :right :align-y :top))
+  ("bottom center" (88 62 112 91)
+   (draw-text* stream "H" 100 100 :text-size 40 :text-family :sans-serif
+                                  :align-x :center :align-y :bottom))
+  ("downwards" (100 103 129 126)
+   (draw-text* stream "H" 100 100 :text-size 40 :text-family :sans-serif
+                                  :toward-x 100 :toward-y 200))
+  ("second line" (103 117 126 146)
+   (draw-text* stream (format nil "~%H") 100 100 :text-size 40 :text-family :sans-serif))
+  ("part of a string" (103 71 126 100)
+   (draw-text* stream "WWHWW" 100 100 :start 2 :end 3
+                                      :text-size 40 :text-family :sans-serif))
+  ("position is scaled" (103 71 126 100)
+   (with-scaling (stream 2 2)
+     (draw-text* stream "H" 50 50 :text-size 40 :text-family :sans-serif)))
+  ("glyphs are scaled" (103 71 126 100)
+   (with-scaling (stream 2 2)
+     (draw-text* stream "H" 50 50 :text-size 20 :text-family :sans-serif
+                                  :transform-glyphs t)))
+  ("rotated with the medium" (100 103 129 126)
+   (with-rotation (stream (/ pi 2) (make-point 100 100))
+     (draw-text* stream "H" 100 100 :text-size 40 :text-family :sans-serif
+                                    :transform-glyphs t))))
+
+(defun document-warnings (type drawer)
+  (let ((warnings '()))
+    (handler-bind ((warning (lambda (warning)
+                              (push warning warnings)
+                              (muffle-warning warning))))
+      (write-document type drawer))
+    (mapcar #'princ-to-string warnings)))
+
+(test ledger.documents.missing-glyphs
+  "A character without a glyph is replaced and reported once in a document."
+  (dolist (type '(:pdf :ps))
+    (let ((warnings (document-warnings
+                     type
+                     (lambda (stream)
+                       (dotimes (index 3)
+                         (draw-text* stream (format nil "a~Cb" (code-char #x4E00))
+                                     20 (* 20 index)))))))
+      (is (= 1 (length warnings)))
+      (is (search "glyph" (first warnings))))))
+
+(defun document-ink-boxes (source)
+  "The boxes (LEFT BOTTOM RIGHT TOP) of the ink on the pages of SOURCE, in points."
+  (let ((report (uiop:run-program
+                 (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=bbox"
+                       (uiop:native-namestring source))
+                 :error-output :output :output :string))
+        (marker "%%BoundingBox:"))
+    (loop for start = (search marker report)
+            then (search marker report :start2 (1+ start))
+          while start
+          collect (with-input-from-string (input report :start (+ start (length marker)))
+                    (list (read input) (read input) (read input) (read input))))))
+
+(defun check-pages (expected drawer &rest options)
+  (dolist (type '(:pdf :ps))
+    (if (document-program-p type)
+        (uiop:with-temporary-file (:pathname source :type (string-downcase type))
+          (apply #'climi::invoke-with-output-to-drawing-stream drawer type source options)
+          (let ((found (document-ink-boxes source)))
+            (is (and (= (length expected) (length found))
+                     (every (lambda (box other)
+                              (every (lambda (a b) (<= (abs (- a b)) 1)) box other))
+                            expected found))
+                "~A: ink in ~A, expected ~A" type found expected)))
+        (skip "gs is not on PATH"))))
+
+(test ledger.documents.pages
+  "Each page has its own drawing."
+  (check-pages '((10 792 60 822) (500 42 580 142) (0 832 10 842))
+               (lambda (stream)
+                 (draw-rectangle* stream 10 20 60 50)
+                 (new-page stream)
+                 (draw-rectangle* stream 500 700 580 800)
+                 (new-page stream)
+                 (draw-rectangle* stream 0 0 10 10))
+               :device-type :a4))
+
+(test ledger.documents.landscape
+  "A page in landscape orientation is as wide as the paper is high."
+  (check-pages '((800 5 830 35))
+               (lambda (stream)
+                 (draw-rectangle* stream 800 560 830 590))
+               :device-type :a4 :orientation :landscape))
+
+(test ledger.documents.scale-to-fit
+  "The drawing fills the page from its upper left corner, lines included."
+  (check-pages '((0 100 200 200))
+               (lambda (stream)
+                 (draw-rectangle* stream 300 500 1300 1000))
+               :device-type '(200 200) :scale-to-fit t)
+  (check-pages '((0 0 200 200) (0 100 200 200))
+               (lambda (stream)
+                 (draw-rectangle* stream 5 5 15 15)
+                 (new-page stream)
+                 (draw-rectangle* stream 300 500 1300 1000))
+               :device-type '(200 200) :scale-to-fit t)
+  (check-pages '((0 0 200 200))
+               (lambda (stream)
+                 (draw-rectangle* stream 10 10 50 50 :filled nil :line-thickness 10
+                                                     :line-unit :coordinate))
+               :device-type '(200 200) :scale-to-fit t))
+
+(defun sample-pattern (size inks function)
+  (let ((array (make-array (list size size))))
+    (dotimes (row size (make-pattern array inks))
+      (dotimes (column size)
+        (setf (aref array row column) (funcall function row column))))))
+
+(defun corner-pattern ()
+  (sample-pattern 60 (list +red+ +green+ +blue+)
+                  (lambda (row column)
+                    (cond ((< row 20) 0) ((< column 20) 1) (t 2)))))
+
+(defun checked-pattern (&rest inks)
+  (sample-pattern 100 inks
+                  (lambda (row column)
+                    (mod (+ (floor row 10) (floor column 10)) 2))))
+
+(defun move-design (x y design)
+  (transform-region (make-translation-transformation x y) design))
+
+(define-drawings ledger.documents.ink (stream)
+  ("pattern" (draw-rectangle* stream 0 0 200 200 :ink (corner-pattern)))
+  ("moved and rotated pattern"
+   (draw-rectangle* stream 0 0 200 200 :ink (move-design 20 20 (corner-pattern)))
+   (draw-rectangle* stream 80 80 200 200
+                    :ink (transform-region
+                          (make-rotation-transformation 0.5 (make-point 130 130))
+                          (move-design 100 100 (corner-pattern)))))
+  ("pattern with holes"
+   (draw-rectangle* stream 0 30 200 60 :ink +yellow+)
+   (draw-rectangle* stream 0 0 200 200 :ink (checked-pattern +red+ +transparent-ink+)))
+  ("tile"
+   (draw-rectangle* stream 0 0 200 200 :ink (make-rectangular-tile (corner-pattern) 60 60)))
+  ("moved tile"
+   (draw-rectangle* stream 0 0 200 200
+                    :ink (move-design 25 35 (make-rectangular-tile (corner-pattern) 60 60))))
+  ("tile with a gap"
+   (draw-rectangle* stream 0 0 200 200 :ink (make-rectangular-tile (corner-pattern) 80 80)))
+  ("pattern over a color"
+   (draw-rectangle* stream 20 20 180 180
+                    :ink (compose-over (move-design 40 40 (corner-pattern)) +yellow+)))
+  ("ellipse, line and outline"
+   (let ((ink (make-rectangular-tile (corner-pattern) 60 60)))
+     (draw-ellipse* stream 100 60 80 0 0 50 :ink ink)
+     (draw-line* stream 10 140 190 140 :line-thickness 30 :ink ink)
+     (draw-rectangle* stream 20 170 180 190 :ink ink :filled nil :line-thickness 6)))
+  ("draw-pattern*"
+   (draw-pattern* stream (corner-pattern) 50 70))
+  ("clip"
+   (draw-rectangle* stream 0 0 200 200
+                    :ink (make-rectangular-tile (corner-pattern) 60 60)
+                    :clipping-region (circle-region 100 100 60)))
+  ("color after a pattern"
+   (draw-rectangle* stream 0 0 90 90 :ink (corner-pattern))
+   (draw-rectangle* stream 100 100 180 180 :ink +red+))
+  ("indirect"
+   (draw-rectangle* stream 0 0 90 90 :ink +foreground-ink+)
+   (draw-rectangle* stream 100 100 200 200
+                    :ink (checked-pattern +foreground-ink+ +background-ink+)))
+  ("translucent on the background"
+   (draw-rectangle* stream 0 0 90 90 :ink (compose-in +red+ (make-opacity 1/2)))
+   (draw-rectangle* stream 100 0 190 90 :ink (make-opacity 1/4))
+   (draw-rectangle* stream 0 100 90 190 :ink (compose-out +blue+ (make-opacity 1/4)))
+   (draw-rectangle* stream 100 100 200 200
+                    :ink (compose-in (checked-pattern +red+ +green+) (make-opacity 1/2))))
+  ("transparent"
+   (draw-rectangle* stream 0 0 90 90 :ink +red+)
+   (draw-rectangle* stream 0 0 200 200 :ink +transparent-ink+)))
+
+(define-drawings ledger.documents.translucent-ink (stream :types '(:pdf :svg))
+  ("overlap"
+   (draw-rectangle* stream 20 20 120 120 :ink (compose-in +red+ (make-opacity 1/2)))
+   (draw-rectangle* stream 80 80 180 180 :ink (compose-in +blue+ (make-opacity 1/2))))
+  ("line"
+   (draw-rectangle* stream 0 80 200 120 :ink +yellow+)
+   (draw-line* stream 20 20 180 180 :line-thickness 30
+                                    :ink (compose-in +red+ (make-opacity 1/2))))
+  ("pattern"
+   (draw-rectangle* stream 0 30 200 60 :ink +yellow+)
+   (draw-rectangle* stream 0 0 200 200
+                    :ink (compose-in (checked-pattern +red+ +green+) (make-opacity 1/2))))
+  ("clip"
+   (draw-rectangle* stream 0 80 200 120 :ink +yellow+)
+   (draw-rectangle* stream 0 0 200 200
+                    :ink (compose-in +red+ (make-opacity 1/2))
+                    :clipping-region (region-difference (circle-region 100 100 80)
+                                                        (circle-region 100 100 30))))
+  ("flipping"
+   (draw-rectangle* stream 0 80 200 120 :ink +yellow+)
+   (draw-rectangle* stream 20 20 180 180 :ink (make-flipping-ink +white+ +red+))))
+
+(test ledger.documents.opacity-warning
+  "Only PostScript cannot show what is under a translucent ink; it says so once."
+  (flet ((warnings (type)
+           (document-warnings
+            type
+            (lambda (stream)
+              (dotimes (index 3)
+                (draw-rectangle* stream 0 (* 20 index) 50 (+ 10 (* 20 index))
+                                 :ink (compose-in +red+ (make-opacity 1/2))))))))
+    (is (equal '() (warnings :pdf)))
+    (is (equal '() (warnings :svg)))
+    (let ((warnings (warnings :ps)))
+      (is (= 1 (length warnings)))
+      (is (search "opacity" (first warnings))))))
+
+(test ledger.documents.embedded-font
+  "A font is embedded in a PDF document only for characters outside Latin-1."
+  (flet ((embedded-p (string)
+           (and (search "/FontFile2"
+                        (write-document :pdf (lambda (stream)
+                                               (draw-text* stream string 20 40))))
+                t))
+         (string-of (&rest codes)
+           (map 'string #'code-char codes)))
+    (is (eq nil (embedded-p "Latin")))
+    (is (eq nil (embedded-p (string-of 228 233 223))))
+    (is (eq t (embedded-p (string-of 97 955 98))))
+    (is (equal '() (document-warnings
+                    :pdf (lambda (stream)
+                           (draw-text* stream (string-of 97 955 98) 20 40)))))
+    (is (eq nil (embedded-p (string-of 97 #x4E00))))
+    (is (= 1 (length (document-warnings
+                      :pdf (lambda (stream)
+                             (draw-text* stream (string-of 97 #x4E00) 20 40))))))
+    (let ((mcclim-truetype:*families/faces* '()))
+      (is (eq nil (embedded-p (string-of 97 955))))
+      (is (= 1 (length (document-warnings
+                        :pdf (lambda (stream)
+                               (draw-text* stream (string-of 97 955) 20 40)))))))))
+
+(test ledger.documents.embedding-permission
+  "The field fsType of a font decides whether it may be embedded."
+  (flet ((font-file (type)
+           (let ((data (make-array 64 :element-type '(unsigned-byte 8) :initial-element 0)))
+             (replace data '(0 1 0 0 0 1) :start1 0)
+             (replace data '(#x4F #x53 #x2F #x32 0 0 0 0 0 0 0 32) :start1 12)
+             (setf (aref data 40) (ldb (byte 8 8) type)
+                   (aref data 41) (ldb (byte 8 0) type))
+             data)))
+    (is-true (clim-pdf::font-embeddable-p (font-file 0)))
+    (is-true (clim-pdf::font-embeddable-p (font-file 4)))
+    (is-true (clim-pdf::font-embeddable-p (font-file 8)))
+    (is (not (clim-pdf::font-embeddable-p (font-file 2))))
+    (is (not (clim-pdf::font-embeddable-p (font-file #x200))))))

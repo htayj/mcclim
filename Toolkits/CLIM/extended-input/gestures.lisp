@@ -298,12 +298,12 @@
           (return-from character-from-gesture-spec device-name)))))
   (:method ((gestures list))
     (dolist (entry gestures)
-      (if (typep entry 'physical-gesture)
-          (destructuring-bind (type device-name modifier-state) entry
-            (when (and (typep type 'keyboard-gesture-type)
-                       (eql modifier-state 0)
-                       (characterp device-name))
-              (return-from character-from-gesture-spec device-name))))
+      (when (typep entry 'physical-gesture)
+        (destructuring-bind (type device-name modifier-state) entry
+          (when (and (typep type 'keyboard-gesture-type)
+                     (eql modifier-state 0)
+                     (characterp device-name))
+            (return-from character-from-gesture-spec device-name))))
       (when-let ((result (character-from-gesture-spec entry)))
         (return-from character-from-gesture-spec result)))))
 

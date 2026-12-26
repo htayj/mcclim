@@ -54,3 +54,15 @@
                        :dashes (line-style-dashes style)
                        :joint-shape (line-style-joint-shape style)
                        :cap-shape (line-style-cap-shape style)))))
+
+(define-planted-defect drawing.foreign-glyphs-measured-narrow
+    (:suite :mcclim.properties.drawing
+     :method (clim-postscript-font:foreign-character-metrics (clim-pdf::pdf-medium t t)))
+  (lambda (medium font-info char)
+    (alexandria:when-let ((metrics (call-original medium font-info char)))
+      (make-instance 'clim-postscript-font:char-metrics
+                     :width (/ (clim-postscript-font::char-width metrics) 2)
+                     :ascent (clim-postscript-font::char-ascent metrics)
+                     :descent (clim-postscript-font::char-descent metrics)
+                     :xmin (clim-postscript-font::char-xmin metrics)
+                     :xmax (clim-postscript-font::char-xmax metrics)))))

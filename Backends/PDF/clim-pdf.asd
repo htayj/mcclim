@@ -5,12 +5,14 @@
                "cl-pdf"
                "cl-pdf-parser"
                "flexi-streams"
+               "mcclim-fonts/truetype"
                "clim-postscript"
                "clim-postscript-font")
   :serial t
   :components ((:file "package")
                (:file "paper")
                (:file "class")
+               (:file "fonts")
                (:file "graphics")
                (:file "sheet")
                (:file "output-destination"))

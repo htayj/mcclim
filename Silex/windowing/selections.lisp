@@ -8,7 +8,7 @@
 ;;;
 ;;; Selection protocol implementation. This is a hybrid abstraction that is
 ;;; meant to work with producer/consumer and with store/load clipboard systems.
-;;; 
+;;;
 ;;; This file provides also a default implementation for BASIC-PORT that works
 ;;; on boxes contained in the image. Notably BOX argument is specialized to
 ;;; symbol, so it provides an implementation for :LOCAL-SELECTION and a fallback

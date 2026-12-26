@@ -98,7 +98,7 @@
    (lock
     :initform (make-recursive-lock "port lock")
     :accessor port-lock)
-   (text-style-mappings :initform (make-hash-table :test #'eq)
+   (text-style-mappings :initform (make-shared-table #'eq #'sxhash)
                         :reader port-text-style-mappings)
    (focused-sheet :initform nil :accessor port-focused-sheet
                   :reader port-keyboard-input-focus
@@ -633,9 +633,9 @@
   (when (null port)
     (setq port (find-port :server-path server-path)))
   (map-over-grafts #'(lambda (graft)
-                       (if (and (eq orientation (graft-orientation graft))
-                                (eq units (graft-units graft)))
-                           (return-from find-graft graft)))
+                       (when (and (eq orientation (graft-orientation graft))
+                                  (eq units (graft-units graft)))
+                         (return-from find-graft graft)))
                    port)
   (make-graft port :orientation orientation :units units))
 

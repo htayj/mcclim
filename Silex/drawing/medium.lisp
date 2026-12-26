@@ -670,7 +670,7 @@ it does not, an operation other than BOOLE-1 is an error.")
   (let (text-transf dx dy)
     (labels ((text-transf ()
                (or text-transf
-                   (let ((base-transf (medium-device-transformation medium)))
+                   (let ((base-transf (medium-transformation medium)))
                      (if transform-glyphs
                          (draw-text-rotation* x y toward-x toward-y)
                          (with-transformed-positions*

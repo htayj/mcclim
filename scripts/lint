@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/lint [--update]
+
+Checks the Lisp files of the tree with Mallet, as .mallet.lisp says. Fails on each
+finding and on each piece of code that Mallet could not check, except for those that
+scripts/lint-known.txt lists with their number, rule and file. That list only shrinks:
+an entry with a number that is too high fails too.
+
+  --update   lower the numbers in the list to what is still found
+USAGE
+}
+
+update=
+case "${1:-}" in
+  '') ;;
+  --update) update=1 ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+if ! command -v mallet > /dev/null; then
+  echo "Run this through the flake: nix develop .#lint -c $0" >&2
+  exit 2
+fi
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+root=$(pwd -P)
+source scripts/scratch.sh
+known=scripts/lint-known.txt
+out=$(mktemp -d "$TMPDIR/mcclim-lint.XXXXXX")
+trap 'rm -rf "$out"' EXIT
+
+files=()
+while IFS= read -r -d '' file; do
+  if [ -e "$file" ]; then files+=("$file"); fi
+done < <(git ls-files -z --cached --others --exclude-standard -- '*.lisp' '*.asd')
+
+status=0
+mallet --config .mallet.lisp --no-color --format line --verbose "${files[@]}" \
+  > "$out/stdout" 2> "$out/stderr" || status=$?
+if [ "$status" -gt 1 ]; then
+  cat "$out/stdout" "$out/stderr"
+  echo "FAIL: mallet did not run (exit $status)"
+  exit 1
+fi
+
+sed "s|^$root/||" "$out/stdout" "$out/stderr" | awk '
+  /^[[:space:]]*$/ || /^(✗|✓) / { next }
+  match($0, /^[^:]+:[0-9]+:[0-9]+: /) {
+    file = substr($0, 1, index($0, ":") - 1)
+    if ($0 ~ /: Mallet did not check this code$/) { print "not-checked\t" file "\t" $0; next }
+    if (match($0, /\[[a-z*-]+\]$/)) {
+      print substr($0, RSTART + 1, RLENGTH - 2) "\t" file "\t" $0; next
+    }
+  }
+  { print "unknown-output\t-\t" $0 }' > "$out/found"
+
+if awk -F '\t' -v known="$known" -v update="$update" -v new="$out/known" '
+  function report(line) { print line; failed = 1 }
+  FILENAME == known {
+    split($0, field, " ")
+    key = field[2] "\t" substr($0, length(field[1]) + length(field[2]) + 3)
+    if (key in allowed) report("Twice in " known ": " $0)
+    allowed[key] = field[1]; order[++entries] = key
+    next
+  }
+  { key = $1 "\t" $2; count[key]++; lines[key] = lines[key] $3 "\n"; if (!(key in seen)) { seen[key]; keys[++number] = key } }
+  END {
+    for (i = 1; i <= number; i++) {
+      key = keys[i]
+      limit = (key in allowed) ? allowed[key] : 0
+      if (count[key] > limit) {
+        printf "%s", lines[key]; failed = 1
+        if (limit > 0) print "  " known " allows " limit " of these"
+      }
+    }
+    for (i = 1; i <= entries; i++) {
+      key = order[i]; split(key, part, "\t"); left = count[key] + 0
+      if (left < allowed[key] && !update)
+        report(known ": " allowed[key] " " part[1] " " part[2] ", but only " left " left; run scripts/lint --update")
+      if (left > allowed[key]) left = allowed[key]
+      if (left > 0) print left " " part[1] " " part[2] > new
+    }
+    exit failed
+  }' "$known" "$out/found"; then
+  result=0
+else
+  result=1
+fi
+
+if [ -n "$update" ]; then
+  touch "$out/known"
+  cp "$out/known" "$known"
+fi
+if [ "$result" -ne 0 ]; then
+  echo "FAIL"
+  exit 1
+fi
+echo "PASS: ${#files[@]} files, $(awk '{ sum += $1 } END { print sum + 0 }' "$known") known findings"
