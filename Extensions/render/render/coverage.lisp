@@ -454,7 +454,7 @@ first column and row and the ones after the last of a rectangle around these pix
   (declare (type image-index x1 y1) (type image-dimension x2 y2))
   (multiple-value-bind (edges min-x min-y max-x max-y)
       (contour-edges contours transformation)
-    (when edges
+    (when (and edges (plusp max-x) (plusp max-y))
       (flet ((pixel-index (value)
                (floor (alexandria:clamp value 0 +image-dimension-limit+))))
         (let ((left (max x1 (pixel-index min-x)))

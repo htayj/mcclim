@@ -33,8 +33,13 @@
 (define-planted-defect render.contours-are-drawn-one-by-one
     (:suite :mcclim.properties.render :function mcclim-render::map-contour-coverage)
   (lambda (contours &rest arguments)
-    (dolist (contour contours (values-list (subseq arguments 2 6)))
-      (apply #'call-original (list contour) arguments))))
+    (loop for contour in contours
+          for (a b c d) = (multiple-value-list
+                           (apply #'call-original (list contour) arguments))
+          when (< a c)
+            minimize a into x1 and minimize b into y1
+            and maximize c into x2 and maximize d into y2
+          finally (return (values (or x1 0) (or y1 0) (or x2 0) (or y2 0))))))
 
 (define-planted-defect render.miters-are-cut-off
     (:suite :mcclim.properties.render :function mcclim-render::outer-joint-points)

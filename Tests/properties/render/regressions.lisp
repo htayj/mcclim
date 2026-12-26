@@ -157,3 +157,6 @@
 
 (define-regression render.a-line-is-noted-near-itself.short-line
   render.a-line-is-noted-near-itself (20 15 25 18) 1)
+
+(define-regression render.a-line-is-noted-near-itself.outside-of-the-image
+  render.a-line-is-noted-near-itself (-9 -8 -5 -6) 1)
