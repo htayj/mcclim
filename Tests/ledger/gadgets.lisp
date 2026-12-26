@@ -92,3 +92,45 @@
     (destructuring-bind (light dark) (sides :outset)
       (is (< (reduce #'+ dark) 1 (reduce #'+ light))))
     (is (equal (reverse (sides :outset)) (sides :inset)))))
+
+(define-application-frame ledger-text-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (field :text-field :value (format nil "one~%two"))
+          (editor :text-editor :value (format nil "one~%two")))
+  (:layouts (default (vertically () field editor))))
+
+(test ledger.text-field-newlines
+  "A text field keeps a text with a newline in one line, whichever way it comes in."
+  (with-ledger-frame (frame 'ledger-text-frame)
+    (let ((text (format nil "one~%two")))
+      (loop for (name line-count) in '((field 1) (editor 2))
+            for gadget = (find-pane-named frame name)
+            for buffer = (climi::editor-buffer gadget)
+            for height = (nth-value 1 (climi::edward-buffer-extent gadget))
+            do (flet ((check (way)
+                        (is (string= text (gadget-value gadget)) "~S by ~A" name way)
+                        (is (= line-count (cluffer:line-count buffer)) "~S by ~A" name way)
+                        (is (= height (nth-value 1 (climi::edward-buffer-extent gadget))))))
+                 (check :value)
+                 (setf (gadget-value gadget) text)
+                 (check :setter)
+                 (clime:publish-selection gadget :clipboard text 'string)
+                 (clime:publish-selection gadget :primary text 'string)
+                 (dolist (way '(climi::ie-paste climi::ie-yank-kill-ring
+                                climi::ie-request-primary))
+                   (setf (gadget-value gadget) "")
+                   (funcall way gadget buffer nil 1)
+                   (check way)))))))
+
+(test ledger.text-field-newline-ends-a-word
+  "In a text field a newline ends a word, as a space does."
+  (with-ledger-frame (frame 'ledger-text-frame)
+    (let* ((field (find-pane-named frame 'field))
+           (buffer (climi::editor-buffer field)))
+      (climi::ie-beginning-of-line field buffer nil 1)
+      (climi::ie-delete-word field buffer nil 1)
+      (is (string= (format nil "~%two") (gadget-value field)))
+      (climi::ie-end-of-line field buffer nil 1)
+      (climi::ie-erase-word field buffer nil 1)
+      (is (string= (string #\Newline) (gadget-value field))))))

@@ -320,6 +320,30 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
     input.editor.types-share-an-editor
   0 :second t t)
 
+(define-regression input.editor.every-newline-makes-a-line.down-to-the-second-line
+    input.editor.every-newline-makes-a-line
+  "ab
+b" :set-buffer :next-line 0)
+
+(define-regression input.editor.every-newline-makes-a-line.kill-the-first-line
+    input.editor.every-newline-makes-a-line
+  "ab
+b" :set-buffer :kill-line 0)
+
+(define-regression input.editor.the-text-of-a-result-has-lines.backward
+    input.editor.the-text-of-a-result-has-lines
+  "ab
+b" :backward-word)
+
+(define-regression input.editor.the-text-of-a-result-has-lines.delete
+    input.editor.the-text-of-a-result-has-lines
+  "ab" :delete)
+
+(define-regression input.editor.a-click-keeps-the-lines-of-a-result.two-lines
+    input.editor.a-click-keeps-the-lines-of-a-result
+  "ab
+b")
+
 (define-regression input.editor.types-share-an-editor.default-of-keyword-alone
     input.editor.types-share-an-editor
   6 :alone t nil)
@@ -367,3 +391,27 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.types-share-an-editor.default-of-expression-second-blank
     input.editor.types-share-an-editor
   11 :second t t)
+
+(define-regression input.buffer.linear-positions-match-a-string.three-lines
+    input.buffer.linear-positions-match-a-string
+  ((:put 0 #\a) (:put 1 #\Newline) (:put 2 #\b) (:put 3 #\Newline)) 1)
+
+(define-regression input.editor.a-rescan-removes-the-noise-strings-behind-it.before-and-behind
+    input.editor.a-rescan-removes-the-noise-strings-behind-it
+  (:noise #\a #\Newline :noise #\a) 2 :set-buffer)
+
+(define-regression input.buffer.cursors-compare-like-their-positions.far-apart
+    input.buffer.cursors-compare-like-their-positions
+  "a
+b" 40 ((0 40) (40 0) (3 2) (1 1)))
+
+(define-regression input.gadget.keeps-the-value-it-is-given.newline-in-a-field
+    input.gadget.keeps-the-value-it-is-given
+  :field "a
+b" "
+")
+
+(define-regression input.gadget.deletes-one-character.newline-in-a-field
+    input.gadget.deletes-one-character
+  :field "a
+b" 1)

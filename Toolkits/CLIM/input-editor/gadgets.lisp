@@ -38,15 +38,19 @@
       (call-next-method)
       (beep sheet)))
 
+;;; A gadget without line breaks keeps the newlines of a text inside its line.
+(defun insert-gadget-text (gadget items)
+  (let ((cursor (edit-cursor gadget)))
+    (if (allow-line-breaks gadget)
+        (smooth-insert-input cursor items)
+        (smooth-insert-line cursor items))))
+
 (defmethod ie-yank-kill-ring
     ((sheet text-editing-gadget) (buffer cluffer:buffer) event numarg)
   (declare (ignore event numarg))
   (when (editable-p sheet)
-    (let ((cursor (edit-cursor sheet)))
-      (find-slide sheet :yank cursor)
-      (if (allow-line-breaks sheet)
-          (smooth-insert-input cursor (edward-yank-kill sheet))
-          (smooth-insert-line  cursor (edward-yank-kill sheet))))))
+    (find-slide sheet :yank (edit-cursor sheet))
+    (insert-gadget-text sheet (edward-yank-kill sheet))))
 
 (defmethod ie-yank-next-item
     ((sheet text-editing-gadget) (buffer cluffer:buffer) event numarg)
@@ -75,7 +79,7 @@
            (unless (emptyp string)
              (if (mark-attached-p slide)
                  (smooth-replace-line slide string)
-                 (smooth-insert-line (edit-cursor sheet) string)))))))
+                 (insert-gadget-text sheet string)))))))
 
 (defmethod ie-request-primary
     ((sheet text-editing-gadget) (buffer cluffer:buffer) event numeric-argument)
@@ -92,7 +96,7 @@
                                                         (pointer-event-y event))
              (smooth-set-position (edit-cursor sheet) line position)))
          (if-let ((string (climb:request-selection sheet :primary 'string)))
-           (smooth-insert-input (edit-cursor sheet) string)
+           (insert-gadget-text sheet string)
            (beep sheet)))))
 
 (defun fix-cursors (gadget)
@@ -121,12 +125,8 @@
 
 (defmethod (setf gadget-value) (new-value (sheet text-editing-gadget) &rest args)
   (declare (ignore args))
-  (loop with buffer = (editor-buffer sheet)
-        with cursor = (edit-cursor sheet)
-          initially
-             (smooth-clean-buffer buffer cursor)
-        for ch across new-value do
-          (smooth-insert-item cursor ch))
+  (smooth-clean-buffer (editor-buffer sheet) (edit-cursor sheet))
+  (insert-gadget-text sheet new-value)
   (change-space-requirements sheet)
   (dispatch-repaint sheet (sheet-region sheet)))
 
@@ -253,7 +253,7 @@
                        (draw-line* sheet cx1 underline-y cx2 underline-y
                                    :line-thickness 2))))))
              (draw-line (line)
-               (let ((string (line-string line)))
+               (let ((string (shown-line-string line)))
                  (and select-slide
                       (fix-select select-slide line string #'draw-rect))
                  (draw-text* sheet string 0 current-y :align-x :left :align-y :top)

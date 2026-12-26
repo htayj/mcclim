@@ -424,3 +424,58 @@ to the right and lower side."
                                                (redisplay-image fresh)))))
           (destroy-redisplay-stream stream)
           (destroy-redisplay-stream fresh))))))
+
+;;; Extents
+
+(defun check-extents (record)
+  "Each record of the redisplay is as large as its children together."
+  (when (member (class-name (class-of record))
+                '(climi::standard-sequence-output-record climi::standard-updating-output-record))
+    (holds (equal (mapcar #'redisplay-round
+                          (multiple-value-list (climi::%tree-recompute-extent* record)))
+                  (mapcar #'redisplay-round
+                          (multiple-value-list (bounding-rectangle* record))))
+           "record ~S" record))
+  (map-over-output-records #'check-extents record))
+
+(defproperty redisplay.extents-cover-the-children
+    ((document (gen-redisplay-document)) (script (gen-redisplay-script)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (do-redisplay-steps (session ran document script)
+    (check-extents (session-record session))))
+
+(defvar *extent-reads* 0)
+
+(defclass counted-row (standard-updating-output-record) ())
+
+(defmethod bounding-rectangle* :before ((record counted-row))
+  (incf *extent-reads*))
+
+(defun count-extent-reads (row-count first-row)
+  "How often the extents of ROW-COUNT kept rows are read when a row is added at FIRST-ROW."
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((stream (make-redisplay-stream port (first *redisplay-sizes*)))
+           (ids (alexandria:iota row-count))
+           (record (updating-output (stream :unique-id :rows)
+                     (dolist (id ids)
+                       (updating-output (stream :unique-id id :cache-value id
+                                                :record-type 'counted-row)
+                         (redisplay-draw-block stream 1))))))
+      (setf ids (append (subseq ids 0 first-row) (list :new) (nthcdr first-row ids)))
+      (unwind-protect
+           (let ((*extent-reads* 0))
+             (redisplay record stream)
+             *extent-reads*)
+        (destroy-redisplay-stream stream)))))
+
+(defproperty redisplay.extents-are-read-a-few-times-for-each-row
+    ((place (gen-member :first :middle :last)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (flet ((reads (count)
+           (/ (count-extent-reads count (ecase place
+                                          (:first 0)
+                                          (:middle (floor count 2))
+                                          (:last count)))
+              count)))
+    (let ((few (reads 40)) (many (reads 160)))
+      (holds (< many (* 3/2 few)) "~S for each of 40 rows, ~S for each of 160" few many))))

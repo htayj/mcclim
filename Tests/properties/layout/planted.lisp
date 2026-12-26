@@ -70,3 +70,9 @@
   (lambda (pane)
     (declare (ignore pane))
     t))
+
+(define-planted-defect layout.only-the-parent-is-the-viewport
+    (:suite :mcclim.properties.layout :method (pane-viewport (sheet)))
+  (lambda (pane)
+    (let ((parent (sheet-parent pane)))
+      (and (typep parent 'climi::viewport-pane) parent))))

@@ -123,12 +123,17 @@
     record nil)
     (setf (old-marked record) old-marked)))
 
-(defun compute-new-output-records/update-parent (record stream)
+(defun compute-new-output-records/update-parent (record stream &optional x y)
+  "Put RECORD in the current output record, with its origin at X and Y if they are given."
   ;; Don't add this record repeatedly to a parent updating-output-record.
   (let ((old-parent (output-record-parent record))
         (new-parent (stream-current-output-record stream)))
     (unless (eq old-parent new-parent)
-      (delete-output-record record old-parent)
+      (delete-output-record record old-parent))
+    ;; A record that has no parent moves without computing the extent of a parent.
+    (when x
+      (set-output-record-origin* record x y))
+    (unless (eq old-parent new-parent)
       (add-output-record record new-parent)))
   ;; The cache may be redisplayed too, so always ensure the element to its map.
   (add-to-map (parent-cache record)
@@ -144,14 +149,16 @@
   ;; We need to ensure that there is no open text line so that
   ;; WITH-NEW-OUTPUT-RECORD won't add the line as a SUB-RECORD when the line.
   (stream-close-text-output-record stream)
-  (unless (zerop (output-record-count record))
-    (let ((sub-record (sub-record record)))
-      (setf (rectangle-edges* (old-bounds record))
-            (rectangle-edges* sub-record))
-      (delete-output-record sub-record record)))
-  (setf (output-record-complete-p record) nil)
   (let ((cursor (stream-text-cursor stream))
-        (*unnamed-output-count* 0))
+        (*unnamed-output-count* 0)
+        (*discarded-output-records* *discarded-output-records*))
+    (unless (zerop (output-record-count record))
+      (let ((sub-record (sub-record record)))
+        (setf (rectangle-edges* (old-bounds record))
+              (rectangle-edges* sub-record))
+        (delete-output-record sub-record record)
+        (push sub-record *discarded-output-records*)))
+    (setf (output-record-complete-p record) nil)
     (tracking-cursor (stream cursor record)
       (with-stream-draw-record (stream record)
         (with-new-output-record (stream 'standard-sequence-output-record r)
@@ -401,9 +408,9 @@
                (dy (- cy sy))
                (cleanp (= dx dy 0)))
           (set-updating-output-status record (if cleanp :select :modify))
-          (compute-new-output-records/update-parent record stream)
-          (when (not cleanp)
-            (set-output-record-origin* record cx cy))
+          (if cleanp
+              (compute-new-output-records/update-parent record stream)
+              (compute-new-output-records/update-parent record stream cx cy))
           (setf (stream-cursor-position stream)
                 (output-record-end-cursor-position record))))))))
 
