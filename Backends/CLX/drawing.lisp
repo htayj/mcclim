@@ -15,10 +15,9 @@
 
 (defun make-clx-render-color (r g b a)
   ;; Hmm, XRender uses pre-multiplied alpha, how useful!
-  (vector (clamp (truncate (* #xffff a r)) 0 #xffff)
-          (clamp (truncate (* #xffff a g)) 0 #xffff)
-          (clamp (truncate (* #xffff a b)) 0 #xffff)
-          (clamp (truncate (* #xffff a)) 0 #xffff)))
+  (flet ((channel (value)
+           (clamp (* #x101 (climi::color-octet value)) 0 #xffff)))
+    (vector (channel (* a r)) (channel (* a g)) (channel (* a b)) (channel a))))
 
 (defun make-clx-render-image/argb32 (pattern)
   (flet ((premultiply-alpha (val)
@@ -27,9 +26,9 @@
                  (g (ldb (byte 8 8) val))
                  (b (ldb (byte 8 0) val)))
              (logior (ash a 24)
-                     (ash (truncate (* a r) #xff) 16)
-                     (ash (truncate (* a g) #xff) 8)
-                     (ash (truncate (* a b) #xff) 0)))))
+                     (ash (round (* a r) #xff) 16)
+                     (ash (round (* a g) #xff) 8)
+                     (ash (round (* a b) #xff) 0)))))
     (let* ((w (ceiling (pattern-width pattern)))
            (h (ceiling (pattern-height pattern)))
            (array (make-array (list h w) :element-type '(unsigned-byte 32))))

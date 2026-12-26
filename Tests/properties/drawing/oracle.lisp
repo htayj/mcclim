@@ -399,12 +399,6 @@ may be inked, and TIPS pairs of a vertex and the tip of its miter."
 
 (defparameter *drawing-background* #xFFFFFFFF)
 
-(defun drawing-same-color-p (expected actual)
-  "One level apart is the same color, because MAKE-RGB-COLOR may return a neighbor."
-  (if (= expected *drawing-background*)
-      (= expected actual)
-      (<= (pixel-distance expected actual) 1)))
-
 (defparameter *drawing-rounding-tolerance* 16
   "The coverage of a pixel on an edge may change with rounding.")
 
@@ -438,7 +432,7 @@ decides it; where that one is not certain, any pixel will do."
                                 (:out))
                            finally (return *drawing-background*))))))
         (when expected
-          (holds (drawing-same-color-p expected (pixel image x y)) "at pixel (~D ~D)" x y))))
+          (holds (= expected (pixel image x y)) "at pixel (~D ~D)" x y))))
     (classify (if (plusp inside) :inside-sampled :nothing-inside))))
 
 (defun drawing-image-of (operation &rest options)

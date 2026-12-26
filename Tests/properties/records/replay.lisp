@@ -337,35 +337,36 @@ its record's rectangle does not touch."
     ((scene (gen-scene)) (before (gen-ascii-string)) (inside (gen-ascii-string))
      (ink (gen-ink)) (text-style (gen-text-style)) (dx (gen-records-coordinate)))
     (:suite :mcclim.properties.records :cost :heavy)
-  (flet ((run (divert)
-           (let ((result nil))
-             (with-raster-image (stream)
-               (records-only-recording (stream)
-                 (with-drawing-options (stream :ink (realize ink)
-                                               :text-style (realize text-style)
-                                               :transformation
-                                               (make-translation-transformation dx 0))
-                   (write-string before stream)
-                   (when divert
-                     (let ((record (with-output-to-output-record (stream)
-                                     (holds (equal (multiple-value-list
-                                                    (stream-cursor-position stream))
-                                                   '(0 0)))
-                                     (write-string inside stream)
-                                     (draw-scene stream scene))))
-                       (holds (null (output-record-parent record)))
-                       (holds (equal (apply #'concatenate 'string
-                                            (records-text-strings record))
-                                     inside))))
-                   (stream-close-text-output-record stream)
-                   (let ((history (stream-output-history stream)))
-                     (holds (eq (stream-current-output-record stream) history))
-                     (setf result (list (records-stream-state stream)
-                                        (output-record-count history)
-                                        (records-edges history)
-                                        (records-text-strings history)))))))
-             result)))
-    (holds (equalp (run t) (run nil)))))
+  (let ((ink (realize ink)))
+    (flet ((run (divert)
+             (let ((result nil))
+               (with-raster-image (stream)
+                 (records-only-recording (stream)
+                   (with-drawing-options (stream :ink ink
+                                                 :text-style (realize text-style)
+                                                 :transformation
+                                                 (make-translation-transformation dx 0))
+                     (write-string before stream)
+                     (when divert
+                       (let ((record (with-output-to-output-record (stream)
+                                       (holds (equal (multiple-value-list
+                                                      (stream-cursor-position stream))
+                                                     '(0 0)))
+                                       (write-string inside stream)
+                                       (draw-scene stream scene))))
+                         (holds (null (output-record-parent record)))
+                         (holds (equal (apply #'concatenate 'string
+                                              (records-text-strings record))
+                                       inside))))
+                     (stream-close-text-output-record stream)
+                     (let ((history (stream-output-history stream)))
+                       (holds (eq (stream-current-output-record stream) history))
+                       (setf result (list (records-stream-state stream)
+                                          (output-record-count history)
+                                          (records-edges history)
+                                          (records-text-strings history)))))))
+               result)))
+      (holds (equalp (run t) (run nil))))))
 
 ;;; Text records
 

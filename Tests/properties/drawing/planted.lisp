@@ -20,6 +20,18 @@
       (when ink
         (setf (medium-ink medium) ink)))))
 
+(define-planted-defect drawing.close-colors-are-one-object
+    (:suite :mcclim.properties.drawing :function make-rgb-color)
+  (let ((colors (make-hash-table :test #'equal)))
+    (lambda (&rest components)
+      (alexandria:ensure-gethash (mapcar #'climi::color-octet components) colors
+                                 (apply #'call-original components)))))
+
+(define-planted-defect drawing.pixels-are-truncated
+    (:suite :mcclim.properties.drawing :function climi::color-octet)
+  (lambda (value)
+    (values (truncate (* 255 value)))))
+
 (define-planted-defect drawing.painters-order-reversed
     (:suite :mcclim.properties.drawing :function draw-scene)
   (lambda (stream scene)

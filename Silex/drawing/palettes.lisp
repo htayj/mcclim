@@ -46,12 +46,12 @@
 (defmethod add-color-to-palette ((palette standard-palette) &rest colors)
   (dolist (color colors)
     (check-type color (or color layered-color))
-    (pushnew color (palette-colors palette)))
+    (pushnew color (palette-colors palette) :test #'design-equalp))
   nil)
 
 (defmethod remove-color-from-palette ((palette standard-palette) &rest colors)
   (dolist (color colors)
-    (alexandria:removef (palette-colors palette) color))
+    (alexandria:removef (palette-colors palette) color :test #'design-equalp))
   nil)
 
 (defgeneric find-named-color (name palette &key errorp)

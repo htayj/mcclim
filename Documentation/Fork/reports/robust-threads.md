@@ -218,12 +218,12 @@ replays, the parity probes, the full seeds and CLX and SDL2 were not run here.
 | Table | Shared by | Synchronized | State |
 |---|---|---|---|
 | The 8 above | See above | Fixed, see above | Tested, passes |
-| `*color-hash-table*` | All frames | Yes, SBCL synchronizes weak tables | Tested, passes. Two processes may get two objects for one color |
+| `*named-colors*` | All frames | Yes, a shared table | Tested, passes. Other colors are in no table |
 | `:selection-boxes`, `:selection-actions` of a port | Frames of a port | No, but used under the port lock | Tested, passes |
 | `clim->resource`, `sdl2->resource`, `sdl2->manager` (SDL2) | Frames of a port | Yes | Read. `register-resource` still tests and inserts in two steps; see "Seen once" in `robust-faults.md` for its failed assertion |
 | `sdl2::*user-events*` | All SDL2 ports | Yes | Read |
 | `design-cache` (CLX) | Frames of a port | Yes, weak | Read |
-| `color-table` (CLX) | Frames of a port | No | Read: `ensure-gethash` without a lock, `Backends/CLX/medium.lisp:19`. Suspected |
+| `color-table` (CLX) | Frames of a port | Yes, a shared table | Read. Unused on true color screens |
 | `cursor-table` (CLX) | Frames of a port | No | Read: written when the port is made |
 | `help-buffers` (CLX) | One mirror | No | Read: one frame, unless another process draws into it |
 | `font-loader-cache`, `font-family-cache`, `font-direct-cache`, `back-memory-cache` | Frames of a port, the last one all ports | No, but used under `*zpb-font-lock*` | Read |
@@ -312,7 +312,7 @@ collection was suspected, and is not the cause: it woke the reader 0 of 20 times
 | `destroyed-windows-keep-cursors` | `sheets.port-lock-keeps-invariants` |
 | `port-lock-excludes-nobody` | `shared.selections` |
 | `commands-hold-the-port`: a command runs under the port lock | `frames.fault-does-not-stop-neighbour` |
-| `close-grays-are-one-color` | `shared.colors` |
+| `named-colors-are-not-shared` | `shared.colors` |
 
 - The properties with a known failure have no planted defect of their own, because the
   planted check skips them. The trial fixes above show that they can pass.

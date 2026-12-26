@@ -64,7 +64,7 @@ with a non-`stroke-drawing-fn' drawing function is equivalent to
 a `drawing-options' with a `stroke-drawing-fn' drawing function."
   (let ((f1 (drawing-options-face o1))
         (f2 (drawing-options-face o2)))
-    (and (equal (face-ink f1) (face-ink f2))
+    (and (climi::design-equalp (face-ink f1) (face-ink f2))
          (equal (face-style f1) (face-style f2))
          (or (not (eq (drawing-options-function o1)
                       +default-stroke-drawer-dispatcher+))
