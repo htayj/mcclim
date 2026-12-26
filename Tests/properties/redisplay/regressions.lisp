@@ -66,3 +66,16 @@
 (define-regression redisplay.text.transformation-does-not-move-stream-text.pin-1
     redisplay.text.transformation-does-not-move-stream-text
   "aW" 7 5 1 0)
+
+(define-regression redisplay.extents-are-read-a-few-times-for-each-row.first
+    redisplay.extents-are-read-a-few-times-for-each-row
+  :first)
+
+(define-regression redisplay.extents-are-read-a-few-times-for-each-row.last
+    redisplay.extents-are-read-a-few-times-for-each-row
+  :last)
+
+(define-regression redisplay.extents-cover-the-children.kept-moved-changed-removed
+    redisplay.extents-cover-the-children
+  (:document (:row 0 :text 0) (:row 1 :text 1) (:row 2 :rectangle 3) (:row 3 :nested 1))
+  (:script ((:set 0 3) (:delete 1) (:insert 1 (:row 4 :rectangle 2))) ((:delete 3) (:swap 0 1))))

@@ -505,12 +505,23 @@ the associated sheet can be determined."
     (when-let ((sheet (find-output-record-sheet record)))
       (note-output-record-got-sheet child sheet))))
 
+(defvar *discarded-output-records* '()
+  "The old contents of the records that are being displayed again, one tree for each.")
+
+;;; What is kept moves from the old contents to the new ones, one child at a time. The rest
+;;; is thrown away, so its extent is not computed again for each child that leaves.
+(defun discarded-output-record-p (record)
+  (and *discarded-output-records*
+       (loop for parent = (output-record-parent record)
+             while parent do (setf record parent)
+             finally (return (member record *discarded-output-records* :test #'eq)))))
+
 (defmethod delete-output-record :around (child (record compound-output-record)
                                          &optional (errorp t))
   (declare (ignore errorp))
   (let ((childp (eq (output-record-parent child) record)))
     (multiple-value-prog1 (call-next-method)
-      (when childp
+      (when (and childp (not (discarded-output-record-p record)))
         (with-bounding-rectangle* (x1 y1 x2 y2) child
           (recompute-extent-for-changed-child record child x1 y1 x2 y2))))))
 

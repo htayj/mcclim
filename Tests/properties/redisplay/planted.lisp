@@ -52,3 +52,14 @@
     (let ((record (apply #'call-original stream arguments)))
       (setf (climi::graphics-state-transformation record) (medium-transformation stream))
       record)))
+
+(define-planted-defect redisplay.each-kept-row-computes-the-old-extent
+    (:suite :mcclim.properties.redisplay :function climi::discarded-output-record-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.live-extents-are-not-computed
+    (:suite :mcclim.properties.redisplay
+     :method (recompute-extent-for-changed-child (climi::compound-output-record t t t t t)))
+  (lambda (record &rest arguments)
+    (declare (ignore arguments))
+    record))
