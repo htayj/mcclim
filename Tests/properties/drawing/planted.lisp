@@ -44,3 +44,13 @@
     (destructuring-bind (width height x y baseline)
         (multiple-value-list (apply #'call-original medium string options))
       (values width height (if (> (length string) 2) (- x 4) x) y baseline))))
+
+(define-planted-defect drawing.device-units-called-normal
+    (:suite :mcclim.properties.drawing :function climi::line-style-in-device-units)
+  (lambda (line-style medium)
+    (let ((style (call-original line-style medium)))
+      (make-line-style :unit :normal
+                       :thickness (line-style-thickness style)
+                       :dashes (line-style-dashes style)
+                       :joint-shape (line-style-joint-shape style)
+                       :cap-shape (line-style-cap-shape style)))))

@@ -28,9 +28,6 @@
                              postscript-font-medium)
   ())
 
-(defmacro postscript-medium-graphics-state (medium)
-  `(first (slot-value (medium-sheet ,medium) 'graphics-state-stack)))
-
 ;;;; Stream
 (defvar *default-postscript-title* "")
 
@@ -49,7 +46,6 @@
    (for :initarg :for)
    (current-page :initform 0)
    (document-fonts :initform '())
-   (graphics-state-stack :initform '())
    (pages  :initform nil :accessor postscript-pages)))
 
 (defun make-postscript-stream (port device-type

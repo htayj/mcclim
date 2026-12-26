@@ -123,11 +123,27 @@
     (let ((id (ensure-resource-id (medium (cons :clip region))
                 (cl-who:with-html-output (drawable (medium-drawable medium))
                   (:defs (:|clipPath| :id ^resource-id (draw-design medium region)))))))
-      (values :clip (url id))))
-  (:method ((medium svg-medium) (region standard-region-complement))
-    (error "SVG: Unsupported clip ~s." 'standard-region-complement))
-  (:method ((medium svg-medium) (region standard-region-intersection))
-    (error "SVG: Unsupported clip ~s." 'standard-region-intersection)))
+      (values :clip (url id)))))
+
+(defmethod medium-clip :around ((medium svg-medium) (region standard-region-union))
+  (let ((parts (region-set-regions region)))
+    (if (notany (alx:rcurry #'typep '(or region-set standard-region-complement)) parts)
+        (call-next-method)
+        (let* ((clips (loop for part in parts
+                            collect (multiple-value-list (medium-clip medium part))))
+               (id (ensure-resource-id (medium (cons :mask region))
+                     (cl-who:with-html-output (drawable (medium-drawable medium))
+                       (:defs nil nil
+                         (:mask :id ^resource-id :|maskUnits| "userSpaceOnUse"
+                          :x 0 :y 0 :width "100%" :height "100%"
+                          (loop for (kind value) in clips
+                                unless (eq kind :none)
+                                  do (cl-who:htm
+                                      (:g :clip-path (when (eq kind :clip) value)
+                                          :mask (when (eq kind :mask) value)
+                                          (:rect :x 0 :y 0 :width "100%" :height "100%"
+                                                 :fill "white"))))))))))
+          (values :mask (url id))))))
 
 (defmethod medium-clip ((medium svg-medium) (region standard-region-complement))
   (let ((id (ensure-resource-id (medium (cons :mask region))
@@ -177,10 +193,10 @@
 (defun uniform-design-values (design)
   (multiple-value-bind (r g b a) (color-rgba design)
     (values (format nil "#~2,'0x~2,'0x~2,'0x"
-                    (truncate (* r 255))
-                    (truncate (* g 255))
-                    (truncate (* b 255)))
-            (format nil "~,2f" a))))
+                    (round (* r 255))
+                    (round (* g 255))
+                    (round (* b 255)))
+            (format nil "~,3f" a))))
 
 (defgeneric medium-design-ink (medium design)
   (:method ((medium svg-medium) (design color))
@@ -203,6 +219,9 @@
             (fmt mxx) (fmt myx)
             (fmt mxy) (fmt myy)
             (fmt  tx) (fmt  ty))))
+
+(defmethod medium-miter-limit ((medium svg-medium))
+  (/ (* 11 pi) 180))
 
 (defun svg-miter-limit (miter-limit-as-angle)
   ;; svg-miter-limit = miter-length / stroke-width = 1 / sin(theta/2)
@@ -313,13 +332,13 @@
                                        ((:bevel :none) "bevel")
                                        (:miter "miter")
                                        (:round "round")))
-                        (miter-limit (svg-miter-limit (medium-miter-limit medium))))
+                        (miter-limit (fmt (svg-miter-limit (medium-miter-limit medium)))))
                    (cl-who:htm
                      (:g :stroke-width thickness
                          :stroke-dasharray (format nil "~{~a~^ ~}" dashes)
                          :stroke-linecap cap-shape
                          :stroke-linejoin joint-shape
-                         :miter-limit miter-limit
+                         :stroke-miterlimit miter-limit
                          (funcall cont drawable)))))
                (configure-text ()
                  (multiple-value-bind (family face size)
@@ -342,27 +361,14 @@
     (cl-who:with-html-output (stream drawable)
       (let ((points (format nil "~{~a~^ ~}" (map 'list #'fmt coord-seq))))
         (if (or filled closed)
-            (cl-who:htm (:polygon  :points points))
+            (cl-who:htm (:polygon  :points points :fill-rule "evenodd" :clip-rule "evenodd"))
             (cl-who:htm (:polyline :points points)))))))
 
 (defmethod medium-draw-point* ((medium svg-medium) x y)
   (with-drawing-context (drawable medium :area)
-    (let* ((line-style (medium-line-style medium))
-           (thickness (line-style-effective-thickness line-style medium))
-           (radius (/ thickness 2)))
-      (case (line-style-cap-shape line-style)
-        (:round
-         (cl-who:with-html-output (drawable drawable)
-           (:circle :cx (fmt x) :cy (fmt y) :r (fmt radius))))
-        (:square
-         (cl-who:with-html-output (drawable drawable)
-           (:rect :x (fmt (- x radius)) :y (fmt (- y radius))
-                  :width (fmt thickness) :height (fmt thickness))))
-        (otherwise
-         (let* ((coord-seq (list (- x radius) y x (- y radius) (+ x radius) y x (+ y radius)))
-                (points (format nil "~{~a~^ ~}" (map 'list #'fmt coord-seq))))
-           (cl-who:with-html-output (drawable drawable)
-             (:polygon :points points))))))))
+    (let ((thickness (line-style-effective-thickness (medium-line-style medium) medium)))
+      (cl-who:with-html-output (drawable drawable)
+        (:circle :cx (fmt x) :cy (fmt y) :r (fmt (/ thickness 2)))))))
 
 (defmethod medium-draw-line* ((medium svg-medium) x1 y1 x2 y2)
   (with-drawing-context (drawable medium :path)
@@ -386,24 +392,20 @@
                        (when closed
                          (format str "Z "))))))
       (cl-who:with-html-output (drawable)
-        (:path :d points)))))
+        (:path :d points :fill-rule "evenodd" :clip-rule "evenodd")))))
 
-(defvar +angle-transformation+ (make-reflection-transformation* 0 0 1 0))
-
-(defun draw-sliced-ellipse (medium cx cy rx ry trans filled eta1 eta2)
-  ;; IMPORTANT compare angles /before/ the transformation.
-  (let ((lf (if (< 0 (- eta2 eta1) pi) 0 1))
-        (sf 0))
-    (climi::with-transformed-angles (+angle-transformation+ nil eta1 eta2)
-      (multiple-value-bind (x1 y1)
-          (climi::ellipse-point eta1 cx cy rx ry 0)
-        (multiple-value-bind (x2 y2)
-            (climi::ellipse-point eta2 cx cy rx ry 0)
-          (let ((points (format nil "M ~f ~f L ~f ~f A ~f ~f 0 ~a ~a ~f ~f L ~f ~f"
-                                cx cy   x1 y1   rx ry   lf sf x2 y2   cx cy)))
-            (with-drawing-context (drawable medium (if filled :area :path))
-              (cl-who:with-html-output (drawable)
-                (:path :d points :transform trans)))))))))
+(defun draw-elliptical-arc (medium cx cy rdx1 rdy1 rdx2 rdy2 eta1 eta2 filled)
+  (let ((sweep (mod (- eta2 eta1) (* 2 pi))))
+    (unless (zerop sweep)
+      (destructuring-bind (x y . others)
+          (coerce (climi::bezigonalize-ellipse* cx cy rdx1 rdy1 rdx2 rdy2
+                                                (- (+ eta1 sweep)) (- eta1))
+                  'list)
+        (let ((points (format nil "M ~f ~f~{ C ~f ~f, ~f ~f, ~f ~f~}~@[ L ~{~f ~f~} Z~]"
+                              x y others (and filled (list cx cy)))))
+          (with-drawing-context (drawable medium (if filled :area :path))
+            (cl-who:with-html-output (drawable)
+              (:path :d points))))))))
 
 (defun draw-simple-ellipse (medium cx cy rx ry trans filled)
   (with-drawing-context (drawable medium (if filled :area :path))
@@ -413,9 +415,9 @@
 (defmethod medium-draw-ellipse* ((medium svg-medium) cx cy rdx1 rdy1 rdx2 rdy2 eta1 eta2 filled)
   (multiple-value-bind (rx ry rotation)
       (climi::ellipse-normalized-representation* rdx1 rdy1 rdx2 rdy2)
-    (let  ((trans (format nil "rotate(~a ~a ~a)" (fmt (/ (* rotation 360) (* 2 pi))) (fmt cx) (fmt cy))))
-      (if (< (- eta2 eta1) (* 2 pi))
-          (draw-sliced-ellipse medium cx cy rx ry trans filled eta1 eta2)
+    (let ((trans (format nil "rotate(~a ~a ~a)" (fmt (/ (* rotation 360) (* 2 pi))) (fmt cx) (fmt cy))))
+      (if (< (abs (- eta2 eta1)) (- (* 2 pi) 1e-6))
+          (draw-elliptical-arc medium cx cy rdx1 rdy1 rdx2 rdy2 eta1 eta2 filled)
           (draw-simple-ellipse medium cx cy rx ry trans filled)))))
 
 (defmethod medium-draw-text* ((medium svg-medium) string x y start end

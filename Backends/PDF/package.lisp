@@ -11,14 +11,17 @@
   (:use #:clim #:clim-extensions #:clim-lisp #:clim-backend)
   (:export #:with-output-to-pdf-stream)
   (:import-from #:clim-postscript
-                #:medium-color-rgb)
+                #:medium-color-rgb
+                #:*page-outline*
+                #:ellipse-outline
+                #:make-outline
+                #:medium-clipping-cells
+                #:miter-limit
+                #:trace-outline
+                #:transform-outline)
   (:import-from #:clim-internals
                 #:map-repeated-sequence
                 #:with-transformed-position
                 #:get-environment-variable
                 #:port-text-style-mappings
-                ;; ellipses
-                #:reparameterize-ellipse
-                #:ellipse-cubic-bezier-points
-                #:transform-angle
                 #:port-grafts))

@@ -126,3 +126,6 @@
 (define-regression drawing.text.cursor-motion-is-additive.text-measured-short
     drawing.text.cursor-motion-is-additive
     "a" "aa" (:text-style :fix :roman 8))
+
+(define-regression drawing.line.width-in-coordinate-units.device-units-called-normal
+    drawing.line.width-in-coordinate-units 3 2 :coordinate nil)

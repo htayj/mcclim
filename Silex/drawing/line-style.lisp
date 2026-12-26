@@ -18,7 +18,7 @@
   ((unit        :initarg :line-unit
                 :initform :normal
                 :reader line-style-unit
-                :type (member :normal :point :coordinate))
+                :type (member :normal :point :coordinate :device))
    (thickness   :initarg :line-thickness
                 :initform 1
                 :reader line-style-thickness
@@ -60,7 +60,7 @@
 (defun line-style-scale (line-style medium)
   (let ((unit (line-style-unit line-style)))
     (ecase unit
-      (:normal 1)
+      ((:normal :device) 1)
       (:point (if-let ((graft (graft medium)))
                 (/ (graft-width graft)
                    (graft-width graft :units :inches)
@@ -79,7 +79,7 @@
 
 (defmethod line-style-effective-dashes (line-style medium)
   (when-let ((dashes (line-style-dashes line-style)))
-    (cond ((not (eq (line-style-unit line-style) :normal))
+    (cond ((not (member (line-style-unit line-style) '(:normal :device)))
            (let ((scale (line-style-scale line-style medium)))
              (flet ((scale (length)
                       (* scale length)))
@@ -92,6 +92,14 @@
            '(3 3))
           (t
            dashes))))
+
+(defun line-style-in-device-units (line-style medium)
+  "LINE-STYLE with lengths in device units and the same effect on MEDIUM."
+  (make-line-style :unit :device
+                   :thickness (line-style-effective-thickness line-style medium)
+                   :dashes (line-style-effective-dashes line-style medium)
+                   :joint-shape (line-style-joint-shape line-style)
+                   :cap-shape (line-style-cap-shape line-style)))
 
 (defmethod line-style-equalp ((style1 standard-line-style)
                               (style2 standard-line-style))
