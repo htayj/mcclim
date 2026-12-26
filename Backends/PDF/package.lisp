@@ -29,7 +29,8 @@
                 #:line-style-scale
                 #:miter-limit
                 #:trace-outline
-                #:transform-outline)
+                #:transform-outline
+                #:union-outlines)
   (:import-from #:clim-internals
                 #:map-repeated-sequence
                 #:with-transformed-position

@@ -438,6 +438,17 @@ gsave x y translate n 1 scale n 1 8 [ n 0 0 1 0 0 ] { s } false 3 colorimage gre
       (put-outline stream outline closed)
       (format stream (if filled "eofill~%" "stroke~%")))))
 
+(defmethod climi::medium-draw-areas* ((medium postscript-medium) areas)
+  (let ((outlines (union-outlines areas (medium-device-transformation medium))))
+    (when outlines
+      (with-postscript-drawing (stream medium
+                                (values (alexandria:mappend #'outline-coordinates outlines) 0)
+                                :color)
+        (format stream "newpath~%")
+        (dolist (outline outlines)
+          (put-outline stream outline t))
+        (format stream "fill~%")))))
+
 (defmethod medium-draw-polygon*
     ((medium postscript-medium) coord-seq closed filled)
   (assert (evenp (length coord-seq)))

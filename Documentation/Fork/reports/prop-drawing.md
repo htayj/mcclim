@@ -192,9 +192,10 @@ Property names omit the prefix `drawing.`.
    - Required: a region is one solid design (designs.tex:213).
    - Property `design.union-is-painted-once`. Rectangle sets are not affected,
      because their members are disjoint.
+   - **Fixed** in the renderer on `w/unions`.
 7. **The seam between adjoining members of a union shows the background**, even
    with an opaque ink. Same cause and requirement as 6. Property
-   `design.union-of-opaque-areas`.
+   `design.union-of-opaque-areas`. **Fixed** in the renderer on `w/unions`.
 8. **`compose-in` of an opacity with a translucent color squares the opacity of
    the mask** and ignores that of the ink.
    - Cause: `Silex/drawing/design.lisp:599-601`. Patched.

@@ -394,3 +394,33 @@ to the right and lower side."
           (holds (equal bounds moved-bounds))
           (holds (equal cursor moved-cursor))
           (holds (images-equal image moved-image)))))))
+
+;;; Unions of areas
+
+(defproperty redisplay.union.shows-its-members
+    ((before (list (gen-drawing-area) :min-length 2 :max-length 3)) (after (gen-drawing-area))
+     (opacity (gen-member 1 1/2)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(64 64)))
+          (fresh (make-redisplay-stream port '(64 64)))
+          (areas before))
+      (flet ((draw (stream)
+               (draw-design stream (make-instance 'climi::standard-region-union
+                                                  :regions (mapcar #'realize areas))
+                            :ink (compose-in +blue+ (make-opacity opacity)))))
+        (unwind-protect
+             (let ((record (updating-output (stream)
+                             (updating-output (stream :unique-id 'union :cache-value areas
+                                                      :cache-test #'equal)
+                               (draw stream)))))
+               (let ((image (redisplay-image stream)))
+                 (redisplay record stream)
+                 (holds (images-equal image (redisplay-image stream))))
+               (setf areas (append (rest before) (list after)))
+               (redisplay record stream)
+               (draw fresh)
+               (holds (zerop (image-diff-count (redisplay-image stream)
+                                               (redisplay-image fresh)))))
+          (destroy-redisplay-stream stream)
+          (destroy-redisplay-stream fresh))))))

@@ -1706,6 +1706,37 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
         (incf center-x dx)
         (incf center-y dy)))))
 
+;;; AREAS is not empty.
+(defun areas-bounds (areas)
+  (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* (first areas))
+    (dolist (area (rest areas) (values x1 y1 x2 y2))
+      (with-bounding-rectangle* (left top right bottom) area
+        (minf x1 left)
+        (minf y1 top)
+        (maxf x2 right)
+        (maxf y2 bottom)))))
+
+(def-grecording draw-areas () (areas)
+  (let ((transform (medium-transformation stream)))
+    (setf areas (loop for area in areas
+                      collect (transform-region transform area)))
+    (areas-bounds areas)))
+
+(defmethod* (setf output-record-position) :around
+    (nx ny (self draw-areas-output-record))
+  (with-output-record-offset (dx dy ox oy nx ny self)
+    (multiple-value-prog1 (call-next-method)
+      (with-slots (areas) self
+        (let ((translation (make-translation-transformation dx dy)))
+          (setf areas (loop for area in areas
+                            collect (transform-region translation area))))))))
+
+(defrecord-predicate draw-areas-output-record (areas)
+  (if-supplied (areas)
+    (let ((own (slot-value record 'areas)))
+      (and (= (length own) (length areas))
+           (every #'region-equal own areas)))))
+
 (defrecord-predicate draw-ellipse-output-record (center-x center-y filled)
   (and (if-supplied (center-x coordinate)
                     (coordinate= (slot-value record 'center-x) center-x))

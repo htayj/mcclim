@@ -271,11 +271,36 @@ no component of MEDIUM.")
               (ea (or (ellipse-end-angle design) (* 2.0 pi))))
           (medium-draw-ellipse* medium cx cy r1x r1y r2x r2y sa ea nil))))))
 
+(defun painting-twice-shows-p (ink)
+  (loop while (indirect-ink-p ink)
+        do (setf ink (indirect-ink-ink ink)))
+  (not (typep ink 'color)))
+
+(defun areas-meet-p (areas)
+  (loop for (area . others) on areas
+          thereis (some (lambda (other) (region-intersects-region-p area other)) others)))
+
+(defun draw-areas-one-by-one (medium areas)
+  (dolist (area areas)
+    (draw-design medium area)))
+
+(defmethod medium-draw-areas* ((medium basic-medium) areas)
+  (if (and (painting-twice-shows-p (medium-ink medium)) (areas-meet-p areas))
+      (let ((region (make-instance 'standard-region-union :regions areas)))
+        (with-bounding-rectangle* (x1 y1 x2 y2) region
+          (with-drawing-options (medium :clipping-region region)
+            (medium-draw-rectangle* medium x1 y1 x2 y2 t))))
+      (draw-areas-one-by-one medium areas)))
+
 (defmethod draw-design (medium (design standard-region-union)
-                        &rest options &key &allow-other-keys)
-  (map-over-region-set-regions (lambda (region)
-                                 (apply #'draw-design medium region options))
-                               design))
+                        &rest options &key (filled t) &allow-other-keys)
+  (let ((members (remove +nowhere+ (region-set-regions design))))
+    (if (and filled members
+             (every (lambda (member) (typep member '(or polygon ellipse))) members))
+        (with-drawing-options* (medium options)
+          (medium-draw-areas* medium members))
+        (dolist (member members)
+          (apply #'draw-design medium member options)))))
 
 (defmethod draw-design (medium (design standard-rectangle-set)
                         &rest options &key &allow-other-keys)
