@@ -169,3 +169,7 @@
 (define-regression records.structure-matches-model.tree-delete-keeps-count
     records.structure-matches-model
     ((:add 0 0 0 0 0) (:delete 0)))
+
+(define-regression records.union.is-one-record.pin-1
+  records.union.is-one-record
+  ((:polygon (4 4) (30 4) (30 30) (4 30)) (:rect 20 20 20 20)) 1/2 5 -3)

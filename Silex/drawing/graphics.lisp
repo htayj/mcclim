@@ -273,8 +273,9 @@ no component of MEDIUM.")
 
 (defmethod draw-design (medium (design standard-region-union)
                         &rest options &key (filled t) &allow-other-keys)
-  (let ((members (region-set-regions design)))
-    (if (and filled (every (lambda (member) (typep member '(or polygon ellipse nowhere-region))) members))
+  (let ((members (remove +nowhere+ (region-set-regions design))))
+    (if (and filled members
+             (every (lambda (member) (typep member '(or polygon ellipse))) members))
         (with-drawing-options* (medium options)
           (medium-draw-areas* medium members))
         (dolist (member members)

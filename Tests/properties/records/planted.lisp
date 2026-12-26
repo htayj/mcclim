@@ -79,3 +79,12 @@
   (lambda (record)
     (let ((string (call-original record)))
       (subseq string 0 (max 0 (1- (length string)))))))
+
+(define-planted-defect records.members-of-a-union-do-not-move
+    (:suite :mcclim.properties.records
+     :method ((setf clim::.output-record-position-star.)
+              :around (t t climi::draw-areas-output-record)))
+  (lambda (x y record)
+    (let ((areas (slot-value record 'climi::areas)))
+      (multiple-value-prog1 (call-original x y record)
+        (setf (slot-value record 'climi::areas) areas)))))

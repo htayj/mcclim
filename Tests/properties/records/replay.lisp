@@ -498,3 +498,59 @@ the run that records everything closes its records at the same places."
                (replay-output-record record stream region dx dy)))))
     (holds (images-equal (replayed (make-rectangle* 0 0 +canvas-size+ +canvas-size+))
                          (replayed +everywhere+)))))
+
+;;; Unions of areas
+
+(defun gen-records-areas ()
+  (generator (list (frequency (2 (gen-drawing-area)) (1 (gen-canvas-rectangle)))
+                   :min-length 2 :max-length 4)))
+
+(defun records-draw-union (stream areas opacity)
+  (draw-design stream (make-instance 'climi::standard-region-union
+                                     :regions (mapcar #'realize areas))
+               :ink (compose-in +red+ (make-opacity opacity))))
+
+(defun records-of (stream)
+  (let ((records '()))
+    (map-over-output-records (lambda (record) (push record records))
+                             (stream-output-history stream))
+    records))
+
+(defproperty records.union.is-one-record
+    ((areas (gen-records-areas)) (opacity (gen-member 1 1/2))
+     (dx (gen-integer-in -16 16)) (dy (gen-integer-in -16 16)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (flet ((drawn (dx dy)
+           (with-raster-image (stream)
+             (with-output-recording-options (stream :record nil)
+               (with-translation (stream dx dy)
+                 (records-draw-union stream areas opacity)))))
+         (replayed (dx dy)
+           (records-replayed-image
+            (lambda (stream) (records-draw-union stream areas opacity))
+            (lambda (stream)
+              (let ((records (records-of stream)))
+                (holds (= 1 (length records)))
+                (multiple-value-bind (x y) (output-record-position (first records))
+                  (setf (output-record-position (first records))
+                        (values (+ x dx) (+ y dy)))))))))
+    (holds (images-equal (drawn 0 0) (replayed 0 0)))
+    (holds (<= (image-diff-count (drawn dx dy) (replayed dx dy) :tolerance 2)
+               (* *records-stray-pixels* (length areas))))))
+
+(defproperty records.union.equal-if-the-members-are
+    ((areas (gen-records-areas)) (other (gen-drawing-area)) (index (gen-integer-in 0 3)))
+    (:suite :mcclim.properties.records)
+  (flet ((record (areas)
+           (let ((record nil))
+             (records-replayed-image (lambda (stream) (records-draw-union stream areas 1))
+                                     (lambda (stream)
+                                       (setf record (first (records-of stream)))))
+             record)))
+    (let* ((place (mod index (length areas)))
+           (changed (append (subseq areas 0 place) (list other) (nthcdr (1+ place) areas)))
+           (record (record areas)))
+      (holds (climi::output-record-equal record (record areas)))
+      (holds (climi::match-output-records record :areas (mapcar #'realize areas)))
+      (unless (region-equal (realize other) (realize (nth place areas)))
+        (holds (not (climi::output-record-equal record (record changed))))))))

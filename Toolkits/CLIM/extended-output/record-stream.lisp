@@ -743,12 +743,6 @@ add output recording facilities. It is not instantiable."))
       (call-next-method)
       (call-with-clipping-region stream continuation region)))
 
-(defmethod medium-draw-areas* ((stream standard-output-recording-stream) areas)
-  (if (stream-recording-p stream)
-      (dolist (area areas)
-        (draw-design stream area))
-      (call-next-method)))
-
 ;;; Pixmaps are port-dependent and specialization is on medium.
 (defmethod allocate-pixmap
     ((self standard-output-recording-stream) width height)
