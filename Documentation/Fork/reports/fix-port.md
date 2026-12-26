@@ -936,6 +936,73 @@ Tests: `presentations.translators.identity`, with 4 pins and 2 planted defects, 
 `listener-right-click`, `fig-right-click` and `selections-demo`, which pass before and after the
 change on CLX and SDL2.
 
+### Nested input contexts
+
+Needs the identity at the priority 0: with 100, the identity of an outer context would win over the
+translators of the inner one.
+
+While input contexts are nested, for example an argument inside a command, a click used to take the
+innermost context that had any translator. Now, as on Genera (measured) and in Franz (source):
+
+1. The first choice is the smallest presentation that matches the innermost context.
+2. A translator with a higher priority wins instead, in any context, if its presentation has the same
+   box. At the same priority the inner context keeps the click.
+3. For one presentation in one context only the first translator that applies counts. Its order is
+   that of `find-presentation-translators`.
+
+This departs from the specification (23.7), where a priority counts only within one context.
+
+It also departs from Franz in one point. Where a small presentation matches only an outer context, and
+a larger one around it the inner context, Franz takes the small one. Here the larger one wins, as
+before and as the specification says.
+
+`with-null-input-context` still separates contexts: nothing outside it is searched.
+
+`find-presentation-match` does the search for a click and for highlighting. The pointer documentation
+applies the same rules for each button. A click runs the translator that was found for the
+highlighted presentation, not for one inside it. The output history is walked once for each search,
+not once for each context, and an outer context runs testers only if one of its translators has a
+higher priority than the choice so far.
+
+Every pair of 18 contexts was compared, for 47 objects, both buttons and the 177 command tables of 15
+systems: 5,390,712 cases. No click lost its translator. These left clicks change, no right click
+does. In each, a command of the outer context (`command` or `t`) runs, where the inner context got
+the object before:
+
+| Application | Clicked | Wanted in the inner context | Now |
+|---|---|---|---|
+| Listener | a pathname that exists | `pathname`, `form` or `expression` | Show Directory, or for a Lisp file Compile and Load |
+| Listener | the package in the status line | `package` | Choose Package |
+| Clouseau | a place that holds a boolean | `place` | sets it to false |
+| Clouseau | a sequence range | a sequence range | adjusts the range |
+
+In the Listener itself none of them was seen. While it reads an argument of a command, the null
+context is in between. Inside a form that is typed halfway, a click only moves the cursor, before and
+after the change, although the pointer documentation names Show Directory there. An application that
+asks for such an object while a command context is open around it can keep the click with
+`:override t` in `with-input-context`.
+
+Time to find the presentation under the pointer, for the command table of the Listener and 4000
+presentations, before and after in microseconds, the lower of two runs:
+
+| Contexts | Over | Before | After |
+|---|---|---|---|
+| `command` | an integer | 12.0 | 9.0 |
+| `expression`, `command` | an integer | 23.3 | 5.3 |
+| five contexts | an integer | 28.7 | 11.7 |
+| five contexts | an empty area | 23.3 | 20.0 |
+| `pathname`, `command`, `t` | a pathname | 29.0 | 40.3 |
+
+Of 20 cases only the last one takes longer. The translator of the outer context wins there, and its
+tester looks for the file. The pointer documentation takes as long as before or less, within 3
+microseconds.
+
+Tests: `presentations.translators.nested-contexts` compares the click, what it runs, the highlighted
+presentation and the pointer documentation with a search of all pairs; 5 pins and 3 planted defects.
+The replay `listener-pathname-argument` clicks on a pathname as the argument of a command, and then
+at the empty prompt, where Show Directory runs. It waits between the move and the click: on SDL2 a
+click directly after a move does not reach the argument, before this change either.
+
 ## SDL2: the keyboard after a menu
 
 In a replay on SDL2, letters typed after a menu has closed are lost, though Return and clicks still

@@ -487,6 +487,23 @@ ignored, except those of OR and AND, which are types."
                 context-type))
            t))))
 
+(defun sensitive-presentations (record x y)
+  "The presentations in RECORD at X, Y, inferiors first. Without X and Y, all of them."
+  (if (and (presentationp record)
+           (presentation-subtypep (presentation-type record) 'blank-area))
+      (list record)
+      (collect (collect-presentation)
+        (labels ((visit (record)
+                   (if (and x y)
+                       (map-over-output-records-containing-position #'visit record x y)
+                       (map-over-output-records #'visit record))
+                   (when (and (presentationp record)
+                              (or (and (null x) (null y))
+                                  (presentation-contains-position record x y)))
+                     (collect-presentation record))))
+          (visit record))
+        (collect-presentation))))
+
 (defun map-applicable-translators (func presentation input-context frame window x y
                                    &key event modifier-state for-menu button)
   (labels ((process-presentation (context presentation)
@@ -508,24 +525,11 @@ ignored, except those of OR and AND, which are types."
                                 frame window x y
                                 :event event :modifier-state modifier-state
                                 :for-menu for-menu :button button))
-                       do (funcall func translator presentation context))))
-           (mopscp (context record)
-             "maps recursively over all presentations in record, including record."
-             (if (and x y)
-                 (map-over-output-records-containing-position
-                  (curry #'mopscp context) record x y)
-                 (map-over-output-records (curry #'mopscp context) record))
-             ;; presentation-contains-position is in presentation-defs.lisp
-             (when (and (presentationp record)
-                        (or (and (null x) (null y)) ; allow wildcards
-                            (presentation-contains-position record x y)))
-               (process-presentation context record))))
-    (if (and (presentationp presentation)
-             (presentation-subtypep (presentation-type presentation) 'blank-area))
-        (loop for context in input-context
-              do (process-presentation context presentation))
-        (loop for context in input-context
-              do (mopscp context presentation)))))
+                       do (funcall func translator presentation context)))))
+    (let ((presentations (sensitive-presentations presentation x y)))
+      (dolist (context input-context)
+        (dolist (presentation presentations)
+          (process-presentation context presentation))))))
 
 (defun find-applicable-translators
     (presentation input-context frame window x y
@@ -659,53 +663,75 @@ ignored, except those of OR and AND, which are types."
 
 ;;; 23.7.3 Finding Applicable Presentations
 
-(defun find-innermost-presentation-match
-    (input-context top-record frame window x y event modifier-state button)
-  "Helper function that implements the \"innermost-smallest\" input-context
-  presentation matching algorithm.  Returns presentation, translator, and
-  matching input context."
-  (let ((result nil)
+(defun presentation-box (presentation)
+  (multiple-value-list (output-record-hit-detection-rectangle* presentation)))
+
+(defun box-size (box)
+  (destructuring-bind (min-x min-y max-x max-y) box
+    (* (- max-x min-x) (- max-y min-y))))
+
+(defun box-equal (a b)
+  (every #'= a b))
+
+(defun find-preferred-translator (presentation context-type frame window x y priority
+                                  &key event modifier-state button)
+  "The translator that comes first for PRESENTATION in CONTEXT-TYPE, or NIL. With a
+PRIORITY, only if its own is higher; most searches then end before any tester runs."
+  (let ((translators (find-presentation-translators (presentation-type presentation)
+                                                    context-type
+                                                    (frame-command-table frame))))
+    (flet ((higher-p (translator)
+             (or (null priority) (> (priority translator) priority))))
+      (when (some #'higher-p translators)
+        (when-let ((translator (find-if (lambda (translator)
+                                          (test-presentation-translator
+                                           translator presentation context-type
+                                           frame window x y
+                                           :event event :modifier-state modifier-state
+                                           :button button))
+                                        translators)))
+          (and (higher-p translator) translator))))))
+
+(defun find-presentation-match
+    (presentations input-context frame window x y event modifier-state button)
+  "Returns presentation, translator, and matching input context. The smallest
+presentation that matches the innermost context is the first choice. A translator with
+a higher priority wins instead, for any presentation with the same box in any context."
+  (let ((boxes (stable-sort (mapcar (lambda (presentation)
+                                      (cons presentation (presentation-box presentation)))
+                                    presentations)
+                            #'< :key (lambda (entry) (box-size (cdr entry)))))
+        (result nil)
         (result-translator nil)
         (result-context nil)
-        (result-size nil))
-    (map-applicable-translators
-     #'(lambda (translator presentation context)
-         (if (and result-context (not (eq result-context context)))
-             ;; Return inner presentation
-             (return-from find-innermost-presentation-match
-               (values result result-translator result-context))
-             (multiple-value-bind (min-x min-y max-x max-y)
-                 (output-record-hit-detection-rectangle* presentation)
-               (let ((size (* (- max-x min-x) (- max-y min-y))))
-                 (when (or (not result) (< size result-size))
-                   (setq result presentation)
-                   (setq result-translator translator)
-                   (setq result-context context)
-                   (setq result-size size))))))
-     top-record
-     input-context
-     frame
-     window
-     x y
-     :event event
-     :modifier-state modifier-state
-     :button button)
-    (when result
-      (return-from find-innermost-presentation-match
-        (values result result-translator result-context)))
-    (map-applicable-translators
-     #'(lambda (translator presentation context)
-         (return-from find-innermost-presentation-match
-           (values presentation translator context)))
-     (make-blank-area-presentation window x y event)
-     input-context
-     frame
-     window
-     x y
-     :event event
-     :modifier-state modifier-state
-     :button button))
-  nil)
+        (result-box nil))
+    (dolist (context input-context)
+      (loop for (presentation . box) in boxes
+            when (or (null result) (box-equal box result-box))
+              do (when-let ((translator (find-preferred-translator
+                                         presentation (input-context-type context)
+                                         frame window x y
+                                         (and result (priority result-translator))
+                                         :event event :modifier-state modifier-state
+                                         :button button)))
+                   (setf result presentation
+                         result-translator translator
+                         result-context context
+                         result-box box))))
+    (values result result-translator result-context)))
+
+(defun find-innermost-presentation-match
+    (input-context top-record frame window x y event modifier-state button)
+  (flet ((find-match (presentations)
+           (multiple-value-bind (presentation translator context)
+               (find-presentation-match presentations input-context frame window x y
+                                        event modifier-state button)
+             (when presentation
+               (return-from find-innermost-presentation-match
+                 (values presentation translator context))))))
+    (find-match (sensitive-presentations top-record x y))
+    (find-match (list (make-blank-area-presentation window x y event)))
+    nil))
 
 (defun find-innermost-applicable-presentation
     (input-context window x y
@@ -741,14 +767,8 @@ ignored, except those of OR and AND, which are types."
         (y (pointer-event-y event))
         (window (event-sheet event)))
     (multiple-value-bind (p translator context)
-        (find-innermost-presentation-match input-context
-                                           presentation
-                                           *application-frame*
-                                           (event-sheet event)
-                                           x y
-                                           event
-                                           nil
-                                           nil)
+        (find-presentation-match (list presentation) input-context
+                                 *application-frame* window x y event nil nil)
       (when p
         (multiple-value-bind (object ptype options)
             (call-presentation-translator translator
