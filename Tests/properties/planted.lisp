@@ -90,6 +90,20 @@ the new function and may call the original with CALL-ORIGINAL."
                 collect defect)
         #'string< :key #'planted-defect-name))
 
+(defun planted-share (defects share)
+  "The part of DEFECTS that SHARE names, a string such as \"2/4\". The parts of
+one count are disjoint and make up DEFECTS. All of DEFECTS if SHARE is NIL."
+  (if (null share)
+      defects
+      (destructuring-bind (index count)
+          (mapcar #'parse-integer (uiop:split-string share :separator "/"))
+        (unless (<= 1 index count)
+          (error "There is no share ~A of the planted defects." share))
+        (loop for defect in defects
+              for position from 0
+              when (= (mod position count) (1- index))
+                collect defect))))
+
 (defun failing-property (properties seed)
   (loop for property in properties
         for failure = (outcome-failure (check-property (property-name property)
@@ -155,8 +169,9 @@ well and are reported, but whether they catch it depends on the seed."
       (finish-output)
       (values (and pin t) (and failure t)))))
 
-(defun check-planted-defects (suite &key (seed (default-seed)))
-  "Install each defect of SUITE in turn and run the pinned cases of the defect's
+(defun check-planted-defects (suite &key (seed (default-seed))
+                                      (share (environment-value "MCCLIM_PROPERTY_SHARE")))
+  "Install each defect of SUITE, or of the SHARE of them, in turn and run the pinned cases of the defect's
 own suite, then its random trials, quick budget. Return true if a pinned case
 caught every defect. Needs MCCLIM_PROPERTY_PLANTED=1 and an image without a
 normal run."
@@ -165,7 +180,7 @@ normal run."
   (claim-image :planted)
   (print-run-line seed (find-budget :quick))
   (let* ((suite (find-suite suite))
-         (defects (suite-planted-defects suite))
+         (defects (planted-share (suite-planted-defects suite) share))
          (suites (remove-duplicates (mapcar #'planted-defect-suite defects)))
          (pins (loop for name in suites collect (cons name (sound-pins name))))
          (sound (loop for name in suites

@@ -4,7 +4,7 @@ set -euo pipefail
 usage() {
   cat <<'USAGE'
 Usage: scripts/properties [--deep] [--suite NAME] [--seed N]
-       scripts/properties --planted [--suite NAME] [--seed N]
+       scripts/properties --planted [--suite NAME] [--seed N] [--share I/N]
        scripts/properties --replay NAME:SEED:TRIAL:SIZE [--defect NAME]
 
 Compiles the mcclim/properties system from this checkout and runs it. Prints
@@ -15,6 +15,7 @@ property system or a failure.
   --suite NAME    run one module, for example geometry
   --seed N        use this master seed instead of a random one
   --planted       check that a pinned case catches every planted defect
+  --share I/N     check only part I of N of the planted defects
   --replay SPEC   run one trial again; exits nonzero if it still fails
   --defect NAME   install this planted defect during the replay
 USAGE
@@ -24,7 +25,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --deep) export MCCLIM_PROPERTY_BUDGET=deep; shift ;;
     --planted) export MCCLIM_PROPERTY_PLANTED=1; shift ;;
-    --suite|--seed|--replay|--defect)
+    --suite|--seed|--share|--replay|--defect)
       [ $# -ge 2 ] || { usage >&2; exit 2; }
       variable=${1#--}
       export "MCCLIM_PROPERTY_${variable^^}=$2"
