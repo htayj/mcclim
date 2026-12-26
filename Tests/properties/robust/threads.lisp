@@ -508,8 +508,7 @@ stands for the process of the port."))
 (defproperty threads.sheets.reports-keep-inner-windows
     ((x (gen-sheets-even -10 20)) (y (gen-sheets-even -10 20))
      (width (gen-sheets-even 1 20)) (height (gen-sheets-even 1 20)))
-    (:suite :mcclim.properties.threads
-     :known-failure "reports about a window that was moved change the size of a window inside it")
+    (:suite :mcclim.properties.threads)
   (with-sheets-world (world)
     (setf (sheets-port-echo-p (sheets-world-port world)) t)
     (let* ((top (sheets-node-in world t :top))
@@ -520,16 +519,6 @@ stands for the process of the port."))
       (sheets-process-events world)
       (holds (equal (threads-place (sheets-node-sheet outer)) (list 0 0 width height x y)))
       (holds (equal (threads-place (sheets-node-sheet inner)) '(0 0 40 40 6 0))))))
-
-(defun threads-accept-reports (world)
-  "Take over what the reports of the server did to windows inside others: see
-THREADS.SHEETS.REPORTS-KEEP-INNER-WINDOWS."
-  (dolist (node (sheets-world-nodes world))
-    (when (eq (sheets-node-kind node) :child)
-      (destructuring-bind (x1 y1 x2 y2 dx dy) (threads-place (sheets-node-sheet node))
-        (setf (sheets-node-region node) (list x1 y1 x2 y2)
-              (sheets-node-dx node) dx
-              (sheets-node-dy node) dy)))))
 
 (defun threads-perform (world operation)
   "Perform OPERATION with the preparations of SHEETS.EVENTS.DISTRIBUTION."
@@ -545,8 +534,7 @@ THREADS.SHEETS.REPORTS-KEEP-INNER-WINDOWS."
         (when (and node (sheets-live-p node) (sheets-mirrored-p node))
           (setf (sheet-pointer-cursor (sheets-node-sheet node)) (third operation))))
       (sheets-perform-operation world operation))
-  (sheets-process-events world)
-  (threads-accept-reports world))
+  (sheets-process-events world))
 
 (defproperty threads.sheets.port-lock-keeps-invariants
     ((sessions (gen-threads-sessions)))
