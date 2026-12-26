@@ -28,9 +28,6 @@
                       clim-postscript-font:postscript-font-medium)
   ())
 
-(defmacro pdf-medium-graphics-state (medium)
-  `(first (slot-value (medium-sheet ,medium) 'graphics-state-stack)))
-
 ;;;; Stream
 
 (defvar *default-title* "")
@@ -50,7 +47,6 @@
    (subject :initarg :subject)
    (current-page :initform 0)
    (document-fonts :initform '())
-   (graphics-state-stack :initform '())
    (pages  :initform nil :accessor pdf-pages)))
 
 (defun make-clim-pdf-stream (port device-type

@@ -148,8 +148,6 @@
         (stream-cursor-initial-position stream)))
 
 (defun emit-new-page (stream)
-  ;; FIXME: it is necessary to do smth with GS -- APD, 2002-02-11
-  ;; FIXME^2:  what do you mean by that? -- TPD, 2005-12-23
   (postscript-restore-graphics-state stream)
   (format (sheet-mirror stream) "end~%showpage~%")
   (start-page stream)
@@ -220,7 +218,7 @@
 (defun graft-orientation-transformation (graft)
   (ecase (graft-orientation graft)
     (:graphics +identity-transformation+)
-    (:default (if (eql (sheet-native-region graft) +everywhere+)
+    (:default (if (eql :eps (device-type (port graft)))
                   (make-reflection-transformation* 0 0 1 0)
                   (compose-transformations
                    (make-translation-transformation

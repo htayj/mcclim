@@ -11,6 +11,7 @@
   :components ((:file "package")
                (:file "paper")
                (:file "class")
+               (:file "paths")
                (:file "graphics")
                (:file "sheet")
                (:file "output-destination"))

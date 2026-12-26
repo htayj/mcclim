@@ -468,6 +468,20 @@ file and the PNG file to make, draws from it."
            (format nil "-g~Dx~:*~D" +canvas-size+)
            (format nil "-sOutputFile=~A" target) source))))
 
+(defun drawing-ps-image (scene)
+  (drawing-rasterized
+   "ps"
+   (lambda (file)
+     (with-output-to-drawing-stream (stream :ps file :device-type :a4)
+       (draw-scene stream scene)))
+   (lambda (source target)
+     (list "gs" "-q" "-dSAFER" "-dBATCH" "-dNOPAUSE" "-sDEVICE=png16m" "-r72"
+           (format nil "-g~Dx~:*~D" +canvas-size+)
+           (format nil "-sOutputFile=~A" target)
+           "-c" (format nil "<</Install {0 ~D translate}>> setpagedevice"
+                        (- +canvas-size+ 842))
+           "-f" source))))
+
 (defun gen-drawing-portable-scene ()
   "Opaque scenes with an optional rectangular clip, which every backend can draw."
   (generator
@@ -500,19 +514,8 @@ file and the PNG file to make, draws from it."
   (drawing-check-scene (render-scene scene) scene 2)
   (drawing-check-scene (drawing-svg-image scene) scene 2))
 
-(defun drawing-with-thin-fills (scene)
-  "SCENE with the thinnest line style on filled shapes, which PDF also strokes."
-  (destructuring-bind (operations &rest others) (rest scene)
-    (list* :scene
-           (loop for operation in operations
-                 collect (if (eq t (third operation))
-                             (append (butlast operation)
-                                     '((:line-style 1 :butt :round nil)))
-                             operation))
-           others)))
-
 (defproperty drawing.backend.pdf-agrees-with-raster
-    ((scene (map #'drawing-with-thin-fills (gen-drawing-portable-scene))))
+    ((scene (gen-drawing-portable-scene)))
     (:suite :mcclim.properties.drawing :cost :heavy
      :skip-when (if (deep-budget-p)
                     (drawing-program-missing "gs")
@@ -520,10 +523,18 @@ file and the PNG file to make, draws from it."
   (drawing-check-scene (render-scene scene) scene 2)
   (drawing-check-scene (drawing-pdf-image scene) scene 2))
 
+(defproperty drawing.backend.ps-agrees-with-raster
+    ((scene (gen-drawing-portable-scene)))
+    (:suite :mcclim.properties.drawing :cost :heavy
+     :skip-when (if (deep-budget-p)
+                    (drawing-program-missing "gs")
+                    "deep budget only"))
+  (drawing-check-scene (render-scene scene) scene 2)
+  (drawing-check-scene (drawing-ps-image scene) scene 2))
+
 (defproperty drawing.backend.pdf-fills-without-stroking
     ((shape (gen-drawing-area)) (ink (gen-ink)) (line-style (gen-drawing-solid-line-style)))
     (:suite :mcclim.properties.drawing
-     :known-failure "filled polygons and ellipses are also stroked"
      :cost :heavy
      :skip-when (if (deep-budget-p)
                     (drawing-program-missing "gs")
