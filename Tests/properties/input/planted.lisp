@@ -255,3 +255,8 @@
     (:suite :mcclim.properties.input :function climi::skip-left-blank)
   (lambda (stream type)
     (declare (ignore stream type))))
+
+(define-planted-defect input.lisp-types-ignore-their-default
+    (:suite :mcclim.properties.input :function climi::read-or-take-default)
+  (lambda (reader stream)
+    (funcall reader stream)))

@@ -254,7 +254,9 @@ the end of the input. Return the same values as COMPLETE-INPUT."
          (own-ptype `(command-or-form :command-table ,command-table)))
     (with-input-context (`(or ,command-ptype form))
         (result result-type event options)
-        (let ((next-gesture (read-gesture :stream stream :peek-p t)))
+        (let ((next-gesture (read-gesture :stream stream :peek-p t))
+              ;; Return on an empty line of the Listener does nothing.
+              (*default-for-empty-input* (constantly nil)))
           (if (member next-gesture *command-dispatchers*)
               (read-gesture :stream stream)
               (setf accept-ptype (if auto-activate

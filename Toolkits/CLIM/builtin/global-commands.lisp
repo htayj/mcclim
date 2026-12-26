@@ -319,11 +319,14 @@
   (let* ((object nil)
          (ptype nil))
     (flet ((read-object ()
-             (funcall (if (or preserve-whitespace auto-activate)
-                          *sys-read-preserving-whitespace*
-                          *sys-read*)
-                      stream
-                      *eof-error-p* *eof-value* *recursivep*)))
+             (read-or-take-default
+              (lambda (stream)
+                (funcall (if (or preserve-whitespace auto-activate)
+                             *sys-read-preserving-whitespace*
+                             *sys-read*)
+                         stream
+                         *eof-error-p* *eof-value* *recursivep*))
+              stream)))
       (setq object (read-object)))
     (when auto-activate
       (unless (or preserve-whitespace

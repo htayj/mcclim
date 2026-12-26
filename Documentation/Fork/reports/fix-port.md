@@ -791,8 +791,8 @@ Empty input and a default, here now as on Genera:
 
 Differences from Genera that remain:
 
-- `expression`, `form` and `keyword` with a default wait on empty input. Genera gives the default.
-  It was so before.
+- `expression`, `form` and `keyword` with a default waited on empty input; the eleventh round
+  changes it.
 - `string` with a default gives the default for empty input. Genera gives `""`.
 - `1⏎2⏎` without a default gives 1 2 here, after an error for the empty second number. Genera
   still waited.
@@ -802,8 +802,7 @@ Differences from Genera that remain:
 Tests: `input.editor.accepts-share-an-editor`, `input.editor.accept-leaves-its-delimiter` and
 `input.editor.accept-skips-the-delimiter-before-it`, with 8 pins and 3 planted defects.
 `input.editor.types-share-an-editor` reads 17 types alone, first and second, with and without a
-default. The 12 cases of `keyword` and `expression` with a default and empty input fail; they are the
-known failure `input.editor.types-read-by-lisp-take-their-default`, each with a pin.
+default.
 `commands.parser.keyword-arguments-as-typed` covers keyword arguments typed in full and
 completed, a value left out, two in a row, Return after the name, and one erased, alone and before
 another ACCEPT; the replay `app-listener-keywords` does so in the Listener. Suite
@@ -841,3 +840,19 @@ Different from Genera, on purpose:
 
 Tests: `input.editor.auto-activate-ends-with-the-object` and
 `input.editor.auto-activate-leaves-what-follows`, with 5 pins and 2 planted defects.
+
+### Defaults of `expression`, `form`, `keyword` and `symbol`
+
+These types ignored their default: with nothing typed, or only blanks, Return did nothing. Now the
+ACCEPT returns the default, as on Genera, where it was measured for the type alone and as the first
+and the second of two ACCEPTs, after Return and after a blank. The blank between two ACCEPTs stays.
+
+What applications will notice: Return on empty input ends such an ACCEPT if it has a default.
+Without a default it waits as before.
+
+`command-or-form` is left as it was: with a default it waits on empty input, so Return on an empty
+line of the Listener does nothing. Genera's `command-or-form` returns the default there (measured
+with ACCEPT, not in Genera's Listener).
+
+Tests: 12 pins of `input.editor.types-share-an-editor`, the planted defect
+`input.lisp-types-ignore-their-default`, and the replay `listener-empty-line`.

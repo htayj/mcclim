@@ -437,10 +437,6 @@
 (define-presentation-method presentation-typep (object (type input-completed))
   (and (consp object) (eq (first object) :completed)))
 
-(defun input-ignores-its-default-p (type)
-  "Does ACCEPT of TYPE wait at the end of empty input though it has a default?"
-  (member type '(expression keyword)))
-
 (defun input-check-types (case place empty blank)
   (destructuring-bind (type text object) (nth case *input-combined-types*)
     (let ((typed (if empty "" text))
@@ -479,16 +475,7 @@
     ((case (gen-integer-in 0 (1- (length *input-combined-types*))))
      (place (gen-member :alone :first :second)) (empty (gen-boolean)) (blank (gen-boolean)))
     (:suite :mcclim.properties.input)
-  (when (and empty (input-ignores-its-default-p (first (nth case *input-combined-types*))))
-    (discard))
   (input-check-types case place empty blank))
-
-(defproperty input.editor.types-read-by-lisp-take-their-default
-    ((type (gen-member 'keyword 'expression))
-     (place (gen-member :alone :first :second)) (blank (gen-boolean)))
-    (:suite :mcclim.properties.input
-     :known-failure "ACCEPT of a type that READ parses waits on empty input, on Genera it returns the default")
-  (input-check-types (position type *input-combined-types* :key #'first) place t blank))
 
 ;;; Numeric arguments
 

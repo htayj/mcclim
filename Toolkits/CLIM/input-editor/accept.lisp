@@ -168,8 +168,9 @@
               (eat-blank-after-object stream))))))))
 
 (defun ended-without-input-p (stream start delimiter-gestures)
-  "Did an ACCEPT that began at START with DELIMITER-GESTURES get no input?"
-  (and (every #'noise-record-p
+  "Did an ACCEPT that began at START with DELIMITER-GESTURES get no input but blanks?"
+  (and (every (lambda (item)
+                (or (noise-record-p item) (whitespace-character-p item)))
               (slide-items (find-slide stream :replace start
                                        (find-cursor stream :scan))))
        (let ((next (scan-peek-item stream))
@@ -345,10 +346,21 @@
              (not (stream-listen stream)))
     (empty-input-for-type type)))
 
+(defun read-or-take-default (reader stream)
+  "Call READER with STREAM. If there is no input, the ACCEPT returns its default."
+  (flet ((take-default (&optional condition)
+           (declare (ignore condition))
+           (maybe-funcall (funcall *default-for-empty-input* stream))))
+    (when (and (typep stream 'standard-input-editing-stream)
+               (delimiter-gesture-p (read-gesture :stream stream :peek-p t)))
+      (take-default))
+    (handler-bind ((end-of-file #'take-default))
+      (funcall reader stream))))
+
 (defun accept-using-read
     (stream ptype &key ((:read-eval *read-eval*) nil) &allow-other-keys)
   (check-for-empty-input ptype stream)
-  (let ((result (handler-case (read-preserving-whitespace stream)
+  (let ((result (handler-case (read-or-take-default #'read-preserving-whitespace stream)
                   (error (c)
                     (simple-parse-error "~a" (princ-to-string c))))))
     (if (presentation-typep result ptype)
