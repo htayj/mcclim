@@ -69,7 +69,8 @@ will probably have the same value as `*application-frame*'.")
 (defclass info-pane (application-pane)
   ((master-pane :initarg :master-pane :reader master-pane))
   (:default-initargs
-   :background +gray85+))
+   :background +gray85+
+   :height :compute))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
@@ -1566,7 +1567,6 @@ Use C-x ( to start and C-x ) to finish recording a keyboard macro."
 (defclass example-info-pane (info-pane)
   ()
   (:default-initargs
-   :height 20 :max-height 20 :min-height 20
    :display-function 'display-info
    :incremental-redisplay t))
 

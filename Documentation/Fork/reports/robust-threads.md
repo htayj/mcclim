@@ -270,10 +270,10 @@ end each pane is as wide as its output, or half of the window if that is more. W
 pixels wide in both, the left pane reaches from 1 to 1080 and the right one from 1082 to
 2161, outside of the window.
 
-The reason is `compose-space` of `clim-stream-pane`: the least width of a pane is the width of
-its output, and `merge-one-option` lets that win over a `:max-width` of the user. In Franz
-CLIM a pane follows its output only where the user gives `:compute`
-(`compute-space-for-clim-stream-pane`). Both are read; Genera was not asked.
+The reason was `compose-space` of `clim-stream-pane`: a pane without scroll bars was at least as
+wide as its output, even against a `:max-width` of the user. Now only a size given as `:compute`
+follows the output, and `:max-width` limits it; see `stream-panes.md`. The two panes above keep
+their halves of the window, so output alone does not lead to the race below any more.
 
 **Two processes.** The layout of a frame was not protected. `seos-finish-output` holds a lock of
 its own stream, but it lays out the whole frame, and two streams have two locks. In 44 of 100

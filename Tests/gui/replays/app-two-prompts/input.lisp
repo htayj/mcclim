@@ -1,8 +1,15 @@
 (in-package "GUI-DRIVER")
 
-(defun edit (x y text)
-  (xd "mousemove" "--window" *win* x y "sleep" ".1" "click" 3 "sleep" ".3")
-  (xd "mousemove" "--window" *win* (+ x 100) (+ y 99) "sleep" ".1" "click" 1)
+(defun entry-position (menu)
+  (let ((text (format nil "ACT-NEW-PROMPT in menu ~D at " menu)))
+    (wait-for-log text)
+    (let ((log (app-log)))
+      (read-from-string log t nil :start (+ (length text) (search text log))))))
+
+(defun edit (menu x y text)
+  (xd "mousemove" "--window" *win* x y "sleep" ".1" "click" 3)
+  (destructuring-bind (x y) (entry-position menu)
+    (xd "sleep" ".3" "mousemove" x y "sleep" ".1" "click" 1))
   (wait-for-log "EDITOR open")
   (xd "windowfocus" *win*)
   (xd "type" "--delay" 14 text)
@@ -14,6 +21,6 @@
 
 (defun exercise ()
   (settle)
-  (edit 300 300 " one")
+  (edit 1 300 300 " one")
   (snap "one")
-  (edit 700 100 " two"))
+  (edit 2 700 100 " two"))
