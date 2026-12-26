@@ -331,7 +331,9 @@
                                 &allow-other-keys)
   (let* ((frame (apply #'make-application-frame 'accept-values
                        :displayer continuation :stream stream
-                       :calling-frame (ignore-errors (pane-frame stream))
+                       :calling-frame
+                       ;; mallet:suppress no-ignore-errors -- STREAM may be no pane
+                       (ignore-errors (pane-frame stream))
                        :left x-position :top y-position
                        :width width :height height
                        args))

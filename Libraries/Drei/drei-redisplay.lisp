@@ -1093,6 +1093,7 @@ calculated by `drei-bounding-rectangle*'."
   ;;
   ;; Confusing redisplay and replay has other nasty consequences, so we just put
   ;; a lid on it by ignoring errors. Sue me. -- jd 2024-10-14
+  ;; mallet:suppress no-ignore-errors unused-variables -- replaying redisplays, as described above
   (ignore-errors
    (when %%replay-output-record-drei-area-kludge%%
      (return-from replay-output-record))

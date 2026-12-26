@@ -559,6 +559,7 @@ record."))
     (redisplay-frame-pane (pane-frame *minibuffer*) *minibuffer* :force-p t))
   (let ((pane (editor-pane drei)))
     (when pane                          ;sigh
+      ;; mallet:suppress no-ignore-errors -- the pane may be gone
       (ignore-errors (dispatch-repaint pane +everywhere+)))))
 
 ;;; Programmer interface stuff

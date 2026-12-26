@@ -39,7 +39,9 @@
           finally (return t))))
 
 (defun load-fallback-font (file)
-  (let ((metrics (ignore-errors (pdf:load-ttf-font file))))
+  (let ((metrics
+          ;; mallet:suppress no-ignore-errors -- a font that cannot be read is not used
+          (ignore-errors (pdf:load-ttf-font file))))
     (and metrics
          (font-embeddable-p (pdf::binary-data metrics))
          metrics)))

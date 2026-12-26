@@ -553,6 +553,7 @@ and the bounds of the ink."
 ;;; some ports can create grafts only after their own initialization.
 (defmethod slot-unbound (class (port ttf-port-mixin) (slot (eql 'font-dpi)))
   (let ((dpi (or *dpi*
+                 ;; mallet:suppress no-ignore-errors -- a port may have no graft yet
                  (ignore-errors
                   (clim:graft-pixels-per-inch (clim:find-graft :port port)))
                  72)))
@@ -632,6 +633,7 @@ and the bounds of the ink."
       (handler-case (dolist (size '(8 10 12 14 18 24 48 72))
                       (ensure-truetype-font port filename source size preload))
         (error ()
+          ;; mallet:suppress no-ignore-errors -- the font is given up already
           (ignore-errors (and (streamp source) (close source)))
           (remhash filename (slot-value port 'back-memory-cache)))))))
 

@@ -438,5 +438,6 @@
     (unless (or (device-font-text-style-p text-style)
                 (text-style-fully-specified-p text-style))
       (error "~S must be a fully merged text style." text-style))
+    ;; mallet:suppress no-ignore-errors -- ports have no condition for a missing font
     (let ((mapping (ignore-errors (text-style-mapping port text-style character-set))))
       (not (or (null mapping) (eq mapping text-style))))))

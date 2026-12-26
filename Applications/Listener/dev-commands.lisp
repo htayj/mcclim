@@ -144,6 +144,7 @@
     ;;
     (when (typep fn 'generic-function)
       (return-from accept fn))
+    ;; mallet:suppress no-ignore-errors -- FN may be any object
     (let ((function (ignore-errors (fdefinition fn))))
       (if (typep function 'generic-function)
           function
@@ -1557,6 +1558,7 @@ if you are interested in fixing this."))
         (debugger-hook *debugger-hook*)
 	(application-frame *application-frame*))
     (flet ((evaluate ()
+             ;; mallet:suppress unused-variables -- the variable of the Lisp reader
              (let ((- form)
                    (*standard-output* standard-output)
                    (*standard-input* standard-input)
