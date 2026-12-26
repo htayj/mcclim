@@ -993,7 +993,7 @@
                (return (accept-from-string or-type string :view view))
              (parse-error ()))
         finally
-           (if (emptyp string)
+           (if (every #'whitespace-character-p string)
                (empty-input-for-type type)
                (simple-parse-error "Can't parse ~S as one of ~S." string types))))
 

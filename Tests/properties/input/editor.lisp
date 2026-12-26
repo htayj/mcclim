@@ -346,6 +346,48 @@
            (holds (equal buffer (format nil "~D~:[~; ~]~D" first
                                         (or blank (rest numbers)) second)))))))))
 
+(defparameter *input-combined-types*
+  '(((or integer string) "12" 12) ((or integer string) "ab" "ab")
+    ((or integer boolean) "12" 12) ((or integer boolean) "Yes" t)
+    ((and integer (satisfies evenp)) "12" 12)
+    ((or (and integer (satisfies evenp)) string) "13" "13")
+    ((or (and integer (satisfies evenp)) boolean) "No" nil)))
+
+(defproperty input.editor.or-and-and-types-share-an-editor
+    ((case (gen-integer-in 0 (1- (length *input-combined-types*))))
+     (place (gen-member :alone :first :second)) (empty (gen-boolean)) (blank (gen-boolean)))
+    (:suite :mcclim.properties.input)
+  (destructuring-bind (type text object) (nth case *input-combined-types*)
+    (let ((typed (if empty "" text))
+          (object (if empty 4 object)))
+      (input-call-with-pane
+       (lambda (pane)
+         (flet ((read-it (stream &rest arguments)
+                  (values (apply #'accept type :stream stream :prompt nil :default 4
+                                 arguments)))
+                (read-integer (stream &rest arguments)
+                  (values (apply #'accept 'integer :stream stream :prompt nil arguments))))
+           (ecase place
+             (:alone
+              (input-type-text pane typed)
+              (holds (equal (read-it pane) object)))
+             (:first
+              (input-type-text pane (format nil "~A~:[~; 5~]" typed blank))
+              (holds (equal (with-input-editing (pane)
+                              (list (read-it pane :delimiter-gestures '(#\Space))
+                                    (read-integer pane :default -2)))
+                            (list object (if blank 5 -2)))))
+             (:second
+              (let ((text (format nil "~:[~; ~]~A" (or blank (not empty)) typed)))
+                (input-type-text pane (format nil "5~A" text))
+                (holds (equal (with-input-editing (pane)
+                                (list (read-integer pane :delimiter-gestures '(#\Space))
+                                      (read-it pane)))
+                              (list 5 (if (and (find 'string type) (plusp (length text))
+                                               (or empty (stringp object)))
+                                          text
+                                          object)))))))))))))
+
 ;;; Numeric arguments
 
 (defun input-count-events (sheet keys)

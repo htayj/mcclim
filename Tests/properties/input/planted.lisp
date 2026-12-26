@@ -227,3 +227,9 @@
   (lambda (editor position)
     (declare (ignore editor position))
     nil))
+
+(define-planted-defect input.blanks-are-no-empty-input
+    (:suite :mcclim.properties.input :function climi::whitespace-character-p)
+  (lambda (character)
+    (declare (ignore character))
+    nil))

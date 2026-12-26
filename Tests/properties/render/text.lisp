@@ -234,6 +234,59 @@
               (holds (or (= (aref before y x) (aref pixels y x)) (gethash (list x y) noted))
                      "the cleared pixel at (~D ~D) is not noted" x y))))))))
 
+(defun render-draw-path (stream kind points thickness)
+  (destructuring-bind (x1 y1 x2 y2 x3 y3) points
+    (ecase kind
+      (:line (draw-line* stream x1 y1 x2 y2 :line-thickness thickness))
+      (:dashes (draw-line* stream x1 y1 x2 y2 :line-thickness thickness :line-dashes '(3 2)))
+      ((:polygon :outline)
+       (draw-polygon* stream points :filled (eq kind :polygon) :line-thickness thickness
+                                    :line-joint-shape :miter))
+      ((:ellipse :ring)
+       (draw-ellipse* stream x1 y1 (1+ (abs x2)) 0 0 (1+ (abs y2))
+                      :filled (eq kind :ellipse) :line-thickness thickness))
+      (:point (draw-point* stream x3 y3 :line-thickness thickness)))))
+
+(defun gen-render-coordinate ()
+  (generator (map #'render-eighths (gen-integer-in -80 400))))
+
+(defproperty render.new-pixels-of-paths-are-noted
+    ((kind (gen-member :line :dashes :polygon :outline :ellipse :ring :point))
+     (points (tuple (gen-render-coordinate) (gen-render-coordinate) (gen-render-coordinate)
+                    (gen-render-coordinate) (gen-render-coordinate) (gen-render-coordinate)))
+     (thickness (gen-integer-in 0 6))
+     (ink (gen-key *render-inks*)) (clip (gen-key *render-clips*))
+     (motion (gen-key *render-motions*)))
+    (:suite :mcclim.properties.render)
+  (classify kind)
+  (with-raster-image (stream :width 48 :height 40)
+    (let* ((mirror (change-class (sheet-mirror stream) 'mcclim-render:flushed-image-mirror-mixin))
+           (pixels (pattern-array (mcclim-render:image-mirror-image mirror)))
+           (before (alexandria:copy-array pixels)))
+      (with-drawing-options (stream :ink (getf *render-inks* ink)
+                                    :clipping-region (or (getf *render-clips* clip) +everywhere+))
+        (with-drawing-options (stream :transformation (getf *render-motions* motion))
+          (render-draw-path stream kind points thickness)))
+      (let ((noted (render-noted-pixels mirror)))
+        (dotimes (y 40)
+          (dotimes (x 48)
+            (holds (or (= (aref before y x) (aref pixels y x)) (gethash (list x y) noted))
+                   "the new pixel at (~D ~D) is not noted" x y)))))))
+
+(defproperty render.a-line-is-noted-near-itself
+    ((points (tuple (gen-render-coordinate) (gen-render-coordinate)
+                    (gen-render-coordinate) (gen-render-coordinate)))
+     (thickness (gen-integer-in 1 6)))
+    (:suite :mcclim.properties.render)
+  (with-raster-image (stream :width 48 :height 40)
+    (let ((mirror (change-class (sheet-mirror stream) 'mcclim-render:flushed-image-mirror-mixin)))
+      (destructuring-bind (x1 y1 x2 y2) points
+        (draw-line* stream x1 y1 x2 y2 :line-thickness thickness)
+        (loop for (x y) being the hash-keys of (render-noted-pixels mirror)
+              do (holds (and (<= (- (min x1 x2) thickness 1) x (+ (max x1 x2) thickness 1))
+                             (<= (- (min y1 y2) thickness 1) y (+ (max y1 y2) thickness 1)))
+                        "the pixel at (~D ~D) is noted far from the line" x y))))))
+
 ;;; The price of text, without a clock
 
 (defparameter *render-text-bytes* 4000

@@ -151,3 +151,12 @@
 (define-regression render.text-is-the-same-pixel-by-pixel.scaled-pattern
   render.text-is-the-same-pixel-by-pixel
   "Wj" 4 26 (:serif :bold 26) :scaled-pattern :none :scaled :glass t)
+
+(define-regression render.new-pixels-of-paths-are-noted.steep-line
+  render.new-pixels-of-paths-are-noted :line (20 5 22 30 0 0) 3 :black :none :none)
+
+(define-regression render.a-line-is-noted-near-itself.short-line
+  render.a-line-is-noted-near-itself (20 15 25 18) 1)
+
+(define-regression render.a-line-is-noted-near-itself.outside-of-the-image
+  render.a-line-is-noted-near-itself (-9 -8 -5 -6) 1)

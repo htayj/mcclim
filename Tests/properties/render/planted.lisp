@@ -33,8 +33,13 @@
 (define-planted-defect render.contours-are-drawn-one-by-one
     (:suite :mcclim.properties.render :function mcclim-render::map-contour-coverage)
   (lambda (contours &rest arguments)
-    (dolist (contour contours)
-      (apply #'call-original (list contour) arguments))))
+    (loop for contour in contours
+          for (a b c d) = (multiple-value-list
+                           (apply #'call-original (list contour) arguments))
+          when (< a c)
+            minimize a into x1 and minimize b into y1
+            and maximize c into x2 and maximize d into y2
+          finally (return (values (or x1 0) (or y1 0) (or x2 0) (or y2 0))))))
 
 (define-planted-defect render.miters-are-cut-off
     (:suite :mcclim.properties.render :function mcclim-render::outer-joint-points)
@@ -119,3 +124,15 @@
       (dotimes (index (array-total-size rough))
         (setf (ldb (byte 1 0) (row-major-aref rough index)) 0))
       (call-original pixels ink x1 y1 x2 y2 clip rough dx dy))))
+
+(define-planted-defect render.paths-are-noted-without-their-last-column
+    (:suite :mcclim.properties.render :function mcclim-render::map-contour-coverage)
+  (lambda (&rest arguments)
+    (multiple-value-bind (x1 y1 x2 y2) (apply #'call-original arguments)
+      (values x1 y1 (max x1 (1- x2)) y2))))
+
+(define-planted-defect render.paths-are-noted-as-the-whole-clip
+    (:suite :mcclim.properties.render :function mcclim-render::map-contour-coverage)
+  (lambda (&rest arguments)
+    (apply #'call-original arguments)
+    (values-list (subseq arguments 3 7))))
