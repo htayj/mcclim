@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "${1:-}" = -h ] || [ "${1:-}" = --help ]; then
+  cat <<'USAGE'
+Usage: scripts/test-ends
+
+Checks that scripts/test, scripts/properties and scripts/parity-genera fail when the
+tested code leaves the Lisp in the middle of a run with exit status 0: by the outermost
+ABORT restart, or by an exit. The scripts run on systems without content.
+USAGE
+  exit 0
+fi
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+source "$root/scripts/scratch.sh"
+own=$(mktemp -d "$TMPDIR/mcclim-test-ends.XXXXXX")
+trap 'rm -rf "$own"' EXIT
+export MCCLIM_BUILD_DIR="$own/cache"
+mkdir -p "$own/tree/scripts" "$own/tree/Tests/parity/genera"
+tree=$(cd "$own/tree" && pwd -P)
+cp "$root"/scripts/{test,properties,parity-genera,environment.sh,scratch.sh,setup.lisp} \
+   "$root"/scripts/run-{tests,properties}.lisp "$tree/scripts"
+cp "$root/Tests/parity/genera/run.lisp" "$tree/Tests/parity/genera"
+: > "$tree/scripts/warning-baseline.txt"
+
+for system in mcclim mcclim-raster-image mcclim-parity-genera silex drei-mcclim scigraph check-it; do
+  echo "(asdf:defsystem \"$system\")" > "$tree/$system.asd"
+done
+cat >> "$tree/mcclim.asd" <<'LISP'
+(asdf:defsystem "mcclim/test-util")
+(asdf:defsystem "mcclim/test" :components ((:file "stand-in")))
+(asdf:defsystem "mcclim/properties" :components ((:file "stand-in")))
+LISP
+echo '(asdf:defsystem "silex/tests")' >> "$tree/silex.asd"
+echo '(asdf:defsystem "drei-mcclim/test")' >> "$tree/drei-mcclim.asd"
+echo '(asdf:defsystem "scigraph/test")' >> "$tree/scigraph.asd"
+echo '(asdf:defsystem "mcclim-parity-genera" :components ((:file "stand-in")))' \
+  > "$tree/mcclim-parity-genera.asd"
+cat > "$tree/stand-in.lisp" <<'LISP'
+(defpackage "FIVEAM" (:use "COMMON-LISP"))
+(defpackage "STAND-IN" (:use "COMMON-LISP"))
+(in-package "STAND-IN")
+
+(defclass fiveam::test-skipped () ())
+
+(defun leave (place)
+  "Do what LEAVE_BY says if PLACE is the one that LEAVE_AT names."
+  (let ((way (uiop:getenv "LEAVE_BY")))
+    (cond ((not (equal place (uiop:getenv "LEAVE_AT"))) t)
+          ((equal way "abort")
+           (invoke-restart (find 'abort (compute-restarts)
+                                 :key #'restart-name :from-end t)))
+          ((equal way "exit") (sb-ext:exit :code 0))
+          ((equal way "exit-abort") (sb-ext:exit :code 0 :abort t))
+          (t nil))))
+
+(macrolet ((define-entries (&rest entries)
+             `(progn
+                ,@(loop for (package name) in entries
+                        collect `(defpackage ,package (:use))
+                        collect `(setf (fdefinition (intern ,name ,package))
+                                       (lambda () (leave ,package)))))))
+  (define-entries ("SILEX/TESTS" "RUN-TESTS") ("CLIM-TESTS" "RUN-TESTS")
+    ("DREI-TESTS" "RUN-TESTS") ("SCIGRAPH.TEST" "RUN-TESTS")
+    ("CLIM-PROPERTIES" "MAIN") ("MCCLIM-PARITY-GENERA" "RUN-TESTS")))
+LISP
+
+checks=0 failures=0
+
+expect() {
+  local place=$1 way=$2 wanted=$3 text=$4 status=0 output
+  shift 4
+  output=$(LEAVE_AT=$place LEAVE_BY=$way "$tree/scripts/$1" "${@:2}" 2>&1) || status=$?
+  checks=$((checks + 1))
+  if [ $((status != 0)) -eq "$wanted" ] && [[ $output == *"$text"* ]]; then
+    echo "ok   $*: $place $way"
+  else
+    echo "FAIL $*, $place $way: exit $status, or no '$text' in:"
+    tail -n 30 <<< "$output"
+    failures=$((failures + 1))
+  fi
+}
+
+stopped="stopped before its end"
+expect nowhere - 0 PASS test
+expect CLIM-TESTS failure 1 FAIL test
+for way in abort exit exit-abort; do
+  expect CLIM-TESTS $way 1 "$stopped" test
+done
+expect SCIGRAPH.TEST abort 1 "$stopped" test
+
+expect nowhere - 0 PASS properties
+expect CLIM-PROPERTIES failure 1 FAIL properties
+for way in abort exit exit-abort; do
+  expect CLIM-PROPERTIES $way 1 "$stopped" properties
+done
+for options in --planted "--planted --share 1/4" "--replay sample:1:1:1"; do
+  expect CLIM-PROPERTIES abort 1 "$stopped" properties $options
+  expect CLIM-PROPERTIES exit 1 "$stopped" properties $options
+done
+
+expect nowhere - 0 "" parity-genera
+expect MCCLIM-PARITY-GENERA abort 1 "$stopped" parity-genera
+
+[ "$failures" -eq 0 ] || { echo "FAIL: $failures of $checks"; exit 1; }
+echo "PASS: $checks checks"

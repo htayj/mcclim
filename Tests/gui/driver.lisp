@@ -251,7 +251,11 @@ seconds in total or have used three times as much CPU time."
         (format t "~&Driver: ~A~%" condition)))
     (exit-status failed)))
 
-(uiop:quit
- (with-open-file (log (path "run" "log") :direction :output :if-exists :supersede)
-   (let ((*standard-output* (make-broadcast-stream *standard-output* log)))
-     (run))))
+(let ((status (with-open-file (log (path "run" "log")
+                                   :direction :output :if-exists :supersede)
+                (let ((*standard-output* (make-broadcast-stream *standard-output* log)))
+                  (run)))))
+  (with-open-file (mark (uiop:getenv "MCCLIM_RUN_END")
+                        :direction :output :if-exists :supersede)
+    (write-line "end" mark))
+  (uiop:quit status))
