@@ -88,3 +88,19 @@
     commands.keystrokes.events
     (:command-forest (:table nil nil))
     ((:add-command 0 0 nil nil :commands-x nil nil) (:remove-command 0 0 nil)))
+
+(define-regression commands.parser.keyword-arguments-as-typed.completed
+    commands.parser.keyword-arguments-as-typed
+  ((:abbreviated 3) (:abbreviated 12)) nil nil nil nil)
+
+(define-regression commands.parser.keyword-arguments-as-typed.default-left-out
+    commands.parser.keyword-arguments-as-typed
+  ((:full nil) (:full 3)) t nil nil nil)
+
+(define-regression commands.parser.keyword-arguments-as-typed.return-after-the-name
+    commands.parser.keyword-arguments-as-typed
+  ((:full 3)) nil nil t nil)
+
+(define-regression commands.parser.keyword-arguments-as-typed.erased-before-another-accept
+    commands.parser.keyword-arguments-as-typed
+  ((:full 3)) nil t nil t)

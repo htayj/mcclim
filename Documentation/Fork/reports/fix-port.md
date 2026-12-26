@@ -22,6 +22,31 @@
 > A line break inside the text (C-j) is an activation gesture for `activation-gesture-p` too, so
 > this loop also ends there. See "Sixth round".
 
+> **For applications: the delimiter between two ACCEPTs is yours to read.**
+> Inside one `with-input-editing`, each `accept` ate the gesture that ended it. Now, as on Genera,
+> it leaves that gesture to the next reader. An `accept` outside an editor eats it as before, so
+> single calls, commands, the Listener and dialogs need no change.
+>
+> Check each body with several calls of `accept` and `:delimiter-gestures`:
+>
+> ```lisp
+> ;; Before: "3,4" gave 3 and 4.
+> (with-input-editing (window)
+>   (list (accept 'integer :stream window :delimiter-gestures '(#\,))
+>         (accept 'integer :stream window)))
+>
+> ;; After: without PROG1 the second ACCEPT reads ",4" and reports an error.
+> (with-input-editing (window)
+>   (list (prog1 (accept 'integer :stream window :delimiter-gestures '(#\,))
+>           (when (eql (read-gesture :stream window :peek-p t) #\,)
+>             (read-gesture :stream window)))
+>         (accept 'integer :stream window)))
+> ```
+>
+> With Space as the delimiter, a number, an `or` or an `and` type skips the blank, but a string
+> begins with it. Return ends all the `accept`s that are left: each gives its default, or reports
+> an error if it has none. See "Tenth round".
+
 Branch `w/fix-port`, which contains master `14768cda`. Not pushed.
 
 ## Summary
