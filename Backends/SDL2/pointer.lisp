@@ -55,7 +55,7 @@
     (declare (ignore x y))
     button-state))
 
-(defmethod pointer-position ((pointer sdl2-pointer))
+(defmethod pointer-screen-position ((pointer sdl2-pointer))
   (destructuring-bind (x y button-state)
       (sdl2-get-global-mouse-state :synchronize t)
     (declare (ignore button-state))
@@ -66,7 +66,7 @@
   (sdl2-ffi.functions:sdl-warp-mouse-global x y)
   nil)
 
-(clim-sys:defmethod* (setf pointer-position)
+(clim-sys:defmethod* (setf pointer-screen-position)
     (x y (pointer sdl2-pointer))
   (sdl2-warp-mouse-global (round x) (round y) :synchronize t))
 

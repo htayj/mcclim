@@ -223,3 +223,47 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.cursor.stays-on-its-line.behind-a-flat-object
     input.cursor.stays-on-its-line
   (((:box 3)) ((:box 43) (:text 10)) ((:small 3) (:text 5))) 1 0)
+
+(define-regression input.editor.accepts-share-an-editor.two-numbers
+    input.editor.accepts-share-an-editor
+  (1 2) 0 "")
+
+(define-regression input.editor.accepts-share-an-editor.return-gives-the-default
+    input.editor.accepts-share-an-editor
+  (1) 1 "")
+
+(define-regression input.editor.accepts-share-an-editor.erased-first
+    input.editor.accepts-share-an-editor
+  (5 6) 0 "7 8")
+
+(define-regression input.editor.accept-leaves-its-delimiter.two-words
+    input.editor.accept-leaves-its-delimiter
+  ("cd"))
+
+(define-regression input.editor.accept-skips-the-delimiter-before-it.two-numbers
+    input.editor.accept-skips-the-delimiter-before-it
+  (1 2) nil nil nil)
+
+(define-regression input.editor.accept-skips-the-delimiter-before-it.blank-and-default
+    input.editor.accept-skips-the-delimiter-before-it
+  (1) t nil nil)
+
+(define-regression input.editor.accept-skips-the-delimiter-before-it.erased-delimiter
+    input.editor.accept-skips-the-delimiter-before-it
+  (13 4) nil t nil)
+
+(define-regression input.editor.accept-skips-the-delimiter-before-it.erased-before-a-prompt
+    input.editor.accept-skips-the-delimiter-before-it
+  (13 4) nil t "Number")
+
+(define-regression input.editor.or-and-and-types-share-an-editor.or-first
+    input.editor.or-and-and-types-share-an-editor
+  0 :first nil t)
+
+(define-regression input.editor.or-and-and-types-share-an-editor.and-first
+    input.editor.or-and-and-types-share-an-editor
+  4 :first nil nil)
+
+(define-regression input.editor.or-and-and-types-share-an-editor.blank-and-default
+    input.editor.or-and-and-types-share-an-editor
+  2 :second t t)

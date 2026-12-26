@@ -53,3 +53,10 @@
   (lambda (command frame)
     (and (command-accessible-in-command-table-p command (frame-command-table frame))
          t)))
+
+(define-planted-defect commands.keyword-names-are-not-completed
+    (:suite :mcclim.properties.commands :function climi::complete-from-possibilities)
+  (lambda (so-far &rest arguments)
+    (if (member so-far '(":w" ":h") :test #'string-equal)
+        (values so-far nil nil 0 '())
+        (apply #'call-original so-far arguments))))

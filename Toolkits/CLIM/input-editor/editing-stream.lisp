@@ -24,6 +24,8 @@
    (typeout-drawer :accessor typeout-drawer :initform nil)
    (editing-cursor :accessor editing-cursor)
    (activator :accessor stream-activator :initform nil)
+   (accept-end :accessor stream-accept-end :initform nil
+               :documentation "Where an ACCEPT left the delimiter that ended it.")
    (scroll-after-motion-commands :accessor stream-scroll-after-motion-commands
                                  :initform t)
    ;; Initargs (not explicitly specified(!)).
@@ -754,6 +756,37 @@ two pixels higher than HEIGHT leaves the cursor as it is."
         (prog1 (smooth-forward-item scan)
           (smooth-backward-item scan)))))
 
+(defun item-at-position (stream position)
+  (when (< position (stream-fill-pointer stream))
+    (let ((cursor (make-buffer-cursor :lsticky)))
+      (attach-mark cursor (find-cursor stream :scan))
+      (smooth-set-position cursor position)
+      (prog1 (smooth-item-after-cursor cursor)
+        (detach-mark cursor)))))
+
+(defun note-accept-end (stream)
+  "Remember the delimiter gesture that an ACCEPT leaves to the next reader."
+  (when (typep stream 'standard-input-editing-stream)
+    (setf (stream-accept-end stream)
+          (and (delimiter-gesture-p (scan-peek-item stream))
+               (stream-scan-pointer stream)))))
+
+(defun delimiter-left-by-accept (stream position)
+  "The delimiter gesture at POSITION, if an ACCEPT in the same editor left it."
+  (when (and (typep stream 'standard-input-editing-stream)
+             (eql (stream-accept-end stream) position))
+    (item-at-position stream position)))
+
+(defun position-after-left-blank (stream &key object (start (stream-zero-pointer stream)))
+  "Where the input of an ACCEPT begins: after a blank that the last one left, unless
+OBJECT is a string that begins with it."
+  (let ((delimiter (delimiter-left-by-accept stream start)))
+    (if (and (whitespace-character-p delimiter)
+             (< start (stream-scan-pointer stream))
+             (not (and (stringp object) (eql 0 (position delimiter object)))))
+        (1+ start)
+        start)))
+
 (defmethod stream-accept ((stream standard-input-editing-stream) type
                           &rest args
                           &key (view (stream-default-view stream))
@@ -764,7 +797,7 @@ two pixels higher than HEIGHT leaves the cursor as it is."
                  (gesture (accelerator-gesture-event condition)))
              (when (and (accept-result-p gesture)
                         (presentation-subtypep (accept-result-type gesture) type)
-                        (= (stream-zero-pointer stream)
+                        (= (position-after-left-blank stream)
                            (1- (stream-scan-pointer stream)))
                         (or (delimiter-gesture-p next-gesture)
                             (activation-gesture-p next-gesture)
@@ -782,9 +815,12 @@ two pixels higher than HEIGHT leaves the cursor as it is."
 ;;; and accept results that may be arbitrary objects with a presentation type.
 
 (defun input-editor-insert (stream object)
-  (let ((cursor (find-cursor stream :scan)))
+  (let* ((cursor (find-cursor stream :scan))
+         (at-accept-end (eql (stream-accept-end stream) (stream-scan-pointer stream))))
     (smooth-insert-item cursor object)
-    (smooth-forward-item cursor))
+    (smooth-forward-item cursor)
+    (when at-accept-end
+      (setf (stream-accept-end stream) (stream-scan-pointer stream))))
   (redraw-input-buffer stream))
 
 (defclass accept-result ()

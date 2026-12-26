@@ -84,24 +84,17 @@
       (stream-error ()
         (xlib:close-display display :abort t)))))
 
-(defmethod pointer-position ((pointer clx-basic-pointer))
-  (let* ((port (port pointer))
-         (graft (find-graft :port port))
-         (mirror (sheet-mirror graft))
-         (window (window mirror)))
-    (multiple-value-bind (x y same-screen-p)
-        (xlib:query-pointer window)
-      (when same-screen-p
-        (untransform-position (sheet-native-transformation graft) x y)))))
+(defun pointer-root-window (pointer)
+  (window (sheet-mirror (find-graft :port (port pointer)))))
 
-(clim-sys:defmethod* (setf pointer-position) (x y (pointer clx-basic-pointer))
-  (let* ((port (port pointer))
-         (graft (find-graft :port port))
-         (mirror (sheet-mirror graft))
-         (window (window mirror)))
-    (multiple-value-bind (x y)
-        (transform-position (sheet-native-transformation graft) x y)
-      (xlib:warp-pointer window (round x) (round y)))))
+(defmethod pointer-screen-position ((pointer clx-basic-pointer))
+  (multiple-value-bind (x y same-screen-p)
+      (xlib:query-pointer (pointer-root-window pointer))
+    (when same-screen-p
+      (values x y))))
+
+(clim-sys:defmethod* (setf pointer-screen-position) (x y (pointer clx-basic-pointer))
+  (xlib:warp-pointer (pointer-root-window pointer) (round x) (round y)))
 
 (defmethod set-sheet-pointer-cursor
     ((port clx-basic-port) (sheet mirrored-sheet-mixin) cursor)

@@ -154,6 +154,60 @@ user to correct the line."
                                        :initial-element *unsupplied-argument-marker*))))
       (holds (eq (and (partial-command-p complete) t) (< supplied count))))))
 
+;;; Keyword arguments as a user types them
+
+(defparameter *commands-keyword-defaults* '(:width 5 :height 6))
+
+(defun commands-keyword-text (keyword style)
+  (let ((name (string-capitalize keyword)))
+    (format nil ":~A" (if (eq style :abbreviated) (subseq name 0 1) name))))
+
+(defproperty commands.parser.keyword-arguments-as-typed
+    ((arguments (list (tuple (gen-member :full :abbreviated) (gen-member nil 0 3 12))
+                      :max-length 2))
+     (swapped (gen-boolean)) (erased (gen-boolean)) (early-return (gen-boolean))
+     (another (gen-boolean)))
+    (:suite :mcclim.properties.commands :cost :heavy)
+  (commands-with-package ()
+    (let* ((table (make-command-table (commands-symbol "TABLE")))
+           (name (commands-command 0))
+           (type `(command :command-table ,table))
+           (keywords (if swapped '(:height :width) '(:width :height)))
+           (early-return (and early-return arguments)))
+      (eval `(define-command (,name :command-table ,(command-table-name table)
+                                    :name "Do Thing")
+                 ((number 'integer)
+                  &key (width 'integer :default ,(getf *commands-keyword-defaults* :width))
+                       (height 'integer :default ,(getf *commands-keyword-defaults* :height)))
+               (list number width height)))
+      (input-call-with-pane
+       (lambda (pane)
+         (input-type-text pane "Do Thing 1" nil)
+         (when erased
+           (let ((mistake " :Width 9"))
+             (input-type-text pane mistake nil)
+             (loop repeat (length mistake)
+                   do (climi::stream-append-gesture pane (input-command-event pane :erase)))))
+         (loop for ((style value) . more) on arguments
+               for keyword in keywords
+               do (input-type-text pane
+                                   (format nil " ~A" (commands-keyword-text keyword style))
+                                   (and early-return (null more)))
+                  (input-type-text pane (format nil " ~@[~D~]" value) nil))
+         (input-type-text pane "")
+         (let ((command (list* name 1
+                               (loop for (nil value) in arguments
+                                     for keyword in keywords
+                                     collect keyword
+                                     collect (or value
+                                                 (getf *commands-keyword-defaults* keyword))))))
+           (if another
+               (holds (equal (with-input-editing (pane)
+                               (list (accept type :stream pane :prompt nil)
+                                     (accept 'integer :stream pane :prompt nil :default -1)))
+                             (list command -1)))
+               (holds (equal (accept type :stream pane :prompt nil) command)))))))))
+
 ;;; ACCEPT on an extended input stream that is not interactive
 
 (defclass commands-input-stream (standard-extended-input-stream) ())

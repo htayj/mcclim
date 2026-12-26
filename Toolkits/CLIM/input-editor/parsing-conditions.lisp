@@ -51,6 +51,9 @@ This condition handles two initargs, `:string' and `:type', which
 specify a string to be used in an error message and the expected
 presentation type."))
 
+(defun whitespace-character-p (character)
+  (member character '(#\Space #\Tab #\Newline #\Return)))
+
 (defun input-not-of-required-type (object type)
   "Reports that input does not satisfy the specified type by
 signalling an `input-not-of-required-type' error. `Object' is a

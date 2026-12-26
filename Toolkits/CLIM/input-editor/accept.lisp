@@ -39,9 +39,13 @@
           (with-delimiter-gestures (,delimiters :override ,override-delimiters))
           (with-accelerator-gestures ((append *activation-gestures* *delimiter-gestures*)))
           (multiple-value-prog1 (progn ,@body)
+            (unless *recursive-accept-p*
+              (note-accept-end ,stream))
             ;; Eat trailing activation and delimiter gestures. As on Genera, a
-            ;; string stream keeps them.
+            ;; string stream keeps them, and inside an input editor they are
+            ;; left to the next reader.
             (unless (or *recursive-accept-p*
+                        (input-editing-stream-p ,stream)
                         (typep ,stream 'string-stream)
                         (not (accept-reads-input-p ,stream)))
               (when-let ((,gesture (read-gesture :stream stream :peek-p t :timeout 0)))
@@ -197,10 +201,15 @@
     (nest
      (with-input-editing (stream :initial-contents initial-contents))
      ;; mallet:suppress unused-local-functions -- NEST puts the rest inside
-     (labels ((take-default (&rest args)
+     (labels ((input-start (object &rest args)
+                (when (typep stream 'standard-input-editing-stream)
+                  (list :buffer-start (apply #'position-after-left-blank stream
+                                             :object object args))))
+              (take-default (&rest args)
                 (setf accepted-object default accepted-type default-type)
                 (apply #'presentation-replace-input
-                       stream default default-type view :rescan nil args)
+                       stream default default-type view :rescan nil
+                       (apply #'input-start default args))
                 (return-from accept-1
                   (values accepted-object accepted-type)))
               (call-with-enclosing-default (continuation)
@@ -212,7 +221,7 @@
                                (if (and (eq stream inner-stream)
                                         (ended-without-input-p
                                          stream start own-delimiter-gestures))
-                                   (lambda () (take-default :buffer-start start))
+                                   (lambda () (take-default :start start))
                                    (funcall enclosing-default inner-stream)))))
                       (funcall continuation))
                     (funcall continuation)))
@@ -255,7 +264,8 @@
            (call-with-enclosing-default (lambda () (invoke-accept stream)))
            (when (input-editing-stream-p stream)
              (unless (= (stream-scan-pointer stream) (stream-zero-pointer stream))
-               (sensitize-input stream accepted-object accepted-type view :rescan nil))
+               (apply #'sensitize-input stream accepted-object accepted-type view
+                      :rescan nil (input-start accepted-object)))
              (stream-read-until-activated-p stream))
            (values accepted-object accepted-type))
        ;; A presentation was clicked on, or something.
@@ -267,7 +277,8 @@
           (unless (getf options :maintain-history t)
             (setf *active-type-history* nil)))
         (if (and replace-input (getf options :echo t))
-            (presentation-replace-input stream object object-type view :rescan nil)
+            (apply #'presentation-replace-input stream object object-type view
+                   :rescan nil (input-start object))
             (setf accepted-type
                   (make-presentation-type-specifier accepted-type :echo nil)))
         (return-from accept-1

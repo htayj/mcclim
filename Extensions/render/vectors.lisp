@@ -6,13 +6,14 @@
          (y1 0)
          (x2 (array-dimension image-array 1))
          (y2 (array-dimension image-array 0)))
-    (with-brushes (alpha)
-      (flet ((draw (x y alpha)
-               (declare (type image-index x y)
-                        (type octet alpha))
-               (set-value x y)))
-        (declare (dynamic-extent #'draw))
-        (map-contour-coverage contours mask transformation x1 y1 x2 y2 #'draw)))))
+    (multiple-value-call #'make-rectangle*
+      (with-brushes (alpha)
+        (flet ((draw (x y alpha)
+                 (declare (type image-index x y)
+                          (type octet alpha))
+                 (set-value x y)))
+          (declare (dynamic-extent #'draw))
+          (map-contour-coverage contours mask transformation x1 y1 x2 y2 #'draw))))))
 
 (defun stroke-paths (medium image design paths line-style transformation clipping-region)
   (draw-contours image design

@@ -187,3 +187,9 @@
                                  (mcclim-truetype::font-generate-glyph
                                   (mcclim-truetype::font-port font) font code direction)))
         (call-original font code direction))))
+
+(define-planted-defect threads.every-report-moves-the-sheet
+    (:suite :mcclim.properties.threads :function climi::%report-of-older-request-p)
+  (lambda (sheet region)
+    (declare (ignore sheet region))
+    nil))

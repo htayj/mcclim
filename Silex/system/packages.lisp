@@ -2206,6 +2206,7 @@
    #:indirect-ink-p
    #:indirect-ink-ink
    #:color-rgba
+   #:design-equalp
    #:design-ink
    ;; Font listing extension:
    #:font-family
@@ -2339,6 +2340,7 @@
    #:with-pointer-grabbed
    #:queue-callback
    #:set-sheet-pointer-cursor
+   #:pointer-screen-position
    #:synthesize-pointer-motion-event
    ;; Events
    #:window-manager-focus-event

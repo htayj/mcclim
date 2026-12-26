@@ -2,9 +2,9 @@
 
 ;;; 22.4 The Pointer Protocol
 ;;;
-;;; Methods pointer-button-state, pointer-position and (setf pointer-position)
-;;; are implemented by the backend that query the display server for the
-;;; current pointer state. In the future we may want to cache the current
+;;; Methods pointer-button-state, pointer-screen-position and its setter are
+;;; implemented by the backend that query the display server for the current
+;;; pointer state. In the future we may want to cache the current
 ;;; pointer state and position based on pointer-events.
 
 (defclass standard-pointer (pointer)
@@ -16,14 +16,14 @@
 (defmethod pointer-button-state ((pointer standard-pointer))
   +pointer-no-button+)
 
-(defmethod pointer-position ((pointer standard-pointer))
+(defmethod pointer-screen-position ((pointer standard-pointer))
   (values 0 0))
 
 (defmethod (setf pointer-cursor) :after (new-value (pointer standard-pointer))
   (declare (ignore new-value))
   (port-refresh-current-pointer-cursor (port pointer) pointer))
 
-(defmethod* (setf pointer-position) (x y (pointer standard-pointer))
+(defmethod* (setf pointer-screen-position) (x y (pointer standard-pointer))
   (declare (ignore x y))
   (error "Don't know how to set the pointer position."))
 
@@ -64,15 +64,28 @@
           (values screen-x screen-y graft-x graft-y sheet-x sheet-y))))))
 
 (defun sheet-pointer-position (sheet pointer)
-  (multiple-value-bind (screen-x screen-y) (pointer-position pointer)
-    (multiple-value-bind (sheet-x sheet-y)
-        (sheet-position-from-screen-position sheet screen-x screen-y)
-      (values sheet-x sheet-y))))
+  (multiple-value-bind (screen-x screen-y) (pointer-screen-position pointer)
+    (when screen-x
+      (multiple-value-bind (sheet-x sheet-y)
+          (sheet-position-from-screen-position sheet screen-x screen-y)
+        (values sheet-x sheet-y)))))
 
 (defun set-sheet-pointer-position (sheet pointer sheet-x sheet-y)
   (multiple-value-bind (screen-x screen-y)
       (screen-position-from-sheet-position sheet sheet-x sheet-y)
-    (setf (pointer-position pointer) (values screen-x screen-y))))
+    (setf (pointer-screen-position pointer) (values screen-x screen-y))))
+
+(defun pointer-reference-sheet (pointer)
+  (let ((sheet (pointer-sheet pointer)))
+    (if (and sheet (sheet-grafted-p sheet))
+        sheet
+        (find-graft :port (port pointer)))))
+
+(defmethod pointer-position ((pointer standard-pointer))
+  (sheet-pointer-position (pointer-reference-sheet pointer) pointer))
+
+(defmethod* (setf pointer-position) (x y (pointer standard-pointer))
+  (set-sheet-pointer-position (pointer-reference-sheet pointer) pointer x y))
 
 (defmethod pointer-set-position ((pointer standard-pointer) x y &optional port-did-it)
   (unless port-did-it
@@ -83,9 +96,10 @@
 
 (defmethod pointer-native-position ((pointer standard-pointer))
   (if-let ((window (pointer-window pointer)))
-    (multiple-value-call #'transform-position (sheet-native-transformation window)
-      (sheet-pointer-position window pointer))
-    (pointer-position pointer)))
+    (multiple-value-bind (x y) (sheet-pointer-position window pointer)
+      (when x
+        (transform-position (sheet-native-transformation window) x y)))
+    (pointer-screen-position pointer)))
 
 (defmethod pointer-set-native-position
     ((pointer standard-pointer) x y &optional port-did-it)
@@ -93,4 +107,4 @@
     (if-let ((window (pointer-window pointer)))
       (multiple-value-call #'set-sheet-pointer-position window pointer
         (untransform-position (sheet-native-transformation window) x y))
-      (setf (pointer-position pointer) (values x y)))))
+      (setf (pointer-screen-position pointer) (values x y)))))

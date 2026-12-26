@@ -104,13 +104,13 @@
                      &key (stream *standard-output*)
                        printer presentation-type
                        x-spacing y-spacing n-columns n-rows
-                       max-width max-height
+                       max-width max-height equalize-column-widths
                        cell-align-x cell-align-y
                        initial-spacing (row-wise t) (move-cursor t)
                        record-type
                      &allow-other-keys)
   (declare (ignore x-spacing y-spacing n-columns n-rows max-width max-height
-                   initial-spacing row-wise move-cursor record-type))
+                   equalize-column-widths initial-spacing row-wise move-cursor record-type))
   (let ((printer (if printer
                      (if presentation-type
                          (lambda (item stream)

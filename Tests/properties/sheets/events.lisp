@@ -4,7 +4,8 @@
 ;;; one delivers is compared with the model.
 
 (defun sheets-pointer-position (world)
-  (multiple-value-list (pointer-position (port-pointer (sheets-world-port world)))))
+  (multiple-value-list
+   (climb:pointer-screen-position (port-pointer (sheets-world-port world)))))
 
 (defun sheets-event-position (event)
   (list (pointer-event-x event) (pointer-event-y event)))
@@ -264,6 +265,30 @@ SHEETS.HYGIENE.TOP-LEVEL-FOCUS."
                     (holds (member sheet entered) "~A left but not entered" sheet)
                     (setf entered (remove sheet entered)))))
         (holds (null entered))))))
+
+(defproperty sheets.events.pointer-position
+    ((from (gen-integer-in 0 4)) (dx (gen-integer-in 0 3)) (dy (gen-integer-in 0 3)))
+    (:suite :mcclim.properties.sheets)
+  (with-sheets-world (world)
+    (let* ((port (sheets-world-port world))
+           (pointer (port-pointer port))
+           (nodes (sheets-standard-tree world)))
+      (flet ((in-graft () (sheets-pointer-position world))
+             (in-sheet () (multiple-value-list (pointer-position pointer))))
+        (sheets-server-move-pointer port 500 400)
+        (sheets-pump-port port)
+        (holds (null (pointer-sheet pointer)))
+        (holds (equalp (in-sheet) (list 500 400)))
+        (destructuring-bind (x y x2 y2) (sheets-visible-box (nth from nodes))
+          (declare (ignore x2 y2))
+          (sheets-server-move-pointer port (1+ x) (1+ y)))
+        (sheets-pump-port port)
+        (let ((node (sheets-find-node world (pointer-sheet pointer))))
+          (holds node)
+          (holds (equalp (in-sheet) (sheets-from-graft node (in-graft))))
+          (setf (pointer-position pointer) (values dx dy))
+          (holds (equalp (sheets-from-graft node (in-graft)) (list dx dy)))
+          (holds (equalp (in-sheet) (list dx dy))))))))
 
 (defproperty sheets.events.native-coordinates
     ((from (gen-integer-in 0 4)) (to (gen-integer-in 0 4)))
@@ -647,6 +672,43 @@ that many were made."
         (when event
           (handle-event sheet event)))
       (holds (= (bounding-rectangle-width sheet) width)))))
+
+(define-generator gen-sheets-window-changes ()
+    (lambda (value) (every (lambda (change) (member (first change) '(:request :foreign :read)))
+                           value))
+  (list (frequency (3 (tuple (gen-member :request :foreign)
+                             (gen-sheets-even 0 10) (gen-sheets-even 0 10)
+                             (gen-sheets-even 1 20) (gen-sheets-even 1 20)))
+                   (2 (tuple :read)))
+        :max-length 12))
+
+(defproperty sheets.events.sheet-follows-its-window
+    ((changes (gen-sheets-window-changes)))
+    (:suite :mcclim.properties.sheets)
+  (with-sheets-world (world)
+    (let* ((port (sheets-world-port world))
+           (top (sheets-node-in world t :top :region (list 0 0 80 80)))
+           (sheet (sheets-node-sheet (sheets-node-in world top :child)))
+           (window (sheet-direct-mirror sheet)))
+      (setf (sheets-port-echo-p port) t)
+      (loop for (kind x y width height) in changes
+            do (ecase kind
+                 (:request (move-and-resize-sheet sheet x y width height))
+                 (:foreign (setf (sheets-window-x window) x
+                                 (sheets-window-y window) y
+                                 (sheets-window-width window) width
+                                 (sheets-window-height window) height)
+                  (sheets-send-server-event port :configure window
+                                            :x x :y y :width width :height height))
+                 (:read (when (sheets-port-pending port)
+                          (sheets-process-server-event port)))))
+      (sheets-pump-port port)
+      (multiple-value-bind (x y) (transform-position (sheet-transformation sheet) 0 0)
+        (holds (= x (sheets-window-x window)))
+        (holds (= y (sheets-window-y window))))
+      (with-bounding-rectangle* (:width width :height height) sheet
+        (holds (= width (sheets-window-width window)))
+        (holds (= height (sheets-window-height window)))))))
 
 ;;; Consumers. All sheets share a queue, as the panes of a frame do. Structure
 ;;; and input change in any order, and events are read long after they arrive.

@@ -344,7 +344,7 @@
   (let ((token (read-token stream))
         (*read-base* (getf (decode-options type) :base 10))
         (*read-eval* nil))
-    (when (emptyp token)
+    (when (every #'whitespace-character-p token)
       (empty-input-for-type type))
     (multiple-value-bind (object end)
         (handler-case
@@ -359,9 +359,7 @@
                         end)))
           (error (condition)
             (simple-parse-error "~a" (princ-to-string condition))))
-      (cond ((find-if-not (lambda (character)
-                            (member character '(#\Space #\Tab #\Newline #\Return)))
-                          token :start end)
+      (cond ((find-if-not #'whitespace-character-p token :start end)
              (simple-parse-error "Extra text ~S after ~S." (subseq token end) object))
             ((presentation-typep object type)
              (values object type))
@@ -995,7 +993,7 @@
                (return (accept-from-string or-type string :view view))
              (parse-error ()))
         finally
-           (if (emptyp string)
+           (if (every #'whitespace-character-p string)
                (empty-input-for-type type)
                (simple-parse-error "Can't parse ~S as one of ~S." string types))))
 

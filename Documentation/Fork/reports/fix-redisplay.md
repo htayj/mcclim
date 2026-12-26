@@ -188,6 +188,28 @@ not counted, so the baseline stays at 87.
 - The unsafe concurrent hash table access of `robust-faults.md` did not appear in the logs of the final gate.
 - The warnings of Drei have no baseline.
 
+### The Drei area
+
+Nothing in the tree can make a `drei-area`: only `drei-input-editing-mixin` does, and the one
+class built on it was removed in `c9cc57fd`. Whoever revives it finds two faults in
+`display-drei-area`:
+
+- **It does not ask for a repaint.** Since `32f8af18` it neither draws nor calls
+  `dispatch-repaint`, so typed text shows only when something else repaints. Read, not tried.
+- **The parent does not learn the size of the area.** `32f8af18` also removed the replay between
+  the two readings of the rectangle, so the old and the new one are the same. The parent is told
+  at all only because the comparison has `old-y2` in place of `old-y1`; correcting that alone
+  would stop it. Measured on the null port with an area made by hand:
+  - It never shrinks. After 1000 lines are deleted and the area is replayed, the area ends at 22
+    and the history stays at 4022.
+  - It grows one step late. After 40 lines are typed and the area is replayed, the area ends at
+    182 and the history at 62, until the next `display-drei-area`.
+
+One `display-drei-area` takes 63 to 77 us, however long the text is. A replay of the area takes
+0.3 ms for 10 lines, 26 ms for 1000 and 135 ms for 5000. A full recomputation of the parent takes
+15 us with 10 records and 2.2 to 3.5 ms with 5000. A fix would remember the rectangle that the
+parent was last told, and tell it after a replay if the area has another one.
+
 ## Gates
 
 On `13f667ff`, one job at a time, each on its first try. Only this report changed after it.

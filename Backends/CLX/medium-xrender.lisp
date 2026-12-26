@@ -483,7 +483,7 @@
                       :element-type '(unsigned-byte 32)
                       :adjustable nil :fill-pointer nil)))
   (let* ((port (port medium))
-         (text-style (medium-text-style medium))
+         (text-style (medium-merged-text-style medium))
          (font (text-style-mapping port text-style))
          (glyph-ids (clx-render-medium-%buffer% medium))
          (glyph-set (ensure-glyph-set port))

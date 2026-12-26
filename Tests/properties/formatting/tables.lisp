@@ -583,7 +583,8 @@ cell or, if EQUALIZE, of the widest cell of the table."
                          collect (reduce #'max row :key #'third))))
     (+ (reduce #'+ heights) (* y-spacing (1- (length heights))))))
 
-(defun formatting-check-item-list (cells boxes columns rows &key row-wise x-spacing y-spacing)
+(defun formatting-check-item-list (cells boxes columns rows
+                                   &key row-wise x-spacing y-spacing equalize)
   "Check that CELLS fill a grid in which rows and columns line up."
   (holds (= (length (rest boxes)) (length cells)))
   (flet ((rows (items)
@@ -593,9 +594,49 @@ cell or, if EQUALIZE, of the widest cell of the table."
                                    collect (list :cell box :left :top)))))
       (formatting-check-contents records descriptors)
       (formatting-check-columns records descriptors 0 x-spacing
-                                (formatting-column-widths records nil))
+                                (formatting-column-widths records equalize))
       (formatting-check-rows records descriptors y-spacing)
       (formatting-check-disjoint cells))))
+
+(defproperty formatting.item-list.equalized-columns-are-as-wide-as-the-widest-cell
+    ((boxes (gen-formatting-boxes)) (row-wise (gen-boolean))
+     (limit (gen-member :n-columns :n-rows :max-width)) (count (gen-integer-in 1 6))
+     (x-spacing (gen-integer-in 0 20)) (y-spacing (gen-integer-in 0 20))
+     (function (gen-member :formatting-item-list :format-items)))
+    (:suite :mcclim.properties.formatting)
+  (classify (list limit (if row-wise :row-wise :column-wise)))
+  (let* ((items (rest boxes))
+         (number (length items))
+         (widest (reduce #'max items :key #'second))
+         (size (+ 60 (* 40 count)))
+         (options (list limit (if (eq limit :max-width) size count)
+                        :equalize-column-widths t :row-wise row-wise
+                        :x-spacing x-spacing :y-spacing y-spacing))
+         (cells (if (eq function :format-items)
+                    (formatting-find-records
+                     #'cell-output-record-p
+                     (formatting-capture (stream)
+                       (apply #'format-items items
+                              :stream stream :cell-align-x :left :cell-align-y :top
+                              :printer (lambda (box stream)
+                                         (formatting-draw-content stream box))
+                              options)))
+                    (apply #'formatting-item-list-cells boxes options))))
+    (flet ((fits-p (columns)
+             (let ((used (if row-wise
+                             (min number columns)
+                             (ceiling number (ceiling number columns)))))
+               (<= (+ (* used widest) (* (1- used) x-spacing)) size))))
+      (let ((columns (ecase limit
+                       (:n-columns count)
+                       (:n-rows (ceiling number count))
+                       (:max-width (or (loop for columns from number downto 1
+                                             when (fits-p columns) return columns)
+                                       1)))))
+        (formatting-check-item-list cells boxes columns
+                                    (if (eq limit :n-rows) count (ceiling number columns))
+                                    :row-wise row-wise :equalize t
+                                    :x-spacing x-spacing :y-spacing y-spacing)))))
 
 (defproperty formatting.item-list.items-flow-in-order
     ((boxes (gen-formatting-boxes)) (row-wise (gen-boolean))

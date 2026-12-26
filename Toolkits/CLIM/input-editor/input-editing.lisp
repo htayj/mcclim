@@ -114,10 +114,19 @@
 
 (defvar *input-editing-stream* nil)
 
+(defun activator-left-by-accept (editing-stream)
+  "The activation gesture that ended an ACCEPT in EDITING-STREAM and is left to the
+next one. A presentation that was clicked on ends only its own ACCEPT."
+  (let ((activator (stream-activator editing-stream)))
+    (unless (typep activator 'pointer-event)
+      activator)))
+
 (defun input-editing-rescan-loop (editing-stream continuation initial-contents)
   (let* ((sp (stream-scan-pointer editing-stream))
          (*rescan-loop-start-position* sp)
-         (*input-editing-stream* editing-stream))
+         (*input-editing-stream* editing-stream)
+         (left-activator (activator-left-by-accept editing-stream))
+         (left-delimiter (delimiter-left-by-accept editing-stream sp)))
     (if initial-contents
         (if (stringp initial-contents)
             (replace-input editing-stream initial-contents :buffer-start sp)
@@ -137,7 +146,10 @@
                  (signal c)
                  (return-from handle-rescan-condition))
                (when (or (< (stream-insertion-pointer editing-stream) sp)
-                         (< (stream-scan-pointer editing-stream) sp))
+                         (< (stream-scan-pointer editing-stream) sp)
+                         (and left-delimiter
+                              (not (eql left-delimiter
+                                        (item-at-position editing-stream sp)))))
                  (signal c))
                (reset-scan-pointer editing-stream sp)
                (return-from rescan nil))
@@ -187,15 +199,16 @@
             (when (typep editing-stream 'standard-input-editing-stream)
               (erase-typeout editing-stream))
             (return-from input-editing-rescan-loop
-              (input-editing-rescan-step editing-stream continuation sp))))))))
+              (input-editing-rescan-step editing-stream continuation sp
+                                         (shiftf left-activator nil)))))))))
 
 ;;; A single step of iteration of the rescan loop.
-(defun input-editing-rescan-step (editing-stream continuation sp)
+(defun input-editing-rescan-step (editing-stream continuation sp &optional activator)
   (reset-scan-pointer editing-stream sp)
   ;; Before rescan we deactivate the stream. This is to ensure that
   ;; pressing an activation gesture before the gesture that terminates
   ;; the continuation does not cause the activation -- jd 2025-06-10.
-  (setf (stream-activator editing-stream) nil)
+  (setf (stream-activator editing-stream) activator)
   ;; Since we are here, it means that this prompt is active
   (setf (cursor-visibility (editing-cursor editing-stream)) :on)
   ;; When the continuation reads a real gesture it signals rescan and we escape

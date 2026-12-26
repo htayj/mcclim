@@ -539,7 +539,7 @@ infinite recursion on (setf sheet-*).")
                    sheet)
   (note-sheet-region-changed sheet :port-did-it (eq sheet *configuration-event-p*)))
 
-(defmethod (setf medium-clipping-region) :after (region (medium medium))
+(defmethod (setf medium-region) :after (region (medium medium))
   (declare (ignore region))
   (when-let ((sheet (medium-sheet medium)))
     (%invalidate-cached-device-regions sheet)))
@@ -763,7 +763,12 @@ infinite recursion on (setf sheet-*).")
     :accessor sheet-mirror-geometry
     :documentation "Our idea of the current mirror geometry. Might not be
 correct if a foreign application changes our mirror's geometry. Also note that
-this might be different from the sheet's native region and transformation.")))
+this might be different from the sheet's native region and transformation.")
+   (mirror-requests
+    :initform '()
+    :accessor %sheet-mirror-requests
+    :documentation "The edges of the geometries that were requested for the
+mirror and not reported yet, the oldest first.")))
 
 (defmethod sheet-mirrored-ancestor ((sheet mirrored-sheet-mixin))
   sheet)
@@ -785,7 +790,8 @@ this might be different from the sheet's native region and transformation.")))
   (sheet-direct-mirror sheet))
 
 (defmethod realize-mirror :before (port (sheet mirrored-sheet-mixin))
-  (setf (port sheet) port))
+  (setf (port sheet) port
+        (%sheet-mirror-requests sheet) '()))
 
 (defmethod destroy-mirror :after (port (sheet mirrored-sheet-mixin))
   (declare (ignore port))
@@ -887,11 +893,29 @@ that its mirror was mapped or unmapped.")
        (make-bounding-rectangle 0 0 width height)
        (make-translation-transformation x y)))))
 
-;;; The mirror may show only the part of the sheet that is inside its parent, and
-;;; an event may be older than the last request. So the sheet is changed by the
-;;; difference from the geometry known before: the differences of a series of old
-;;; events cancel out when the last one arrives.
+;;; A server that reports no geometry of inner windows never answers.
+(defconstant +mirror-requests-limit+ 32)
+
+(defun %note-mirror-request (sheet)
+  (let ((requests (append (%sheet-mirror-requests sheet)
+                          (list (multiple-value-list
+                                 (bounding-rectangle* (sheet-mirror-geometry sheet)))))))
+    (setf (%sheet-mirror-requests sheet)
+          (last requests +mirror-requests-limit+))))
+
+(defun %report-of-older-request-p (sheet region)
+  "True if a later request is still to be reported. Forget what REGION answers."
+  (when-let ((answered (member (multiple-value-list (bounding-rectangle* region))
+                               (%sheet-mirror-requests sheet)
+                               :test (lambda (x y) (every #'= x y)))))
+    (setf (%sheet-mirror-requests sheet) (rest answered))
+    (not (null (rest answered)))))
+
+;;; The mirror may show only the part of the sheet that is inside its parent. So
+;;; the sheet is changed by the difference from the geometry known before.
 (defun %configure-inner-sheet (sheet event)
+  (when (%report-of-older-request-p sheet (window-event-native-region event))
+    (return-from %configure-inner-sheet))
   (let ((parent-transformation (if-let ((parent (sheet-parent sheet)))
                                  (sheet-native-transformation parent)
                                  +identity-transformation+))

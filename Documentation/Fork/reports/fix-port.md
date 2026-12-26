@@ -22,6 +22,31 @@
 > A line break inside the text (C-j) is an activation gesture for `activation-gesture-p` too, so
 > this loop also ends there. See "Sixth round".
 
+> **For applications: the delimiter between two ACCEPTs is yours to read.**
+> Inside one `with-input-editing`, each `accept` ate the gesture that ended it. Now, as on Genera,
+> it leaves that gesture to the next reader. An `accept` outside an editor eats it as before, so
+> single calls, commands, the Listener and dialogs need no change.
+>
+> Check each body with several calls of `accept` and `:delimiter-gestures`:
+>
+> ```lisp
+> ;; Before: "3,4" gave 3 and 4.
+> (with-input-editing (window)
+>   (list (accept 'integer :stream window :delimiter-gestures '(#\,))
+>         (accept 'integer :stream window)))
+>
+> ;; After: without PROG1 the second ACCEPT reads ",4" and reports an error.
+> (with-input-editing (window)
+>   (list (prog1 (accept 'integer :stream window :delimiter-gestures '(#\,))
+>           (when (eql (read-gesture :stream window :peek-p t) #\,)
+>             (read-gesture :stream window)))
+>         (accept 'integer :stream window)))
+> ```
+>
+> With Space as the delimiter, a number, an `or` or an `and` type skips the blank, but a string
+> begins with it. Return ends all the `accept`s that are left: each gives its default, or reports
+> an error if it has none. See "Tenth round".
+
 Branch `w/fix-port`, which contains master `14768cda`. Not pushed.
 
 ## Summary
@@ -618,3 +643,134 @@ Each of the three properties has pins and a planted defect that it catches.
 - `accept` of a type that reads nothing returns at once on Genera. The fork waits for Return.
 
 `Documentation/Notes/input-editing.org` still describes the wait as it was decided upstream.
+
+## Seventh round: reports about inner windows
+
+`%configure-inner-sheet` changed a sheet by the difference from the last known geometry, so
+that a series of old reports would cancel out. But a request of the port changes the known
+geometry too. An old report about an outer window put the outer sheet back for a moment, the
+port then asked for a new geometry of the window inside it, and the differences no longer
+canceled out: the inner sheet stayed 38 wide instead of 40.
+
+A mirrored sheet that is not a top-level sheet now remembers the geometries that were
+requested and not reported yet.
+
+| Report | What happens |
+|---|---|
+| Answers a request, and a later one is still open | Nothing. The answer to the latest one follows |
+| Answers the latest request | The sheet changes by the difference. That is zero unless somebody else changed the window |
+| Answers no request | Somebody else changed the window. The sheet changes by the difference |
+
+At most 32 requests are remembered, because a server that reports nothing about inner windows
+never answers. CLX is one: its event mask leaves these reports out. SDL2 has no inner windows.
+So no user sees a difference today, and only the scripted port has exercised this code.
+
+- `threads.sheets.reports-keep-inner-windows` was a known failure and is a normal case. The
+  thread suite no longer takes over what the defect did (`threads-accept-reports`).
+- New: `sheets.events.sheet-follows-its-window`. The program and somebody else change a window
+  in any order while reports arrive late. In the end the sheet is where its window is.
+
+## Eighth round: the highlight of a dragged presentation
+
+`drag-outline` failed now and then on SDL2 with 196 pixels left after the drag: the highlight of
+the source. Nothing removed it when the drag began. The drag loop asks where the pointer is; if
+that is still over the source, the source counts as a possible destination, and its highlight
+goes when the pointer leaves it. If the pointer had moved on before, the highlight stayed until
+the next motion after the drag.
+
+`invoke-drag-and-drop` removes it at its start now, in the frame of the window (`06224041`).
+After a drag the frame also highlights the source again when the pointer comes back; before, it
+still took it for highlighted.
+
+- `robust.null.drag-unhighlights-its-source` lets the tester of the translator move the pointer
+  on, between highlighting and drag. On `ecf4fbdd` it fails each time. It also covers a source
+  that is redisplayed or erased, a way back over the source, and `(abort)`.
+- `robust.null.drag-belongs-to-the-frame-of-its-window` covers a window whose frame is not
+  `*application-frame*`.
+- `drag-outline` passed 10 of 10 on SDL2 and 3 of 3 on CLX.
+- Not tested: C-c as a key during a drag. Not known: why some builds hit the race more often.
+
+## Ninth round: the position of the pointer
+
+`pointer-position` gave the position on the screen. Measured on Genera, with a pane whose native
+offset is 3,3 and the pointer at 40,30 in it:
+
+| Call | Genera |
+|---|---|
+| `pointer-position` | 40 30 |
+| `pointer-native-position` | 43 33 |
+| `stream-pointer-position` of the pane | 40 30 |
+| `(setf pointer-position)` or `pointer-set-position` to 60 50, then `pointer-position` | 60 50 |
+| the same, then `pointer-native-position` | 63 53 |
+
+- `pointer-position` and its setters now count in the sheet under the pointer (`pointer-sheet`).
+  If there is none, or it is not grafted, they count on the graft.
+- **Applications** that need the position on the graft call `sheet-pointer-position` with the
+  graft. No application, example or extension in this repository used the old meaning.
+- A backend implements `clim-backend:pointer-screen-position` and its setter instead, in the
+  native coordinates of the graft. **A backend outside this repository has to rename its methods.**
+- The transformation of the graft is applied in one place. CLX applied it twice for positions in
+  a sheet, SDL2 left it out in `pointer-position`. It is the identity for every graft today, so
+  this was not visible.
+- `drag-output-record` and the placing of windows near the pointer ask for the graft.
+
+Tests: `sheets.events.pointer-position` with a pin and a planted defect,
+`ledger.pointer-native-position` extended, and the replay `sdl2-pointer-position` compares both
+positions on a real server. In the new replay `program-moves-pointer` the program sets the
+position inside `tracking-pointer` and inside `drag-output-record`; the pointer arrives at the
+right place of the pane, and the record moves with it, on CLX and SDL2.
+
+With the pointer on another screen (CLX) there is no position: see the tenth round.
+
+## Tenth round: a pointer on another screen, and several ACCEPTs in one editor
+
+### A pointer on another screen
+
+A backend may return no position, as CLX does with the pointer on another X screen.
+`pointer-position` signalled an error then. Now `pointer-position`, `pointer-native-position` and
+`sheet-pointer-position` return `nil`, and `synthesize-pointer-motion-event` makes no event. A
+dialog field whose reader waits is woken by a motion event outside its sheet.
+
+Not changed: `drag-output-record`, and menus and frames that are placed near the pointer, still
+expect a position.
+
+Tests: `sheets.tracking.pointer-elsewhere` with a pin and a planted defect. No replay uses two X
+screens. Suite `sheets` 122 of 122, its planted defects 23 of 23, `robust` 239 of 239 (seed 511).
+
+### Several ACCEPTs in one `with-input-editing`
+
+Each ACCEPT ate the gesture that ended it. On Genera only the outermost one does; an ACCEPT inside
+an input editor leaves it to the next reader. Two integers in one editor, the first with Space as
+its delimiter, the second with default 7 where one is named; `⏎` is Return:
+
+| Input | Genera, and now here | Before |
+|---|---|---|
+| `1 2⏎` | 1 2 | 1 2 |
+| `1⏎`, default | 1 7 | waited |
+| `1 ⏎`, default | 1 7 | 1 7 |
+| `⏎`, defaults 7 and 8 | 7 8 | waited |
+| `1 2⏎`, both with Space as delimiter | waits: the second one sees the Space | 1 2 |
+| `1 2`, two rubouts, `3 4⏎` | 13 4 | 13 4 |
+| `1 2⏎`, the application reads one gesture between them | 1, Space, 2 | waited |
+| `ab cd⏎`, strings | `"ab"` `" cd"` | `"ab"` `"cd"` |
+
+- **Applications** that read several arguments with one delimiter have to read the delimiter
+  between them themselves.
+- The blank stays in the buffer. When the user erases it, the whole body runs again.
+- A number reader takes blanks alone for empty input: the default, or an error without one.
+- A presentation that was clicked on ends only its own ACCEPT.
+
+Differences from Genera that remain:
+
+- `string` with a default gives the default for empty input. Genera gives `""`.
+- `1⏎2⏎` without a default gives 1 2 here, after an error for the empty second number. Genera
+  still waited.
+- `stream-input-buffer` does not show prompts and `input-editor-format` text. Genera has a noise
+  string there. Text of the application stands before the blank here, after it on Genera.
+
+Tests: `input.editor.accepts-share-an-editor`, `input.editor.accept-leaves-its-delimiter` and
+`input.editor.accept-skips-the-delimiter-before-it`, with 8 pins and 3 planted defects. Suite
+`input` 114 of 114, its planted defects 36 of 36 (seed 521). Replays on CLX and SDL2, all passed:
+`listener-needs-return`, `app-listener-function`, `app-listener-sort`, `app-wrapped-command`,
+`app-two-prompts`, `app-dialog-cancel`, `app-emptied-field`, `app-sequence-default`,
+`app-text-field`, `command-output-visible`.

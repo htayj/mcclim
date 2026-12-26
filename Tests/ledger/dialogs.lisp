@@ -95,3 +95,11 @@ action of the latest pass."
         (press-dialog-key 'climi::av-cancel)
         (is (eql 5 (climi::query-current-value
                     (climi::find-av-query 'number stream))))))))
+
+(test ledger.gadget-views-with-equal-colors
+  "A view that is made again for each redisplay is the same view if its colors are equal."
+  (flet ((view (gray label)
+           (make-instance 'push-button-view :background (make-gray-color gray) :label label)))
+    (is (climi::equals (view 1/2 "OK") (view 1/2 "OK")))
+    (is (not (climi::equals (view 1/2 "OK") (view 1/4 "OK"))))
+    (is (not (climi::equals (view 1/2 "OK") (view 1/2 "Ok"))))))
