@@ -272,3 +272,8 @@
     (:suite :mcclim.properties.input :function climi::read-or-take-default)
   (lambda (reader stream)
     (funcall reader stream)))
+
+(define-planted-defect input.a-gadget-drops-newlines
+    (:suite :mcclim.properties.input :function climi::insert-gadget-text)
+  (lambda (gadget items)
+    (climi::smooth-insert-input (climi::edit-cursor gadget) (remove #\Newline items))))

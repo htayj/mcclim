@@ -74,3 +74,37 @@
                                                  :button +pointer-left-button+ :modifier-state 0))
      (holds (equal (input-buffer-lines editor)
                    (first (input-state-after text :typed :bol 0)))))))
+
+;;; Gadgets
+
+(defun input-gadget (class text)
+  (make-instance (ecase class
+                   (:field 'climi::text-field-pane)
+                   (:editor 'climi::text-editor-pane))
+                 :value text))
+
+(defproperty input.gadget.keeps-the-value-it-is-given
+    ((class (gen-member :field :editor)) (text (gen-input-lines)) (again (gen-input-lines)))
+    (:suite :mcclim.properties.input)
+  (when (find #\Newline text) (classify :several-lines))
+  (let ((gadget (input-gadget class text)))
+    (flet ((holds-value (value)
+             (holds (equal (gadget-value gadget) value))
+             (holds (= (cluffer:line-count (climi::editor-buffer gadget))
+                       (if (eq class :field) 1 (1+ (count #\Newline value)))))))
+      (holds-value text)
+      (setf (gadget-value gadget) again)
+      (holds-value again))))
+
+(defproperty input.gadget.deletes-one-character
+    ((class (gen-member :field :editor)) (text (gen-input-lines))
+     (position (gen-integer-in 0 9)))
+    (:suite :mcclim.properties.input)
+  (unless (< position (length text)) (discard))
+  (when (eql #\Newline (char text position)) (classify :newline))
+  (let ((gadget (input-gadget class text)))
+    (setf (climi::cursor-linear-position (climi::edit-cursor gadget)) position)
+    (climi::ie-delete-object gadget (climi::editor-buffer gadget) nil 1)
+    (holds (equal (gadget-value gadget)
+                  (concatenate 'string (subseq text 0 position)
+                               (subseq text (1+ position)))))))

@@ -391,3 +391,14 @@ b")
 (define-regression input.editor.types-share-an-editor.default-of-expression-second-blank
     input.editor.types-share-an-editor
   11 :second t t)
+
+(define-regression input.gadget.keeps-the-value-it-is-given.newline-in-a-field
+    input.gadget.keeps-the-value-it-is-given
+  :field "a
+b" "
+")
+
+(define-regression input.gadget.deletes-one-character.newline-in-a-field
+    input.gadget.deletes-one-character
+  :field "a
+b" 1)
