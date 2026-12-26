@@ -1,6 +1,6 @@
 # Newlines in the input editor and in text fields
 
-Branch `w/input-newlines`, from `next` `1357f5d4`, with master `3be80ae7` merged.
+Branch `w/input-newlines`, from `next` `1357f5d4`, with `next` `d5b0c3bd` merged.
 
 ## The input editor
 
@@ -36,11 +36,14 @@ not looked at.
 
 ## What was run
 
+The seeds 12 and 13 and the planted defects ran before `next` was merged, the rest after it.
+
 - `scripts/properties --suite input` on the seeds 11, 12 and 13: no failure.
 - `scripts/properties --planted --suite input`: 45 of 45 found.
-- `scripts/test`: passes with 87 warnings, the baseline.
+- `scripts/test`: passes with 87 warnings, the baseline. All 72 systems load.
 - `text-field-newline` on both backends: the text is in one line, a click finds the newline,
-  it is deleted, and the text goes on. `app-text-field` and `app-emptied-field` pass too.
+  it is deleted, and the text goes on. `app-text-field` and `app-emptied-field` passed
+  before the merge.
 - New properties: `every-newline-makes-a-line`, `the-text-of-a-result-has-lines`,
   `a-click-keeps-the-lines-of-a-result` (`input.editor`), `keeps-the-value-it-is-given`,
   `deletes-one-character` (`input.gadget`), with three planted defects and seven pins.
