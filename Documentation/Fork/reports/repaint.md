@@ -16,8 +16,7 @@ display replayed the records of the window 13 times without a scroller and 31 ti
 `dispatch-repaint-region` repaints only what is new, if
 
 - the pane keeps its place, its new region contains the old one, and both are rectangles;
-- it is only moved against the window. Text is not scaled with its records, so a part of a scaled
-  pane cannot be repainted on its own;
+- its transformation into window coordinates is a translation. Scaled panes keep the full repaint;
 - it was repainted whole by a change of its geometry since it was grafted. A sheet that is adopted
   in a window that is shown is not painted by the adoption;
 - `growth-keeps-pixels-p` is true. That holds for stream panes without child sheets for which no
@@ -35,6 +34,11 @@ counts as new.
 | 10 more lines, in a scroller | 52 | 33 | 210 | 162 |
 | One repaint of the window | 10 to 12 | 8 to 11 | 18 to 20 | 19 to 22 |
 
+With the change of the stream panes that follow their output only for `:compute`, measured on
+master d5b0c3bd: display without a scroller 60 on CLX and 77 on SDL2, in a scroller 117 and 299;
+10 more lines without a scroller 1.5 and 1.6, in a scroller 32 and 160. The cheaper lookup of the
+stream variables comes on top, see `dynamic-variables.md`.
+
 20 displays and 10 times 10 lines in each case, SDL2 with the software renderer, on master
 01ce024e. Another job ran on the machine. The time of the X server is not included.
 
@@ -50,13 +54,14 @@ shrink, are moved, scaled, mirrored, hidden, adopted again, covered, written to 
 sheet. A pane in a scroller gets lines. After each step the window equals a full repaint. Four
 planted defects, each with a pin.
 
-## Found on the way, not changed
+## Found on the way
 
-Both are on master af0e0f85 without this change.
-
-- A pane that gets a rotated transformation shows 190 other pixels than a full repaint, in the
-  area of the pane. Replay: `:plain ((:transform :rotation))`.
-- Text that is written into a scaled pane leaves wrong pixels:
-  `:plain ((:write) (:transform :scaling) (:write))`.
-
-The property leaves out rotations, and writes and partial exposures while the pane is scaled.
+- The raster backend placed transformed glyphs in window coordinates, then passed them to
+  `draw-design`, which expects sheet coordinates. In the scaled-pane test, 550 pixels differed
+  after a full repaint, with or without other drawings behind the text. The glyph pattern now
+  goes back into sheet coordinates before drawing. The property checks both the repaint and
+  whether the ink lies inside the record.
+- On f065f319, adding a child to a rotated pane or hiding the pane left 80 or 117 pixels,
+  respectively, different from a full repaint. At the mirror, a slanted repaint region now
+  expands to pixel-aligned bounds so the old picture is erased even along the edge. The two
+  cases remain pinned; rotations are also back in the growth property.

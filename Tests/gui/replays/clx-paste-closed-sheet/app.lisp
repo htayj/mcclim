@@ -128,4 +128,4 @@
     (check-pastes graft)))
 (gui-log:note "PASTE done")
 (sleep 1/2)
-(sb-ext:exit :code 0 :abort t)
+(gui-log:leave)

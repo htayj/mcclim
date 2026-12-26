@@ -224,3 +224,15 @@
     (let ((climi::*most-layouts-within-layouts* 0))
       (handler-bind ((warning #'muffle-warning))
         (call-original sheet size function)))))
+
+(define-planted-defect threads.processes-share-the-state-of-a-stream
+    (:suite :mcclim.properties.threads :function clim-sys/dynamic-vars::find-tls-entry)
+  (lambda (process table)
+    (declare (ignore process))
+    (first (clim-sys/dynamic-vars::tls-table-entries table))))
+
+(define-planted-defect threads.ended-processes-stay
+    (:suite :mcclim.properties.threads :function clim-sys/dynamic-vars::add-tls-entry)
+  (lambda (process table bindings)
+    (push (cons process bindings) (clim-sys/dynamic-vars::tls-table-entries table))
+    bindings))

@@ -20,3 +20,15 @@ export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
 export XDG_CACHE_HOME="$HOME/.cache" XDG_CONFIG_DIRS="$HOME/none" XDG_DATA_DIRS="$HOME/none"
 mkdir -p "$HOME"
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY
+
+run_to_end() {
+  local status=0
+  export MCCLIM_RUN_END="$scratch/run-end"
+  rm -f "$MCCLIM_RUN_END"
+  "$@" || status=$?
+  if [ "$status" -eq 0 ] && [ ! -s "$MCCLIM_RUN_END" ]; then
+    echo "The run stopped before its end with exit status 0"
+    status=125
+  fi
+  return "$status"
+}

@@ -163,6 +163,23 @@
 (defmethod dispatch-repaint ((sheet immediate-repainting-mixin) region)
   (repaint-from-mirror sheet region))
 
+(defun region-of-rectangles (region)
+  "REGION, where each part that is not a rectangle is replaced by the whole pixels around it.
+A pixel at a slanted edge would be painted over only in part."
+  (let ((parts '()) (slanted nil))
+    (map-over-region-set-regions
+     (lambda (part)
+       (push (cond ((typep part '(or rectangle everywhere-region nowhere-region))
+                    part)
+                   (t
+                    (setf slanted t)
+                    (rounded-bounding-rectangle part)))
+             parts))
+     region)
+    (if slanted
+        (reduce #'region-union parts)
+        region)))
+
 (defun repaint-from-mirror (sheet region)
   ;; Only repaint when the sheet has a mirror. Repaint directly from the mirror
   ;; to ensure, that transparent parts are rendered correctly.
@@ -172,7 +189,7 @@
     (when msheet
       (setf region (sheet-repaint-region sheet region))
       (if (eq msheet sheet)
-          (repaint-window sheet region)
+          (repaint-window sheet (region-of-rectangles region))
           (let ((transf (ancestry-transformation sheets msheet)))
             (dispatch-repaint msheet (transform-region transf region)))))))
 

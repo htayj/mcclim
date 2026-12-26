@@ -93,6 +93,9 @@
 (defvar *clx-port*)
 (defvar *wait-function*)
 
+(defun x-event-state-buttons (state)
+  (ldb (byte 5 8) state))
+
 (defun event-handler (&key display window kind event-key code state mode time
                            type width height x y root-x root-y
                            data override-redirect-p send-event-p
@@ -137,6 +140,7 @@
                               :button button :x x :y y
                               :sheet sheet
                               :modifier-state modifier-state
+                              :button-state (x-event-state-buttons state)
                               :delta-x (case button
                                          (#.+pointer-wheel-left+ -1)
                                          (#.+pointer-wheel-right+ 1)
@@ -152,6 +156,9 @@
                             :pointer (port-pointer port)
                             :button button :x x :y y
                             :sheet sheet :modifier-state modifier-state
+                            :button-state (if (eq event-key :button-press)
+                                              (logior (x-event-state-buttons state) (or button 0))
+                                              (logandc2 (x-event-state-buttons state) (or button 0)))
                             :timestamp time))))
       ((:leave-notify :enter-notify)
        ;; Ignore :{ENTER,LEAVE}-NOTIFY events of kind :INFERIOR unless
@@ -184,6 +191,7 @@
                         :sheet sheet
                         :modifier-state (clim-xcommon:x-event-state-modifiers
                                          port state)
+                        :button-state (x-event-state-buttons state)
                         :timestamp time)))
       (:configure-notify
        (cond ((and (eq (sheet-parent sheet) (graft sheet))
@@ -236,6 +244,7 @@
                         :x x :y y
                         :sheet sheet
                         :modifier-state modifier-state
+                        :button-state (x-event-state-buttons state)
                         :timestamp time)))
       ((:exposure :graphics-exposure)
        ;; Notes:
@@ -347,7 +356,7 @@
   (multiple-value-bind (x y same-screen-p child mask)
       (xlib:query-pointer (clx-port-window port))
     (declare (ignore x y same-screen-p child))
-    (ldb (byte 5 8) mask)))
+    (x-event-state-buttons mask)))
 
 (defmethod port-modifier-state ((port clx-basic-port))
   (multiple-value-bind (x y same-screen-p child mask)

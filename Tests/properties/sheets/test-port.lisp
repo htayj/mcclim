@@ -40,6 +40,7 @@
    (live-windows :initform '() :accessor sheets-port-live-windows)
    (pointer-window :initform nil :accessor sheets-port-pointer-window)
    (button-window :initform nil :accessor sheets-port-button-window)
+   (held-buttons :initform climi::+pointer-no-button+ :accessor sheets-port-held-buttons)
    (pending :initform '() :accessor sheets-port-pending
             :documentation "Server events the port has not processed.")
    (script :initform '() :accessor sheets-port-script
@@ -62,6 +63,9 @@ its windows.")
 
 (defmethod climb:find-port-type ((type (eql :scripted)))
   (values 'sheets-port 'identity))
+
+(defmethod pointer-button-state ((pointer sheets-pointer))
+  (sheets-port-held-buttons (port pointer)))
 
 (defclass sheets-graft (clim-null:null-graft) ())
 
@@ -124,7 +128,8 @@ its windows.")
 
 (defun sheets-send-pointer-event (port kind window &rest details)
   (multiple-value-bind (x y) (sheets-window-pointer-position port window)
-    (apply #'sheets-send-server-event port kind window :x x :y y details)))
+    (apply #'sheets-send-server-event port kind window :x x :y y
+           :button-state (sheets-port-held-buttons port) details)))
 
 (defun sheets-send-crossing-events (port from to)
   "Report that the pointer moved from window FROM to TO. The kind INFERIOR, sent
@@ -165,12 +170,14 @@ one with the button down if the pointer is outside every window."
 
 (defun sheets-server-press (port button)
   (let ((window (sheets-event-window port)))
+    (setf (sheets-port-held-buttons port) (logior (sheets-port-held-buttons port) button))
     (when window
       (sheets-send-pointer-event port :press window :button button)
       (setf (sheets-port-button-window port) window))))
 
 (defun sheets-server-release (port button)
   (let ((window (sheets-event-window port)))
+    (setf (sheets-port-held-buttons port) (logandc2 (sheets-port-held-buttons port) button))
     (when window
       (sheets-send-pointer-event port :release window :button button)))
   (setf (sheets-port-button-window port) nil))
@@ -310,16 +317,17 @@ one with the button down if the pointer is outside every window."
     (:focus 'climb:window-manager-focus-event)))
 
 (defun sheets-make-port-event (port server-event)
-  (destructuring-bind (kind window &key (x 0) (y 0) (width 0) (height 0) button key)
+  (destructuring-bind (kind window &key (x 0) (y 0) (width 0) (height 0) button (button-state 0) key)
       server-event
     (let ((class (sheets-server-event-class kind))
           (sheet (sheets-window-sheet window)))
       (ecase kind
         ((:motion :enter :exit)
-         (make-instance class :sheet sheet :pointer (port-pointer port) :x x :y y))
+         (make-instance class :sheet sheet :pointer (port-pointer port) :x x :y y
+                              :button-state button-state))
         ((:press :release)
          (make-instance class :sheet sheet :pointer (port-pointer port) :x x :y y
-                              :button button))
+                              :button button :button-state button-state))
         (:key
          (make-instance class :sheet sheet :key-name key :key-character nil :key-code 0))
         ((:configure :repaint)

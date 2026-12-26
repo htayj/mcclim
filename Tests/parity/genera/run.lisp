@@ -7,4 +7,4 @@
     (asdf:load-system "mcclim-parity-genera")))
 (assert-loaded-from-checkout)
 
-(uiop:quit (if (uiop:symbol-call "MCCLIM-PARITY-GENERA" (uiop:getenv "PARITY_ENTRY")) 0 1))
+(end-run (uiop:symbol-call "MCCLIM-PARITY-GENERA" (uiop:getenv "PARITY_ENTRY")))
