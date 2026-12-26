@@ -53,6 +53,7 @@
 (pledge :mixin sheet-leaf-mixin)
 (pledge :mixin sheet-single-child-mixin)
 (pledge :mixin sheet-multiple-child-mixin)
+(pledge :mixin sheet-permanently-enabled-mixin)
 
 ;;; 7.3 Sheet Geometry
 
@@ -429,6 +430,8 @@ size.  If size is nil, the resulting text style does not specify a size."))
 ;;; 9.4.2 Internal Interfaces for Native Coordinates
 (defgeneric sheet-native-transformation (instance))
 (defgeneric sheet-native-region (instance))
+(defgeneric sheet-native-region* (sheet)
+  (:documentation "The edges of the region of a sheet with a mirror."))
 (defgeneric sheet-device-transformation (instance))
 (defgeneric sheet-device-region (instance))
 (defgeneric invalidate-cached-transformations (sheet))
@@ -440,6 +443,13 @@ size.  If size is nil, the resulting text style does not specify a size."))
 (define-accessor pointer-sheet (new-value instance))
 (defgeneric pointer-button-state (instance))
 (define-accessor pointer-position (x y pointer))
+(defgeneric pointer-set-position (pointer x y &optional port-did-it)
+  (:documentation "The setter of POINTER-POSITION as a function. If PORT-DID-IT is
+true the pointer is there already."))
+(defgeneric pointer-native-position (pointer)
+  (:documentation "The position in the window under POINTER, or on the screen if
+there is none."))
+(defgeneric pointer-set-native-position (pointer x y &optional port-did-it))
 (define-accessor pointer-cursor (new-value pointer))
 (pledge :macro with-pointer-grabbed ((sheet &rest options) &body body))
 (defgeneric port-force-output (port)
@@ -448,5 +458,8 @@ size.  If size is nil, the resulting text style does not specify a size."))
   (:documentation "Grab the specified pointer."))
 (defgeneric port-ungrab-pointer (port pointer sheet)
   (:documentation "Ungrab the specified pointer."))
+(defgeneric port-set-pointer-cursor (port pointer cursor)
+  (:documentation "Show CURSOR in the window under POINTER until the pointer enters
+a sheet with another cursor. The value of POINTER-CURSOR stays."))
 (defgeneric set-sheet-pointer-cursor (port sheet cursor)
   (:documentation "Sets the cursor associated with SHEET. CURSOR is a symbol, as described in the Franz user's guide."))

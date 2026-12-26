@@ -132,6 +132,31 @@
   (def bounding-rectangle-width    (:width width))
   (def bounding-rectangle-height   (:height height)))
 
+(defun bounding-rectangle-left (region)
+  (bounding-rectangle-min-x region))
+
+(defun bounding-rectangle-top (region)
+  (bounding-rectangle-min-y region))
+
+(defun bounding-rectangle-right (region)
+  (bounding-rectangle-max-x region))
+
+(defun bounding-rectangle-bottom (region)
+  (bounding-rectangle-max-y region))
+
+(defun bounding-rectangle-center* (region)
+  (with-bounding-rectangle* (:center-x x :center-y y) region
+    (values x y)))
+
+(defun bounding-rectangle-center (region)
+  (multiple-value-call #'make-point (bounding-rectangle-center* region)))
+
+(defmethod bounding-rectangle-set-position
+    ((region standard-bounding-rectangle) x y)
+  (with-bounding-rectangle* (:width width :height height) region
+    (setf (rectangle-edges* region) (values x y (+ x width) (+ y height))))
+  region)
+
 (defun rounded-bounding-rectangle (region)
   ;; return a bounding rectangle whose coordinates have been rounded to
   ;; lock into the pixel grid.  Includes some extra safety to make

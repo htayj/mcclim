@@ -415,3 +415,14 @@
 (defmethod text-style-fixed-width-p (text-style medium)
   (declare (ignore medium))
   (eql (text-style-family text-style) :fix))
+
+(defmethod text-style-mapping-exists-p
+    ((port port) text-style &optional character-set exact-size-required)
+  "Fonts are scaled to any size, so that EXACT-SIZE-REQUIRED has no effect."
+  (declare (ignore exact-size-required))
+  (let ((text-style (parse-text-style text-style)))
+    (unless (or (device-font-text-style-p text-style)
+                (text-style-fully-specified-p text-style))
+      (error "~S must be a fully merged text style." text-style))
+    (let ((mapping (ignore-errors (text-style-mapping port text-style character-set))))
+      (not (or (null mapping) (eq mapping text-style))))))

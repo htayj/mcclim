@@ -92,6 +92,7 @@
 ;;; 10.3.2 Contrasting Dash Patterns
 (declfun make-contrasting-dash-patterns (n &optional k))
 (defgeneric contrasting-dash-pattern-limit (port))
+(declfun contrasting-dash-patterns-limit (port))
 
 ;;; 11 Text Styles
 
@@ -135,6 +136,8 @@
 (defgeneric text-style-mapping (port text-style &optional character-set window))
 (defgeneric (setf text-style-mapping)
     (mapping port text-style &optional character-set window))
+(defgeneric text-style-mapping-exists-p
+    (port text-style &optional character-set exact-size-required))
 (pledge :class device-font-text-style (text-style))
 (declfun device-font-text-style-p (object))
 (defgeneric make-device-font-text-style (display-device device-font-name))
@@ -171,9 +174,14 @@
 (declfun draw-triangle* (sheet x1 y1 x2 y2 x3 y3 &rest drawing-options &key (filled t) &allow-other-keys))
 (declfun draw-bezigon (sheet point-seq &rest drawing-args &key (filled t) (closed t) &allow-other-keys))
 (declfun draw-bezigon* (sheet position-seq &rest drawing-args &key (filled t) (closed t) &allow-other-keys))
+(declfun draw-bezier-curve (sheet point-seq &rest drawing-args &key (filled nil) &allow-other-keys))
+(declfun draw-bezier-curve* (sheet position-seq &rest drawing-args &key (filled nil) &allow-other-keys))
+(declfun draw-regular-polygon (sheet point1 point2 nsides &rest drawing-args &key (filled t) (closed t) (handedness :left) &allow-other-keys))
+(declfun draw-regular-polygon* (sheet x1 y1 x2 y2 nsides &rest drawing-args &key (filled t) (closed t) (handedness :left) &allow-other-keys))
 (declfun draw-image (sheet pattern point &rest drawing-options))
 (declfun draw-image* (sheet pattern x y &rest drawing-options &key clipping-region transformation))
-(declfun draw-pixmap* (sheet pixmap x y &rest copy-from-options))
+(declfun draw-pixmap (sheet pixmap point &rest drawing-options &key &allow-other-keys))
+(declfun draw-pixmap* (sheet pixmap x y &rest drawing-args &key (function boole-1) from-x from-y copy-ws copy-hs &allow-other-keys))
 
 ;;; 12.5.2 Compound Drawing Functions
 (declfun draw-arrow (medium point1 point2 &rest drawing-options &key (to-head t) from-head (head-length 10) (head-width 5) (head-filled nil) angle &allow-other-keys))
@@ -210,8 +218,15 @@
 (defgeneric medium-draw-rectangle* (medium left top right bottom filled))
 (defgeneric medium-draw-ellipse* (medium cx cy rdx1 rdy1 rdx2 rdy2 start-angle end-angle filled))
 (defgeneric medium-draw-text* (medium string x y start end align-x align-y toward-x toward-y transform-glyphs))
+(defgeneric medium-draw-string*
+    (medium string x y start end align-x align-y toward-x toward-y transform-glyphs))
+(defgeneric medium-draw-character*
+    (medium character x y align-x align-y toward-x toward-y transform-glyphs))
 (defgeneric medium-draw-bezigon* (medium coord-seq closed filled))
+(pledge :macro with-medium-state-cached ((medium) &body body))
+(declfun medium-draw-bezier-curve* (medium coord-seq filled))
 (defgeneric medium-draw-pattern* (medium pattern x y))
+(defgeneric medium-draw-pixmap* (medium pixmap x y function))
 
 ;;; 12.7.3 Other Medium-specific Output Functions
 (defgeneric medium-finish-output (medium))

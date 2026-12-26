@@ -213,6 +213,7 @@
 (define-event-class pointer-button-hold-event    (pointer-button-event) ())
 (define-event-class pointer-click-event          (pointer-button-event) ())
 (define-event-class pointer-double-click-event   (pointer-button-event) ())
+(define-event-class pointer-click-hold-event     (pointer-click-event) ())
 (define-event-class pointer-click-and-hold-event (pointer-button-event) ())
 
 (define-event-class pointer-scroll-event (pointer-button-event)

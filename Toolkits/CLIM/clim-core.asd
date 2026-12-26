@@ -91,7 +91,8 @@
                  (:file "construction")
                  (:file "layout-protocol")
                  (:file "composition")
-                 (:file "stream-panes")))
+                 (:file "stream-panes")
+                 (:file "windows")))
    (:module "frames"
     :depends-on ("commands" "presentations" "panes")
     :serial t

@@ -17,7 +17,11 @@
 (defgeneric stream-pointer-position (stream &key pointer timeout)
   (:documentation "The position is known at once, so that TIMEOUT has no effect."))
 (defgeneric* (setf stream-pointer-position) (x y stream &key pointer))
+(defgeneric stream-set-pointer-position (stream x y &key pointer))
 (defgeneric stream-set-input-focus (stream))
+(defgeneric stream-restore-input-focus (stream old-focus)
+  (:documentation "Give the input focus back to OLD-FOCUS, the value of
+STREAM-SET-INPUT-FOCUS for STREAM. NIL leaves the focus where it is."))
 (defgeneric stream-read-gesture
     (stream &key timeout peek-p input-wait-test
             input-wait-handler pointer-button-press-handler))

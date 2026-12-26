@@ -348,6 +348,10 @@ the associated sheet can be determined."
                                             min-x min-y max-x max-y)))
     (values nx ny)))
 
+(defmethod bounding-rectangle-set-position ((record basic-output-record) x y)
+  (output-record-set-position record x y)
+  record)
+
 (defmethod output-record-start-cursor-position ((record basic-output-record))
   (values nil nil))
 
@@ -453,6 +457,33 @@ the associated sheet can be determined."
             for parent = (output-record-parent record)
             when (eq parent nil) do (return nil)
             when (eq parent ancestor) do (return t))))
+
+;;; The coordinates of a record are those of the stream, not relative to its
+;;; parent. That is why the offset between two systems of coordinates is zero.
+
+(defun convert-from-relative-to-absolute-coordinates (stream record)
+  "The offset to add to the coordinates in RECORD to get those of STREAM."
+  (declare (ignore stream record))
+  (values 0 0))
+
+(defun convert-from-absolute-to-relative-coordinates (stream record)
+  "The offset to add to the coordinates of STREAM to get those in RECORD."
+  (declare (ignore stream record))
+  (values 0 0))
+
+(defun check-output-record-ancestor (ancestor descendant)
+  (unless (output-record-ancestor-p ancestor descendant)
+    (error "~S is not an ancestor of ~S." ancestor descendant)))
+
+(defun convert-from-ancestor-to-descendant-coordinates (ancestor descendant)
+  "The offset to add to the coordinates in ANCESTOR to get those in DESCENDANT."
+  (check-output-record-ancestor ancestor descendant)
+  (values 0 0))
+
+(defun convert-from-descendant-to-ancestor-coordinates (descendant ancestor)
+  "The offset to add to the coordinates in DESCENDANT to get those in ANCESTOR."
+  (check-output-record-ancestor ancestor descendant)
+  (values 0 0))
 
 (defmethod add-output-record :before (child (record compound-output-record))
   (let ((parent (output-record-parent child)))
@@ -994,13 +1025,20 @@ the associated sheet can be determined."
 ;;; Extension that allows to add pixmaps directly to the output. This interface
 ;;; should be improved and exported from extensions.
 
-(defclass pixmap-output-record (basic-output-record displayed-output-record)
+(defclass pixmap-output-record (standard-displayed-output-record)
   ((pixmap :initarg :pixmap :reader pixmap-output-record-pixmap)
+   (function :initarg :function :reader pixmap-output-record-function)
    (from-x :initarg :from-x :reader pixmap-output-record-from-x)
    (from-y :initarg :from-y :reader pixmap-output-record-from-y)
    (copy-ws :initarg :copy-ws :reader pixmap-output-record-copy-ws)
    (copy-hs :initarg :copy-hs :reader pixmap-output-record-copy-hs))
-  (:default-initargs :from-x 0 :from-y 0 :copy-ws nil :copy-hs nil))
+  (:default-initargs :function boole-1 :from-x 0 :from-y 0 :copy-ws nil :copy-hs nil))
+
+(defrecord-predicate pixmap-output-record (pixmap function from-x from-y)
+  (and (if-supplied (pixmap) (eq (slot-value record 'pixmap) pixmap))
+       (if-supplied (function) (eql (slot-value record 'function) function))
+       (if-supplied (from-x) (= (slot-value record 'from-x) from-x))
+       (if-supplied (from-y) (= (slot-value record 'from-y) from-y))))
 
 (defmethod initialize-instance :after ((self pixmap-output-record) &key)
   (with-slots (pixmap from-x from-y copy-ws copy-hs) self
@@ -1035,18 +1073,56 @@ the associated sheet can be determined."
     (multiple-value-bind (x y) (output-record-position self)
       (with-sheet-medium (medium stream)
         (copy-from-pixmap pixmap from-x from-y copy-ws copy-hs
-                          medium (+ x x-offset) (+ y y-offset))))))
+                          medium (+ x x-offset) (+ y y-offset)
+                          (pixmap-output-record-function self))))))
 
-(defun draw-pixmap* (stream pixmap x y &rest args)
-  (cond
-    ((stream-recording-p stream)
-     (let ((record (apply #'make-output-record-from-pixmap pixmap
-                          :x-position x :y-position y args)))
-       (stream-add-output-record stream record)))
-    ((stream-drawing-p stream)
-     (let ((record (apply #'make-output-record-from-pixmap pixmap
-                          :x-position x :y-position y args)))
-       (replay-output-record record stream)))))
+(defun record-pixmap (stream pixmap x y function &rest initargs)
+  (invoke-with-output-recording-options
+   stream
+   (lambda (stream)
+     (with-sheet-medium (medium stream)
+       (check-copy-function function medium)))
+   nil (stream-drawing-p stream))
+  (multiple-value-bind (x y) (transform-position (medium-transformation stream) x y)
+    (stream-add-output-record
+     stream
+     (apply #'make-output-record-from-pixmap pixmap
+            :stream stream :x-position x :y-position y :function function initargs))))
+
+(def-graphic-op draw-pixmap (pixmap x y function))
+
+(defmethod medium-draw-pixmap* :around
+    ((stream output-recording-stream) pixmap x y function)
+  (cond ((stream-recording-p stream)
+         (record-pixmap stream pixmap x y function))
+        ((stream-drawing-p stream)
+         (call-next-method))))
+
+(defun draw-pixmap* (sheet pixmap x y
+                     &rest args
+                     &key (function boole-1) from-x from-y copy-ws copy-hs
+                     &allow-other-keys)
+  "Copy PIXMAP to X, Y. The transformation moves the pixmap but does not scale it.
+FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
+  (with-stream-designator (sheet *standard-output*)
+    (with-drawing-options* (sheet args)
+      (cond ((not (or from-x from-y copy-ws copy-hs))
+             (medium-draw-pixmap* sheet pixmap x y function))
+            ((and (output-recording-stream-p sheet) (stream-recording-p sheet))
+             (record-pixmap sheet pixmap x y function
+                            :from-x (or from-x 0) :from-y (or from-y 0)
+                            :copy-ws copy-ws :copy-hs copy-hs))
+            ((or (not (output-recording-stream-p sheet)) (stream-drawing-p sheet))
+             (let ((from-x (or from-x 0)) (from-y (or from-y 0)))
+               (copy-from-pixmap pixmap from-x from-y
+                                 (or copy-ws (- (pixmap-width pixmap) from-x))
+                                 (or copy-hs (- (pixmap-height pixmap) from-y))
+                                 sheet x y function))))))
+  nil)
+
+(defun draw-pixmap (sheet pixmap point &rest args &key &allow-other-keys)
+  (multiple-value-bind (x y) (point-position point)
+    (apply #'draw-pixmap* sheet pixmap x y args)))
 
 
 ;;; 16.3.2. Graphics Displayed Output Records: drawing classes (utilities)
@@ -2523,6 +2599,9 @@ the associated sheet can be determined."
 (defclass standard-tree-output-history
     (stream-output-history-mixin standard-tree-output-record)
   ())
+
+(setf (find-class 'r-tree-output-record) (find-class 'standard-tree-output-record)
+      (find-class 'r-tree-output-history) (find-class 'standard-tree-output-history))
 
 
 #+ (or) ;; debugging
