@@ -58,3 +58,16 @@
   (lambda (table translator)
     (climi::remove-translator table translator)
     (call-original table translator)))
+
+(define-planted-defect presentations.identity-comes-first
+    (:suite :mcclim.properties.presentations :function climi::priority)
+  (lambda (translator)
+    (if (eq (climi::name translator) 'climi::default-translator)
+        100
+        (call-original translator))))
+
+(define-planted-defect presentations.expressions-are-quoted
+    (:suite :mcclim.properties.presentations :function climi::form-translator-applicable-p)
+  (lambda (object presentation context-type)
+    (declare (ignore object presentation context-type))
+    t))

@@ -453,3 +453,54 @@ LEVELS. Return the first table and the candidates."
                            presentation (presentations-standard-name context)
                            frame nil 0 0 :modifier-state 0)
                           t))))))))
+
+;;; The identity has the priority 0, as on Genera. A translator of an application
+;;; comes before it, the built-in ones to EXPRESSION and FORM do not.
+
+(defparameter *presentations-clicked*
+  '((symbol car (quote car)) (integer 12 12) (string "ab" "ab") (keyword :key :key)
+    (null nil nil) ((sequence t) (1 2) (quote (1 2))) (character #\a #\a)
+    (expression car (quote car)) (expression (a b) (quote (a b))) (expression 12 12)
+    (form (+ 1 2) (+ 1 2)) (form car car))
+  "Lists of a type, an object, and what a click gives where a FORM is wanted.")
+
+(defun presentations-click (type object context table)
+  "The name of the translator that a left click runs, and what it returns."
+  (let ((presentation (make-instance 'standard-presentation
+                                     :object object :type type :view +textual-view+))
+        (frame (make-instance 'presentations-frame :table table)))
+    (loop for translator in (find-presentation-translators type context table)
+          when (test-presentation-translator translator presentation context frame nil 0 0
+                                             :gesture-type :pointer-button-press
+                                             :button +pointer-left-button+)
+            return (multiple-value-call #'values
+                     (climi::name translator)
+                     (call-presentation-translator translator presentation context
+                                                   frame nil nil 0 0)))))
+
+(defproperty presentations.translators.identity
+    ((clicked (gen-integer-in 0 (1- (length *presentations-clicked*))))
+     (context (gen-member :same t 'expression 'form)) (application (gen-boolean)))
+    (:suite :mcclim.properties.presentations)
+  (destructuring-bind (type object form) (elt *presentations-clicked* clicked)
+    (let ((context (if (eq context :same) type context))
+          (table (presentations-make-table 'global-command-table)))
+      (when application
+        (presentations-add-translators
+         table
+         (list (make-instance 'climi::presentation-translator
+                              :name 'application :from-type type :to-type context
+                              :gesture :select :priority 0 :tester nil
+                              :tester-definitive t :documentation nil
+                              :translator-function
+                              (lambda (object &key &allow-other-keys) (list object))))))
+      (multiple-value-bind (name result) (presentations-click type object context table)
+        (classify (list context application))
+        (cond (application
+               (holds (eq name 'application)))
+              ((and (eq context 'form) (not (eq type 'form)))
+               (holds (equal result form)))
+              (t
+               (holds (eq result object))
+               (when (or (eq context t) (eq context type))
+                 (holds (eq name 'climi::default-translator)))))))))

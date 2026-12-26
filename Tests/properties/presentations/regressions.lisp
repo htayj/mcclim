@@ -154,3 +154,19 @@
 (define-regression presentations.translators.ties.own-table-first
     presentations.translators.ties
   ((:define 1 2) (:define 2 4) (:define 0 1)) 3)
+
+(define-regression presentations.translators.identity.application-first
+    presentations.translators.identity
+  1 :same t)
+
+(define-regression presentations.translators.identity.symbol-as-expression
+    presentations.translators.identity
+  0 expression nil)
+
+(define-regression presentations.translators.identity.expression-for-anything
+    presentations.translators.identity
+  7 t nil)
+
+(define-regression presentations.translators.identity.form-stays-unquoted
+    presentations.translators.identity
+  10 form nil)

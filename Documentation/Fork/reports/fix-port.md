@@ -886,3 +886,47 @@ all command tables of 15 systems. No combination lost its translator. These chan
 
 Tests: `presentations.translators.ties` checks the lookup and the menu, with 3 pins and the planted
 defect `presentations.redefined-translator-goes-last`.
+
+### The identity has the priority 0
+
+`default-translator`, the identity, had the priority 100. No translator of an application could come
+before it without an even higher one. On Genera (measured) and in Franz (source) it has the
+priority 0, so a translator for a more specific type wins. The same holds here now.
+
+What applications will notice: a translator with `:gesture :select` that also fits where the object
+itself fits now runs on a left click. To keep the identity first, give the translator a tester.
+Genera's macro rejects negative priorities. This also holds for a value that a dialog or a list pane returns by
+`throw-object-ptype`, which stands for a click.
+
+In the Listener, where anything is wanted (`(accept t)`):
+
+| Clicked | Result |
+|---|---|
+| a class | its class name |
+| a class name | runs Show Class Slots |
+| a symbol that names a class | the class |
+| a package | becomes the current package |
+| a memory figure | runs its Room translator |
+| an expression, a form or a symbol that names a function | the same object, as a function name |
+
+Where a symbol is wanted, one that names a class comes back with the type `class-name`.
+
+The translators to `expression` and `form` that McCLIM defines for symbols, numbers, strings and so
+on have no counterpart on Genera. They now have testers: they apply only where the identity does
+not, and nothing is quoted where an expression will do.
+
+Different from Genera, on purpose: a presented expression `car` that is clicked on for an
+`expression`, or for anything, stays `car`. Genera's `expression-to-form` gives `(quote car)` there
+(measured). The object clicked on is itself of the type asked for, and typing `car` gives `car` too.
+To follow Genera, remove the tester of `expression-to-form`.
+
+The selection translators of the demo `selections-test` were in `global-command-table` and so
+applied everywhere: a number clicked on for a string became one. They are in the table of the demo
+now. These are the only combinations, 214 of 148,176, that lost their translator.
+
+A right click: the order of the translators for it has not changed, and `presentation-menu` keeps
+its priority, as in Franz.
+
+Tests: `presentations.translators.identity`, with 4 pins and 2 planted defects, and the replays
+`listener-right-click`, `fig-right-click` and `selections-demo`, which pass before and after the
+change on CLX and SDL2.
