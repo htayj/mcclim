@@ -25,6 +25,14 @@ stream that records clears the place of its output first, which would hide a mis
                (finish-output pane)))
     (gui-log:note "DRAWN")))
 
+(defun clear-texts (gadget)
+  (let ((pane (find-pane-named (gadget-client gadget) 'screen)))
+    (with-output-recording-options (pane :record nil :draw t)
+      (with-bounding-rectangle* (x1 y1 x2 y2) pane
+        (medium-clear-area (sheet-medium pane) (+ x1 100) (+ y1 50) (- x2 20) (- y2 20)))
+      (finish-output pane))
+    (gui-log:note "CLEARED")))
+
 (defun repaint-texts (gadget)
   "Draw the texts again on a pane that is copied as a whole."
   (let ((pane (find-pane-named (gadget-client gadget) 'screen)))
@@ -42,14 +50,15 @@ stream that records clears the place of its output first, which would hide a mis
   (:panes (screen :application :scroll-bars nil :display-time nil)
           (draw :push-button :label "Draw" :activate-callback #'draw-texts)
           (repaint :push-button :label "Repaint" :activate-callback #'repaint-texts)
+          (clear :push-button :label "Clear" :activate-callback #'clear-texts)
           (leave :push-button :label "Leave"
                               :activate-callback (lambda (gadget)
                                                    (frame-exit (gadget-client gadget)))))
-  (:layouts (default (vertically () (horizontally () draw repaint leave) (:fill screen))))
+  (:layouts (default (vertically () (horizontally () draw repaint clear leave) (:fill screen))))
   (:geometry :left 0 :top 0 :width 600 :height 420))
 
 (defmethod run-frame-top-level :before ((frame texts) &key)
-  (dolist (name '(draw repaint leave))
+  (dolist (name '(draw repaint clear leave))
     (place (find-pane-named frame name) name)))
 
 (run-frame-top-level (make-application-frame 'texts :pretty-name "Texts"))

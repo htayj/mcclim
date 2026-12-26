@@ -203,6 +203,26 @@
             (holds (or (= (aref before y x) (aref pixels y x)) (gethash (list x y) noted))
                    "the new pixel at (~D ~D) is not noted" x y)))))))
 
+(defproperty render.cleared-pixels-are-noted
+    ((x (gen-render-place)) (y (gen-render-place))
+     (width (gen-render-extent 1)) (height (gen-render-extent 1))
+     (clip (gen-key *render-clips*)))
+    (:suite :mcclim.properties.render)
+  (with-raster-image (stream :width 48 :height 40)
+    (let ((mirror (change-class (sheet-mirror stream) 'mcclim-render:flushed-image-mirror-mixin)))
+      (draw-rectangle* stream 0 0 48 40)
+      (render-noted-pixels mirror)
+      (let* ((pixels (pattern-array (mcclim-render:image-mirror-image mirror)))
+             (before (alexandria:copy-array pixels)))
+        (with-drawing-options (stream :clipping-region (or (getf *render-clips* clip)
+                                                           +everywhere+))
+          (medium-clear-area (sheet-medium stream) x y (+ x width) (+ y height)))
+        (let ((noted (render-noted-pixels mirror)))
+          (dotimes (y 40)
+            (dotimes (x 48)
+              (holds (or (= (aref before y x) (aref pixels y x)) (gethash (list x y) noted))
+                     "the cleared pixel at (~D ~D) is not noted" x y))))))))
+
 ;;; The price of text, without a clock
 
 (defparameter *render-text-bytes* 40000

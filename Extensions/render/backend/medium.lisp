@@ -56,15 +56,12 @@
   +miter-limit+)
 
 (defmethod medium-clear-area ((medium render-medium-mixin) x1 y1 x2 y2)
-  (when-let* ((mirror (medium-drawable medium))
-              (image (image-mirror-image mirror)))
+  (when-let ((mirror (medium-drawable medium)))
     (climi::with-transformed-positions* ((medium-device-transformation medium) x1 y1 x2 y2)
       (when (< x2 x1) (rotatef x2 x1))
       (when (< y2 y1) (rotatef y2 y1))
-      (clear-image (pattern-array image)
-                   (medium-background medium)
-                   x1 y1 x2 y2
-                   (medium-device-region medium)))))
+      (%clear-image mirror x1 y1 x2 y2
+                    (medium-background medium) (medium-device-region medium)))))
 
 (defmethod medium-draw-rectangle* ((medium render-medium-mixin) x1 y1 x2 y2 filled)
   (let ((transformation (medium-device-transformation medium)))

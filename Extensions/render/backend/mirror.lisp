@@ -144,6 +144,13 @@ rectangle, clipped to the image. The image is locked."
                                 ink x1 y1 x2 y2 clip-region)))
         (note-image-region mirror region)))))
 
+(defun %clear-image (mirror x1 y1 x2 y2 ink clip-region)
+  (with-image-locked (mirror)
+    (when-let ((image (image-mirror-image mirror)))
+      (let ((region (clear-image (pattern-array image)
+                                 ink x1 y1 x2 y2 clip-region)))
+        (note-image-region mirror region)))))
+
 (defun %fill-paths (mirror paths transformation region ink)
   (with-image-locked (mirror)
     (when-let ((image (image-mirror-image mirror)))

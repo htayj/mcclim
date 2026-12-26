@@ -100,3 +100,9 @@
     (lambda (pixels ink x1 y1 x2 y2 &rest arguments)
       (setf region (region-union region (make-rectangle* x1 y1 x2 y2)))
       (apply #'call-original pixels ink x1 y1 x2 y2 arguments))))
+
+(define-planted-defect render.clearing-is-not-noted
+    (:suite :mcclim.properties.render :function mcclim-render::%clear-image)
+  (lambda (mirror x1 y1 x2 y2 ink clip)
+    (mcclim-render::clear-image (pattern-array (mcclim-render:image-mirror-image mirror))
+                                ink x1 y1 x2 y2 clip)))

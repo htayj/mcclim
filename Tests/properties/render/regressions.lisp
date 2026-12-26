@@ -140,3 +140,6 @@
 
 (define-regression render.text-allocates-little.pin-1
   render.text-allocates-little)
+
+(define-regression render.cleared-pixels-are-noted.pin-1
+  render.cleared-pixels-are-noted 10 12 9/2 6 :none)
