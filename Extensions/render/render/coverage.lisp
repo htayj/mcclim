@@ -449,7 +449,8 @@ the winding number changes by from the left to the right of the edge."
 
 (defun map-contour-coverage (contours mask transformation x1 y1 x2 y2 function)
   "Call FUNCTION with the column, the row and the alpha value from 1 to 255 of each
-pixel from X1 Y1 below X2 Y2 that lies at least partly inside CONTOURS."
+pixel from X1 Y1 below X2 Y2 that lies at least partly inside CONTOURS. The values are the
+first column and row and the ones after the last of a rectangle around these pixels."
   (declare (type image-index x1 y1) (type image-dimension x2 y2))
   (multiple-value-bind (edges min-x min-y max-x max-y)
       (contour-edges contours transformation)
@@ -461,4 +462,6 @@ pixel from X1 Y1 below X2 Y2 that lies at least partly inside CONTOURS."
               (right (min x2 (1+ (pixel-index max-x))))
               (bottom (min y2 (1+ (pixel-index max-y)))))
           (when (and (< left right) (< top bottom))
-            (map-edge-coverage edges mask left top right bottom function)))))))
+            (map-edge-coverage edges mask left top right bottom function)
+            (return-from map-contour-coverage (values left top right bottom)))))))
+  (values 0 0 0 0))

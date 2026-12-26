@@ -33,7 +33,7 @@
 (define-planted-defect render.contours-are-drawn-one-by-one
     (:suite :mcclim.properties.render :function mcclim-render::map-contour-coverage)
   (lambda (contours &rest arguments)
-    (dolist (contour contours)
+    (dolist (contour contours (values-list (subseq arguments 2 6)))
       (apply #'call-original (list contour) arguments))))
 
 (define-planted-defect render.miters-are-cut-off
@@ -119,3 +119,15 @@
       (dotimes (index (array-total-size rough))
         (setf (ldb (byte 1 0) (row-major-aref rough index)) 0))
       (call-original pixels ink x1 y1 x2 y2 clip rough dx dy))))
+
+(define-planted-defect render.paths-are-noted-without-their-last-column
+    (:suite :mcclim.properties.render :function mcclim-render::map-contour-coverage)
+  (lambda (&rest arguments)
+    (multiple-value-bind (x1 y1 x2 y2) (apply #'call-original arguments)
+      (values x1 y1 (max x1 (1- x2)) y2))))
+
+(define-planted-defect render.paths-are-noted-as-the-whole-clip
+    (:suite :mcclim.properties.render :function mcclim-render::map-contour-coverage)
+  (lambda (&rest arguments)
+    (apply #'call-original arguments)
+    (values-list (subseq arguments 3 7))))
