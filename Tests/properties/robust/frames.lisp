@@ -244,8 +244,16 @@
   (alexandria:removef (robust-marks *application-frame*) to)
   (push (+ from to) (robust-marks *application-frame*)))
 
+(defvar *robust-drag-tester* (constantly nil)
+  "Called with each event for which the translator of a drag is tested.")
+
 (define-drag-and-drop-translator robust-drag-mark
-    (robust-mark command robust-mark robust-workbench :gesture :select :menu nil)
+    (robust-mark command robust-mark robust-workbench
+     :gesture :select :menu nil
+     :tester ((object event)
+              (declare (ignore object))
+              (funcall *robust-drag-tester* event)
+              t))
     (object destination-object)
   `(com-robust-join ,object ,destination-object))
 

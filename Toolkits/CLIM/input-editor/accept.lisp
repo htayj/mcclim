@@ -254,7 +254,9 @@
                         (end-of-file #'end-of-file-handler))
            (call-with-enclosing-default (lambda () (invoke-accept stream)))
            (when (input-editing-stream-p stream)
-             (sensitize-input stream accepted-object accepted-type view :rescan nil))
+             (unless (= (stream-scan-pointer stream) (stream-zero-pointer stream))
+               (sensitize-input stream accepted-object accepted-type view :rescan nil))
+             (stream-read-until-activated-p stream))
            (values accepted-object accepted-type))
        ;; A presentation was clicked on, or something.
        (t

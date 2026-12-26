@@ -169,6 +169,31 @@
     (setf (climi::last-command editor) nil)
     (apply #'call-original editor arguments)))
 
+(define-planted-defect input.finished-editors-swallow-the-line
+    (:suite :mcclim.properties.input :function climi::input-editing-rescan-step)
+  (lambda (editor continuation start)
+    (multiple-value-prog1 (call-original editor continuation start)
+      (climi::stream-read-until-activated-p editor))))
+
+(define-planted-defect input.finished-bodies-run-again
+    (:suite :mcclim.properties.input :function climi::input-editing-rescan-step)
+  (lambda (editor continuation start)
+    (multiple-value-prog1 (call-original editor continuation start)
+      (when (plusp (climi::stream-fill-pointer editor))
+        (immediate-rescan editor)))))
+
+(define-planted-defect input.accept-does-not-wait
+    (:suite :mcclim.properties.input :function climi::stream-read-until-activated-p)
+  (lambda (editor &optional delimited-too)
+    (declare (ignore editor delimited-too))))
+
+(define-planted-defect input.every-scan-finds-an-empty-object
+    (:suite :mcclim.properties.input :function climi::stream-read-until-activated-p)
+  (lambda (editor &rest arguments)
+    (when (= (stream-scan-pointer editor) (climi::stream-zero-pointer editor))
+      (climi::sensitize-input editor nil 'null +textual-view+))
+    (apply #'call-original editor arguments)))
+
 (define-planted-defect input.string-stream-is-read-to-its-end
     (:suite :mcclim.properties.input
      :method (climi::stream-accept (string-stream t)))

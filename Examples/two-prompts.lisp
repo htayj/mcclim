@@ -29,7 +29,8 @@
         (format window "Current time is ~a~%" (get-internal-real-time))
         (format window "Circle: ")
         (with-room-for-graphics (window)
-          (draw-circle* window 10 0 10 :ink +light-pink+))))))
+          (draw-circle* window 10 0 10 :ink +light-pink+)))
+      (loop until (activation-gesture-p (read-gesture :stream window))))))
 
 (define-presentation-action act-clear
     (blank-area nil two-prompts :gesture :describe)

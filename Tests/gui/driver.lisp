@@ -143,10 +143,21 @@ seconds in total or have used three times as much CPU time."
   (xd "windowsize" *win* width height)
   (pause wait))
 
+(defparameter *picture-timeout* 60
+  "The limit in seconds for a picture. IMPORT waits for ever for a window that has gone.")
+
 (defun snap (name &optional root)
   (settle)
-  (uiop:run-program (list "import" "-window" (if root "root" *win*) "-strip" (path name))
-                    :error-output *standard-output*))
+  (let* ((window (if root "root" *win*))
+         (status (nth-value 2 (uiop:run-program
+                               (list "timeout" "--kill-after=5" (princ-to-string *picture-timeout*)
+                                     "import" "-window" window "-strip" (path name))
+                               :error-output *standard-output* :ignore-error-status t))))
+    (case status
+      (0)
+      ((124 137) (error "No picture ~A of window ~A within ~D s. Has the window gone?"
+                        name window *picture-timeout*))
+      (t (error "The picture ~A of window ~A failed with status ~D" name window status)))))
 
 (defun diff (reference image)
   (let ((pixels (parse-integer

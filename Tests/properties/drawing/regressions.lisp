@@ -83,6 +83,12 @@
 (define-regression drawing.color.components-are-kept.pin-1
   drawing.color.components-are-kept 100 0 4)
 
+(define-regression drawing.color.components-are-kept.pin-2
+  drawing.color.components-are-kept 128 -4 0)
+
+(define-regression drawing.design.unbounded-designs-paint-the-plane.pin-2
+  drawing.design.unbounded-designs-paint-the-plane :everywhere (:rgb 1/2 1/2 1/2) 1/2)
+
 (define-regression drawing.color.colorless-in-mask.pin-1
   drawing.color.colorless-in-mask
   (:drawing-uniform nil 0) (:drawing-uniform (:rgb 0 0 0) 1/8))

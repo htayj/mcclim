@@ -320,6 +320,8 @@ keys it was classified under."
 
 (defparameter *shrink-evaluations* 2000)
 (defparameter *shrink-seconds* 10)
+(defvar *shrink-failures* t
+  "False if nobody will read the shrunk descriptors.")
 
 (defun shrink-descriptors (property generator state kind)
   "Shrink the value cached in GENERATOR. Only a failure of the same KIND counts,
@@ -383,13 +385,14 @@ trial was classified under."
                    (failure-condition failure) (describe-condition condition)
                    (failure-descriptors failure) descriptors
                    (failure-shrunk failure) descriptors)
-             (if (typep condition 'sb-ext:timeout)
-                 (setf (failure-note failure) "timeouts are not shrunk")
-                 (handler-case (shrink-failure failure generator state)
-                   (trapped-condition (condition)
-                     (setf (failure-note failure)
-                           (format nil "shrinking failed with ~A"
-                                   (describe-condition condition))))))
+             (cond ((typep condition 'sb-ext:timeout)
+                    (setf (failure-note failure) "timeouts are not shrunk"))
+                   (*shrink-failures*
+                    (handler-case (shrink-failure failure generator state)
+                      (trapped-condition (condition)
+                        (setf (failure-note failure)
+                              (format nil "shrinking failed with ~A"
+                                      (describe-condition condition)))))))
              (values :failed failure classes))))))
 
 (defun check-property (name &key (seed (default-seed)) (budget (default-budget)))

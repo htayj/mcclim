@@ -154,6 +154,12 @@ because it depends on the machine."
         when (and condition (not (typep condition 'sb-ext:timeout)))
           return (values pin condition)))
 
+(defun first-tried (property properties)
+  "PROPERTIES, with PROPERTY at the front if it is one of them."
+  (if (member property properties)
+      (cons property (remove property properties))
+      properties))
+
 (defun check-planted-defect (defect pins properties seed)
   "Return true if a pinned case catches DEFECT. The random trials of SEED run as
 well and are reported, but whether they catch it depends on the seed."
@@ -163,7 +169,9 @@ well and are reported, but whether they catch it depends on the seed."
          name
          (lambda ()
            (multiple-value-bind (pin condition) (catching-pin pins)
-             (values pin condition (failing-property properties seed)))))
+             (values pin condition
+                     (let ((*shrink-failures* (null pin)))
+                       (failing-property (first-tried (first pin) properties) seed))))))
       (when pin
         (with-descriptor-syntax
           (format t "~&PLANTED-CAUGHT ~(~A~) by ~(~A~)~{ ~S~}~%  condition: ~A~%"

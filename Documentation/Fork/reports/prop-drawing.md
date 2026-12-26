@@ -210,8 +210,8 @@ Property names omit the prefix `drawing.`.
       `design.lisp:966` truncates where the key rounds, one level of a pixel can
       change: `128/255` was once painted as `7F`. Read.
     - Required: the arguments are the components of the color (colors.tex:161-163).
-    - Property `color.components-are-kept`. The suite accepts one level of
-      difference in painted pixels because of this.
+    - Property `color.components-are-kept`.
+    - Fixed, see `exact-colors.md`. The suite accepts no difference in painted pixels.
 
 ### Shapes
 

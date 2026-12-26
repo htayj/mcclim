@@ -1,5 +1,27 @@
 # The port: lost connections, grabs, presses and repaints
 
+> **For applications: `with-input-editing` returns when its body returns.**
+> Before, the editor then waited until the user pressed Return, and dropped the rest of the
+> line. Now, as on Genera, input that the body did not read stays for the next reader.
+> `accept` still waits for Return, so commands, the Listener and dialogs work as before.
+>
+> Check each body that does not call `accept`. One that only sets up the editor and relied on
+> the wait has to read until the end itself:
+>
+> ```lisp
+> ;; Before: the prompt stayed open until Return.
+> (with-input-editing (window :initial-contents "Something new...")
+>   (input-editor-format window "[note]"))
+>
+> ;; After: without the loop the prompt closes at once.
+> (with-input-editing (window :initial-contents "Something new...")
+>   (input-editor-format window "[note]")
+>   (loop until (activation-gesture-p (read-gesture :stream window))))
+> ```
+>
+> A line break inside the text (C-j) is an activation gesture for `activation-gesture-p` too, so
+> this loop also ends there. See "Sixth round".
+
 Branch `w/fix-port`, which contains master `14768cda`. Not pushed.
 
 ## Summary
@@ -545,3 +567,54 @@ Run by this worker on `a6368b2b`, before master `a8aba901` was merged in as `53c
 
 This worker did not run the set of CLX replays on `a6368b2b`, and ran nothing on `53c4fb25`.
 The full gate on the merge is the lead's.
+
+## Sixth round: input editing ends with its body, as on Genera
+
+### Causes and changes
+
+| Defect | Cause | Change |
+|---|---|---|
+| `with-input-editing` swallowed the rest of the line | It waited for the activation after its body | `accept` waits instead (`accept-1`), and so do the editors of dialog fields, whose body only waits (`edit-until-activated`) |
+| `accept` of a type that reads nothing ran for ever when a line was typed | An object without text was put into the buffer. After the next rescan it lay in front of the scan pointer and asked for another rescan, which put in one more | Nothing is made sensitive when nothing was read |
+| Return while a dialog opened ended its first display with an error (`98e6551b`, alone) | The `accept` of a field wanted to discard the key, and the stream of a dialog has no method for it | `accept-reads-input-p` is false for a dialog, and the key stays for it. The error also hit any `standard-encapsulating-stream` when an empty line followed |
+| A replay could wait for ever for a picture | `import` does not return when its window has gone | A picture has a limit of 60 s, then the replay fails with a message |
+
+Genera, measured: a field of a dialog reads nothing. Text typed ahead and a waiting Return are
+still there after its `accept`, in order. When the dialog has been left, nothing is left in
+the window. The fork was not compared in that last point.
+
+The body of `input.editor.activated-buffer-matches-model` ended at the first activation gesture
+it read, and a line break in the buffer is one. The wait had hidden that the rest was never
+read. The body now ends when the stream is activated; the comparison is unchanged.
+
+### Tests
+
+| Test | Checks |
+|---|---|
+| `input.editor.early-return-leaves-input` | Up to four editors, side by side or nested, read less than was typed: the next reader gets the rest in order, and no body runs for ever |
+| `input.editor.accept-waits-for-activation` | `accept` of a form, expression, symbol, integer and string does not return before Return |
+| `input.editor.accept-without-reading-ends` | `accept` of a type that reads nothing ends |
+| `listener-needs-return` (replay) | The Listener does not run a form at its closing parenthesis |
+| `app-two-prompts` (replay) | The prompts of the example stay open until Return |
+
+Each of the three properties has pins and a planted defect that it catches.
+
+### Checks
+
+- Input suite 99 of 99 (seed 463), all 31 of its planted defects caught.
+- On CLX and SDL2: `listener-needs-return`, `app-two-prompts`, `app-dialog-cancel`,
+  `app-emptied-field`, `app-sequence-default` and `app-text-field`.
+- `import` on a missing window: without a limit still waiting after 8 s, with a limit of 4 s
+  ended after 4 s. The message of the driver itself was not seen in a replay.
+- The crash fix: `robust` 230 of 230 (seed 471), trial 622, and five dialog replays on both
+  backends. On the old sources its two properties fail with the error.
+- Not run here: `scripts/test`, parity, the other suites and replays.
+
+### Open differences from Genera
+
+- Two `accept`s in one editor, `1 2` with Space as delimiter: Genera returns both, the fork
+  waits after the first.
+- The type `form` has no option `:auto-activate`.
+- `accept` of a type that reads nothing returns at once on Genera. The fork waits for Return.
+
+`Documentation/Notes/input-editing.org` still describes the wait as it was decided upstream.

@@ -159,7 +159,13 @@ A planted defect is listed at the property it was made for. The run may catch it
   number of styles in use.
 - On CLX, glyph numbers are counted atomically and a port gets one glyph set. Two processes
   that need the same new glyph at once may both send it, and one copy stays unused in the
-  server. This has no test, because it needs an X server.
+  server. The replay `clx-glyphs-at-once` tests it: two processes draw the same letters in
+  opposite order with new glyphs, then one process does, and the screenshots must be equal.
+  The replay pauses after each read of the number or of a missing glyph set. Without the
+  pauses it also passed on the old code. With them the old counting differs in 76,754 and
+  79,731 pixels, the old creation of the glyph set in 12,775, and the fixed code in none.
+  On SDL2 there are no glyph numbers and no glyph set. There the replay only checks that two
+  processes can fill the glyph tables at once.
 
 **Why the hash is stable.** A hash table with objects as keys hashes by address. SBCL 2.6.8
 allows several readers, and lets one of them rehash after a collection moved a key. Its source
@@ -188,7 +194,17 @@ The plain table did not fail either. The reason against it is the source, not th
 
 Hits allocate nothing; before, one with named fonts took 48 bytes. The real case, 10,000
 strings on the raster backend, was measured with the trial variants only: 0.98 to 1.03 of
-the old time, with noise of about 2 %. It was not repeated with the final code.
+the old time, with noise of about 2 %.
+
+The real case with the final code against 28944d41, 9 runs each, in turns, in seconds:
+
+| Code | Least | Median | Most |
+|---|---|---|---|
+| Before | 11.43 | 12.15 | 12.98 |
+| After | 11.46 | 12.27 | 12.48 |
+
+The machine was not quiet (load 5 to 7) and the runs of one version differ by up to 13 %, so
+this shows no loss, but it cannot show a loss of 1 or 2 %.
 
 Checked with 28944d41 merged: thread suite on seeds 1 and 1601 (53 checks), planted on seed
 1601 (21 of 21 pinned; also on seed 1 before the merge), suites `presentations`, `input`,
@@ -202,12 +218,12 @@ replays, the parity probes, the full seeds and CLX and SDL2 were not run here.
 | Table | Shared by | Synchronized | State |
 |---|---|---|---|
 | The 8 above | See above | Fixed, see above | Tested, passes |
-| `*color-hash-table*` | All frames | Yes, SBCL synchronizes weak tables | Tested, passes. Two processes may get two objects for one color |
+| `*named-colors*` | All frames | Yes, a shared table | Tested, passes. Other colors are in no table |
 | `:selection-boxes`, `:selection-actions` of a port | Frames of a port | No, but used under the port lock | Tested, passes |
 | `clim->resource`, `sdl2->resource`, `sdl2->manager` (SDL2) | Frames of a port | Yes | Read. `register-resource` still tests and inserts in two steps; see "Seen once" in `robust-faults.md` for its failed assertion |
 | `sdl2::*user-events*` | All SDL2 ports | Yes | Read |
 | `design-cache` (CLX) | Frames of a port | Yes, weak | Read |
-| `color-table` (CLX) | Frames of a port | No | Read: `ensure-gethash` without a lock, `Backends/CLX/medium.lisp:19`. Suspected |
+| `color-table` (CLX) | Frames of a port | Yes, a shared table | Read. Unused on true color screens |
 | `cursor-table` (CLX) | Frames of a port | No | Read: written when the port is made |
 | `help-buffers` (CLX) | One mirror | No | Read: one frame, unless another process draws into it |
 | `font-loader-cache`, `font-family-cache`, `font-direct-cache`, `back-memory-cache` | Frames of a port, the last one all ports | No, but used under `*zpb-font-lock*` | Read |
@@ -225,7 +241,7 @@ A graft and a frame manager have no hash tables. Their lists are covered by `fix
 Next to the tables, by reading only:
 
 - `Backends/CLX/fonts-truetype.lisp` incremented `next-glyph-id` without a lock, and
-  `ensure-glyph-set` tested and set in two steps. Both are fixed, without a test.
+  `ensure-glyph-set` tested and set in two steps. Both are fixed; see `clx-glyphs-at-once`.
 - `make-graft :around` pushes on `port-grafts`, and the property list of a port is changed,
   both without a lock.
 
@@ -296,7 +312,7 @@ collection was suspected, and is not the cause: it woke the reader 0 of 20 times
 | `destroyed-windows-keep-cursors` | `sheets.port-lock-keeps-invariants` |
 | `port-lock-excludes-nobody` | `shared.selections` |
 | `commands-hold-the-port`: a command runs under the port lock | `frames.fault-does-not-stop-neighbour` |
-| `close-grays-are-one-color` | `shared.colors` |
+| `named-colors-are-not-shared` | `shared.colors` |
 
 - The properties with a known failure have no planted defect of their own, because the
   planted check skips them. The trial fixes above show that they can pass.
@@ -322,7 +338,13 @@ collection was suspected, and is not the cause: it woke the reader 0 of 20 times
 |---|---|
 | `scripts/properties --suite threads` | 24 to 30 s, with the build. The part without the build was not measured, so a full run grows by less than that |
 | `scripts/properties --planted --suite threads`, 7 defects | 84 s and 128 s, each beside two other suites |
-| The same with 21 defects, alone | 548 s |
+| The same with 21 defects, alone | 548 s, and 90 s after the change below |
+
+Of the 548 s, 240 were spent on shrinking one failure of the random trials that nobody reads.
+The limit of the shrinker counts CPU time, and threads that wait use none. A planted run now
+shrinks only if no pinned case caught the defect, and its random trials begin with the property
+whose pin caught it. The cases are the same: 21 of 21 pinned and caught by the random trials on
+seeds 1 and 1601, and 28 of 28 for the suite `input`.
 
 The suite is separate from `robust`, which took 1415 s and 1467 s in the same planted runs.
 

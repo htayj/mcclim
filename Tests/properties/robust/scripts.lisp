@@ -309,6 +309,135 @@ when the pointer is outside of the window."
                    (holds (= (length typed) (length keys)))
                    (holds (equal (robust-keys-after pane keys #'dialog) typed))))))))
 
+(defun robust-marks-shown (pane)
+  (let ((marks '()))
+    (labels ((visit (record)
+               (when (and (presentationp record)
+                          (presentation-subtypep (presentation-type record) 'robust-mark))
+                 (push record marks))
+               (map-over-output-records #'visit record)))
+      (visit (stream-output-history pane)))
+    marks))
+
+(defun robust-move-over (session pane record dx dy)
+  "Move the pointer to the center of RECORD and then by DX and DY."
+  (multiple-value-bind (x y)
+      (multiple-value-call #'transform-position (sheet-native-transformation pane)
+        (bounding-rectangle-center* record))
+    (multiple-value-bind (origin-x origin-y) (sheets-window-origin (sheet-mirror pane))
+      (sheets-server-move-pointer (robust-port session)
+                                  (floor (+ origin-x x dx)) (floor (+ origin-y y dy))))))
+
+(defun robust-highlighted-p (record)
+  (or (climi::get-property record :highlight)
+      (block search
+        (map-over-output-records (lambda (child)
+                                   (when (robust-highlighted-p child)
+                                     (return-from search t)))
+                                 record))))
+
+(defun robust-count-highlighted (pane)
+  (count-if #'robust-highlighted-p (robust-marks-shown pane)))
+
+(defun robust-change-source (session pane mark change)
+  (ecase change
+    (:kept)
+    (:redisplayed (redisplay-frame-pane (robust-frame session) pane :force-p t))
+    (:erased (erase-output-record mark pane))))
+
+(defun robust-drag-steps (session pane mark back ending)
+  "Drag MARK, move BACK over it if asked, and end the drag. The highlight follows."
+  (let ((port (robust-port session)))
+    (flet ((over () (robust-move-over session pane mark 0 0))
+           (away () (robust-move-over session pane mark 0 40))
+           (step-to (count place next)
+             (list :paced (lambda ()
+                            (holds (= (robust-count-highlighted pane) count)
+                                   "~D highlighted ~A" (robust-count-highlighted pane) place)
+                            (funcall next)))))
+      (append (list (list :paced #'over)
+                    (step-to 1 "before the drag"
+                             (lambda () (sheets-server-press port +pointer-left-button+)))
+                    (list :paced #'away))
+              (when back
+                (list (step-to 0 "after the source was left" #'over)
+                      (step-to 1 "over the source in the drag" #'away)))
+              (list (step-to 0 "in the drag"
+                             (lambda ()
+                               (when (eq ending :abort)
+                                 (queue-event pane (make-instance
+                                                    'climi::lambda-event
+                                                    :sheet pane :thunk (lambda () (abort)))))
+                               (sheets-server-release port +pointer-left-button+))))))))
+
+(defproperty robust.null.drag-unhighlights-its-source
+    ((index (gen-integer-in 0 1)) (moved-on (gen-boolean))
+     (change (gen-member :kept :redisplayed :erased))
+     (back (gen-boolean)) (ending (gen-member :release :abort)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (let* ((*robust-drag-tester* *robust-drag-tester*)
+         (started nil) (pressed nil) (checked nil)
+         (kept (not (eq change :erased)))
+         (back (and back kept)))
+    (robust-run
+     '(:robust-null) :workbench '()
+     :finish
+     (lambda (session)
+       (unless started
+         (setf started t)
+         (let* ((pane (find-pane-named (robust-frame session) 'nodes))
+                (mark (nth index (robust-marks-shown pane))))
+           (setf *robust-drag-tester*
+                 (lambda (event)
+                   (when (and (not pressed) (typep event 'pointer-button-press-event))
+                     (setf pressed t)
+                     (robust-change-source session pane mark change)
+                     (when moved-on
+                       (robust-move-over session pane mark 0 40)))))
+           (setf (sheets-port-script (robust-port session))
+                 (append (robust-drag-steps session pane mark back ending)
+                         (list (list :paced
+                                     (lambda ()
+                                       (holds (zerop (robust-count-highlighted pane))
+                                              "highlighted after the drag")
+                                       (robust-move-over session pane mark 0 0)))
+                               (list :paced
+                                     (lambda ()
+                                       (holds (= (robust-count-highlighted pane) (if kept 1 0))
+                                              "not highlighted when the pointer comes back")
+                                       (setf checked t))))))))))
+    (holds checked)))
+
+(defproperty robust.null.drag-belongs-to-the-frame-of-its-window
+    ((index (gen-integer-in 0 1)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (robust-run
+   '(:robust-null) :workbench '()
+   :finish
+   (lambda (session)
+     (let* ((port (robust-port session))
+            (frame (robust-frame session))
+            (pane (find-pane-named frame 'nodes))
+            (mark (nth index (robust-marks-shown pane)))
+            (sheet (frame-top-level-sheet frame)))
+       (climi::set-highlighted-presentation pane mark)
+       (holds (= (robust-count-highlighted pane) 1))
+       (setf (sheets-port-script port)
+             (list (list :paced
+                         (lambda ()
+                           (queue-event sheet (make-instance
+                                               'climi::lambda-event
+                                               :sheet sheet
+                                               :thunk (lambda () (throw 'drag-ends nil))))))))
+       (catch 'drag-ends
+         (let ((*application-frame* (make-application-frame
+                                     'robust-dialogs :frame-manager (frame-manager frame))))
+           (multiple-value-call #'climi::invoke-drag-and-drop
+             'robust-drag-mark 'robust-workbench mark
+             '(command :command-table robust-workbench) frame nil nil pane
+             (bounding-rectangle-center* mark))))
+       (holds (zerop (robust-count-highlighted pane)))))))
+
 (defproperty robust.null.cursor-follows-text
     ((text (gen-member "a" "abc " "Row 1: 1 ")))
     (:suite :mcclim.properties.robust :cost :stateful)
