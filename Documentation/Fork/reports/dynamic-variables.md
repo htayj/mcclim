@@ -1,9 +1,9 @@
 # The weak tables behind the state of an output stream
 
-A report only. Nothing is changed. It answers one question from the profile of raster text:
-what are the weak tables for that each drawing looks into, and is there something cheaper?
-
-Read, not tested, unless a line says "measured".
+It answers one question from the profile of raster text: what are the weak tables for that each
+drawing looks into, and is there something cheaper? The first sections describe the state before
+the change and are read, not tested, unless a line says "measured". Steps 1 and 2 of "What could
+be cheaper" are done, see "What was done" at the end.
 
 ## What they are for
 
@@ -66,3 +66,40 @@ the price of 7 tables for each new stream.
 I would do 1 first and measure. 2 only if the lookup still shows, with a property in the
 thread suite: processes that bind the state of one stream at once each see only their own, and
 an ended process does not stay for more than one further process.
+
+## What was done
+
+Step 1, look once: `slot-value-using-class` fetches the binding a single time.
+
+Step 2, a list instead of the weak table: `tls-table` holds a list of (process . bindings).
+Readers walk it without a lock. Only the process itself writes to its entry, and the spine of the
+list is never modified. The first access of a process to a variable adds its entry under the lock
+and drops those of ended processes.
+
+Medians in ms of the window in `repaint.md`, single runs with other jobs on the machine:
+
+| | master d5b0c3bd | Step 1 | Step 2 |
+|---|---|---|---|
+| CLX, display | 60 | 51 | 35 |
+| CLX, display in a scroller | 117 | 93 | 70 |
+| CLX, one repaint | 10.8 | 8.4 | 6.5 |
+| SDL2, display | 77 | 67 | 53 |
+| SDL2, display in a scroller | 299 | 283 | 237 |
+| SDL2, one repaint | 21 | 18 | 15 |
+| CLX, 1000 flushes with nothing to show | 4.1 | 3.0 | 1.2 |
+
+The lookup took 38 % of a display on CLX before (on 51623e2d), and 22 % after step 1. It was not
+profiled again after step 2.
+
+What is different now:
+
+- The entry of an ended process stays until another process uses the same variable for the first
+  time. It keeps the last output record of that process, and its recording medium if it had one.
+- A lookup takes longer the more living processes have used one stream. Many were not measured.
+- The function that makes the first value of a process, for example its recording medium, runs
+  outside of the lock.
+- A reader without a lock may see a new entry only if its cells are written before the list is.
+  x86-64 keeps that order. On a processor with weaker order this is not shown.
+
+Properties in the thread suite: `threads.streams.each-process-sees-its-own-state` and
+`threads.streams.ended-processes-are-forgotten`, each with a planted defect.

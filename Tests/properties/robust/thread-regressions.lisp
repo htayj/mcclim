@@ -118,3 +118,9 @@
 
 (define-regression threads.layout.who-leaves-a-note-reads-the-old-size.pin-1
   threads.layout.who-leaves-a-note-reads-the-old-size)
+
+(define-regression threads.streams.each-process-sees-its-own-state.pin-1
+  threads.streams.each-process-sees-its-own-state (((nil nil)) ((nil t)) ((t nil) (nil nil))))
+
+(define-regression threads.streams.ended-processes-are-forgotten.pin-1
+  threads.streams.ended-processes-are-forgotten 3)

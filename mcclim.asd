@@ -253,6 +253,7 @@ interface management system."
                               :components ((:file "buffer-model")
                                            (:file "editor")
                                            (:file "newlines")
+                                           (:file "positions")
                                            (:file "cursor")
                                            (:file "gestures")
                                            (:file "queue-model")

@@ -1008,6 +1008,75 @@ and none of THREADS processes gets the entry that NEW makes. Then all get the sa
     (:suite :mcclim.properties.threads :cost :stateful)
   (threads-check-isolation site questions))
 
+;;; Variables of an output stream
+
+(define-application-frame threads-stream-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (output :application :display-function nil :scroll-bars nil))
+  (:layouts (default (horizontally (:width 200 :height 100) output))))
+
+(defun threads-variable-processes (stream slot)
+  "The processes that have an entry in the variable SLOT of the recording state of STREAM."
+  (mapcar #'car (clim-sys/dynamic-vars::tls-table-entries
+                 (clim-sys/dynamic-vars::dynamic-variable-tls-table
+                  (clim-sys/dynamic-vars::slot-dvar*
+                   (climi::stream-record-context stream) slot)))))
+
+(defun threads-check-options (stream options)
+  "Bind recording and drawing of STREAM to each of OPTIONS, one within the other, and
+return whether this process always saw its own."
+  (flet ((seen-p (record draw)
+           (loop repeat 20
+                 always (and (eq record (stream-recording-p stream))
+                             (eq draw (stream-drawing-p stream)))
+                 do (sb-thread:thread-yield))))
+    (labels ((check (options record draw)
+               (and (seen-p record draw)
+                    (or (null options)
+                        (destructuring-bind ((new-record new-draw) . rest) options
+                          (with-output-recording-options (stream :record new-record
+                                                                 :draw new-draw)
+                            (check rest new-record new-draw))))
+                    (seen-p record draw))))
+      (check options t t))))
+
+(define-generator gen-threads-options () #'listp
+  (list (tuple (gen-boolean) (gen-boolean)) :min-length 1 :max-length 5))
+
+(defproperty threads.streams.each-process-sees-its-own-state
+    ((options (list (gen-threads-options) :min-length 2 :max-length 5)))
+    (:suite :mcclim.properties.threads)
+  (layout-call-with-frame
+   (make-application-frame 'threads-stream-frame)
+   (lambda (frame)
+     (let ((stream (find-pane-named frame 'output)))
+       (holds (every (lambda (values) (eq t (first values)))
+                     (apply #'threads-run
+                            (loop for mine in options
+                                  collect (let ((mine mine))
+                                            (lambda ()
+                                              (threads-check-options stream mine)))))))
+       (holds (threads-check-options stream (first options)))))))
+
+(defproperty threads.streams.ended-processes-are-forgotten
+    ((rounds (gen-integer-in 1 6)))
+    (:suite :mcclim.properties.threads)
+  (layout-call-with-frame
+   (make-application-frame 'threads-stream-frame)
+   (lambda (frame)
+     (let ((stream (find-pane-named frame 'output))
+           (processes '()))
+       (stream-recording-p stream)
+       (dotimes (round rounds)
+         (threads-run (lambda ()
+                        (stream-recording-p stream)
+                        (push (clim-sys:current-process) processes)))
+         (let ((present (threads-variable-processes stream 'climi::save-p)))
+           (holds (member (first processes) present))
+           (holds (member (clim-sys:current-process) present))
+           (holds (null (intersection (rest processes) present)))))))))
+
 ;;; Layout
 
 (defvar *threads-in-layout* nil

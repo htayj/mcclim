@@ -299,13 +299,9 @@ the associated sheet can be determined."
     (and nx (setf x nx))
     (and ny (setf y ny))))
 
-;;; Moves the origin and the output record accordingly.
-(defun set-output-record-origin* (self nx ny)
-  (multiple-value-bind (ox oy) (output-record-origin self)
-    (let ((dx (- nx ox))
-          (dy (- ny oy)))
-      (multiple-value-bind (x1 y1) (output-record-position self)
-        (setf (output-record-position self) (values (+ x1 dx) (+ y1 dy)))))))
+(defun move-output-record (record dx dy)
+  (multiple-value-bind (x y) (output-record-position record)
+    (setf (output-record-position record) (values (+ x dx) (+ y dy)))))
 
 (defun set-output-record-offset* (self nx ny)
   (multiple-value-bind (ox oy) (output-record-offset self)
@@ -505,12 +501,23 @@ the associated sheet can be determined."
     (when-let ((sheet (find-output-record-sheet record)))
       (note-output-record-got-sheet child sheet))))
 
+(defvar *discarded-output-records* '()
+  "The old contents of the records that are being displayed again, one tree for each.")
+
+;;; What is kept moves from the old contents to the new ones, one child at a time. The rest
+;;; is thrown away, so its extent is not computed again for each child that leaves.
+(defun discarded-output-record-p (record)
+  (and *discarded-output-records*
+       (loop for parent = (output-record-parent record)
+             while parent do (setf record parent)
+             finally (return (member record *discarded-output-records* :test #'eq)))))
+
 (defmethod delete-output-record :around (child (record compound-output-record)
                                          &optional (errorp t))
   (declare (ignore errorp))
   (let ((childp (eq (output-record-parent child) record)))
     (multiple-value-prog1 (call-next-method)
-      (when childp
+      (when (and childp (not (discarded-output-record-p record)))
         (with-bounding-rectangle* (x1 y1 x2 y2) child
           (recompute-extent-for-changed-child record child x1 y1 x2 y2))))))
 

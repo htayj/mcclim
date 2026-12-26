@@ -220,11 +220,15 @@ in the buffer of STREAM. To change the buffer set the place.")
 
 (defmethod reset-scan-pointer
     ((stream standard-input-editing-stream) &optional (scan-pointer 0))
-  (let ((scan (find-cursor stream :scan scan-pointer)))
-    (loop until (cluffer:end-of-buffer-p scan) do
-      (let ((item (smooth-forward-item scan)))
-        (when (noise-record-p item)
-          (cluffer:erase-item scan)))))
+  (let ((scan (find-cursor stream :scan scan-pointer))
+        (buffer (editor-buffer stream)))
+    (when (buffer-noise-strings-p buffer)
+      (loop until (cluffer:end-of-buffer-p scan) do
+        (let ((item (smooth-forward-item scan)))
+          (when (noise-record-p item)
+            (cluffer:erase-item scan))))
+      (when (eql scan-pointer 0)
+        (setf (buffer-noise-strings-p buffer) nil))))
   (setf (stream-scan-pointer stream) scan-pointer)
   (setf (%stream-rescanning-p stream) t))
 
@@ -929,6 +933,12 @@ that of a string has to deal with it. A blank that ends the input of TYPE stays.
    (unique-id :initarg :unique-id :initform nil :reader noise-string-unique-id)
    (text-style :initarg :text-style :initform '(nil :italic nil)
                :reader noise-string-text-style)))
+
+(defun note-noise-string (buffer)
+  (setf (buffer-noise-strings-p buffer) t))
+
+(defmethod cluffer:insert-item :before ((cursor cluffer:cursor) (item noise-string))
+  (note-noise-string (cluffer:buffer cursor)))
 
 (defun make-noise-string (&key (display-string "") unique-id
                                (text-style '(nil nil :smaller)))

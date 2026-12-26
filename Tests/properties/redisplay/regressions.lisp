@@ -66,3 +66,28 @@
 (define-regression redisplay.text.transformation-does-not-move-stream-text.pin-1
     redisplay.text.transformation-does-not-move-stream-text
   "aW" 7 5 1 0)
+
+(define-regression redisplay.extents-are-read-a-few-times-for-each-row.first
+    redisplay.extents-are-read-a-few-times-for-each-row
+  :first)
+
+(define-regression redisplay.extents-are-read-a-few-times-for-each-row.last
+    redisplay.extents-are-read-a-few-times-for-each-row
+  :last)
+
+(define-regression redisplay.extents-cover-the-children.kept-moved-changed-removed
+    redisplay.extents-cover-the-children
+  (:document (:row 0 :text 0) (:row 1 :text 1) (:row 2 :rectangle 3) (:row 3 :nested 1))
+  (:script ((:set 0 3) (:delete 1) (:insert 1 (:row 4 :rectangle 2))) ((:delete 3) (:swap 0 1))))
+
+(define-regression redisplay.many-redisplays-equal-a-new-display.rows-that-do-not-change
+    redisplay.many-redisplays-equal-a-new-display
+  :rows-cached ((:long-row 1 1) (:long-row 2 1) (:long-row 3 1)) () 30)
+
+(define-regression redisplay.many-redisplays-equal-a-new-display.cached-table-that-moves
+    redisplay.many-redisplays-equal-a-new-display
+  :table-cached ((:long-row 1 1) (:long-row 2 3)) ((:long-edit :head 0 1)) 30)
+
+(define-regression redisplay.many-redisplays-equal-a-new-display.row-that-changes-its-height
+    redisplay.many-redisplays-equal-a-new-display
+  :both-cached ((:long-row 1 1) (:long-row 2 0) (:long-row 3 2)) ((:long-edit :set 1 1)) 30)

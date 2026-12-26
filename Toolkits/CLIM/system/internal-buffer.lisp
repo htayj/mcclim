@@ -22,6 +22,10 @@
     :initform (make-array 0 :element-type 'character
                             :adjustable t
                             :fill-pointer t))
+   (noise-strings-p
+    :accessor buffer-noise-strings-p
+    :initform nil
+    :documentation "False if the buffer has no noise strings, true if it may have some.")
    ;; For convenience each buffer has a "headless" edit cursor. Clients will
    ;; usually define their own cursors that are drawn.
    (headless-cursor
@@ -160,27 +164,38 @@
         (pos (1+ (cluffer:line-number cursor))))
     (cluffer:find-line buf pos)))
 
+;;; Each node of the tree that holds the lines counts the lines and the items below it. A
+;;; line ends with a newline, that is one more position.
+(defun line-tree-size (node)
+  (if node
+      (+ (cluffer-standard-buffer::line-count node) (cluffer-standard-buffer::item-count node))
+      0))
+
 (defun cursor-linear-position (cursor)
-  (loop with buffer = (cluffer:buffer cursor)
-        with newlines = (cluffer:line-number cursor)
-        with position = (+ newlines (cluffer:cursor-position cursor))
-        for linum from 0 below newlines
-        for line = (cluffer:find-line buffer linum)
-        for count = (cluffer:item-count line)
-        do (incf position count)
-        finally (return (values position linum count))))
+  (let* ((line (cluffer:line cursor))
+         (node (cluffer-internal:dock line)))
+    (clump-binary-tree:splay node)
+    (+ (line-tree-size (clump-binary-tree:left node))
+       (cluffer:cursor-position cursor))))
 
 (defun (setf cursor-linear-position) (new-position cursor)
-  (loop with buffer = (cluffer:buffer cursor)
-        with position = 0
-        for linum from 0 below (cluffer:line-count buffer)
-        for line = (cluffer:find-line buffer linum)
-        when (<= new-position (+ position (cluffer:item-count line))) do
-          (cluffer:detach-cursor cursor)
-          (cluffer:attach-cursor cursor line (- new-position position))
-          (return-from cursor-linear-position
-            (cluffer:cursor-position cursor))
-        do (incf position (1+ (cluffer:item-count line)))))
+  "Attach CURSOR at NEW-POSITION. A position outside the buffer leaves the cursor in its place."
+  (loop with node = (cluffer-standard-buffer::contents (cluffer:buffer cursor))
+        with position = new-position
+        while node
+        do (let* ((line (cluffer-internal:line node))
+                  (before (line-tree-size (clump-binary-tree:left node)))
+                  (end (+ before (cluffer:item-count line))))
+             (cond ((< position before)
+                    (setf node (clump-binary-tree:left node)))
+                   ((<= position end)
+                    (cluffer:detach-cursor cursor)
+                    (cluffer:attach-cursor cursor line (- position before))
+                    (clump-binary-tree:splay node)
+                    (return (cluffer:cursor-position cursor)))
+                   (t
+                    (decf position (1+ end))
+                    (setf node (clump-binary-tree:right node)))))))
 
 ;;; Peeking before and after cursor
 (defun smooth-item-before-cursor (cursor)
@@ -497,13 +512,30 @@ times as it finds something."
   (loop repeat (- end start) do (smooth-delete-item cursor))
   (smooth-insert-input cursor items))
 
+;;; Reading the number of a line moves it to the root of the tree. When two lines are
+;;; compared again and again, only the first one is moved, and the other one is near it.
+(defun line-compare (line-1 line-2)
+  "-1, 0 or 1 when LINE-1 is before, the same as or after LINE-2."
+  (if (eq line-1 line-2)
+      0
+      (let ((root (cluffer-internal:dock line-1)))
+        (clump-binary-tree:splay root)
+        (loop repeat 8
+              for node = (cluffer-internal:dock line-2) then parent
+              for parent = (clump-binary-tree:parent node)
+              when (eq parent root)
+                return (if (eq node (clump-binary-tree:left root)) 1 -1)
+              while parent
+              finally (return (signum (- (cluffer:line-number line-1)
+                                         (cluffer:line-number line-2))))))))
+
 ;;; This DWIM operator compares line and cursor positions. When a cursor is
 ;;; compared with a line then 0 means "attached to a line". [-1 0 +1]
 (defun cursor-compare (c1 c2)
-  (let ((l1 (cluffer:line-number c1))
-        (l2 (cluffer:line-number c2)))
-    (cond ((< l1 l2) -1)
-          ((> l1 l2) +1)
+  (flet ((line (object)
+           (if (typep object 'cluffer:line) object (cluffer:line object))))
+    (cond ((let ((order (line-compare (line c1) (line c2))))
+             (unless (zerop order) order)))
           ((or (typep c1 'cluffer:line)
                (typep c2 'cluffer:line))
            0)

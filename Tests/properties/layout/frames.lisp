@@ -483,3 +483,220 @@
       (let ((size (or width right)))
         (holds (equal (list size size +fill+ bottom bottom bottom)
                       (layout-requirement pane)))))))
+
+;;; The display before the window opens
+
+(defvar *layout-display-time* t)
+
+(define-application-frame layout-measured-frame ()
+  ((shows :initarg :shows :reader layout-measured-shows
+          :documentation "Functions of the pane, for WIDE and for TALL.")
+   (calls :initform '() :accessor layout-measured-calls)
+   (observer :initarg :observer :reader layout-measured-observer))
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (wide (make-pane 'application-pane :width :compute
+                                             :display-function 'layout-display-measured))
+          (tall (make-pane 'application-pane :height :compute
+                                             :display-time *layout-display-time*
+                                             :display-function 'layout-display-measured)))
+  (:layouts (default (vertically () wide tall))))
+
+(defun layout-display-measured (frame pane)
+  (push (list (pane-name pane) (frame-state frame)
+              (layout-sizes pane)
+              (list *standard-output* *application-frame* *standard-input* *query-io*
+                    *pointer-documentation-output*
+                    (medium-text-style pane) (medium-ink pane)
+                    (multiple-value-list (text-size pane "Some text"))
+                    (multiple-value-list (stream-cursor-position pane))))
+        (layout-measured-calls frame))
+  (funcall (funcall (if (eq (pane-name pane) 'wide) #'first #'second)
+                    (layout-measured-shows frame))
+           pane))
+
+(defmethod read-frame-command ((frame layout-measured-frame) &key stream)
+  (declare (ignore stream))
+  (funcall (layout-measured-observer frame) frame)
+  (frame-exit frame))
+
+(defun layout-run-measured (shows observer &rest options)
+  "Run a frame until it would read a command, call OBSERVER with it and return its value."
+  (let ((result :not-observed))
+    (run-frame-top-level
+     (apply #'make-application-frame 'layout-measured-frame
+            :shows shows
+            :observer (lambda (frame) (setf result (funcall observer frame)))
+            :frame-manager (layout-null-manager) options))
+    (holds (not (eq result :not-observed)))
+    result))
+
+(defun layout-show-rectangle (width height)
+  (lambda (pane) (draw-rectangle* pane 0 0 width height)))
+
+(defun layout-calls-of (frame name)
+  (reverse (remove name (layout-measured-calls frame) :key #'first :test-not #'eq)))
+
+(defun layout-history (pane)
+  (let ((records '()))
+    (labels ((visit (record)
+               (with-bounding-rectangle* (x1 y1 x2 y2) record
+                 (push (list (type-of record) x1 y1 x2 y2) records))
+               (map-over-output-records #'visit record)))
+      (visit (stream-output-history pane)))
+    (nreverse records)))
+
+(defproperty layout.open.window-has-the-size-of-the-output
+    ((width (gen-integer-in 1 300)) (height (gen-integer-in 1 300))
+     (given (gen-member nil '(:width 150) '(:height 170) '(:width 150 :height 170))))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (apply #'layout-run-measured
+         (list (layout-show-rectangle width 10) (layout-show-rectangle 10 height))
+         (lambda (frame)
+           (let* ((both (= 4 (length given)))
+                  (final-width (getf given :width (max width 100)))
+                  (wide (layout-calls-of frame 'wide))
+                  (tall (layout-calls-of frame 'tall)))
+             (holds (equal (list final-width (getf given :height (+ 100 height)))
+                           (mapcar #'round (layout-sizes (frame-top-level-sheet frame)))))
+             (holds (eq :enabled (frame-state frame)))
+             (loop for name in '(wide tall)
+                   for given-size in (list #'second #'first)
+                   for calls in (list wide tall)
+                   do (holds (= (funcall given-size (third (first (last calls))))
+                                (funcall given-size
+                                         (layout-sizes (find-pane-named frame name))))))
+             (cond (both
+                    (holds (equal '(:enabled) (mapcar #'second wide)))
+                    (holds (equal '(:enabled) (mapcar #'second tall))))
+                   (t
+                    (holds (eq :disabled (second (first wide))))
+                    (holds (eq :disabled (second (first tall))))
+                    (holds (<= (length wide) 2))
+                    (unless given
+                      (holds (= 1 (length wide)))
+                      (holds (= (if (< 100 width) 2 1) (length tall))))))))
+         given))
+
+(defproperty layout.open.display-is-like-any-other
+    ((width (gen-integer-in 1 300)) (height (gen-integer-in 10 300)) (text (gen-ascii-string)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (layout-run-measured
+   (list (layout-show-rectangle width 10)
+         (lambda (pane)
+           (draw-rectangle* pane 0 0 10 height)
+           (write-string text pane)
+           (terpri pane)
+           (present 42 'integer :stream pane)))
+   (lambda (frame)
+     (dolist (name '(wide tall))
+       (let* ((pane (find-pane-named frame name))
+              (ahead (layout-history pane))
+              (seen (fourth (first (layout-calls-of frame name)))))
+         (redisplay-frame-pane frame pane :force-p t)
+         (holds (equal ahead (layout-history pane)))
+         (let ((calls (layout-calls-of frame name)))
+           (holds (eq :enabled (second (first (last calls)))))
+           (holds (equalp seen (fourth (first (last calls)))))))))))
+
+(defproperty layout.open.second-call-replaces-the-first
+    ((width (gen-integer-in 1 300)) (*layout-display-time* (gen-member t :no-clear)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (layout-run-measured
+   (list (layout-show-rectangle width 10)
+         (lambda (pane)
+           (with-output-as-gadget (pane)
+             (make-pane 'push-button :label "Button"))))
+   (lambda (frame)
+     (holds (= 1 (length (sheet-children (find-pane-named frame 'tall))))))))
+
+(define-condition layout-display-error (error) ())
+
+(defproperty layout.open.window-opens-after-an-error
+    ((restart (gen-member 'climi::skip-redisplay 'climi::clear-pane 'abort))
+     (failing (gen-member 'wide 'tall)) (width (gen-integer-in 1 300)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (flet ((show (name)
+           (if (eq name failing)
+               (lambda (pane)
+                 (declare (ignore pane))
+                 (error 'layout-display-error))
+               (layout-show-rectangle width 10))))
+    (handler-bind ((layout-display-error
+                     (lambda (condition)
+                       (invoke-restart (find-restart restart condition)))))
+      (layout-run-measured
+       (list (show 'wide) (show 'tall))
+       (lambda (frame)
+         (holds (eq :enabled (frame-state frame)))
+         (holds (sheet-enabled-p (frame-top-level-sheet frame)))
+         (let ((other (find-pane-named frame (if (eq failing 'wide) 'tall 'wide))))
+           (holds (= width (bounding-rectangle-width (stream-output-history other))))))))))
+
+(defclass layout-small-graft (clim-null:null-graft) ())
+
+(defmethod graft-width ((graft layout-small-graft) &key units)
+  (declare (ignore units))
+  400)
+
+(defmethod graft-height ((graft layout-small-graft) &key units)
+  (declare (ignore units))
+  300)
+
+(defun layout-call-with-small-graft (function)
+  (let* ((graft (find-graft :port (port (layout-null-manager))))
+         (class (class-of graft)))
+    (change-class graft 'layout-small-graft)
+    (unwind-protect (funcall function)
+      (change-class graft class))))
+
+(defvar *layout-large-minimum* 0)
+
+(define-application-frame layout-large-frame ()
+  ((shown :initarg :shown :reader layout-large-shown)
+   (observer :initarg :observer :reader layout-measured-observer))
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (large (make-pane 'application-pane
+                            :height :compute
+                            :min-height *layout-large-minimum*
+                            :display-function (lambda (frame pane)
+                                                (funcall (layout-large-shown frame) pane))))
+          (fixed (make-pane 'application-pane :height 50 :min-height 50 :max-height 50)))
+  (:layouts (above (vertically () fixed large))
+            (below (vertically () large fixed))))
+
+(defmethod read-frame-command ((frame layout-large-frame) &key stream)
+  (declare (ignore stream))
+  (funcall (layout-measured-observer frame) frame)
+  (frame-exit frame))
+
+(defproperty layout.open.window-fits-on-the-screen
+    ((height (gen-integer-in 1 900)) (layout (gen-member 'above 'below))
+     (given (gen-member nil '(:height 600)))
+     (*layout-large-minimum* (gen-member 0 :compute)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let ((observed nil))
+    (layout-call-with-small-graft
+     (lambda ()
+       (run-frame-top-level
+        (apply #'make-application-frame 'layout-large-frame
+               :shown (layout-show-rectangle 10 height)
+               :current-layout layout
+               :frame-manager (layout-null-manager)
+               :observer
+               (lambda (frame)
+                 (setf observed t)
+                 (let* ((top (frame-top-level-sheet frame))
+                        (fixed (find-pane-named frame 'fixed))
+                        (window-height (second (layout-sizes top))))
+                   (holds (= (round window-height)
+                             (getf given :height (min 300 (+ 50 height)))))
+                   (holds (= 50 (round (second (layout-sizes fixed)))))
+                   (when (eql 0 *layout-large-minimum*)
+                     (holds (region-contains-region-p
+                             (sheet-region top)
+                             (transform-region (sheet-delta-transformation fixed top)
+                                               (sheet-region fixed)))))))
+               given))))
+    (holds observed)))

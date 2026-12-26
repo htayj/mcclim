@@ -392,6 +392,19 @@ b")
     input.editor.types-share-an-editor
   11 :second t t)
 
+(define-regression input.buffer.linear-positions-match-a-string.three-lines
+    input.buffer.linear-positions-match-a-string
+  ((:put 0 #\a) (:put 1 #\Newline) (:put 2 #\b) (:put 3 #\Newline)) 1)
+
+(define-regression input.editor.a-rescan-removes-the-noise-strings-behind-it.before-and-behind
+    input.editor.a-rescan-removes-the-noise-strings-behind-it
+  (:noise #\a #\Newline :noise #\a) 2 :set-buffer)
+
+(define-regression input.buffer.cursors-compare-like-their-positions.far-apart
+    input.buffer.cursors-compare-like-their-positions
+  "a
+b" 40 ((0 40) (40 0) (3 2) (1 1)))
+
 (define-regression input.gadget.keeps-the-value-it-is-given.newline-in-a-field
     input.gadget.keeps-the-value-it-is-given
   :field "a

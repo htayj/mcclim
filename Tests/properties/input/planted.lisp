@@ -273,6 +273,20 @@
   (lambda (reader stream)
     (funcall reader stream)))
 
+(define-planted-defect input.positions-do-not-count-newlines
+    (:suite :mcclim.properties.input :function climi::line-tree-size)
+  (lambda (node)
+    (if node (cluffer-standard-buffer::item-count node) 0)))
+
+(define-planted-defect input.noise-strings-are-not-noted
+    (:suite :mcclim.properties.input :function climi::note-noise-string)
+  #'identity)
+
+(define-planted-defect input.lines-compare-the-wrong-way
+    (:suite :mcclim.properties.input :function climi::line-compare)
+  (lambda (line-1 line-2)
+    (- (call-original line-1 line-2))))
+
 (define-planted-defect input.a-gadget-drops-newlines
     (:suite :mcclim.properties.input :function climi::insert-gadget-text)
   (lambda (gadget items)

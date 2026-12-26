@@ -424,3 +424,202 @@ to the right and lower side."
                                                (redisplay-image fresh)))))
           (destroy-redisplay-stream stream)
           (destroy-redisplay-stream fresh))))))
+
+;;; Extents
+
+(defun check-extents (record)
+  "Each record of the redisplay is as large as its children together."
+  (when (member (class-name (class-of record))
+                '(climi::standard-sequence-output-record climi::standard-updating-output-record))
+    (holds (equal (mapcar #'redisplay-round
+                          (multiple-value-list (climi::%tree-recompute-extent* record)))
+                  (mapcar #'redisplay-round
+                          (multiple-value-list (bounding-rectangle* record))))
+           "record ~S" record))
+  (map-over-output-records #'check-extents record))
+
+(defproperty redisplay.extents-cover-the-children
+    ((document (gen-redisplay-document)) (script (gen-redisplay-script)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (do-redisplay-steps (session ran document script)
+    (check-extents (session-record session))))
+
+(defvar *extent-reads* 0)
+
+(defclass counted-row (standard-updating-output-record) ())
+
+(defmethod bounding-rectangle* :before ((record counted-row))
+  (incf *extent-reads*))
+
+(defun count-extent-reads (row-count first-row)
+  "How often the extents of ROW-COUNT kept rows are read when a row is added at FIRST-ROW."
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((stream (make-redisplay-stream port (first *redisplay-sizes*)))
+           (ids (alexandria:iota row-count))
+           (record (updating-output (stream :unique-id :rows)
+                     (dolist (id ids)
+                       (updating-output (stream :unique-id id :cache-value id
+                                                :record-type 'counted-row)
+                         (redisplay-draw-block stream 1))))))
+      (setf ids (append (subseq ids 0 first-row) (list :new) (nthcdr first-row ids)))
+      (unwind-protect
+           (let ((*extent-reads* 0))
+             (redisplay record stream)
+             *extent-reads*)
+        (destroy-redisplay-stream stream)))))
+
+(defproperty redisplay.extents-are-read-a-few-times-for-each-row
+    ((place (gen-member :first :middle :last)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (flet ((reads (count)
+           (/ (count-extent-reads count (ecase place
+                                          (:first 0)
+                                          (:middle (floor count 2))
+                                          (:last count)))
+              count)))
+    (let ((few (reads 40)) (many (reads 160)))
+      (holds (< many (* 3/2 few)) "~S for each of 40 rows, ~S for each of 160" few many))))
+
+;;; Long sessions. An error of a few pixels in one redisplay adds up in the next ones.
+
+(defun long-block (stream value)
+  "Something whose height and width depend on VALUE."
+  (redisplay-draw-block stream value))
+
+(defmacro long-cached ((stream id value) &body body)
+  `(updating-output (,stream :unique-id ,id :id-test #'equal
+                             :cache-value ,value :cache-test #'equal)
+     ,@body))
+
+(defun long-cells (stream row)
+  (destructuring-bind (id value) row
+    (formatting-cell (stream) (long-cached (stream (list id :a) id) (long-block stream (mod id 4))))
+    (formatting-cell (stream) (long-cached (stream (list id :b) value) (long-block stream value)))))
+
+(defun long-plain-cells (stream row)
+  (destructuring-bind (id value) row
+    (formatting-cell (stream) (long-block stream (mod id 4)))
+    (formatting-cell (stream) (long-block stream value))))
+
+(defun long-table (stream rows)
+  (formatting-table (stream)
+    (dolist (row rows)
+      (long-cached (stream (first row) row)
+        (formatting-row (stream) (long-plain-cells stream row))))))
+
+(defun long-display (stream layout head rows)
+  "Display ROWS below a block of the height HEAD, so that all of LAYOUT moves with HEAD."
+  (long-cached (stream :head head) (long-block stream head))
+  (ecase layout
+    (:rows-cached (long-table stream rows))
+    (:cells-cached
+     (formatting-table (stream)
+       (dolist (row rows)
+         (formatting-row (stream) (long-cells stream row)))))
+    (:both-cached
+     (formatting-table (stream)
+       (dolist (row rows)
+         (long-cached (stream (first row) row)
+           (formatting-row (stream) (long-cells stream row))))))
+    (:table-cached
+     (long-cached (stream :table rows) (long-table stream rows)))
+    (:table-in-table
+     (formatting-table (stream)
+       (loop for name in '(:upper :lower)
+             for part in (list (subseq rows 0 (ceiling (length rows) 2))
+                               (subseq rows (ceiling (length rows) 2)))
+             do (long-cached (stream name part)
+                  (formatting-row (stream)
+                    (formatting-cell (stream) (long-block stream 1))
+                    (formatting-cell (stream)
+                      (when part (long-table stream part))
+                      (long-block stream 2)))))))
+    (:item-list
+     (formatting-item-list (stream :n-columns 2)
+       (dolist (row rows)
+         (long-cached (stream (first row) row)
+           (formatting-cell (stream) (long-block stream (second row)))))))
+    (:graph
+     (format-graph-from-roots
+      (list (first rows))
+      (lambda (row stream)
+        (long-cached (stream (first row) row) (long-block stream (second row))))
+      (lambda (row) (when (eq row (first rows)) (rest rows)))
+      :stream stream)))
+  (long-cached (stream :foot nil) (long-block stream 0)))
+
+(defun long-description (record)
+  "The cursors and the extent of each updating output record, and the leaves."
+  (let ((parts '()))
+    (labels ((rounded (function record)
+               (mapcar #'redisplay-round (multiple-value-list (funcall function record))))
+             (visit (record)
+               (when (typep record 'updating-output-record)
+                 (push (list (output-record-unique-id record)
+                             :start (rounded #'output-record-start-cursor-position record)
+                             :end (rounded #'output-record-end-cursor-position record)
+                             :extent (rounded #'bounding-rectangle* record))
+                       parts))
+               (if (typep record 'climi::compound-output-record)
+                   (map-over-output-records #'visit record)
+                   (push (redisplay-describe-record record) parts))))
+      (visit record))
+    (nreverse parts)))
+
+(define-descriptor :long-row (id value)
+  :valid (and (typep id '(integer 0 9)) (redisplay-value-p value))
+  :realize (list id value))
+
+(define-generator gen-long-row () (lambda (value) (descriptor-kind-p value :long-row))
+  (tuple :long-row (gen-integer-in 0 9) (gen-redisplay-value)))
+
+(define-descriptor :long-edit (kind place value)
+  :valid (and (member kind '(:head :set :swap)) (typep place '(integer 0 9))
+              (redisplay-value-p value))
+  :realize (list kind place value))
+
+(define-generator gen-long-edit () (lambda (value) (descriptor-kind-p value :long-edit))
+  (tuple :long-edit (gen-member :head :set :set :swap) (gen-integer-in 0 9)
+         (gen-redisplay-value)))
+
+(defun first-difference (new expected)
+  (let ((index (mismatch new expected :test #'equal)))
+    (when index
+      (list index (nth index new) :instead-of (nth index expected)))))
+
+(defproperty redisplay.many-redisplays-equal-a-new-display
+    ((layout (gen-member :rows-cached :cells-cached :both-cached :table-cached
+                         :table-in-table :item-list :graph))
+     (rows (list (gen-long-row) :max-length 4)) (edits (list (gen-long-edit) :max-length 4))
+     (count (gen-integer-in 30 60)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (let ((rows (remove-duplicates (mapcar #'realize rows) :key #'first))
+        (edits (mapcar #'realize edits))
+        (head 0))
+    (when (null rows) (discard))
+    (classify layout)
+    (climi::with-port (port :raster :width 1 :height 1)
+      (let* ((stream (make-redisplay-stream port '(64 64)))
+             (record (updating-output (stream :unique-id :document)
+                       (long-display stream layout head rows))))
+        (dotimes (step count)
+          (when edits
+            (destructuring-bind (kind place value) (nth (mod step (length edits)) edits)
+              (let ((index (mod place (length rows))))
+                (setf rows (copy-tree rows))
+                (ecase kind
+                  (:head (setf head (mod (+ head value) *redisplay-values*)))
+                  (:set (setf (second (nth index rows))
+                              (mod (+ (second (nth index rows)) value) *redisplay-values*)))
+                  (:swap (rotatef (nth index rows) (nth (mod value (length rows)) rows)))))))
+          (redisplay record stream)
+          (finish-output stream)
+          (let ((full (make-redisplay-stream port '(64 64))))
+            (let ((new (long-description record))
+                  (expected (long-description
+                             (updating-output (full :unique-id :document)
+                               (long-display full layout head rows)))))
+              (destroy-redisplay-stream full)
+              (holds (equal new expected) "redisplay ~D: ~S" (1+ step)
+                     (first-difference new expected)))))
+        (destroy-redisplay-stream stream)))))
