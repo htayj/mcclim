@@ -15,6 +15,15 @@
                (progn (note-progress 3 1 note) (noted-progress note))
                (progn (note-progress-in-phases 1 4 2 3 note) (noted-progress note))
                (progn (note-progress-in-phases 1 4 1 1 note) (noted-progress note)))))))
+(probe "progress.phases.optional"
+  (call-with-parity-window
+   #'(lambda (window)
+       (noting-progress (window "Count" note)
+         (let ((*current-progress-note* note))
+           (mapcar #'(lambda (arguments)
+                       (apply #'note-progress-in-phases arguments)
+                       (noted-progress note))
+                   '((3) (1/4) (1 4) (1 4 2))))))))
 (probe "progress.values"
   (call-with-parity-window
    #'(lambda (window)

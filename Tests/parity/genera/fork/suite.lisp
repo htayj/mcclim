@@ -14,7 +14,8 @@
     ("presentations" nil) ("types" nil) ("commands" nil) ("editor" nil)
     ("accept" nil) ("ledger" nil) ("arguments" nil)
     ("geometry" 1/1000) ("windows" 1/1000) ("shapes" 1) ("sheets" 1/1000)
-    ("names" nil) ("activities" nil) ("histories" nil)))
+    ("names" nil) ("activities" nil) ("histories" nil)
+    ("palettes" 1/1000)))
 
 (defun read-forms (name)
   (let ((*package* (find-package "CLIM-USER"))
