@@ -1,0 +1,11 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (settle)
+  (enter "(clim-user::show-all)")
+  (wait-for-log "DONE")
+  (snap "sorted")
+  (dolist (line '("SORTED NAME abc" "SORTED SIZE bac" "SORTED MODIFY acb"))
+    (unless (search line (app-log))
+      (error "The log has no ~S" line)))
+  (enter ",Quit"))
