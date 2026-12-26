@@ -72,6 +72,10 @@
   formatting.item-list.columns-align
   (:boxes (:box 1 1) (:box 1 1) (:box 2 1) (:box 1 1)) 2)
 
+(define-regression formatting.item-list.equalized-columns-are-as-wide-as-the-widest-cell.pin-1
+  formatting.item-list.equalized-columns-are-as-wide-as-the-widest-cell
+  (:boxes (:box 10 10) (:box 20 10) (:box 30 10)) nil :n-rows 2 6 4 :format-items)
+
 (define-regression formatting.item-list.initial-spacing.pin-1
   formatting.item-list.initial-spacing
   (:boxes (:box 1 1)) 1 3 0)

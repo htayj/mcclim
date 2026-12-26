@@ -311,16 +311,25 @@
                      :ink (or background ink +background-ink+)
                      :filled t)))
 
+(defun draw-oval-around (stream left top right bottom &rest options)
+  "Draw an oval whose round ends lie outside the rectangle, so that they do not cover what is
+in it."
+  (let* ((x-radius (/ (- right left) 2))
+         (y-radius (/ (- bottom top) 2))
+         (end (min x-radius y-radius)))
+    (apply #'draw-oval* stream (/ (+ left right) 2) (/ (+ top bottom) 2)
+           (if (<= y-radius x-radius) (+ x-radius end) x-radius)
+           (if (<= y-radius x-radius) y-radius (+ y-radius end))
+           options)))
+
 (define-border-type :oval (stream left top right bottom
                                   (ink (medium-ink stream))
                                   outline-ink)
   (when ink
-    (draw-oval* stream
-                (/ (+ left right) 2) (/ (+  top bottom) 2)
-                (/ (- right left) 2) (/ (- bottom top) 2)
-                :line-style (%%line-style-for-method)
-                :ink (or outline-ink ink)
-                :filled nil)))
+    (draw-oval-around stream left top right bottom
+                      :line-style (%%line-style-for-method)
+                      :ink (or outline-ink ink)
+                      :filled nil)))
 
 (define-border-type* :oval (stream left top right bottom
                                    background ink filled
@@ -328,17 +337,14 @@
                                    shadow)
   (when (or filled background)
     (when shadow
-      (draw-oval* stream
-                  (+ shadow-offset (/ (+ left right) 2))
-                  (+ shadow-offset (/ (+ top bottom) 2))
-                  (/ (- right left) 2) (/ (- bottom top) 2)
-                  :ink shadow
-                  :filled t))
-    (draw-oval* stream
-                (/ (+ left right) 2) (/ (+ top bottom) 2)
-                (/ (- right left) 2) (/ (- bottom top) 2)
-                :ink (or background ink +background-ink+)
-                :filled t)))
+      (draw-oval-around stream
+                        (+ shadow-offset left) (+ shadow-offset top)
+                        (+ shadow-offset right) (+ shadow-offset bottom)
+                        :ink shadow
+                        :filled t))
+    (draw-oval-around stream left top right bottom
+                      :ink (or background ink +background-ink+)
+                      :filled t)))
 
 ;;; The principle here is that we copy the record tree, change all inks in the
 ;;; copy to solid black and replay that into an indexed pattern with specified

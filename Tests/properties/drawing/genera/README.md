@@ -6,7 +6,7 @@ on Genera 8.5 answered. Nothing runs them automatically.
     cd Tools/genera-oracle
     ./oracle.sh up
     ./oracle.sh eval ../../Tests/properties/render/genera/start.lisp
-    for f in options unions; do
+    for f in options unions oval; do
       ./oracle.sh eval ../../Tests/properties/drawing/genera/$f.lisp
     done
     ./oracle.sh eval ../../Tests/properties/render/genera/stop.lisp
@@ -17,3 +17,6 @@ on Genera 8.5 answered. Nothing runs them automatically.
   the text style in the body.
 - `unions`: the type of a union, and the pixels that it paints, with the pixel values in
   the window. An error is the answer where a union cannot be made.
+- `oval`: the edges of the records of ovals around 100, 100, the first and last inked pixel
+  counted from the center, and the edges of `:oval` borders around a rectangle at 60, 60.
+  The report is `Documentation/Fork/reports/ovals-and-item-lists.md`.

@@ -59,6 +59,15 @@
   (lambda (medium)
     (medium-text-style medium)))
 
+(define-planted-defect drawing.oval-too-long
+    (:suite :mcclim.properties.drawing :function draw-oval*)
+  (lambda (medium x y x-radius y-radius &rest options)
+    (let ((end (min x-radius y-radius)))
+      (apply #'call-original medium x y
+             (if (< y-radius x-radius) (+ x-radius end) x-radius)
+             (if (< x-radius y-radius) (+ y-radius end) y-radius)
+             options))))
+
 (define-planted-defect drawing.painters-order-reversed
     (:suite :mcclim.properties.drawing :function draw-scene)
   (lambda (stream scene)

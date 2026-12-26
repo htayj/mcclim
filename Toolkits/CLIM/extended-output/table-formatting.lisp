@@ -23,7 +23,6 @@
 ;;; - :MOVE-CURSOR T support.
 ;;; - All types of widths, heights.
 ;;;   width, height too?
-;;; - Item list formatting: what is :EQUALIZE-COLUMN-WIDTHS?!
 
 ;;; - I would prefer if the INITIALIZE-INSTANCE would grok spacing and
 ;;;   all. Hmm, is that correct?
@@ -440,11 +439,12 @@
    (stream-height :initarg :stream-height)
    (max-width :initarg :max-width)
    (max-height :initarg :max-height)
+   (equalize-column-widths :initarg :equalize-column-widths)
    (initial-spacing :initarg :initial-spacing)
    (row-wise :initarg :row-wise))
   (:default-initargs
    :n-columns nil :n-rows nil :stream-width nil :stream-height nil
-   :max-width nil :max-height nil
+   :max-width nil :max-height nil :equalize-column-widths nil
    :initial-spacing nil :row-wise t))
 
 (defmethod map-over-item-list-cells
@@ -463,6 +463,7 @@
      (stream-height)
      (max-width)
      (max-height)
+     (equalize-column-widths)
      (initial-spacing)
      (row-wise :default t))
     ((stream record)
@@ -664,12 +665,14 @@ across the slices or along them."
 (defun item-list-dimensions (record cells stream)
   "The number of columns and the number of rows of an item list."
   (with-slots (x-spacing y-spacing n-columns n-rows stream-width stream-height
-               max-width max-height row-wise)
+               max-width max-height row-wise equalize-column-widths)
       record
     (let ((count (length cells))
           (x0 (item-list-initial-spacing record))
           (widths (map 'vector #'bounding-rectangle-width cells))
           (heights (map 'vector #'bounding-rectangle-height cells)))
+      (when equalize-column-widths
+        (fill widths (reduce #'max widths)))
       (labels ((rows (columns)
                  (ceiling count columns))
                (width (columns)
@@ -712,7 +715,7 @@ across the slices or along them."
               (values columns (rows columns))))))))
 
 (defun adjust-item-list-1 (record cells n-columns n-rows)
-  (with-slots (x-spacing y-spacing row-wise) record
+  (with-slots (x-spacing y-spacing row-wise equalize-column-widths) record
     (let ((rows (make-array n-rows)))
       (map-into rows (lambda () (make-array n-columns :initial-element nil)))
       (loop for cell across cells
@@ -723,7 +726,8 @@ across the slices or along them."
                      (setf (aref (aref rows slice) position) cell)
                      (setf (aref (aref rows position) slice) cell))))
       (layout-cell-grid rows n-columns x-spacing y-spacing
-                        :x0 (item-list-initial-spacing record)))))
+                        :x0 (item-list-initial-spacing record)
+                        :equalize equalize-column-widths))))
 
 (defmethod adjust-item-list-cells ((record standard-item-list-output-record) stream)
   (let ((cells (item-list-cells record)))
