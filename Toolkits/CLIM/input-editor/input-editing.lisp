@@ -76,8 +76,7 @@
 (defun stream-activated-p (editing-stream)
   (stream-activator editing-stream))
 
-;;; When the continuation finishes before the whole buffer is scanned, or when
-;;; we encounter the parser error, we want to process the next real gesture so
+;;; When we encounter the parser error, we want to process the next real gesture so
 ;;; that the buffer can be modified before we proceed into the next iteration.
 ;;; Otherwise we'd enter a busy loop. -- jd 2026-02-13
 
@@ -96,9 +95,9 @@
            (stream-read-gesture editing-stream)
         while (stream-activated-p editing-stream)))
 
-;;; This function is called after the continuation successfully finished. We
-;;; need to ensure, that the stream is activated before we exit. An alternative
-;;; is that the user continues editing and then STREAM-READ-GESTURE performs a
+;;; As on Genera, WITH-INPUT-EDITING returns when its body does. ACCEPT and the
+;;; editors of dialogs call this function to wait until the input is activated.
+;;; When the user continues editing instead, STREAM-READ-GESTURE performs a
 ;;; non-local exit to rescan the buffer.
 (defun stream-read-until-activated-p (editing-stream &optional (delimited-too t))
   (when (and delimited-too
@@ -108,6 +107,10 @@
         (stream-fill-pointer editing-stream))
   (loop until (stream-activated-p editing-stream)
         do (stream-read-gesture editing-stream)))
+
+(defun edit-until-activated (editing-stream)
+  (stream-read-until-activated-p editing-stream nil)
+  editing-stream)
 
 (defvar *input-editing-stream* nil)
 
@@ -197,8 +200,7 @@
   (setf (cursor-visibility (editing-cursor editing-stream)) :on)
   ;; When the continuation reads a real gesture it signals rescan and we escape
   ;; to the next iteration of the INPUT-EDITING-RESCAN-LOOP. -- jd 2025-06-12
-  (multiple-value-prog1 (funcall continuation editing-stream)
-    (stream-read-until-activated-p editing-stream)))
+  (funcall continuation editing-stream))
 
 (defmethod invoke-with-input-editing
     (stream continuation input-sensitizer initial-contents class)
@@ -210,8 +212,7 @@
                                            :initial-contents initial-contents)))
         (unwind-protect
              (with-input-editing (editing-stream)
-               (multiple-value-prog1 (funcall continuation editing-stream)
-                 (stream-read-until-activated-p editing-stream nil)))
+               (funcall continuation editing-stream))
           (close editing-stream)))
       (funcall continuation stream)))
 

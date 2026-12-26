@@ -175,3 +175,27 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.sexp-commands-treat-a-list-as-one-thing.parenthesis-in-symbol
     input.editor.sexp-commands-treat-a-list-as-one-thing
   (:list "" ("|a (b|")))
+
+(define-regression input.editor.activated-buffer-matches-model.text-after-a-line-break
+    input.editor.activated-buffer-matches-model
+  ((:command :newline) (:type #\a)))
+
+(define-regression input.editor.early-return-leaves-input.one-editor
+    input.editor.early-return-leaves-input
+  (1) nil 2)
+
+(define-regression input.editor.early-return-leaves-input.two-editors
+    input.editor.early-return-leaves-input
+  (1 1) nil 1)
+
+(define-regression input.editor.early-return-leaves-input.nested-and-empty
+    input.editor.early-return-leaves-input
+  (1 0 1) t 1)
+
+(define-regression input.editor.accept-waits-for-activation.closing-parenthesis
+    input.editor.accept-waits-for-activation
+  form nil)
+
+(define-regression input.editor.accept-waits-for-activation.activated-form
+    input.editor.accept-waits-for-activation
+  form t)
