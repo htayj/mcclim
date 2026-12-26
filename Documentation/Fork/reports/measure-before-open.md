@@ -28,7 +28,12 @@ and a pane below it is pushed out of the window. Add `:min-height 0`, then the p
 its neighbors stay visible, or use scroll bars.
 
 **An error in the display function** offers the usual restarts. After one that skips the pane or
-returns to the command level the window opens.
+returns to the command level the window opens. `return-to-top-level` displays the panes again and
+then opens the window.
+
+**A display function can leave the frame**, with `frame-exit` or by a restart outside of the
+display. Then no window opens, and `run-frame-top-level` returns the same values as after leaving
+a normal display. The output so far is cleared, so the frame can run again.
 
 `:width :compute` for text that wraps still wraps at 100 pixels, and the window is now as high as
 that text needs. Use `:end-of-line-action :allow`.
@@ -81,7 +86,11 @@ is needed to scroll. This holds for a normal display too.
 - `layout.open.second-call-replaces-the-first`: gadgets of the first call are gone
 - `layout.open.window-opens-after-an-error`
 - `layout.open.window-fits-on-the-screen`
-- Planted defects: the window opens first, the second call adds to the first, no limit.
+- `layout.open.frame-is-left-before-its-window-opens`: `frame-exit`, `exit-frame` and an abort
+  outside of the frame, against leaving a normal display; then the frame runs again
+- `layout.open.top-level-restart-opens-the-window`
+- Planted defects: the window opens first, the second call adds to the first, no limit, output of
+  a display that was left stays.
 
 What ran on the finished code, on `73fe9b84`: `scripts/test` (87 warnings, the baseline), the
 suites layout (six seeds), redisplay, threads and robust, the planted defects of layout, lint, the

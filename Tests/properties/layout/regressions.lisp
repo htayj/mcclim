@@ -154,3 +154,12 @@
 
 (define-regression layout.open.display-is-like-any-other.panes-in-a-small-window
     layout.open.display-is-like-any-other 1 191 "")
+
+(define-regression layout.open.frame-is-left-before-its-window-opens.exit-in-an-adopted-frame
+    layout.open.frame-is-left-before-its-window-opens :frame-exit t wide t)
+
+(define-regression layout.open.frame-is-left-before-its-window-opens.restart-without-clearing
+    layout.open.frame-is-left-before-its-window-opens :outer-restart t tall :no-clear)
+
+(define-regression layout.open.top-level-restart-opens-the-window.without-clearing
+    layout.open.top-level-restart-opens-the-window nil wide :no-clear)
