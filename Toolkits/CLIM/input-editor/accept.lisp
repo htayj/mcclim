@@ -201,15 +201,10 @@
     (nest
      (with-input-editing (stream :initial-contents initial-contents))
      ;; mallet:suppress unused-local-functions -- NEST puts the rest inside
-     (labels ((input-start (object &rest args)
-                (when (typep stream 'standard-input-editing-stream)
-                  (list :buffer-start (apply #'position-after-left-blank stream
-                                             :object object args))))
-              (take-default (&rest args)
+     (labels ((take-default (&rest args)
                 (setf accepted-object default accepted-type default-type)
                 (apply #'presentation-replace-input
-                       stream default default-type view :rescan nil
-                       (apply #'input-start default args))
+                       stream default default-type view :rescan nil args)
                 (return-from accept-1
                   (values accepted-object accepted-type)))
               (call-with-enclosing-default (continuation)
@@ -221,7 +216,7 @@
                                (if (and (eq stream inner-stream)
                                         (ended-without-input-p
                                          stream start own-delimiter-gestures))
-                                   (lambda () (take-default :start start))
+                                   (lambda () (take-default :buffer-start start))
                                    (funcall enclosing-default inner-stream)))))
                       (funcall continuation))
                     (funcall continuation)))
@@ -261,11 +256,12 @@
          (object object-type event options)
          (handler-bind ((input-not-of-required-type #'empty-input-handler)
                         (end-of-file #'end-of-file-handler))
+           (skip-left-blank stream type)
            (call-with-enclosing-default (lambda () (invoke-accept stream)))
            (when (input-editing-stream-p stream)
+             (keep-left-blank stream accepted-object)
              (unless (= (stream-scan-pointer stream) (stream-zero-pointer stream))
-               (apply #'sensitize-input stream accepted-object accepted-type view
-                      :rescan nil (input-start accepted-object)))
+               (sensitize-input stream accepted-object accepted-type view :rescan nil))
              (stream-read-until-activated-p stream))
            (values accepted-object accepted-type))
        ;; A presentation was clicked on, or something.
@@ -277,8 +273,7 @@
           (unless (getf options :maintain-history t)
             (setf *active-type-history* nil)))
         (if (and replace-input (getf options :echo t))
-            (apply #'presentation-replace-input stream object object-type view
-                   :rescan nil (input-start object))
+            (presentation-replace-input stream object object-type view :rescan nil)
             (setf accepted-type
                   (make-presentation-type-specifier accepted-type :echo nil)))
         (return-from accept-1
