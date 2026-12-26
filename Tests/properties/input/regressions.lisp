@@ -243,3 +243,15 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
 (define-regression input.editor.accept-skips-the-delimiter-before-it.erased-before-a-prompt
     input.editor.accept-skips-the-delimiter-before-it
   (13 4) nil t "Number")
+
+(define-regression input.editor.or-and-and-types-share-an-editor.or-first
+    input.editor.or-and-and-types-share-an-editor
+  0 :first nil t)
+
+(define-regression input.editor.or-and-and-types-share-an-editor.and-first
+    input.editor.or-and-and-types-share-an-editor
+  4 :first nil nil)
+
+(define-regression input.editor.or-and-and-types-share-an-editor.blank-and-default
+    input.editor.or-and-and-types-share-an-editor
+  2 :second t t)
