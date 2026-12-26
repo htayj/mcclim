@@ -112,7 +112,7 @@
    (8 (tuple :grow (gen-growth-amount) (gen-growth-amount)
              (gen-growth-amount) (gen-growth-amount)))
    (2 (tuple :resize (gen-integer-in 1 220) (gen-integer-in 1 220)))
-   (2 (tuple :transform (gen-member :move :fraction :left :scaling :flip)))
+   (2 (tuple :transform (gen-member :move :fraction :left :scaling :flip :rotation)))
    (2 (tuple :write))
    (2 (tuple :lines (gen-integer-in 1 12)))
    (1 (tuple :expose (gen-integer-in 0 250) (gen-integer-in 0 180)
@@ -173,9 +173,8 @@
 
 (defproperty repaint.changed-rotated-pane-equals-repaint
     ((kind (gen-member :plain :bordered :cornered))
-     (operation (gen-member '(:child) '(:toggle))))
-    (:suite :mcclim.properties.repaint :cost :heavy
-     :known-failure "a change in a rotated pane leaves wrong pixels")
+     (operation (gen-member '(:child) '(:toggle) '(:write) '(:expose 60 30 20 20))))
+    (:suite :mcclim.properties.repaint :cost :heavy)
   (growth-run kind (list '(:transform :rotation) operation)))
 
 (defproperty repaint.text-in-a-scaled-pane-equals-repaint
@@ -297,7 +296,7 @@
     (:suite :mcclim.properties.repaint :function mcclim-render::draw-glyphs/ugly)
   (lambda (font codes length medium x y transformation &rest arguments)
     (apply #'call-original font codes length medium x y
-           (compose-transformations (medium-native-transformation medium) transformation)
+           (compose-transformations (climi::medium-native-transformation medium) transformation)
            arguments)))
 
 (define-regression repaint.changed-rotated-pane-equals-repaint.child
@@ -305,3 +304,7 @@
 
 (define-regression repaint.changed-rotated-pane-equals-repaint.hidden
   repaint.changed-rotated-pane-equals-repaint :plain (:toggle))
+
+(define-planted-defect repaint.slanted-edges-are-painted-in-part
+    (:suite :mcclim.properties.repaint :function climi::region-of-rectangles)
+  #'identity)
