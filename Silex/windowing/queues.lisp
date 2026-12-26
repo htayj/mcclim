@@ -266,6 +266,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
       (window-repaint-event
        (let ((region (window-event-native-region item))
              (sheet  (event-sheet item))
+             (move-count (window-event-move-count item))
              (did-something-p nil))
          (labels ((fun (xs)
                     (cond ((null xs)
@@ -276,6 +277,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
                                    (make-instance 'window-repaint-event
                                                   :timestamp (event-timestamp item)
                                                   :sheet     (event-sheet item)
+                                                  :move-count move-count
                                                   :region    region)))
                            (setf (queue-tail queue) (cons item nil)) )
                           ((and (typep (car xs) 'window-repaint-event)
@@ -301,6 +303,8 @@ sheet is not grafted: then only a scheduled event can still arrive."
                            ;;           (bounding-rectangle-max-x old-region))
                            ;;      (max (bounding-rectangle-max-y region)
                            ;;           (bounding-rectangle-max-y old-region)))))
+                           (when-let ((older (window-event-move-count (car xs))))
+                             (setf move-count (min older (or move-count older))))
                            (setf did-something-p t)
                            (fun (cdr xs)))
                           ;;

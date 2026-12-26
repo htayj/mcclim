@@ -247,20 +247,84 @@ NIL if SHEET must be repainted whole. Pixels at the old edges count as not shown
               (rounded-bounding-rectangle (transform-region native new-region))
               (make-rectangle* x1 y1 x2 y2)))))))))
 
+(defgeneric move-keeps-pixels-p (sheet)
+  (:documentation "Whether what SHEET shows moves with it, and only this process draws on it.")
+  (:method ((sheet basic-sheet))
+    nil))
+
+(defun sheet-covered-p (sheet mirrored)
+  (loop for child = sheet then (sheet-parent child)
+        until (eq child mirrored)
+        thereis (sheet-occluding-sheets (sheet-parent child) child)))
+
+(defun whole-pixels* (region)
+  (with-bounding-rectangle* (x1 y1 x2 y2) region
+    (values (ceiling x1) (ceiling y1) (floor x2) (floor y2))))
+
+(defun move-pixels (sheet old-transformation new-transformation repaints)
+  "Copy what SHEET shows to its new place. Return the region that is left to repaint, in the
+coordinates of the parent, or NIL if all must be repainted. REPAINTS is the value of
+SHEET-MIRROR-REPAINTS before the move."
+  (let* ((parent (sheet-parent sheet))
+         (mirrored (sheet-mirrored-ancestor parent))
+         (native (sheet-native-transformation parent))
+         (old-native (compose-transformations native old-transformation))
+         (new-native (compose-transformations native new-transformation)))
+    (when (and repaints
+               (sheet-shown-whole-p sheet)
+               (translation-transformation-p old-native)
+               (translation-transformation-p new-native)
+               (move-keeps-pixels-p sheet)
+               (not (sheet-covered-p sheet mirrored)))
+      (multiple-value-bind (dx dy)
+          (multiple-value-call #'untransform-position old-native
+            (transform-position new-native 0 0))
+        (let* ((visible (sheet-native-visible-region parent))
+               (region (sheet-region sheet))
+               (old (region-intersection visible (transform-region old-native region)))
+               (new (region-intersection visible (transform-region new-native region))))
+          (when (and (= dx (round dx)) (= dy (round dy))
+                     (rectanglep old) (rectanglep new))
+            (let ((dx (round dx)) (dy (round dy)))
+              (multiple-value-bind (ox1 oy1 ox2 oy2) (whole-pixels* old)
+                (multiple-value-bind (nx1 ny1 nx2 ny2) (whole-pixels* new)
+                  (let ((x1 (max nx1 (+ ox1 dx))) (y1 (max ny1 (+ oy1 dy)))
+                        (x2 (min nx2 (+ ox2 dx))) (y2 (min ny2 (+ oy2 dy))))
+                    (when (and (< x1 x2) (< y1 y2)
+                               (with-mirror-locked (mirrored :move)
+                                 (when-let ((port (and (eql repaints
+                                                            (sheet-mirror-repaints mirrored))
+                                                       (sheet-direct-mirror mirrored)
+                                                       (port mirrored))))
+                                   (when-port-alive (port)
+                                     (when (move-mirror-pixels
+                                            port mirrored (- x1 dx) (- y1 dy)
+                                            (- x2 dx) (- y2 dy) dx dy)
+                                       (incf (sheet-mirror-move-count mirrored)))))))
+                      (untransform-region
+                       native
+                       (region-difference
+                        (region-union (rounded-bounding-rectangle old)
+                                      (rounded-bounding-rectangle new))
+                        (make-rectangle* x1 y1 x2 y2))))))))))))))
+
 (defun dispatch-repaint-region (sheet
                                 old-transformation old-region
-                                new-transformation new-region)
+                                new-transformation new-region
+                                &optional repaints)
   (when (and (not *skip-repaint-p*)
              (sheet-viewable-p sheet)
              (not (typep sheet 'sheet-mute-repainting-mixin)))
     (if (sheet-direct-mirror sheet)
         (dispatch-repaint sheet new-region)
         (when-let ((parent (sheet-parent sheet)))
-          (if-let ((growth (and (transformation-equal old-transformation
-                                                      new-transformation)
-                                (sheet-growth sheet old-region new-region))))
-            (unless (region-equal growth +nowhere+)
-              (dispatch-repaint parent growth))
+          (if-let ((rest (cond ((transformation-equal old-transformation new-transformation)
+                                (sheet-growth sheet old-region new-region))
+                               ((eq old-region new-region)
+                                (move-pixels sheet old-transformation new-transformation
+                                             repaints)))))
+            (unless (region-equal rest +nowhere+)
+              (dispatch-repaint parent rest))
             (progn
               (dispatch-repaint parent
                                 (region-union
@@ -284,12 +348,15 @@ NIL if SHEET must be repainted whole. Pixels at the old edges count as not shown
 (defmethod (setf sheet-transformation) :around (new-transformation (sheet basic-sheet))
   (let ((old-transformation (sheet-transformation sheet)))
     (unless (transformation-equal new-transformation old-transformation)
-      (let ((*skip-repaint-p* t))
-        (call-next-method))
-      (let ((region (sheet-region sheet)))
-        (dispatch-repaint-region sheet
-                                 old-transformation region
-                                 new-transformation region))))
+      (let* ((mirrored (sheet-mirrored-ancestor sheet))
+             (repaints (and mirrored (sheet-mirror-repaints mirrored))))
+        (let ((*skip-repaint-p* t))
+          (call-next-method))
+        (let ((region (sheet-region sheet)))
+          (dispatch-repaint-region sheet
+                                   old-transformation region
+                                   new-transformation region
+                                   repaints)))))
   new-transformation)
 
 (defun %set-sheet-region-and-transformation (sheet new-region new-transformation)

@@ -2085,6 +2085,7 @@
    #:define-class-with-dynamic-slots
    #:class-with-dynamic-slots
    #:object-with-dynamic-slots
+   #:slot-used-by-other-process-p
    #:slot-dlet))
 
 (defpackage :clim-extensions
@@ -2333,6 +2334,7 @@
    #:set-mirror-icon
    #:set-mirror-geometry
    #:put-mirror-geometry
+   #:move-mirror-pixels
    ;; ~
    #:port-force-output
    #:port-grab-pointer
