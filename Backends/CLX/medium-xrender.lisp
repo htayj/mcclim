@@ -134,22 +134,25 @@
      (make-pattern (pattern-array pattern)
                    (map 'vector function (climi::pattern-designs pattern))))))
 
-(defun pattern-layers (port pattern)
+(defun make-pattern-layers (pattern)
   "PATTERN without the patterns in its cells, and a list of (DESIGN . HOLES) for these."
-  (ensure-gethash pattern (port-pattern-layers port)
-    (flet ((nested-p (design)
-             (typep design 'pattern)))
-      (cons (replace-cell-designs (lambda (design)
-                                    (if (nested-p design) +transparent-ink+ design))
-                                  pattern)
-            (loop for nested in (remove-duplicates
-                                 (remove-if-not #'nested-p (pattern-cell-designs pattern)))
-                  collect (cons nested
-                                (replace-cell-designs (lambda (design)
-                                                        (if (eq design nested)
-                                                            +black+
-                                                            +transparent-ink+))
-                                                      pattern)))))))
+  (flet ((nested-p (design)
+           (typep design 'pattern)))
+    (cons (replace-cell-designs (lambda (design)
+                                  (if (nested-p design) +transparent-ink+ design))
+                                pattern)
+          (loop for nested in (remove-duplicates
+                               (remove-if-not #'nested-p (pattern-cell-designs pattern)))
+                collect (cons nested
+                              (replace-cell-designs (lambda (design)
+                                                      (if (eq design nested)
+                                                          +black+
+                                                          +transparent-ink+))
+                                                    pattern))))))
+
+(defun pattern-layers (port pattern)
+  (ensure-design-entry port (port-pattern-layers port) pattern
+                       (lambda () (make-pattern-layers pattern))))
 
 (defvar *pattern-nesting* 0)
 
