@@ -328,16 +328,16 @@ advised of the possiblity of such damages.
 (defvar *clock-quantum* 20
   "Seconds between clock ticks.")
 
-(defun clock-top-level (&optional (quantum *clock-quantum*))
+(defun clock-top-level (&optional (quantum *clock-quantum*) (sleep #'sleep))
   "What the clock process actually does."
   (loop
+    ;; Ignore errors because they arise unavoidably at times when
+    ;; the number of frames is changing and when somebody bypasses
+    ;; my simple window lock.  You might miss one clock cycle but
+    ;; the next one will (probably) work fine.
     (ignore-errors
-     ;; Ignore them because they arise unavoidably at times when
-     ;; the number of frames is changing and when somebody bypasses
-     ;; my simple window lock.  You might miss one clock cycle but
-     ;; the next one will (probably) work fine.
-     (set-all-status-lines (time-string) 'status-line-time)
-     (sleep quantum))))
+     (set-all-status-lines (time-string) 'status-line-time))
+    (funcall sleep quantum)))
 
 (let ((clock-process nil))
   (defun start-clock ()
