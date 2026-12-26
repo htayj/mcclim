@@ -57,6 +57,9 @@
     (:rotation (compose-transformations (make-translation-transformation 60 10)
                                         (make-rotation-transformation 0.4)))))
 
+(defvar *growth-writes-scaled-text* nil
+  "Whether to write into a pane that is scaled.")
+
 (defun growth-partial-repaint-p (session)
   "Whether repainting a part of the pane is right. Text is not scaled with its record."
   (translation-transformation-p (sheet-transformation (growth-session-pane session))))
@@ -77,7 +80,7 @@
         (:transform (setf (sheet-transformation pane)
                           (growth-transformation (first arguments))))
         (:write
-         (when (growth-partial-repaint-p session)
+         (when (or *growth-writes-scaled-text* (growth-partial-repaint-p session))
            (format pane "line ~D~%" (incf (growth-session-lines session)))
            (force-output pane)))
         (:lines
@@ -118,7 +121,7 @@
    (8 (tuple :grow (gen-growth-amount) (gen-growth-amount)
              (gen-growth-amount) (gen-growth-amount)))
    (2 (tuple :resize (gen-integer-in 1 220) (gen-integer-in 1 220)))
-   (2 (tuple :transform (gen-member :move :fraction :left :scaling :flip)))
+   (2 (tuple :transform (gen-member :move :fraction :left :scaling :flip :rotation)))
    (2 (tuple :write))
    (2 (tuple :lines (gen-integer-in 1 12)))
    (1 (tuple :expose (gen-integer-in 0 250) (gen-integer-in 0 180)
@@ -131,10 +134,8 @@
   (let ((window (growth-session-window session)))
     (robust-check-differences window (robust-repaint-differences window))))
 
-(defproperty repaint.grown-pane-equals-repaint
-    ((kind (gen-member :plain :bordered :cornered))
-     (operations (list (gen-growth-operation) :min-length 1 :max-length 12)))
-    (:suite :mcclim.properties.repaint :cost :heavy)
+(defun growth-run (kind operations)
+  "Perform OPERATIONS on a pane of KIND. The window always equals a full repaint."
   (classify kind)
   (robust-call-with-port
    '(:robust-raster)
@@ -160,6 +161,26 @@
                 (growth-perform session operation)
                 (growth-check session)))
          (disown-frame manager frame))))))
+
+(defproperty repaint.grown-pane-equals-repaint
+    ((kind (gen-member :plain :bordered :cornered))
+     (operations (list (gen-growth-operation) :min-length 1 :max-length 12)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-run kind operations))
+
+(defproperty repaint.rotated-pane-equals-repaint
+    ((kind (gen-member :plain :bordered :cornered)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-run kind '((:transform :rotation))))
+
+(defproperty repaint.text-in-a-scaled-pane-equals-repaint
+    ((kind (gen-member :plain :bordered :cornered)) (transformation (gen-member :scaling :flip))
+     (lines (gen-integer-in 1 4)))
+    (:suite :mcclim.properties.repaint :cost :heavy
+     :known-failure "text that is written into a scaled pane leaves wrong pixels")
+  (let ((*growth-writes-scaled-text* t))
+    (growth-run kind `((:write) (:transform ,transformation)
+                       ,@(make-list lines :initial-element '(:write))))))
 
 (define-planted-defect repaint.growth-ignores-own-drawing
     (:suite :mcclim.properties.repaint :function climi::drawn-by-stream-methods-p)
@@ -209,3 +230,9 @@
 
 (define-regression repaint.grown-pane-equals-repaint.scrolled
   repaint.grown-pane-equals-repaint :plain ((:lines 12) (:lines 12)))
+
+(define-regression repaint.rotated-pane-equals-repaint.pin-1
+  repaint.rotated-pane-equals-repaint :plain)
+
+(define-regression repaint.text-in-a-scaled-pane-equals-repaint.pin-1
+  repaint.text-in-a-scaled-pane-equals-repaint :plain :scaling 1)

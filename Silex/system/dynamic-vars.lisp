@@ -35,12 +35,11 @@
 (progn
  (eval-when (:compile-toplevel :execute :load-toplevel)
    (ql:quickload "closer-mop")
-   (ql:quickload "trivial-garbage")
    (ql:quickload "bordeaux-threads"))
 
  (cl:defpackage "CLIM-SYS"
    (:use "CL")
-   (:export "MAKE-LOCK" "WITH-LOCK-HELD" "CURRENT-PROCESS"))
+   (:export "MAKE-LOCK" "WITH-LOCK-HELD" "CURRENT-PROCESS" "PROCESS-STATE"))
  (cl:in-package "CLIM-SYS")
 
  (defun make-lock ()
@@ -48,6 +47,9 @@
 
  (defun current-process ()
    (bt:current-thread))
+
+ (defun process-state (process)
+   (bt:thread-alive-p process))
 
  (defmacro with-lock-held ((var) &body body)
    `(bt:with-lock-held (,var) ,@body)))
@@ -133,19 +135,27 @@
          ,@cleanup))))
 
 
-(defclass tls-table ()
-  ((table :initform (trivial-garbage:make-weak-hash-table
-                     :test #'eq :weakness :key))
-   (lock :initform (clim-sys:make-lock))))
+;;; Few processes ever use one variable, so the bindings are kept in a list of
+;;; (process . bindings). Readers walk it without a lock. That is safe because the
+;;; spine of the list is never modified and only the process itself writes to its
+;;; entry. An entry is added under the lock, and that drops those of the processes
+;;; that have ended.
+(defstruct (tls-table (:constructor make-tls-table ()) (:copier nil) (:predicate nil))
+  (entries '() :type list)
+  (lock (clim-sys:make-lock) :read-only t))
 
-(defun make-tls-table ()
-  (make-instance 'tls-table))
+(defun find-tls-entry (process table)
+  (loop for entry in (tls-table-entries table)
+        when (eq process (car entry))
+          return entry))
 
-(defmacro with-tls-table ((var self) &body body)
-  (let ((obj (gensym)))
-    `(let* ((,obj ,self)
-            (,var (slot-value ,obj 'table)))
-       (clim-sys:with-lock-held ((slot-value ,obj 'lock)) ,@body))))
+(defun add-tls-entry (process table bindings)
+  (clim-sys:with-lock-held ((tls-table-lock table))
+    (setf (tls-table-entries table)
+          (acons process bindings
+                 (remove-if-not #'clim-sys:process-state (tls-table-entries table)
+                                :key #'car))))
+  bindings)
 
 
 
@@ -161,14 +171,19 @@
     :accessor dynamic-variable-top-value)))
 
 (defmethod dynamic-variable-bindings ((dvar dynamic-variable))
-  (let ((process (clim-sys:current-process)))
-    (with-tls-table (tls-table (dynamic-variable-tls-table dvar))
-      (gethash process tls-table +cell-unbound+))))
+  (let ((entry (find-tls-entry (clim-sys:current-process)
+                               (dynamic-variable-tls-table dvar))))
+    (if entry
+        (cdr entry)
+        +cell-unbound+)))
 
 (defmethod (setf dynamic-variable-bindings) (value (dvar dynamic-variable))
-  (let ((process (clim-sys:current-process)))
-    (with-tls-table (tls-table (dynamic-variable-tls-table dvar))
-      (setf (gethash process tls-table) value))))
+  (let* ((process (clim-sys:current-process))
+         (table (dynamic-variable-tls-table dvar))
+         (entry (find-tls-entry process table)))
+    (if entry
+        (setf (cdr entry) value)
+        (add-tls-entry process table value))))
 
 (defun %dynamic-variable-value (dvar)
   (let ((tls-binds (dynamic-variable-bindings dvar)))
@@ -216,11 +231,14 @@
                 (list (funcall initfun)))
                (t
                 (list +fake-unbound+))))))
-    (let ((key (clim-sys:current-process)))
-      (with-tls-table (tls-table (dynamic-variable-tls-table tvar))
-        (or (gethash key tls-table)
-            (setf (gethash key tls-table)
-                  (make-new-tls-bindings)))))))
+    (let* ((process (clim-sys:current-process))
+           (table (dynamic-variable-tls-table tvar))
+           (entry (find-tls-entry process table)))
+      (cond ((null entry)
+             (add-tls-entry process table (make-new-tls-bindings)))
+            ((cdr entry))
+            (t
+             (setf (cdr entry) (make-new-tls-bindings)))))))
 
 
 ;;; Slot definitions
