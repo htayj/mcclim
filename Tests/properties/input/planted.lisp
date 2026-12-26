@@ -277,3 +277,7 @@
     (:suite :mcclim.properties.input :function climi::line-tree-size)
   (lambda (node)
     (if node (cluffer-standard-buffer::item-count node) 0)))
+
+(define-planted-defect input.noise-strings-are-not-noted
+    (:suite :mcclim.properties.input :function climi::note-noise-string)
+  #'identity)

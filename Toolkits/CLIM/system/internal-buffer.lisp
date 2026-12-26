@@ -22,6 +22,10 @@
     :initform (make-array 0 :element-type 'character
                             :adjustable t
                             :fill-pointer t))
+   (noise-strings-p
+    :accessor buffer-noise-strings-p
+    :initform nil
+    :documentation "False if the buffer has no noise strings, true if it may have some.")
    ;; For convenience each buffer has a "headless" edit cursor. Clients will
    ;; usually define their own cursors that are drawn.
    (headless-cursor

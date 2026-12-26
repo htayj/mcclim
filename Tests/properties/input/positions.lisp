@@ -55,3 +55,44 @@
     (dolist (nowhere (list (+ (length text) outside) (- outside)))
       (setf (climi::cursor-linear-position cursor) nowhere)
       (holds (= (climi::cursor-linear-position cursor) (length text))))))
+
+;;; A rescan takes the noise strings behind the scan pointer out of the buffer
+
+(define-generator gen-noisy-items ()
+    (lambda (value) (every (lambda (item) (member item '(#\a #\Newline :noise))) value))
+  (list (gen-member #\a #\a #\Newline :noise)))
+
+(defun noisy-buffer-contents (editor)
+  (map 'list (lambda (item) (if (climi::noise-record-p item) :noise item))
+       (climi::buffer-items (climi::editor-buffer editor))))
+
+(defun put-noisy-items (editor items way)
+  (let ((items (map 'vector (lambda (item) (if (eq item :noise) (make-noise-string) item))
+                    items)))
+    (ecase way
+      (:set-buffer (setf (input-editor-buffer editor) items))
+      (:replace-input (replace-input editor items :buffer-start 0))
+      (:one-by-one
+       (setf (stream-insertion-pointer editor) 0)
+       (loop with cursor = (climi::edit-cursor editor)
+             for item across items
+             do (climi::smooth-insert-item cursor item))))))
+
+(defproperty input.editor.a-rescan-removes-the-noise-strings-behind-it
+    ((items (gen-noisy-items)) (place (gen-integer-in 0 60))
+     (way (gen-member :set-buffer :replace-input :one-by-one)))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (when (find :noise items) (classify :noise))
+  (input-call-with-editor
+   (lambda (editor)
+     (setf (climi::%stream-rescanning-p editor) nil)
+     (put-noisy-items editor items way)
+     (holds (equal (noisy-buffer-contents editor) items))
+     (let ((pointer (mod place (1+ (length items)))))
+       (reset-scan-pointer editor pointer)
+       (holds (= (stream-scan-pointer editor) pointer))
+       (holds (equal (noisy-buffer-contents editor)
+                     (remove :noise items :start pointer))))
+     (reset-scan-pointer editor 0)
+     (holds (= (stream-scan-pointer editor) 0))
+     (holds (equal (noisy-buffer-contents editor) (remove :noise items))))))
