@@ -884,6 +884,11 @@ all command tables of 15 systems. No combination lost its translator. These chan
 - `lisp-commands` of the Listener: a class name runs Show Class Documentation instead of Show Class
   Subclasses or Show Class Generic Functions.
 
+The menu of a right click has the same order, so its entries can change places. In
+`Examples/two-prompts.lisp` it was Act Grid, Act Clear, Act New Prompt, and is now Act New Prompt,
+Act Clear, Act Grid, as they are defined. The replay `app-two-prompts` took the third entry; now it
+finds Act New Prompt by the command, and passes with either order on CLX and SDL2.
+
 Tests: `presentations.translators.ties` checks the lookup and the menu, with 3 pins and the planted
 defect `presentations.redefined-translator-goes-last`.
 
