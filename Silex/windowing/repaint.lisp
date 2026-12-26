@@ -51,9 +51,9 @@
          (call-next-method))))))
 
 ;;; NOTE the native region may be smaller than the sheet region.
-;;; NOTE see #1280 to learn why SHEET-NATIVE-REGION* is introduced.
+;;; NOTE see #1280 to learn why SHEET-NATIVE-VISIBLE-REGION is introduced.
 ;;; FIXME caching.
-(defgeneric sheet-native-region* (sheet)
+(defgeneric sheet-native-visible-region (sheet)
   (:method ((sheet graft))
     +everywhere+)
   (:method ((sheet mirrored-sheet-mixin))
@@ -61,20 +61,20 @@
       (region-intersection
        (sheet-region sheet)
        (untransform-region (sheet-transformation sheet)
-                           (sheet-native-region* parent)))
+                           (sheet-native-visible-region parent)))
       (sheet-region sheet)))
   (:method ((sheet basic-sheet))
     (if-let ((parent (sheet-parent sheet)))
       (region-intersection
        (transform-region (sheet-native-transformation sheet) (sheet-region sheet))
-       (sheet-native-region* parent))
+       (sheet-native-visible-region parent))
       (sheet-region sheet))))
 
 (defun sheet-visible-region (sheet)
   (if (sheet-direct-mirror sheet)
-      (sheet-native-region* sheet)
+      (sheet-native-visible-region sheet)
       (untransform-region (sheet-native-transformation sheet)
-                          (sheet-native-region* sheet))))
+                          (sheet-native-visible-region sheet))))
 
 (defun sheet-repaint-region (sheet region)
   (let ((visible (sheet-visible-region sheet)))

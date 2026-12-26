@@ -1797,11 +1797,12 @@ it in a layout between two panes that are to be resizeable.  E.g.:
                                (sheet-size (box-client-pane right))))
               (total-size (sheet-size parent)))
           (setf (dragging-state gadget)
-                (make-instance 'box-adjuster-gadget-dragging-state
-                               :left         left
-                               :right        right
-                               :clients-size clients-size
-                               :total-size   total-size)))))))
+                (when (and (plusp clients-size) (plusp total-size))
+                  (make-instance 'box-adjuster-gadget-dragging-state
+                                 :left         left
+                                 :right        right
+                                 :clients-size clients-size
+                                 :total-size   total-size))))))))
 
 (defmethod handle-event ((gadget box-adjuster-gadget)
                          (event pointer-button-release-event))

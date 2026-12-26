@@ -181,6 +181,11 @@
     (prog1 (port-keyboard-input-focus port)
       (setf (port-keyboard-input-focus port) stream))))
 
+(defmethod stream-restore-input-focus (stream old-focus)
+  (when-let ((port (and old-focus (port stream))))
+    (setf (port-keyboard-input-focus port) old-focus))
+  nil)
+
 (defmacro with-input-focus ((stream) &body body)
   (when (eq stream t)
     (setq stream '*standard-input*))
@@ -436,6 +441,11 @@ keys read."))
     (x y (stream standard-extended-input-stream)
          &key (pointer (stream-primary-pointer stream)))
   (set-sheet-pointer-position stream pointer x y))
+
+(defmethod stream-set-pointer-position (stream x y &key (pointer nil pointer-p))
+  (if pointer-p
+      (setf (stream-pointer-position stream :pointer pointer) (values x y))
+      (setf (stream-pointer-position stream) (values x y))))
 
 ;;; These functions are for convenience - seos is not a character stream so it
 ;;; is not obligated to implement these. Reading a character discards all

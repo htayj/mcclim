@@ -154,6 +154,13 @@
 (defgeneric bounding-rectangle-width (region))
 (defgeneric bounding-rectangle-height (region))
 (defgeneric bounding-rectangle-size (region))
+(declfun bounding-rectangle-left (region))
+(declfun bounding-rectangle-top (region))
+(declfun bounding-rectangle-right (region))
+(declfun bounding-rectangle-bottom (region))
+(declfun bounding-rectangle-center (region))
+(declfun bounding-rectangle-center* (region))
+(defgeneric bounding-rectangle-set-position (region x y))
 (declfun copy-bounding-rectangle (region))
 (declfun rounded-bounding-rectangle (region))
 

@@ -475,3 +475,73 @@ seeds 444, 445, 446 and 543 and of all planted suites on this commit were cancel
 waited for a slot. Seeds 441 to 446 had passed on `7f99ac80`, before `55fcada3` was merged in.
 The planted suite `robust` passed with seed 441, 47 of 47, on the content of `253c82d3` before
 it was committed.
+
+## Fifth round: a paste whose sheet is gone (CLX)
+
+Commit `a6368b2b`, on top of `43f361f6`; master was `253c82d3`, already merged.
+
+The table of the fourth round says of `Backends/CLX/clipboard.lisp:314` that it can race when a
+window closes. It is reproduced, and it was wider than that. If a pane leaves its window and the
+window stays open, every later answer to a paste of that pane fails, without any race. The
+entries `:249` and `:324` of that table were read as harmless; `:249` could fail too when the
+sheet had gone before the call.
+
+The new replay `clx-paste-closed-sheet` removes the pane or closes the window at a chosen step
+of a paste. Each error counts where it happened.
+
+| The sheet goes | Before | After |
+|---|---|---|
+| Not at all, twice | text | text |
+| Pane, before the answer | error in the event process | aborted |
+| Pane, when the answer arrives | error in the event process | aborted |
+| Pane, while the text is converted | error in the event process | aborted |
+| Window, when the answer arrives | error in the event process, the paste never ends | aborted |
+| Window, after the request is found | error in the event process, the paste never ends | aborted |
+| Window, while the text is converted | error in the event process | aborted |
+| Pane, then the paste is cancelled | error | aborted |
+| Window, then the paste is cancelled | error in the caller | aborted |
+| Pane or window of a copy, which is then released | not reached, the replay hung before | released |
+
+The hang on the old code came at the next copy, after the errors above. Two copies from two
+windows without such errors do not hang there. The cause of the hang was not looked into; it
+does not occur in the replay now.
+
+### Causes and changes
+
+- The code looked for the window through the sheet each time. A request keeps its window now.
+- CLX did not register its requests, so a sheet that went did not cancel them as it does for
+  the selections inside the image. It does now, with the failure `:degrafted`.
+- The server reports an error if the window is destroyed between finding the request and
+  reading the answer. That ends the paste in the same way.
+- Releasing a selection uses the connection of the port and does not need a window.
+- A request for a paste, and the release of a selection, stayed in the output buffer until
+  something else was sent. Seen in an experiment: a paste stayed unanswered for 3 seconds and
+  was answered after a flush. Both are sent at once now.
+
+### Read and left
+
+- Publishing (`port-publish-selection`) needs the window of its sheet. For a sheet without one
+  it still signals an error, in the process that calls it.
+- A copy from a pane that is removed later stays available while its window is open. The
+  selections inside the image are released in that case. Applications may rely on either, so
+  this is not changed.
+
+### What applications will notice
+
+A paste whose sheet goes ends with a `selection-abort-event` with the failure `:degrafted`.
+`request-selection` then returns no value, or signals `selection-request-error` with `:errorp`.
+
+### Gates
+
+Run by this worker on `a6368b2b`, before master `a8aba901` was merged in as `53c4fb25`:
+
+| Gate | Result |
+|---|---|
+| `scripts/test` | exit 0, 87 warnings, baseline 87 |
+| `scripts/properties`, seeds 451 and 452 | exit 0, 1489 of 1492 checks passed and 3 skipped, each |
+| Planted suite `sheets`, seed 451 | 19 of 19 |
+| Planted suite `robust`, seed 451 | 47 of 47 |
+| `clx-paste-closed-sheet` alone, CLX and SDL2 | exit 0, run before the commit on the same content; SDL2 skips the case |
+
+This worker did not run the set of CLX replays on `a6368b2b`, and ran nothing on `53c4fb25`.
+The full gate on the merge is the lead's.

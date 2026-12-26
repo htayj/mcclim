@@ -79,3 +79,11 @@
     (:vertical
      (/ (graft-height graft :units :device)
         (graft-height graft :units :inches)))))
+
+(setf (find-class 'standard-graft) (find-class 'graft))
+
+(defun graft-pixels-per-point (graft &key (orientation :horizontal))
+  (/ (graft-pixels-per-inch graft :orientation orientation) 72))
+
+(defmethod sheet-native-region* ((sheet graft))
+  (bounding-rectangle* (sheet-region sheet)))

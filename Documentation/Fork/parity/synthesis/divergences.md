@@ -13,30 +13,26 @@ contain, not what it does. The groups of behaviour differences the tests accept 
 means that its argument list allows every call the Genera list allows. "absent"
 means that Franz does not export the name; for a setf function, that none was found.
 
-## A. Calls of Genera that the fork rejects (1)
+## A. Calls of Genera that the fork rejects (3)
 
 The column *Spec* is the status the ledger gives the fork against the specification.
 
 | Name | Spec | What the fork does not take | Franz | Genera | Fork |
 | --- | --- | --- | --- | --- | --- |
+| `catch-abort-gestures` | no | takes the form format-args where the Genera has a list | takes the Genera calls | `((format-string &rest format-args) &body body)` | `(format-args &rest rest)` |
 | `invoke-with-text-style` | conforms | accepts at most 3 positional arguments, Genera 4 | takes the Genera calls | `(medium style continuation original-stream)` | `(medium cont text-style)` |
+| `with-aligned-prompts` | no | in nested list: limits &rest to named keywords: align-prompts | takes the Genera calls | `((stream &rest args) &body body)` | `((stream &rest rest &key align-prompts) &rest rest)` |
 
-## B. Names of `CLIM` and `CLIM-SYS` that the fork does not export (190)
+## B. Names of `CLIM` and `CLIM-SYS` that the fork does not export (64)
 
 *Ledger* says whether the ledger lists the name among the Franz extensions.
 
 | Name | Spec | Ledger | Franz | Genera |
 | --- | --- | --- | --- | --- |
 | `*activity*` | no | Franz extension | defined |  |
-| `*asynchronous-abort-gestures*` | no | Franz extension | defined |  |
 | `*current-progress-note*` | no | Franz extension | defined |  |
-| `*default-generation-separation*` | no | Franz extension | defined |  |
-| `*default-within-generation-separation*` | no | Franz extension | defined |  |
 | `*kill-ring*` | no | not listed | absent |  |
 | `*x11-bitmap-search-path*` | no | not listed | absent |  |
-| `accept-method` | no | Franz extension | takes the Genera calls | `(type-key parameters options type stream view &key default default-type)` |
-| `accept-present-default-method` | no | Franz extension | takes the Genera calls | `(type-key parameters options type stream view default default-supplied-p present-p query-identifier &key (prompt t) (active-p t))` |
-| `accept-values-command-parser` | no | Franz extension | takes the Genera calls | `(command-name command-table stream partial-command &key own-window)` |
 | `activity-frame-window-close` | no | Franz extension | takes the Genera calls | `(frame)` |
 | `activity-frame-window-select` | no | Franz extension | takes the Genera calls | `(frame)` |
 | `activity-frame` | no | Franz extension | defined |  |
@@ -44,177 +40,57 @@ The column *Spec* is the status the ledger gives the fork against the specificat
 | `activity` | no | Franz extension | defined |  |
 | `add-color-to-palette` | no | not listed | absent | `(palette &rest colors)` |
 | `add-watcher` | no | Franz extension | exported, nothing defined | `(port watcher)` |
-| `bounding-rectangle-bottom` | no | Franz extension | takes the Genera calls | `(region)` |
-| `bounding-rectangle-center*` | no | Franz extension | takes the Genera calls | `(region)` |
-| `bounding-rectangle-center` | no | Franz extension | takes the Genera calls | `(region)` |
-| `bounding-rectangle-left` | no | Franz extension | takes the Genera calls | `(region)` |
-| `bounding-rectangle-right` | no | Franz extension | takes the Genera calls | `(region)` |
-| `bounding-rectangle-set-position` | no | Franz extension | takes the Genera calls | `(region x y)` |
-| `bounding-rectangle-top` | no | Franz extension | takes the Genera calls | `(region)` |
-| `catch-abort-gestures` | no | Franz extension | takes the Genera calls | `((format-string &rest format-args) &body body)` |
-| `clim-stream-sheet` | no | Franz extension | defined |  |
 | `color-not-found` | no | Franz extension | defined |  |
-| `command-menu-enabled` | no | not listed | absent | `(command-table frame)` |
-| `contrasting-dash-patterns-limit` | no | Franz extension | takes the Genera calls | `(port)` |
-| `convert-from-absolute-to-relative-coordinates` | no | Franz extension | takes the Genera calls | `(stream output-record)` |
-| `convert-from-ancestor-to-descendant-coordinates` | no | Franz extension | takes the Genera calls | `(ancestor descendant)` |
-| `convert-from-descendant-to-ancestor-coordinates` | no | Franz extension | takes the Genera calls | `(descendant ancestor)` |
-| `convert-from-relative-to-absolute-coordinates` | no | Franz extension | takes the Genera calls | `(stream output-record)` |
-| `decode-indirect-view` | no | Franz extension | takes the Genera calls | `(type view frame-manager &rest args &key query-identifier read-only)` |
-| `define-frame-command` | no | not listed | absent | `(command-table-name name-and-options arguments &body body)` |
 | `define-genera-application` | no | not listed | absent | `(frame-name &body keys &key pretty-name select-key left top right bottom (width +fill+ width-p) (height +fill+ height-p) &allow-other-keys)` |
-| `define-pane-type` | no | not listed | absent | `(type lambda-list &body body)` |
-| `deiconify-frame` | no | not listed | absent | `(frame)` |
-| `describe-presentation-type-method` | no | Franz extension | takes the Genera calls | `(type-key parameters options type stream plural-count)` |
 | `do-history-elements` | no | Franz extension | takes the Genera calls | `((history element-var index-var &key index offset cutoff-length test) &body body)` |
 | `dolist-noting-progress` | no | Franz extension | takes the Genera calls | `((var listform name &optional stream (note-var (quote *current-progress-note*))) &body body)` |
 | `dotimes-noting-progress` | no | Franz extension | takes the Genera calls | `((var countform name &optional stream (note-var (quote *current-progress-note*))) &body body)` |
-| `draw-bezier-curve*` | no | Franz extension | takes the Genera calls | `(medium position-seq &rest args &key line-style line-thickness line-unit line-dashes line-cap-shape ink clipping-region transformation (filled nil))` |
-| `draw-bezier-curve` | no | Franz extension | takes the Genera calls | `(medium points &rest args &key line-style line-thickness line-unit line-dashes line-cap-shape ink clipping-region transformation (filled nil))` |
-| `draw-pixmap` | no | Franz extension | takes the Genera calls | `(medium pixmap point &rest args &key ink clipping-region transformation (function boole-1))` |
-| `draw-regular-polygon*` | no | Franz extension | takes the Genera calls | `(medium x1 y1 x2 y2 nsides &rest args &key (filled t) (handedness :left) (closed t) line-style line-thickness line-unit line-dashes line-joint-shape line-cap-shape ink clipping-region transformation)` |
-| `draw-regular-polygon` | no | Franz extension | takes the Genera calls | `(medium point1 point2 nsides &rest args &key (handedness :left) (closed t) (filled t) line-style line-thickness line-unit line-dashes line-joint-shape line-cap-shape ink clipping-region transformation)` |
-| `draw-triangle*` | no | Franz extension | takes the Genera calls | `(medium x1 y1 x2 y2 x3 y3 &rest args &key (filled t) line-style line-thickness line-unit line-dashes line-joint-shape ink clipping-region transformation)` |
-| `draw-triangle` | no | Franz extension | takes the Genera calls | `(medium p1 p2 p3 &rest args &key (filled t) line-style line-thickness line-unit line-dashes line-joint-shape ink clipping-region transformation)` |
 | `dynamic-color-color` | no | Franz extension | takes the Genera calls | `(dynamic-color)` |
-| `execute-command-in-frame` | no | Franz extension | takes the Genera calls | `(frame command &rest initargs)` |
 | `find-named-color` | no | Franz extension | takes the Genera calls | `(name palette &key)` |
-| `fix-coordinate` | no | Franz extension | takes the Genera calls | `(coord)` |
-| `fix-coordinates` | no | Franz extension | takes the Genera calls | `(&body coords)` |
 | `frame-activity` | no | Franz extension | takes the Genera calls | `(activity-frame)` |
 | `frame-manager-clear-progress-note` | no | Franz extension | takes the Genera calls | `(framem note)` |
-| `frame-manager-default-exit-boxes` | no | Franz extension | takes the Genera calls | `(framem)` |
-| `frame-manager-dialog-view` | no | Franz extension | takes the Genera calls | `(standard-frame-manager)` |
-| `frame-manager-display-help` | no | Franz extension | takes the Genera calls | `(framem frame stream continuation)` |
-| `frame-manager-display-pointer-documentation-string` | no | Franz extension | takes the Genera calls | `(framem frame stream string)` |
-| `frame-manager-display-pointer-documentation` | no | Franz extension | takes the Genera calls | `(framem frame presentation input-context window x y stream)` |
 | `frame-manager-display-progress-note` | no | Franz extension | takes the Genera calls | `(framem note)` |
-| `frame-manager-exit-box-labels` | no | Franz extension | takes the Genera calls | `(framem frame view)` |
 | `frame-manager-palette` | no | Franz extension | takes the Genera calls | `(standard-frame-manager)` |
-| `frame-manager-pointer-documentation-stream` | no | Franz extension | takes the Genera calls | `(framem frame stream)` |
 | `frame-manager-select-file` | no | Franz extension | takes the Genera calls | `(framem &rest options &key frame associated-window title documentation exit-boxes name file-search-proc directory-list-label file-list-label)` |
 | `frame-palette` | no | Franz extension | takes the Genera calls | `(frame)` |
-| `gadget-indicator-type` | no | Franz extension | takes the Genera calls | `(toggle-button)` |
-| `graft-pixels-per-point` | no | Franz extension | takes the Genera calls | `(standard-graft)` |
-| `hierarchical-menu-choose` | no | Franz extension | differs: keywords not accepted: background foreground | `(items &key (associated-window (frame-top-level-sheet *application-frame*)) text-style foreground background default-item label (scroll-bars :vertical) printer presentation-type x-position y-position (cache nil) (unique-id items) (id-test (function equal)) (cache-value items) (cache-test (function equal)) max-width max-height n-rows n-columns x-spacing y-spacing (row-wise nil) (cell-align-x (quote :left)) (cell-align-y (quote :top)) menu-type)` |
-| `highlight-presentation-method` | no | Franz extension | takes the Genera calls | `(type-key parameters options type record stream state)` |
 | `history-element` | no | not listed | absent | `(history index &optional fixup-p)` |
 | `history-length` | no | not listed | absent | `(history)` |
 | `history-maximum-length` | no | not listed | absent | `(basic-history)` |
 | `history-top-element` | no | Franz extension | takes the Genera calls | `(history)` |
-| `iconify-frame` | no | not listed | absent | `(frame)` |
-| `input-editor-buffer` | no | Franz extension | takes the Genera calls | `(input-editing-stream-mixin)` |
-| `invoke-accept-values-command-button` | conforms | not listed | takes the Genera calls | `(stream continuation view prompt &key)` |
 | `layered-color-color` | no | Franz extension | exported, nothing defined |  |
 | `layered-color` | no | Franz extension | takes the Genera calls | `(layered-color-set &rest layers)` |
-| `list-pane-mode` | no | Franz extension | takes the Genera calls | `(list-pane)` |
-| `make-accept-result` | no | not listed | absent | `(&key display-string unique-id text-style object type)` |
 | `make-dynamic-color` | no | Franz extension | takes the Genera calls | `(color)` |
 | `make-layered-color-set` | no | Franz extension | takes the Genera calls | `(&rest layers)` |
-| `make-noise-string` | no | not listed | absent | `(&key display-string unique-id text-style)` |
 | `make-palette` | no | Franz extension | takes the Genera calls | `(port &key)` |
 | `make-presentation-history-element` | no | not listed | absent | `(&key (#:object (quote nil)) (#:type (quote nil)) (#:string nil) (#:view nil) ((storage-area storage-area) *default-cons-area*))` |
 | `make-presentation-type-history` | no | Franz extension | takes the Genera calls | `(type &key (maximum-length *default-history-length*) history-name)` |
-| `map-over-presentation-type-supertypes-method` | no | Franz extension | takes the Genera calls | `(type-class parameters options type function)` |
-| `medium-draw-bezier-curve*` | no | Franz extension | takes the Genera calls | `(sheet position-seq filled)` |
-| `medium-draw-character*` | no | Franz extension | takes the Genera calls | `(stream char x y align-x align-y towards-x towards-y transform-glyphs)` |
-| `medium-draw-pixmap*` | no | Franz extension | takes the Genera calls | `(sheet pixmap x y function)` |
-| `medium-draw-string*` | no | Franz extension | takes the Genera calls | `(stream string x y start end align-x align-y towards-x towards-y transform-glyphs)` |
-| `menu-bar-command-table` | no | Franz extension | takes the Genera calls | `(menu-bar)` |
-| `menu-bar-text-style` | no | Franz extension | exported, nothing defined | `(menu-bar)` |
-| `menu-bar` | no | Franz extension | defined |  |
-| `note-cursor-change` | no | Franz extension | takes the Genera calls | `(cursor type old new)` |
-| `note-frame-layout-changed` | no | Franz extension | takes the Genera calls | `(framem frame)` |
 | `note-progress-in-phases` | no | Franz extension | takes the Genera calls | `(numerator &optional (denominator 1) (phase-number 1) (n-phases 1) (note *current-progress-note*))` |
 | `note-progress` | no | Franz extension | takes the Genera calls | `(numerator &optional (denominator 1) (note *current-progress-note*))` |
-| `note-viewport-position-changed` | no | Franz extension | takes the Genera calls | `(frame pane x y)` |
 | `noting-progress` | no | Franz extension | takes the Genera calls | `((stream name &optional (note-var (quote *current-progress-note*))) &body body)` |
-| `output-record-set-end-cursor-position` | no | Franz extension | takes the Genera calls | `(record nx ny)` |
-| `output-record-set-position` | no | Franz extension | takes the Genera calls | `(record x y)` |
-| `output-record-set-start-cursor-position` | no | Franz extension | takes the Genera calls | `(record nx ny)` |
 | `palette-color-p` | no | Franz extension | takes the Genera calls | `(basic-palette)` |
 | `palette-dynamic-p` | no | Franz extension | takes the Genera calls | `(basic-palette)` |
 | `palette-full` | no | Franz extension | defined |  |
 | `palette` | no | Franz extension | defined |  |
 | `palettep` | no | Franz extension | takes the Genera calls | `(object)` |
-| `pointer-click-hold-event` | no | Franz extension | defined |  |
-| `pointer-native-position` | no | Franz extension | takes the Genera calls | `(pointer)` |
-| `pointer-set-native-position` | no | Franz extension | takes the Genera calls | `(pointer x y &optional port-did-it)` |
-| `pointer-set-position` | no | Franz extension | takes the Genera calls | `(pointer x y &optional port-did-it)` |
 | `pop-history-element` | no | Franz extension | takes the Genera calls | `(history)` |
-| `port-alive-p` | no | Franz extension | takes the Genera calls | `(basic-port)` |
 | `port-default-palette` | no | Franz extension | takes the Genera calls | `(basic-port)` |
-| `port-set-pointer-cursor` | no | Franz extension | takes the Genera calls | `(port pointer cursor)` |
-| `position-sheet-carefully` | no | Franz extension | takes the Genera calls | `(sheet x y)` |
-| `position-sheet-near-pointer` | no | Franz extension | takes the Genera calls | `(sheet &optional x y)` |
-| `present-method` | no | Franz extension | takes the Genera calls | `(type-key parameters options object type stream view &key acceptably for-context-type)` |
-| `presentation-default-preprocessor-method` | no | Franz extension | takes the Genera calls | `(type-key default type &key default-type)` |
-| `presentation-event` | no | Franz extension | defined |  |
 | `presentation-history-element-object` | no | Franz extension | takes the Genera calls | `(structure)` |
 | `presentation-history-element-type` | no | Franz extension | takes the Genera calls | `(structure)` |
-| `presentation-refined-position-test-method` | no | Franz extension | takes the Genera calls | `(type-key parameters options type record x y)` |
-| `presentation-subtypep-method` | no | Franz extension | takes the Genera calls | `(type-key type putative-supertype)` |
-| `presentation-type-history-method` | no | Franz extension | takes the Genera calls | `(type-key parameters type)` |
-| `presentation-type-specifier-p-method` | no | Franz extension | takes the Genera calls | `(type-key parameters options type)` |
-| `presentation-typep-method` | no | Franz extension | takes the Genera calls | `(type-key parameters object type)` |
 | `primitive-sheet-output-mixin` | no | Franz extension | defined |  |
 | `print-history-element` | no | not listed | absent | `(history element stream)` |
 | `progress-note-name` | no | Franz extension | takes the Genera calls | `(progress-note)` |
 | `push-history-element` | no | Franz extension | takes the Genera calls | `(history element)` |
-| `r-tree-output-history` | no | Franz extension | defined |  |
-| `r-tree-output-record` | no | Franz extension | defined |  |
 | `realize-graft` | no | Franz extension | takes the Genera calls | `(port graft)` |
-| `relayout-frame` | no | not listed | absent | `(frame)` |
 | `remove-color-from-palette` | no | not listed | absent | `(palette &rest colors)` |
 | `reset-history` | no | Franz extension | takes the Genera calls | `(history)` |
 | `reset-watcher` | no | Franz extension | exported, nothing defined | `(watcher how)` |
-| `scroll-bar-current-size` | no | not listed | absent | `(scroll-bar)` |
-| `scroll-bar-current-value` | no | not listed | absent | `(scroll-bar)` |
 | `select-activity-active-frame` | no | Franz extension | takes the Genera calls | `(activity frame)` |
-| `set-gadget-items` | no | Franz extension | takes the Genera calls | `(set-gadget-mixin)` |
-| `set-gadget-name-key` | no | Franz extension | takes the Genera calls | `(set-gadget-mixin)` |
-| `set-gadget-test` | no | Franz extension | takes the Genera calls | `(set-gadget-mixin)` |
-| `set-gadget-value-key` | no | Franz extension | takes the Genera calls | `(set-gadget-mixin)` |
-| `sheet-child` | no | Franz extension | takes the Genera calls | `(sheet)` |
-| `sheet-native-region*` | no | Franz extension | takes the Genera calls | `(sheet)` |
-| `sheet-permanently-enabled-mixin` | no | Franz extension | defined |  |
-| `size-frame-from-contents` | no | Franz extension | takes the Genera calls | `(stream &key width height (right-margin 10) (bottom-margin 10) (size-setter (function window-set-inside-size)))` |
-| `slider-decimal-places` | no | Franz extension | takes the Genera calls | `(slider)` |
-| `standard-graft` | no | Franz extension | defined |  |
 | `start-application-frame` | no | Franz extension | takes the Genera calls | `(activity frame-name &rest frame-options)` |
 | `start-initial-application-frame` | no | Franz extension | takes the Genera calls | `(activity)` |
 | `stop-application-frame` | no | Franz extension | takes the Genera calls | `(activity frame)` |
 | `stream-pointers` | no | Franz extension | takes the Genera calls | `(stream)` |
-| `stream-primary-pointer` | no | Franz extension | takes the Genera calls | `(stream)` |
-| `stream-restore-input-focus` | no | Franz extension | takes the Genera calls | `(stream old-focus)` |
-| `stream-set-pointer-position` | no | Franz extension | takes the Genera calls | `(stream x y &key pointer)` |
-| `stream-string-output-size` | no | Franz extension | takes the Genera calls | `(stream string &key)` |
-| `text-style-mapping-exists-p` | no | Franz extension | takes the Genera calls | `(port style &optional character-set exact-size-required)` |
-| `top-level-sheet` | no | Franz extension | defined |  |
-| `translate-coordinates` | no | Franz extension | takes the Genera calls | `(x-delta y-delta &body coordinate-pairs)` |
-| `translate-positions` | no | Franz extension | takes the Genera calls | `(x-delta y-delta &body positions)` |
-| `viewport-viewport-region` | no | Franz extension | takes the Genera calls | `(viewport)` |
-| `viewport` | no | Franz extension | defined |  |
-| `window-children` | no | Franz extension | takes the Genera calls | `(window)` |
-| `window-inside-bottom` | no | Franz extension | takes the Genera calls | `(stream)` |
-| `window-inside-height` | no | Franz extension | takes the Genera calls | `(stream)` |
-| `window-inside-left` | no | Franz extension | takes the Genera calls | `(stream)` |
-| `window-inside-right` | no | Franz extension | takes the Genera calls | `(stream)` |
-| `window-inside-top` | no | Franz extension | takes the Genera calls | `(stream)` |
-| `window-inside-width` | no | Franz extension | takes the Genera calls | `(stream)` |
 | `window-label` | no | Franz extension | exported, nothing defined | `(stream)` |
-| `window-margins` | no | Franz extension | takes the Genera calls | `(stream)` |
-| `window-parent` | no | Franz extension | takes the Genera calls | `(window)` |
-| `window-root` | no | Franz extension | takes the Genera calls | `(window)` |
-| `window-set-inside-size` | no | Franz extension | takes the Genera calls | `(window new-width new-height)` |
-| `window-set-viewport-position` | no | Franz extension | takes the Genera calls | `(window x y)` |
-| `window-stream-p` | no | Franz extension | takes the Genera calls | `(x)` |
-| `window-top-level-window` | no | Franz extension | takes the Genera calls | `(window)` |
-| `windowp` | no | Franz extension | takes the Genera calls | `(object)` |
-| `with-aligned-prompts` | no | Franz extension | takes the Genera calls | `((stream &rest args) &body body)` |
 | `with-delayed-recoloring` | no | Franz extension | takes the Genera calls | `(&body body)` |
-| `with-medium-state-cached` | no | Franz extension | takes the Genera calls | `((medium) &body body)` |
-| `with-presentations-to-string` | no | Franz extension | takes the Genera calls | `((stream &optional string &rest options &key (element-type (quote (quote character))) (end-of-line-action (quote :allow)) (end-of-page-action (quote :allow))) &body body)` |
 | `yank-from-history` | no | Franz extension | takes the Genera calls | `(history &key)` |
 | `yank-next-from-history` | no | Franz extension | takes the Genera calls | `(history &key)` |
 
@@ -424,7 +300,7 @@ The fork has no package of this name; some of these are internals of the Genera 
 | `with-mouse-grabbed-in-window` | no | takes the Genera calls | `((window &rest options) &body body)` |
 | `wrapping-space-mixin` | no | defined |  |
 
-## D. Setf functions of Genera that were not found in the fork (85)
+## D. Setf functions of Genera that were not found in the fork (74)
 
 Found by a scan of the source text, not in a loaded image.
 
@@ -432,12 +308,10 @@ Found by a scan of the source text, not in a loaded image.
 | --- | --- | --- |
 | `(setf cell-min-height)` | exported | takes the Genera calls |
 | `(setf cell-min-width)` | exported | takes the Genera calls |
-| `(setf command-menu-enabled)` | absent | absent |
 | `(setf cursor-focus)` | exported | takes the Genera calls |
 | `(setf displayed-output-record-ink)` | exported | takes the Genera calls |
 | `(setf dynamic-color-color)` | absent | takes the Genera calls |
 | `(setf frame-activity)` | absent | takes the Genera calls |
-| `(setf frame-manager-dialog-view)` | absent | takes the Genera calls |
 | `(setf frame-manager-frames)` | exported | takes the Genera calls |
 | `(setf frame-manager-palette)` | absent | takes the Genera calls |
 | `(setf frame-name)` | exported | takes the Genera calls |
@@ -453,13 +327,10 @@ Found by a scan of the source text, not in a loaded image.
 | `(setf graph-node-object)` | exported | takes the Genera calls |
 | `(setf history-maximum-length)` | absent | absent |
 | `(setf history-top-element)` | absent | takes the Genera calls |
-| `(setf input-editor-buffer)` | absent | takes the Genera calls |
 | `(setf layered-color-color)` | absent | takes the Genera calls |
-| `(setf list-pane-mode)` | absent | takes the Genera calls |
 | `(setf medium-+y-upward-p)` | absent | takes the Genera calls |
 | `(setf medium-merged-text-style)` | exported | takes the Genera calls |
 | `(setf medium-sheet)` | exported | takes the Genera calls |
-| `(setf menu-bar-command-table)` | absent | takes the Genera calls |
 | `(setf output-record-contents-ok)` | exported | takes the Genera calls |
 | `(setf output-record-unique-id)` | exported | takes the Genera calls |
 | `(setf pane-contents)` | absent | takes the Genera calls |
@@ -473,7 +344,7 @@ Found by a scan of the source text, not in a loaded image.
 | `(setf pointer-native-y-position)` | absent | takes the Genera calls |
 | `(setf pointer-x-position)` | absent | takes the Genera calls |
 | `(setf pointer-y-position)` | absent | takes the Genera calls |
-| `(setf port-alive-p)` | absent | absent |
+| `(setf port-alive-p)` | exported | absent |
 | `(setf port-default-text-style)` | absent | absent |
 | `(setf port-dispatch-override)` | absent | absent |
 | `(setf port-frame-managers)` | absent | absent |
@@ -489,15 +360,9 @@ Found by a scan of the source text, not in a loaded image.
 | `(setf rectangle-max-y)` | exported | takes the Genera calls |
 | `(setf rectangle-min-x)` | exported | takes the Genera calls |
 | `(setf rectangle-min-y)` | exported | takes the Genera calls |
-| `(setf scroll-bar-current-size)` | absent | absent |
-| `(setf scroll-bar-current-value)` | absent | absent |
 | `(setf scroller-pane-gadget-supplies-scrolling-p)` | absent | takes the Genera calls |
 | `(setf scroller-pane-horizontal-scroll-bar)` | absent | takes the Genera calls |
 | `(setf scroller-pane-vertical-scroll-bar)` | absent | takes the Genera calls |
-| `(setf set-gadget-items)` | absent | takes the Genera calls |
-| `(setf set-gadget-name-key)` | absent | takes the Genera calls |
-| `(setf set-gadget-test)` | absent | takes the Genera calls |
-| `(setf set-gadget-value-key)` | absent | takes the Genera calls |
 | `(setf sheet-cached-device-region)` | absent | takes the Genera calls |
 | `(setf sheet-cached-device-transformation)` | absent | takes the Genera calls |
 | `(setf sheet-cursor)` | absent | takes the Genera calls |
@@ -510,10 +375,10 @@ Found by a scan of the source text, not in a loaded image.
 | `(setf space-requirement-width)` | exported | takes the Genera calls |
 | `(setf stream-output-history)` | exported | takes the Genera calls |
 | `(setf stream-pointers)` | absent | absent |
-| `(setf stream-primary-pointer)` | absent | absent |
+| `(setf stream-primary-pointer)` | exported | absent |
 | `(setf stream-rescanning-p)` | exported | takes the Genera calls |
 | `(setf stream-text-output-record)` | exported | takes the Genera calls |
-| `(setf viewport-viewport-region)` | absent | takes the Genera calls |
+| `(setf viewport-viewport-region)` | exported | takes the Genera calls |
 | `(setf window-label)` | absent | takes the Genera calls |
 
 ## E. Exported by the fork with nothing defined, defined on Genera (0)
@@ -531,7 +396,7 @@ Exported by both and defined in both.
 | --- | --- | --- | --- |
 | `(setf port)` | the fork rejects: keywords not accepted: graft | `(port sheet &key graft)` | `(value object)` |
 | `accept-values-pane-displayer` | Franz rejects: rejects other keywords | `(frame pane &key displayer resynchronize-every-pass check-overlapping view align-prompts max-height max-width)` | `(frame stream &key displayer resynchronize-every-pass align-prompts &allow-other-keys)` |
-| `draw-pixmap*` | Franz rejects: limits &rest to named keywords: clipping-region function ink transformation | `(medium pixmap x y &rest rest &key ink clipping-region transformation function)` | `(stream pixmap x y &rest rest)` |
+| `draw-pixmap*` | Franz rejects: rejects other keywords; keywords not accepted: copy-hs copy-ws from-x from-y | `(medium pixmap x y &rest rest &key ink clipping-region transformation function)` | `(sheet pixmap x y &rest rest &key function from-x from-y copy-ws copy-hs &allow-other-keys)` |
 | `format-graph-from-root` | Franz rejects: requires 3 arguments, the fork 1; limits &rest to named keywords: arc-drawer arc-drawing-options center-nodes cutoff-depth generation-separation graph-type key maximize-generations merge-duplicates move-cursor orientation store-objects stream test within-generation-separation | `(root-object object-printer inferior-producer &rest rest &key stream orientation center-nodes cutoff-depth merge-duplicates graph-type key test arc-drawer arc-drawing-options generation-separation within-generation-separation maximize-generations store-objects move-cursor)` | `(root-object &rest rest)` |
 | `make-frame-manager` | the fork rejects: rejects other keywords; keywords not accepted: palette | `(port &key palette &allow-other-keys)` | `(port)` |
 | `pointer-input-rectangle*` | Franz rejects: keywords not accepted: draw-on-exit | `(&key left top right bottom stream pointer multiple-window finish-on-release)` | `(&key stream pointer multiple-window left top right bottom finish-on-release draw-on-exit)` |
