@@ -256,6 +256,26 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
     input.editor.accept-skips-the-delimiter-before-it
   (13 4) nil t "Number")
 
+(define-regression input.editor.auto-activate-ends-with-the-object.list
+    input.editor.auto-activate-ends-with-the-object
+  0 form t t nil)
+
+(define-regression input.editor.auto-activate-ends-with-the-object.list-without-the-option
+    input.editor.auto-activate-ends-with-the-object
+  0 form nil t nil)
+
+(define-regression input.editor.auto-activate-ends-with-the-object.symbol-and-space
+    input.editor.auto-activate-ends-with-the-object
+  10 command-or-form t t t)
+
+(define-regression input.editor.auto-activate-leaves-what-follows.blank
+    input.editor.auto-activate-leaves-what-follows
+  "(a b)" t "xy")
+
+(define-regression input.editor.auto-activate-leaves-what-follows.second-list
+    input.editor.auto-activate-leaves-what-follows
+  "(a b)" nil "(c)")
+
 (define-regression input.editor.types-share-an-editor.or-first
     input.editor.types-share-an-editor
   0 :first nil t)
@@ -323,3 +343,51 @@ b" :backward-word)
     input.editor.a-click-keeps-the-lines-of-a-result
   "ab
 b")
+
+(define-regression input.editor.types-share-an-editor.default-of-keyword-alone
+    input.editor.types-share-an-editor
+  6 :alone t nil)
+
+(define-regression input.editor.types-share-an-editor.default-of-keyword-alone-blank
+    input.editor.types-share-an-editor
+  6 :alone t t)
+
+(define-regression input.editor.types-share-an-editor.default-of-keyword-first
+    input.editor.types-share-an-editor
+  6 :first t nil)
+
+(define-regression input.editor.types-share-an-editor.default-of-keyword-first-blank
+    input.editor.types-share-an-editor
+  6 :first t t)
+
+(define-regression input.editor.types-share-an-editor.default-of-keyword-second
+    input.editor.types-share-an-editor
+  6 :second t nil)
+
+(define-regression input.editor.types-share-an-editor.default-of-keyword-second-blank
+    input.editor.types-share-an-editor
+  6 :second t t)
+
+(define-regression input.editor.types-share-an-editor.default-of-expression-alone
+    input.editor.types-share-an-editor
+  11 :alone t nil)
+
+(define-regression input.editor.types-share-an-editor.default-of-expression-alone-blank
+    input.editor.types-share-an-editor
+  11 :alone t t)
+
+(define-regression input.editor.types-share-an-editor.default-of-expression-first
+    input.editor.types-share-an-editor
+  11 :first t nil)
+
+(define-regression input.editor.types-share-an-editor.default-of-expression-first-blank
+    input.editor.types-share-an-editor
+  11 :first t t)
+
+(define-regression input.editor.types-share-an-editor.default-of-expression-second
+    input.editor.types-share-an-editor
+  11 :second t nil)
+
+(define-regression input.editor.types-share-an-editor.default-of-expression-second-blank
+    input.editor.types-share-an-editor
+  11 :second t t)

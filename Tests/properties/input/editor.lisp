@@ -276,6 +276,59 @@
        (input-type-text pane (coerce characters 'string))
        (holds (eq (accept 'input-nothing :stream pane :prompt nil) :nothing))))))
 
+(defparameter *input-reader-texts*
+  '(("(a b)" :at-once) ("((a) b)" :at-once) ("(a \")\" b)" :at-once) ("()" :at-once)
+    ("\"a b\"" :at-once) ("\"a\\\"b\"" :at-once) ("#(1 2)" :at-once) ("'(a)" :at-once)
+    ("#|x|#(a)" :at-once) ("  (a)" :at-once)
+    ("ab" :at-space) ("12" :at-space) ("'ab" :at-space)
+    ("#'car" :at-space) ("#\\a" :at-space)
+    ("(a b" :never) ("\"a b" :never) ("'" :never))
+  "What the reader is given, and when :AUTO-ACTIVATE ends the input.")
+
+(defproperty input.editor.auto-activate-ends-with-the-object
+    ((case (gen-integer-in 0 (1- (length *input-reader-texts*))))
+     (type (gen-member 'form 'expression 'command-or-form))
+     (auto-activate (gen-boolean)) (preserve-whitespace (gen-boolean))
+     (space (gen-boolean)))
+    (:suite :mcclim.properties.input)
+  (destructuring-bind (text ending) (nth case *input-reader-texts*)
+    (let ((*package* (find-package '#:clim-properties))
+          (options `(:auto-activate ,auto-activate
+                     ,@(unless (eq type 'command-or-form)
+                         `(:preserve-whitespace ,preserve-whitespace)))))
+      (input-call-with-pane
+       (lambda (pane)
+         (input-type-text pane (if space (concatenate 'string text " ") text) nil)
+         (let ((object (handler-case
+                           (values (accept `(,(if (eq type 'command-or-form)
+                                                  '(command-or-form
+                                                    :command-table global-command-table)
+                                                  (list type))
+                                             ,@options)
+                                           :stream pane :prompt nil))
+                         (climi::sheet-is-mute-for-input () :still-waiting))))
+           (holds (equalp object
+                          (if (and auto-activate
+                                   (or (eq ending :at-once)
+                                       (and space (eq ending :at-space))))
+                              (read-from-string text)
+                              :still-waiting)))))))))
+
+(defproperty input.editor.auto-activate-leaves-what-follows
+    ((form (gen-member "(a b)" "\"a b\"")) (blank (gen-boolean))
+     (rest (gen-member "" "xy" "(c)")))
+    (:suite :mcclim.properties.input)
+  (let ((*package* (find-package '#:clim-properties)))
+    (input-call-with-pane
+     (lambda (pane)
+       (input-type-text pane (format nil "~A~:[~; ~]~A" form blank rest))
+       (holds (equal (accept '((form) :auto-activate t) :stream pane :prompt nil)
+                     (read-from-string form)))
+       (unless (string= rest "")
+         (holds (equal (accept 'string :stream pane :prompt nil) rest)))
+       (holds (null (handler-case (read-gesture :stream pane :timeout 0)
+                      (climi::sheet-is-mute-for-input () nil))))))))
+
 ;;; Several ACCEPTs in one editor. Each leaves the gesture that ended it.
 
 (defun input-accept-in-turn (stream types)
@@ -384,10 +437,6 @@
 (define-presentation-method presentation-typep (object (type input-completed))
   (and (consp object) (eq (first object) :completed)))
 
-(defun input-ignores-its-default-p (type)
-  "Does ACCEPT of TYPE wait at the end of empty input though it has a default?"
-  (member type '(expression keyword)))
-
 (defun input-check-types (case place empty blank)
   (destructuring-bind (type text object) (nth case *input-combined-types*)
     (let ((typed (if empty "" text))
@@ -426,8 +475,6 @@
     ((case (gen-integer-in 0 (1- (length *input-combined-types*))))
      (place (gen-member :alone :first :second)) (empty (gen-boolean)) (blank (gen-boolean)))
     (:suite :mcclim.properties.input)
-  (when (and empty (input-ignores-its-default-p (first (nth case *input-combined-types*))))
-    (discard))
   (input-check-types case place empty blank))
 
 ;;; Numeric arguments
