@@ -130,13 +130,6 @@ rectangle, clipped to the image. The image is locked."
            (region (copy-image src-image x y width height dst-image to-x to-y)))
       (note-image-region target region))))
 
-(defun %fill-image-mask (mirror x1 y1 x2 y2 ink clip-region
-                         stencil x-dest y-dest)
-  (with-image-locked (mirror)
-    (when-let ((image (image-mirror-image mirror)))
-      (fill-image-mask (pattern-array image) ink x1 y1 x2 y2 clip-region
-                       (pattern-array stencil) x-dest y-dest))))
-
 (defun %fill-image (mirror x1 y1 x2 y2 ink clip-region)
   (with-image-locked (mirror)
     (when-let ((image (image-mirror-image mirror)))

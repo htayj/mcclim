@@ -35,7 +35,9 @@ top-left. Useful when we iterate over the same array and mutate its state."
 
 (defun first-pixel (edge)
   "The first column or row with its center on EDGE or after it."
-  (values (ceiling (- edge 1/2))))
+  (if (integerp edge)
+      edge
+      (values (ceiling (- edge 1/2)))))
 
 (defun rectangle-pixels (x1 y1 x2 y2)
   "The first column and row with their center in a rectangle, and those after the last."
@@ -233,6 +235,7 @@ top-left. Useful when we iterate over the same array and mutate its state."
           `(progn ,@body))))))
 
 ;;; Expects variables: IMAGE-ARRAY, DESIGN, CLIPPING-REGION, X1, Y1, X2, Y2
+;;; Returns the edges of the pixels that BODY was evaluated for.
 (defmacro with-brushes ((mask) &body body)
   (let ((designs '(color opacity climi::uniform-compositum
                    standard-flipping-ink climi::%rgba-pattern otherwise)))
@@ -269,7 +272,7 @@ top-left. Useful when we iterate over the same array and mutate its state."
                                          ,@body)
                                        (with-brush (,type t ,mask)
                                          ,@body)))))
-         (make-rectangle* x1 y1 x2 y2)))))
+         (values x1 y1 x2 y2)))))
 
 (declaim (inline %check-coords))
 ;;; Returns T for valid arguments, NIL for malformed width/height and signals an
