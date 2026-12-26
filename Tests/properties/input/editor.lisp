@@ -181,7 +181,8 @@
          (unless editor
            (setf editor pane)
            (input-clear-kill-history))
-         (loop until (climi::activation-gesture-p (read-gesture :stream pane))))
+         (loop do (read-gesture :stream pane)
+               until (climi::stream-activated-p pane)))
        (holds (string= (input-editor-text editor) (input-expected-text operations)))))))
 
 (defun input-accept (type operations)
@@ -202,6 +203,78 @@
     ((operations (list (gen-input-line-operation))))
     (:suite :mcclim.properties.input :cost :heavy)
   (holds (equal (input-accept 'string operations) (input-expected-text operations))))
+
+;;; The end of input editing
+
+(defun input-type-text (pane text &optional (activate t))
+  (loop for character across text
+        do (climi::stream-append-gesture pane (input-character-event pane character)))
+  (when activate
+    (climi::stream-append-gesture pane (input-command-event pane :activate))))
+
+(defun input-read-characters (stream count)
+  (loop repeat count collect (read-gesture :stream stream)))
+
+(defproperty input.editor.early-return-leaves-input
+    ((counts (list (gen-integer-in 0 3) :max-length 4))
+     (nested (gen-boolean))
+     (left (gen-integer-in 1 4)))
+    (:suite :mcclim.properties.input)
+  (input-call-with-pane
+   (lambda (pane)
+     (let ((text (subseq "abcdefghijklmnopqrst" 0 (+ (reduce #'+ counts) left)))
+           (calls 0))
+       (labels ((body (stream count)
+                  (holds (<= (incf calls) 200) "the body runs again and again")
+                  (input-read-characters stream count))
+                (edit (stream counts)
+                  (when counts
+                    (with-input-editing (stream)
+                      (append (body stream (first counts))
+                              (edit stream (rest counts)))))))
+         (input-type-text pane text)
+         (let ((read (if nested
+                         (edit pane counts)
+                         (loop for count in counts
+                               append (with-input-editing (pane) (body pane count))))))
+           (holds (equal (append read (input-read-characters pane left))
+                         (coerce text 'list)))))))))
+
+(defvar *input-nothing-calls* 0)
+
+(defparameter *input-typed-objects*
+  '((form "(a b)") (expression "(a b)") (symbol "foo") (integer "42") (string "ab")))
+
+(defproperty input.editor.accept-waits-for-activation
+    ((type (gen-member 'form 'expression 'symbol 'integer 'string)) (activate (gen-boolean)))
+    (:suite :mcclim.properties.input)
+  (let* ((text (second (assoc type *input-typed-objects*)))
+         (*package* (find-package '#:clim-properties))
+         (object (input-call-with-pane
+                  (lambda (pane)
+                    (input-type-text pane text activate)
+                    (handler-case (values (accept type :stream pane :prompt nil))
+                      (climi::sheet-is-mute-for-input () :still-waiting))))))
+    (holds (equal object (cond ((not activate) :still-waiting)
+                               ((eq type 'string) text)
+                               (t (read-from-string text)))))))
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type input-nothing ()))
+
+(define-presentation-method accept ((type input-nothing) stream view &key)
+  (declare (ignore stream view))
+  (holds (<= (incf *input-nothing-calls*) 200) "ACCEPT runs again and again")
+  :nothing)
+
+(defproperty input.editor.accept-without-reading-ends
+    ((characters (list (gen-member #\a #\b) :max-length 4)))
+    (:suite :mcclim.properties.input)
+  (let ((*input-nothing-calls* 0))
+    (input-call-with-pane
+     (lambda (pane)
+       (input-type-text pane (coerce characters 'string))
+       (holds (eq (accept 'input-nothing :stream pane :prompt nil) :nothing))))))
 
 ;;; Numeric arguments
 

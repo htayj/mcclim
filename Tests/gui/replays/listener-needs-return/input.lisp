@@ -1,0 +1,16 @@
+(in-package "GUI-DRIVER")
+
+(defun type-only (text)
+  (xd "type" "--delay" 14 text)
+  (pause .5))
+
+(defun exercise ()
+  (settle)
+  (type-only "(note 'closed)")
+  (assert (not (search "NOTE CLOSED" (app-log))) ()
+          "The Listener ran a form without Return")
+  (key "Return")
+  (wait-for-log "NOTE CLOSED")
+  (enter "(note (+ 20 22))")
+  (wait-for-log "NOTE 42")
+  (enter ",Quit"))

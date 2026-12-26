@@ -33,7 +33,7 @@
                      :initarg :input-sensitizer)
    (initial-contents :accessor stream-initial-contents
                      :initarg :initial-contents))
-  (:default-initargs :continuation #'identity
+  (:default-initargs :continuation 'edit-until-activated
                      :input-sensitizer nil
                      :initial-contents nil
                      :open-p t))
