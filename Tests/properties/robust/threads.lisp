@@ -49,9 +49,16 @@
 (define-condition threads-endless (threads-stuck sb-ext:timeout) ()
   (:documentation "Some thread was still running, so the machine may be to blame."))
 
+;;; SBCL cannot describe every frame of a thread that was interrupted, and signals an error
+;;; unless it is told to do what it can.
+
 (defun threads-backtrace ()
+  "What can be printed of the backtrace. This signals no error."
   (with-output-to-string (stream)
-    (sb-debug:print-backtrace :stream stream :count 25 :print-frame-source nil)))
+    (handler-case (sb-debug:print-backtrace :stream stream :count 25 :print-frame-source nil
+                                            :emergency-best-effort t)
+      (serious-condition (condition)
+        (format stream "~&the backtrace ends with ~S~%" (type-of condition))))))
 
 (defun threads-asleep-p (worker)
   "Whether the kernel neither runs the thread of WORKER nor would like to."
@@ -72,8 +79,8 @@
                (block nil
                  (handler-bind ((serious-condition
                                   (lambda (condition)
-                                    (setf (threads-worker-backtrace worker) (threads-backtrace)
-                                          (threads-worker-condition worker) condition)
+                                    (setf (threads-worker-condition worker) condition
+                                          (threads-worker-backtrace worker) (threads-backtrace))
                                     (return))))
                    (setf (threads-worker-values worker)
                          (multiple-value-list (funcall function)))))))
@@ -82,6 +89,20 @@
 
 (defun threads-alive (workers)
   (remove-if-not #'sb-thread:thread-alive-p workers :key #'threads-worker-thread))
+
+(defun threads-stop (workers)
+  "End those of WORKERS that still run, and wait until they have ended."
+  (let ((alive (threads-alive workers)))
+    (dolist (worker alive)
+      (ignore-errors (sb-thread:terminate-thread (threads-worker-thread worker))))
+    (dolist (worker alive)
+      (sb-thread:join-thread (threads-worker-thread worker)
+                             :default nil :timeout *threads-longest*))))
+
+(defmacro with-threads-ended ((workers) &body body)
+  "Evaluate BODY. None of WORKERS, a form that is evaluated afterwards, outlives it."
+  `(unwind-protect (progn ,@body)
+     (threads-stop ,workers)))
 
 (defun threads-give-up (workers)
   "Note where each of WORKERS is and end it."
@@ -94,24 +115,26 @@
                                        (setf (threads-worker-backtrace worker)
                                              (threads-backtrace))
                                        (sb-thread:signal-semaphore noted)))
-         (sb-thread:wait-on-semaphore noted :timeout 5))
-        (ignore-errors (sb-thread:terminate-thread (threads-worker-thread worker)))))
+         (sb-thread:wait-on-semaphore noted :timeout 5))))
+    (threads-stop workers)
     (error (if asleep 'threads-stuck 'threads-endless) :workers workers)))
 
 (defun threads-wait (predicate workers)
   "Wait until PREDICATE is true, or all WORKERS have slept for a while or run for too
 long. Return the value of PREDICATE."
   (loop with asleep-since = nil
+        with looks = 0
         with end = (+ (wall-now) *threads-longest*)
         for value = (funcall predicate)
         until (or value
                   (> (wall-now) end)
                   (and asleep-since
+                       (> looks 50)
                        (> (- (wall-now) asleep-since) *threads-patience*)))
-        do (if (every #'threads-asleep-p (threads-alive workers))
-               (unless asleep-since
-                 (setf asleep-since (wall-now)))
-               (setf asleep-since nil))
+        do (cond ((notevery #'threads-asleep-p (threads-alive workers))
+                  (setf asleep-since nil looks 0))
+                 (asleep-since (incf looks))
+                 (t (setf asleep-since (wall-now))))
            (sleep 1/200)
         finally (return value)))
 
@@ -144,9 +167,10 @@ the trial."
                                                     (loop until started
                                                           do (sb-ext:spin-loop-hint))
                                                     (funcall function)))))))
-      (setf (first *threads-running*) workers
-            started t)
-      (threads-join workers))))
+      (with-threads-ended (workers)
+        (setf (first *threads-running*) workers
+              started t)
+        (threads-join workers)))))
 
 (defun threads-share (count function)
   "Call FUNCTION with each index below COUNT, at once. Return the first values."
@@ -354,9 +378,9 @@ the trial."
 (defmethod climi::event-schedule-time :after ((queue threads-observed-queue))
   (incf (threads-queue-looks queue)))
 
-(defun threads-wait-for-reader (queue)
-  (loop until (>= (threads-queue-looks queue) 2)
-        do (sleep 1/1000))
+(defun threads-wait-for-reader (queue reader)
+  (unless (threads-wait (lambda () (>= (threads-queue-looks queue) 2)) (list reader))
+    (threads-give-up (list reader)))
   (climi::with-lock-held ((climi::queue-lock queue))))
 
 (defproperty threads.queue.event-wakes-reader
@@ -364,11 +388,12 @@ the trial."
     (:suite :mcclim.properties.threads)
   (let* ((queue (make-instance 'threads-observed-queue))
          (reader (threads-start "reader" (lambda () (threads-read queue how)))))
-    (threads-wait-for-reader queue)
-    (if front
-        (climi::queue-prepend queue :event)
-        (climi::queue-append queue :event))
-    (holds (equal (threads-join (list reader)) '((:event))))))
+    (with-threads-ended ((list reader))
+      (threads-wait-for-reader queue reader)
+      (if front
+          (climi::queue-prepend queue :event)
+          (climi::queue-append queue :event))
+      (holds (equal (threads-join (list reader)) '((:event)))))))
 
 (defproperty threads.queue.operations-wait-for-lock
     ((operation (gen-member :append :prepend :read :peek :drain :schedule)))
@@ -379,20 +404,21 @@ the trial."
                    (climi::queue-lock queue)))
          (finished nil)
          (worker nil))
-    (climi::with-lock-held (lock)
-      (setf worker (threads-start "worker"
-                                  (lambda ()
-                                    (ecase operation
-                                      (:append (climi::queue-append queue :event))
-                                      (:prepend (climi::queue-prepend queue :event))
-                                      (:read (climi::queue-read-no-hang queue))
-                                      (:peek (climi::queue-peek queue))
-                                      (:drain (climi::queue-drain queue))
-                                      (:schedule (climi::queue-schedule queue :event 0)))
-                                    (setf finished t))))
-      (threads-settle (list worker))
-      (holds (not finished) "~S ignores the process that has the queue" operation))
-    (threads-join (list worker))))
+    (with-threads-ended ((and worker (list worker)))
+      (climi::with-lock-held (lock)
+        (setf worker (threads-start "worker"
+                                    (lambda ()
+                                      (ecase operation
+                                        (:append (climi::queue-append queue :event))
+                                        (:prepend (climi::queue-prepend queue :event))
+                                        (:read (climi::queue-read-no-hang queue))
+                                        (:peek (climi::queue-peek queue))
+                                        (:drain (climi::queue-drain queue))
+                                        (:schedule (climi::queue-schedule queue :event 0)))
+                                      (setf finished t))))
+        (threads-settle (list worker))
+        (holds (not finished) "~S ignores the process that has the queue" operation))
+      (threads-join (list worker)))))
 
 (defproperty threads.queue.timer-wakes-reader
     ((how (gen-member :read :read-or-wait :listen)) (later (gen-boolean))
@@ -404,9 +430,10 @@ the trial."
       (climi::queue-schedule queue :late 3600)
       (setf (threads-queue-looks queue) 0))
     (let ((reader (threads-start "reader" (lambda () (threads-read queue how)))))
-      (threads-wait-for-reader queue)
-      (climi::queue-schedule queue :timer (/ delay 1000))
-      (holds (equal (threads-join (list reader)) '((:timer)))))))
+      (with-threads-ended ((list reader))
+        (threads-wait-for-reader queue reader)
+        (climi::queue-schedule queue :timer (/ delay 1000))
+        (holds (equal (threads-join (list reader)) '((:timer))))))))
 
 (defclass threads-port (sheets-port)
   ((server-lock :initform (sb-thread:make-mutex :name "server") :reader threads-server-lock))
@@ -469,6 +496,37 @@ stands for the process of the port."))
           do (holds (sheet-grafted-p sheet)))
     (holds (null (sheets-port-faults port)))))
 
+(defun threads-place (sheet)
+  "The edges of the region of SHEET and its position."
+  (append (multiple-value-list (bounding-rectangle* (sheet-region sheet)))
+          (multiple-value-list (transform-position (sheet-transformation sheet) 0 0))))
+
+(defproperty threads.sheets.reports-keep-inner-windows
+    ((x (gen-sheets-even -10 20)) (y (gen-sheets-even -10 20))
+     (width (gen-sheets-even 1 20)) (height (gen-sheets-even 1 20)))
+    (:suite :mcclim.properties.threads
+     :known-failure "reports about a window that was moved change the size of a window inside it")
+  (with-sheets-world (world)
+    (setf (sheets-port-echo-p (sheets-world-port world)) t)
+    (let* ((top (sheets-node-in world t :top))
+           (outer (sheets-node-in world top :child :dx 18 :dy 18 :region (list 0 0 10 10)))
+           (inner (sheets-node-in world outer :child :dx 6)))
+      (sheets-process-events world)
+      (sheets-perform :move-and-resize world 1 x y width height)
+      (sheets-process-events world)
+      (holds (equal (threads-place (sheets-node-sheet outer)) (list 0 0 width height x y)))
+      (holds (equal (threads-place (sheets-node-sheet inner)) '(0 0 40 40 6 0))))))
+
+(defun threads-accept-reports (world)
+  "Take over what the reports of the server did to windows inside others: see
+THREADS.SHEETS.REPORTS-KEEP-INNER-WINDOWS."
+  (dolist (node (sheets-world-nodes world))
+    (when (eq (sheets-node-kind node) :child)
+      (destructuring-bind (x1 y1 x2 y2 dx dy) (threads-place (sheets-node-sheet node))
+        (setf (sheets-node-region node) (list x1 y1 x2 y2)
+              (sheets-node-dx node) dx
+              (sheets-node-dy node) dy)))))
+
 (defun threads-perform (world operation)
   "Perform OPERATION with the preparations of SHEETS.EVENTS.DISTRIBUTION."
   (case (first operation)
@@ -483,7 +541,8 @@ stands for the process of the port."))
         (when (and node (sheets-live-p node) (sheets-mirrored-p node))
           (setf (sheet-pointer-cursor (sheets-node-sheet node)) (third operation))))
       (sheets-perform-operation world operation))
-  (sheets-process-events world))
+  (sheets-process-events world)
+  (threads-accept-reports world))
 
 (defproperty threads.sheets.port-lock-keeps-invariants
     ((sessions (gen-threads-sessions)))
@@ -742,11 +801,6 @@ one of them writes. Return the first values."
 (defparameter *threads-fault-sites*
   '(:display :present :outline :command :repaint :repainted :highlight :activate))
 
-(defun threads-stop (workers)
-  (dolist (worker (threads-alive workers))
-    (ignore-errors (sb-thread:terminate-thread (threads-worker-thread worker)))
-    (sb-thread:join-thread (threads-worker-thread worker) :default nil :timeout 5)))
-
 (defun threads-run-frame (frame hook)
   (let ((sb-ext:*invoke-debugger-hook* hook))
     (handler-bind ((fault-injected #'invoke-debugger))
@@ -768,11 +822,14 @@ one of them writes. Return the first values."
                                            (lambda () (threads-run-frame frame hook))))))
         (unwind-protect
              (progn
-               (loop until (and (eq (frame-state frame) :enabled)
-                                (eq (frame-state neighbour) :enabled))
-                     do (when (/= (length (threads-alive workers)) 2)
-                          (threads-join workers))
-                        (sleep 1/200))
+               (unless (threads-wait (lambda ()
+                                       (or (/= (length (threads-alive workers)) 2)
+                                           (and (eq (frame-state frame) :enabled)
+                                                (eq (frame-state neighbour) :enabled))))
+                                     workers)
+                 (threads-give-up (threads-alive workers)))
+               (when (/= (length (threads-alive workers)) 2)
+                 (threads-join workers))
                (threads-settle workers)
                (funcall function session neighbour workers))
           (threads-stop workers))))))

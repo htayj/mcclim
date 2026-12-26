@@ -59,3 +59,10 @@
 (define-regression threads.sheets.port-lock-keeps-invariants.cursor
   threads.sheets.port-lock-keeps-invariants
   (((:motion 41 1) (:disown-from-parent 4))))
+
+(define-regression threads.sheets.port-lock-keeps-invariants.reports
+  threads.sheets.port-lock-keeps-invariants
+  (((:make :child 28)) ((:move-and-resize 9 -2 0 8 2))))
+
+(define-regression threads.sheets.reports-keep-inner-windows.pin-1
+  threads.sheets.reports-keep-inner-windows -2 0 8 2)

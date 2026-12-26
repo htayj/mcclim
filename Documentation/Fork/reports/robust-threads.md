@@ -8,8 +8,9 @@ Brief 6.3 of `Documentation/Fork/plans/properties.md`, and the error that
   `scripts/properties --planted` run it by default.
 - The error seen once is explained: two processes that make a text style at the same time
   damage `*text-style-hash-table*`.
-- 9 known failures: 8 shared tables without a lock and one timer that wakes nobody. They
-  are to be fixed on `w/fix-threads`.
+- 10 known failures: 8 shared tables without a lock, one timer that wakes nobody, and one
+  that needs no threads (`sheets.reports-keep-inner-windows`). The first 9 are to be fixed
+  on `w/fix-threads`.
 - Concurrent queues, port lock, selections and the isolation of two frames held.
 
 ## The error seen once
@@ -83,7 +84,18 @@ The last one matters for `schedule-event` from another process: the event arrive
 some other event wakes the frame. A frame that schedules an event for itself is not
 affected, because it computes its waiting time afterwards.
 
-Each known failure passed 10 of 10 runs with a trial fix in a scratch image: one lock around
+`sheets.reports-keep-inner-windows` is a defect of a single process that this suite found.
+A window lies inside another inner window. The outer one is moved and made smaller, and the
+server reports the old and the new geometry of both. The inner sheet stays 38 wide instead
+of 40. Cause: `%configure-inner-sheet`, `Silex/windowing/sheets.lisp:895`, changes a sheet
+by the difference from the last known geometry, so that old reports cancel out. But an old
+report about the outer window puts the outer sheet back for a moment, and the port then
+asks for a new geometry of the inner window. After that the differences do not cancel.
+Right: the last report leaves both sheets as the program set them. `fix-sheets.md` says that
+no backend sends these reports for inner windows today, so no user sees it. The serial
+property `sheets.events.distribution` has the same reports but does not compare regions.
+
+Each of the 9 others passed 10 of 10 runs with a trial fix in a scratch image: one lock around
 the function, or a notification after `queue-schedule`. So the pins will report "Unexpected
 success" when the product is fixed.
 
@@ -131,6 +143,7 @@ Next to the tables, by reading only:
 | `queue.operations-wait-for-lock` | No operation of a queue ends while another process has the queue |
 | `queue.timers-arrive-once` | Timers from 1 to 4 threads arrive once and not early |
 | `sheets.port-lock-keeps-invariants` | Threads adopt, disown, enable, move, focus and inject input, each operation under the port lock. The sheets then agree with the model (`sheets-check-world`), and no degrafted sheet is pressed or has a cursor |
+| `sheets.reports-keep-inner-windows` | Reports about a window that was moved leave it and the window inside it as the program set them. One process; known failure |
 | `shared.*` | See above |
 | `frames.fault-does-not-stop-neighbour` | A frame in its own process signals at one of 8 places and is held in the debugger. The other frame on the port answers 1 to 4 commands. The first goes on after its restart, and both end |
 
@@ -144,6 +157,13 @@ Differences from the brief:
   keep a degrafted sheet on Genera too, as `sheets.hygiene.*` already records.
 - The event process of the port is played by the test thread. The CLX event process itself
   is only covered by the replays.
+- The port-lock property takes over the changes that `sheets.reports-keep-inner-windows`
+  describes, for inner windows only. Before that it failed on seed 1601, without load.
+- No worker outlives its trial: each property ends its workers and waits for them.
+- An error in a worker fails the trial. Before, a worker that was interrupted could end the
+  whole run: SBCL cannot describe every frame of an interrupted thread, and printing the
+  backtrace signalled `unknown-code-location` where no handler was left. With busy readers
+  and a limit of 1/5 s the old code ended the process; the new one survived 100 such trials.
 - The two-frame property runs with synchronized copies of the unsafe tables. Otherwise the
   known failures would make it fail now and then.
 
@@ -158,6 +178,7 @@ Each pin ran 100 times or more in one image.
 | The 8 shared tables with a known failure | 100 of 100 each |
 | `queue.timer-wakes-reader`, 2 pins | 300 of 300 each, in six images at once |
 | All pins of the other properties | 0 of 100 each |
+| `sheets.reports-keep-inner-windows` | 20 of 20 |
 
 No known failure needs a mark that it may also pass, so the harness is unchanged.
 
@@ -215,6 +236,11 @@ The suite is separate from `robust`, which took 1415 s and 1467 s in the same pl
 | `scripts/test` | a8aba901 | Exit 0, 87 warnings (baseline 87) |
 | `scripts/parity-genera` | a8aba901 | Exit 0, 898 checks |
 | Thread suite, seed 1 | 330d2ba5 | Exit 0, 38 checks, no failure |
+| Planted thread suite, seed 1 | 330d2ba5 | 7 of 7 pinned |
+| `scripts/test` | 330d2ba5 | Exit 0, 87 warnings |
+| Planted thread suite, seed 1601 | 330d2ba5 | Failed: the two findings above |
+| Port-lock property after the correction, 136 seeds | 330d2ba5 | No failure |
+| Planted thread suite, seeds 1601 to 1603 and 31 to 33, three at once | 330d2ba5, corrected | Exit 0, 7 of 7 pinned each |
 
 Each result was read from the summary line of its log, not from the exit code alone: until
 a8aba901 a run that was killed with SIGTERM ended with `PASS` and exit 0.
