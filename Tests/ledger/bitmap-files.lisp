@@ -35,3 +35,23 @@
     (is (eq +green+ (right-ink :format :ledger :level 1)))
     (is (eq +white+ (right-ink :type :ledger :level 1
                                :designs (list +black+ +white+ +black+))))))
+
+(defun xpm-ink (colors)
+  "The ink of the pixel of an XPM file whose only color has the keys COLORS."
+  (uiop:with-temporary-file (:stream stream :pathname pathname :type "xpm")
+    (format stream "/* XPM */~%static char *one[] = {~%\"1 1 1 1\",~%\"X ~A\",~%\"X\"~%};~%"
+            colors)
+    (finish-output stream)
+    (design-ink (make-pattern-from-bitmap-file pathname :type :xpm) 0 0)))
+
+(test ledger.xpm-color-keys
+  "The color for a color display is used wherever it stands, and else a grey or mono one."
+  (flet ((rgb (colors) (multiple-value-list (color-rgb (xpm-ink colors)))))
+    (dolist (colors '("c #FF0000" "m black c #FF0000" "g gray50 c #FF0000"
+                      "g4 #888 m white c #FF0000" "s border c #FF0000"
+                      "s border m black c red" "c #FF0000 m black"))
+      (is (every #'= '(1 0 0) (rgb colors)) "~S gives ~S" colors (rgb colors)))
+    (is (every #'= '(0 0 0) (rgb "m black")))
+    (is (every #'= '(1 1 1) (rgb "m black g white")))
+    (is (eq +transparent-ink+ (xpm-ink "s None c #FF0000")))
+    (is (eq +transparent-ink+ (xpm-ink "m white c None")))))

@@ -69,9 +69,6 @@
 (defun tabdemo ()
   (run-frame-top-level (make-application-frame 'tabdemo)))
 
-;; FIXME: It only get errors due to bogus frame names with
-;; FIND-PANE-NAMED.  Ignoring the symbol identity and case works
-;; around that.
 (defun sane-find-pane-named (frame name)
   (map-over-sheets #'(lambda (p)
                        (when (string-equal name (pane-name p))

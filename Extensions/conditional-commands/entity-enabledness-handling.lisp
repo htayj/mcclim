@@ -5,13 +5,6 @@
 ;;;    can not only be names of commands but also names of whole
 ;;;    command-tables.
 
-;;; Todo:
-;;;   - Handle more than one conditional-application-frame
-;;;        (As we want to re-establish the state of a previous
-;;;         application frame, we cannot simply replace the three
-;;;         global variables by slots in the application-frame.)
-;;;     Done. (The three global variables are now association lists).
-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; state variables
 

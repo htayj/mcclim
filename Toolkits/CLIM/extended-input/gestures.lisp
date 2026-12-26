@@ -183,6 +183,7 @@
 ;; -- admich 2023-08-21
 
 (defvar *gesture-for-pointer-documetation-cache* (make-hash-table))
+(defvar *gesture-cache-lock* (clim-sys:make-lock "gesture cache"))
 
 (defun gestures-for-pointer-documentation (gesture-name)
   (check-gesture-name gesture-name)
@@ -199,22 +200,25 @@
                ((cons (eql :indirect))
                 (gestures-for-pointer-documentation-1 (find-gesture (second gesture)))))))
     (when gesture-name
-      (ensure-gethash gesture-name *gesture-for-pointer-documetation-cache*
-        (gestures-for-pointer-documentation-1 gesture-name)))))
+      (clim-sys:with-lock-held (*gesture-cache-lock*)
+        (ensure-gethash gesture-name *gesture-for-pointer-documetation-cache*
+          (gestures-for-pointer-documentation-1 gesture-name))))))
 
 (defun add-gesture-name (name type gesture-spec &key unique)
   (check-gesture-name name)
-  (clrhash *gesture-for-pointer-documetation-cache*)
   (let ((gesture-entry (multiple-value-list
                         (normalize-physical-gesture type gesture-spec))))
-    (if unique
-        (setf (gethash name *gesture-names*) (list gesture-entry))
-        (push gesture-entry (gethash name *gesture-names*)))))
+    (clim-sys:with-lock-held (*gesture-cache-lock*)
+      (clrhash *gesture-for-pointer-documetation-cache*)
+      (if unique
+          (setf (gethash name *gesture-names*) (list gesture-entry))
+          (push gesture-entry (gethash name *gesture-names*))))))
 
 (defun delete-gesture-name (name)
   (check-gesture-name name)
-  (clrhash *gesture-for-pointer-documetation-cache*)
-  (remhash name *gesture-names*))
+  (clim-sys:with-lock-held (*gesture-cache-lock*)
+    (clrhash *gesture-for-pointer-documetation-cache*)
+    (remhash name *gesture-names*)))
 
 ;;; Extension: GESTURE-SPEC can be an atom which is treated like a device name
 ;;; (that is pointer button or keyboard key) without modifiers.

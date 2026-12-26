@@ -268,7 +268,6 @@
             (*connection-lost-p*
              (error 'sdl2-connection-lost))))))
 
-;;; FIXME ensure that the port is running.
 ;;; FIXME queues should be reused (make a pool).
 ;;; NIH implement our own "user events" similar to cl-sdl2
 ;;; FIXME we want to return multiple values from handlers

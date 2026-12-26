@@ -124,14 +124,11 @@ state, and reinvoking its top-level function."
   (declare (ignore process))
   (error "Bordeaux-threads doesn't support RESTART-PROCESS"))
 
-;;; Usless on SMP systems, replacing with PROGN.
 (defmacro without-scheduling (&body body)
-  "Evaluates body in a context that is guaranteed to be free from
-interruption by other processes. On systems that do not support
-multi-processing, without-scheduling is equivalent to progn."
-  (declare (ignorable body))
-  #+clim-mp (error "WITHOUT-SCHEDULING not supported.")
-  #-clim-mp `(progn ,@body))
+  "Evaluates body as progn does. Other processes run on: threads that share
+a processor or have their own cannot be stopped. A form that must not see the
+changes of another process needs a lock that both take."
+  `(progn ,@body))
 
 
 ;;; B.3 Locks

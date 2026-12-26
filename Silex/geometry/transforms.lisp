@@ -660,14 +660,6 @@ real numbers, and default to 0."
 ;;;
 ;;; In order to avoid a style warning by some Common Lisp compilers,
 ;;; we include an explicit DEFGENERIC form here.
-;;;
-;;; FIXME: Contact Gilbert Baumann and ask him what action to take:
-;;;
-;;;  * remove this function entirely because it is not used.
-;;;  * keep it because it might be used one day, but rename it to
-;;;    the more idiomatic TRANSFORMATION-TRANSFORMER.
-;;;  * keep it with its current name perhaps because this file is
-;;;    also used in software other than McCLIM.
 (defgeneric transformation-transformator (transformation &optional input-type))
 
 (defmethod transformation-transformator ((transformation standard-transformation)
