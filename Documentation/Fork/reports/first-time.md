@@ -714,7 +714,7 @@ loading the backends.
 
 `mcclim/prepare-image` depends on the core and Null backend, not the full
 `mcclim` system. Loading `mcclim` does not load or run it.
-`clim-extensions:prepare-for-save` opens a sample frame twice on a private null port,
+With no arguments `clim-extensions:prepare-for-save` opens a sample frame twice on a private null port,
 including a table and gadgets. A second instance exercises constructor and dispatch
 paths that the first does not. No display server, SBCL internals or cache files are
 needed for preparation. The command table is anonymous. No hook automatically
@@ -846,6 +846,23 @@ backend, for `handle-event` and `type-name`, fell after the last paint.
 One no-argument CLX trial counted only 77 calls before that boundary.
 Uncompressed cores were about 236 MB for CLX and 266 MB for SDL2 in all
 three cases. These tests used Xvfb, not a window manager or Wayland.
+
+The original function failed the new `scripts/test-prepare-for-save`
+check with `invalid number of arguments: 2`. The first implementation
+failed another check: `Started preparation before checking the server
+path.` We now open the display before running either sample. With no
+display, the check requires an error mentioning the display and compares
+the same image state as for the null sample. The real-window tests also
+check refusal of a live port, a frame that does not handle events, a
+single class and two classes, and no new threads or ports left over.
+They open the program's own window again after restart.
+
+At `3a6fc2961` the quick image check passed all twelve restarts, both
+headless checks and both live SDL2 save refusals. The separate FreeType
+refusal passed. `scripts/test-light` passed both backends including the
+upgrade from the saved image. `scripts/test-ends` passed 49 checks;
+lint reported 1,215 files and 584 known findings. We did not build the
+manual or test a standalone executable.
 
 ### What survives a save
 
