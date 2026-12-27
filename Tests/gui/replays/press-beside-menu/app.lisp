@@ -3,12 +3,12 @@
 (define-application-frame beside-menu () ()
   (:menu-bar nil)
   (:panes (ask :push-button :label "Ask" :activate-callback 'ask-by-menu)
-          (field :text-field :value "")
+          (field :text-field :value "" :value-changed-callback 'note-field)
           (editor :text-editor :value "text" :nlines 3)
           (button :push-button :label "Push"
                                :activate-callback (lambda (gadget)
-                                                    (declare (ignore gadget))
-                                                    (gui-log:note "PUSHED")))
+                                                    (gui-log:note "PUSHED")
+                                                    (frame-exit (pane-frame gadget))))
           (inactive :push-button :label "Inactive" :active nil)
           (canvas :application :scroll-bars nil :display-function 'display-lines))
   (:layouts (default (vertically (:width 600 :height 500)
@@ -32,11 +32,14 @@
 
 (defun ask-by-menu (gadget)
   (setf *state-before-menu* (shown-state))
-  (gui-log:note "RETURNED ~S"
-                (multiple-value-list (menu-choose '("first" "second") :associated-window gadget))))
+  (let ((values (multiple-value-list
+                 (menu-choose '("first" "second") :associated-window gadget))))
+    (gui-log:note "RETURNED ~S, focus on ~A" values
+                  (pane-name (port-keyboard-input-focus (port gadget))))))
 
-(defmethod handle-event :after ((field text-field-pane) (event key-press-event))
-  (gui-log:note "FIELD ~S ~:[after a change~;as before~]" (gadget-value field)
+(defun note-field (gadget value)
+  (declare (ignore gadget))
+  (gui-log:note "FIELD ~S ~:[after a change~;as before~]" value
                 (equal *state-before-menu* (shown-state))))
 
 (defun note-place (name sheet)
