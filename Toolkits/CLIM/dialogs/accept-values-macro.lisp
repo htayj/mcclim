@@ -92,6 +92,72 @@
   (:command-table (accept-values :inherit-from (accept-values-pane)
                                  :inherit-menu t)))
 
+(defun display-dialog-first-time (frame)
+  (let ((*standard-input* frame)
+        (*standard-output* frame)
+        (*query-io* frame))
+    (accept-values-pane-displayer frame frame
+                                  :displayer #'display-accept-values
+                                  :resynchronize-every-pass (resynchronize-every-pass frame))
+    ;; FIXME this is necessary to properly align gadgets. I don't want to dig
+    ;; into table formatting and redisplay right now. -- jd 2026-03-20
+    (accept-values-resynchronize frame)))
+
+(defparameter *dialog-window-margin* 5
+  "The space in the window of a dialog to the right of its contents and below them.")
+
+(defparameter *dialog-window-least-width* 240)
+
+(defun fit-dialog-window (frame &key growp)
+  "Give the window of the dialog FRAME the size of its contents, or if GROWP only make it larger.
+A width or a height that the caller has given stays."
+  (let* ((pane (frame-standard-output frame))
+         (outermost (frame-panes frame))
+         (visible (or (pane-viewport-region pane) (sheet-region pane))))
+    (with-bounding-rectangle* (:x2 x2 :y2 y2) (stream-output-history pane)
+      (let ((width (max (+ x2 *dialog-window-margin*) *dialog-window-least-width*))
+            (height (+ y2 *dialog-window-margin*)))
+        (multiple-value-bind (old-width old-height) (bounding-rectangle-size visible)
+          (when growp
+            (maxf width old-width)
+            (maxf height old-height))
+          (unless (and (= width old-width) (= height old-height))
+            (changing-space-requirements ()
+              (multiple-value-bind (outer-width outer-height) (bounding-rectangle-size outermost)
+                (change-space-requirements outermost
+                                           :width (+ width (- outer-width old-width))
+                                           :height (+ height (- outer-height old-height)))))
+            (forget-space-requirements (frame-top-level-sheet frame))
+            (multiple-value-call #'layout-frame frame (frame-size-on-screen frame))))))))
+
+(defun place-dialog-window (frame)
+  "Put the window of the dialog FRAME over the middle of the frame that waits for it, unless the
+caller has given a place or that frame is on another display."
+  (when-let* ((caller (frame-calling-frame frame))
+              (caller-window (frame-top-level-sheet caller))
+              (window (frame-top-level-sheet frame)))
+    (unless (or (slot-value frame 'geometry-left)
+                (slot-value frame 'geometry-top)
+                (not (sheet-grafted-p caller-window))
+                (not (eq (graft caller-window) (graft window))))
+      (multiple-value-bind (x y)
+          (bounding-rectangle-center*
+           (transform-region (sheet-transformation caller-window) (sheet-region caller-window)))
+        (multiple-value-bind (width height) (bounding-rectangle-size window)
+          (position-sheet-carefully window
+                                    (round (- x (/ width 2))) (round (- y (/ height 2)))))))))
+
+;;; The window opens with its contents, so that it has its size and its place at once.
+(defmethod open-frame :before ((frame accept-values))
+  (setf (slot-value frame 'stream) (frame-standard-output frame))
+  (display-dialog-first-time frame)
+  (fit-dialog-window frame)
+  (place-dialog-window frame))
+
+(defmethod accept-values-resynchronize :after ((frame accept-values))
+  (when (and (accept-values-own-window-p frame) (eq (frame-state frame) :enabled))
+    (fit-dialog-window frame :growp (not (frame-resize-frame frame)))))
+
 (defun accept-values-top-level (frame)
   (let* ((*command-parser* #'menu-command-parser)
          (*partial-command-parser* #'menu-read-remaining-arguments-for-partial-command)
@@ -99,17 +165,9 @@
          (*standard-input* frame)
          (*standard-output* frame)
          (*query-io* frame)
-         #+ (or)
-         (resizep (and (accept-values-own-window-p frame)
-                       (frame-resize-frame frame)))
-         (resyncp (resynchronize-every-pass frame))
          (openp t))
-    (accept-values-pane-displayer frame av-stream
-                                  :displayer #'display-accept-values
-                                  :resynchronize-every-pass resyncp)
-    ;; FIXME this is necessary to properly align gadgets. I don't want to dig
-    ;; into table formatting and redisplay right now. -- jd 2026-03-20
-    (accept-values-resynchronize av-stream)
+    (unless (av-record frame)
+      (display-dialog-first-time frame))
     (when-let* ((qid (initially-select-query-identifier frame))
                 (query (find-av-query qid frame)))
       (when (modify-initial-query frame)
@@ -376,16 +434,20 @@ before it runs would only be disabled."
                                 &key own-window view
                                      x-position y-position width height
                                 &allow-other-keys)
-  (unless own-window
-    (setf args (alexandria:remove-from-plist args :frame-manager)))
-  (let* ((frame (apply #'make-application-frame 'accept-values
+  (let* ((calling-frame
+           ;; mallet:suppress no-ignore-errors -- STREAM may be no pane
+           (ignore-errors (pane-frame stream)))
+         (frame (apply #'make-application-frame 'accept-values
                        :displayer continuation :stream stream
-                       :calling-frame
-                       ;; mallet:suppress no-ignore-errors -- STREAM may be no pane
-                       (ignore-errors (pane-frame stream))
+                       :calling-frame calling-frame
                        :left x-position :top y-position
                        :width width :height height
-                       args))
+                       (if own-window
+                           (append args
+                                   (list :frame-manager
+                                         (or (and calling-frame (frame-manager calling-frame))
+                                             (dialog-frame-manager))))
+                           (alexandria:remove-from-plist args :frame-manager))))
          (*accepting-values-stream* frame))
     (if own-window
         (run-own-frame frame)
