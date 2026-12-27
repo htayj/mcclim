@@ -52,6 +52,25 @@ jobs:
     - name: Run the property suites with a seed that no run had before
       run: nix develop -c scripts/properties --seed $((1000 + 10 * GITHUB_RUN_NUMBER + ${{ matrix.index }}))
 
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@v31
+    - name: Build the development shell
+      run: nix develop -c sbcl --version
+    - name: Run the backend suite on the backends with windows, with a seed that no run had before
+      run: >-
+        nix develop -c scripts/conformance --seed $((1007 + 10 * GITHUB_RUN_NUMBER))
+        --output conformance-output clx clx-fb sdl2
+    - name: Keep the logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: conformance
+        path: conformance-output
+
   planted:
     runs-on: ubuntu-latest
     timeout-minutes: 45

@@ -36,7 +36,7 @@
 
 (define-backend-subject :scripted
   :server-path '(:backend-scripted)
-  :lacks '(:iconify :iconify-events :geometry-is-final
+  :lacks '(:x-windows :iconify :iconify-events :geometry-is-final
            :cursors :text-input
            :pixels :read-pixels :copy-area :copy-functions :move-pixels :buffering
            :external-clipboard :connection-loss :pages :event-loop-thread))

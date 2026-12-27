@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/conformance [--deep] [--seed N] [--suite NAME] SUBJECT...
+Usage: scripts/conformance [--deep] [--seed N] [--suite NAME] [--output DIR] SUBJECT...
 
 Runs the property suite of backends, Tests/properties/backend, for each SUBJECT:
 clx, clx-fb, sdl2 or any other one that the suite knows. Each has a private Xvfb of
@@ -13,12 +13,14 @@ if one fails.
   --deep        use the deep budget instead of the quick one
   --seed N      use this master seed instead of a random one
   --suite NAME  run one module, backend by default
+  --output DIR  write the output of each subject to DIR/SUBJECT.log as well
 
 To run one trial again: MCCLIM_PROPERTY_REPLAY=NAME:SEED:TRIAL:SIZE scripts/conformance SUBJECT
 USAGE
 }
 
 export MCCLIM_PROPERTY_SUITE=backend
+output=
 while [ $# -gt 0 ]; do
   case "$1" in
     --deep) export MCCLIM_PROPERTY_BUDGET=deep; shift ;;
@@ -27,6 +29,7 @@ while [ $# -gt 0 ]; do
       variable=${1#--}
       export "MCCLIM_PROPERTY_${variable^^}=$2"
       shift 2 ;;
+    --output) output=${2:?--output needs a directory}; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     -*) usage >&2; exit 2 ;;
     *) break ;;
@@ -37,6 +40,7 @@ done
 source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
 trap 'rm -rf "$scratch"' EXIT
 
+[ -z "$output" ] || mkdir -p "$output"
 export XDG_RUNTIME_DIR="$scratch/runtime"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 
@@ -80,6 +84,7 @@ for subject in "$@"; do
   pids=("${pids[@]:1}")
   echo "=== $subject"
   cat "$scratch/$subject.log"
+  [ -z "$output" ] || cp "$scratch/$subject.log" "$output/"
   if [ "$status" -eq 0 ]; then
     echo "PASS $subject"
   else
