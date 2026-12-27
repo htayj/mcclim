@@ -126,7 +126,7 @@
       (text-size medium string :text-style text-style :start start :end end)
     (let ((above (- baseline))
           (below (- height baseline)))
-      (values 0 below width above cursor-dx cursor-dy))))
+      (values 0 above width below cursor-dx cursor-dy))))
 
 (defmethod medium-draw-text* ((medium null-medium) string x y
                               start end
