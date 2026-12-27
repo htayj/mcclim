@@ -93,6 +93,28 @@ the measurements of section 1 did, nothing is copied and nothing gained: scrolli
 before, 8.8 and 7.8 after on CLX, 21 and 22 before and after on SDL2. The spread on CLX shows how
 much the other jobs on the machine disturbed; its load was between 4.7 and 6.6.
 
+## 3. The order of the locks
+
+The rule: **the lock of a mirror is taken before the lock of an output history.** Each repaint does
+so: it locks the window, and then the history of each stream pane it shows. The files of Franz CLIM
+on redisplay and output streams take no lock, and the specification only defines the functions for
+locks, so the order is a choice of this fork. Genera was not asked.
+
+`updating-output` holds the lock of the history while it runs. A `scroll-extent` inside it repainted
+the viewport at once and so asked for the lock of the window second. Together with a repaint in
+another process that was a deadlock. SBCL finds it and signals an error in one of the two. With both
+processes stopped at the two places on purpose it came in 8 of 8 trials, also on `feb22579`, which
+does not copy on scroll.
+
+Now a process that holds the lock of a history only notes what it has to repaint
+(`with-deferred-repaints`). It repaints when it has released the outermost one, however the display
+ends: also by a throw or a restart. The pane has its new place at once. Such a scroll repaints the
+viewport and copies nothing.
+
+In the property suites the reader `mirrored-sheet-lock` signals an error if a process that holds the
+lock of a history is about to lock a mirror it has not locked yet. That needs no second process, so
+every suite looks for the next breach.
+
 ## Properties
 
 `repaint.grown-pane-equals-repaint`, suite `repaint`, in `Tests/properties/robust/growth.lisp`. A

@@ -25,6 +25,7 @@
 (define-application-frame text-size-test ()
   ((%state :reader   state
            :initform (make-instance 'state
+                                    :text        "ytmM"
                                     :text-family :serif
                                     :text-face   nil
                                     :text-size   60
