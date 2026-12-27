@@ -80,7 +80,6 @@
 
 (defmethod destroy-port :before ((port clx-basic-port))
   (when-let ((display (clx-port-display port)))
-    (setf (clx-port-display port) nil)
     (handler-case (xlib:close-display display)
       (stream-error ()
         (xlib:close-display display :abort t)))))

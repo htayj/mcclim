@@ -541,11 +541,18 @@ to ANCESTOR, which is one of them."
       (cache-geometry (sheet device-region)
         (call-next-method))))
 
+(defun sheet-slanted-p (sheet)
+  "Whether the edges of SHEET cross pixels. SHEET may be NIL."
+  (and sheet
+       (not (rectilinear-transformation-p (sheet-native-transformation sheet)))))
+
 (defmethod sheet-device-region ((sheet basic-sheet))
-  (region-intersection
-   (sheet-native-region sheet)
-   (transform-region (sheet-device-transformation sheet)
-                     (medium-clipping-region sheet))))
+  (let ((native (sheet-native-region sheet))
+        (clip (transform-region (sheet-device-transformation sheet)
+                                (medium-clipping-region sheet))))
+    (if (sheet-slanted-p sheet)
+        (unmerged-intersection native clip)
+        (region-intersection native clip))))
 
 (defmethod invalidate-cached-transformations ((sheet basic-sheet))
   (drop-cached-geometry sheet native-transformation device-transformation)

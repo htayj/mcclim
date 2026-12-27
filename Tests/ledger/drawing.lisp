@@ -87,6 +87,49 @@
     (is (equal '(:blue :white)
                (colors '((10 20) (25 20)) :clipping-region (make-rectangle* 0 0 20 100))))))
 
+(defvar *pixmap-events*)
+
+(defmethod allocate-pixmap :around ((medium clim-null:null-medium) width height)
+  (declare (ignore width height))
+  (let ((pixmap (call-next-method)))
+    (when (boundp '*pixmap-events*)
+      (push (list :allocated pixmap) *pixmap-events*))
+    pixmap))
+
+(defmethod deallocate-pixmap :before ((pixmap clim-null::null-pixmap))
+  (when (boundp '*pixmap-events*)
+    (push (list :deallocated pixmap) *pixmap-events*)))
+
+(test ledger.with-output-to-pixmap.leaves-nothing
+  "A pixmap that nobody gets is deallocated, once. One that is returned is not."
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let* ((stream (find-pane-named frame 'plain)))
+      (dolist (target (list stream (climi::%sheet-medium stream)))
+        (flet ((events (body)
+                 (let* ((*pixmap-events* '())
+                        (result (catch 'left
+                                  (handler-case
+                                      (climi::invoke-with-output-to-pixmap
+                                       target body :width 30 :height 20)
+                                    (division-by-zero () :error)))))
+                   (values (mapcar #'first (reverse *pixmap-events*))
+                           (remove-duplicates (mapcar #'second *pixmap-events*))
+                           result))))
+          (multiple-value-bind (events pixmaps result)
+              (events (lambda (medium) (draw-point* medium 1 1)))
+            (is (equal '(:allocated) events))
+            (is (equal pixmaps (list result))))
+          (dolist (body (list (lambda (medium)
+                                (declare (ignore medium))
+                                (error 'division-by-zero))
+                              (lambda (medium)
+                                (declare (ignore medium))
+                                (throw 'left :thrown))))
+            (multiple-value-bind (events pixmaps result) (events body)
+              (is (equal '(:allocated :deallocated) events))
+              (is (= 1 (length pixmaps)))
+              (is (member result '(:error :thrown))))))))))
+
 (test ledger.draw-pixmap.record
   "The record of a pixmap holds the pixmap, its place and the function."
   (with-ledger-frame (frame 'stream-options-frame)

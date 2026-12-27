@@ -138,7 +138,15 @@
    (termination
     :initform nil
     :accessor port-termination
-    :documentation "The condition that ended the connection, or NIL.")))
+    :documentation "The condition that ended the connection, or NIL.")
+   (destroyed-p
+    :initform nil
+    :accessor port-destroyed-p
+    :documentation "True from the start of DESTROY-PORT.")
+   (closer
+    :initform nil
+    :accessor port-closer
+    :documentation "What the event process calls after its loop when it destroyed the port itself.")))
 
 (defmethod port-type ((port basic-port))
   (car (port-server-path port)))
@@ -167,8 +175,52 @@
                      (port-is-terminated-port condition)
                      (port-is-terminated-condition condition)))))
 
+(define-condition port-is-destroyed (error)
+  ()
+  (:report "The port was destroyed."))
+
 (defun port-alive-p (port)
   (null (port-termination port)))
+
+(defun port-takes-sheets-p (port)
+  (and (port-alive-p port) (not (port-destroyed-p port))))
+
+(defun check-port-takes-sheets (port)
+  (unless (or (null port) (port-takes-sheets-p port))
+    (error 'port-is-terminated :port port
+                               :condition (or (port-termination port)
+                                              (make-condition 'port-is-destroyed)))))
+
+(defun terminate-port (port condition)
+  "Note that CONDITION ended the connection of PORT. Return NIL if it had ended before."
+  (with-port-locked (port)
+    (when (port-alive-p port)
+      (setf (port-termination port) condition))))
+
+(defun forget-port (port)
+  (with-lock-held (*all-ports-lock*)
+    (setf *all-ports* (remove port *all-ports*))))
+
+(defgeneric note-port-ending (sheet condition)
+  (:documentation "The port of SHEET, a child of a graft, was destroyed, or its connection was lost
+because of CONDITION. Take SHEET from the graft unless a process runs it, and return that process.")
+  (:method ((sheet basic-sheet) condition)
+    (when (and (null condition) (sheet-parent sheet))
+      (sheet-disown-child (sheet-parent sheet) sheet :errorp nil))
+    nil))
+
+(defun release-port-sheets (port condition &optional (sheets '()))
+  "Release SHEETS and those on the grafts of PORT. Return the ones that a process still runs, and
+these processes."
+  (map-over-grafts (lambda (graft)
+                     (setf sheets (union (sheet-children graft) sheets)))
+                   port)
+  (loop for sheet in sheets
+        for process = (note-port-ending sheet condition)
+        when process
+          collect sheet into used
+          and collect process into processes
+        finally (return (values used processes))))
 
 (defgeneric port-connection-lost-p (port condition)
   (:documentation "Whether CONDITION means that the connection of PORT is lost.")
@@ -179,11 +231,9 @@
 (defgeneric port-terminated (port condition)
   (:documentation "Note that the connection of PORT is lost and wake up its frames.")
   (:method ((port basic-port) condition)
-    (when (with-port-locked (port)
-            (when (port-alive-p port)
-              (setf (port-termination port) condition)))
-      (with-lock-held (*all-ports-lock*)
-        (setf *all-ports* (remove port *all-ports*)))
+    (when (terminate-port port condition)
+      (forget-port port)
+      (release-port-sheets port condition)
       (let ((queues '()))
         (map-over-grafts
          (lambda (graft)
@@ -606,7 +656,12 @@
         do (with-simple-restart
                (restart-event-loop "Restart CLIM's I/O loop.")
              (loop while (port-alive-p port)
-                   do (process-next-event port)))))
+                   do (block next-event
+                        (handler-bind ((port-is-terminated
+                                         (lambda (condition)
+                                           (when (eq (port-is-terminated-port condition) port)
+                                             (return-from next-event)))))
+                          (process-next-event port)))))))
 
 (defmethod restart-port ((port basic-port))
   (when-let ((process (port-event-process port)))
@@ -616,20 +671,64 @@
   (when *multiprocessing-p*
     (setf (port-event-process port)
           (clim-sys:make-process
-           (climi::curry #'port-io-loop port)
+           (lambda ()
+             (port-io-loop port)
+             (when-let ((closer (port-closer port)))
+               (funcall closer)))
            :name (format nil "~A's I/O process." port))))
   t)
 
-(defmethod destroy-port ((port basic-port))
-  (when-let ((process (port-event-process port)))
-    (when (process-state process)
-      (destroy-process process))
-    (setf (port-event-process port) nil))
-  t)
+(defgeneric port-processes (port)
+  (:documentation "The processes without which the sheets of PORT cannot be closed.")
+  (:method ((port basic-port))
+    (when-let ((process (port-event-process port)))
+      (list process))))
 
-(defmethod destroy-port :after ((port basic-port))
-  (with-lock-held (*all-ports-lock*)
-    (setf *all-ports* (remove port *all-ports*))))
+(defvar *port-release-seconds* 2
+  "How long DESTROY-PORT waits for the processes that run sheets of the port.")
+
+(defun wait-for-port-sheets (port)
+  "Release the sheets of PORT and wait until no process runs any, but not for the current one."
+  (loop with deadline = (+ (get-internal-real-time)
+                           (* *port-release-seconds* internal-time-units-per-second))
+        with sheets = '()
+        with processes = '()
+        do (setf (values sheets processes) (release-port-sheets port nil sheets))
+        while (and sheets
+                   (port-alive-p port)
+                   (not (member (current-process) processes))
+                   (not (member (current-process) (port-processes port)))
+                   (< (get-internal-real-time) deadline))
+        do (sleep 1/100)))
+
+;;; The sheets are closed while the connection still works. A process that did not leave in time
+;;; then finds a dead port, whose requests do nothing, and no closed connection.
+(defmethod destroy-port :around ((port basic-port))
+  (cond ((with-port-locked (port)
+           (not (shiftf (port-destroyed-p port) t)))
+         (forget-port port)
+         (wait-for-port-sheets port)
+         (terminate-port port (make-condition 'port-is-destroyed))
+         (release-port-sheets port nil)
+         (cond ((eq (port-event-process port) (current-process))
+                (setf (port-closer port) (lambda () (call-next-method)))
+                t)
+               (t
+                (stop-event-process port)
+                (call-next-method))))
+        (t t)))
+
+(defun stop-event-process (port)
+  "End the event process of PORT, unless it is the current one, before the connection is closed."
+  (when-let ((process (port-event-process port)))
+    (unless (eq process (current-process))
+      (when (process-state process)
+        (destroy-process process))
+      (sb-thread:join-thread process :timeout *port-release-seconds* :default nil))
+    (setf (port-event-process port) nil)))
+
+(defmethod destroy-port ((port basic-port))
+  t)
 
 ;;; Graft
 

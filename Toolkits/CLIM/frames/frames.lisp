@@ -96,6 +96,9 @@
     :initarg :command-table
     :initform nil
     :accessor frame-command-table)
+   (table-under-dialog
+    :initform nil
+    :accessor frame-table-under-dialog)
    ;; Panes and layout constructors are stored in the frame instance to ensure
    ;; that after redefining the frame class the existing frames are not changed.
    ;; Previously setting panes and layout was implemented directly in the method
@@ -596,6 +599,35 @@ it."
                      (frame-port-terminated-frame condition)
                      (frame-port-terminated-cause condition)))))
 
+(defun frame-port-alive-p (frame)
+  (let* ((manager (frame-manager frame))
+         (port (and manager (port manager))))
+    (or (null port) (port-alive-p port))))
+
+(defgeneric end-frame-with-port (frame condition)
+  (:documentation "Disown FRAME, whose port was destroyed or lost because of CONDITION. If a process
+runs FRAME, make its top level end instead and return that process.")
+  (:method ((frame application-frame) condition)
+    (declare (ignore condition))
+    nil)
+  (:method ((frame standard-application-frame) condition)
+    (let ((runner (frame-runner frame)))
+      (cond ((eq (frame-state frame) :disowned)
+             nil)
+            ((process-running-p runner)
+             (when (and (null condition) (not (eq (frame-ending-p frame) :destroy)))
+               (setf (frame-ending-p frame) :destroy)
+               (wake-ended-frame frame))
+             runner)
+            ((frame-manager frame)
+             (disown-frame (frame-manager frame) frame)
+             nil)))))
+
+(defmethod note-port-ending ((sheet top-level-sheet-mixin) condition)
+  (or (when-let ((frame (and (typep sheet 'basic-pane) (pane-frame sheet))))
+        (end-frame-with-port frame condition))
+      (call-next-method)))
+
 (defgeneric frame-terminated (frame cause)
   (:documentation "Report in the process of FRAME that its port has died because of CAUSE,
 and leave FRAME and the frames that called it."))
@@ -604,7 +636,9 @@ and leave FRAME and the frames that called it."))
   (let ((outermost frame))
     (loop for waiting = frame then (frame-calling-frame waiting)
           while (and waiting (eq (frame-process waiting) (current-process)))
-          do (orf (frame-ending-p waiting) t)
+          do (if (frame-port-alive-p waiting)
+                 (orf (frame-ending-p waiting) t)
+                 (setf (frame-ending-p waiting) :destroy))
              (setf outermost waiting))
     (restart-case
         ;; Handlers can write about an error before the debugger does, as that of LOAD.
@@ -616,7 +650,10 @@ and leave FRAME and the frames that called it."))
     (leave-ended-frame outermost)))
 
 (defmethod handle-event ((sheet top-level-sheet-mixin) (event port-terminated-event))
-  (frame-terminated (pane-frame sheet) (port-terminated-condition event)))
+  ;; A frame that met the lost connection itself leaves the event, and may run on another port now.
+  (let ((frame (pane-frame sheet)))
+    (unless (and (frame-manager frame) (frame-port-alive-p frame))
+      (frame-terminated frame (port-terminated-condition event)))))
 
 (defmethod redisplay-frame-pane ((frame application-frame) pane &key force-p)
   (declare (ignore pane force-p))
@@ -815,6 +852,35 @@ and leave FRAME and the frames that called it."))
     (when (sheet-ancestor-p sheet window)
       sheet)))
 
+(defun leave-frame-without-port (frame condition)
+  "Leave FRAME if CONDITION comes from a request that failed because its port was destroyed or lost."
+  (when-let* ((manager (frame-manager frame))
+              (port (port manager)))
+    (let ((lost (port-connection-lost-p port condition)))
+      (when lost
+        (port-terminated port condition))
+      (cond ((not (port-destroyed-p port))
+             (when lost
+               (frame-terminated frame condition)))
+            ((or lost
+                 (and (typep condition 'port-is-terminated)
+                      (eq (port-is-terminated-port condition) port)))
+             (signal 'frame-exit :frame frame))))))
+
+(defun call-until-port-ends (frame function)
+  "Call FUNCTION, which opens and runs FRAME, until it returns, FRAME exits or its port has ended."
+  (block nil
+    (handler-bind ((frame-exit (lambda (condition)
+                                 (when (eq (frame-exit-frame condition) frame)
+                                   (return)))))
+      ;; A handler does not see the others of its own HANDLER-BIND, and this one signals FRAME-EXIT.
+      (handler-bind ((error (lambda (condition)
+                              (leave-frame-without-port frame condition))))
+        (funcall function)))))
+
+(defmacro until-port-ends ((frame) &body body)
+  `(call-until-port-ends ,frame (lambda () ,@body)))
+
 (defun run-taken-frame (frame port continuation)
   "Open FRAME, call CONTINUATION until the top level returns, and close FRAME."
   (let ((*application-frame* frame)
@@ -823,7 +889,10 @@ and leave FRAME and the frames that called it."))
         (*input-wait-test* #'input-context-wait-test)
         (*input-wait-handler* #'input-context-wait-handler)
         (*pointer-button-press-handler* #'input-context-button-press-handler)
-        (original-state (frame-state frame))
+        (original-state (progn
+                          (unless (frame-port-alive-p frame)
+                            (disown-frame (frame-manager frame) frame))
+                          (frame-state frame)))
         (focus-before nil))
     (declare (special *input-context* *input-wait-test* *input-wait-handler*
                       *pointer-button-press-handler*))
@@ -833,7 +902,7 @@ and leave FRAME and the frames that called it."))
        frame
        (lambda ()
          (unwind-protect
-              (progn
+              (until-port-ends (frame)
                 (when (eq original-state :disowned)
                   (adopt-frame (or (frame-manager frame)
                                    (find-frame-manager :port port))
@@ -869,8 +938,9 @@ and leave FRAME and the frames that called it."))
                                           (orf focus-before before))))))
                                 (return-from run-frame-loop
                                   (funcall continuation))))))))
-           (when focus-before
-             (stream-set-input-focus focus-before))
+           (when-let ((port (and focus-before (port focus-before))))
+             (when-port-alive (port)
+               (stream-set-input-focus focus-before)))
            (setf (frame-process frame) nil)
            (if (or (eq original-state :disowned)
                    (eq (frame-ending-p frame) :destroy))

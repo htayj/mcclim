@@ -12,8 +12,9 @@
 (defparameter *flatness* 1/128
   "The largest distance in pixels between a curve and the lines that stand for it.")
 
-(defconstant +distinct-distance+ 1d-6
-  "Points that are closer to each other than this are the same point.")
+(defconstant +distinct-distance+ 1d-3
+  "Points that are closer to each other than this are the same point. Transformed coordinates
+are single floats, whose rounding is larger than a millionth of a pixel.")
 
 (defun path-point (x y)
   (cons (float x 1d0) (float y 1d0)))

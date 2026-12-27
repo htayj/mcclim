@@ -50,7 +50,7 @@ the server. FREE must not refer to OBJECT."
 
 (defun free-collected-resources (port)
   (let ((resources (port-collected-resources port)))
-    (when (and (car resources) (clx-port-display port))
+    (when (and (car resources) (climi::port-alive-p port))
       (let ((collected '()))
         (sb-ext:atomic-update (car resources) (lambda (functions)
                                                 (setf collected functions)
