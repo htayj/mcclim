@@ -42,6 +42,9 @@ and raster images are for output.
   | `clim-sys:atomic-incf`, `clim-sys:atomic-decf` | macros that take a place; no `funcall` | G |
   | `compute-difference-set` | returns five values, not a list | S |
 
+- **`accepting-values` warns if its stream is not a variable.** (own) It takes a stream that exists and
+  does not make one. The compiler reported only an undefined variable. Do: name a stream you have,
+  such as `*query-io*`, or give `t`.
 - **Your methods need more arguments,** or they do not load:
 
   | Method on | Must accept | Side |
