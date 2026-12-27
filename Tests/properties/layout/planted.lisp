@@ -349,3 +349,7 @@
       (setf (medium-foreground medium) (first colors)
             (medium-background medium) (second colors)
             (climi::followed-colors medium) colors))))
+
+(define-planted-defect layout.neighbour-of-a-rounded-edge-is-repainted
+    (:suite :mcclim.properties.layout :function climi::left-over-p)
+  (constantly nil))

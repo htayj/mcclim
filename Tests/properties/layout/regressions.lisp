@@ -195,6 +195,11 @@
 (define-regression layout.setter.gadget-setting.radio-box layout.setter.gadget-setting
   :orientation 2 0 (0 1) :column ((push-button :label "abc")) t)
 
+(define-regression layout.setter.gadget-setting.edge-rounded-to-two-floats
+  layout.setter.gadget-setting
+  :orientation 20 14 (0 5) :column
+  ((toggle-button :label "abc" :value t) (push-button :label "abc")) nil)
+
 (define-regression layout.setter.gadget-setting.alignment layout.setter.gadget-setting
   :alignment 0 0 (1 2) :row () nil)
 
