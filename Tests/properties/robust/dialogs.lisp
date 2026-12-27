@@ -210,3 +210,42 @@
   (lambda (frame stream &rest options)
     (apply #'call-original frame stream options)
     (terpri stream)))
+
+;;; The keys that end a dialog
+
+(defun gen-exit-boxes ()
+  (generator (list (gen-member :exit :abort '(:exit "Yes") '(:abort "No") '(:abort)
+                               '(retry "Again") nil)
+                   :max-length 4)))
+
+(defproperty robust.null.keys-stand-for-exit-boxes
+    ((exit-boxes (gen-exit-boxes))
+     (key (gen-member :end :abort :escape :return :newline :tab #\a))
+     (modifiers (gen-member 0 0 0 +control-key+)))
+    (:suite :mcclim.properties.robust :cost :light)
+  "Abort and Escape stand for :ABORT, End and Return for the first box that is another one."
+  (classify key)
+  (let ((names (mapcar #'alexandria:ensure-car (remove nil exit-boxes)))
+        (event (make-instance 'key-press-event
+                              :sheet nil :modifier-state modifiers
+                              :key-name (if (characterp key) :|a| key)
+                              :key-character (when (characterp key) key))))
+    (holds (eq (cond ((plusp modifiers) nil)
+                     ((member key '(:abort :escape)) (find :abort names))
+                     ((member key '(:end :return :newline)) (first (remove :abort names))))
+               (climi::dialog-exit-box-for-gesture event exit-boxes)))))
+
+(define-regression robust.null.keys-stand-for-exit-boxes.return
+  robust.null.keys-stand-for-exit-boxes ((:abort "No") (retry "Again") :exit) :return 0)
+
+(define-regression robust.null.keys-stand-for-exit-boxes.escape
+  robust.null.keys-stand-for-exit-boxes (:exit (:abort)) :escape 0)
+
+(define-regression robust.null.keys-stand-for-exit-boxes.no-such-box
+  robust.null.keys-stand-for-exit-boxes (:exit) :abort 0)
+
+(define-planted-defect robust.return-aborts-a-dialog
+    (:suite :mcclim.properties.robust :function climi::dialog-exit-box-for-gesture)
+  (lambda (gesture exit-boxes)
+    (and (call-original gesture exit-boxes)
+         (alexandria:ensure-car (find nil exit-boxes :test-not #'eql)))))
