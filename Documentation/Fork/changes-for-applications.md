@@ -80,6 +80,15 @@ and raster images are for output.
   the end of the text. With `:force-p t` the pane begins again at the end, or with
   `:end-of-page-action :allow` at the top. Do: call `scroll-extent` after the redisplay if new lines
   at the end shall be seen.
+- **After a table the text goes on at its last row.** (G, S) This holds for `formatting-table`,
+  `formatting-item-list` and several lines inside `surrounding-output-with-border`.
+  - Before: the cursor stayed on the line of the first row. A line break in the same text passed the
+    whole table, but one inside `updating-output` or a presentation passed one row only, and the text
+    was drawn over the table.
+  - Now: the cursor is at the right edge, on a line that ends where the table ends.
+  - Do: nothing if a line break or `fresh-line` follows the table. A program that sets only the x of
+    the cursor to begin a new line now writes over the last row: use `fresh-line`. Text that shall stand beside the
+    first row needs a cell of its own, or `:move-cursor nil` and a cursor that you set.
 - **`replay` does not record what it draws.** (S, F) Do: add the record to the history yourself if
   you used `replay` to copy it.
 - **A record whose edges you set yourself.** Before, the parent found the new size by a walk over all
@@ -251,6 +260,8 @@ and raster images are for output.
 - After `clear-output-record`, output with the same `:unique-id` is made new.
 - The body inside one with `:all-new t` is kept if its `:cache-value` is the same, as before. (G; S and
   F let it run) Do: give it a new `:cache-value`.
+- An `updating-output` body with a line break runs again, also with the same `:cache-value`, if its
+  first line starts at another column than before. Its text moved sideways as a whole.
 - A pane shows its output before the frame waits, also without `finish-output`. Use
   `with-output-buffered` to hold it back.
 - What a display function draws without recording stays on an incremental pane until that place is
