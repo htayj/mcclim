@@ -14,6 +14,11 @@
 
 (in-package #:clim-internals)
 
+(defun make-instance-for-setup (class &rest initargs)
+  "Use ordinary MAKE-INSTANCE for infrequent setup. On SBCL this avoids
+compiling a constructor on the first call. Keep MAKE-INSTANCE in hot paths."
+  (apply #'make-instance class initargs))
+
 (defun get-environment-variable (string)
   #+excl (sys:getenv string)
   #+(or cmu scl) (cdr (assoc string ext:*environment-list* :test #'string=))

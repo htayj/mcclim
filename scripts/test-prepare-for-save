@@ -22,7 +22,8 @@ save() {
   local -a display=() prepare=()
   if [[ $1 == used ]]; then
     display=("${server[@]}")
-    prepare=(--eval '(clim-user::check-window :clx-ttf)' --eval '(clim-user::check-window :sdl2)')
+    prepare=(--eval '(clim-user::check-preparation :clx-ttf)' --eval '(clim-user::check-window :clx-ttf)'
+             --eval '(clim-user::check-preparation :sdl2)' --eval '(clim-user::check-window :sdl2)')
   fi
   flock "$build_cache/$checkout_id.lock" "${display[@]}" sbcl "${options[@]}" \
     --load "$MCCLIM_ROOT/scripts/setup.lisp" \
@@ -39,7 +40,7 @@ check() {
   local state=$1 backend pass
   save "$state"
   local -a resume=(sbcl --core "$MCCLIM_TEST_CORE" "${options[@]}")
-  run_to_end env -u DISPLAY "${resume[@]}" --eval '(clim-user::check-headless)' \
+  run_to_end env -u DISPLAY -u WAYLAND_DISPLAY "${resume[@]}" --eval '(clim-user::check-headless)' \
     --eval '(fork-scripts::end-run t)'
   echo "PASS: $state headless"
   for backend in clx-ttf sdl2; do
