@@ -53,7 +53,7 @@
 
 (defun make-polybezier (point-seq)
   (assert (= (mod (length point-seq) 3) 1))
-  (make-instance 'standard-polybezier :points point-seq))
+  (make-instance 'standard-polybezier :points (coerce point-seq 'list)))
 
 (defun make-polybezier* (coord-seq)
   (assert (= (mod (length coord-seq) 6) 2))
@@ -61,7 +61,7 @@
 
 (defun make-bezigon (point-seq)
   (assert (region-equal (elt point-seq 0) (last-elt point-seq)))
-  (make-instance 'standard-bezigon :points point-seq))
+  (make-instance 'standard-bezigon :points (coerce point-seq 'list)))
 
 (defun make-bezigon* (coord-seq)
   (make-bezigon (coord-seq->point-seq coord-seq)))

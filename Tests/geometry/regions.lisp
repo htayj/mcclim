@@ -264,6 +264,25 @@
     (is-false (mapped-vertices #'map-over-polygon-coordinates empty))
     (is-false (mapped-vertices #'map-over-polygon-segments empty))))
 
+(test regions.cubic-control-points
+  (let* ((coords '(0 0 1 2 3 4 5 1 6 -2 -1 -3 0 0))
+         (points (loop for (x y) on coords by #'cddr collect (make-point x y)))
+         (tr (make-transformation 2 1 -1 3 7 -4))
+         (expected (loop for (x y) on coords by #'cddr
+                         collect (multiple-value-list (transform-position tr x y)))))
+    (flet ((check-curve (curve)
+             (is (= 4 (bezigon-order curve)))
+             (is (equal (list (subseq coords 0 8) (subseq coords 6))
+                        (mapped-vertices #'map-over-bezigon-segments curve)))
+             (let ((moved (transform-region tr curve)))
+               (is (eq (class-of curve) (class-of moved)))
+               (is (equal expected (vertex-positions (bezigon-points moved)))))))
+      (check-curve (make-polybezier* (coerce coords 'vector)))
+      (check-curve (make-polybezier points))
+      (check-curve (make-bezigon points))
+      (check-curve (make-polybezier (coerce points 'vector)))
+      (check-curve (make-bezigon (coerce points 'vector))))))
+
 (defclass protocol-rectangle (rectangle) ())
 
 (defmethod rectangle-edges* ((rectangle protocol-rectangle))
