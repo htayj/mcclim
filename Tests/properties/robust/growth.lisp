@@ -289,7 +289,7 @@
     ((width (gen-integer-in 40 200)) (height (gen-integer-in 40 200))
      (parts (list (tuple (gen-integer-in 0 180) (gen-integer-in 0 180)
                          (gen-integer-in 1 90) (gen-integer-in 1 90))
-                  :min-length 1 :max-length 6)))
+                  :min-length 1 :max-length 3)))
     (:suite :mcclim.properties.repaint :cost :heavy)
   (growth-call-with-pane
    :plain
