@@ -781,3 +781,137 @@ level, its state and how often its window opened, and a function that runs it ag
     (holds (= 1 openings))
     (holds (eq (if adopted :disabled :disowned) state))
     (layout-disown frame)))
+
+;;; What is left of a frame when its top level returns
+
+(define-application-frame layout-leaving-frame ()
+  ((leave :initarg :leave :reader layout-leaving-function)
+   (runs :initform 0 :accessor layout-leaving-runs))
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (shown (make-pane 'application-pane :width 50 :height 50)))
+  (:layouts (default shown)))
+
+(defmethod read-frame-command ((frame layout-leaving-frame) &key stream)
+  (declare (ignore stream))
+  (when (< 5 (incf (layout-leaving-runs frame)))
+    (invoke-restart 'layout-leave))
+  (funcall (layout-leaving-function frame) frame))
+
+(defun layout-leave-by (way)
+  (lambda (frame)
+    (ecase way
+      (:frame-exit (frame-exit frame))
+      (:close-button
+       (let ((sheet (frame-top-level-sheet frame)))
+         (handle-event sheet (make-instance 'window-manager-delete-event :sheet sheet))))
+      (:abort (invoke-restart 'layout-leave))
+      (:error (handler-bind ((error (lambda (condition)
+                                      (declare (ignore condition))
+                                      (invoke-restart 'climi::exit-frame))))
+                (error "The command failed"))))))
+
+(defun layout-make-leaving-frame (state leave)
+  (make-application-frame 'layout-leaving-frame :leave leave :state state
+                                                :frame-manager (layout-null-manager)))
+
+(defun layout-run (frame)
+  (restart-case (run-frame-top-level frame :port (port (layout-null-manager)))
+    (layout-leave ())))
+
+(defproperty layout.run.frame-is-closed-when-its-top-level-returns
+    ((before (gen-member :disowned :disabled :enabled :shrunk))
+     (ways (list (gen-member :frame-exit :close-button :abort :error)
+                 :min-length 1 :max-length 3)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let* ((remaining ways)
+         (frame (layout-make-leaving-frame
+                 before (lambda (frame) (funcall (layout-leave-by (pop remaining)) frame)))))
+    (holds (eq before (frame-state frame)))
+    (loop for number from 1 to (length ways)
+          do (layout-run frame)
+             (holds (= number (layout-leaving-runs frame)))
+             (holds (eq (if (eq before :disowned) :disowned :disabled) (frame-state frame)))
+             (holds (or (eq before :disowned)
+                        (not (sheet-enabled-p (frame-top-level-sheet frame)))))
+             (holds (null (climi::frame-process frame))))
+    (layout-disown frame)))
+
+(defvar *layout-gate* nil
+  "In the process of a caller, a function to call after it has looked who runs the frame.")
+
+(defun layout-call-with-gates (function)
+  (sb-int:encapsulate 'climi::process-running-p 'layout-gate
+                      (lambda (original process)
+                        (prog1 (funcall original process)
+                          (when *layout-gate*
+                            (funcall (shiftf *layout-gate* nil))))))
+  (unwind-protect (funcall function)
+    (sb-int:unencapsulate 'climi::process-running-p 'layout-gate)))
+
+(defun layout-wait (predicate seconds)
+  (loop repeat (ceiling seconds 1/100)
+        thereis (funcall predicate)
+        do (sleep 1/100)))
+
+(defproperty layout.run.one-of-two-processes-runs-the-frame
+    ((before (gen-member :disowned :disabled :enabled)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let* ((clim-sys:*multiprocessing-p* t)
+         (arrived (list 0))
+         (returned (list 0))
+         (frame (layout-make-leaving-frame
+                 before
+                 (lambda (frame)
+                   (layout-wait (lambda () (plusp (car returned))) 5)
+                   (frame-exit frame)))))
+    (flet ((gate ()
+             (sb-ext:atomic-incf (car arrived))
+             (layout-wait (lambda () (= 2 (car arrived))) 1/5)))
+      (layout-call-with-gates
+       (lambda ()
+         (mapc #'sb-thread:join-thread
+               (loop repeat 2
+                     collect (sb-thread:make-thread
+                              (lambda ()
+                                (let ((clim-sys:*multiprocessing-p* t) (*layout-gate* #'gate))
+                                  (layout-run frame)
+                                  (sb-ext:atomic-incf (car returned))))))))))
+    (holds (= 1 (layout-leaving-runs frame)))
+    (holds (eq (if (eq before :disowned) :disowned :disabled) (frame-state frame)))
+    (layout-disown frame)))
+
+(defproperty layout.run.second-call-returns-at-once
+    ((before (gen-member :disowned :disabled :enabled :shrunk)) (other-process (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let* ((answer '())
+         (frame (layout-make-leaving-frame
+                 before
+                 (lambda (frame)
+                   (flet ((call ()
+                            (let ((clim-sys:*multiprocessing-p* t))
+                              (multiple-value-list (layout-run frame)))))
+                     (setf answer (if other-process
+                                      (sb-thread:join-thread (sb-thread:make-thread #'call)
+                                                             :timeout 5 :default :waits)
+                                      (call))))
+                   (holds (eq (if (eq before :shrunk) :shrunk :enabled) (frame-state frame)))
+                   (frame-exit frame)))))
+    (let ((clim-sys:*multiprocessing-p* t))
+      (layout-run frame))
+    (holds (equal '(nil) answer))
+    (holds (= 1 (layout-leaving-runs frame)))
+    (layout-disown frame)))
+
+(defproperty layout.run.frame-of-a-dead-process-runs-again
+    ((before (gen-member :disowned :disabled :enabled :shrunk)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let ((dead (sb-thread:make-thread (constantly nil)))
+        (frame (layout-make-leaving-frame before (layout-leave-by :frame-exit))))
+    (sb-thread:join-thread dead)
+    (setf (climi::frame-process frame) dead
+          (climi::frame-runner frame) dead)
+    (holds (null (climi::frame-process frame)))
+    (layout-run frame)
+    (holds (= 1 (layout-leaving-runs frame)))
+    (layout-disown frame)))
