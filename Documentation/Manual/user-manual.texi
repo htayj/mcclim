@@ -1273,11 +1273,9 @@ while accessing the sub-menus.
 @mcclim{} makes creating menu bar quite easy.
 
 @lisp
-(clim:define-application-frame foo ()
-      ;; ...
-      (:menu-bar t)
-      ;; ...
-      )
+(define-application-frame foo ()
+  ()
+  (:menu-bar t))
 @end lisp
 
 The only argument for @t{:menu-bar} can be:
@@ -1375,8 +1373,8 @@ Either a text style spec or @t{NIL}. It is used to indicate that the
 command menu item should be drawn with the supplied text style in
 command menus.
 
-@item error-p
-If @t{T} and the item already exists in the menu, it signal a
+@item errorp
+If @t{T} and the item already exists in the menu, it signals a
 @class{command-already-present} error. If @t{NIL}, it will first remove
 the existing item and add the new item to the command-table.
 @end table
@@ -1387,7 +1385,7 @@ To remove items from command table, the following function is used:
 
 Where @var{command-table} is command-table-designator and @var{string}
 is the menu item's name (it is case-insensitive). You can provide
-@code{:error-p nil} to suppress the error if item is not in the
+@code{:errorp nil} to suppress the error if item is not in the
 command-table.
 
 Note that both of the above functions @emph{do not} automatically
@@ -1519,11 +1517,11 @@ helpful reminder what is possible.
 @itemize
 
 @item @code{w-i} -> @emph{No matching possibilities}
-@item @code{two-} -> @code{TWO-WAY-STREAM-INPUT-STREAM}, @code{TWO-WAY-STREAM-OUTPUT-STREAM}
+@item @code{two-} -> @code{TWO-WAY-STREAM}, @code{TWO-WAY-STREAM-INPUT-STREAM}, @code{TWO-WAY-STREAM-OUTPUT-STREAM}
 
 @end itemize
 
-Note, that in the first example there are ``no maching possibilities'',
+Note, that in the first example there are ``no matching possibilities'',
 but when the user issues @code{:complete} gesture, the completion will
 be succesful.
 
@@ -1573,7 +1571,7 @@ using the chunk matcher repeatedly.
 (try-completer)
 @end lisp
 
-Available predefined matchers are @code{:always}, @code{prefix},
+Available predefined matchers are @code{:always}, @code{:prefix},
 @code{:fuzzy} and @code{:apropos}.
 
 @c @node How-To Guides
