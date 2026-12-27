@@ -348,7 +348,7 @@
 
 (defun records-check-gadgets (stream)
   "The history of STREAM reaches around its gadgets, which follow their records when it is replayed."
-  (replay (stream-output-history stream) stream)
+  (clim:replay (stream-output-history stream) stream)
   (destructuring-bind (left top right bottom) (records-edges (stream-output-history stream))
     (dolist (gadget (sheet-children stream))
       (with-bounding-rectangle* (x1 y1 x2 y2)
