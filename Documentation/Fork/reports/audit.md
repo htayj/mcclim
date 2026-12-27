@@ -80,3 +80,22 @@ Two numbers that are not defects:
   in turn keep one. `free-pixmaps.md` records that.
 
 Not measured: SDL2 on Wayland and with its other media, FreeType fonts, runs over hours.
+
+## Shared state in Silex and arguments that may be ignored
+
+Read: the event queues, timers and shared tables have properties since `robust-threads.md`.
+The caches of a sheet's transformations and regions carry a counter of changes, and a
+value that was computed while a sheet changed is not kept.
+
+Run: the resource facility (`defresource`, `using-resource`, `allocate-resource`) with 8
+threads and 20000 uses each. No object was in two hands at once, no error, at most 16
+objects made, none left allocated; a body that is left by a throw gives its object back.
+
+Options that have their effect, raster test port: `:move-cursor` true and false in
+`surrounding-output-with-border` (two shapes), `with-room-for-graphics`, `formatting-table`,
+`formatting-item-list`, `format-items`, `format-graph-from-roots` and `indenting-output`;
+`:allow-sensitive-inferiors` and `:single-box` of `with-output-as-presentation`; `:errorp nil`
+of `find-named-color` on a palette, a port, a frame manager and a frame; of
+`open-window-stream` the colours, text style, vertical spacing, end of line and page
+actions, `:record`, `:draw`, text margin, the three kinds of scroll bars, borders, label and
+size.
