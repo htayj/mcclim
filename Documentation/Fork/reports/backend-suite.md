@@ -165,8 +165,9 @@ The TrueType backends give the height of the line as that of the ink, so only th
 wrong there. `:top`, `:baseline` and text of one line move nowhere. PDF measures text with the
 same code as PostScript.
 
-Text on Null has a height now, as on every other backend, and the layout of lines uses it. Two
-tests had relied on flat text: a property wrote more lines than its pane can show, and
+Text on Null has a height now, as on every other backend, and the layout of lines uses it. Three
+tests had relied on flat text: a property wrote more lines than its pane can show, another
+moved the pointer from one mark to empty ground where now the next mark is, and
 `ledger.input-cursor` expected the cursor beside a tall object at the top of the line. On CLX
 it has always stood at the top of the object, 24 and not 5, because the origin of the object is
 on the baseline. The test expects that now.
