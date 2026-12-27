@@ -221,7 +221,7 @@
 
 (define-planted-defect layout.new-output-keeps-the-color-of-its-time
     (:suite :mcclim.properties.layout
-     :method (climi::adopt-colors :after (clim-stream-pane t t)))
+     :method (climi::adopt-colors (clim-stream-pane t t)))
   (lambda (pane foreground background)
     (call-original pane foreground background)
     (setf (medium-ink pane) foreground)))
