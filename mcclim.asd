@@ -86,6 +86,11 @@ interface management system."
 (defmethod perform :after ((op load-op) (c (eql (find-system :mcclim))))
   (pushnew :clim *features*)) ; The fact that CLIM itself is available is true when all is loaded.
 
+(defsystem "mcclim/prepare-image"
+  :description "Exercise common CLIM operations before saving an image."
+  :depends-on ("mcclim")
+  :components ((:file "Auxiliary/prepare-image")))
+
 (defsystem "mcclim/test"
   :depends-on ("mcclim"
                "mcclim-svg"
