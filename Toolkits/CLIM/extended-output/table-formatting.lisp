@@ -328,6 +328,10 @@
    (multiple-columns :initarg :multiple-columns)
    (multiple-columns-x-spacing :initarg :multiple-columns-x-spacing)
    (equalize-column-widths :initarg :equalize-column-widths)
+   ;; Child changes can move both the bounds and the output record origin
+   ;; before we get to lay the table out again. Keep its last corner here.
+   (anchor-x :initform nil)
+   (anchor-y :initform nil)
    ;; The first cell can start inside the grid, for example when aligned right.
    (grid-inset-x :initform 0)
    (grid-inset-y :initform 0)
@@ -370,12 +374,19 @@
                            table :row-or-column)
   nil)
 
+(defmethod* (setf output-record-position) :before
+    (nx ny (table standard-table-output-record))
+  (with-slots (anchor-x anchor-y) table
+    (when anchor-x
+      (with-output-record-offset (dx dy ox oy nx ny table)
+        (incf anchor-x dx)
+        (incf anchor-y dy)))))
+
 (defun table-anchor (table stream)
-  ;; Once inserted, the saved corner follows moves of the table. The bounds
-  ;; may already have changed with a child, and the cursor may be elsewhere.
-  (if (output-record-parent table)
-      (output-record-origin table)
-      (stream-cursor-position stream)))
+  (with-slots (anchor-x anchor-y) table
+    (if anchor-x
+        (values anchor-x anchor-y)
+        (stream-cursor-position stream))))
 
 (defmethod format-output-record ((table standard-table-output-record) stream)
   (multiple-value-bind (x y) (table-anchor table stream)
@@ -385,6 +396,8 @@
     (tree-recompute-extent table)
     (unless (null-bounding-rectangle-p table)
       (multiple-value-bind (left top) (output-record-position table)
+        (setf (slot-value table 'anchor-x) left
+              (slot-value table 'anchor-y) top)
         (unless (and (= x left) (= y top))
           (incf (slot-value table 'grid-inset-x) (- left x))
           (incf (slot-value table 'grid-inset-y) (- top y))
