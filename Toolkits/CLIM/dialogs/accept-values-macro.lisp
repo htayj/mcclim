@@ -141,6 +141,16 @@
 (defmethod run-frame-top-level ((frame accept-values) &key &allow-other-keys)
   (accept-values-top-level frame))
 
+(defun check-dialog-stream (stream environment)
+  "Warn if STREAM names no variable in ENVIRONMENT."
+  #-sbcl (declare (ignore stream environment))
+  #+sbcl
+  (when (and (symbolp stream)
+             (null (sb-cltl2:variable-information stream environment)))
+    (warn "~1@*~S in (~0@*~S (~S ...) ...) is not a variable. ~0@*~S takes a stream that ~
+           exists, such as ~2@*~S, and binds its variable to the stream of the dialog."
+          'accepting-values stream '*query-io*)))
+
 (defmacro accepting-values
     ((&optional (stream t) &rest args
       &key own-window exit-boxes initially-select-query-identifier
@@ -148,12 +158,13 @@
            align-prompts label scroll-bars x-position y-position width height
            command-table frame-class
       &allow-other-keys)
-     &body body)
+     &body body &environment environment)
   (declare (ignore own-window exit-boxes initially-select-query-identifier
                    modify-initial-query resynchronize-every-pass resize-frame
                    align-prompts label scroll-bars x-position y-position width height
                    command-table frame-class)
            #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
+  (check-dialog-stream stream environment)
   (with-stream-designator (stream '*standard-input*)
     (with-gensyms (cont)
       `(flet ((,cont (,stream) ,@body))
