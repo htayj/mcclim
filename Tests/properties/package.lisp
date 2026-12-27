@@ -1,6 +1,8 @@
 (cl:defpackage #:clim-properties
   (:use #:clim-lisp #:clim #:clime)
   (:shadow #:replay)
+  (:import-from #:clim-test-util
+                #:start-own-process #:join-own-process #:call-in-own-process)
   (:import-from #:check-it
                 #:generator #:generate #:shrink #:def-generator #:def-genex-macro
                 #:tuple #:guard #:chain #:*size* #:*list-size*)

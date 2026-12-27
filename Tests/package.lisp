@@ -11,7 +11,9 @@
                 "DYNAMIC-VARIABLE-BOUND-P" "DYNAMIC-VARIABLE-MAKUNBOUND"
                 "CLASS-WITH-DYNAMIC-SLOTS" "SLOT-DLET"
                 "DEFINE-CLASS-WITH-DYNAMIC-SLOTS")
-  (:import-from "CLIM-TEST-UTIL" "FAILS" "COMPILATION-SIGNALS")
+  (:import-from "CLIM-TEST-UTIL"
+                "FAILS" "COMPILATION-SIGNALS"
+                "START-OWN-PROCESS" "JOIN-OWN-PROCESS" "CALL-IN-OWN-PROCESS")
   (:export "RUN-TESTS"))
 
 (cl:in-package "CLIM-TESTS")
