@@ -533,3 +533,17 @@
 (define-regression layout.setter.gadget-setting.box-below-its-buttons
     layout.setter.gadget-setting
   :orientation 2 1 (0 0) :row nil nil)
+
+(define-regression layout.colors.setters-show-at-once.cursor-of-a-field
+    layout.colors.setters-show-at-once
+  (((push-button :label "abc") nil nil nil)
+   ((text-field :value "abc") nil nil (:fix :roman 5))
+   ((push-button :label "abc") nil nil (:fix :roman 5)))
+  (nil nil nil) (nil nil nil) nil nil)
+
+(define-regression layout.colors.unsuitable-inks-change-nothing.cursor-of-a-field
+    layout.colors.unsuitable-inks-change-nothing
+  (((text-field :value "abc") nil nil (:fix :roman 5))
+   ((push-button :label "abc") nil nil nil)
+   ((push-button :label "abc") nil nil (:fix :roman 5)))
+  (nil nil nil) :flipping :foreground :setter)
