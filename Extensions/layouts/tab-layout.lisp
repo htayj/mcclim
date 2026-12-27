@@ -208,7 +208,7 @@ Note that uniqueness of titles is not enforced; the first page found will
 be returned."
   (find name
         (tab-layout-pages tab-layout)
-        :key #'tab-page-title
+        :key (lambda (page) (climi::label-text (tab-page-title page)))
         ;; fixme: don't we want the case-sensitive STRING= here?
         :test #'string-equal))
 
@@ -331,7 +331,7 @@ as :PRESENTATION-TYPE to pane creation forms that specify no type themselves."
           (+ x 6 top-line-length 6) (+ y height)))
 
 (defun draw-tab-header (stream page state)
-  (let* ((title (tab-page-title page))
+  (let* ((title (climi::label-text (tab-page-title page)))
          (drawing-options (tab-page-drawing-options page))
          (text-style (getf drawing-options :text-style)))
     ;; Draw polygon.

@@ -93,6 +93,31 @@
         (is (equal `((,frame ,page a b)) (calls '(note-franz-call a b))))
         (is (equal `((,frame ,page a)) (calls (command-callback 'note-franz-call 'a))))))))
 
+(test ledger.tab-page-without-a-title
+  "A tab page whose title is NIL has an empty tab, and is not named NIL."
+  (with-ledger-frame (frame 'tab-callback-frame)
+    (let* ((tabs (find-pane-named frame 'tabs))
+           (header (clim-tab-layout::tab-layout-header-pane tabs))
+           (page (first (clim-tab-layout:tab-layout-pages tabs))))
+      (flet ((header-with (title)
+               (setf (clim-tab-layout:tab-page-title page) title)
+               (redisplay-frame-pane frame header :force-p t)
+               (let ((texts '()))
+                 (labels ((visit (record)
+                            (if (typep record 'climi::draw-text-output-record)
+                                (push (slot-value record 'climi::string) texts)
+                                (map-over-output-records #'visit record))))
+                   (visit (stream-output-history header)))
+                 (list (sort texts #'string<)
+                       (multiple-value-list
+                        (bounding-rectangle-size (stream-output-history header)))))))
+        (is (equal '("first" "second") (first (header-with "first"))))
+        (let ((untitled (header-with nil)))
+          (is (not (member "NIL" (first untitled) :test #'string-equal)))
+          (is (equal (header-with "") untitled)))
+        (setf (clim-tab-layout:tab-page-title page) nil)
+        (is (null (clim-tab-layout:find-tab-page-named "NIL" tabs)))))))
+
 (test ledger.gadget-current-selection
   (with-ledger-frame (frame 'franz-names-frame)
     (let* ((field (find-pane-named frame 'field))
