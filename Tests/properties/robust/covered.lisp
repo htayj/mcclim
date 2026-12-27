@@ -329,6 +329,6 @@ because it may not come to its children again. Nothing can be known in the first
     (:suite :mcclim.properties.repaint :function climi::paints-its-region-p)
   (lambda (sheet)
     (if (typep sheet 'climi::always-repaint-background-mixin)
-        (letf (((medium-transformation sheet) +identity-transformation+))
+        (climi::letf (((medium-transformation sheet) +identity-transformation+))
           (call-original sheet))
         (call-original sheet))))
