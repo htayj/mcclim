@@ -601,24 +601,27 @@ and the bounds of the ink."
 ;;; Read DPI before taking either lock: making the graft may wait for the
 ;;; display thread. Take the catalog lock before the font lock, never after.
 (defun clear-font-catalog (port &key destroy)
-  (clim-sys:with-lock-held (*zpb-font-lock*)
-    (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache
-                 uncopied-loaders) port
-      (if destroy
-          (progn
-            (maphash-values #'zpb-ttf:close-font-loader font-loader-cache)
-            (alexandria:maphash-keys #'zpb-ttf:close-font-loader uncopied-loaders)
-            (clrhash uncopied-loaders))
-          (maphash-values (lambda (loader) (retire-font-loader loader uncopied-loaders))
-                          font-loader-cache))
-      (clrhash font-loader-cache)
-      (clrhash font-family-cache)
-      (clrhash font-direct-cache)
-      (clrhash text-style-cache))
-    (climi::remove-shared-entries (climi::port-text-style-mappings port)
-                                  (lambda (mapping) (typep mapping 'truetype-font)))
-    (setf (font-families port) nil
-          (font-catalog-complete-p port) nil)))
+  (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache
+               uncopied-loaders) port
+    (let ((retired nil))
+      (clim-sys:with-lock-held (*zpb-font-lock*)
+        (if destroy
+            (progn
+              (maphash-values #'zpb-ttf:close-font-loader font-loader-cache)
+              (alexandria:maphash-keys #'zpb-ttf:close-font-loader uncopied-loaders)
+              (clrhash uncopied-loaders))
+            (setf retired (alexandria:hash-table-values font-loader-cache)))
+        (clrhash font-loader-cache)
+        (clrhash font-family-cache)
+        (clrhash font-direct-cache)
+        (clrhash text-style-cache)
+        (climi::remove-shared-entries (climi::port-text-style-mappings port)
+                                      (lambda (mapping) (typep mapping 'truetype-font)))
+        (setf (font-families port) nil
+              (font-catalog-complete-p port) nil))
+      (dolist (loader retired)
+        (clim-sys:with-lock-held (*zpb-font-lock*)
+          (retire-font-loader loader uncopied-loaders))))))
 
 (defun invalidate-port-font-cache (port)
   (clim-sys:with-lock-held ((font-catalog-lock port))

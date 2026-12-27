@@ -81,6 +81,12 @@ catalog lock serializes discovery and invalidation. Discovery takes the
 shared font lock for one file at a time, so other painters can use their
 fonts between files. Do not take the catalog lock while holding the font lock.
 
+On refresh, `retire-font-loader` moves each old file to memory under the font
+lock, one file at a time. A painter can still use the old font. Check the
+private `zpb-ttf::input-stream` accessor and its setter when updating the
+library; the `fonts-on-demand` replay exercises this exchange. If copying a
+file fails, a weak table tracks the loader for closing at port destruction.
+
 `device-font-text-style` has a separate method specialization working
 with `make-truetype-font` or `fontconfig-font-name` which tries to find
 requested font `find-fontconfig-font`.

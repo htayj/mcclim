@@ -89,12 +89,30 @@
           (assert (mcclim-truetype:font-glyph-info
                    first (mcclim-truetype:char-glyph-code #\Q nil) :left-to-right)))))))
 
+(defun check-failed-copy ()
+  (let* ((port (make-instance 'mcclim-render:render-port-mixin :server-path '(:test) :dpi 96))
+         (font (climb:text-style-mapping port (make-text-style :fix :roman 12)))
+         (loader (mcclim-truetype::zpb-ttf-font-loader (clime:font-face font)))
+         (file (zpb-ttf::input-stream loader)))
+    (unwind-protect
+         (progn
+           (sb-int:encapsulate 'mcclim-truetype::copy-font-stream 'failed-copy
+                               (constantly nil))
+           (mcclim-truetype::invalidate-port-font-cache port)
+           (assert (open-stream-p file))
+           (assert (mcclim-truetype:font-glyph-info
+                    font (mcclim-truetype:char-glyph-code #\Q nil) :left-to-right)))
+      (sb-int:unencapsulate 'mcclim-truetype::copy-font-stream 'failed-copy)
+      (destroy-port port))
+    (assert (not (open-stream-p (zpb-ttf::input-stream loader))))))
+
 (define-application-frame fonts-on-demand () ()
   (:menu-bar nil)
   (:pane :push-button :label "Done"
          :activate-callback (lambda (button) (frame-exit (gadget-client button))))
   (:geometry :width 200 :height 80))
 
+(check-failed-copy)
 (let ((port (find-port :server-path '(:null))))
   (unwind-protect (race-grafts port :device) (destroy-port port)))
 (check-fonts (find-port))
