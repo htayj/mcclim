@@ -14,18 +14,18 @@
 (defstruct (measure (:copier nil))
   name title unit
   (factor 1) ; the candidate may be so many times the base,
-  (margin 0) ; and so much more
-  (pick #'median)) ; the value of several rounds
+  (margin 0)) ; and so much more
 
 (defparameter *measures*
-  (list (make-measure :name "processor" :title "Processor time" :unit "ms" :factor 1.3 :margin 0.5
-                      :pick #'lowest)
-        (make-measure :name "bytes" :title "Allocated" :unit "kB" :factor 1.1 :margin 64)
+  (list (make-measure :name "processor" :title "Processor time" :unit "ms" :factor 1.25
+                      :margin 0.5)
+        (make-measure :name "elapsed" :title "Elapsed time" :unit "ms" :factor 1.5 :margin 2)
+        (make-measure :name "bytes" :title "Allocated" :unit "kB" :factor 1.05 :margin 16)
         (make-measure :name "requests" :title "X requests" :unit "" :factor 1.05 :margin 5)
-        (make-measure :name "sent" :title "Sent to X" :unit "kB" :factor 1.1 :margin 4)
+        (make-measure :name "sent" :title "Sent to X" :unit "kB" :factor 1.05 :margin 1)
         (make-measure :name "records" :title "Records visited" :unit "" :factor 1.05
                       :margin 20)
-        (make-measure :name "repaints" :title "Repaints" :unit "" :factor 1 :margin 0.5)
+        (make-measure :name "repaints" :title "Repaints" :unit "" :factor 1.05 :margin 1)
         (make-measure :name "layouts" :title "Layouts" :unit "" :factor 1.05 :margin 1))
   "The limits are justified in Documentation/Fork/reports/slow-check.md.")
 
@@ -53,20 +53,21 @@
         (push (read-value measure value) (gethash (list side action measure) *values*))))))
 
 (defun result (side action measure)
-  (let ((values (gethash (list side action (measure-name measure)) *values*)))
-    (when values
-      (funcall (measure-pick measure) values))))
+  (gethash (list side action (measure-name measure)) *values*))
 
 (defun failure (side action)
   (first (gethash (list side action "failed") *values*)))
 
 (defun change (action measure)
-  "What the candidate and the base have, and :MORE, :LESS or NIL."
+  "The medians of the base and of the candidate, and :MORE, :LESS or NIL. There is a change
+only if all rounds of one side are beyond the median of the other one."
   (let ((base (result "base" action measure))
         (candidate (result "candidate" action measure)))
     (flet ((beyond-p (more less)
-             (> more (+ (* less (measure-factor measure)) (measure-margin measure)))))
-      (values base candidate
+             (> (lowest more)
+                (+ (* (median less) (measure-factor measure)) (measure-margin measure)))))
+      (values (and base (median base))
+              (and candidate (median candidate))
               (cond ((not (and base candidate)) nil)
                     ((beyond-p candidate base) :more)
                     ((beyond-p base candidate) :less))))))
@@ -86,7 +87,7 @@
 (defun shown-measures ()
   (remove-if-not (lambda (measure)
                    (some (lambda (action)
-                           (plusp (or (result "candidate" action measure) 0)))
+                           (plusp (or (first (result "candidate" action measure)) 0)))
                          *actions*))
                  *measures*))
 

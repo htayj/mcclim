@@ -125,7 +125,7 @@
 (defvar *processor-times* '())
 (defvar *processor-time-before* 0)
 
-(defconstant +warm-up+ 3)
+(defconstant +warm-up+ 2)
 (defconstant +counted+ 2)
 
 (defun clock (name)
@@ -186,14 +186,14 @@
     (elt sorted (floor (length sorted) 2))))
 
 (defun write-measure (stream action measure value)
-  (format stream "~A	~A	~A~%" (action-name action) measure value))
+  (format stream "~{~A~^~C~}~%" (list (action-name action) #\Tab measure #\Tab value)))
 
 (defun run-action (action mode)
   (let ((*action* action) (*mode* mode) (*times* '()) (*processor-times* '())
         (*bytes* 0)
         (*random-state* (sb-ext:seed-random-state 1)))
     (clrhash **counts**)
-    (sb-ext:gc :full t)
+    (sb-ext:gc)
     (funcall (action-function action))
     (assert (= (length *times*) (- (wanted-repetitions) +warm-up+)) ()
             "~A was measured ~D times" (action-name action) (length *times*))

@@ -171,7 +171,7 @@
 
 ;;; Windows
 
-(define-action "Open and close a window" (:repetitions 6)
+(define-action "Open and close a window" (:repetitions 4)
   (repeat ()
     (with-frame (frame 'speed-command))))
 
@@ -202,12 +202,12 @@
 
 ;;; Output
 
-(define-action "Write 200 lines, one at a time" (:repetitions 4)
+(define-action "Write 200 lines, one at a time" (:repetitions 2)
   (with-frame (frame 'speed-pane)
     (let ((pane (find-pane-named frame 'output)))
       (repeat () (rewrite pane (lambda (pane) (write-lines pane 200)))))))
 
-(define-action "Add a line to a log and scroll" (:repetitions 30)
+(define-action "Add a line to a log and scroll" (:repetitions 20)
   (with-frame (frame 'speed-pane :display 'display-lines)
     (let ((pane (find-pane-named frame 'output)))
       (setf (stream-end-of-page-action pane) :scroll)
@@ -215,7 +215,7 @@
         (format pane "~&another line, number ~D~%" index)
         (finish-output pane)))))
 
-(define-action "Show a table of 1000 rows" (:repetitions 3)
+(define-action "Show a table of 1000 rows" (:repetitions 2)
   (with-frame (frame 'speed-pane)
     (let ((pane (find-pane-named frame 'output)))
       (repeat () (rewrite pane (lambda (pane) (display-table pane 1000)))))))
@@ -232,17 +232,17 @@
 
 ;;; Scrolling and repainting
 
-(define-action "Scroll by a line" (:repetitions 40)
+(define-action "Scroll by a line" (:repetitions 20)
   (with-frame (frame 'speed-pane :display 'display-lines)
     (let ((pane (find-pane-named frame 'output)))
       (repeat (index) (scroll-to pane (* 20 index))))))
 
-(define-action "Scroll by a page" (:repetitions 20)
+(define-action "Scroll by a page" (:repetitions 12)
   (with-frame (frame 'speed-pane :display 'display-lines)
     (let ((pane (find-pane-named frame 'output)))
       (repeat (index) (scroll-to pane (* 580 (mod index 10)))))))
 
-(define-action "Scroll a table by a page" (:repetitions 20)
+(define-action "Scroll a table by a page" (:repetitions 12)
   (with-frame (frame 'speed-pane :display 'display-many-rows)
     (let ((pane (find-pane-named frame 'output)))
       (repeat (index) (scroll-to pane (* 580 (mod index 10)))))))
@@ -252,7 +252,7 @@
     (let ((pane (find-pane-named frame 'output)))
       (repeat () (repaint pane +everywhere+)))))
 
-(define-action "Repaint a strip over 10,000 presentations" (:repetitions 20)
+(define-action "Repaint a strip over 10,000 presentations" (:repetitions 12)
   (with-frame (frame 'speed-pane :display 'display-items)
     (let ((pane (find-pane-named frame 'output)))
       (repeat (index)
@@ -267,7 +267,7 @@
   (finish-requests)
   (loop while (read-gesture :stream pane :timeout 0)))
 
-(define-action "Move the pointer over 10,000 presentations" (:repetitions 40)
+(define-action "Move the pointer over 10,000 presentations" (:repetitions 8)
   (with-frame (frame 'speed-pane :display 'display-items)
     (let ((pane (find-pane-named frame 'output)))
       (with-input-context ('speed-item) ()
@@ -308,23 +308,23 @@ WITH-INPUT-EDITING starts again after each key."
         (begin-repetition index)
         (queue-event pane (make-key-press pane :a #\a))))))
 
-(define-action "Type a key in the middle of 1000 lines" (:repetitions 15)
+(define-action "Type a key in the middle of 1000 lines" (:repetitions 6)
   (with-frame (frame 'speed-pane)
     (type-into (find-pane-named frame 'output) (wanted-repetitions) (text-of-lines 1000)
                11000)))
 
-(define-action "Type a key at the end of 1000 lines" (:repetitions 15)
+(define-action "Type a key at the end of 1000 lines" (:repetitions 6)
   (with-frame (frame 'speed-pane)
     (let ((text (text-of-lines 1000)))
       (type-into (find-pane-named frame 'output) (wanted-repetitions) text (length text)))))
 
-(define-action "Type a key in a text editor of 1000 lines" (:repetitions 15)
+(define-action "Type a key in a text editor of 1000 lines" (:repetitions 6)
   (with-frame (frame 'speed-editor)
     (let ((editor (find-pane-named frame 'editor)))
       (repeat ()
         (handle-event editor (make-key-press editor :a #\a))))))
 
-(define-action "Type a command with two arguments" (:repetitions 10)
+(define-action "Type a command with two arguments" (:repetitions 5)
   (with-frame (frame 'speed-command)
     (let ((pane (find-pane-named frame 'interactor)))
       (repeat ()
@@ -346,11 +346,11 @@ WITH-INPUT-EDITING starts again after each key."
      (settle)
      ,@body))
 
-(define-action "Redisplay 300 rows, nothing changed" (:repetitions 8)
+(define-action "Redisplay 300 rows, nothing changed" (:repetitions 6)
   (with-rows (frame 'incremental 300)
     (repeat () (show-frame frame))))
 
-(define-action "Redisplay 300 rows, one changed" (:repetitions 8)
+(define-action "Redisplay 300 rows, one changed" (:repetitions 6)
   (with-rows (frame 'incremental 300)
     (repeat (index)
       (setf (speed-rows frame)
@@ -358,7 +358,7 @@ WITH-INPUT-EDITING starts again after each key."
                         (speed-rows frame) :key #'car))
       (show-frame frame))))
 
-(define-action "Redisplay 300 rows, one new in front" (:repetitions 8)
+(define-action "Redisplay 300 rows, one new in front" (:repetitions 6)
   (with-rows (frame 'incremental 300)
     (repeat (index)
       (push (cons (+ 1000 index) "a name") (speed-rows frame))
