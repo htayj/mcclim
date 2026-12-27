@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
+trap 'rm -rf "$scratch"' EXIT
+checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
+use_build_directory "$build_cache/$checkout_id"
+
+options=(--noinform --no-sysinit --no-userinit --non-interactive)
+export MCCLIM_TEST_CORE=$scratch/ready.core
+flock "$build_cache/$checkout_id.lock" sbcl "${options[@]}" \
+  --load "$MCCLIM_ROOT/scripts/setup.lisp" \
+  --eval '(asdf:load-system "mcclim/prepare-image")' \
+  --eval '(asdf:load-system "mcclim-sdl2")' \
+  --eval '(fork-scripts:assert-loaded-from-checkout)' \
+  --load "$MCCLIM_ROOT/Tests/prepare-for-save.lisp" \
+  --eval '(sb-ext:save-lisp-and-die (uiop:getenv "MCCLIM_TEST_CORE"))'
+
+for backend in clx-ttf sdl2; do
+  for pass in 1 2; do
+    run_to_end timeout --kill-after=10 90 \
+      xvfb-run --wait=0 -a -s '-noreset -nolisten tcp -screen 0 1280x900x24' \
+      sbcl --core "$MCCLIM_TEST_CORE" "${options[@]}" \
+      --eval "(clim-user::check-window :$backend)" --eval '(fork-scripts::end-run t)'
+    echo "PASS: $backend restart $pass"
+  done
+done
