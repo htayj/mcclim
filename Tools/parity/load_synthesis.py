@@ -3,7 +3,7 @@
 
 PLAN has one write per line; line N is step N. It repeats much of the symbol
 dump of Genera, so it is not in the repository. The plan and the point to resume
-from are plan.jsonl and resume.jsonl in ~/worktrees/.mcclim-cartulary/cart-franz/.
+from are plan.jsonl and resume.jsonl, both outside the repository.
 
 STATE is a log: one line when
 a write is sent and one when it is acknowledged. After an interruption the

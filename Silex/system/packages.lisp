@@ -2497,10 +2497,13 @@
   (:export
    #:*undefined-text-style*
    #:bury-mirror
+   #:composite-pane
    #:find-port-type
    #:focus-gadget
    #:focus-in-callback
    #:focus-out-callback
+   #:frame-user-specified-position-p
+   #:frame-user-specified-size-p
    #:gadget-alignment
    #:gadget-columns
    #:gadget-editable-p
@@ -2511,10 +2514,13 @@
    #:generic-list-pane
    #:generic-option-pane
    #:grid-pane
+   #:invoke-callback-function
    #:invoke-with-output-to-pixmap
+   #:leaf-pane
    #:list-pane-selected-item-p
    #:make-frame-manager
    #:make-medium
+   #:pane-contents
    #:raise-mirror
    #:scroll-down-line-callback
    #:scroll-down-page-callback
@@ -2522,10 +2528,15 @@
    #:scroll-to-top-callback
    #:scroll-up-line-callback
    #:scroll-up-page-callback
+   #:scroller-pane-horizontal-scroll-bar
+   #:scroller-pane-vertical-scroll-bar
+   #:sheet-top-level-sheet
    #:sheet-with-medium-mixin
    #:slider-decimal-places
    #:space-requirement-combine
-   #:standard-sheet-input-mixin))
+   #:standard-sheet
+   #:standard-sheet-input-mixin
+   #:viewport-contents-extent))
 
 (defpackage :clim-internals
   (:use :clim :clim-sys :clim-extensions :clim-backend :clim-silica :clim-lisp)

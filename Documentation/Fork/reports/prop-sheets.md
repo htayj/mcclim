@@ -123,7 +123,7 @@ the default. Why was not examined; `Tests/gui/replays/menu-crossing/runs` lists
 
 Paths are in `Silex/windowing/` unless given. "Spec" is
 `Documentation/Specification/silica.tex`. The Franz specs and source are under
-`~/projects/lisp-machine/evidence/clim/clim2`. Live Genera was not consulted, and
+`$FRANZ`. Live Genera was not consulted, and
 `docs/clim-2-on-genera.md` says nothing at this level, so the Genera behavior is
 unknown for every row. The shrunk descriptors are pinned in `regressions.lisp`.
 

@@ -36,7 +36,7 @@ specification in `Documentation/Specification`.
 
 - check-it is `check-it-20150709-git` in the Quicklisp dist `2026-01-01`
   (system `check-it`, depends on `alexandria`, `closer-mop`, `optima`).
-- The handoff Quicklisp home (`~/projects/lisp-machine/evidence/clim/home/quicklisp`)
+- The handoff Quicklisp home, outside the repository,
   contains neither check-it nor FiveAM nor their extra dependencies. Missing
   releases, with the md5 recorded in that dist's `releases.txt`:
   - `check-it-20150709-git.tgz` `0baae55e5a9c8c884202cbc51e634c42`
@@ -45,8 +45,7 @@ specification in `Documentation/Specification`.
   - `trivial-backtrace-20230214-git.tgz` `e4ca5a103fd923b398fd7795b432cbec`
   - `asdf-flv-version-2.2.tgz` `55f33e734bce84b3be67c9b4ed0a1462`
 - The Phase 0 flake must provide these. Until it lands, the harness worker
-  unpacks the five tarballs into a directory outside the repository (for
-  example `~/worktrees/.property-deps/`), verifies the md5 sums above, and
+  unpacks the five tarballs into a directory outside the repository, verifies the md5 sums above, and
   prepends that directory to `CL_SOURCE_REGISTRY`. The handoff home stays
   read only. Nothing is vendored into the repository.
 - PLAN.md Phase 0 has the bullet "Add check-it alongside FiveAM in a new

@@ -214,7 +214,7 @@ all back and one that gives the pane its new options."
   (unless (member (frame-current-layout frame) layouts :key #'car :test #'eq)
     (setf (slot-value frame 'current-layout) (car (first layouts)))))
 
-(defun lay-out-again (frame &optional functions)
+(defun lay-out-again (frame functions)
   "Build the layout of FRAME, call FUNCTIONS, and put it into the window."
   (with-bounding-rectangle* (:width width :height height) (frame-top-level-sheet frame)
     (let ((*before-panes-are-shown* functions))
@@ -237,7 +237,7 @@ all back and one that gives the pane its new options."
         (old-constructor (frame-layout-constructor frame))
         (old-layouts (frame-layouts frame))
         (old-panes (frame-panes-for-layout frame))
-        (panes '()) (exchanges '()) (undo '()) (finish '()) (donep nil))
+        (panes '()) (exchanges '()) (undo '()) (finish '()))
     (dolist (new definitions)
       (let ((name (pane-definition-name new)))
         (multiple-value-bind (pane exchange)
@@ -248,23 +248,22 @@ all back and one that gives the pane its new options."
             (push exchange exchanges)))))
     (setf panes (nreverse panes))
     (changing-space-requirements ()
-      (unwind-protect
-           (progn
-             (disown-frame-panes (frame-manager frame) frame)
-             (dolist (exchange exchanges)
-               (multiple-value-bind (take-back give-options) (funcall exchange)
-                 (push take-back undo)
-                 (push give-options finish)))
-             (install-panes-and-layouts frame definitions constructor layouts)
-             (setf (frame-panes-for-layout frame) panes)
-             (lay-out-again frame finish)
-             (setf donep t))
-        (unless donep
-          (disown-frame-panes (frame-manager frame) frame)
-          (mapc #'funcall undo)
-          (install-panes-and-layouts frame old-definitions old-constructor old-layouts)
-          (setf (frame-panes-for-layout frame) old-panes)
-          (lay-out-again frame))))
+      (call-with-way-back
+       frame (frame-current-layout frame)
+       (lambda ()
+         (disown-frame-panes (frame-manager frame) frame)
+         (dolist (exchange exchanges)
+           (multiple-value-bind (take-back give-options) (funcall exchange)
+             (push take-back undo)
+             (push give-options finish)))
+         (install-panes-and-layouts frame definitions constructor layouts)
+         (setf (frame-panes-for-layout frame) panes)
+         (lay-out-again frame finish))
+       (lambda ()
+         (mapc #'funcall undo)
+         (install-panes-and-layouts frame old-definitions old-constructor old-layouts)
+         (setf (frame-panes-for-layout frame) old-panes)
+         (funcall *take-back-frame-options*))))
     (forget-panes old-panes panes)))
 
 ;;; An instance stays obsolete if an error leaves UPDATE-INSTANCE-FOR-REDEFINED-CLASS, and the
@@ -287,8 +286,13 @@ all back and one that gives the pane its new options."
 
 (defun redefine-panes-and-layouts (frame definitions constructor layouts)
   (cond ((and (frame-manager frame) (frame-panes-for-layout frame))
-         (with-look-and-feel-realization ((frame-manager frame) frame)
-           (replace-named-panes frame definitions constructor layouts))
+         (let ((donep nil))
+           (unwind-protect
+                (with-look-and-feel-realization ((frame-manager frame) frame)
+                  (replace-named-panes frame definitions constructor layouts)
+                  (setf donep t))
+             (unless donep
+               (funcall *take-back-frame-options*))))
          ;; This is to ensure that we start a new iteration of the top-level
          ;; loop with new bindings etc.
          (signal 'frame-layout-changed :frame frame))

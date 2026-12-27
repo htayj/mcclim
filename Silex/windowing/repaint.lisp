@@ -258,11 +258,19 @@ repaint and a list of the sheets that are shown whole after it.")
 ;; never repaint the background (only for speed)
 (defclass never-repaint-background-mixin () ())
 
+(defun background-area (sheet region)
+  "What to fill to paint the background of SHEET in REGION, the clipping region of its medium.
+A slanted edge gets the same pixels from every repaint only if it is drawn whole."
+  (if (and (rectanglep (sheet-region sheet))
+           (not (rectilinear-transformation-p (sheet-native-transformation sheet))))
+      (sheet-region sheet)
+      (region-intersection region (sheet-visible-region sheet))))
+
 ;;; Don't even think about using MEDIUM-CLEAR-AREA. -- jd 2025-03-05
 (defmethod handle-repaint :before ((sheet always-repaint-background-mixin) region)
   (when (typep sheet 'never-repaint-background-mixin)
     (return-from handle-repaint))
-  (draw-design sheet (region-intersection region (sheet-visible-region sheet))
+  (draw-design sheet (background-area sheet region)
                :ink (compose-over (medium-background sheet) +black+)))
 
 ;;; Integration with region and transformation changes
@@ -425,3 +433,13 @@ SHEET-MIRROR-REPAINTS before the move. The mirror is locked."
       (dispatch-repaint-region sheet
                                old-transformation old-region
                                new-transformation new-region))))
+
+;;; A class to build on, for sheets that are no panes.
+
+(defclass standard-sheet (sheet-multiple-child-mixin
+                          sheet-transformation-mixin
+                          standard-repainting-mixin
+                          standard-sheet-input-mixin
+                          permanent-medium-sheet-output-mixin
+                          basic-sheet)
+  ())

@@ -326,10 +326,6 @@
         (wrap-text-gadget-pane realizer pane)
         pane)))
 
-(defmethod reinitialize-pane ((pane text-field-pane) &rest initargs)
-  (apply #'reinitialize-instance pane initargs)
-  (wrap-text-gadget-pane (pane-frame pane) pane))
-
 (defclass text-editor-pane (text-editing-gadget)
   ()
   (:default-initargs :nlines 6
@@ -344,7 +340,3 @@
     (if (typep pane 'text-editor-pane)
         (wrap-text-gadget-pane realizer pane)
         pane)))
-
-(defmethod reinitialize-pane ((pane text-editor-pane) &rest initargs)
-  (apply #'reinitialize-instance pane initargs)
-  (wrap-text-gadget-pane (pane-frame pane) pane))

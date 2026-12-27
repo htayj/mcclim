@@ -14,8 +14,8 @@ synthesis was for does not depend on the load. It was made offline and is in
 
 Web UI:
 
-- <http://192.168.7.152:7070/ui/#graph/source%2Ffranz-clim2>
-- <http://192.168.7.152:7070/ui/#graph/synth%2Fclim-parity%40rev1>
+- `$CARTULARY_URL/ui/#graph/source%2Ffranz-clim2`
+- `$CARTULARY_URL/ui/#graph/synth%2Fclim-parity%40rev1`
 
 ## Still divergent, and not shown by the ledger
 
@@ -108,7 +108,7 @@ Choices to check:
 The plan is `plan.jsonl`, 1.9 MB, one write per line; line N is step N. It names all
 3,056 entities of the Genera catalogue and so repeats much of the symbol dump. For that
 reason it is **kept out of the repository**, as `cart-genera.md` did with its results. It
-is in `~/worktrees/.mcclim-cartulary/cart-franz/`, with `resume.jsonl` and the inputs.
+is in `$KEPT/cart-franz/`, a directory outside the repository, with `resume.jsonl` and the inputs.
 
 It can be made again from the four catalogues: `readsrc.py` reads them, `homo.py` finds
 the pairs the gate forces, `align.py` and `derive.py` make the alignments and derivations
@@ -156,10 +156,9 @@ Not before the server is changed so that an alignment does not load the imported
 catalogues again. No pace makes it safe.
 
 ```
-KEPT=~/worktrees/.mcclim-cartulary/cart-franz
-cp $KEPT/resume.jsonl STATE
-python3 Tools/parity/load_synthesis.py $KEPT/plan.jsonl STATE \
-    --url http://192.168.7.152:7070 --agent NAME --limit 0
+cp $KEPT/cart-franz/resume.jsonl STATE
+python3 Tools/parity/load_synthesis.py $KEPT/cart-franz/plan.jsonl STATE \
+    --url $CARTULARY_URL --agent NAME --limit 0
 ```
 
 `--limit 0` writes nothing. It compares version and commit with the log and reads the
@@ -178,8 +177,8 @@ before a longer run. Keep STATE: it is the log every later run continues from.
 - The statuses in the plan are those of the ledger at this commit. If the fork has moved
   on, steps 2 to 1136 are on the server as they are, and the rest should be made again.
 - The tables of divergences are made from `inputs.json` (the facts of the four
-  catalogues, 2.4 MB) in the same folder. The plan scripts have paths of this machine in
-  them, among them `/var/tmp/mcclim-cart-franz/`.
+  catalogues, 2.4 MB) in the same folder. The plan scripts have paths of the machine
+  they were written on in them.
 
 ## What happened on the server
 
@@ -238,7 +237,7 @@ takes many alignments in one commit, would avoid most of the work. Neither was t
 | `Documentation/Fork/parity/synthesis/divergences.md` | The tables, written by the tool |
 
 From Franz and Genera sources these hold names and argument lists only. Outside the
-repository, in `~/worktrees/.mcclim-cartulary/cart-franz/`: `plan.jsonl`, `resume.jsonl`,
+repository, in `$KEPT/cart-franz/`: `plan.jsonl`, `resume.jsonl`,
 `inputs.json` and the scratch scripts.
 
 ## Not done

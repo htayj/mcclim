@@ -14,7 +14,7 @@ Branch `w/fix-geometry`, based on `778db5ee`. One commit per finding.
 ## Gates
 
 One job at a time in a shared slot with `agent-job --memory-max 4G`, in a clone of
-the branch under `/var/tmp`.
+the branch in a scratch directory.
 
 | Command (after `nix develop -c`) | Commit | Result |
 |---|---|---|

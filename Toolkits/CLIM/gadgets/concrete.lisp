@@ -1601,7 +1601,8 @@ if INVOKE-CALLBACK is given."))
       (if-let ((old-position (position (gadget-value pane) items
                                        :test (list-pane-test pane)
                                        :key (list-pane-value-key pane))))
-        (let ((new-position (clamp (+ old-position (signum (pointer-event-delta-y event)))
+        (let ((new-position (clamp (+ old-position
+                                      (round (signum (pointer-event-delta-y event))))
                                    0 (1- (length items)))))
           (unless (= old-position new-position)
             (setf (gadget-value pane :invoke-callback t) (elt items new-position))))

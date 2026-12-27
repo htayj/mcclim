@@ -82,7 +82,7 @@ when the symbol is not a function).
 
 `./selftest.sh` checks everything in about 65 s and needs a stopped session.
 
-All state is in `~/projects/lisp-machine-container-museum/build/genera-computer-use/`
+All state is in `$MUSEUM/build/genera-computer-use/`
 (git-ignored): `mcclim-oracle/` for the session and captures,
 `mcclim-oracle-driver/` for logs. **Never commit captures, logs or the symbol
 dump.** Commit your probe forms and their numeric or symbolic results only.

@@ -29,7 +29,21 @@
    (geometry-top :initarg :top :initform nil)
    (geometry-bottom :initarg :bottom :initform nil)
    (geometry-width :initarg :width :initform nil)
-   (geometry-height :initarg :height :initform nil)))
+   (geometry-height :initarg :height :initform nil)
+   (user-specified-position :initarg :user-specified-position-p :initform :unspecified)
+   (user-specified-size :initarg :user-specified-size-p :initform :unspecified)))
+
+(defmethod frame-user-specified-position-p ((frame frame-geometry-mixin))
+  (with-slots (user-specified-position geometry-left geometry-top) frame
+    (if (and geometry-left geometry-top (eq user-specified-position :unspecified))
+        t
+        user-specified-position)))
+
+(defmethod frame-user-specified-size-p ((frame frame-geometry-mixin))
+  (with-slots (user-specified-size) frame
+    (if (and (eq user-specified-size :unspecified) (frame-size-given-p frame))
+        t
+        user-specified-size)))
 
 (defun frame-geometry* (frame)
   "(values width height &optional top left)"
@@ -280,12 +294,31 @@ disowns the frame if the value is :DESTROY.")
     (and pp (note-frame-pretty-name-changed fm frame pretty-name))
     (and cp (note-frame-command-table-changed fm frame command-table))))
 
+(defvar *take-back-frame-options* (constantly nil)
+  "A function that undoes what REINITIALIZE-INSTANCE did to the slots of a frame.")
+
+(defun frame-options-keeper (frame initargs)
+  "Return a function that gives the slots of FRAME that INITARGS set the values they have now."
+  (let ((functions '()))
+    (dolist (slot (c2mop:class-slots (class-of frame)))
+      (let ((name (c2mop:slot-definition-name slot)))
+        (when (or (eq name 'icon)
+                  (loop for key in initargs by #'cddr
+                          thereis (member key (c2mop:slot-definition-initargs slot))))
+          (push (if (slot-boundp frame name)
+                    (let ((value (slot-value frame name)))
+                      (lambda () (setf (slot-value frame name) value)))
+                    (lambda () (slot-makunbound frame name)))
+                functions))))
+    (lambda () (mapc #'funcall functions))))
+
 (defmethod reinitialize-instance :around
-    ((frame standard-application-frame) &key)
+    ((frame standard-application-frame) &rest initargs &key)
   (with-synchronization (frame-top-level-sheet frame)
       (let ((process (frame-process frame)))
         (or (null process) (eq process (current-process))))
-    (call-next-method)))
+    (let ((*take-back-frame-options* (frame-options-keeper frame initargs)))
+      (call-next-method))))
 
 (defmethod (setf frame-pretty-name) :after (new-value frame)
   (note-frame-pretty-name-changed (frame-manager frame) frame new-value))
@@ -300,18 +333,23 @@ disowns the frame if the value is :DESTROY.")
   ((frame :initarg :frame :reader frame-layout-changed-frame)))
 
 (defmethod (setf frame-current-layout) :around (name (frame application-frame))
-  (unless (eql name (frame-current-layout frame))
-    (call-next-method)
-    (when-let ((fm (frame-manager frame)))
-      (generate-panes fm frame)
-      (if-let ((tls (and (not (frame-resize-frame frame))
-                         (frame-top-level-sheet frame))))
-        (multiple-value-bind (width height)
-            (bounding-rectangle-size tls)
-          (layout-frame frame width height))
-        (layout-frame frame))
-      (note-frame-layout-changed fm frame)
-      (signal 'frame-layout-changed :frame frame))))
+  (let ((old-name (frame-current-layout frame))
+        (fm (frame-manager frame))
+        (tls (frame-top-level-sheet frame)))
+    (unless (eql name old-name)
+      (flet ((change ()
+               (call-next-method)
+               (when fm
+                 (generate-panes fm frame)
+                 (if (or (null tls) (frame-resize-frame frame))
+                     (layout-frame frame)
+                     (multiple-value-call #'layout-frame frame (bounding-rectangle-size tls))))))
+        (if (and fm tls)
+            (call-with-way-back frame old-name #'change (constantly nil))
+            (change)))
+      (when fm
+        (note-frame-layout-changed fm frame)
+        (signal 'frame-layout-changed :frame frame)))))
 
 (defmethod (setf frame-command-table) :after (new-table frame)
   (note-frame-command-table-changed (frame-manager frame) frame new-table))

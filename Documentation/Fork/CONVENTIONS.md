@@ -21,7 +21,13 @@ decisions and the phases.
   or merge other branches.
 - Do not start subagents or other agents.
 - Write the final report to `Documentation/Fork/reports/<name>.md`, commit
-  it, then send one line with its path to the lead with `hc send`.
+  it, then send one line with its path to the lead.
+- The repository is public. Reports, comments and commit messages name no
+  address of our servers, no path of our machines, no user and no session.
+  Write a variable: `$CARTULARY_URL` is our knowledge server, `$KEPT` the files
+  kept outside the repository, `$FRANZ` a checkout of Franz `clim2` and `$MUSEUM`
+  one of `lisp-machine-container-museum`. Merge with a message of your own,
+  `git merge -m "Merge next into w/NAME"`, since the default has the path in it.
 - A report states what was run and what it printed. A step that was not run
   is listed as not run.
 
@@ -32,7 +38,7 @@ decisions and the phases.
   `agent-job --memory-max 4G -- COMMAND ...`, one job at a time.
 - At most two builds run at once across all workers. Take a slot for every
   build, test, SBCL image or replay:
-  `flock -w 14400 ~/worktrees/.mcclim-slot.N agent-job --memory-max 4G -- COMMAND ...`
+  `flock -w 14400 SLOT.N agent-job --memory-max 4G -- COMMAND ...`
   with N 0 or 1 (pick one at random each time). Do not hold a slot while you
   read or think.
 - If a job is killed for memory, report it; do not raise the limit above 6G.
@@ -46,7 +52,7 @@ decisions and the phases.
 - GUI cases follow `Tests/gui/README.md` (`app.lisp`, `input.lisp` defining
   `exercise`).
 - `/tmp` is RAM-backed and small. Keep scratch files, build output and logs
-  under `/var/tmp/mcclim-<name>/`, set `TMPDIR` to it, and never save SBCL
+  in a directory of your own on disk, set `TMPDIR` to it, and never save SBCL
   cores or dumps in `/tmp`.
 - Never use the operator's `DISPLAY`. GUI runs use a private Xvfb.
 

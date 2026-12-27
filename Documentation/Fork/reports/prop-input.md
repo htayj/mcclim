@@ -65,7 +65,7 @@ replay and in the later sweep, so a timeout is the likely cause.
 ## Known failures
 
 "Spec" is the Franz copy of the specification,
-`~/projects/lisp-machine/evidence/clim/clim2/specs`. The two copies agree on
+`$FRANZ/specs`. The two copies agree on
 every passage cited here. "Franz" is the source in the same checkout; much of
 its input editor carries a Symbolics copyright. Nothing was run on Genera, so
 there is no statement below about observed Genera behaviour.
