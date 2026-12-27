@@ -19,6 +19,16 @@
                  (multiple-value-list (text-style-components (medium-text-style medium))))))
     (is (eq original (medium-text-style medium)))))
 
+(test medium.device-font-readers
+  (let* ((port (make-instance 'basic-port))
+         (style (make-device-font-text-style port "Courier")))
+    (is (device-font-text-style-p style))
+    (is (eq style (text-style-mapping port style)))
+    (multiple-value-bind (family face size) (text-style-components style)
+      (is (eql size (text-style-size style)))
+      (is (eql family (text-style-family style)))
+      (is (eql face (text-style-face style))))))
+
 (defclass polygon-only-medium (basic-medium)
   ((polygons :initform nil :accessor drawn-polygons)))
 
