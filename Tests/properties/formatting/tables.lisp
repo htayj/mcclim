@@ -400,6 +400,82 @@ cell or, if EQUALIZE, of the widest cell of the table."
     (holds (formatting-close-p left x))
     (holds (formatting-close-p top y))))
 
+(defproperty formatting.table.graphics-outside-the-rows
+    ((relative (gen-boolean)) (x (gen-integer-in 5 50)) (y (gen-integer-in 5 30)))
+    (:suite :mcclim.properties.formatting)
+  (let* ((table (formatting-table-capture (stream)
+                  (setf (stream-cursor-position stream) (values x y))
+                  (formatting-table (stream)
+                    (multiple-value-bind (u v) (if relative
+                                                   (stream-cursor-position stream)
+                                                   (values 0 0))
+                      (draw-rectangle* stream u v (+ u 5) (+ v 5)))
+                    (formatting-row (stream)
+                      (formatting-cell (stream) (draw-rectangle* stream 0 0 8 10))))))
+         (cell (first (first (formatting-table-lines table)))))
+    (holds (= (formatting-left table) x))
+    (holds (= (formatting-top table) y))
+    (holds (= (formatting-left cell) (if relative x (+ x x))))
+    (holds (= (formatting-top cell) (if relative y (+ y y))))))
+
+(defun formatting-table-with-gap (stream kind width &optional (first-width 5))
+  "A table whose first visible cell can start inside the grid."
+  (flet ((first-cell ()
+           (formatting-cell (stream :align-x (if (eq kind :center) :center :right)
+                                    :align-y :bottom
+                                    :min-width (if (eq kind :minimum) 12 0)
+                                    :min-height (if (eq kind :minimum) 15 0))
+             (unless (eq kind :empty-cell)
+               (draw-rectangle* stream 0 0 first-width 8))))
+         (last-cell ()
+           (formatting-cell (stream) (draw-rectangle* stream 0 0 width 12))))
+    (formatting-table (stream :equalize-column-widths (member kind '(:right :center :narrower))
+                              :x-spacing 4 :y-spacing 3)
+      (if (eq kind :empty-column)
+          (progn
+            (formatting-column (stream))
+            (formatting-column (stream) (first-cell))
+            (formatting-column (stream) (last-cell)))
+          (progn
+            (when (eq kind :empty-row) (formatting-row (stream)))
+            (formatting-row (stream) (first-cell) (last-cell)))))))
+
+(defun formatting-table-places (table)
+  (mapcar #'formatting-edges (cons table (formatting-find-records #'cell-output-record-p table))))
+
+(defproperty formatting.table.adjusting-again-keeps-the-cells-in-place
+    ((kind (gen-member :right :center :narrower :empty-column :empty-row :empty-cell :minimum))
+     (width (gen-integer-in 18 45)))
+    (:suite :mcclim.properties.formatting)
+  (classify kind)
+  (formatting-capture (stream)
+    (setf (stream-cursor-position stream) (values 28 19))
+    (let* ((shrink (eq kind :narrower))
+           (table (formatting-table-with-gap stream kind width (if shrink width 5)))
+           (before (formatting-table-places table))
+           (cells (formatting-find-records #'cell-output-record-p table))
+           (cell (if shrink (first cells) (second cells))))
+      (dotimes (i 3)
+        (adjust-table-cells table stream)
+        (holds (equalp (formatting-table-places table) before)))
+      (climi::move-output-record table 7 11)
+      (if shrink
+          (progn
+            (clear-output-record cell)
+            (with-output-to-output-record (stream nil nil :parent cell)
+              (draw-rectangle* stream 47 30 52 38)))
+          (let ((x (formatting-left cell)) (y (formatting-top cell)))
+            (with-output-to-output-record (stream nil nil :parent cell)
+              (draw-rectangle* stream x y (+ x width 10) (+ y 12)))))
+      (climi::format-output-record table stream)
+      (setf (stream-cursor-position stream) (values 35 30))
+      (let* ((fresh (formatting-table-with-gap stream kind (if shrink width (+ width 10))))
+             (expected (formatting-table-places fresh)))
+        (holds (equalp (formatting-table-places table) expected))
+        (dotimes (i 3)
+          (adjust-table-cells table stream)
+          (holds (equalp (formatting-table-places table) expected)))))))
+
 (defproperty formatting.table.text-starts-at-the-cursor
     ((words (gen-formatting-words)) (lines (gen-integer-in 0 3))
      (indentation (gen-integer-in 0 50)))

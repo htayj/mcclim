@@ -100,6 +100,26 @@
   formatting.line-breaks.no-margin-breaks-at-newlines
   " a" t)
 
+(define-regression formatting.table.graphics-outside-the-rows.at-zero
+    formatting.table.graphics-outside-the-rows nil 50 30)
+(define-regression formatting.table.graphics-outside-the-rows.at-the-cursor
+    formatting.table.graphics-outside-the-rows t 50 30)
+
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.right
+    formatting.table.adjusting-again-keeps-the-cells-in-place :right 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.center
+    formatting.table.adjusting-again-keeps-the-cells-in-place :center 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.narrower
+    formatting.table.adjusting-again-keeps-the-cells-in-place :narrower 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.empty-column
+    formatting.table.adjusting-again-keeps-the-cells-in-place :empty-column 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.empty-row
+    formatting.table.adjusting-again-keeps-the-cells-in-place :empty-row 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.empty-cell
+    formatting.table.adjusting-again-keeps-the-cells-in-place :empty-cell 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.minimum
+    formatting.table.adjusting-again-keeps-the-cells-in-place :minimum 21)
+
 (define-regression formatting.table.graphics-align-at-the-bottom.pin-1
   formatting.table.graphics-align-at-the-bottom
   ((:box 1 1) (:box 1 2)))
