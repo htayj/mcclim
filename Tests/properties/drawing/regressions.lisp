@@ -203,3 +203,31 @@
 (define-regression drawing.design.only-transparent-ink-is-not-drawn.transparent
   drawing.design.only-transparent-ink-is-not-drawn (medium-draw-rectangle* 1 2 8 9 t)
   :transparent)
+
+(define-regression drawing.shape.points-or-positions.arrow
+    drawing.shape.points-or-positions
+  :arrow 10 12 20 30 (nil t) (:head-length 10 :head-width 6 :head-filled nil :line-thickness 1))
+
+(define-regression drawing.shape.points-or-positions.oval
+    drawing.shape.points-or-positions
+  :oval 30 30 20 8 (t t) (:head-length 10 :head-width 6 :head-filled nil :line-thickness 1))
+
+(define-regression drawing.shape.arrow.one-head
+    drawing.shape.arrow
+  (12 32) (52 32) nil t (:head-length 6 :head-width 10 :head-filled nil :line-thickness 1))
+
+(define-regression drawing.shape.arrow.filled-heads
+    drawing.shape.arrow
+  (32 12) (32 52) t t (:head-length 6 :head-width 10 :head-filled t :line-thickness 2))
+
+(define-regression drawing.shape.arrow.no-head
+    drawing.shape.arrow
+  (12 12) (40 52) nil nil (:head-length 6 :head-width 10 :head-filled nil :line-thickness 3))
+
+(define-regression drawing.shape.arrow.short-with-two-heads
+    drawing.shape.arrow
+  (0 1) (-1 0) t t (:head-length 4 :head-width 2 :head-filled nil :line-thickness 1))
+
+(define-regression drawing.shape.arrow.shorter-than-its-head
+    drawing.shape.arrow
+  (0 0) (-1 0) nil t (:head-length 8 :head-width 2 :head-filled nil :line-thickness 1))

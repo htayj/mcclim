@@ -157,6 +157,11 @@ frame is listed, and no more after two further menus.
   `frame-standard-output` methods and command parsers.
 - `shrink-frame`, and faults while a window is hidden.
 - Which references apply to a lost connection and a refused window: Genera was not asked.
+- The head of an unfilled arrow is longer than `:head-length` when it is narrow and the line thick,
+  about 12 instead of 8 for a length of 8, a width of 2 and a thickness of 1: the tip is moved back
+  so that the joint ends at the point. An arrow with two heads that is shorter than both is a
+  rhombus, whose points lie about two pixels beyond the ends. The law `drawing.shape.arrow` bounds
+  both. Franz and Genera were not compared.
 - The deep budget.
 
 ## Effects on in-tree applications
