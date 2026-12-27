@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/conformance [--deep] [--seed N] [--suite NAME] SUBJECT...
+
+Runs the property suite of backends, Tests/properties/backend, for each SUBJECT:
+clx, clx-fb, sdl2 or any other one that the suite knows. Each has a private Xvfb of
+its own, and all run at the same time. Prints the output of each and exits nonzero
+if one fails.
+
+  --deep        use the deep budget instead of the quick one
+  --seed N      use this master seed instead of a random one
+  --suite NAME  run one module, backend by default
+
+To run one trial again: MCCLIM_PROPERTY_REPLAY=NAME:SEED:TRIAL:SIZE scripts/conformance SUBJECT
+USAGE
+}
+
+export MCCLIM_PROPERTY_SUITE=backend
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --deep) export MCCLIM_PROPERTY_BUDGET=deep; shift ;;
+    --seed|--suite)
+      [ $# -ge 2 ] || { usage >&2; exit 2; }
+      variable=${1#--}
+      export "MCCLIM_PROPERTY_${variable^^}=$2"
+      shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    -*) usage >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+[ $# -gt 0 ] || { usage >&2; exit 2; }
+
+source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
+trap 'rm -rf "$scratch"' EXIT
+
+export XDG_RUNTIME_DIR="$scratch/runtime"
+mkdir -m 700 "$XDG_RUNTIME_DIR"
+
+checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
+use_build_directory "$build_cache/$checkout_id"
+
+lisp=(sbcl --noinform --no-sysinit --no-userinit --non-interactive
+      --load "$MCCLIM_ROOT/scripts/run-properties.lisp")
+log="$scratch/build.log"
+MCCLIM_BACKEND="$*" MCCLIM_PROPERTY_STAGE=build run_to_end \
+  flock "$build_cache/$checkout_id.lock" "${lisp[@]}" > "$log" 2>&1 || {
+  grep -vE '^[0-9]+: ' "$log" | tail -n 80
+  echo "FAIL: the property system did not build without warnings"
+  exit 1
+}
+
+run_subject() {
+  export MCCLIM_BACKEND=$1 MCCLIM_RUN_END="$scratch/run-end-$1"
+  local status=0
+  timeout --kill-after=10 1800 \
+    xvfb-run --wait=0 --server-num=$((100 + ($$ + $2 * 97) % 10000)) -a \
+    -s '-r -noreset -nolisten tcp -screen 0 1280x900x24' \
+    "${lisp[@]}" > "$scratch/$1.log" 2>&1 || status=$?
+  if [ "$status" -eq 0 ] && [ ! -s "$MCCLIM_RUN_END" ]; then
+    echo "The run stopped before its end with exit status 0" >> "$scratch/$1.log"
+    status=125
+  fi
+  return "$status"
+}
+
+pids=()
+for subject in "$@"; do
+  run_subject "$subject" "${#pids[@]}" &
+  pids+=($!)
+done
+
+result=0
+for subject in "$@"; do
+  status=0
+  wait "${pids[0]}" || status=$?
+  pids=("${pids[@]:1}")
+  echo "=== $subject"
+  cat "$scratch/$subject.log"
+  if [ "$status" -eq 0 ]; then
+    echo "PASS $subject"
+  else
+    echo "FAIL $subject (exit status $status)"
+    result=1
+  fi
+done
+exit "$result"

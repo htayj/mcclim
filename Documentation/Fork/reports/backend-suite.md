@@ -51,9 +51,44 @@ does not have, in `null`.
 The first five rows and SVG are held by the backend suite, SDL2 by the replay
 `port-timeout`.
 
-SVG is a subject of the suite from here on. It has two known failures: `find-port` with
-the same path gives a new port each time, because the path gets an id of its own, and
-`port-modifier-state` has no method.
+SVG is a subject of the suite from here on.
+
+## Step 2: every backend
+
+`scripts/conformance SUBJECT...` builds once and runs each subject with an X server of its
+own, all at the same time. The nine subjects take about a minute and a half with the build.
+`raster`, `ps`, `pdf` and `svg` need no display, so the ordinary property run has them too.
+
+| Subject | Known failures |
+|---|---|
+| `clx`, `clx-fb` | `port.ends-quietly` |
+| `raster` | `graft.found-again`: the graft says `:graphics` whatever was asked for, so `find-graft` makes a new one each time |
+| `svg` | `port.found-again`: each output has a port of its own, which is wanted |
+| `scripted`, `null`, `sdl2`, `ps`, `pdf` | none |
+
+**A destroyed port on CLX.** `destroy-port` closes the display and only then stops the event
+process. In between that process reads from a closed display and signals an error that
+nobody handles; a Lisp without a debugger ends. The first run of the suite ended this way on
+`clx` and `clx-fb`. The property `port.ends-quietly` finds and destroys ports, with and
+without a short pause between the two steps, and collects the errors of other processes.
+The mend belongs to other work; until then the failure is known.
+
+Mended here:
+
+| Where | Before | Now |
+|---|---|---|
+| Core: `port-modifier-state` of a port without a method, that is RasterImage, PostScript, PDF and SVG | no method | 0 |
+| CLX: `port-modifier-state` | the modifiers and three flags | the modifiers, as on the other backends |
+
+The other properties run without processes where a backend allows it, so that nothing but the
+property reads events. SDL2 is listed as lacking `:single-process`, for the reason under
+Open; the replay `port-timeout` holds its timeout instead.
+
+A wait function that becomes true is asked for at the latest when the timeout ends. Without
+a timeout CLX and SDL2 ask again only when an event arrives, so the property gives one.
+
+`port.ends-quietly` has no planted defect: no subject that runs without a display has an
+event process. The two backends that fail it show that it can fail.
 
 ## Open
 

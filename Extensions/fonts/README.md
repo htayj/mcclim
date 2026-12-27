@@ -46,6 +46,14 @@ it is dependent on the backend which uses `mcclim-native-ttf`).
   CLIM apps are, and the lack of WYSIWYG document editors crying out
   for perfect text spacing in small fonts, we don't really need this.
 
+## Saved images
+
+The native TrueType backend can be loaded before saving a closed application.
+The optional `mcclim-fonts/clx-freetype` backend cannot. Its libraries allocate
+a FreeType handle and an outline callback table at load time, even without a
+port. Their addresses do not survive saving and restarting SBCL. Use `:clx-ttf`
+instead, or load the optional system only after restarting.
+
 ## fontconfig
 
 One of this component responsibilities is responsible for

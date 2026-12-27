@@ -1,0 +1,14 @@
+diff --git a/Toolkits/CLIM/panes/stream-panes.lisp b/Toolkits/CLIM/panes/stream-panes.lisp
+index 76467365..e3a11461 100644
+--- a/Toolkits/CLIM/panes/stream-panes.lisp
++++ b/Toolkits/CLIM/panes/stream-panes.lisp
+@@ -234,8 +234,7 @@
+        (painted-by-stream-methods-p pane)))
+ 
+ (defmethod move-keeps-pixels-p ((pane clim-stream-pane))
+-  (and (growth-keeps-pixels-p pane)
+-       (not (typep pane 'sheet-mute-repainting-mixin))))
++  nil)
+ 
+ (defmethod move-keeps-pixels-p ((pane spacing-pane))
+   (every (lambda (child)

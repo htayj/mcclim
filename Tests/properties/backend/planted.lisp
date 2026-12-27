@@ -34,7 +34,7 @@
   (lambda (port &key wait-function timeout)
     (let ((values (multiple-value-list
                    (call-original port :wait-function wait-function :timeout timeout))))
-      (if (or timeout (first values))
+      (if (first values)
           (values-list values)
           (values nil :timeout)))))
 

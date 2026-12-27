@@ -143,3 +143,46 @@
       (if (typep grown '(or climi::everywhere-region climi::nowhere-region))
           grown
           (bounding-rectangle grown)))))
+
+;;; When a body runs
+
+(define-planted-defect redisplay.missing-cache-value-is-compared
+    (:suite :mcclim.properties.redisplay :function climi::update-output-record)
+  (lambda (record stream cache-value all-new)
+    (call-original record stream
+                   (if (eq cache-value 'climi::no-cache-value) :missing cache-value)
+                   all-new)))
+
+(define-planted-defect redisplay.all-new-reaches-the-bodies-inside
+    (:suite :mcclim.properties.redisplay :function climi::update-output-record)
+  (lambda (record stream cache-value all-new)
+    (when all-new (climi::clear-map record))
+    (call-original record stream cache-value all-new)))
+
+(define-planted-defect redisplay.old-record-takes-its-successor-along
+    (:suite :mcclim.properties.redisplay :function climi::delete-record-from-map)
+  (lambda (map record)
+    (climi::delete-from-map map (output-record-unique-id record)
+                            (climi::output-record-id-test record))))
+
+(define-planted-defect redisplay.ordinary-record-is-left-out
+    (:suite :mcclim.properties.redisplay
+     :method (redisplay-output-record (output-record climi::updating-output-stream-mixin)))
+  (constantly nil))
+
+;;; What the caches hold
+
+(define-planted-defect redisplay.decached-record-stays
+    (:suite :mcclim.properties.redisplay
+     :method (decache-child-output-record
+              (climi::updating-output-map-mixin updating-output-record t)))
+  (constantly nil))
+
+(define-planted-defect redisplay.removed-record-comes-back
+    (:suite :mcclim.properties.redisplay :function climi::removed-from-history-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.cleared-history-keeps-its-cache
+    (:suite :mcclim.properties.redisplay
+     :method (clear-output-record :after (stream-output-history-mixin)))
+  (constantly nil))
