@@ -1014,6 +1014,60 @@ Object sizes below do not include unused space on partially filled pages.
   (128 bytes in all). The probe itself uses a semaphore to wait for the
   frame thread.
 
+### Which X objects stay
+
+We repeated the CLX test without an event thread. After each action we
+waited for the server and handled pending events. We counted entries in
+the display's resource map, not just calls to make and free resources.
+
+* 500 five-pane frames left 500 windows. A search from a weak pointer
+  led through a vector of the resource map to the live display.
+* With a further frame open, 500 eight-item menus closed with Escape
+  left another 500 windows and **1,500 plain drawables**. A menu used
+  three successive pixmaps for its back buffer as it changed size.
+* We drew 500 patterns, every other one containing a tiled pattern.
+  After each 100 we collected garbage and freed the collected resources
+  on the drawing thread. The map held four pixmaps after each batch,
+  none after closing the last frame. In all, 4,004 pixmaps, 7,005 graphics
+  contexts and 4,005 pictures were made and as many freed. The number
+  of cursors stayed at 25.
+
+`destroy-window` removed the id. Decoding a later `UnmapNotify` for
+that id put a new `xlib:window` in the map. It had no sheet. `DestroyNotify`
+found it there. Likewise, the replies to `CopyArea` (`NoExposure` and
+`GraphicsExpose`) put the three freed pixmap ids back as `xlib:drawable`.
+These are Lisp objects, not live windows and pixmaps on the server. But
+CLX skips occupied ids when choosing the next one. Forcing the allocator
+to try a released id **before** event decoding also showed why removing
+an id unconditionally would be wrong: the old event then named the new
+window or pixmap.
+
+### How much a cached row costs
+
+We compared three cases in the same five-pane frame: no change, a change
+to row three in view, and a change to the last row out of view. Each
+case warmed up three times, then ran 60 times for 50 rows or ten times
+for 500. The table displayer ran once per pass. The row bodies ran zero
+or one time per pass as intended. Here are mean **KB allocated per pass**
+without profiling hooks, including forcing the output.
+
+| Backend | Rows | Unchanged | Third row | Last row |
+|---|---:|---:|---:|---:|
+| CLX-TTF | 50 | 829 | 985 | 866 |
+| SDL2 | 50 | 832 | 990 | 870 |
+| CLX-TTF | 500 | 8,343 | 8,421 | 8,311 |
+| SDL2 | 500 | 8,336 | 8,443 | 8,281 |
+
+Ten times as many unchanged rows cost ten times as much: about 16.7 KB
+per row. Wrapping groups of functions and subtracting nested calls changed
+total allocation by less than 2%. The process counter advances in blocks,
+so the shares are approximate. For a visible change in 500 rows on either
+backend, moving the 499 reused rows in `compute-new-output-records/update-parent`
+cost about 2.8 MB, closing text records another 2.8 MB, comparing places
+and drawing order 1.35 MB, laying out the table 0.59 MB and inserting it
+0.58 MB. Repainting cost about 0.12 MB, much as for 50 rows. Neither
+unchanged case repainted the pane.
+
 ## Opening a window that scrolls
 
 This is a separate test of opening and closing an **additional** window,
