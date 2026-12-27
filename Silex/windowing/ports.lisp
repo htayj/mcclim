@@ -657,6 +657,9 @@
                    port)
   (make-graft port :orientation orientation :units units))
 
+(defmethod port-modifier-state ((port basic-port))
+  +no-key+)
+
 (defmethod port-force-output ((port basic-port))
   (values))
 
