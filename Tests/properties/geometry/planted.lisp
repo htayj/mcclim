@@ -71,3 +71,8 @@
      :method (region-contains-region-p (climi::standard-region-complement bounding-rectangle)))
   (lambda (a b)
     (not (region-intersects-region-p a (region-complement b)))))
+
+(define-planted-defect geometry.interrupted-lines-are-compared-as-sets
+    (:suite :mcclim.properties.geometry :function climi::slice-contains-line-p)
+  (lambda (slice line)
+    (region-equal line (region-intersection line slice))))

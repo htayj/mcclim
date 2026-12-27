@@ -38,14 +38,14 @@
 (define-planted-defect formatting.fills-one-word-too-many
     (:suite :mcclim.properties.formatting :function climi::stream-text-break)
   (lambda (stream cursor record start fresh-line-p)
-    (let* ((break (call-original stream cursor record start fresh-line-p))
-           (length (climi::text-output-record-length record))
-           (next (1+ break)))
+    (let ((break (call-original stream cursor record start fresh-line-p))
+          (length (climi::text-output-record-length record)))
       (block nil
-        (climi::map-over-text-items (lambda (item index)
-                                      (when (eql item #\space)
-                                        (return (1+ index))))
-                                    record :start (min next length) :end length)
+        (when break
+          (climi::map-over-text-items (lambda (item index)
+                                        (when (eql item #\space)
+                                          (return (1+ index))))
+                                      record :start (min (1+ break) length) :end length))
         break))))
 
 (define-planted-defect formatting.fills-one-word-too-few

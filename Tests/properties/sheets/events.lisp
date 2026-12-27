@@ -397,7 +397,7 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
       (funcall function port world))))
 
 (defun sheets-grafted-or-null-p (sheet)
-  (or (null sheet) (sheet-grafted-p sheet)))
+  (or (null sheet) (sheets-below-a-graft-p sheet)))
 
 (defmacro define-sheets-hygiene-property (name (port sheet) prepare law)
   "PREPARE gives SHEET a role in PORT. LAW must hold after SHEET is degrafted."
@@ -461,7 +461,7 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
    (lambda (port world)
      (declare (ignore world))
      (loop for sheet being the hash-keys of (climi::port-cursors port)
-           do (holds (sheet-grafted-p sheet))))
+           do (holds (sheets-below-a-graft-p sheet))))
    depth
    (lambda (port sheet)
      (loop for (index cursor) in cursors
@@ -800,7 +800,7 @@ that many were made."
 (defun sheets-consume (event)
   (let ((sheet (event-sheet event)))
     (setf *sheets-handled* '())
-    (cond ((sheet-grafted-p sheet)
+    (cond ((sheets-below-a-graft-p sheet)
            (with-output-buffered (sheet)
              (handle-event sheet event))
            (holds (equal *sheets-handled* (list (list sheet event)))))
