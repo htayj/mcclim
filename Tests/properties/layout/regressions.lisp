@@ -207,3 +207,27 @@
 (define-regression layout.dialog.fields-keep-their-records.pin-1
     layout.dialog.fields-keep-their-records
   :list 1)
+
+(define-regression layout.run.frame-is-closed-when-its-top-level-returns.pin-1
+    layout.run.frame-is-closed-when-its-top-level-returns
+  :enabled (:frame-exit :close-button :error))
+
+(define-regression layout.run.frame-is-closed-when-its-top-level-returns.pin-2
+    layout.run.frame-is-closed-when-its-top-level-returns
+  :shrunk (:abort :frame-exit))
+
+(define-regression layout.run.one-of-two-processes-runs-the-frame.pin-1
+    layout.run.one-of-two-processes-runs-the-frame
+  :enabled)
+
+(define-regression layout.run.second-call-returns-at-once.pin-1
+    layout.run.second-call-returns-at-once
+  :disowned t)
+
+(define-regression layout.run.second-call-returns-at-once.pin-2
+    layout.run.second-call-returns-at-once
+  :disabled nil)
+
+(define-regression layout.run.frame-of-a-dead-process-runs-again.pin-1
+    layout.run.frame-of-a-dead-process-runs-again
+  :disabled)

@@ -25,6 +25,10 @@
 
 (define-regression sheets.mirrors.enable-ungrafted.pin-1 sheets.mirrors.enable-ungrafted
   :top nil)
+(define-regression sheets.hygiene.focus.pin-1 sheets.hygiene.focus 2)
+(define-regression sheets.hygiene.pointer-sheet.pin-1 sheets.hygiene.pointer-sheet 2)
+(define-regression sheets.hygiene.focus-in-closed-window.pin-1
+  sheets.hygiene.focus-in-closed-window 2)
 (define-regression sheets.mirrors.icon-ungrafted.pin-1 sheets.mirrors.icon-ungrafted)
 (define-regression sheets.mirrors.cursor-ungrafted.pin-1 sheets.mirrors.cursor-ungrafted
   :leaf)

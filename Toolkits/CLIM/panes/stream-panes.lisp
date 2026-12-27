@@ -27,6 +27,7 @@
                             #+ (or) sheet-leaf-mixin
                             basic-pane)
   ((redisplay-needed :initarg :display-time)
+   (display-time :initarg :display-time :reader pane-display-time)
    (display-function :initform (constantly nil)
                      :initarg :display-function
                      :accessor pane-display-function))
@@ -34,6 +35,23 @@
   (:documentation
    "This class implements a pane that supports the CLIM graphics,
     extended input and output, and output recording protocols."))
+
+(defmethod stream-drawing-p :around ((pane clim-stream-pane))
+  (and (not (pane-awaits-layout-p pane))
+       (call-next-method)))
+
+(defmethod note-sheet-grafted :around ((pane clim-stream-pane))
+  (if (pane-awaits-layout-p pane)
+      (let ((cursor (stream-text-cursor pane)))
+        (letf (((cursor-position cursor) (cursor-position cursor))
+               ((cursor-offset cursor) (cursor-offset cursor))
+               ((cursor-extent cursor) (cursor-extent cursor)))
+          (call-next-method)))
+      (call-next-method)))
+
+(defmethod note-pane-in-new-layout :after ((pane clim-stream-pane))
+  (when (eq (pane-display-time pane) t)
+    (setf (pane-needs-redisplay pane) t)))
 
 (defmethod (setf pane-foreground) :after (ink (pane clim-stream-pane))
   (when-let ((medium (%sheet-medium pane)))

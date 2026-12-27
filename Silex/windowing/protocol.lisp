@@ -94,11 +94,13 @@
 focus. STATE argument is T when the sheet gains focus and NIL otherwise. This
 is a McCLIM extension."))
 (defgeneric note-sheet-gain-focus (sheet)
-  (:documentation "Called after SHEET has received the keyboard input focus.")
+  (:documentation "Called after SHEET has received the keyboard input focus, in the process that
+sets the focus.")
   (:method (sheet)
     (declare (ignore sheet))))
 (defgeneric note-sheet-lose-focus (sheet)
-  (:documentation "Called after SHEET has lost the keyboard input focus.")
+  (:documentation "Called after SHEET has lost the keyboard input focus, in the process that
+sets the focus.")
   (:method (sheet)
     (declare (ignore sheet))))
 (defgeneric distribute-event (port event))
@@ -280,6 +282,10 @@ and button states of the pointer."))
 (pledge :macro with-sheet-medium ((medium sheet) &body body))
 (pledge :macro with-sheet-medium-bound ((medium sheet) &body body))
 (defgeneric invoke-with-sheet-medium (cont sheet))
+(defgeneric sheet-medium-port (sheet)
+  (:documentation "The port that makes a medium for output to SHEET, or NIL if SHEET takes none.")
+  (:method (sheet)
+    (port sheet)))
 (defgeneric invoke-with-sheet-medium-bound (cont medium sheet))
 (defgeneric sheet-medium (instance))
 

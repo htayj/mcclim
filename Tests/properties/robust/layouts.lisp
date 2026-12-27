@@ -1,0 +1,397 @@
+;;; The named panes of a frame when its layout changes
+
+(cl:in-package #:clim-properties)
+
+(defvar *kept-displays* 0)
+
+(defvar *kept-focus-calls* '())
+
+(defun kept-display-once (frame pane)
+  (declare (ignore frame))
+  (incf *kept-displays*)
+  (format pane "displayed~%"))
+
+(defun kept-display-rows (frame pane)
+  (declare (ignore frame))
+  (dotimes (row 4)
+    (updating-output (pane :unique-id row :cache-value row)
+      (format pane "row ~D~%" row))))
+
+(defun kept-note-focus (state)
+  (lambda (gadget)
+    (declare (ignore gadget))
+    (push state *kept-focus-calls*)))
+
+(define-application-frame kept-frame ()
+  ((script :initform '() :accessor kept-script))
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (talk :interactor :width 200 :height 60)
+          (out :application :width 200 :height 60 :display-time nil :end-of-line-action :allow)
+          (once :application :width 200 :height 40 :display-time t
+                             :display-function 'kept-display-once)
+          (rows :application :width 200 :height 60 :incremental-redisplay t
+                             :display-time :command-loop :display-function 'kept-display-rows)
+          (field (make-pane 'text-field :value "first" :focus-in-callback (kept-note-focus :in)
+                                        :focus-out-callback (kept-note-focus :out)))
+          (editor (make-pane 'text-editor :value "first" :ncolumns 20 :nlines 3)))
+  (:layouts (all (vertically () talk out once rows field editor))
+            (turned (vertically () field rows (horizontally () out talk)))
+            (few (vertically () talk editor))))
+
+(defparameter *kept-layouts*
+  '((all talk out once rows field editor) (turned field rows out talk) (few talk editor)))
+
+(defmethod read-frame-command ((frame kept-frame) &key stream)
+  (declare (ignore stream))
+  (alexandria:if-let ((step (pop (kept-script frame))))
+    (progn (funcall step frame) nil)
+    (frame-exit frame)))
+
+(defun kept-panes (frame)
+  "The streams and the gadgets of FRAME by name, while its layout shows all of them."
+  (loop for name in (rest (first *kept-layouts*))
+        collect (cons name (or (climi::find-pane-of-type (find-pane-named frame name) 'clim-stream-pane)
+                               (find-pane-named frame name)))))
+
+(defun kept-pane (panes name)
+  (cdr (assoc name panes)))
+
+(defun kept-shown-p (frame name)
+  (member name (rest (assoc (frame-current-layout frame) *kept-layouts*))))
+
+(defun kept-call-with-frames (count function)
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let ((*kept-displays* 0)
+           (*kept-focus-calls* '())
+           (frames (loop repeat count
+                         collect (make-application-frame
+                                  'kept-frame :frame-manager (find-frame-manager :port port)))))
+       (unwind-protect (apply function frames)
+         (mapc #'layout-disown frames))))))
+
+(defun kept-change-layout (frame layout)
+  (let ((*application-frame* frame))
+    (setf (frame-current-layout frame) layout)
+    (redisplay-frame-panes frame)))
+
+(defun kept-scroll-position (pane)
+  (multiple-value-list (bounding-rectangle-position (pane-viewport-region pane))))
+
+(defun kept-write (pane what)
+  (ecase what
+    (:lines (format pane "one~%two~%"))
+    (:part (write-string "part" pane))
+    (:line (draw-line* pane 5 5 40 30))
+    (:styled (with-text-style (pane (make-text-style :fix :bold 18))
+               (format pane "bold~%")))
+    (:bordered (surrounding-output-with-border (pane)
+                 (write-string "in a border" pane))
+     (terpri pane))
+    (:presentation (with-output-as-presentation (pane 3 'integer)
+                     (princ 3 pane)))
+    (:table (formatting-table (pane)
+              (dotimes (row 2)
+                (formatting-row (pane)
+                  (dotimes (column 2)
+                    (formatting-cell (pane) (princ (+ row column) pane)))))))
+    (:clear (window-clear pane))
+    (:top (scroll-extent pane 0 0)))
+  (force-output pane))
+
+(defun kept-records (pane)
+  "The records and the cursor of PANE."
+  (let ((records '()))
+    (labels ((visit (record)
+               (if (typep record 'displayed-output-record)
+                   (push (cons (class-name (class-of record))
+                               (multiple-value-list (bounding-rectangle* record)))
+                         records)
+                   (map-over-output-records #'visit record))))
+      (visit (stream-output-history pane)))
+    (list (multiple-value-list (stream-cursor-position pane)) (reverse records))))
+
+(define-generator gen-kept-output () #'keywordp
+  (gen-member :lines :part :line :styled :bordered :presentation :table :clear :top))
+
+(define-generator gen-kept-operation () (constantly t)
+  (frequency
+   (4 (tuple :layout (gen-member 'all 'turned 'few)))
+   (2 (tuple :layout-and-scroll (gen-member 'all 'turned) (gen-member -30 7 30)))
+   (4 (tuple :write (gen-kept-output)))
+   (2 (tuple :value (gen-member 'field 'editor) (gen-member "" "second" "third value")))
+   (1 (tuple :widen (gen-member 'out 'editor) (gen-member 90 250)))))
+
+(defun kept-perform (operation frame panes)
+  (destructuring-bind (kind argument &optional value) operation
+    (ecase kind
+      (:layout (kept-change-layout frame argument))
+      (:layout-and-scroll (kept-change-layout frame argument)
+       (let ((out (kept-pane panes 'out)))
+         (scroll-extent out 0 (max 0 (+ value (second (kept-scroll-position out)))))))
+      (:write (kept-write (kept-pane panes 'out) argument))
+      (:value (setf (gadget-value (kept-pane panes argument)) value))
+      (:widen (change-space-requirements (kept-pane panes argument) :width value)))))
+
+(defun kept-compare (panes others)
+  (dolist (name '(out rows))
+    (holds (equalp (kept-records (kept-pane others name)) (kept-records (kept-pane panes name)))
+           "the output of ~A" name))
+  (dolist (name '(field editor))
+    (holds (equal (gadget-value (kept-pane others name)) (gadget-value (kept-pane panes name)))
+           "the value of ~A" name)))
+
+(defproperty layout.change.panes-are-kept
+    ((operations (list (gen-kept-operation) :min-length 1 :max-length 8)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "A frame that changes its layout has the same panes with the same contents as one that does
+not, also after output to a pane that is not in the layout."
+  (kept-call-with-frames
+   2
+   (lambda (frame other)
+     (mapc #'enable-frame (list frame other))
+     (mapc #'redisplay-frame-panes (list frame other))
+     (let* ((panes (kept-panes frame))
+            (others (kept-panes other))
+            (window (sheet-mirror (frame-top-level-sheet frame))))
+       (dolist (operation operations)
+         (classify (first operation))
+         (kept-perform operation frame panes)
+         (unless (member (first operation) '(:layout :layout-and-scroll))
+           (kept-perform operation other others))
+         (kept-compare panes others)
+         (loop for (name . pane) in panes
+               do (holds (eq (and (kept-shown-p frame name) t) (and (sheet-grafted-p pane) t))))
+         (robust-check-differences window (robust-repaint-differences window)))
+       (kept-change-layout frame 'all)
+       (holds (equal panes (kept-panes frame)))
+       (kept-compare panes others)))))
+
+(defproperty layout.change.output-to-an-absent-pane-is-there-when-it-returns
+    ((before (list (gen-kept-output) :max-length 2))
+     (absent (list (gen-kept-output) :min-length 1 :max-length 4)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (kept-call-with-frames
+   2
+   (lambda (frame other)
+     (mapc #'enable-frame (list frame other))
+     (let ((out (kept-pane (kept-panes frame) 'out))
+           (present (kept-pane (kept-panes other) 'out)))
+       (dolist (what before)
+         (kept-write out what)
+         (kept-write present what))
+       (kept-change-layout frame 'few)
+       (dolist (what absent)
+         (kept-write out what)
+         (kept-write present what))
+       (kept-change-layout frame 'all)
+       (holds (equalp (second (kept-records present)) (second (kept-records out))))
+       (holds (equalp (kept-scroll-position present) (kept-scroll-position out)))
+       (let ((window (sheet-mirror (frame-top-level-sheet frame))))
+         (robust-check-differences window (robust-repaint-differences window)))))))
+
+(defproperty layout.change.text-cursor-stays-where-it-was
+    ((x (gen-integer-in 0 100)) (y (gen-integer-in 0 100)) (absent (gen-member nil :part :lines))
+     (layout (gen-member 'turned 'few)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (kept-call-with-frames
+   1
+   (lambda (frame)
+     (enable-frame frame)
+     (let ((out (kept-pane (kept-panes frame) 'out)))
+       (flet ((place ()
+                (multiple-value-list (stream-cursor-position out))))
+         (stream-set-cursor-position out x y)
+         (kept-change-layout frame layout)
+         (holds (equalp (list x y) (place)))
+         (when absent
+           (kept-write out absent))
+         (let ((after (place)))
+           (kept-change-layout frame 'all)
+           (holds (equalp after (place)))))))))
+
+(defproperty layout.change.scrolled-pane-stays-where-it-was
+    ((lines (gen-integer-in 0 40)) (amount (gen-integer-in 0 300))
+     (layouts (list (gen-member 'turned 'few) :min-length 1 :max-length 3)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (kept-call-with-frames
+   1
+   (lambda (frame)
+     (enable-frame frame)
+     (let ((out (kept-pane (kept-panes frame) 'out)))
+       (flet ((place ()
+                (multiple-value-list (bounding-rectangle* (pane-viewport-region out)))))
+         (dotimes (line lines)
+           (format out "line ~D~%" line))
+         (force-output out)
+         (scroll-extent out 0 (min amount (max 0 (- (bounding-rectangle-height out)
+                                                    (bounding-rectangle-height
+                                                     (pane-viewport-region out))))))
+         (let ((before (place)))
+           (dolist (layout layouts)
+             (kept-change-layout frame layout))
+           (kept-change-layout frame 'all)
+           (holds (equalp before (place)))))))))
+
+(defproperty layout.change.size-options-go-back
+    ((name (gen-member 'out 'editor)) (width (gen-member 90 250))
+     (layout (gen-member 'turned 'few)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (kept-call-with-frames
+   1
+   (lambda (frame)
+     (let* ((pane (kept-pane (kept-panes frame) name))
+            (before (climi::pane-user-width pane)))
+       (change-space-requirements pane :width width)
+       (kept-change-layout frame layout)
+       (kept-change-layout frame 'all)
+       (holds (equal before (climi::pane-user-width pane)))))))
+
+(defproperty layout.change.keyboard-stays-with-its-pane
+    ((name (gen-member 'field 'editor 'talk))
+     (layouts (list (gen-member 'all 'turned 'few) :min-length 1 :max-length 4)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The pane with the keyboard keeps it as long as it is in the layout. Then the interactor
+gets it, and the callbacks of the field are called only when it loses or receives it."
+  (kept-call-with-frames
+   1
+   (lambda (frame)
+     (let ((panes '()) (expected name))
+       (flet ((focus ()
+                (car (rassoc (port-keyboard-input-focus (port frame)) panes)))
+              (settle ()
+                (loop for event = (event-read-no-hang (frame-top-level-sheet frame))
+                      while event do (handle-event (event-sheet event) event))))
+         (setf (kept-script frame)
+               (append
+                (list (lambda (frame)
+                        (setf panes (kept-panes frame))
+                        (setf (port-keyboard-input-focus (port frame)) (kept-pane panes name))
+                        (settle)
+                        (setf *kept-focus-calls* '())))
+                (loop for layout in layouts
+                      collect (let ((layout layout))
+                                (lambda (frame)
+                                  (setf (frame-current-layout frame) layout)))
+                      collect (let ((layout layout))
+                                (lambda (frame)
+                                  (settle)
+                                  (unless (member expected (rest (assoc layout *kept-layouts*)))
+                                    (setf expected 'talk))
+                                  (holds (eq layout (frame-current-layout frame)))
+                                  (holds (eq expected (focus))))))
+                (list (lambda (frame)
+                        (declare (ignore frame))
+                        (unless (and (eq name 'field) (not (eq expected 'field)))
+                          (holds (null *kept-focus-calls*)))))))
+         (run-frame-top-level frame))))))
+
+(defproperty layout.change.display-function-runs-when-its-pane-returns
+    ((layouts (list (gen-member 'all 'turned 'few) :min-length 1 :max-length 5)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (kept-call-with-frames
+   1
+   (lambda (frame)
+     (enable-frame frame)
+     (redisplay-frame-panes frame)
+     (let ((once (kept-pane (kept-panes frame) 'once)) (expected 1))
+       (dolist (layout layouts)
+         (when (and (eq layout 'all) (not (eq (frame-current-layout frame) 'all)))
+           (incf expected))
+         (kept-change-layout frame layout)
+         (redisplay-frame-panes frame)
+         (holds (= expected *kept-displays*))
+         (holds (= 1 (length (second (kept-records once))))))))))
+
+(define-regression layout.change.panes-are-kept.absent-output
+  layout.change.panes-are-kept
+  ((:layout few) (:write :lines) (:write :bordered) (:write :table) (:layout turned)
+   (:write :lines)))
+
+(define-regression layout.change.panes-are-kept.part-of-a-line
+  layout.change.panes-are-kept ((:write :part) (:layout turned) (:write :part)))
+
+(define-regression layout.change.panes-are-kept.scrolled-at-once
+  layout.change.panes-are-kept
+  ((:write :lines) (:write :table) (:write :lines) (:write :styled) (:layout few)
+   (:layout-and-scroll all -30) (:layout-and-scroll turned 7)))
+
+(define-regression layout.change.panes-are-kept.values
+  layout.change.panes-are-kept
+  ((:value field "second") (:layout few) (:value field "third value") (:value editor "second")))
+
+(define-regression layout.change.scrolled-pane-stays-where-it-was.pin-1
+  layout.change.scrolled-pane-stays-where-it-was 30 40 (few))
+
+(define-regression layout.change.size-options-go-back.pin-1
+  layout.change.size-options-go-back out 250 turned)
+
+(define-regression layout.change.keyboard-stays-with-its-pane.pin-1
+  layout.change.keyboard-stays-with-its-pane field (turned all))
+
+(define-regression layout.change.keyboard-stays-with-its-pane.pin-2
+  layout.change.keyboard-stays-with-its-pane field (few all))
+
+(define-regression layout.change.display-function-runs-when-its-pane-returns.pin-1
+  layout.change.display-function-runs-when-its-pane-returns (few all))
+
+(define-regression layout.change.output-to-an-absent-pane-is-there-when-it-returns.pin-1
+  layout.change.output-to-an-absent-pane-is-there-when-it-returns (:lines) (:lines :table))
+
+(define-regression layout.change.output-to-an-absent-pane-is-there-when-it-returns.scrolled
+  layout.change.output-to-an-absent-pane-is-there-when-it-returns
+  (:lines) (:lines :lines :lines :lines))
+
+(define-regression layout.change.output-to-an-absent-pane-is-there-when-it-returns.scrolled-back
+  layout.change.output-to-an-absent-pane-is-there-when-it-returns
+  (:table :styled :lines :lines) (:top))
+
+(define-regression layout.change.text-cursor-stays-where-it-was.pin-1
+  layout.change.text-cursor-stays-where-it-was 20 30 nil turned)
+
+(define-regression layout.change.text-cursor-stays-where-it-was.pin-2
+  layout.change.text-cursor-stays-where-it-was 0 40 :lines few)
+
+(define-planted-defect layout.every-layout-gets-new-panes
+    (:suite :mcclim.properties.layout :function climi::disown-frame-panes)
+  (lambda (manager frame)
+    (call-original manager frame)
+    (setf (climi::frame-panes-for-layout frame) nil)))
+
+(define-planted-defect layout.absent-panes-have-no-port
+    (:suite :mcclim.properties.layout :method (climi::sheet-medium-port (climi::basic-pane)))
+  (lambda (pane)
+    (port pane)))
+
+(define-planted-defect layout.returning-panes-lose-their-cursor
+    (:suite :mcclim.properties.layout :method (note-sheet-grafted :around (clim-stream-pane)))
+  (lambda (pane)
+    (call-original pane)
+    (climi::reset-stream-cursor pane (stream-text-cursor pane))))
+
+(define-planted-defect layout.interactor-takes-the-keyboard
+    (:suite :mcclim.properties.layout :function climi::frame-focused-sheet)
+  (lambda (frame)
+    (declare (ignore frame))
+    nil))
+
+(define-planted-defect layout.changed-sizes-stay
+    (:suite :mcclim.properties.layout
+     :method (climi::note-pane-in-new-layout :after (climi::space-requirement-options-mixin)))
+  (lambda (pane)
+    (declare (ignore pane))))
+
+(define-planted-defect layout.returning-panes-are-not-displayed
+    (:suite :mcclim.properties.layout
+     :method (climi::note-pane-in-new-layout :after (clim-stream-pane)))
+  (lambda (pane)
+    (declare (ignore pane))))
+
+(define-planted-defect layout.absent-panes-do-not-scroll
+    (:suite :mcclim.properties.layout
+     :method (scroll-extent :around (climi::standard-output-recording-stream t t)))
+  (lambda (pane x y)
+    (when (stream-drawing-p pane)
+      (call-original pane x y))))

@@ -54,6 +54,8 @@
 (defun keysym-name-to-keysym (value)
   (gethash value *keysym-table*))
 
+(defconstant +iso-left-tab+ #xfe20)
+
 (defclass keysym-port-mixin ()
   ((modifier-cache :accessor modifier-cache :initform nil)))
 
@@ -92,7 +94,8 @@
 ;;; Definition of constants for the backend-specific modifier mask.
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defconstant +caps-lock+ 1)
-  (defconstant +mode-switch+ 4))
+  (defconstant +mode-switch+ 4)
+  (defconstant +num-lock+ 8))
 
 ;;; This dictionary maps CLX keysym names to the power-of-two
 ;;; constants that the CLIM II specification requires.
@@ -201,10 +204,12 @@
 ;;; the relevant bits set.
 (defun create-other-modifier-mask (clx-modifier-mask
                                    caps-lock-mask
-                                   mode-switch-mask)
+                                   mode-switch-mask
+                                   num-lock-mask)
   (let ((m clx-modifier-mask))
     (logior (if (plusp (logand m caps-lock-mask)) +caps-lock+ 0)
-            (if (plusp (logand m mode-switch-mask)) +mode-switch+ 0))))
+            (if (plusp (logand m mode-switch-mask)) +mode-switch+ 0)
+            (if (plusp (logand m num-lock-mask)) +num-lock+ 0))))
 
 ;;; Recall that the function CLIM-XCOMMON:KEYSYM-TO-KEYSYM-NAME simply consults
 ;;; a fixed hash table that maps X11 keysyms (which are numbers) to keysym names
@@ -265,18 +270,20 @@
          (display (clim-clx::clx-port-display port))
          (caps-lock-mask (if (lock-is-caps-lock-p display) +lock-bit+ #b00))
          (mode-switch-position (mode-switch-position display))
-         (mode-switch-mask (position-to-mask mode-switch-position)))
+         (mode-switch-mask (position-to-mask mode-switch-position))
+         (num-lock-mask (position-to-mask (num-lock-position display))))
     (loop for x-modifier-mask from 0 below 256
           do (setf (aref cache x-modifier-mask)
                    (cons (create-clim-modifier-mask x-modifier-mask)
                          (create-other-modifier-mask x-modifier-mask
                                                      caps-lock-mask
-                                                     mode-switch-mask))))
+                                                     mode-switch-mask
+                                                     num-lock-mask))))
     cache))
 
 (defun x-event-state-modifiers (port state)
   "For the X STATE, returns as multiple values, the corresponding set of CLIM
-modifiers and flags for shift lock, caps lock, and mode switch."
+modifiers and flags for caps lock, mode switch, and Num Lock."
   (with-accessors ((modifier-cache modifier-cache)) port
     (unless modifier-cache
       (setf modifier-cache (make-modifier-cache port)))
@@ -286,7 +293,8 @@ modifiers and flags for shift lock, caps lock, and mode switch."
               (mod state (length modifier-cache)))
       (values clim-modifiers
               (logtest +caps-lock+ other-modifiers)
-              (logtest +mode-switch+ other-modifiers)))))
+              (logtest +mode-switch+ other-modifiers)
+              (logtest +num-lock+ other-modifiers)))))
 
 (defun modify-modifiers (event-key keysym-name modifiers)
   (let ((keysym-modifier (loop for (keysyms modifier) in +clim-modifiers+
@@ -336,8 +344,11 @@ modifiers and flags for shift lock, caps lock, and mode switch."
 ;;;    11      2048      button4
 ;;;    12      4096      button5
 
+(defun keypad-keysym-p (keysym)
+  (<= #xff80 keysym #xffbd))
+
 (defun x-event-to-key-name-and-modifiers (port event-key keycode state)
-  (multiple-value-bind (clim-modifiers caps-lock? mode-switch?)
+  (multiple-value-bind (clim-modifiers caps-lock? mode-switch? num-lock?)
       (x-event-state-modifiers port state)
     (let* ((display (clim-clx::clx-port-display port))
            (shift? (logtest +shift-key+ clim-modifiers))
@@ -351,21 +362,25 @@ modifiers and flags for shift lock, caps lock, and mode switch."
                                                 (if mode-switch? 2 0)))
            (alpha-char? (and (characterp keysym-char)
                              (alpha-char-p keysym-char)))
+           (shift-tab? (= shifted-keysym +iso-left-tab+))
            (keysym
-             (if shift?
-                 ;; Shift + caps lock cancel themselves for alphabetic chars
-                 (if (and caps-lock? alpha-char?)
-                     unshifted-keysym
-                     shifted-keysym)
-                 (if (and caps-lock? alpha-char?)
-                     shifted-keysym
-                     unshifted-keysym))))
-      (let* ((keysym-name (keysym-to-keysym-name keysym))
-             (char (xlib:keysym->character display keysym
-                                           (+ (if shift?
-                                                  1 0)
-                                              (if mode-switch?
-                                                  2 0))))
+             (cond (shift-tab? unshifted-keysym)
+                   ;; Shift + caps lock cancel themselves for alphabetic chars, and
+                   ;; Shift + Num Lock on the keypad
+                   ((or (and caps-lock? alpha-char?)
+                        (and num-lock? (keypad-keysym-p shifted-keysym)))
+                    (if shift? unshifted-keysym shifted-keysym))
+                   (shift? shifted-keysym)
+                   (t unshifted-keysym))))
+      (let* ((keysym-name (or (keysym-to-keysym-name keysym)
+                              (alexandria:make-keyword (format nil "KEYSYM-~X" keysym))))
+             (char (if (keypad-keysym-p keysym)
+                       (climi::find-keysym-character keysym-name 0)
+                       (xlib:keysym->character display keysym
+                                               (+ (if shift?
+                                                      1 0)
+                                                  (if mode-switch?
+                                                      2 0)))))
              ;; Cache might be updated at this step.
              (modifiers (x-keysym-to-clim-modifiers
                          port event-key char keysym-name state)))
@@ -374,7 +389,7 @@ modifiers and flags for shift lock, caps lock, and mode switch."
                 ;; between the shifted and unshifted keysym. This is so eg. #\A
                 ;; will not look like "#\A with a Shift modifier", as this makes
                 ;; gesture processing more difficult.
-                (if (= shifted-keysym unshifted-keysym)
+                (if (or shift-tab? (= shifted-keysym unshifted-keysym))
                     modifiers
                     (logandc2 modifiers +shift-key+))
-                keysym-name)))))
+                (climi::standard-key-name keysym-name))))))

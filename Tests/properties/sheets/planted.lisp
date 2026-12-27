@@ -145,6 +145,19 @@
     (when sheet
       (call-original sheet port))))
 
+(define-planted-defect sheets.closed-window-keeps-focus
+    (:suite :mcclim.properties.sheets
+     :method (climi::note-sheet-degrafted-internal
+              :after (basic-port climi::top-level-sheet-mixin)))
+  (lambda (port window)
+    (declare (ignore port window))))
+
+(define-planted-defect sheets.closed-window-gets-focus
+    (:suite :mcclim.properties.sheets :function climi::in-closed-window-p)
+  (lambda (sheet)
+    (declare (ignore sheet))
+    nil))
+
 (define-planted-defect sheets.raise-leaves-mirror
     (:suite :mcclim.properties.sheets :method (raise-sheet (sheet-parent-mixin)))
   (lambda (sheet)

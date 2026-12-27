@@ -21,10 +21,17 @@
 ;;; lock keys   MODE-SWITCH NUM-LOCK CAPS-LOCK SCROLL-LOCK
 ;;; navigation  UP DOWN LEFT RIGHT PAGE-UP PAGE-DOWN HOME END MENU
 ;;; editing     RETURN BACKSPACE INSERT DELETE ESCAPE TAB SPACE
+;;; function    F1 to F24
+;;; other       PRINT PAUSE
+;;; keypad      KP-ENTER KP-ADD KP-SUBTRACT KP-MULTIPLY KP-DIVIDE KP-EQUAL
+;;;   Num Lock  KP-0 to KP-9 KP-DECIMAL
+;;;   without   KP-INSERT KP-END KP-DOWN KP-PAGE-DOWN KP-LEFT KP-BEGIN KP-RIGHT
+;;;             KP-HOME KP-UP KP-PAGE-UP KP-DELETE
 ;;;
-;;; Examples: :a :x :|3| :! :|,| :control-left :caps-lock :backspace
+;;; Examples: :a :x :|3| :! :|,| :lctrl :caps-lock :backspace
 ;;;
-;;; Other key names should be symbols interned in a backend-specific package.
+;;; Other key names are keywords too, but may differ between backends. A program may
+;;; also use the names in STANDARD-KEY-NAME for the keys above.
 
 ;;; Implementation details (relevant to backend developers):
 ;;; 
@@ -87,10 +94,50 @@
        (setf (gethash ,keycode *keysym-from-code*) keysym))
      t))
 
+(defun standard-key-name (name)
+  "The standard name of the key that is also called NAME, or NAME."
+  (case name
+    (:esc :escape)
+    (:rubout :delete)
+    (:prior :page-up)
+    (:next :page-down)
+    (:kp-prior :kp-page-up)
+    (:kp-next :kp-page-down)
+    (:shift-left :lshift)
+    (:shift-right :rshift)
+    (:control-left :lctrl)
+    (:control-right :rctrl)
+    (:meta-left :lmeta)
+    (:meta-right :rmeta)
+    (:alt-left :lalt)
+    (:alt-right :ralt)
+    (:super-left :lsuper)
+    (:super-right :rsuper)
+    (:hyper-left :lhyper)
+    (:hyper-right :rhyper)
+    (otherwise name)))
+
+(defun keypad-key-plain-name (name)
+  "The name of the key outside of the keypad that does the same without Num Lock, or NIL."
+  (case name
+    (:kp-insert :insert)
+    (:kp-end :end)
+    (:kp-down :down)
+    (:kp-page-down :page-down)
+    (:kp-left :left)
+    (:kp-right :right)
+    (:kp-home :home)
+    (:kp-up :up)
+    (:kp-page-up :page-up)
+    (:kp-delete :delete)))
+
+(defun keypad-key-name-p (name)
+  (and (keywordp name) (alexandria:starts-with-subseq "KP-" (symbol-name name))))
+
 (defun find-keysym (code-or-name)
   (etypecase code-or-name
     (integer (gethash code-or-name *keysym-from-code*))
-    (symbol  (gethash code-or-name *keysym-from-name*))))
+    (symbol  (gethash (standard-key-name code-or-name) *keysym-from-name*))))
 
 (defun find-keysym-keyname (code-or-name)
   (when-let ((keysym (find-keysym code-or-name)))
@@ -124,10 +171,27 @@
                         collect `(define-keysym ,key-name ,key-code ,misc-a ,misc-b))))
            (defedit ()
              `(progn
-                ,@(loop for char in `(#\backspace #\tab #\return #\space #\delete #\escape)
+                ,@(loop for (key-name char) in '((:backspace #\backspace) (:tab #\tab)
+                                                 (:return #\return) (:space #\space)
+                                                 (:delete #\rubout) (:escape #\escape))
                         for key-code = (char-code char)
-                        for key-name = (make-keyword (string-upcase (char-name char)))
                         collect `(define-keysym ,key-name ,key-code ,char ,char))))
+           (defkeypad ()
+             `(progn
+                ,@(loop for (key-name char) in '((:kp-enter #\return) (:kp-add #\+)
+                                                 (:kp-subtract #\-) (:kp-multiply #\*)
+                                                 (:kp-divide #\/) (:kp-equal #\=)
+                                                 (:kp-0 #\0) (:kp-1 #\1) (:kp-2 #\2)
+                                                 (:kp-3 #\3) (:kp-4 #\4) (:kp-5 #\5)
+                                                 (:kp-6 #\6) (:kp-7 #\7) (:kp-8 #\8)
+                                                 (:kp-9 #\9) (:kp-decimal #\.)
+                                                 (:kp-separator #\,)
+                                                 (:kp-insert nil) (:kp-end nil) (:kp-down nil)
+                                                 (:kp-page-down nil) (:kp-left nil)
+                                                 (:kp-begin nil) (:kp-right nil) (:kp-home nil)
+                                                 (:kp-up nil) (:kp-page-up nil)
+                                                 (:kp-delete #\rubout))
+                        collect `(define-keysym ,key-name nil ,char ,char))))
            ;;; Keysyms below are defined only to document known symbols in code,
            ;;; key codes are entirely depend on the backend.
            (defmods ()
@@ -142,7 +206,8 @@
            (defnavi ()
              `(progn
                 ,@(loop for key-name in '(:up :down :left :right  :menu
-                                          :page-up :page-down :home :end :insert :delete)
+                                          :page-up :page-down :home :end :insert
+                                          :print :pause)
                         collect `(define-keysym ,key-name nil nil nil))))
            (deffuns ()
              `(progn
@@ -155,7 +220,8 @@
   (defmods)
   (deflock)
   (defnavi)
-  (deffuns))
+  (deffuns)
+  (defkeypad))
 
 (defun compute-keyboard-event-character (key-code key-name modifier-state)
   (find-keysym-character (or key-code key-name) modifier-state))

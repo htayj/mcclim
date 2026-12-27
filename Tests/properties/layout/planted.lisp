@@ -143,3 +143,20 @@
     (:suite :mcclim.properties.layout :function climi::get-from-map)
   (lambda (map value test)
     (call-original map value (if (eq test #'equal) #'eql test))))
+
+(define-planted-defect layout.shown-frames-stay-open
+    (:suite :mcclim.properties.layout :method (climi::frame-stays-open-p (t)))
+  (lambda (frame)
+    (declare (ignore frame))
+    t))
+
+(define-planted-defect layout.frame-is-taken-without-a-lock
+    (:suite :mcclim.properties.layout :function climi::take-frame)
+  (lambda (frame)
+    (unless (climi::process-running-p (climi::frame-runner frame))
+      (setf (climi::frame-runner frame) (clim-sys:current-process)))))
+
+(define-planted-defect layout.dead-process-keeps-its-frame
+    (:suite :mcclim.properties.layout :function climi::process-running-p)
+  (lambda (process)
+    (and process t)))

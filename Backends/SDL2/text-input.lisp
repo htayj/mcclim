@@ -31,6 +31,9 @@
      (setf (gethash ,keyname *keysym-from-name*) keysym
            (gethash ,keycode *keysym-from-code*) keysym)))
 
+(defparameter *keypad-without-num-lock* (make-hash-table)
+  "From the key code to the name of the key, for keys that Num Lock changes.")
+
 (defun find-keysym (code-or-name)
   (etypecase code-or-name
     (integer (gethash code-or-name *keysym-from-code*))
@@ -49,6 +52,14 @@
 
 (defun sdl2-key-to-clim-key (scancode keycode modifier)
   (declare (ignore scancode))
+  (alx:when-let ((name (gethash keycode *keypad-without-num-lock*)))
+    (let ((mod-state (sdl2-mod-to-clim-mod modifier)))
+      (when (eq (logtest modifier (autowrap:mask-apply 'sdl2-keymod '(:num)))
+                (logtest mod-state +shift-key+))
+        (return-from sdl2-key-to-clim-key
+          (values (logandc2 mod-state +shift-key+) name
+                  (climi::find-keysym-character name 0))))
+      (setf modifier (logandc2 modifier (autowrap:mask-apply 'sdl2-keymod '(:shift))))))
   (alx:if-let ((keysym (find-keysym keycode)))
     (let ((mod-state (sdl2-mod-to-clim-mod modifier)))
       (values mod-state
@@ -57,7 +68,10 @@
                   (keysym-character keysym)
                   (keysym-shift-character keysym))))
     (let ((mod-state (sdl2-mod-to-clim-mod modifier))
-          (key-name (intern (sdl2-ffi.functions:sdl-get-key-name keycode))))
+          (key-name (alx:make-keyword
+                     (substitute #\- #\Space
+                                 (string-upcase
+                                  (sdl2-ffi.functions:sdl-get-key-name keycode))))))
       (log:warn "Non-portable key ~s" key-name)
       (values mod-state key-name nil))))
 
@@ -104,14 +118,13 @@
 ;;; SDL2 keycode to ensure that codes match.
 ;;; 
 ;;; NOTE linefeed does not exist in sdl2 keycodes.
-(loop for (code . char) in `((,sdl2-ffi:+sdlk-backspace+ . #\backspace)
-                             (,sdl2-ffi:+sdlk-tab+       . #\tab)
-                             (,sdl2-ffi:+sdlk-return+    . #\return)
-                             (,sdl2-ffi:+sdlk-space+     . #\space)
-                             (,sdl2-ffi:+sdlk-delete+    . #\rubout)
-                             (,sdl2-ffi:+sdlk-escape+    . #\escape))
+(loop for (code key-name char) in `((,sdl2-ffi:+sdlk-backspace+ :backspace #\backspace)
+                                    (,sdl2-ffi:+sdlk-tab+       :tab       #\tab)
+                                    (,sdl2-ffi:+sdlk-return+    :return    #\return)
+                                    (,sdl2-ffi:+sdlk-space+     :space     #\space)
+                                    (,sdl2-ffi:+sdlk-delete+    :delete    #\rubout)
+                                    (,sdl2-ffi:+sdlk-escape+    :escape    #\escape))
       for key-code = (char-code char)
-      for key-name = (alx:make-keyword (string-upcase (char-name char)))
       do (assert (eql code key-code))
          (define-keysym key-name key-code char char))
 
@@ -135,7 +148,9 @@
                            :lctrl  ,sdl2-ffi:+sdlk-lctrl+
                            :rctrl  ,sdl2-ffi:+sdlk-rctrl+
                            :lalt   ,sdl2-ffi:+sdlk-lalt+
-                           :ralt   ,sdl2-ffi:+sdlk-ralt+)
+                           :ralt   ,sdl2-ffi:+sdlk-ralt+
+                           :lsuper ,sdl2-ffi:+sdlk-lgui+
+                           :rsuper ,sdl2-ffi:+sdlk-rgui+)
       by #'cddr
       do (define-keysym name code))
 
@@ -159,6 +174,39 @@
                            :end       ,sdl2-ffi:+sdlk-end+
                            :menu      ,sdl2-ffi:+sdlk-menu+
                            :insert    ,sdl2-ffi:+sdlk-insert+
-                           :delete    ,sdl2-ffi:+sdlk-delete+)
+                           :menu      ,sdl2-ffi:+sdlk-application+
+                           :print     ,sdl2-ffi:+sdlk-printscreen+
+                           :pause     ,sdl2-ffi:+sdlk-pause+)
       by #'cddr
       do (define-keysym name code))
+
+;;; Function keys
+(loop for number from 1 to 24
+      for key-name = (alx:make-keyword (format nil "F~D" number))
+      do (define-keysym key-name
+             (symbol-value (alx:format-symbol "SDL2-FFI" "+SDLK-F~D+" number))))
+
+;;; Keypad
+(loop for (code name) in `((,sdl2-ffi:+sdlk-kp-enter+    :kp-enter)
+                           (,sdl2-ffi:+sdlk-kp-plus+     :kp-add)
+                           (,sdl2-ffi:+sdlk-kp-minus+    :kp-subtract)
+                           (,sdl2-ffi:+sdlk-kp-multiply+ :kp-multiply)
+                           (,sdl2-ffi:+sdlk-kp-divide+   :kp-divide)
+                           (,sdl2-ffi:+sdlk-kp-equals+   :kp-equal))
+      for character = (climi::find-keysym-character name 0)
+      do (define-keysym name code character character))
+
+(loop for (code name plain-name) in `((,sdl2-ffi:+sdlk-kp-0+ :kp-0 :kp-insert)
+                                      (,sdl2-ffi:+sdlk-kp-1+ :kp-1 :kp-end)
+                                      (,sdl2-ffi:+sdlk-kp-2+ :kp-2 :kp-down)
+                                      (,sdl2-ffi:+sdlk-kp-3+ :kp-3 :kp-page-down)
+                                      (,sdl2-ffi:+sdlk-kp-4+ :kp-4 :kp-left)
+                                      (,sdl2-ffi:+sdlk-kp-5+ :kp-5 :kp-begin)
+                                      (,sdl2-ffi:+sdlk-kp-6+ :kp-6 :kp-right)
+                                      (,sdl2-ffi:+sdlk-kp-7+ :kp-7 :kp-home)
+                                      (,sdl2-ffi:+sdlk-kp-8+ :kp-8 :kp-up)
+                                      (,sdl2-ffi:+sdlk-kp-9+ :kp-9 :kp-page-up)
+                                      (,sdl2-ffi:+sdlk-kp-period+ :kp-decimal :kp-delete))
+      for character = (climi::find-keysym-character name 0)
+      do (define-keysym name code character character)
+         (setf (gethash code *keypad-without-num-lock*) plain-name))

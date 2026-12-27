@@ -88,3 +88,10 @@
     (let ((areas (slot-value record 'climi::areas)))
       (multiple-value-prog1 (call-original x y record)
         (setf (slot-value record 'climi::areas) areas)))))
+
+(define-planted-defect records.ink-stays-behind
+    (:suite :mcclim.properties.records
+     :method ((setf clim::.output-record-position-star.)
+              :before (t t climi::gs-ink-mixin)))
+  (lambda (x y record)
+    (declare (ignore x y record))))

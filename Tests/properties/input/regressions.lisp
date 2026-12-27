@@ -423,3 +423,15 @@ b" "
     input.gadget.deletes-one-character
   :field "a
 b" 1)
+
+(define-regression input.gestures.other-key-names-mean-the-standard-ones.other-key-names-are-unknown
+    input.gestures.other-key-names-mean-the-standard-ones
+  (:prior :page-up) :other 0)
+
+(define-regression input.gestures.other-key-names-mean-the-standard-ones.keystrokes-are-compared-by-their-text
+    input.gestures.other-key-names-mean-the-standard-ones
+  (:next :page-down) :standard 2)
+
+(define-regression input.gestures.keypad-keys-do-what-the-others-do.keypad-keys-stand-alone
+    input.gestures.keypad-keys-do-what-the-others-do
+  (:kp-home :home) 0)

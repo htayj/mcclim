@@ -233,27 +233,35 @@
       (note-sheet-gain-focus sheet)
       (note-sheet-lose-focus sheet)))
 
-(defmethod (setf port-keyboard-input-focus)
-    ((top-sheet top-level-sheet-mixin) (port basic-port))
-  (let ((new-sheet (let ((sheet (focused-sheet top-sheet)))
-                     (if (and sheet (sheet-ancestor-p sheet top-sheet))
-                         sheet
-                         top-sheet)))
-        (old-sheet (port-keyboard-input-focus port)))
-    (unless (eq new-sheet old-sheet)
-      (setf (port-focused-sheet port) new-sheet)
+(defun in-closed-window-p (sheet)
+  (when-let ((window (get-top-level-sheet sheet)))
+    (not (sheet-grafted-p window))))
+
+(defun focus-sheet (port new-sheet)
+  "Give the keyboard to NEW-SHEET, but not if its window has been closed."
+  (multiple-value-bind (changedp old-sheet)
+      (with-port-locked (port)
+        (let ((old-sheet (port-keyboard-input-focus port)))
+          (unless (or (eq new-sheet old-sheet) (in-closed-window-p new-sheet))
+            (setf (port-focused-sheet port) new-sheet)
+            (values t old-sheet))))
+    (when changedp
+      (when-let ((window (get-top-level-sheet new-sheet)))
+        (unless (eq new-sheet window)
+          (setf (focused-sheet window) new-sheet)))
       (note-input-focus-changed old-sheet nil)
       (note-input-focus-changed new-sheet t))))
 
 (defmethod (setf port-keyboard-input-focus)
+    ((top-sheet top-level-sheet-mixin) (port basic-port))
+  (let ((sheet (focused-sheet top-sheet)))
+    (focus-sheet port (if (and sheet (sheet-ancestor-p sheet top-sheet))
+                          sheet
+                          top-sheet))))
+
+(defmethod (setf port-keyboard-input-focus)
     ((new-sheet sheet) (port basic-port))
-  (let ((old-sheet (port-keyboard-input-focus port)))
-    (unless (eq new-sheet old-sheet)
-      (setf (port-focused-sheet port) new-sheet)
-      (when-let ((top-sheet (get-top-level-sheet new-sheet)))
-        (setf (focused-sheet top-sheet) new-sheet))
-      (note-input-focus-changed old-sheet nil)
-      (note-input-focus-changed new-sheet t))))
+  (focus-sheet port new-sheet))
 
 (defmethod (setf port-keyboard-input-focus) :before
     (sheet (port basic-port))
@@ -426,8 +434,11 @@
     (flet ((update-pointer-sheet (new-sheet)
              (unless (or (eql old-pointer-sheet new-sheet)
                          (and (port-grabbed-sheet port) (null new-sheet)))
-               (setf (pointer-sheet pointer) new-sheet
-                     new-pointer-sheet new-sheet))))
+               (with-port-locked (port)
+                 (setf (pointer-sheet pointer)
+                       (unless (and new-sheet (in-closed-window-p new-sheet))
+                         new-sheet)))
+               (setf new-pointer-sheet new-sheet))))
       (typecase event
         ;; Ignore grab-enter and ungrab-leave boundary events.
         ((or pointer-grab-enter-event pointer-ungrab-leave-event))
@@ -758,6 +769,20 @@
 (defmethod note-sheet-degrafted-internal :after ((port basic-port) (sheet basic-sheet))
   (when (eq sheet (port-pressed-sheet port))
     (setf (port-pressed-sheet port) nil)))
+
+(defmethod note-sheet-degrafted-internal :after
+    ((port basic-port) (window top-level-sheet-mixin))
+  "Forget the sheets of a closed WINDOW, which would keep its frame from being collected."
+  (flet ((in-window-p (sheet)
+           (and sheet
+                (or (eq sheet (focused-sheet window))
+                    (sheet-ancestor-p sheet window)))))
+    (with-port-locked (port)
+      (when (in-window-p (port-focused-sheet port))
+        (setf (port-focused-sheet port) nil))
+      (when-let ((pointer (port-pointer port)))
+        (when (in-window-p (pointer-sheet pointer))
+          (setf (pointer-sheet pointer) nil))))))
 
 (defmethod destroy-mirror :after ((port basic-port) sheet)
   (remhash sheet (port-cursors port)))

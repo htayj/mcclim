@@ -116,7 +116,7 @@
 ;;; Backends also differ in the keys they report with a character: CLX has none for
 ;;; Escape. So both the gesture and the event are compared by this designator.
 (defun gesture-key-name-designator (key-or-name)
-  (case key-or-name
+  (case (standard-key-name key-or-name)
     (:newline   #\newline)
     (:linefeed  #\linefeed)
     (:return    #\return)
@@ -125,8 +125,8 @@
     (:page      #\page)
     (:space     #\space)
     (:escape    #\escape)
-    ((:rubout :delete) #\rubout)
-    (otherwise  key-or-name)))
+    (:delete    #\rubout)
+    (otherwise  (standard-key-name key-or-name))))
 
 (defun same-key-p (key-or-name other)
   (let ((key (gesture-key-name-designator key-or-name))
@@ -139,9 +139,21 @@
   (destructuring-bind (key-or-name &rest modifiers)
       (ensure-list gesture-spec)        ; extension
     (check-type key-or-name (or character symbol))
+    (when (eq key-or-name :iso-left-tab) ; the name of Shift+Tab in X
+      (setf key-or-name :tab)
+      (unless (equal modifiers '(t))
+        (pushnew :shift modifiers)))
     (values (gesture-key-name-designator key-or-name)
             (normalize-state-with-wildcards
              :bmask #'make-modifier-state modifiers))))
+
+(defun same-keystroke-p (keystroke other)
+  "Whether two keystrokes, as given by a program, differ at most in the name of a key."
+  (flet ((standard (keystroke)
+           (cond ((not (consp keystroke)) keystroke)
+                 ((eq (first keystroke) :keyboard) keystroke)
+                 (t (cons (standard-key-name (first keystroke)) (rest keystroke))))))
+    (equal (standard keystroke) (standard other))))
 
 (defun normalize-pointer-button-physical-gesture (gesture-spec)
   (destructuring-bind (button-name &rest modifiers)
@@ -369,12 +381,15 @@
   (:method ((event character) physical-gestures)
     (event-data-matches-gesture-p :keyboard event 0 physical-gestures))
   (:method ((event key-press-event) physical-gestures)
-    (event-data-matches-gesture-p
-     :keyboard
-     (or (keyboard-event-character event)
-         (keyboard-event-key-name event))
-     (event-modifier-state event)
-     physical-gestures))
+    (let ((character (keyboard-event-character event))
+          (name (keyboard-event-key-name event)))
+      (flet ((matches-p (key)
+               (event-data-matches-gesture-p :keyboard key (event-modifier-state event)
+                                             physical-gestures)))
+        (or (matches-p (or character name))
+            (and character (keypad-key-name-p name) (matches-p name))
+            (when-let ((plain-name (keypad-key-plain-name name)))
+              (matches-p plain-name))))))
   (:method ((event pointer-button-event) physical-gestures)
     ;; Clicks and holds have no gesture type of their own.
     (event-data-matches-gesture-p (let ((type (event-type event)))

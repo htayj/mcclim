@@ -217,6 +217,61 @@ and linefeed are one character in SBCL."
                (holds (eq (and (event-matches-gesture-name-p event spec) t) expected)
                       "~S as ~S for the literal ~S" key shape spec)))))
 
+;;; Names of keys. Silex/windowing/standard-keys.lisp has the standard ones.
+
+(defparameter *input-other-key-names*
+  '((:esc :escape) (:rubout :delete) (:prior :page-up) (:next :page-down)
+    (:kp-prior :kp-page-up) (:kp-next :kp-page-down)
+    (:shift-left :lshift) (:shift-right :rshift) (:control-left :lctrl) (:control-right :rctrl)
+    (:meta-left :lmeta) (:meta-right :rmeta) (:alt-left :lalt) (:alt-right :ralt)
+    (:super-left :lsuper) (:super-right :rsuper) (:hyper-left :lhyper) (:hyper-right :rhyper)))
+
+(defproperty input.gestures.other-key-names-mean-the-standard-ones
+    ((names (apply #'gen-member *input-other-key-names*))
+     (given (gen-member :other :standard))
+     (bits (gen-integer-in 0 31)))
+    (:suite :mcclim.properties.input)
+  (destructuring-bind (other standard) names
+    (let* ((modifiers (input-modifier-names bits))
+           (spec (cons (if (eq given :other) other standard) modifiers))
+           (same (cons (if (eq given :other) standard other) modifiers))
+           (event (input-press nil standard nil (input-modifier-state bits)))
+           (table (make-command-table nil)))
+      (with-input-gesture-name (name)
+        (add-gesture-name name :keyboard spec)
+        (holds (event-matches-gesture-name-p event name))
+        (let ((key (gesture-name-keysym-and-modifiers name)))
+          (holds (or (characterp key) (eq key standard)) "~S is written as ~S" spec key)))
+      (holds (event-matches-gesture-name-p event spec))
+      (add-keystroke-to-command-table table spec :command '(com-input))
+      (holds (find-keystroke-item event table :errorp nil))
+      (holds (nth-value 1 (ignore-errors
+                           (add-keystroke-to-command-table table same :command '(com-input))))
+             "~S and ~S are two keystrokes" spec same)
+      (remove-keystroke-from-command-table table same)
+      (holds (not (find-keystroke-item event table :errorp nil))))))
+
+(defparameter *input-keypad-keys*
+  '((:kp-insert :insert) (:kp-end :end) (:kp-down :down) (:kp-page-down :page-down)
+    (:kp-left :left) (:kp-right :right) (:kp-home :home) (:kp-up :up) (:kp-page-up :page-up)
+    (:kp-delete :delete #\Rubout) (:kp-enter :return #\Return) (:kp-7 #\7 #\7)
+    (:kp-decimal #\. #\.) (:kp-add #\+ #\+))
+  "A key of the keypad, the key that does the same, and the character.")
+
+(defproperty input.gestures.keypad-keys-do-what-the-others-do
+    ((keypad-key (apply #'gen-member *input-keypad-keys*))
+     (bits (gen-integer-in 0 31)))
+    (:suite :mcclim.properties.input)
+  (destructuring-bind (name plain &optional character) keypad-key
+    (flet ((matches-p (event-name key)
+             (event-matches-gesture-name-p
+              (input-press nil event-name character (input-modifier-state bits))
+              (cons key (input-modifier-names bits)))))
+      (holds (matches-p name name) "~S does not match itself" name)
+      (holds (matches-p name plain) "~S does not do what ~S does" name plain)
+      (when (symbolp plain)
+        (holds (not (matches-p plain name)) "~S does what ~S does" plain name)))))
+
 ;;; The editor's own command table
 
 (defun input-physical-gestures (designator)

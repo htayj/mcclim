@@ -418,11 +418,15 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
   (sheets-server-press port +pointer-left-button+)
   (sheets-grafted-or-null-p (climi::port-pressed-sheet port)))
 
-;;; In CLIM 2 on Genera a sheet keeps these roles after it is degrafted.
+;;; In CLIM 2 on Genera a sheet keeps these roles after it is degrafted. Here the
+;;; pointer sheet and the focus are given up when the window is closed.
+
+(defun sheets-role-kept-p (holder sheet depth)
+  (eq holder (if (= depth 2) nil sheet)))
 
 (define-sheets-hygiene-property sheets.hygiene.pointer-sheet (port sheet)
   nil
-  (eq (pointer-sheet (port-pointer port)) sheet))
+  (sheets-role-kept-p (pointer-sheet (port-pointer port)) sheet depth))
 
 (define-sheets-hygiene-property sheets.hygiene.grabbed-sheet (port sheet)
   (climi::port-grab-pointer port (port-pointer port) sheet)
@@ -430,7 +434,13 @@ sheet or its ancestor DEPTH levels up, and call FUNCTION on the port."
 
 (define-sheets-hygiene-property sheets.hygiene.focus (port sheet)
   (setf (port-keyboard-input-focus port) sheet)
-  (eq (port-keyboard-input-focus port) sheet))
+  (sheets-role-kept-p (port-keyboard-input-focus port) sheet depth))
+
+(define-sheets-hygiene-property sheets.hygiene.focus-in-closed-window (port sheet)
+  nil
+  (progn
+    (setf (port-keyboard-input-focus port) sheet)
+    (sheets-role-kept-p (port-keyboard-input-focus port) sheet depth)))
 
 (defproperty sheets.hygiene.top-level-focus
     ((depth (gen-integer-in 0 1)))
