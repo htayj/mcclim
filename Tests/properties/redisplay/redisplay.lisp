@@ -753,6 +753,31 @@ the same text record."
             (check step))))
       (destroy-redisplay-stream stream))))
 
+(defproperty redisplay.table-with-no-rows-at-first
+    ((x (gen-integer-in 5 50)) (y (gen-integer-in 5 30)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(200 200)))
+          (rows nil) (body nil) (table nil))
+      (unwind-protect
+           (progn
+             (setf (stream-cursor-position stream) (values x y))
+             (setf table (formatting-table (stream)
+                           (setf body (updating-output (stream :unique-id :rows)
+                                        (when rows
+                                          (dotimes (i 2)
+                                            (formatting-row (stream)
+                                              (formatting-cell (stream)
+                                                (draw-rectangle* stream 0 0 10 8)))))))))
+             (write-string "after" stream)
+             (finish-output stream)
+             (setf rows t)
+             (redisplay body stream)
+             (let ((corner (multiple-value-list (output-record-position table))))
+               (holds (equalp corner (list x y))))
+             (holds (>= (bounding-rectangle-height table) 16)))
+        (destroy-redisplay-stream stream)))))
+
 ;;; A table at a nonzero cursor should not move each cached row to the
 ;;; origin and back. Count moves of the rows, not the placement of cells.
 
