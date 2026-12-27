@@ -554,6 +554,36 @@ LEVELS. Return the first table and the candidates."
                (when (or (eq context t) (eq context type))
                  (holds (eq name 'climi::default-translator)))))))))
 
+(define-command-table presentations-arguments :inherit-from nil)
+
+(define-presentation-translator mixed-case-arguments
+    (integer integer presentations-arguments
+     :tester ((object cl-user::|Context-Type|) (eq cl-user::|Context-Type| 'integer))
+     :documentation ((object cl-user::|sTream| |x|)
+                     (declare (ignore object))
+                     (princ |x| cl-user::|sTream|))
+     :pointer-documentation ((object |stream| cl-user::|y|)
+                             (princ cl-user::|y| |stream|)))
+    (object cl-user::|X| |y| |Event|)
+  (declare (ignore |Event|))
+  (+ object cl-user::|X| |y|))
+
+(defproperty presentations.translators.argument-names
+    ((x (gen-integer-in 0 99)) (y (gen-integer-in 0 99)))
+    (:suite :mcclim.properties.presentations)
+  (let ((translator (find-presentation-translator 'mixed-case-arguments
+                                                'presentations-arguments))
+        (presentation (presentations-make-presentation 1 '(:ptype :integer))))
+    (holds (test-presentation-translator translator presentation 'integer nil nil x y))
+    (holds (= (+ 1 x y)
+              (call-presentation-translator translator presentation 'integer nil nil nil x y)))
+    (flet ((document (kind)
+             (with-output-to-string (stream)
+               (document-presentation-translator translator presentation 'integer nil nil nil
+                                                 x y :stream stream :documentation-type kind))))
+      (holds (equal (document :normal) (princ-to-string x)))
+      (holds (equal (document :pointer) (princ-to-string y))))))
+
 ;;; Which translator a click runs when input contexts are nested. As on Genera, the
 ;;; smallest presentation that matches any context is the first choice, and a higher
 ;;; priority wins for the same box in any context.

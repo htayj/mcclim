@@ -84,6 +84,15 @@
     (declare (ignore object presentation context-type))
     t))
 
+(define-planted-defect presentations.tester-loses-context-type
+    (:suite :mcclim.properties.presentations :function climi::tester)
+  (lambda (translator)
+    (let ((tester (call-original translator)))
+      (if (eq (climi::name translator) 'mixed-case-arguments)
+          (lambda (object &rest arguments)
+            (apply tester object :context-type nil arguments))
+          tester))))
+
 (define-planted-defect presentations.outer-priority-is-ignored
     (:suite :mcclim.properties.presentations :function climi::find-preferred-translator)
   (lambda (presentation context-type frame window x y priority &rest criteria)

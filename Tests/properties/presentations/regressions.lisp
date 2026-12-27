@@ -161,6 +161,9 @@
     presentations.translators.ties
   ((:define 1 2) (:define 2 4) (:define 0 1)) 3)
 
+(define-regression presentations.translators.argument-names.mixed-case
+    presentations.translators.argument-names 3 4)
+
 (define-regression presentations.translators.identity.application-first
     presentations.translators.identity
   1 :same t)
