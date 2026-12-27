@@ -431,7 +431,7 @@ look inside a match unless INSIDE-MATCHES."
     (:text (write-string (second item) stream))
     (:newline (terpri stream))
     ;; Text that is on the page already keeps its baseline, so large letters come first.
-    (:large (fresh-line stream)
+    (:large (terpri stream)
             (with-text-size (stream 30) (write-string "L" stream)))
     (:table (formatting-table (stream)
               (loop repeat (second item)

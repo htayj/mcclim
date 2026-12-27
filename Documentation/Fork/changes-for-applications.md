@@ -86,7 +86,8 @@ and raster images are for output.
     whole table, but one inside `updating-output` or a presentation passed one row only, and the text
     was drawn over the table.
   - Now: the cursor is at the right edge, on a line that ends where the table ends.
-  - Do: nothing if a line break or `fresh-line` follows the table. Text that shall stand beside the
+  - Do: nothing if a line break or `fresh-line` follows the table. A program that sets only the x of
+    the cursor to begin a new line now writes over the last row: use `fresh-line`. Text that shall stand beside the
     first row needs a cell of its own, or `:move-cursor nil` and a cursor that you set.
 - **`replay` does not record what it draws.** (S, F) Do: add the record to the history yourself if
   you used `replay` to copy it.
