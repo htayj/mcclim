@@ -226,8 +226,10 @@
 (defmethod disown-frame
     ((fm standard-frame-manager) (frame standard-application-frame))
   (call-next-method)
+  ;; The sheet leaves its graft before the frame is disowned when the port ends.
   (let ((tpl-sheet (frame-top-level-sheet frame)))
-    (sheet-disown-child (sheet-parent tpl-sheet) tpl-sheet))
+    (when-let ((graft (sheet-parent tpl-sheet)))
+      (sheet-disown-child graft tpl-sheet)))
   (setf (frame-panes frame) nil)
   (setf (frame-panes-for-layout frame) nil)
   (setf (%frame-manager frame) nil)
@@ -536,5 +538,6 @@ UNDO and show LAYOUT with the panes that the frame has then, in a window of the 
   (call-next-method)
   (let ((tps (frame-top-level-sheet frame)))
     (sheet-disown-child tps (frame-panes frame))
-    (sheet-disown-child (sheet-parent tps) tps))
+    (when-let ((graft (sheet-parent tps)))
+      (sheet-disown-child graft tps)))
   (setf (%frame-manager frame) nil))
