@@ -28,7 +28,9 @@ code. The groups that were agreed on are added one by one:
   called with the gadget when it has got or lost the keyboard, for example to check a field that
   the user leaves. As other callbacks they can be a list or come from `command-callback`. The
   class is `silica:focus-gadget`; methods can be written on `silica:focus-in-callback` and
-  `silica:focus-out-callback`. A program that sets the focus from another thread gets them there.
+  `silica:focus-out-callback`. They run in the process of the frame, when it handles its next event.
+  A gadget whose window is closed gets no more calls, so a field that has the keyboard then does
+  not hear of losing it.
 - `silica:gadget-columns` and `silica:gadget-lines` read the size of a text editor,
   `silica:gadget-alignment` the horizontal alignment of a label, and
   `silica:gadget-visible-items` how many items a list pane shows, `nil` for all.
