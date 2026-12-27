@@ -337,8 +337,8 @@ line draws can reach into the line above and the line below."
                  ;; Then draw solid line under a sub-selection
                  (if-let ((cursor-start (getf (mark-properties pre-edit-slide) :cursor-start))
                           (cursor-end (getf (mark-properties pre-edit-slide) :cursor-end)))
-                   (let* ((cur-i0 (+ i0 cursor-start))
-                          (cur-i1 (+ i0 cursor-end))
+                   (let* ((cur-i0 (min i1 (+ i0 cursor-start)))
+                          (cur-i1 (min i1 (+ i0 cursor-end)))
                           (cx1 (text-size sheet string :start 0 :end cur-i0))
                           (cx2 (text-size sheet string :start 0 :end cur-i1)))
                      (unless (and (= cur-i1 i1) (= cur-i0 i0))

@@ -144,6 +144,14 @@
     repaint.text-editor-equals-repaint
   20 ((:drag 5 10 60 70) (:command :next-line) (:compose "gjy") (:compose "x") (:compose "")))
 
+(define-regression repaint.text-editor-equals-repaint.pre-edited-text-is-erased
+    repaint.text-editor-equals-repaint
+  0 ((:compose "x") (:command :erase)))
+
+(define-regression repaint.text-editor-equals-repaint.pre-edited-text-is-cut-short
+    repaint.text-editor-equals-repaint
+  1 ((:command :eob) (:compose "gjy") (:command :erase) (:command :erase) (:type #\a)))
+
 (define-regression repaint.text-editor-equals-repaint.a-value-between-two-equal-texts
     repaint.text-editor-equals-repaint
   3 ((:command :bob) (:type #\a) (:value 3) (:command :bob) (:type #\a) (:scroll 30)
