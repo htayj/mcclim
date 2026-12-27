@@ -648,6 +648,11 @@ to the right and lower side."
           (after-cell stream (third row))
           (after-cell stream 1))))))
 
+(defun after-two-rows-at-least (stream rows)
+  "One line in a border counts as a word, so that a break after it passes the border only in
+the same text record."
+  (after-table stream (append rows '((:first :text 1) (:second :text 0)))))
+
 (defun after-shape (stream shape rows)
   (ecase shape
     (:rows (after-table stream rows))
@@ -676,12 +681,18 @@ to the right and lower side."
          (after-cached (stream (list :outer (first row)) rows)
            (formatting-row (stream)
              (after-cell stream (third row))
-             (formatting-cell (stream) (after-table stream (list row row))))))))
+             (formatting-cell (stream)
+               (after-table stream (list row (list (list :lower (first row)) :text 2)))))))))
     (:border
-     (surrounding-output-with-border (stream) (after-table stream rows)))
+     (surrounding-output-with-border (stream) (after-two-rows-at-least stream rows)))
     (:whole-border
      (after-cached (stream :whole rows)
-       (surrounding-output-with-border (stream) (after-table stream rows))))
+       (surrounding-output-with-border (stream) (after-two-rows-at-least stream rows))))
+    (:lines
+     (dolist (row rows)
+       (after-cached (stream (first row) row)
+         (redisplay-write-text stream (third row))
+         (terpri stream))))
     (:graph
      (format-graph-from-roots
       (list rows)
@@ -711,7 +722,7 @@ to the right and lower side."
 
 (defproperty redisplay.after-table.equals-plain-output
     ((shape (gen-member :rows :columns :cells :whole :item-list :table-in-table :border
-                        :whole-border :graph))
+                        :whole-border :graph :lines))
      (following (gen-member :text :line :cached-line))
      (document (gen-redisplay-document :kinds '(:text)))
      (script (gen-redisplay-script :kinds '(:text))))

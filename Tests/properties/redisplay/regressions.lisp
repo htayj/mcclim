@@ -203,3 +203,17 @@
     redisplay.after-table.equals-plain-output
   :item-list :cached-line (:document (:row 0 :text 0) (:row 1 :text 1) (:row 2 :text 2))
   (:script ((:set 1 3)) ((:insert 1 (:row 5 :text 0))) ((:delete 0))))
+
+(define-regression redisplay.after-table.equals-plain-output.table-in-table
+    redisplay.after-table.equals-plain-output
+  :table-in-table :cached-line (:document (:row 0 :text 0) (:row 1 :text 1))
+  (:script ((:set 1 3)) ((:delete 0))))
+
+(define-regression redisplay.after-table.equals-plain-output.border
+    redisplay.after-table.equals-plain-output
+  :border :cached-line (:document (:row 0 :text 0)) (:script ((:insert 1 (:row 5 :text 2)))))
+
+(define-regression redisplay.after-table.equals-plain-output.lines-that-grow-at-the-top
+    redisplay.after-table.equals-plain-output
+  :lines :cached-line (:document (:row 0 :text 0) (:row 1 :text 1))
+  (:script ((:insert 0 (:row 5 :text 3)))))
