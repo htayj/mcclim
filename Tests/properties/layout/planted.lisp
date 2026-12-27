@@ -325,3 +325,14 @@
   (lambda (pane steps)
     (alexandria:clamp (+ (gadget-value pane) steps)
                       (gadget-min-value pane) (gadget-max-value pane))))
+
+(define-planted-defect layout.panes-change-color-one-by-one
+    (:suite :mcclim.properties.layout :function climi::call-with-pane-drawing-change)
+  (lambda (function panes)
+    (multiple-value-prog1 (funcall function)
+      (dolist (pane (funcall panes))
+        (when (and (climi::update-pane-colors pane) (sheet-grafted-p pane))
+          (dispatch-repaint pane +everywhere+))
+        (when (climi::update-pane-text-style pane)
+          (climi::forget-text-measures pane)
+          (climi::note-pane-contents-changed pane))))))

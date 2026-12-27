@@ -353,12 +353,16 @@ Return true if it did."
   "Call FUNCTION, which changes what panes draw with, and show the difference. PANES is a
 function that returns them afterwards."
   (multiple-value-prog1 (funcall function)
-    (dolist (pane (funcall panes))
-      (when (and (update-pane-colors pane) (sheet-grafted-p pane))
-        (dispatch-repaint pane +everywhere+))
-      (when (update-pane-text-style pane)
-        (forget-text-measures pane)
-        (note-pane-contents-changed pane)))))
+    ;; A repaint holds the lock of the window. Methods on ADOPT-COLORS and ADOPT-TEXT-STYLE
+    ;; can wait for other processes, so all of them run before the first repaint.
+    (let* ((panes (funcall panes))
+           (colored (remove-if-not #'update-pane-colors panes))
+           (styled (remove-if-not #'update-pane-text-style panes)))
+      (mapc #'forget-text-measures styled)
+      (dolist (pane colored)
+        (when (sheet-grafted-p pane)
+          (dispatch-repaint pane +everywhere+)))
+      (mapc #'note-pane-contents-changed styled))))
 
 (defmethod (setf pane-foreground) (ink (pane basic-pane))
   (call-with-pane-drawing-change

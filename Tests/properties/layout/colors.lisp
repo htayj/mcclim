@@ -536,16 +536,22 @@ finish: this one can be repainting a stream, and then it holds the lock of the o
     (:suite :mcclim.properties.layout :cost :heavy)
   (when (eq old new)
     (discard))
-  (with-color-frame (frame '(((hooked-color-pane) nil nil nil) ((push-button :label "abc") nil nil nil)
-                             ((push-button :label "abc") nil nil nil))
+  (with-color-frame (frame '(((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil)
+                             ((hooked-color-pane) nil nil nil))
                            (list nil old nil))
-    (let ((pane (color-frame-pane frame 0))
+    (let ((pane (color-frame-pane frame 2))
           (process nil))
       (let ((*color-hook* (lambda ()
                             (setf process (start-own-process
                                            (lambda ()
                                              (setf (frame-background frame) last))))
-                            (wait-for-medium-background pane last))))
+                            (ecase during
+                              (:setter
+                               (holds (not (eq :late (join-own-process process :timeout 5
+                                                                               :default :late)))
+                                      "The other setter waits for this one"))
+                              (:repaint
+                               (wait-for-medium-background pane last))))))
         (ecase during
           (:setter (setf (frame-background frame) new))
           (:repaint (dispatch-repaint pane +everywhere+))))
