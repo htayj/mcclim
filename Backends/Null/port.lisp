@@ -96,9 +96,6 @@
   (declare (ignore font-name text-style character-set window))
   nil)
 
-(defmethod port-modifier-state ((port null-port))
-  0)
-
 (defmethod (setf port-keyboard-input-focus) (focus (port null-port))
   focus)
 

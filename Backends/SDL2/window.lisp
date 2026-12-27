@@ -38,12 +38,12 @@
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title (sheet-pretty-name sheet))
            (flags '(:hidden :resizable))
+           (icon (find-icon-image port sheet))
            (mirror (sdl2-create-mirror
                     'sdl2-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
-      (alx:when-let ((icon (sheet-icon sheet)))
-        (change-window-icon mirror (sdl2-ensure-image port (alx:ensure-car icon)
-                                                      :synchronize t)))
+      (when icon
+        (change-window-icon mirror icon))
       mirror)))
 
 #+ (or) ;; SDL2 port does not implement mirrored sub-windows.
@@ -81,9 +81,8 @@
 (defmethod set-mirror-icon
     ((port sdl2-port) (sheet top-level-sheet-mixin) icon)
   (alx:when-let ((mirror (sheet-direct-mirror sheet)))
-    (alx:if-let ((icon (sheet-icon sheet)))
-      (change-window-icon mirror (sdl2-ensure-image port (alx:ensure-car icon)
-                                                    :synchronize t))
+    (alx:if-let ((icon (find-icon-image port sheet)))
+      (change-window-icon mirror icon)
       (log:warn "Unsupported operation: remove a window icon."))))
 
 (defmethod shrink-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
@@ -151,7 +150,8 @@
           (size (list (ceiling w) (ceiling h))))
       (cond ((not (equal position (sdl2-mirror-position mirror)))
              (setf (sdl2-mirror-position mirror) position
-                   (sdl2-mirror-size mirror) size)
+                   (sdl2-mirror-size mirror) size
+                   (sdl2-mirror-unplaced-p mirror) nil)
              (set-window-position window position)
              (set-window-size window size))
             ((not (equal size (sdl2-mirror-size mirror)))
@@ -168,6 +168,8 @@
 (define-sdl2-request show-window (mirror)
   (with-existing-window (window mirror)
     (setf (sdl2-mirror-show-order mirror) (incf *show-order*))
+    (when (shiftf (sdl2-mirror-unplaced-p mirror) nil)
+      (map-unplaced-window window))
     (sdl2-ffi.functions:sdl-show-window window)))
 
 (define-sdl2-request minimize-window (mirror)

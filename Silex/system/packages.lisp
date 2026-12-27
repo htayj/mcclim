@@ -2249,6 +2249,7 @@
    ;; ports and frame managers
    #:note-input-focus-changed
    #:find-frame-type
+   #:prepare-classes
    #:note-frame-pretty-name-changed
    #:note-frame-icon-changed
    #:note-frame-command-table-changed
@@ -2353,6 +2354,7 @@
    #:set-mirror-name
    #:set-mirror-icon
    #:set-mirror-geometry
+   #:image-of-pattern
    #:put-mirror-geometry
    #:move-mirror-pixels
    ;; ~

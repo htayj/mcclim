@@ -255,3 +255,10 @@ two scrollers run at once.
   one column too many were written, at the edge of the image outside the array. `blend-image`, which
   `copy-area` uses, also ran in the wrong direction and smeared the picture. Both affected the
   software renderer. Property `render.copy-within-an-image`.
+- In floats the common edge of two sheets can come out as two numbers, one from the sheet and one
+  from its neighbour. A repaint of one painted the other once more in the crumb between them, less
+  than a hundred-thousandth of a pixel high. What is left over below one of 256 shades of a pixel is
+  not repainted now, but a request that is as thin itself is: `repaint.thin-requests-are-painted`.
+
+Known: bounds without height or width paint nothing when they are asked for at the parent of the
+pane, because they contain no point. At the pane itself they work, and a line works at both.

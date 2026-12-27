@@ -89,3 +89,78 @@
         (is (not (focused-p 'pointer-motion-event)))
         (is (not (focused-p 'pointer-button-release-event :button +pointer-left-button+)))
         (is (focused-p 'pointer-button-press-event :button +pointer-left-button+))))))
+
+(defun unread-pointer-events (pane)
+  (loop for (class . initargs) in `((pointer-enter-event)
+                                    (pointer-motion-event)
+                                    (pointer-button-release-event :button ,+pointer-left-button+)
+                                    (pointer-exit-event))
+        collect (apply #'make-instance class :sheet pane :pointer (port-pointer (port pane))
+                                             :x 5 :y 5 :modifier-state 0 initargs)))
+
+(test ledger.read-gesture.pointer-events
+  "READ-GESTURE returns a press and characters, but no motion, enter, exit or release."
+  (with-ledger-frame (frame 'motion-frame)
+    (let ((pane (find-pane-named frame 'target))
+          (press (list 'pointer-button-press-event 10 10 :button +pointer-left-button+)))
+      (flet ((append-events ()
+               (dolist (event (unread-pointer-events pane))
+                 (climi::stream-append-gesture pane event))))
+        (append-events)
+        (is (null (stream-listen pane)))
+        (append-events)
+        (is (null (read-gesture :stream pane :peek-p t)))
+        (append-events)
+        (is (equal '(nil :timeout)
+                   (multiple-value-list (read-gesture :stream pane :timeout 0))))
+        (append-events)
+        (climi::stream-append-gesture pane #\a)
+        (is (eql #\a (read-gesture :stream pane :peek-p t)))
+        (is (stream-listen pane))
+        (is (eql #\a (read-gesture :stream pane :timeout 0)))
+        (append-events)
+        (apply #'queue-pointer pane press)
+        (is (typep (read-gesture :stream pane :timeout 1) 'pointer-button-press-event))
+        (dolist (event (unread-pointer-events pane))
+          (queue-event pane event)
+          (is (eq event (event-read pane))))))))
+
+(test ledger.read-gesture.timeout
+  "Motions do not prolong the timeout, also when the input wait test is always true."
+  (with-ledger-frame (frame 'motion-frame)
+    (let ((pane (find-pane-named frame 'target)))
+      (dolist (wait-test (list nil (constantly t)))
+        (let* ((moving t)
+               (mover (start-own-process
+                       (lambda ()
+                         (loop repeat 60
+                               while moving
+                               do (queue-pointer pane 'pointer-motion-event 10 10)
+                                  (sleep 1/20)))))
+               (reader (start-own-process
+                        (lambda ()
+                          (multiple-value-list
+                           (read-gesture :stream pane :timeout 1/2
+                                         :input-wait-test wait-test))))))
+          (is (equal '(nil :timeout)
+                     (join-own-process reader :timeout 2 :default :still-waiting)))
+          (setf moving nil)
+          (join-own-process mover :timeout 5))))))
+
+(test ledger.read-gesture.wait-handler
+  "The input wait test finds a motion in the buffer, and then the handler runs."
+  (with-ledger-frame (frame 'motion-frame)
+    (let ((pane (find-pane-named frame 'target)) (found '()) (handled 0))
+      (loop while (event-read-no-hang pane))
+      (queue-pointer pane 'pointer-motion-event 10 10)
+      (is (null (read-gesture :stream pane :timeout 1/5
+                              :input-wait-test (lambda (stream)
+                                                 (let ((gesture (climi::stream-gesture-available-p
+                                                                 stream)))
+                                                   (when gesture
+                                                     (push (type-of gesture) found))))
+                              :input-wait-handler (lambda (stream)
+                                                    (declare (ignore stream))
+                                                    (incf handled)))))
+      (is (equal '(pointer-motion-event) found))
+      (is (= 1 handled)))))

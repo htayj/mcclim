@@ -133,9 +133,10 @@
 (defun call-x11 (name &rest pointers)
   (alx:when-let ((function (cffi:foreign-symbol-pointer name)))
     (destructuring-bind (&optional (a (cffi:null-pointer)) (b (cffi:null-pointer))
-                           (c (cffi:null-pointer)))
+                           (c (cffi:null-pointer)) (d (cffi:null-pointer)))
         pointers
-      (cffi:foreign-funcall-pointer function () :pointer a :pointer b :pointer c :pointer))))
+      (cffi:foreign-funcall-pointer function () :pointer a :pointer b :pointer c :pointer d
+                                                :pointer))))
 
 (cffi:defcallback handle-connection-error :int ((display :pointer))
   (unless (and *x11-display* (cffi:pointer-eq display *x11-display*))
@@ -264,11 +265,40 @@
 (unless (sb-ext:hash-table-synchronized-p sdl2::*user-events*)
   (setf sdl2::*user-events* (make-hash-table :synchronized t)))
 
+(defstruct (failed-request (:constructor make-failed-request (condition)))
+  "The reply to a request whose body signalled CONDITION."
+  (condition (error "required") :read-only t))
+
+(defun reply-value (reply)
+  "The value of REPLY in the process that made the request, where an error belongs."
+  (if (failed-request-p reply)
+      (error (failed-request-condition reply))
+      reply))
+
+(defun answer-request (name queue function)
+  "Call FUNCTION in the SDL2 thread and send its value to QUEUE, which is NIL if nobody
+waits. An error goes to QUEUE or into the log, and the loop goes on; only a lost
+connection concerns the loop itself."
+  (let ((reply nil))
+    (unwind-protect
+         (block nil
+           (handler-bind ((serious-condition
+                            (lambda (condition)
+                              (setf reply (make-failed-request condition))
+                              (unless (typep condition 'sdl2-connection-lost)
+                                (unless queue
+                                  (log:error "The request ~s failed: ~a" name condition))
+                                (return)))))
+             (setf reply (funcall function))))
+      (when queue
+        (tch:push-queue reply queue)))
+    reply))
+
 (defun await-reply (queue)
   (loop
     (multiple-value-bind (reply answeredp) (tch:try-pop-queue queue :timeout 0.5)
       (cond (answeredp
-             (return reply))
+             (return (reply-value reply)))
             (*connection-lost-p*
              (error 'sdl2-connection-lost))))))
 
@@ -299,7 +329,7 @@
                     (,timeout (and (numberp ,sync) ,sync)))
                 (sdl2:push-user-event ,event-type ,user-data)
                 (if ,timeout
-                    (values (tch:try-pop-queue ,queue :timeout ,timeout))
+                    (reply-value (tch:try-pop-queue ,queue :timeout ,timeout))
                     (await-reply ,queue))))))
          (define-sdl2-handler (^event ,event-type) ,args
            (assert-sdl2-thread)
@@ -315,7 +345,7 @@
   (alx:if-let ((r-key (second (find event-type *event-type-accessors*
                                     :key #'first :test #'member))))
     (expand-handler-for-core-event event-var r-key args body)
-    (expand-handler-for-user-event event-var args body)))
+    (expand-handler-for-user-event event-var event-type args body)))
 
 (defun expand-handler-for-core-event (event-var reference args body)
   (when (null args)
@@ -337,18 +367,12 @@
          (prog1 (sdl2::get-user-data code)
            (sdl2::free-user-data code)))))
 
-(defun expand-handler-for-user-event (event-var args body)
-  (alx:with-gensyms (result condition queue)
+(defun expand-handler-for-user-event (event-var event-type args body)
+  (alx:with-gensyms (queue function)
     `((destructuring-bind (,@args &key ((:synchronize ,queue) nil))
           ,(expand-user-event-args event-var)
         (declare (ignorable ,@args))
-        (if (null ,queue)
-            (progn ,@body)
-            (let (,result)
-              (unwind-protect
-                   (handler-bind ((serious-condition
-                                    (lambda (,condition)
-                                      (setf ,result ,condition))))
-                     (setf ,result (progn ,@body)))
-                (tch:push-queue ,result ,queue))
-              ,result))))))
+        (flet ((,function () ,@body))
+          (if (listp ,event-var)
+              (,function)
+              (answer-request ,event-type ,queue #',function)))))))
