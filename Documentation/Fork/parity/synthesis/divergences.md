@@ -30,8 +30,11 @@ notes for applications are in `../../reports/missing-names.md`.
   0,0 here, also for a table inside a cell. On Genera it stays at 50,30 even in the second row,
   the second column and the nested table. The probe reads 58,30 after a single `a`, 98,44 after
   two rows of two cells and 74,44 after the inner table, 90,44 after the outer one on Genera.
-  See `Tests/properties/formatting/genera/table-bodies.lisp`. Changing the local origin could
-  move text relative to graphics that programs draw at 0,0.
+  The difference affects layout. With `a` and a rectangle from 0,0 to 10,10 in one cell, in
+  either order, Genera puts the rectangle at 50,30 and the letter at 100,60. The cell measures
+  58 by 42. Here both start at the corner of the cell. Moving the table should not put empty
+  space between the text and the rectangle or change the size of the cell.
+  See `table-bodies.lisp` and `mixed-cells.lisp` in `Tests/properties/formatting/genera/`.
 - **`command-callback` waits** until the frame reads its next command. In Franz the gadget beeps
   when the frame is busy.
 - **`display-invalid-queries` does nothing by default;** the fields turn red. Franz shows a
