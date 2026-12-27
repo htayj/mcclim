@@ -285,6 +285,27 @@
 ;;; Action-gadget
 ;;;
 
+(defclass focus-gadget (basic-gadget)
+  ((focus-in-callback :initarg :focus-in-callback
+                      :initform nil
+                      :reader gadget-focus-in-callback)
+   (focus-out-callback :initarg :focus-out-callback
+                       :initform nil
+                       :reader gadget-focus-out-callback)))
+
+(defmethod focus-in-callback ((gadget focus-gadget) client gadget-id)
+  (declare (ignore client gadget-id))
+  (invoke-callback gadget (gadget-focus-in-callback gadget)))
+
+(defmethod focus-out-callback ((gadget focus-gadget) client gadget-id)
+  (declare (ignore client gadget-id))
+  (invoke-callback gadget (gadget-focus-out-callback gadget)))
+
+(defmethod note-input-focus-changed :after ((gadget focus-gadget) state)
+  (if state
+      (focus-in-callback gadget (gadget-client gadget) (gadget-id gadget))
+      (focus-out-callback gadget (gadget-client gadget) (gadget-id gadget))))
+
 (defclass action-gadget (basic-gadget)
   ((activate-callback :initarg :activate-callback
                       :reader gadget-activate-callback))
@@ -331,6 +352,9 @@
    (align-y :initarg :align-y
             :initform :center
             :accessor gadget-label-align-y)))
+
+(defmethod gadget-alignment ((gadget labelled-gadget-mixin))
+  (gadget-label-align-x gadget))
 
 (defmethod (setf gadget-label-align-x) :after (value (gadget labelled-gadget-mixin))
   (declare (ignore value))

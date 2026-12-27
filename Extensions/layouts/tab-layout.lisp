@@ -228,7 +228,10 @@ be returned."
 
 (defun note-tab-page-enabled (page)
   (when-let ((callback (tab-page-enabled-callback page)))
-    (funcall callback page)))
+    (climi::call-callback callback page)))
+
+(defmethod pane-frame ((page tab-page))
+  (pane-frame (tab-page-tab-layout page)))
 
 
 ;;; convenience functions:

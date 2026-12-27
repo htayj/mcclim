@@ -2497,11 +2497,21 @@
    #:*undefined-text-style*
    #:bury-mirror
    #:find-port-type
+   #:focus-gadget
+   #:focus-in-callback
+   #:focus-out-callback
+   #:gadget-alignment
+   #:gadget-columns
    #:gadget-editable-p
+   #:gadget-focus-in-callback
+   #:gadget-focus-out-callback
+   #:gadget-lines
+   #:gadget-visible-items
    #:generic-list-pane
    #:generic-option-pane
    #:grid-pane
    #:invoke-with-output-to-pixmap
+   #:list-pane-selected-item-p
    #:make-frame-manager
    #:make-medium
    #:raise-mirror
