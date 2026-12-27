@@ -11,7 +11,8 @@
   (:menu-bar nil)
   (:panes (out :application :scroll-bars nil :width 100 :height 50)
           (in :interactor :scroll-bars nil :width 100 :height 50))
-  (:layouts (default (vertically () out in))))
+  (:layouts (default (vertically () out in))
+            (other (vertically () in out))))
 
 (defun ending-now ()
   (/ (get-internal-real-time) internal-time-units-per-second))
@@ -232,6 +233,52 @@
       (ending-check-gone frame manager)
       (ending-check-runs-again frame))))
 
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defparameter *ending-operations*
+    '(destroy-frame frame-exit shrink-frame disable-frame raise-frame bury-frame layout-frame
+      disown-frame frame-current-layout)))
+
+(defun ending-operate (operation frame manager)
+  "Return the condition when OPERATION does not return."
+  (handler-case (progn
+                  (case operation
+                    (disown-frame (disown-frame manager frame))
+                    (frame-current-layout (setf (frame-current-layout frame) 'other))
+                    (t (funcall operation frame)))
+                  nil)
+    (climi::port-is-terminated () nil)
+    (error (condition) condition)))
+
+(defproperty robust.ended-port.leaves-frames-that-can-be-used
+    ((way (gen-member :destroy :lose))
+     (state (gen-member :disabled :enabled :shrunk))
+     (operations (list (apply #'gen-member *ending-operations*) :min-length 1 :max-length 3)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "What a program may still call on a frame after the end of its port."
+  (with-ending-port (port manager)
+    (let ((frame (ending-make-frame manager state)))
+      (ending-end port way)
+      (loop for operation in operations
+            do (classify operation)
+               (holds (null (ending-operate operation frame manager)))
+               (ending-check-gone frame manager))
+      (ending-check-runs-again frame))))
+
+(defproperty robust.ended-port.leaves-running-frames-that-can-be-used
+    ((operation (apply #'gen-member *ending-operations*)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "The same while a command keeps the panes of the frame."
+  (with-ending-port (port manager)
+    (multiple-value-bind (frame process) (ending-make-frame manager :running)
+      (ending-make-busy frame)
+      (let ((climi::*port-release-seconds* 1/10))
+        (destroy-port port))
+      (holds (null (ending-operate operation frame manager)))
+      (sb-thread:signal-semaphore (ending-gate frame))
+      (holds (equal (ending-join process) '(:returned 0)))
+      (ending-check-gone frame manager)
+      (ending-check-runs-again frame))))
+
 (defproperty robust.ended-port.takes-no-new-frames
     ((way (gen-member :destroy :lose)) (moment (gen-member :before :during :after)))
     (:suite :mcclim.properties.robust :cost :heavy)
@@ -354,6 +401,23 @@
 (define-regression robust.ended-port.disowns-its-frames.lost-while-running
     robust.ended-port.disowns-its-frames
   :lose (:running))
+
+(macrolet ((pin-operations ()
+             `(progn
+                ,@(loop for operation in *ending-operations*
+                        collect `(define-regression
+                                     ,(intern (format nil "~A.~A"
+                                                      'robust.ended-port.leaves-frames-that-can-be-used
+                                                      operation))
+                                     robust.ended-port.leaves-frames-that-can-be-used
+                                   :destroy :enabled (,operation))
+                        collect `(define-regression
+                                     ,(intern (format nil "~A.~A"
+                                                      'robust.ended-port.leaves-running-frames-that-can-be-used
+                                                      operation))
+                                     robust.ended-port.leaves-running-frames-that-can-be-used
+                                   ,operation)))))
+  (pin-operations))
 
 (define-regression robust.ended-port.takes-no-new-frames.ended-ports-take-frames
     robust.ended-port.takes-no-new-frames
