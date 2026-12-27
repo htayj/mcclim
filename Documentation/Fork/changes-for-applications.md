@@ -140,6 +140,10 @@ and raster images are for output.
 
 - **`pointer-position` counts in the sheet under the pointer,** and so does its setter. (G) Before, it
   counted from the corner of the screen. A backend implements `climb:pointer-screen-position`.
+- **`read-gesture` returns only characters, keys and presses of a pointer button.** (G)
+  - Before: it also returned each motion of the pointer and the release after a click.
+  - Now: it skips them, and the `:timeout` goes on meanwhile.
+  - Do: use `tracking-pointer` or `event-read` for motions and releases.
 - **Keys have the same names on CLX and SDL2.** (own)
 
   | Key | Before, CLX and SDL2 | Now |
@@ -275,13 +279,17 @@ and raster images are for output.
 - The screensaver can start. `SDL_VIDEO_ALLOW_SCREENSAVER=0` in the environment prevents it.
 - Fonts follow the resolution of the screen, or 96 dots per inch. It was fixed at 72.
 - Windows send map and unmap events, and `bury-frame` works on X11.
-- Any process can make requests, and the program ends when it is told to.
+- Any process can make requests. An error in one is signaled in the process that made it.
+- Menus are not managed by the window manager, as on CLX. The class of a window is the name of its
+  frame, so rules of a window manager for the old name no longer match.
+- A window whose frame gives no place is put where the window manager wants it.
 
 ## CLX
 
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
 - Pixmaps of patterns that are collected are freed.
 - Clipping to a rectangle covers the same pixels as filling it.
+- A program can give its window any size, also under a window manager that keeps to limits.
 
 ## Threads
 
@@ -319,5 +327,7 @@ All are in `CLIM` unless a package is named.
 - **Pointer documentation:** `frame-pointer-button-documentation`,
   `frame-modifier-key-documentation`, `frame-menu-translator-documentation`. (F)
 - **Colors:** `clime:design-equalp` compares two designs by what they contain. (own)
+- **Classes in several processes:** `clime:prepare-classes` prepares classes of your own that are not
+  based on those of CLIM, before several processes use them. (own)
 - **Saved images:** load `mcclim/prepare-image` and call `clime:prepare-for-save` before you save; the
   first window then opens sooner. (own)
