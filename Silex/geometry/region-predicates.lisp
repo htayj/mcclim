@@ -48,11 +48,12 @@
 
 (defmethod region-intersects-region-p
     ((a standard-region-complement) (b standard-region-complement))
-  (not (region-equal (region-complement a) (region-complement b))))
+  (declare (ignore a b))
+  t)
 
 (define-commutative-method region-intersects-region-p
     ((a bounding-rectangle) (b standard-region-complement))
-  (not (region-contains-region-p a (region-complement b))))
+  (not (region-contains-region-p (region-complement b) a)))
 
 (defmethod region-intersects-region-p :around
     ((a bounding-rectangle) (b bounding-rectangle))

@@ -189,6 +189,23 @@
       (is-true (null (set-difference regions regions2 :test #'region-equal)))
       (is-true (null (set-difference regions2 regions :test #'region-equal))))))
 
+(test regions.complement-predicates
+  (let* ((inner (make-rectangle* 2 3 5 6))
+         (outer (make-rectangle* 0 0 8 9))
+         (outside-inner (region-complement inner))
+         (outside-outer (region-complement outer)))
+    (signals error (bounding-rectangle* outside-outer))
+    (is-true (region-contains-region-p outside-inner outside-outer))
+    (is-false (region-contains-region-p outside-outer outside-inner))
+    (is-false (region-contains-region-p outer outside-inner))
+    (dolist (a (list outside-inner outside-outer))
+      (dolist (b (list outside-inner outside-outer))
+        (is-true (region-intersects-region-p a b)))
+      (dolist (box (list inner outer))
+        (let ((overlap (not (region-contains-region-p (region-complement a) box))))
+          (is (eql overlap (region-intersects-region-p a box)))
+          (is (eql overlap (region-intersects-region-p box a))))))))
+
 (test regions.standard-rectangle-set
   "STANDARD-RECTANGLE-SET and containment calculation."
   (let* ((r1 (make-rectangle* 0 0 1 1))
