@@ -183,8 +183,8 @@ when the layout changes to it."
 (defun redefine-from-another-process (output field error)
   "Return NIL, or the report of an error in the process that evaluates the definition."
   (let ((ports climi::*all-ports*))
-    (sb-thread:join-thread
-     (sb-thread:make-thread
+    (join-own-process
+     (start-own-process
       (lambda ()
         (let ((climi::*all-ports* ports))
           (handler-case (progn (redefine-frame output field error) nil)
