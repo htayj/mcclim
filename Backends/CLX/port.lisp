@@ -228,9 +228,16 @@ entry that stays."
                           :WINDOW 32)
     window))
 
+(defun set-window-type (window type)
+  (let ((display (xlib:window-display window)))
+    (xlib:change-property window :_NET_WM_WINDOW_TYPE
+                          (list (xlib:intern-atom display type)) :atom 32)))
+
 (defmethod %realize-mirror ((port clx-port) (sheet unmanaged-sheet-mixin))
-  (realize-mirror-aux port sheet :override-redirect :on
-                                 :save-under :on))
+  (let ((window (realize-mirror-aux port sheet :override-redirect :on
+                                               :save-under :on)))
+    (set-window-type window :_NET_WM_WINDOW_TYPE_POPUP_MENU)
+    window))
 
 (defmethod make-medium ((port clx-port) sheet)
   (make-instance 'clx-medium :port port :sheet sheet))
