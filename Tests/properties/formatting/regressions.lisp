@@ -238,3 +238,11 @@
 (define-regression formatting.indenting.keeps-line-heights.fresh-line-in-two-indentations
   formatting.indenting.keeps-line-heights
   18 16 ((:large) (:text "a")) ((:large)) ((:large)))
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-after-a-table
+  formatting.indenting.keeps-line-heights
+  4 nil ((:table 1)) ((:large)) nil)
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-after-text-and-a-table
+  formatting.indenting.keeps-line-heights
+  11 16 ((:text "aaca")) ((:table 1) (:large)) nil)
