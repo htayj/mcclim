@@ -174,6 +174,29 @@
   records.union.is-one-record
   ((:polygon (4 4) (30 4) (30 30) (4 30)) (:rect 20 20 20 20)) 1/2 5 -3)
 
+(define-regression records.extent-ignores-empty-children.emptied-child-on-the-edge-is-ignored
+    records.extent-ignores-empty-children
+  ((:add-compound 0 :tree) (:add 1 0 0 2 2) (:add 0 5 5 2 2) (:clear 1)))
+
+(define-regression records.extent-is-union-of-children.deleted-child-on-the-edge-is-ignored
+    records.extent-is-union-of-children
+  ((:add 0 0 0 2 2) (:add 0 5 5 2 2) (:delete 0)))
+
+(define-regression records.extent-ignores-empty-children.tree-extent-counts-empty-records
+    records.extent-ignores-empty-children
+  ((:add 0 -9 -9 0 0) (:add 0 0 0 2 2) (:add 0 5 5 2 2) (:delete 1)))
+
+(define-regression records.recompute-tells-the-tree.recompute-keeps-old-entries
+    records.recompute-tells-the-tree
+  ((:add-group 0 :sequence 0 0 1 1) (:add-group 0 :sequence 0 0 1 1)
+   (:add-group 1 :sequence 1 0 1 1) (:add-group 0 :sequence 0 0 1 1)
+   (:add-group 25 :sequence 0 0 1 1) (:add-group 5 :sequence 0 0 1 1))
+  -1 0 (30 11))
+
 (define-regression records.moved-record-takes-its-ink-along.pattern
   records.moved-record-takes-its-ink-along
   :tile 0 0 2 1 nil)
+
+(define-regression records.clipped-children-count-as-clipped.entries-count-instead-of-records
+    records.clipped-children-count-as-clipped
+  ((0 0 2 2 3) (10 0 2 2 0)) (1))

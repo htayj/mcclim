@@ -12,6 +12,58 @@
                       (max (third old) (third new)) (max (fourth old) (fourth new)))))
       record)))
 
+(define-planted-defect records.emptied-child-on-the-edge-is-ignored
+    (:suite :mcclim.properties.records
+     :method (recompute-extent-for-changed-child (climi::compound-output-record t t t t t)))
+  (lambda (record child x1 y1 x2 y2)
+    (destructuring-bind (ox1 oy1 ox2 oy2) (records-edges record)
+      (unless (and (output-record-parent child)
+                   (records-empty-edges-p (records-edges child))
+                   (<= ox1 x1 x2 ox2) (<= oy1 y1 y2 oy2))
+        (call-original record child x1 y1 x2 y2)))
+    record))
+
+(define-planted-defect records.deleted-child-on-the-edge-is-ignored
+    (:suite :mcclim.properties.records
+     :method (recompute-extent-for-changed-child (climi::compound-output-record t t t t t)))
+  (lambda (record child x1 y1 x2 y2)
+    (destructuring-bind (ox1 oy1 ox2 oy2) (records-edges record)
+      (unless (and (null (output-record-parent child))
+                   (<= ox1 x1 x2 ox2) (<= oy1 y1 y2 oy2))
+        (call-original record child x1 y1 x2 y2)))
+    record))
+
+(define-planted-defect records.tree-extent-counts-empty-records
+    (:suite :mcclim.properties.records
+     :method (climi::%tree-recompute-extent* (standard-tree-output-record)))
+  (lambda (record)
+    (let ((edges (mapcar #'records-edges (records-inserted-children record))))
+      (if edges
+          (values (reduce #'min edges :key #'first) (reduce #'min edges :key #'second)
+                  (reduce #'max edges :key #'third) (reduce #'max edges :key #'fourth))
+          (values 0 0 0 0)))))
+
+(define-planted-defect records.entries-count-instead-of-records
+    (:suite :mcclim.properties.records
+     :method (climi::%tree-recompute-extent* (standard-tree-output-record)))
+  (lambda (record)
+    (let ((entries (loop for child in (records-inserted-children record)
+                         for entry = (climi::%entry-in-children-cache record child)
+                         unless (climi::null-bounding-rectangle-p child)
+                           collect (climi::%output-record-entry-to-spatial-tree-rectangle entry))))
+      (flet ((edge (choose corner axis)
+               (reduce choose entries :key (lambda (entry) (funcall axis (funcall corner entry))))))
+        (if entries
+            (values (edge #'min #'rectangles:lows #'first) (edge #'min #'rectangles:lows #'second)
+                    (edge #'max #'rectangles:highs #'first) (edge #'max #'rectangles:highs #'second))
+            (values 0 0 0 0))))))
+
+(define-planted-defect records.recompute-keeps-old-entries
+    (:suite :mcclim.properties.records
+     :method (climi::note-child-edges-set (standard-tree-output-record t)))
+  (lambda (record child)
+    (declare (ignore record child))))
+
 (define-planted-defect records.tree-delete-keeps-count
     (:suite :mcclim.properties.records
      :method (delete-output-record (t standard-tree-output-record)))

@@ -587,8 +587,16 @@ the associated sheet can be determined."
          parent record old-x1 old-y1 old-x2 old-y2))))
   record)
 
-(defun %tree-recompute-extent* (record)
-  (check-type record compound-output-record)
+(defgeneric %tree-recompute-extent* (record)
+  (:documentation "The edges of the smallest rectangle around the children of RECORD that are not empty."))
+
+(defgeneric note-child-edges-set (record child)
+  (:documentation "The edges of CHILD were set without RECOMPUTE-EXTENT-FOR-CHANGED-CHILD.")
+  (:method (record child)
+    (declare (ignore record child))
+    nil))
+
+(defmethod %tree-recompute-extent* ((record compound-output-record))
   (let ((new-x1 0) (new-y1 0) (new-x2 0) (new-y2 0)
         (first-time t))
     (flet ((do-child (child)
@@ -676,7 +684,10 @@ the associated sheet can be determined."
   (unless (typep record 'compound-output-record)
     (return-from tree-recompute-extent-aux))
   (unless (zerop (output-record-count record))
-    (map-over-output-records #'tree-recompute-extent-aux record)
+    (map-over-output-records (lambda (child)
+                               (tree-recompute-extent-aux child)
+                               (note-child-edges-set record child))
+                             record)
     (multiple-value-bind (x1 y1 x2 y2) (%tree-recompute-extent* record)
       (set-output-record-origin record x1 y1)
       (setf (rectangle-edges* record) (values x1 y1 x2 y2)))))
@@ -828,6 +839,47 @@ the associated sheet can be determined."
     (spatial-trees:delete entry rtree)
     (setf (tree-output-record-entry-cached-rectangle entry) nil)
     (spatial-trees:insert entry rtree)))
+
+;;; An entry is never smaller than its record, but it can be larger: the extent of a
+;;; clipped record shrinks after its parent was told. So the entries only say where to look.
+(defun outermost-edge (tree index)
+  "The edge with INDEX in BOUNDING-RECTANGLE* of all records in TREE that are not empty."
+  (let ((outside-p (if (< index 2) #'< #'>))
+        (corner (if (< index 2) #'rectangles:lows #'rectangles:highs))
+        (outermost nil))
+    (labels ((edge (thing)
+               (nth (mod index 2) (funcall corner (spatial-trees-impl:mbr thing tree))))
+             (improves-p (edge)
+               (or (null outermost) (funcall outside-p edge outermost)))
+             (visit-entry (entry)
+               (let ((record (tree-output-record-entry-record
+                              (spatial-trees-impl::leaf-node-entry-datum entry))))
+                 (unless (null-bounding-rectangle-p record)
+                   (let ((edge (nth-value index (bounding-rectangle* record))))
+                     (when (improves-p edge)
+                       (setf outermost edge))))))
+             (visit (node)
+               (loop with leafp = (typep node 'spatial-trees-protocol:spatial-tree-leaf-node)
+                     for (edge . child) in (sort (mapcar (lambda (child) (cons (edge child) child))
+                                                         (spatial-trees-protocol:children node))
+                                                 outside-p :key #'car)
+                     while (improves-p edge)
+                     do (if leafp (visit-entry child) (visit child)))))
+      (visit (spatial-trees-protocol:root-node tree))
+      (or outermost 0))))
+
+(defmethod %tree-recompute-extent* ((record standard-tree-output-record))
+  (let ((tree (%tree-record-children record)))
+    (values (outermost-edge tree 0) (outermost-edge tree 1)
+            (outermost-edge tree 2) (outermost-edge tree 3))))
+
+(defmethod note-child-edges-set ((record standard-tree-output-record) child)
+  (with-bounding-rectangle* (x1 y1 x2 y2) child
+    (let ((known (tree-output-record-entry-cached-rectangle
+                  (%entry-in-children-cache record child))))
+      (unless (and (equal (rectangles:lows known) (list x1 y1))
+                   (equal (rectangles:highs known) (list x2 y2)))
+        (%refresh-entry-in-children-cache record child)))))
 
 (defmethod output-record-children ((record standard-tree-output-record))
   (map 'list #'tree-output-record-entry-record
