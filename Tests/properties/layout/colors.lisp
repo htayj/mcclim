@@ -522,6 +522,18 @@
   (when *color-hook*
     (funcall (shiftf *color-hook* nil))))
 
+(defun check-media-follow (pane)
+  "Check the medium that paints PANE and the one that MEDIUM-BACKGROUND asks. For a stream that
+records they are two, and each process has its own of the second kind."
+  (let ((expected (list (pane-foreground pane) (pane-background pane) (pane-text-style pane))))
+    (flet ((drawing (medium)
+             (list (medium-foreground medium) (medium-background medium) (medium-text-style medium))))
+      (holds (equal expected (drawing pane))
+             "The pane has ~S, its medium ~S" expected (drawing pane))
+      (when-let ((medium (climi::%sheet-medium pane)))
+        (holds (equal expected (drawing medium))
+               "The pane has ~S, the medium that paints it ~S" expected (drawing medium))))))
+
 (defun wait-for-medium-background (pane ink)
   "Wait until another process has given INK to the medium of PANE. That process cannot always
 finish: this one can be repainting a stream, and then it holds the lock of the output history."
@@ -559,32 +571,61 @@ finish: this one can be repainting a stream, and then it holds the lock of the o
       (join-own-process process :timeout 60)
       (holds (eq last (frame-background frame)))
       (holds (eq last (pane-background pane)))
-      (holds (eq last (medium-background pane))
-             "The medium has the background ~S, the pane ~S"
-             (medium-background pane) (pane-background pane)))))
+      (check-media-follow pane))))
 
 (defproperty layout.colors.hidden-panes-of-dialogs-follow
-    ((options (gen-color-options)) (new (gen-color-options)))
+    ((options (gen-color-options)) (new (gen-color-options)) (shown-before (gen-boolean)))
     (:suite :mcclim.properties.layout)
   (let ((panes '(((application-pane :display-function display-color-text) nil nil nil)
                  ((push-button :label "abc") nil nil nil)
                  ((push-button :label "abc") nil nil nil))))
     (with-color-frame (frame panes options)
-      (with-color-frame (dialog panes '(nil nil nil) :calling-frame frame :current-layout 'one)
+      (with-color-frame (dialog panes '(nil nil nil) :calling-frame frame
+                                                     :current-layout (if shown-before 'all 'one))
         (let ((pane (color-frame-pane dialog 0)))
-          (set-frame-options frame new)
+          (setf (frame-current-layout dialog) 'one)
           (write-line "word" pane)
           (finish-output pane)
+          (set-frame-options frame new)
           (holds (not (sheet-grafted-p pane)))
-          (flet ((check ()
-                   (holds (equal (list (pane-foreground pane) (pane-background pane)
-                                       (pane-text-style pane))
-                                 (list (medium-foreground pane) (medium-background pane)
-                                       (medium-text-style pane))))))
-            (check)
-            (setf (frame-current-layout dialog) 'all)
-            (holds (eq pane (color-frame-pane dialog 0)))
-            (check)))))))
+          (check-media-follow pane)
+          (setf (frame-current-layout dialog) 'all)
+          (holds (eq pane (color-frame-pane dialog 0)))
+          (check-media-follow pane))))))
+
+(defproperty layout.colors.media-of-other-processes-follow
+    ((options (gen-color-options)) (new (gen-color-options))
+     (own (gen-member :nothing :foreground :background :options)))
+    (:suite :mcclim.properties.layout)
+  (with-color-frame (frame '(((application-pane :display-function display-color-text) nil nil nil)
+                             ((push-button :label "abc") nil nil nil)
+                             ((push-button :label "abc") nil nil nil))
+                           options)
+    (let ((pane (color-frame-pane frame 0))
+          (ink (make-rgb-color 1/10 2/10 3/10)))
+      (flet ((change ()
+               (call-in-own-process (lambda () (set-frame-options frame new)))
+               (write-line "word" pane)))
+        (write-line "word" pane)
+        (check-media-follow pane)
+        (ecase own
+          (:nothing
+           (change)
+           (check-media-follow pane))
+          (:options
+           (with-drawing-options (pane :ink +red+)
+             (change))
+           (check-media-follow pane))
+          (:foreground
+           (setf (medium-foreground pane) ink)
+           (change)
+           (holds (eq ink (medium-foreground pane)))
+           (holds (eq (pane-background pane) (medium-background pane))))
+          (:background
+           (setf (medium-background pane) ink)
+           (change)
+           (holds (eq ink (medium-background pane)))
+           (holds (eq (pane-foreground pane) (medium-foreground pane)))))))))
 
 (defun gen-unsuitable-ink ()
   "Names of inks that cannot be written to a file, and values that are no inks."

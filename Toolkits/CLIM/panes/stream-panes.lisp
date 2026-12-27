@@ -55,21 +55,36 @@
 
 (defmethod initialize-instance :after ((pane clim-stream-pane) &key)
   (let ((style (pane-text-style pane)))
-    (setf (values (slot-value pane 'foreground) (slot-value pane 'background))
-          (pane-colors pane)
-          (slot-value pane 'text-style) style
+    (multiple-value-call #'set-stream-colors pane (pane-colors pane))
+    (setf (slot-value pane 'text-style) style
           (stream-own-text-style pane) style)))
+
+(defun set-stream-colors (pane foreground background &rest source)
+  "Let the media that record the output of PANE follow these colors. Return them as a list."
+  (declare (ignore source))
+  (let ((colors (stream-own-colors pane)))
+    (cond ((and colors
+                (eq foreground (first colors))
+                (eq background (second colors)))
+           colors)
+          (t
+           (setf (slot-value pane 'foreground) foreground
+                 (slot-value pane 'background) background
+                 (stream-own-colors pane) (list foreground background))))))
 
 (defmethod pane-default-colors ((pane clim-stream-pane))
   (values +black+ +white+))
 
 (defmethod make-context-medium ((pane clim-stream-pane))
   (let ((medium (call-next-method)))
-    (setf (values (medium-foreground medium) (medium-background medium))
-          (pane-colors pane))
+    (let ((colors (multiple-value-call #'set-stream-colors pane (pane-colors pane))))
+      (setf (medium-foreground medium) (first colors)
+            (medium-background medium) (second colors)
+            (followed-colors medium) colors))
     medium))
 
-(defmethod adopt-colors :after ((pane clim-stream-pane) foreground background)
+(defmethod adopt-colors ((pane clim-stream-pane) foreground background)
+  (set-stream-colors pane foreground background)
   (when-let ((medium (%sheet-medium pane)))
     (setf (medium-foreground medium) foreground
           (medium-background medium) background)))

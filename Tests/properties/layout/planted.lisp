@@ -336,3 +336,16 @@
         (when (climi::update-pane-text-style pane)
           (climi::forget-text-measures pane)
           (climi::note-pane-contents-changed pane))))))
+
+(define-planted-defect layout.media-keep-old-colors
+    (:suite :mcclim.properties.layout :function climi::follow-colors)
+  (lambda (medium stream)
+    (setf (climi::followed-colors medium) (climi::stream-own-colors stream))))
+
+(define-planted-defect layout.media-lose-the-colors-of-the-program
+    (:suite :mcclim.properties.layout :function climi::follow-colors)
+  (lambda (medium stream)
+    (let ((colors (climi::stream-own-colors stream)))
+      (setf (medium-foreground medium) (first colors)
+            (medium-background medium) (second colors)
+            (climi::followed-colors medium) colors))))

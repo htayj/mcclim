@@ -376,7 +376,27 @@
 
 (define-regression layout.colors.hidden-panes-of-dialogs-follow.pin
     layout.colors.hidden-panes-of-dialogs-follow
-  (nil nil nil) (#.+white+ #.+black+ (:fix :bold 14)))
+  (nil nil nil) (#.+white+ #.+black+ (:fix :bold 14)) nil)
+
+(define-regression layout.colors.hidden-panes-of-dialogs-follow.shown-before
+    layout.colors.hidden-panes-of-dialogs-follow
+  (nil #.+blue+ nil) (nil #.+green+ (:fix :bold 20)) t)
+
+(define-regression layout.colors.media-of-other-processes-follow.nothing-set
+    layout.colors.media-of-other-processes-follow
+  (nil #.+blue+ nil) (#.+white+ #.+black+ nil) :nothing)
+
+(define-regression layout.colors.media-of-other-processes-follow.own-foreground
+    layout.colors.media-of-other-processes-follow
+  (nil #.+blue+ nil) (#.+white+ #.+black+ nil) :foreground)
+
+(define-regression layout.colors.media-of-other-processes-follow.own-background
+    layout.colors.media-of-other-processes-follow
+  (nil #.+blue+ nil) (#.+white+ #.+black+ nil) :background)
+
+(define-regression layout.colors.media-of-other-processes-follow.inside-options
+    layout.colors.media-of-other-processes-follow
+  (nil #.+blue+ nil) (#.+white+ #.+black+ nil) :options)
 
 (define-regression layout.colors.unsuitable-inks-change-nothing.setter
     layout.colors.unsuitable-inks-change-nothing
