@@ -136,6 +136,10 @@ where the indentation begins."
          (used-line (cursor-used-line cursor)))
     (and used-line (= used-line (nth-value 1 (cursor-position cursor))))))
 
+(defun note-line-used (stream)
+  (let ((cursor (stream-text-cursor stream)))
+    (setf (cursor-used-line cursor) (nth-value 1 (cursor-position cursor)))))
+
 (defun keep-line-size (stream size)
   "Let the next line break of STREAM pass SIZE at least."
   (maxf (cursor-line-size (stream-text-cursor stream)) size))

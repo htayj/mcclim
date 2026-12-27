@@ -1297,8 +1297,7 @@ the conditions that were reported."
 
 ;;; Frames that run in several processes share the frame manager.
 
-(defproperty robust.null.frames-come-and-go-at-once ()
-    (:suite :mcclim.properties.robust :cost :stateful)
+(defun frames-come-and-go-at-once ()
   (let ((manager (make-instance 'climi::headless-frame-manager))
         (frames (loop repeat 4 collect (make-instance 'climi::standard-application-frame)))
         (start (sb-thread:make-semaphore)))
@@ -1319,3 +1318,14 @@ the conditions that were reported."
       (holds (every #'zerop (mapcar #'join-own-process threads))
              "a frame is missing after it was adopted, or listed after it was disowned"))
     (holds (null (frame-manager-frames manager)))))
+
+(defparameter *race-seconds* 20
+  "The time after which a law about a race begins no further round.")
+
+(defproperty robust.null.frames-come-and-go-at-once ((rounds (gen-integer-in 1 2)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (loop with end = (+ (get-internal-real-time)
+                      (* *race-seconds* internal-time-units-per-second))
+        repeat rounds
+        do (frames-come-and-go-at-once)
+        while (< (get-internal-real-time) end)))

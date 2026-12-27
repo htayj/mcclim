@@ -458,8 +458,11 @@ its lines do not move by the same distance."
                       shift))))))))))))
 
 (defun restore-end-cursor (record stream)
-  (setf (stream-cursor-position stream) (output-record-end-cursor-position record))
-  (restore-line-state stream (output-record-end-line record)))
+  (let ((used-p (line-used-p stream)))
+    (setf (stream-cursor-position stream) (output-record-end-cursor-position record))
+    (restore-line-state stream (output-record-end-line record))
+    (when (and used-p (notevery #'zerop (output-record-end-line record)))
+      (note-line-used stream))))
 
 (defun update-output-record (record stream cache-value all-new)
   (let ((fixed-position (output-record-fixed-position record))

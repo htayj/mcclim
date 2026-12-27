@@ -106,6 +106,105 @@
     (:cancel :aborted)
     ((:error-at-once :error-later) :error)))
 
+;;; What opens a frame of its own leaves no frame behind
+
+(defclass answering-frame-manager (standard-frame-manager)
+  ((answer :initform nil :accessor dialog-answer)))
+
+(defmethod note-frame-enabled :after ((manager answering-frame-manager) frame)
+  (let ((answer (shiftf (dialog-answer manager) nil)))
+    (when answer
+      (queue-in-pane (frame-top-level-sheet frame) (lambda () (funcall answer frame))))))
+
+(defun answer-dialog (frame end)
+  (cond ((eq end :error) (error 'client-failure))
+        ((not (typep frame 'climi::accept-values)) (frame-exit frame))
+        ((eq end :exit) (climi::av-macro-submit))
+        (t (climi::av-macro-cancel))))
+
+(defun end-body (end)
+  (ecase end
+    (:exit)
+    (:cancel (abort))
+    (:error (error 'client-failure))))
+
+(defun run-owned-menu (pane end)
+  (let ((asked nil))
+    (menu-choose '(1 2) :associated-window pane
+                        :printer (lambda (item stream)
+                                   (unless asked
+                                     (setf asked t)
+                                     (queue-in-pane stream
+                                                    (lambda ()
+                                                      (end-body end)
+                                                      (funcall climi::*press-beside-menu*))))
+                                   (princ item stream)))))
+
+(defun run-owned-window-stream (port end)
+  (let ((stream (open-window-stream :port port :width 100 :height 100)))
+    (unwind-protect (progn (write-string "text" stream)
+                           (end-body end))
+      (close stream))))
+
+(defparameter *frame-owners* '(:notify :file :window :window-of-manager :pane :pane-of-manager
+                               :menu :menu-stream :window-stream))
+
+(defun run-owned-dialog (kind frame end)
+  "Run a dialog of KIND for FRAME that ends in the way END."
+  (let ((manager (frame-manager frame)) (pane (find-pane-named frame 'out)))
+    (flet ((ask (&rest options)
+             (apply #'climi::invoke-accepting-values pane
+                    (lambda (stream) (accept 'integer :stream stream :default 1))
+                    options)))
+      (case kind
+        ((:pane :pane-of-manager)
+         (queue-in-pane pane (lambda () (answer-dialog climi::*accepting-values-stream* end))))
+        ((:notify :file :window :window-of-manager)
+         (setf (dialog-answer manager) (lambda (dialog) (answer-dialog dialog end)))))
+      (ending-dialog
+        (ecase kind
+          (:notify (notify-user frame "message"))
+          (:file (climi::frame-manager-select-file manager :frame frame :default #p"a.text"))
+          (:window (ask :own-window t))
+          (:window-of-manager (ask :own-window t :frame-manager manager))
+          (:pane (ask))
+          (:pane-of-manager (ask :frame-manager manager))
+          (:menu (run-owned-menu pane end))
+          (:menu-stream (with-menu (menu pane)
+                          (write-string "text" menu)
+                          (end-body end)))
+          (:window-stream (run-owned-window-stream (port frame) end)))))))
+
+(defproperty robust.dialogs-leave-no-frame
+    ((kind (apply #'gen-member *frame-owners*))
+     (end (gen-member :exit :cancel :error)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "The frame manager and the screen have the same frames and windows as before."
+  (classify kind)
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((manager (make-instance 'answering-frame-manager :port port))
+            (climi::*default-frame-manager* manager)
+            (frame (make-application-frame 'inline-dialog-frame :frame-manager manager))
+            (*application-frame* frame))
+       (unwind-protect
+            (progn
+              (enable-frame frame)
+              (let* ((graft (graft (frame-top-level-sheet frame)))
+                     (windows (copy-list (sheet-children graft)))
+                     (outcome (run-owned-dialog kind frame end)))
+                (holds (eq (ecase end
+                             (:exit :returned)
+                             (:cancel (if (eq kind :notify) :returned :aborted))
+                             (:error :error))
+                           (if (listp outcome) :returned outcome))
+                       "the dialog ended with ~S" outcome)
+                (holds (equal (list frame) (frame-manager-frames manager)))
+                (holds (equal windows (sheet-children graft)))
+                (holds (eq :enabled (frame-state frame)))))
+         (layout-disown frame))))))
+
 ;;; Actions that come while a field is edited are done in their order
 
 (define-generator gen-dialog-action () (constantly t)
@@ -399,3 +498,142 @@
   (lambda (frame stream view)
     (declare (ignore view))
     (format stream "~&~A~%" (slot-value frame 'climi::label))))
+
+(define-planted-defect robust.dialogs-only-disable-their-frame
+    (:suite :mcclim.properties.robust :function climi::run-own-frame)
+  (lambda (frame)
+    (run-frame-top-level frame)))
+
+(define-regression robust.dialogs-leave-no-frame.notify robust.dialogs-leave-no-frame :notify :exit)
+(define-regression robust.dialogs-leave-no-frame.file robust.dialogs-leave-no-frame :file :cancel)
+(define-regression robust.dialogs-leave-no-frame.menu robust.dialogs-leave-no-frame :menu :cancel)
+(define-regression robust.dialogs-leave-no-frame.menu-stream robust.dialogs-leave-no-frame
+  :menu-stream :error)
+(define-regression robust.dialogs-leave-no-frame.window-stream robust.dialogs-leave-no-frame
+  :window-stream :exit)
+(define-regression robust.dialogs-leave-no-frame.pane robust.dialogs-leave-no-frame
+  :pane-of-manager :exit)
+
+;;; A dialog in a window of its own
+
+(defun window-box (frame)
+  (let ((window (frame-top-level-sheet frame)))
+    (mapcar #'round
+            (multiple-value-list
+             (bounding-rectangle*
+              (transform-region (sheet-transformation window) (sheet-region window)))))))
+
+(defun dialog-window-look (dialog)
+  "The port, the box and the size of the contents of the window of DIALOG."
+  (let ((pane (frame-standard-output dialog)))
+    (with-bounding-rectangle* (:x2 x2 :y2 y2) (stream-output-history pane)
+      (list :port (port dialog) :box (window-box dialog)
+            :graft (multiple-value-list (bounding-rectangle-size (graft pane)))
+            :contents (list (ceiling x2) (ceiling y2))))))
+
+(defun run-own-window-dialog (pane fields later options)
+  "The looks of a dialog of FIELDS lines in its own window, at first and with LATER more."
+  (let ((looks '()) (lines fields))
+    (flet ((look ()
+             (push (dialog-window-look climi::*accepting-values-stream*) looks)))
+      (queue-in-pane pane #'look)
+      (queue-in-pane pane (lambda ()
+                            (incf lines later)
+                            (accept-values-resynchronize climi::*accepting-values-stream*)))
+      (queue-in-pane pane #'look)
+      (queue-in-pane pane #'climi::av-macro-submit)
+      (ending-dialog
+        (apply #'climi::invoke-accepting-values pane
+               (lambda (stream)
+                 (dotimes (i lines)
+                   (accept 'integer :stream stream :prompt (format nil "Number ~D" i)
+                                    :query-identifier i :default i)
+                   (terpri stream)))
+               :own-window t options)))
+    (reverse looks)))
+
+(defun near-p (one other tolerance)
+  (every (lambda (one other) (<= (abs (- one other)) tolerance)) one other))
+
+(defproperty robust.raster.own-window-dialog-fits
+    ((fields (gen-integer-in 1 8)) (later (gen-integer-in 0 8))
+     (place (gen-member nil '(20 30))) (size (gen-member nil '(200 90)))
+     (elsewhere (gen-boolean)) (managed (gen-boolean)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "The window has the size of its contents and lies over the middle of its frame, on the port of
+that frame. A place or a size that the caller gives stays. The window goes with the dialog, also
+if the caller gives the frame manager."
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let ((frame (make-application-frame 'inline-dialog-frame
+                                          :left 100 :top 80
+                                          :frame-manager (find-frame-manager :port port)))
+           (other (and elsewhere
+                       (make-application-frame
+                        'inline-dialog-frame
+                        :frame-manager (find-frame-manager
+                                        :port (find-port :server-path '(:null)))))))
+       (unwind-protect
+            (let ((*application-frame* (or other frame)))
+              (enable-frame frame)
+              (let ((looks (run-own-window-dialog
+                            (find-pane-named frame 'out) fields later
+                            (append (when place (list :x-position (first place)
+                                                      :y-position (second place)))
+                                    (when size (list :width (first size)
+                                                     :height (second size)))
+                                    (when managed
+                                      (list :frame-manager (frame-manager frame)))))))
+                (holds (= 2 (length looks)))
+                (holds (= 1 (length (sheets-port-live-windows port))))
+                (loop for (nil port-of-dialog nil (x1 y1 x2 y2) nil graft nil contents) in looks
+                      do (holds (eq port port-of-dialog))
+                         (holds (and (<= 0 x1) (<= 0 y1)))
+                         (if size
+                             (holds (near-p size (list (- x2 x1) (- y2 y1)) 1))
+                             (holds (and (<= (min (second graft) (second contents)) (- y2 y1))
+                                         (<= (min (first graft) (first contents)) (- x2 x1))))))
+                (destructuring-bind (&key box graft contents &allow-other-keys) (first looks)
+                  (destructuring-bind (x1 y1 x2 y2) box
+                    (unless size
+                      (holds (<= (- y2 y1) (+ (second contents) 10)))
+                      (holds (<= (- x2 x1) (+ (max 240 (first contents)) 10))))
+                    (if place
+                        (holds (near-p place (list x1 y1) 1))
+                        (destructuring-bind (a1 b1 a2 b2) (window-box frame)
+                          (flet ((expected (from to length limit)
+                                   (max 0 (min (- (/ (+ from to) 2) (/ length 2))
+                                               (- limit length)))))
+                            (holds (near-p (list x1 y1)
+                                           (list (expected a1 a2 (- x2 x1) (first graft))
+                                                 (expected b1 b2 (- y2 y1) (second graft)))
+                                           2)))))))))
+         (when other (layout-disown other))
+         (layout-disown frame))))))
+
+(define-regression robust.raster.own-window-dialog-fits.alone
+  robust.raster.own-window-dialog-fits 4 0 nil nil nil nil)
+
+(define-regression robust.raster.own-window-dialog-fits.other-port
+  robust.raster.own-window-dialog-fits 2 0 nil nil t nil)
+
+(define-regression robust.raster.own-window-dialog-fits.managed
+  robust.raster.own-window-dialog-fits 1 0 nil nil nil t)
+
+(define-regression robust.raster.own-window-dialog-fits.grows
+  robust.raster.own-window-dialog-fits 1 8 nil nil nil nil)
+
+(define-planted-defect robust.own-window-dialog-keeps-its-first-size
+    (:suite :mcclim.properties.robust :function climi::fit-dialog-window)
+  (lambda (frame &key growp)
+    (unless growp
+      (call-original frame))))
+
+(define-planted-defect robust.own-window-dialog-has-one-size
+    (:suite :mcclim.properties.robust :function climi::fit-dialog-window)
+  (constantly nil))
+
+(define-planted-defect robust.own-window-dialog-stays-in-the-corner
+    (:suite :mcclim.properties.robust :function climi::place-dialog-window)
+  (constantly nil))

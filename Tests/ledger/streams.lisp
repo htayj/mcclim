@@ -104,7 +104,9 @@
                                (draw-design stream cursor)))
                      (inks '()))
                  (map-over-output-records (lambda (drawn)
-                                            (push (displayed-output-record-ink drawn) inks))
+                                            (push (indirect-ink-ink
+                                                   (displayed-output-record-ink drawn))
+                                                  inks))
                                           record)
                  inks)))
         (dolist (focus '(t nil))
@@ -112,6 +114,37 @@
           (is (null (inks nil focus))))
         (is (equal (list +red+) (inks :on t)))
         (is (equal (list +blue+) (inks :on nil)))))))
+
+(test ledger.cursor-drawn-again
+  "Each drawing of a cursor has the same ink, and another cursor has another one."
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let ((stream (find-pane-named frame 'plain)))
+      (flet ((cursor ()
+               (let ((cursor (make-instance 'standard-text-cursor :sheet stream)))
+                 (setf (climi::cursor-extent cursor) (values 0 10))
+                 cursor))
+             (ink (cursor)
+               (let ((ink nil))
+                 (map-over-output-records
+                  (lambda (drawn) (setf ink (displayed-output-record-ink drawn)))
+                  (with-output-to-output-record (stream)
+                    (draw-design stream cursor)))
+                 ink)))
+        (let ((cursor (cursor)))
+          (is (climi::design-equalp (ink cursor) (ink cursor)))
+          (is (not (climi::design-equalp (ink cursor) (ink (cursor))))))))))
+
+(test ledger.cursor-without-extent
+  "A cursor without an extent is a point at its position."
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let* ((stream (find-pane-named frame 'plain))
+           (cursor (make-instance 'standard-text-cursor :sheet stream :visibility :on)))
+      (setf (cursor-position cursor) (values 30 50))
+      (with-bounding-rectangle* (x1 y1 x2 y2)
+          (with-output-to-output-record (stream)
+            (draw-design stream cursor))
+        (is (= 30 (/ (+ x1 x2) 2)))
+        (is (= 50 (/ (+ y1 y2) 2)))))))
 
 (test ledger.text-style-mapping-exists-p
   (let ((port (find-port :server-path '(:raster))))

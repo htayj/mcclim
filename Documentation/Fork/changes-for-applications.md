@@ -179,6 +179,8 @@ and raster images are for output.
   Before, `window-viewport` always started at 0,0.
 - **Command buttons in dialogs are cached.** (S) If the prompt of a button changes, give it a
   `:cache-value`.
+- **Sizes that are set in a batch take effect.** A size that `change-space-requirements` gave inside
+  `changing-space-requirements` was lost. Now the layout at the end of the batch uses it.
 
 ## Input and gestures
 
@@ -202,6 +204,22 @@ and raster images are for output.
 - **Control-V scrolls in the input editor and in text gadgets.** (G) Control-Y pastes. Meta-T,
   Meta-U, Meta-L, Meta-C, Meta-( and digits with Control or Meta are taken too, while an editor
   reads. Do: choose other keystrokes for your commands.
+- **A field loses the keyboard when the user goes to another program,** and gets it back on return. (F)
+  - Before: nothing in the program heard of it, and the cursor stayed red.
+  - Now: the cursor is blue meanwhile. `note-input-focus-changed` and `:focus-out-callback` are called
+    when the keyboard goes, and `:focus-in-callback` when it returns. What was typed stays, and the
+    user goes on in the same field, or in another one that they click.
+  - Do: open no dialog in `:focus-out-callback` while the user is in another program. Then
+    `port-keyboard-input-focus` still returns the field that lost the keyboard, but it returns
+    another sheet if the user went there:
+
+    ```lisp
+    (defun check-field (field)
+      (unless (eq field (clim:port-keyboard-input-focus (clim:port field)))
+        (ask-for-another-value field)))
+    ```
+
+    To mark a wrong value in the field itself is right in both cases.
 - **Drawing on a sheet that is not grafted signals `climi::sheet-is-not-grafted`,** not a
   `simple-error`. (own) Do: handle `error`.
 
@@ -300,6 +318,8 @@ and raster images are for output.
 - A command from `execute-command-in-frame` asks for the arguments that are missing, and a disabled one
   is executed at once and does not wait for the next command. (G)
 - `destroy-frame` does nothing for a frame without a frame manager. It was an error.
+- `notify-user`, `frame-manager-select-file` and `accepting-values` with a `:frame-manager` leave no
+  frame behind. Each call kept its closed window for as long as the program ran.
 - The menu bar does nothing while a dialog in its own window is open. (F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
   Genera the menu stays)
@@ -307,6 +327,10 @@ and raster images are for output.
 - Only `COM-` is removed when a command gets its name from a symbol. `cmd-show` is "Cmd Show". (S, G)
 - An error in a display function offers a restart that returns to the command loop. (G, F)
 - Input histories and the kill ring keep 40 elements. (G)
+- `accepting-values` with `:own-window t` opens its window as large as the dialog and over the middle
+  of its frame, and the window grows if the dialog does. It was 480 by 360 unless you gave a size.
+  Your `:width`, `:height`, `:x-position` and `:y-position` stay. The body runs before the window
+  opens. (F)
 
 ## Gadgets
 
@@ -365,6 +389,8 @@ and raster images are for output.
 - Menus are not managed by the window manager, as on CLX. The class of a window is the name of its
   frame, so rules of a window manager for the old name no longer match.
 - A window whose frame gives no place is put where the window manager wants it.
+- Without a window manager, the window that had the keyboard before gets it back when a menu, a dialog
+  or a notice closes. No window had it before, and letters were lost.
 - `frame-state` is `:shrunk` when the user minimises the window, and `:enabled` when it is back, as on
   CLX. `enable-frame` brings a minimised window back; it had no effect before.
 - A window appears straight in the place its frame gives. It appeared at 0 0 before and then moved.

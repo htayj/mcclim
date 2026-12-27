@@ -233,3 +233,7 @@
 (define-regression redisplay.line.kept-body-moves-with-its-baseline.as-on-genera
     redisplay.line.kept-body-moves-with-its-baseline
   10 40 2 10)
+
+(define-regression redisplay.line.parts-stand-on-its-baseline.behind-a-border
+    redisplay.line.parts-stand-on-its-baseline
+  ((:border 34 nil)) ((:box 8 nil) (:text 13 :presentation)))

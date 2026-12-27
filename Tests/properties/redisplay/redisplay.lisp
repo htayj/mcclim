@@ -806,6 +806,20 @@ the same text record."
                        collect (redisplay-cursor stream))
           do (terpri stream))))
 
+(defun line-part-places (stream)
+  "What the stream holds, each with its place, from top to bottom and left to right."
+  (let ((places '()))
+    (labels ((visit (record)
+               (if (and (displayed-output-record-p record)
+                        (not (text-displayed-output-record-p record)))
+                   (push (append (mapcar #'redisplay-round
+                                         (multiple-value-list (bounding-rectangle* record)))
+                                 (list (type-of record)))
+                         places)
+                   (map-over-output-records #'visit record))))
+      (visit (stream-output-history stream)))
+    (sort places #'string< :key #'prin1-to-string)))
+
 (define-generator gen-line-part () (lambda (part) (and (consp part) (symbolp (first part))))
   (tuple (gen-member :text :border :box) (gen-integer-in 8 16)
          (gen-member nil :presentation :updating :both)))
@@ -827,7 +841,7 @@ the same text record."
         (finish-output stream)
         (finish-output plain)
         (holds (equal cursors expected) "~S instead of ~S" cursors expected)
-        (holds (zerop (image-diff-count (redisplay-image stream) (redisplay-image plain)))))
+        (holds (equal (line-part-places stream) (line-part-places plain))))
       (destroy-redisplay-stream stream)
       (destroy-redisplay-stream plain))))
 

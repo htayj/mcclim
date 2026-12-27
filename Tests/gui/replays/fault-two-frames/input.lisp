@@ -31,6 +31,9 @@
   (snap "after")
   (xd "windowunmap" *win* "sleep" ".2" "windowmap" *win*)
   (settle)
+  ;; The hidden window has lost the keyboard, and the cursor shows it.
+  (xd "windowfocus" *win*)
+  (settle)
   (snap "repainted")
   (unless (zerop (diff "after" "repainted"))
     (error "The window differs from its repaint")))

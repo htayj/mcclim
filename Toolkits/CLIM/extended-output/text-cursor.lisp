@@ -27,7 +27,9 @@
    ;; It means that the sheet (stream) updates the cursor, though currently the
    ;; cursor appears to be always updated after stream text operations. -- moore
    (cursor-active :reader cursor-active)
-   (cursor-state  :reader cursor-state)))
+   (cursor-state  :reader cursor-state)
+   (ink :initform nil
+        :documentation "The ink of all drawings of the cursor, or NIL before the first one.")))
 
 (macrolet ((def (name)
              `(defmethod (setf ,name) (new (cursor standard-text-cursor))
@@ -69,14 +71,15 @@
 (defmethod cursor-focus ((cursor standard-text-cursor))
   (when-let* ((sheet (cursor-sheet cursor))
               (port (port sheet)))
-    (eq sheet (port-keyboard-input-focus port))))
+    (and (eq sheet (port-keyboard-input-focus port))
+         (not (port-keyboard-away-p port)))))
 
 (defmethod (setf cursor-focus) (focusp (cursor standard-text-cursor))
   "Give the keyboard to the sheet of CURSOR, or take it away so that no sheet in the window
 has it."
   (when-let* ((sheet (cursor-sheet cursor))
               (port (port sheet)))
-    (cond ((eq (and focusp t) (cursor-focus cursor)))
+    (cond ((eq (and focusp t) (eq sheet (port-keyboard-input-focus port))))
           (focusp
            (setf (port-keyboard-input-focus port) sheet))
           (t
@@ -161,16 +164,26 @@ has it."
     (values x y
             (+ x dx ex) (+ y dy ey))))
 
-(defun compute-cursor-ink (cursor)
-  (if (cursor-focus cursor) +red+ +blue+))
+(defclass cursor-ink (indirect-ink everywhere-mixin)
+  ((cursor :initarg :cursor :reader cursor-ink-cursor))
+  (:default-initargs :symbol nil :default nil)
+  (:documentation "The present color of a cursor, for output that is drawn again later."))
+
+(defmethod indirect-ink-ink ((ink cursor-ink))
+  (if (cursor-focus (cursor-ink-cursor ink)) +red+ +blue+))
+
+(defun ink-of-cursor (cursor)
+  "The same ink for each drawing of CURSOR, so that redisplay finds an unchanged record equal."
+  (with-slots (ink) cursor
+    (or ink (setf ink (make-instance 'cursor-ink :cursor cursor)))))
 
 (defmethod draw-design (sheet (cursor standard-text-cursor) &rest args)
   (when (eq (cursor-visibility cursor) :on)
     (with-bounding-rectangle* (x1 y1 x2 y2) cursor
-      (let ((ink (compute-cursor-ink cursor)))
+      (let ((ink (ink-of-cursor cursor)))
         (cond
           ((and (= x1 x2) (= y1 y2))
-           (apply #'draw-point* sheet x1 x2
+           (apply #'draw-point* sheet x1 y1
                   (append args (list :line-thickness 8 :ink ink))))
           ((or (= x1 x2) (= y1 y2))
            (apply #'draw-line* sheet x1 y1 x2 y2
