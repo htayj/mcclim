@@ -218,6 +218,9 @@ Another one scrolls the pane meanwhile."
          (sb-int:unencapsulate 'compose-transformations 'writer-stop))
        (growth-check session)))))
 
+(define-regression threads.repaint.place-is-computed-while-scrolling.pin-1
+  threads.repaint.place-is-computed-while-scrolling -100)
+
 (define-regression threads.repaint.writer-is-stopped-before-painting.drawing
   threads.repaint.writer-is-stopped-before-painting (:draw 100) 30)
 
@@ -244,4 +247,8 @@ Another one scrolls the pane meanwhile."
 
 (define-planted-defect threads.repaint.repaints-are-not-noticed
     (:suite :mcclim.properties.threads :function climi::sheet-mirror-repaints)
+  (constantly 0))
+
+(define-planted-defect threads.repaint.old-place-is-stored
+    (:suite :mcclim.properties.threads :function climi::geometry-changes)
   (constantly 0))
