@@ -374,7 +374,7 @@ or NIL if the current transformation is the identity transformation."
       (return-from clim:medium-draw-text*))
     (clim-clx::with-clx-graphics (mirror gc tr) (medium)
       (unless (eq align-y :baseline)
-        (let* ((font (clim:text-style-mapping (clim:port medium) (clim:medium-merged-text-style medium)))
+        (let* ((font (clim:text-style-mapping (climi::medium-font-port medium) (clim:medium-merged-text-style medium)))
                (ascent (mcclim-truetype:font-ascent font))
                (descent (mcclim-truetype:font-descent font))
                (text-height (+ ascent descent)))
@@ -407,7 +407,7 @@ or NIL if the current transformation is the identity transformation."
                       (direction :ltr)
                       transformation transform-glyphs
                     &aux
-                      (font (clim:text-style-mapping (clim:port medium) (clim:medium-merged-text-style medium))))
+                      (font (clim:text-style-mapping (climi::medium-font-port medium) (clim:medium-merged-text-style medium))))
   (unless (or transform-glyphs (clim:translation-transformation-p transformation))
     (multiple-value-setq (x y) (clim:transform-position transformation x y))
     (setq transformation clim:+identity-transformation+))
@@ -419,13 +419,13 @@ or NIL if the current transformation is the identity transformation."
   ;; font replacement logic
   (let* ((text-style (clim:medium-merged-text-style medium))
          (string (subseq string start end))
-         (blocks (find-replacement-fonts (clim:port medium) text-style string))
+         (blocks (find-replacement-fonts (climi::medium-font-port medium) text-style string))
          (size (clim:text-style-size text-style)))
     (loop
        with curr-x = x
        for (string family style) in blocks
        for new-text-style = (if family (clim:make-text-style family style size) text-style)
-       do (let ((font (clim:text-style-mapping (clim:port medium) new-text-style)))
+       do (let ((font (clim:text-style-mapping (climi::medium-font-port medium) new-text-style)))
             (%freetype-draw-glyphs font mirror gc curr-x y string
                                    :direction direction
                                    :transformation transformation)
@@ -546,7 +546,7 @@ or NIL if the current transformation is the identity transformation."
     (return-from climb:text-bounding-rectangle* (values 0 0 0 0 0 0)))
   (let ((text (string string))
         (font (clim:text-style-mapping
-               (clim:port medium)
+               (climi::medium-font-port medium)
                (clim:merge-text-styles text-style
                                        (clim:medium-merged-text-style medium)))))
     (multiple-value-bind (xmin ymin xmax ymax
@@ -565,7 +565,7 @@ or NIL if the current transformation is the identity transformation."
     (when (= start end)
       (return-from climb:text-size (values 0 0 0 0 (clim:text-style-ascent text-style medium))))
     (let ((text (string string))
-          (font (clim:text-style-mapping (clim:port medium) text-style)))
+          (font (clim:text-style-mapping (climi::medium-font-port medium) text-style)))
       (multiple-value-bind (xmin ymin xmax ymax
                             left top width height
                             ascent descent linegap

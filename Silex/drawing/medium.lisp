@@ -174,6 +174,8 @@ not the accessor of the medium."
           :initform nil ;; NIL means that medium is not linked to a sheet
           :reader medium-sheet
           :writer (setf %medium-sheet))
+   (former-sheet :initform nil
+                 :accessor medium-former-sheet)
    (port :initarg :port
          :accessor port)
    (drawable :initform nil
@@ -591,7 +593,8 @@ not return, nobody gets the pixmap, and it is deallocated."
 (defmethod degraft-medium ((medium basic-medium) port sheet)
   (declare (ignorable port sheet))
   (assert (eq (port medium) port))
-  (setf (%medium-sheet medium) nil))
+  (setf (medium-former-sheet medium) (medium-sheet medium)
+        (%medium-sheet medium) nil))
 
 (defmethod allocate-medium ((port port) sheet)
   ;; If we decide to use the resource pool, then this method should at least

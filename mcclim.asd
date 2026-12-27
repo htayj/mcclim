@@ -345,6 +345,7 @@ interface management system."
                               :serial t
                               :components ((:file "port")
                                            (:file "frames")
+                                           (:file "closing")
                                            (:file "scripts")
                                            (:file "planted")
                                            (:file "regressions")
