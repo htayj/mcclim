@@ -11,6 +11,26 @@
     (error "A click opened no menu"))
   (settle))
 
+(defun check-vanishing (y vanish)
+  "A window that a press hides or minimises does not take the next click with it."
+  (open-menu)
+  (click 25 y .3)
+  (let ((other (wait-until (lambda ()
+                             (find "McCLIM Vanishing" (visible-windows) :test #'equal
+                                   :key (lambda (window) (first (xd "getwindowname" window))))))))
+    (assert other () "The other window was not opened")
+    (settle)
+    (let ((*win* other))
+      (hold-click 150 75)))
+  (wait-for-log (format nil "VANISHED ~A" vanish))
+  (unless (wait-until (lambda () (equal (visible-windows) (list *win*))))
+    (error "~A leaves the window on the screen" vanish))
+  (settle)
+  (open-menu)
+  (key "Escape")
+  (unless (wait-until (lambda () (equal (visible-windows) (list *win*))))
+    (error "The menu stays open")))
+
 (defun exercise ()
   (open-menu)
   (click 25 45 .3)
@@ -31,6 +51,10 @@
   (move 300 300 .3)
   (move 310 310 .3)
   (wait-for-log "BUTTONS 0")
+  (check-vanishing 120 "disable-frame")
+  ;; Without a window manager nobody minimises a window, and i3 refuses.
+  (when (equal (window-manager) "openbox")
+    (check-vanishing 145 "shrink-frame"))
   (open-menu)
   (click 25 95 .3)
   (wait-for-log "STOPPED"))
