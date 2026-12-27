@@ -46,13 +46,66 @@ A flush with nothing to show costs 4 to 6 microseconds. A line that ends below t
 of a pane without a scroller costs 0.3 to 0.6 ms: mostly the new record and the layout, not the
 flush (concluded from the two numbers, not profiled).
 
-## Property
+## 2. Scrolling
+
+A pane that moves copies the pixels that stay visible (`move-pixels`, `move-mirror-pixels`) and
+repaints only the rest, if
+
+- it moves by whole pixels, and its transformation into window coordinates is a translation before
+  and after. Scaled and rotated panes are repainted whole;
+- it was repainted whole since it was grafted, and no sheet of the window covers it;
+- `move-keeps-pixels-p` is true. That holds for the stream panes that also grow without a full
+  repaint, as long as no other running process has written to them, and for borders around them;
+- no repaint of the window ran between the change of the transformation and the copy;
+- the port can copy. CLX and the software renderer can. SDL2 with OpenGL cannot, and CLX does not
+  while output is buffered, as the buffer has no pixels of covered parts.
+
+A copy can move pixels that are already damaged. `window-repaint-event` therefore notes how many
+copies its window has had. If there were more when it is handled, the whole window is repainted. On
+CLX the number of the last request that the server had seen tells whether an exposure is older than
+a copy. The numbers have 16 bits, so an exposure that is read more than 32768 requests late is
+taken for a new one.
+
+If another window covers what is copied, the server reports the holes as `:graphics-exposure`. The
+CLX port ignored that event, because its window is called `drawable`; now it is a repaint.
+
+On CLX a shape can paint one pixel below or to the right of its extent. If the strip that scrolling
+uncovers begins at that pixel, the strip erases it. The records next to the strip are therefore drawn
+again as well (`map-over-records-to-replay`). Without that, the frame of an input field lost its
+bottom edge in the replay `fault-two-frames scrolled`, 70 pixels.
+
+Output that was recorded without being drawn used to appear when the pane was scrolled. Now it
+appears only in the part that is repainted.
+
+Median, ms, both rounds, master feb22579 against 9a9dc5e9. The window of the measurements above, in a
+scroller, written and scrolled by the process of the frame:
+
+| | CLX before | CLX after | SDL2 before | SDL2 after |
+|---|---|---|---|---|
+| Scroll by 30 pixels | 8.3, 9.9 | 1.3, 1.6 | 22, 23 | 14, 14 |
+| 10 more lines at the end | 27, 31 | 20, 23 | 171, 161 | 140, 146 |
+| Display | 73, 83 | 73, 78 | 281, 267 | 209, 211 |
+| One repaint of the window | 7.0, 8.4 | 6.9, 8.8 | 21, 18 | 21, 20 |
+
+20 rounds each; a scroll is the tenth part of 5 steps down and 5 up. Every step was a copy. On CLX a
+display does not gain, as its output is buffered. If another running process writes and scrolls, as
+the measurements of section 1 did, nothing is copied and nothing gained: scrolling took 8.6 and 11.8
+before, 8.8 and 7.8 after on CLX, 21 and 22 before and after on SDL2. The spread on CLX shows how
+much the other jobs on the machine disturbed; its load was between 4.7 and 6.6.
+
+## Properties
 
 `repaint.grown-pane-equals-repaint`, suite `repaint`, in `Tests/properties/robust/growth.lisp`. A
 stream pane, one with a border and one that marks its centre and diagonal grow to all sides,
 shrink, are moved, scaled, mirrored, hidden, adopted again, covered, written to and given a child
 sheet. A pane in a scroller gets lines. After each step the window equals a full repaint. Four
 planted defects, each with a pin.
+
+The operations also scroll a bordered pane and handle an exposure after a scroll that came later.
+`repaint.scrolling-moves-pixels` checks that scrolling does copy. The replay `scroll-covered`
+scrolls below another window on CLX and SDL2; without the handling of `:graphics-exposure` 6605
+pixels are wrong on CLX. No test covers a process that writes while another one scrolls, nor the
+overflow of the request numbers.
 
 ## Found on the way
 
@@ -65,3 +118,7 @@ planted defects, each with a pin.
   respectively, different from a full repaint. At the mirror, a slanted repaint region now
   expands to pixel-aligned bounds so the old picture is erased even along the edge. The two
   cases remain pinned; rotations are also back in the growth property.
+- An image that was copied onto itself to the right or down lost its first column, and one row and
+  one column too many were written, at the edge of the image outside the array. `blend-image`, which
+  `copy-area` uses, also ran in the wrong direction and smeared the picture. Both affected the
+  software renderer. Property `render.copy-within-an-image`.

@@ -35,3 +35,14 @@
   (let ((mirror (sheet-direct-mirror sheet)))
     (setf (image-mirror-image mirror) nil)))
 
+(defmethod move-mirror-pixels ((port render-port-mixin) sheet x1 y1 x2 y2 dx dy)
+  (let ((mirror (sheet-direct-mirror sheet))
+        (to-x (+ x1 dx)) (to-y (+ y1 dy)))
+    (with-image-locked (mirror)
+      (let ((image (image-mirror-image mirror)))
+        (when (and image
+                   (<= 0 (min x1 to-x)) (<= (max x2 (+ x2 dx)) (pattern-width image))
+                   (<= 0 (min y1 to-y)) (<= (max y2 (+ y2 dy)) (pattern-height image)))
+          (copy-image image x1 y1 (- x2 x1) (- y2 y1) image to-x to-y)
+          (note-image-change mirror to-x to-y (+ x2 dx) (+ y2 dy))
+          t)))))

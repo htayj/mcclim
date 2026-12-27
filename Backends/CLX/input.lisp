@@ -100,14 +100,16 @@
                            type width height x y root-x root-y
                            data override-redirect-p send-event-p
                            target property requestor selection
-                           request first-keycode count
+                           request first-keycode count drawable sequence
                       &allow-other-keys)
   (declare (ignore first-keycode count root-x root-y))
   (when (eql event-key :mapping-notify)
     (xlib:mapping-notify display request 0 0)
     (return-from event-handler (maybe-funcall *wait-function*)))
   (let ((port *clx-port*)
-        (sheet (and window (getf (xlib:drawable-plist window) 'sheet))))
+        (sheet (when-let ((window (or window
+                                      (and (eq event-key :graphics-exposure) drawable))))
+                 (getf (xlib:drawable-plist window) 'sheet))))
     (when time
       (setf (clx-port-timestamp port) time))
     (unless sheet
@@ -256,10 +258,14 @@
        ;;   (think about changing a sheet's native transformation).
        ;;--GB
        ;;
-       (make-instance 'window-repaint-event
-                      :timestamp time
-                      :sheet sheet
-                      :region (make-rectangle* x y (+ x width) (+ y height))))
+       (let ((move-count (climi::sheet-mirror-move-count sheet)))
+         (make-instance 'window-repaint-event
+                        :timestamp time
+                        :sheet sheet
+                        :move-count move-count
+                        :region (if (moved-after-p (sheet-direct-mirror sheet) sequence)
+                                    +everywhere+
+                                    (make-rectangle* x y (+ x width) (+ y height))))))
       (:selection-notify
        (process-selection-notify port window target property selection time)
        (maybe-funcall *wait-function*))

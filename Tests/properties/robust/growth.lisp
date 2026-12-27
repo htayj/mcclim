@@ -57,6 +57,13 @@
     (:rotation (compose-transformations (make-translation-transformation 60 10)
                                         (make-rotation-transformation 0.4)))))
 
+(defun growth-scroll (pane amount)
+  (multiple-value-bind (x y) (bounding-rectangle-position (pane-viewport-region pane))
+    (scroll-extent pane x (+ y amount))))
+
+(defun growth-move-count (session)
+  (climi::sheet-mirror-move-count (sheets-window-sheet (growth-session-window session))))
+
 (defun growth-perform (session operation)
   (let* ((pane (growth-session-pane session))
          (board (growth-session-board session))
@@ -90,6 +97,17 @@
                                           :sheet sheet
                                           :region (make-rectangle* x y (+ x width)
                                                                    (+ y height)))))))
+        (:scroll (growth-scroll scrolled (first arguments)))
+        (:late-expose
+         (destructuring-bind (y height amount) arguments
+           (let* ((window (growth-session-window session))
+                  (sheet (sheets-window-sheet window))
+                  (event (make-instance 'window-repaint-event
+                                        :sheet sheet
+                                        :region (make-rectangle* 200 y 300 (+ y height)))))
+             (robust-fill-image (robust-window-image window) 200 y 300 (+ y height))
+             (growth-scroll scrolled amount)
+             (handle-event sheet event))))
         (:toggle (setf (sheet-enabled-p pane) (not (sheet-enabled-p pane))))
         (:adopt
          (sheet-disown-child board pane)
@@ -107,6 +125,9 @@
 (define-generator gen-growth-amount () #'realp
   (gen-member 0 0 1 7 26 60 0.5 10.25))
 
+(define-generator gen-growth-distance () #'realp
+  (gen-member -400 -150 -30 -7 -1 0.5 1 7 30 150 400))
+
 (define-generator gen-growth-operation () (constantly t)
   (frequency
    (8 (tuple :grow (gen-growth-amount) (gen-growth-amount)
@@ -115,6 +136,9 @@
    (2 (tuple :transform (gen-member :move :fraction :left :scaling :flip :rotation)))
    (2 (tuple :write))
    (2 (tuple :lines (gen-integer-in 1 12)))
+   (2 (tuple :scroll (gen-growth-distance)))
+   (1 (tuple :late-expose (gen-integer-in 0 180) (gen-integer-in 1 150)
+             (gen-growth-distance)))
    (1 (tuple :expose (gen-integer-in 0 250) (gen-integer-in 0 180)
              (gen-integer-in 1 150) (gen-integer-in 1 150)))
    (1 (tuple :toggle))
@@ -230,6 +254,39 @@
                          (<= right (+ x2 2)) (<= bottom (+ y2 2))))
                   "the text is at ~S, its record at ~S" ink
                   (mapcar #'round (list x1 y1 x2 y2)))))))))
+
+(defproperty repaint.scrolling-moves-pixels
+    ((distances (list (gen-member 1 7 30 100 -1 -7 -30 -100) :min-length 1 :max-length 3)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (growth-perform session '(:lines 60))
+     (growth-perform session '(:scroll -300))
+     (dolist (distance distances)
+       (let ((before (growth-move-count session)))
+         (growth-perform session (list :scroll distance))
+         (holds (= (1+ before) (growth-move-count session)) "all was repainted")
+         (growth-check session))))))
+
+(define-regression repaint.grown-pane-equals-repaint.late-exposure
+  repaint.grown-pane-equals-repaint
+  :plain ((:lines 40) (:scroll -100) (:late-expose 50 40 30)))
+
+(define-regression repaint.scrolling-moves-pixels.pin-1
+  repaint.scrolling-moves-pixels (30 -7))
+
+(define-planted-defect repaint.old-exposures-are-trusted
+    (:suite :mcclim.properties.repaint
+     :method (climi::window-event-region (window-repaint-event)))
+  (lambda (event)
+    (untransform-region (sheet-native-transformation (event-sheet event))
+                        (climi::window-event-native-region event))))
+
+(define-planted-defect repaint.scrolling-leaves-the-gap
+    (:suite :mcclim.properties.repaint :function climi::move-pixels)
+  (lambda (sheet old new repaints)
+    (and (call-original sheet old new repaints) +nowhere+)))
 
 (define-planted-defect repaint.growth-ignores-own-drawing
     (:suite :mcclim.properties.repaint :function climi::drawn-by-stream-methods-p)
