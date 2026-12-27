@@ -18,7 +18,7 @@ and raster images are for output.
 
 ## Loading and compiling
 
-- **`CLIM` exports 200 more names.** (G, F)
+- **`CLIM` exports about 200 more names.** (G, F)
   - Before: your package could use `CLIM` and define `viewport`, `palette`, `activity`, `windowp`,
     `draw-triangle`, `menu-bar`, `present-method` or `history-length` itself.
   - Now: it is the symbol of CLIM. Your definition replaces that of CLIM, which can break CLIM, or it
