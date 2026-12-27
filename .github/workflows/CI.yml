@@ -121,3 +121,41 @@ jobs:
         path: |
           gui-output
           gui-replays-output
+
+  gui-wm-clx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Until every failure with a window manager is known.
+    continue-on-error: true
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@v31
+    - name: Build the development shell
+      run: nix develop -c sbcl --version
+    - name: Run the GUI replays under openbox
+      run: nix develop -c scripts/gui-replay-all --wm openbox --output gui-replays-output
+    - name: Keep logs and screenshots
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: gui-wm-clx
+        path: gui-replays-output
+
+  gui-wm-sdl2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Until every failure with a window manager is known.
+    continue-on-error: true
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@v31
+    - name: Build the development shell
+      run: nix develop -c sbcl --version
+    - name: Run the GUI replays under openbox on SDL2
+      run: nix develop -c scripts/gui-replay-all --backend sdl2 --wm openbox --output gui-replays-output
+    - name: Keep logs and screenshots
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: gui-wm-sdl2
+        path: gui-replays-output

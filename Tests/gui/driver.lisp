@@ -181,12 +181,57 @@ seconds in total or have used three times as much CPU time."
         (error "The application did not log ~S within ~A s idle or ~A s of CPU time, ~D s elapsed"
                text timeout (* 3 timeout) (seconds-since start)))))
 
-(defun visible-windows ()
-  (rest (xd "search" "--onlyvisible" "--maxdepth" 1 "--name" ".*")))
-
 (defun display-ready-p ()
   (zerop (nth-value 2 (uiop:run-program '("xdotool" "getdisplaygeometry")
                                         :ignore-error-status t))))
+
+(defvar *window-manager-commands*
+  `(("openbox" "openbox" "--sm-disable")
+    ("i3" "i3" "-c" ,(uiop:native-namestring (merge-pathnames "wm/i3.conf" *here*)))))
+
+(defun window-manager ()
+  "The name of the window manager, or NIL if there is none."
+  (let ((name (uiop:getenv "GUI_WM")))
+    (unless (or (null name) (string= name ""))
+      name)))
+
+(defun root-windows (property)
+  "The X ids in PROPERTY of the root window, as strings like those of xdotool."
+  (let* ((line (uiop:run-program (list "xprop" "-root" property)
+                                 :output :string :ignore-error-status t))
+         (start (search "0x" line)))
+    (when start
+      (mapcar (lambda (id)
+                (princ-to-string (parse-integer (string-trim '(#\Space #\Newline) id)
+                                                :start 2 :radix 16)))
+              (uiop:split-string (subseq line start) :separator ",")))))
+
+(defun same-client-p (id other)
+  "True if the windows ID and OTHER were made by the same client of the X server."
+  (flet ((client (id) (ash (parse-integer id) -21)))
+    (= (client id) (client other))))
+
+(defun windows-to-depth (depth)
+  (rest (xd "search" "--onlyvisible" "--maxdepth" depth "--name" ".*")))
+
+(defun visible-windows ()
+  "The windows of the application. A window manager puts most of them into frames of its own."
+  (let ((manager (when (window-manager)
+                   (first (root-windows "_NET_SUPPORTING_WM_CHECK")))))
+    (if manager
+        (let ((visible (windows-to-depth 3)))
+          (append (remove-if-not (lambda (id) (member id visible :test #'equal))
+                                 (root-windows "_NET_CLIENT_LIST"))
+                  (remove-if (lambda (id) (same-client-p id manager)) (windows-to-depth 1))))
+        (windows-to-depth 1))))
+
+(defun start-window-manager ()
+  (when (window-manager)
+    (uiop:launch-program (rest (assoc (window-manager) *window-manager-commands*
+                                      :test #'string=))
+                         :output (path "wm" "log") :error-output :output)
+    (unless (wait-until (lambda () (root-windows "_NET_SUPPORTING_WM_CHECK")))
+      (error "The window manager ~A did not start" (window-manager)))))
 
 (defun backend-options ()
   (let ((backend (uiop:getenv "GUI_BACKEND")))
@@ -198,6 +243,7 @@ seconds in total or have used three times as much CPU time."
 (defun launch ()
   (unless (wait-until #'display-ready-p)
     (error "The X server did not start"))
+  (start-window-manager)
   (setf *proc*
         (uiop:launch-program
          (append
