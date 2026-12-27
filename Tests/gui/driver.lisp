@@ -143,6 +143,13 @@ seconds in total or have used three times as much CPU time."
   (xd "windowsize" *win* width height)
   (pause wait))
 
+(defun close-window ()
+  "Ask the application to close its window. Without a window manager nobody can pass that on, and
+the programs that need it take this size for it. A window manager may refuse the size."
+  (if (window-manager)
+      (xd "windowquit" *win*)
+      (resize 333 222 0)))
+
 (defparameter *picture-timeout* 60
   "The limit in seconds for a picture. IMPORT waits for ever for a window that has gone.")
 
