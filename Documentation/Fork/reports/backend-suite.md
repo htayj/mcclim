@@ -54,3 +54,12 @@ The first five rows and SVG are held by the backend suite, SDL2 by the replay
 SVG is a subject of the suite from here on. It has two known failures: `find-port` with
 the same path gives a new port each time, because the path gets an id of its own, and
 `port-modifier-state` has no method.
+
+## Open
+
+- **SDL2 copies `clim-sys:*multiprocessing-p*` when it is loaded** (`Backends/SDL2/utilities.lisp`).
+  A program that sets the CLIM variable to `nil` afterwards still gets the event thread of
+  SDL2, and so two threads read its events. A program without processes has to set it before
+  the backend is loaded. Seen in the first run of the replay `port-timeout`: the log had
+  "SDL2 loop started" although the variable was `nil`. The replay now binds both variables.
+  Proposal: SDL2 uses the variable of CLIM itself. Not changed, a decision is needed.
