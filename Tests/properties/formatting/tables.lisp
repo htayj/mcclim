@@ -421,6 +421,8 @@ cell or, if EQUALIZE, of the widest cell of the table."
                                  (row)
                                  (holds (= (nth-value 1 (stream-cursor-position stream)) 19)))))
                  (holds (= (formatting-left inner) x))
+                 (dolist (cell (formatting-find-records #'cell-output-record-p inner))
+                   (holds (= (formatting-left cell) (1+ x))))
                  (when text
                    (holds (= (length (formatting-lines inner)) 1)))))
         (if nested

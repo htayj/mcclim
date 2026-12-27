@@ -418,7 +418,8 @@ and cell still has its own viewport starting at zero."
                                         :right `(:absolute ,(+ x width))
                                         :bottom `(:absolute ,(+ y height)))
           (setf (stream-cursor-position stream) (values x y))
-          (funcall body stream))))))
+          (multiple-value-prog1 (funcall body stream)
+            (stream-close-text-output-record stream)))))))
 
 (define-formatting-macro (formatting-table standard-table-output-record :at-cursor t)
     ((move-cursor :default t :passp nil)
