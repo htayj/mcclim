@@ -107,7 +107,10 @@
    (unplaced-p :initarg :unplaced-p :initform nil :accessor sdl2-mirror-unplaced-p
                :documentation "True until the window is shown or gets a place.")
    (show-order :initform nil :accessor sdl2-mirror-show-order
-               :documentation "NIL when hidden, higher when shown later.")))
+               :documentation "NIL when hidden, higher when shown later.")
+   (minimized-p :initform nil :accessor sdl2-mirror-minimized-p)
+   (restoring-p :initform nil :accessor sdl2-mirror-restoring-p
+                :documentation "True if the program has asked for the minimized window back.")))
 
 (defmacro with-existing-window ((window mirror) &body body)
   "Run BODY unless the window was destroyed after the request was made."

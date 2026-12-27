@@ -196,3 +196,13 @@
 (define-regression geometry.predicates.intersection-contains-rectangle.apart
     geometry.predicates.intersection-contains-rectangle
   (-6 -6 12 12) (2 2 3 3) (-4 -4 2 2))
+
+(define-regression geometry.composition.slice-and-polygon.edge-across-the-gap
+    geometry.composition.slice-and-polygon
+  :intersection (:ellipse -2 0 1 10 -10 1 4.71238898038469d0 4.057890510886816d0)
+  (:polygon (-8 7) (0 -2) (2 -1) (5 -1)))
+
+(define-regression geometry.composition.slice-and-polygon.polygon-across-the-gap
+    geometry.composition.slice-and-polygon
+  :difference (:ellipse -3 0 11 4 -45/2 21/2 4.71238898038469d0 4.057890510886816d0)
+  (:polygon (-9 6) (-8 -3) (-2 -7) (2 -2) (5 -2)))
