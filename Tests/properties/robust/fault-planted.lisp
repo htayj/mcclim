@@ -54,7 +54,7 @@
     (clear-output-record (stream-output-history stream))))
 
 (define-planted-defect robust.ports-are-never-forgotten
-    (:suite :mcclim.properties.robust :method (destroy-port :after (climi::basic-port)))
+    (:suite :mcclim.properties.robust :function climi::forget-port)
   (lambda (port)
     (declare (ignore port))))
 

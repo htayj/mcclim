@@ -2,7 +2,7 @@
 
 (define-planted-defect backend.port-is-not-forgotten
     (:suite :mcclim.properties.backend.scripted
-     :method (destroy-port :after (climi::basic-port)))
+     :function climi::forget-port)
   (lambda (port)
     (declare (ignore port))))
 

@@ -326,6 +326,7 @@ interface management system."
                                            (:file "faults")
                                            (:file "fault-planted")
                                            (:file "fault-regressions")
+                                           (:file "ended-ports")
                                            (:file "growth")
                                            (:file "text-editor")
                                            (:file "command-loop")

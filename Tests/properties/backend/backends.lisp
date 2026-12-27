@@ -11,21 +11,15 @@
 
 ;;; Backends with windows
 
-(defparameter *backend-skips-of-clx*
-  '((backend.port.ends-quietly
-     "destroy-port closes the display before it stops the event process")))
-
 (define-backend-subject :clx
   :server-path '(:clx-ttf)
   :display t
-  :lacks '(:inner-mirrors :geometry-is-final :text-input :pages)
-  :skips *backend-skips-of-clx*)
+  :lacks '(:inner-mirrors :geometry-is-final :text-input :pages))
 
 (define-backend-subject :clx-fb
   :server-path '(:clx-fb)
   :display t
-  :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages)
-  :skips *backend-skips-of-clx*)
+  :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages))
 
 (define-backend-subject :sdl2
   :server-path '(:sdl2)

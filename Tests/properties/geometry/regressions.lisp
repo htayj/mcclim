@@ -188,3 +188,11 @@
   (:near-number 1 :single) (:near-number 1 :single)
   (:near-number 1 :ratio) (:near-number 1 :ratio)
   (:near-number 1 :single) (:near-number 1 :single))
+
+(define-regression geometry.predicates.polygon-contains-rectangle.notch
+    geometry.predicates.polygon-contains-rectangle
+  ((6 6) (1 6) (0 0) (-1 6) (-6 6)) (-5 -4 6 6))
+
+(define-regression geometry.predicates.intersection-contains-rectangle.apart
+    geometry.predicates.intersection-contains-rectangle
+  (-6 -6 12 12) (2 2 3 3) (-4 -4 2 2))
