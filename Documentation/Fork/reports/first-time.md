@@ -937,6 +937,206 @@ system and SDL2, ran `prepare-for-save` and `prepare-classes`, then saved. After
 restart, constructing the sample frame twice made zero calls to `walk-classes`,
 including on the first construction.
 
+## What stays in the heap
+
+At `f8044462` we saved a fresh SBCL 2.6.8 image after loading just one
+light system, without calling `prepare-for-save`. We restarted it under
+Xvfb. These are **dynamic space in decimal MB after two full collections**,
+not core file size, process RSS, foreign memory or X server resources.
+The first row precedes loading the probe and defining the test frame.
+The remaining rows are successive checkpoints in one process per backend.
+
+| Checkpoint | CLX-TTF | SDL2 |
+|---|---:|---:|
+| Light system loaded | 61.91 | 68.36 |
+| With probe and frame definition | 62.47 | 68.78 |
+| First five-pane frame open | 67.05 | 75.32 |
+| One more opened and closed | 67.28 | 75.54 |
+| 100 more opened and closed in all | 67.33 | 75.58 |
+| 10,000 lines in a pane | 82.62 | 90.75 |
+| After `window-clear` | 67.76 | 76.01 |
+| After another 10,000 lines and clear | 67.76 | 76.01 |
+| 50-row table, after ten incremental redisplays | 68.81 | 77.05 |
+| After 1,000 redisplays | 68.57 | 76.80 |
+| After 5,000 | 68.81 | 77.06 |
+| After 10,000 | 68.58 | 76.81 |
+| After 15,000 | 68.81 | 77.06 |
+| After 20,000 | 68.62 | 76.83 |
+
+The first frame stayed open. It had four application panes and an
+interactor at 800 by 600. All frames ran their usual command loop. Each
+additional frame handled a queued event before we asked it to exit,
+joined its process and checked that it was disowned. Weak pointers to
+all 100 frames, their top sheets and one pane each were empty on both
+backends. One finished thread object remained on each. `search-roots`
+found it in SBCL's list of joinable threads, not a list of frames.
+Three Lisp threads were running, as for the first window. Open file
+descriptors stayed at nine on CLX and ten on SDL2, returning to six
+when we closed the first window and its port.
+
+On the frame thread we wrote numbered lines with output buffered and
+end-of-page action `:allow`. The history held 10,000 records, then zero
+after clearing. The second cycle left only 128 more bytes on CLX and 256
+on SDL2. We used a different pane for incremental redisplay. Each row had
+three text cells and a rectangle. A pass changed one string, rotating
+through the rows, and forced frame output. The row bodies ran 20,050
+times: 50 initially and once per pass. **The heap did not grow with the
+number of redisplays.** Cumulative allocation, including the probes, was
+17.80 GB on CLX and 17.90 GB on SDL2. That is about 890 and 895 KB per
+pass, mostly garbage rather than retained records.
+
+### What the object counts show
+
+We repeated the first part with 500 more frames, a fixed ring of weak
+pointers for the last 100, and 1,000 redisplays. For this check we walked
+the allocation bitmap across dynamic space. On this mark-region build of
+SBCL the ordinary heap walk missed some objects, including known live
+rows. We also counted the records directly through the output history.
+Object sizes below do not include unused space on partially filled pages.
+
+* Opening the first window added about 60,000 conses, 12,000 strings,
+  7,200 closures, 1,200 PCL caches and 2,400 fast method calls on each
+  backend. SDL2 also added 1.93 MB of 32-bit pixel arrays. One 800 by 600
+  image alone takes 1.92 MB. These costs did not repeat with each frame.
+* Between frames 100 and 500 the net size of objects grew by 112 bytes
+  on SDL2, but **26,016 bytes on CLX**. Of that, 19,104 bytes were 398
+  more `xlib:window` objects, including 200 in the last 200 frames.
+  A dead frame need not mean a dead window entry.
+* Each line had a text record, a drawing record, a cursor and an entry in
+  the spatial index. After clearing, no lines remained. The empty index
+  still had room for 10,444 keys and held 274,512 bytes of hash table
+  vectors, up from 224 bytes. We also found 130 more glyphs and 278 more
+  outline control points. A second batch left the same object counts and
+  sizes. This is capacity for reuse, not another copy of each batch.
+* At passes 100 and 1,000 the history contained 50 row records, 200 cell
+  records and 51 updating records. The only net increase in the heap
+  walk on either backend was a semaphore, its mutex and a wait queue
+  (128 bytes in all). The probe itself uses a semaphore to wait for the
+  frame thread.
+
+### Which X objects stay
+
+We repeated the CLX test without an event thread. After each action we
+waited for the server and handled pending events. We counted entries in
+the display's resource map, not just calls to make and free resources.
+
+* 500 five-pane frames left 500 windows. A search from a weak pointer
+  led through a vector of the resource map to the live display.
+* With a further frame open, 500 eight-item menus closed with Escape
+  left another 500 windows and **1,500 plain drawables**. A menu used
+  three successive pixmaps for its back buffer as it changed size.
+* We drew 500 patterns, every other one containing a tiled pattern.
+  After each 100 we collected garbage and freed the collected resources
+  on the drawing thread. The map held four pixmaps after each batch,
+  none after closing the last frame. In all, 4,004 pixmaps, 7,005 graphics
+  contexts and 4,005 pictures were made and as many freed. The number
+  of cursors stayed at 25.
+
+`destroy-window` removed the id. Decoding a later `UnmapNotify` for
+that id put a new `xlib:window` in the map. It had no sheet. `DestroyNotify`
+found it there. Likewise, the replies to `CopyArea` (`NoExposure` and
+`GraphicsExpose`) put the three freed pixmap ids back as `xlib:drawable`.
+These are Lisp objects, not live windows and pixmaps on the server. But
+CLX skips occupied ids when choosing the next one. Forcing the allocator
+to try a released id **before** event decoding also showed why removing
+an id unconditionally would be wrong: the old event then named the new
+window or pixmap.
+
+The `port-reopen` replay failed before the change with `Late events put
+(XLIB:WINDOW XLIB:DRAWABLE XLIB:DRAWABLE) back into the resource map`.
+The CLX handler now checks events without a sheet. It forgets an unmarked
+window on a server destroy notification or a plain drawable on a copy
+notification, only if the map still holds that very object. Creation marks
+our windows under the same display lock, before attaching a sheet. This
+neither sends another request nor changes how live windows are painted.
+
+At `9ba14d649`, the replay passed on both backends and on CLX with
+Openbox. It checks reuse before and after decoding, and a notification
+before the new window gets its sheet. The 500 frames, 500 menus and 500
+patterns left **no** window or drawable entries after closing the last
+frame, down from 2,501. The allocator could reuse the old id after the
+events. The backend suite at seed 6550 passed 245 checks, skipped 73 and
+failed none. Lint passed with 564 known findings in 1,227 files. We forced
+id reuse rather than running until the counter wrapped naturally.
+
+### How much a cached row costs
+
+We compared three cases in the same five-pane frame: no change, a change
+to row three in view, and a change to the last row out of view. Each
+case warmed up three times, then ran 60 times for 50 rows or ten times
+for 500. The table displayer ran once per pass. The row bodies ran zero
+or one time per pass as intended. Here are mean **KB allocated per pass**
+without profiling hooks, including forcing the output.
+
+| Backend | Rows | Unchanged | Third row | Last row |
+|---|---:|---:|---:|---:|
+| CLX-TTF | 50 | 829 | 985 | 866 |
+| SDL2 | 50 | 832 | 990 | 870 |
+| CLX-TTF | 500 | 8,343 | 8,421 | 8,311 |
+| SDL2 | 500 | 8,336 | 8,443 | 8,281 |
+
+Ten times as many unchanged rows cost ten times as much: about 16.7 KB
+per row. Wrapping groups of functions and subtracting nested calls changed
+total allocation by less than 2%. The process counter advances in blocks,
+so the shares are approximate. For a visible change in 500 rows on either
+backend, moving the 499 reused rows in `compute-new-output-records/update-parent`
+cost about 2.8 MB, closing text records another 2.8 MB, comparing places
+and drawing order 1.35 MB, laying out the table 0.59 MB and inserting it
+0.58 MB. Repainting cost about 0.12 MB, much as for 50 rows. Neither
+unchanged case repainted the pane.
+
+Only one text record actually opened and closed for 500 unchanged rows:
+it held the entire table. Placing the table on the line moved it from
+(0, 0) to (5, 5). The next pass moved every kept row back by (−5, −5).
+At `9ba14d649`, including the change to table placement in `92c65d5b`,
+no text record opened for unchanged rows. The table now moves by (5, 5)
+in `format-insert-table` itself. A pass no longer moves the whole table by
+(0, 0) first, but still moves every row twice in opposite directions.
+The two moves each cost about 2.8 MB for 500 rows. In 50 and seven passes
+respectively, unchanged 50- and 500-row tables allocated 0.77 and 7.74 MB
+per pass on CLX, 0.77 and 7.70 MB on SDL2. With the third row changed the
+figures were 0.92 and 7.84 MB on CLX, 0.93 and 7.87 MB on SDL2.
+
+### Two costs of moving the records
+
+`0c5adc504` stops making an old bounding rectangle for each displayed
+record that moves. The two methods that tell an updating record it has
+changed passed the rectangle along or ignored it. Neither read it. The
+new test first failed with `Made 20 rectangles moving 20 drawings`. It
+also checks that the group still marks the cached row as modified.
+This is separate from the old bounds in the public difference set.
+
+`0a6e5ac2d` stops moving the children of a compound record when both
+offsets are exactly zero. The new test counted a move of a child when its
+parent had stayed put. It also checks moves in one direction at a time,
+including a fraction. Setting a 50-row table to its current position used
+to call 1,101 position setters. Now it calls one. A redisplay of that
+unchanged table used to make 1,100 rectangles just to tell the ancestors
+about moves. Now it makes none for that purpose. The 100 rectangles for
+recomputing page regions are still made.
+
+We compared `5e2a48e0` with both changes, three pairs per backend,
+reversing the order in the second pair. Each run started a fresh Lisp
+from an unprepared light image under Xvfb. After three warmups we
+redisplayed 500 rows 20 times per case, forcing frame output each time.
+These are medians of the three per-pass means on a shared machine,
+including collection. The changed row was the third, in view.
+
+| Backend | Changed rows | MB allocated | Process CPU, ms | Elapsed, ms |
+|---|---:|---:|---:|---:|
+| CLX-TTF | 0 | 7.67 → 4.34 | 55.3 → 50.5 | 54.4 → 51.4 |
+| CLX-TTF | 1 | 7.84 → 4.52 | 57.4 → 47.5 | 56.4 → 49.0 |
+| SDL2 | 0 | 7.68 → 4.36 | 55.8 → 48.3 | 54.8 → 49.4 |
+| SDL2 | 1 | 7.85 → 4.55 | 59.1 → 56.0 | 58.2 → 68.8 |
+
+Allocation fell by about 43%. Timing was less consistent. For example,
+the last row ranged from 56 to 76 ms elapsed before and 44 to 83 ms after.
+The two changes do not eliminate the two opposite moves. At 50 rows,
+100 passes allocated 0.76 → 0.43 MB per pass unchanged and 0.92 → 0.59 MB
+with a change on both backends. We compared window pixels for the initial
+table and after widening, swapping, removing and adding rows. All 30 pairs
+of RGB hashes matched.
+
 ## Opening a window that scrolls
 
 This is a separate test of opening and closing an **additional** window,

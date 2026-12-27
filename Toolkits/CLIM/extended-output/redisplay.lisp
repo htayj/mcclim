@@ -741,28 +741,26 @@ somewhere else gets a new outline there."
       (assert (not (null parent)) () "parent of ~S null." record)
       (mark-updating-output-changed parent))))
 
-(defgeneric propagate-to-updating-output
-    (record child mode old-bounding-rectangle)
-  (:method ((record standard-updating-output-record) child mode old-bbox)
-    (declare (ignore child old-bbox))
+(defgeneric propagate-to-updating-output (record child mode)
+  (:method ((record standard-updating-output-record) child mode)
+    (declare (ignore child))
     (when (and (eq mode :move)
                (eq (output-record-dirty record) :select))
       (mark-updating-output-changed record)))
-  (:method ((record output-record) child mode old-bbox)
+  (:method ((record output-record) child mode)
     (when-let ((parent (output-record-parent record)))
-      (propagate-to-updating-output parent child mode old-bbox))))
+      (propagate-to-updating-output parent child mode))))
 
 (defmethod* (setf output-record-position) :around
   (nx ny (record displayed-output-record))
-  (with-bounding-rectangle* (x1 y1 x2 y2) record
+  (with-bounding-rectangle* (x1 y1) record
     (multiple-value-prog1 (call-next-method)
       (unless (and (coordinate= x1 nx) (coordinate= y1 ny))
         (when-let* ((stream (and (slot-exists-p record 'stream)
                                  (slot-value  record 'stream)))
                     (parent (output-record-parent record)))
           (when (stream-redisplaying-p stream)
-            (propagate-to-updating-output
-             parent record :move (make-bounding-rectangle x1 y1 x2 y2))))))))
+            (propagate-to-updating-output parent record :move)))))))
 
 (defun paint-redisplayed-region (stream region)
   "Show what changed in REGION, or leave it to the flush of STREAM that follows."

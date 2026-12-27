@@ -853,15 +853,22 @@ and leave FRAME and the frames that called it."))
       sheet)))
 
 (defun leave-frame-without-port (frame condition)
-  "Leave FRAME if CONDITION comes from a request that failed because its port was destroyed or lost."
+  "Leave FRAME if CONDITION comes from a request that failed because its port was destroyed or lost.
+Another error stays with the program, but the window that shows errors is gone with the port."
   (when-let* ((manager (frame-manager frame))
               (port (port manager)))
     (let ((lost (port-connection-lost-p port condition)))
       (when lost
         (port-terminated port condition))
+      (unless (port-alive-p port)
+        (setf *error-output* (error-output-outside)))
       (cond ((not (port-destroyed-p port))
-             (when lost
-               (frame-terminated frame condition)))
+             (cond ((not lost))
+                   ;; The cleanup of a frame that leaves can meet the lost connection again.
+                   ((frame-ended-p frame)
+                    (leave-ended-frame frame))
+                   (t
+                    (frame-terminated frame condition))))
             ((or lost
                  (and (typep condition 'port-is-terminated)
                       (eq (port-is-terminated-port condition) port)))
@@ -877,6 +884,13 @@ and leave FRAME and the frames that called it."))
       (handler-bind ((error (lambda (condition)
                               (leave-frame-without-port frame condition))))
         (funcall function)))))
+
+(defun leave-destroyed-port (frame)
+  "Leave FRAME if its port was destroyed before the top level could note that."
+  (let ((manager (frame-manager frame)))
+    (when (and manager (port manager) (port-destroyed-p (port manager)))
+      (setf (frame-ending-p frame) :destroy)
+      (leave-ended-frame frame))))
 
 (defmacro until-port-ends ((frame) &body body)
   `(call-until-port-ends ,frame (lambda () ,@body)))
@@ -903,6 +917,7 @@ and leave FRAME and the frames that called it."))
        (lambda ()
          (unwind-protect
               (until-port-ends (frame)
+                (leave-destroyed-port frame)
                 (when (eq original-state :disowned)
                   (adopt-frame (or (frame-manager frame)
                                    (find-frame-manager :port port))
