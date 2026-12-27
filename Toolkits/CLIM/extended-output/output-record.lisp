@@ -587,8 +587,16 @@ the associated sheet can be determined."
          parent record old-x1 old-y1 old-x2 old-y2))))
   record)
 
-(defun %tree-recompute-extent* (record)
-  (check-type record compound-output-record)
+(defgeneric %tree-recompute-extent* (record)
+  (:documentation "The edges of the smallest rectangle around the children of RECORD that are not empty."))
+
+(defgeneric note-child-edges-set (record child)
+  (:documentation "The edges of CHILD were set without RECOMPUTE-EXTENT-FOR-CHANGED-CHILD.")
+  (:method (record child)
+    (declare (ignore record child))
+    nil))
+
+(defmethod %tree-recompute-extent* ((record compound-output-record))
   (let ((new-x1 0) (new-y1 0) (new-x2 0) (new-y2 0)
         (first-time t))
     (flet ((do-child (child)
@@ -676,7 +684,10 @@ the associated sheet can be determined."
   (unless (typep record 'compound-output-record)
     (return-from tree-recompute-extent-aux))
   (unless (zerop (output-record-count record))
-    (map-over-output-records #'tree-recompute-extent-aux record)
+    (map-over-output-records (lambda (child)
+                               (tree-recompute-extent-aux child)
+                               (note-child-edges-set record child))
+                             record)
     (multiple-value-bind (x1 y1 x2 y2) (%tree-recompute-extent* record)
       (set-output-record-origin record x1 y1)
       (setf (rectangle-edges* record) (values x1 y1 x2 y2)))))
@@ -829,6 +840,65 @@ the associated sheet can be determined."
     (setf (tree-output-record-entry-cached-rectangle entry) nil)
     (spatial-trees:insert entry rtree)))
 
+;;; All children moved by the same distance, so the tree keeps its shape.
+(defun refresh-moved-entries (record &aux (tree (%tree-record-children record)))
+  (labels ((refresh-entry (leaf-entry)
+             (let ((entry (spatial-trees-impl::leaf-node-entry-datum leaf-entry)))
+               (setf (tree-output-record-entry-cached-rectangle entry) nil
+                     (spatial-trees-impl::leaf-node-entry-rectangle leaf-entry)
+                     (%output-record-entry-to-spatial-tree-rectangle entry))))
+           (visit (node)
+             (let ((children (spatial-trees-protocol:children node)))
+               (mapc (if (typep node 'spatial-trees-protocol:spatial-tree-leaf-node)
+                         #'refresh-entry
+                         #'visit)
+                     children)
+               (when (and children (slot-boundp node 'spatial-trees-impl::mbr))
+                 (setf (slot-value node 'spatial-trees-impl::mbr)
+                       (spatial-trees-impl::minimum-bound-of children tree))))))
+    (visit (spatial-trees-protocol:root-node tree))))
+
+;;; An entry is never smaller than its record, but it can be larger: the extent of a
+;;; clipped record shrinks after its parent was told. So the entries only say where to look.
+(defun outermost-edge (tree index)
+  "The edge with INDEX in BOUNDING-RECTANGLE* of all records in TREE that are not empty."
+  (let ((outside-p (if (< index 2) #'< #'>))
+        (corner (if (< index 2) #'rectangles:lows #'rectangles:highs))
+        (outermost nil))
+    (labels ((edge (thing)
+               (nth (mod index 2) (funcall corner (spatial-trees-impl:mbr thing tree))))
+             (improves-p (edge)
+               (or (null outermost) (funcall outside-p edge outermost)))
+             (visit-entry (entry)
+               (let ((record (tree-output-record-entry-record
+                              (spatial-trees-impl::leaf-node-entry-datum entry))))
+                 (unless (null-bounding-rectangle-p record)
+                   (let ((edge (nth-value index (bounding-rectangle* record))))
+                     (when (improves-p edge)
+                       (setf outermost edge))))))
+             (visit (node)
+               (loop with leafp = (typep node 'spatial-trees-protocol:spatial-tree-leaf-node)
+                     for (edge . child) in (sort (mapcar (lambda (child) (cons (edge child) child))
+                                                         (spatial-trees-protocol:children node))
+                                                 outside-p :key #'car)
+                     while (improves-p edge)
+                     do (if leafp (visit-entry child) (visit child)))))
+      (visit (spatial-trees-protocol:root-node tree))
+      (or outermost 0))))
+
+(defmethod %tree-recompute-extent* ((record standard-tree-output-record))
+  (let ((tree (%tree-record-children record)))
+    (values (outermost-edge tree 0) (outermost-edge tree 1)
+            (outermost-edge tree 2) (outermost-edge tree 3))))
+
+(defmethod note-child-edges-set ((record standard-tree-output-record) child)
+  (with-bounding-rectangle* (x1 y1 x2 y2) child
+    (let ((known (tree-output-record-entry-cached-rectangle
+                  (%entry-in-children-cache record child))))
+      (unless (and (equal (rectangles:lows known) (list x1 y1))
+                   (equal (rectangles:highs known) (list x2 y2)))
+        (%refresh-entry-in-children-cache record child)))))
+
 (defmethod output-record-children ((record standard-tree-output-record))
   (map 'list #'tree-output-record-entry-record
        (spatial-trees:search %infinite-rectangle%
@@ -857,8 +927,7 @@ the associated sheet can be determined."
 (defmethod* (setf output-record-position) :after
   (nx ny (record standard-tree-output-record))
   (declare (ignore nx ny))
-  (dolist (child (output-record-children record))
-    (%refresh-entry-in-children-cache record child)))
+  (refresh-moved-entries record))
 
 (defmethod clear-output-record ((record standard-tree-output-record))
   (map nil (lambda (child)
@@ -1006,6 +1075,27 @@ the associated sheet can be determined."
 
 (defmethod displayed-output-record-ink ((self standard-displayed-output-record))
   (graphics-state-ink self))
+
+(defgeneric change-record-ink (record ink)
+  (:documentation "Give RECORD and its parts INK, and return true if any had another.")
+  (:method (record ink)
+    (declare (ignore record ink))
+    nil)
+  (:method ((record gs-ink-mixin) ink)
+    (unless (design-equalp ink (graphics-state-ink record))
+      (setf (graphics-state-ink record) ink)
+      t)))
+
+(defun repaint-record (record)
+  "Paint the place of RECORD again if it is in the output history of a stream that is shown."
+  (let ((stream (find-output-record-sheet record)))
+    (when (and stream (sheetp stream) (sheet-grafted-p stream))
+      (dispatch-repaint stream (bounding-rectangle record)))))
+
+(defmethod (setf displayed-output-record-ink) (ink (record standard-displayed-output-record))
+  (when (change-record-ink record ink)
+    (repaint-record record))
+  ink)
 
 (defclass standard-graphics-displayed-output-record
     (standard-displayed-output-record
@@ -1921,6 +2011,13 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
    (records
     :accessor text-output-record-chunks
     :initform (make-array 0 :adjustable t :fill-pointer t))))
+
+(defmethod change-record-ink ((record standard-text-displayed-output-record) ink)
+  (let ((changedp (call-next-method)))
+    (loop for chunk across (text-output-record-chunks record)
+          when (change-record-ink chunk ink)
+            do (setf changedp t))
+    changedp))
 
 ;;; Forget MATCH-OUTPUT-RECORDS-1 for STANDARD-TEXT-DISPLAYED-OUTPUT-RECORD; it
 ;;; doesn't make sense because these records have state that is not initialized

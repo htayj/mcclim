@@ -256,8 +256,9 @@ Next to the tables, by reading only:
 
 - `Backends/CLX/fonts-truetype.lisp` incremented `next-glyph-id` without a lock, and
   `ensure-glyph-set` tested and set in two steps. Both are fixed; see `clx-glyphs-at-once`.
-- `make-graft :around` pushes on `port-grafts`, and the property list of a port is changed,
-  both without a lock.
+- `make-graft :around` now checks for a competing `find-graft` and pushes on `port-grafts`
+  under the port lock. Construction runs outside the lock so the display thread can answer.
+  See `fonts-on-demand`. The property list of a port is still changed without a lock.
 
 ## Two processes lay out one frame
 
