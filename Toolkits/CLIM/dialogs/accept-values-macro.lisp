@@ -345,6 +345,14 @@
   (setf (stream-cursor-position stream) (values-list position))
   (finish-output stream))
 
+(defun call-with-dialog-in-frame (function frame command-table)
+  "Call FUNCTION while FRAME reads the commands of COMMAND-TABLE. The menu bar is not told: it
+keeps its items and its place. An item answers only if COMMAND-TABLE has its command."
+  (letf (((frame-table-under-dialog frame) (or (frame-table-under-dialog frame)
+                                               (frame-command-table frame)))
+         ((slot-value frame 'command-table) command-table))
+    (funcall function)))
+
 (defun invoke-accepting-values (stream continuation &rest args
                                 &key own-window view
                                      x-position y-position width height
@@ -364,13 +372,14 @@
                (position (multiple-value-list (stream-cursor-position stream)))
                (old-pretty (frame-pretty-name pane-frame))
                (new-pretty (format nil "~a - Accepting Values" old-pretty)))
-          (letf (((frame-command-table pane-frame) (frame-command-table frame))
-                 ((frame-pretty-name pane-frame) new-pretty))
+          (letf (((frame-pretty-name pane-frame) new-pretty))
             (setf (slot-value frame 'top-level-sheet)
                   (frame-top-level-sheet pane-frame))
             (orf view (ensure-dialog-view (stream-default-view stream)))
             (setf (stream-default-view frame) view)
-            (unwind-protect (accept-values-top-level frame)
+            (unwind-protect (call-with-dialog-in-frame (lambda ()
+                                                         (accept-values-top-level frame))
+                                                       pane-frame (frame-command-table frame))
               (erase-inline-dialog frame stream position)))))))
 
 

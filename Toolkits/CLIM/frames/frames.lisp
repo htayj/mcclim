@@ -96,6 +96,9 @@
     :initarg :command-table
     :initform nil
     :accessor frame-command-table)
+   (table-under-dialog
+    :initform nil
+    :accessor frame-table-under-dialog)
    ;; Panes and layout constructors are stored in the frame instance to ensure
    ;; that after redefining the frame class the existing frames are not changed.
    ;; Previously setting panes and layout was implemented directly in the method

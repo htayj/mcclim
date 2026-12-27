@@ -249,3 +249,94 @@
   (lambda (gesture exit-boxes)
     (and (call-original gesture exit-boxes)
          (alexandria:ensure-car (find nil exit-boxes :test-not #'eql)))))
+
+;;; The menu bar of a frame while a dialog is open in one of its panes
+
+(defvar *bar-commands* 0)
+
+(define-application-frame dialog-bar-frame () ()
+  (:menu-bar t)
+  (:pointer-documentation nil)
+  (:panes (above :application :width 300 :height 80 :scroll-bars nil)
+          (out :application :width 300 :height 160 :scroll-bars nil))
+  (:layouts (default (vertically () above out))))
+
+(define-dialog-bar-frame-command (com-bar-count :name t :menu t) ()
+  (incf *bar-commands*))
+
+(define-dialog-bar-frame-command (com-bar-other :name t :menu t) ()
+  (incf *bar-commands* 100))
+
+(defun bar-look (frame)
+  "The buttons of the menu bar of FRAME, and where the bar and the panes are."
+  (list (climi::menu-children frame)
+        (loop for pane in (list (climi::frame-menu-bar-pane frame)
+                                (find-pane-named frame 'above) (find-pane-named frame 'out))
+              collect (multiple-value-list
+                       (bounding-rectangle*
+                        (transform-region (sheet-native-transformation pane)
+                                          (sheet-region pane)))))))
+
+(defun choose-in-bar (frame index)
+  (let ((button (elt (climi::menu-children frame) index)))
+    (value-changed-callback button frame (gadget-id button) t)))
+
+(defproperty robust.raster.menu-bar-stays-under-a-dialog
+    ((clicks (list (gen-integer-in 0 1) :max-length 3))
+     (end (gen-member :exit :cancel :error-at-once :error-later)) (gadgets (gen-boolean)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "The bar keeps its buttons and its place. A click on it runs nothing, not even later."
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((frame (make-application-frame 'dialog-bar-frame
+                                           :frame-manager (find-frame-manager :port port)))
+            (*application-frame* frame)
+            (*bar-commands* 0))
+       (unwind-protect
+            (progn
+              (enable-frame frame)
+              (let ((pane (find-pane-named frame 'out))
+                    (table (frame-command-table frame))
+                    (before (bar-look frame))
+                    (during '()))
+                (queue-in-pane pane (lambda () (push (bar-look frame) during)))
+                (dolist (index clicks)
+                  (queue-in-pane pane (lambda () (choose-in-bar frame index))))
+                (run-inline-dialog pane (if gadgets +gadget-dialog-view+ +textual-dialog-view+)
+                                   end)
+                (holds (every (lambda (look) (equalp before look)) during))
+                (when (member end '(:exit :cancel))
+                  (holds during))
+                (holds (equalp before (bar-look frame)))
+                (holds (eq table (frame-command-table frame)))
+                (holds (zerop *bar-commands*))
+                (holds (null (climi::queue-read-no-hang (climi::frame-command-queue frame))))))
+         (layout-disown frame))))))
+
+(define-regression robust.raster.menu-bar-stays-under-a-dialog.click
+  robust.raster.menu-bar-stays-under-a-dialog (0) :exit nil)
+
+(define-regression robust.raster.menu-bar-stays-under-a-dialog.error
+  robust.raster.menu-bar-stays-under-a-dialog () :error-later nil)
+
+(define-planted-defect robust.menu-bar-follows-the-dialog
+    (:suite :mcclim.properties.robust :function climi::call-with-dialog-in-frame)
+  (lambda (function frame command-table)
+    (let ((old (frame-command-table frame)))
+      (setf (frame-command-table frame) command-table)
+      (unwind-protect (funcall function)
+        (setf (frame-command-table frame) old)))))
+
+(define-planted-defect robust.menu-bar-answers-under-a-dialog
+    (:suite :mcclim.properties.robust :function climi::choose-menu-bar-item)
+  (lambda (item frame)
+    (execute-frame-command frame (climi::extract-menu-item-command item nil))))
+
+(define-planted-defect robust.menu-bar-is-grey-under-a-dialog
+    (:suite :mcclim.properties.robust :function climi::call-with-dialog-in-frame)
+  (lambda (function frame command-table)
+    (call-original (lambda ()
+                     (setf (climi::frame-table-under-dialog frame) command-table)
+                     (funcall function))
+                   frame command-table)))
