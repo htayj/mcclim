@@ -166,7 +166,21 @@
   geometry.composition.line-along-corners (:above :on :on :on :below :above) 0 t t nil)
 
 (define-regression geometry.composition.line-along-corners.rounded
-  geometry.composition.line-along-corners (:below :single :double :above :below) 0 nil nil nil)
+  geometry.composition.line-along-corners (:below :single :double :double :above :below) 0 nil nil nil)
+
+(define-regression geometry.composition.lines-with-ends-side-by-side.three-crossings
+    geometry.composition.lines-with-ends-side-by-side
+  (:near-number 1 :single) (:near-number 100 :ratio)
+  (:near-number 20 :integer) (:near-number 1 :integer)
+  (:near-number 1 :integer) (:near-number 1 :integer)
+  (:near-number 0 :integer) (:near-number 1 :integer))
+
+(define-regression geometry.composition.lines-with-ends-side-by-side.equal-ends
+    geometry.composition.lines-with-ends-side-by-side
+  (:near-number 1 :integer) (:near-number 1 :integer)
+  (:near-number 1 :integer) (:near-number 1 :integer)
+  (:near-number 1 :integer) (:near-number 1 :integer)
+  (:near-number 0 :integer) (:near-number 1 :integer))
 
 (define-regression geometry.composition.lines-with-ends-side-by-side.no-difference
     geometry.composition.lines-with-ends-side-by-side
