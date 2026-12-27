@@ -21,6 +21,7 @@ Create `Tests/gui/replays/CASE/` with these files:
 | `input.lisp` | yes      | Loaded in the driver process. Defines `exercise`              |
 | `systems`    | no       | ASDF systems to load first, one per line. Default: `mcclim`   |
 | `runs`       | no       | Argument sets for `scripts/gui-replay-all`, one per line      |
+| `backends`   | no       | The backends it is for, `clx` or `sdl2`, one per line         |
 
 `app.lisp` must run the frame in the main thread and return when the frame
 exits; SBCL then exits 0. An unhandled condition makes it exit 1. An application
@@ -54,6 +55,10 @@ each nonblank line, with the words of that line as arguments. Words are split
 at whitespace; quoting is not supported. Other cases are run once without
 arguments. `--output DIR` writes each run to `DIR/CASE-N`, and
 `--timeout SECONDS` applies to each run.
+
+A case with a file `backends` is left out on every other backend, and the summary
+says so: `not for clx: ...`. Use it only for a case that has nothing to check there.
+Run every other new case on both backends.
 
 ## Driver functions
 

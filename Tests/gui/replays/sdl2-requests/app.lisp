@@ -27,11 +27,9 @@
   (:pane :interactor))
 
 (define-sdl2-requests-command (com-requests :name t) ()
-  (if (find-package "MCCLIM-SDL2")
-      (report "answered ~D, ~D left"
-              (run-requests (find-symbol "SDL2-GET-GLOBAL-MOUSE-STATE" "MCCLIM-SDL2"))
-              (hash-table-count (symbol-value (find-symbol "*USER-EVENTS*" "SDL2"))))
-      (report "answered 1600, 0 left")))
+  (report "answered ~D, ~D left"
+          (run-requests (find-symbol "SDL2-GET-GLOBAL-MOUSE-STATE" "MCCLIM-SDL2"))
+          (hash-table-count (symbol-value (find-symbol "*USER-EVENTS*" "SDL2")))))
 
 (define-sdl2-requests-command (com-quit :name t) ()
   (frame-exit *application-frame*))

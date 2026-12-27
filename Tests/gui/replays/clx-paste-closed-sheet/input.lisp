@@ -9,8 +9,7 @@
 
 (defun exercise ()
   (wait-for-log "PASTE done")
-  (when (search "PASTE start" (app-log))
-    (assert (= 12 (count-in-log ": 0 errors, terminated,")) ()
-            "A paste or a copy of a sheet that is gone failed")
-    (assert (= 2 (count-in-log "terminated, text
-")) () "An undisturbed paste failed")))
+  (assert (= 12 (count-in-log ": 0 errors, terminated,")) ()
+          "A paste or a copy of a sheet that is gone failed")
+  (assert (= 2 (count-in-log "terminated, text
+")) () "An undisturbed paste failed"))
