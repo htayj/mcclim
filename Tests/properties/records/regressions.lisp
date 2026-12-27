@@ -209,6 +209,10 @@
     records.every-way-tells-the-parent
   ((:gadget 2 2) (:gadget 2 2) (:size-gadget 0 12 12) (:size-gadget 1 12 12)))
 
+(define-regression records.every-way-tells-the-parent.gadget-follows-its-record
+    records.every-way-tells-the-parent
+  ((:gadget 1 1) (:move 0 0 -1)))
+
 (define-regression records.large-tree-extent.moved-tree-keeps-its-nodes
     records.large-tree-extent
   ((0 0 2 2 12 5)) ((:move 0 100 0)) (0 0 0))
