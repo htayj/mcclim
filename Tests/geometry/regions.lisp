@@ -123,6 +123,22 @@
   (is (subtypep 'standard-region-intersection 'region-set))
   (is (subtypep 'standard-region-difference 'region-set)))
 
+(defclass vector-region-set (region-set)
+  ((members :initarg :members :reader vector-region-set-members)))
+
+(defmethod region-set-regions ((set vector-region-set) &key normalize)
+  (ecase normalize
+    (:x-banding (vector-region-set-members set))
+    ((nil) (coerce (vector-region-set-members set) 'list))))
+
+(test regions.map-region-sequences
+  (let* ((members (vector (make-rectangle* 0 0 3 2) (make-rectangle* 5 0 8 2)))
+         (set (make-instance 'vector-region-set :members members)))
+    (dolist (normalize '(nil :x-banding))
+      (let ((seen nil))
+        (map-over-region-set-regions (lambda (member) (push member seen)) set :normalize normalize)
+        (is (equal (coerce members 'list) (nreverse seen)))))))
+
 ;;; union of two different points
 (test regions.union
   (let* ((p1 (make-point 10 -10))
