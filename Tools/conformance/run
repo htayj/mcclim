@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "${1:-}" = -h ] || [ "${1:-}" = --help ]; then
+  cat <<'USAGE'
+Usage: nix develop -c Tools/conformance/run
+
+Loads every backend on a private Xvfb and prints which generic functions each one has
+methods for (lines METHODS) and what a port of each one returns (lines VALUE), with
+fields separated by tabs. Documentation/Fork/backend-contract.md is written from it.
+USAGE
+  exit 0
+fi
+
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/environment.sh"
+trap 'rm -rf "$scratch"' EXIT
+
+checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
+use_build_directory "$build_cache/$checkout_id"
+
+lisp=(sbcl --noinform --no-sysinit --no-userinit --non-interactive
+      --load "$MCCLIM_ROOT/Tools/conformance/probe.lisp")
+CONFORMANCE_STAGE=build run_to_end flock "$build_cache/$checkout_id.lock" \
+  "${lisp[@]}" > "$scratch/build.log" 2>&1 || {
+  tail -n 60 "$scratch/build.log"
+  echo "FAIL: the backends did not load"
+  exit 1
+}
+
+run_to_end timeout --kill-after=10 600 \
+  xvfb-run --wait=0 --server-num=$((100 + $$ % 10000)) -a \
+  -s '-r -noreset -nolisten tcp -screen 0 1280x900x24' \
+  "${lisp[@]}" 2> "$scratch/errors.log" | grep -aE '^(METHODS|VALUE|SBCL)' || {
+  tail -n 40 "$scratch/errors.log"
+  echo "FAIL: the probe did not come to its end"
+  exit 1
+}
