@@ -355,3 +355,113 @@
               ((<= (+ radius 1) distance)
                (holds (= *drawing-background* (pixel image column row))
                       "at pixel (~D ~D)" column row)))))))
+
+;;; Arrows, and the functions that take points
+
+(defun drawing-pixels-alike-p (a b)
+  "Whether no pixel differs by more than rounding."
+  (do-drawing-pixels (x y a)
+    (when (< *drawing-rounding-tolerance* (pixel-distance (pixel a x y) (pixel b x y)))
+      (return-from drawing-pixels-alike-p nil)))
+  t)
+
+(defun drawing-arrow-image (from to options)
+  (with-raster-image (stream)
+    (apply #'draw-arrow* stream (append from to options))))
+
+(defun drawing-off-canvas-p (image x y distance)
+  "Whether something at most twice DISTANCE away from X, Y may be outside of IMAGE."
+  (not (and (< (* 2 distance) x (- (image-width image) (* 2 distance)))
+            (< (* 2 distance) y (- (image-height image) (* 2 distance))))))
+
+(define-generator gen-arrow-options () #'listp
+  (map (lambda (length width filled thickness)
+         (list :head-length length :head-width width :head-filled filled
+               :line-thickness thickness))
+       (gen-integer-in 4 16) (gen-integer-in 2 12) (gen-boolean) (gen-integer-in 1 4)))
+
+(defproperty drawing.shape.points-or-positions
+    ((shape (gen-member :arrow :oval)) (x (gen-canvas-coordinate)) (y (gen-canvas-coordinate))
+     (a (gen-integer-in 1 32)) (b (gen-integer-in 1 32))
+     (flags (tuple (gen-boolean) (gen-boolean))) (options (gen-arrow-options)))
+    (:suite :mcclim.properties.drawing)
+  (classify shape)
+  (flet ((check (points positions)
+           (holds (equalp (climi::pattern-array (with-raster-image (stream)
+                                                  (funcall points stream)))
+                          (climi::pattern-array (with-raster-image (stream)
+                                                  (funcall positions stream)))))))
+    (destructuring-bind (one other) flags
+      (ecase shape
+        (:arrow
+         (let ((options (list* :from-head one :to-head other options)))
+           (check (lambda (stream)
+                    (apply #'draw-arrow stream (make-point x y) (make-point a b) options))
+                  (lambda (stream)
+                    (apply #'draw-arrow* stream x y a b options)))))
+        (:oval
+         (check (lambda (stream) (draw-oval stream (make-point x y) a b :filled one))
+                (lambda (stream) (draw-oval* stream x y a b :filled one))))))))
+
+(defproperty drawing.shape.arrow
+    ((from (tuple (gen-canvas-coordinate) (gen-canvas-coordinate)))
+     (to (tuple (gen-canvas-coordinate) (gen-canvas-coordinate)))
+     (from-head (gen-boolean)) (to-head (gen-boolean)) (options (gen-arrow-options)))
+    (:suite :mcclim.properties.drawing :cost :heavy)
+  (when (equal from to)
+    (discard))
+  (classify (list from-head to-head))
+  (let* ((image (drawing-arrow-image from to (list* :from-head from-head :to-head to-head
+                                                    options)))
+         (thickness (getf options :line-thickness))
+         (dx (- (first to) (first from))) (dy (- (second to) (second from)))
+         (length (sqrt (+ (* dx dx) (* dy dy))))
+         (slope (/ (getf options :head-width) 2 (getf options :head-length)))
+         (tip (* 1/2 thickness (sqrt (+ 1 (/ (* slope slope))))))
+         (reach (max length (+ (getf options :head-length) tip thickness)))
+         (peak (+ (getf options :head-length) tip))
+         (overshoot (if (and from-head to-head (< length (* 2 peak)))
+                        ;; Both heads together are a rhombus of thin lines, with pointed joints.
+                        (let ((slope (/ (+ (getf options :head-width) thickness) 2 peak)))
+                          (+ 1 (* 1/2 (sqrt (+ 1 (/ (* slope slope)))))))
+                        3/2))
+         (half-width (+ 1 thickness (if (or from-head to-head)
+                                        (/ (getf options :head-width) 2)
+                                        0))))
+    (holds (drawing-pixels-alike-p
+            image (drawing-arrow-image to from (list* :from-head to-head :to-head from-head
+                                                      options)))
+           "the arrow drawn from its other end differs")
+    (when (< (* 3 (getf options :head-length)) length)
+      (dolist (end (list (list from 1 from-head) (list to -1 to-head)))
+        (destructuring-bind ((x y) direction head) end
+          (let* ((barb (- (/ (getf options :head-width) 2)
+                          (* 1/2 thickness (sqrt (+ 1 (* slope slope))))))
+                 (away (/ (* direction (getf options :head-length)) length))
+                 (side (/ barb length)))
+            (flet ((painted-p (sign)
+                     (let ((column (floor (+ x (* away dx) (* sign side dy))))
+                           (row (floor (- (+ y (* away dy)) (* sign side dx)))))
+                       (and (< -1 column (image-width image)) (< -1 row (image-height image))
+                            (/= *drawing-background* (pixel image column row))))))
+              (when (< (+ 2 (/ thickness 2)) barb)
+                (holds (or head (not (painted-p 1))) "a head at ~S" (list x y))
+                (holds (or (not head) (painted-p 1)
+                           (drawing-off-canvas-p image x y (getf options :head-length)))
+                       "no head at ~S" (list x y))))))))
+    (if (or from-head to-head)
+        (do-drawing-pixels (x y image)
+          (unless (= *drawing-background* (pixel image x y))
+            (let* ((right (- (+ x 1/2) (first from))) (down (- (+ y 1/2) (second from)))
+                   (along (/ (+ (* right dx) (* down dy)) length))
+                   (across (/ (- (* right dy) (* down dx)) length)))
+              (holds (<= (abs across) half-width) "at (~D ~D)" x y)
+              (holds (<= (if from-head (- overshoot) (- (- length reach) thickness 1)) along)
+                     "at (~D ~D)" x y)
+              (holds (<= along (if to-head (+ length overshoot) (+ reach thickness 1)))
+                     "at (~D ~D)" x y))))
+        (holds (drawing-pixels-alike-p
+                image (with-raster-image (stream)
+                        (apply #'draw-line* stream
+                               (append from to (list :line-thickness thickness)))))
+               "an arrow without heads is not a line"))))
