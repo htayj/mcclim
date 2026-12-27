@@ -215,6 +215,16 @@
   (and (null (sheet-children pane))
        (painted-by-stream-methods-p pane)))
 
+(defmethod move-keeps-pixels-p ((pane clim-stream-pane))
+  (and (growth-keeps-pixels-p pane)
+       (not (slot-used-by-other-process-p (stream-record-context pane) 'draw-p))))
+
+(defmethod move-keeps-pixels-p ((pane spacing-pane))
+  (every (lambda (child)
+           (and (not (sheet-direct-mirror child))
+                (move-keeps-pixels-p child)))
+         (sheet-children pane)))
+
 (defmethod window-clear ((pane clim-stream-pane))
   (stream-clear-output-history pane)
   (scroll-extent pane 0 0)

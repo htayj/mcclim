@@ -66,6 +66,33 @@
       (is (null (franz-calls (value-changed-callback slider 'client 'id 5))))
       (is (equal `((,frame ,slider 5 a b)) (franz-calls (run-queued-commands frame)))))))
 
+(define-application-frame tab-callback-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (tabs (make-pane 'clim-tab-layout:tab-layout
+                           :pages (loop for title in '("first" "second")
+                                        collect (clim-tab-layout::make-tab-page
+                                                 title (make-pane 'basic-pane)
+                                                 :presentation-type
+                                                 'clim-tab-layout:tab-page)))))
+  (:layouts (default tabs)))
+
+(test ledger.tab-page-callback-lists
+  "The callback of a tab page can be a list, also one that runs a command."
+  (with-ledger-frame (frame 'tab-callback-frame)
+    (let* ((tabs (find-pane-named frame 'tabs))
+           (page (second (clim-tab-layout:tab-layout-pages tabs))))
+      (flet ((calls (callback)
+               (setf (clim-tab-layout:tab-layout-enabled-page tabs)
+                     (first (clim-tab-layout:tab-layout-pages tabs))
+                     (clim-tab-layout::tab-page-enabled-callback page) callback)
+               (franz-calls
+                 (setf (clim-tab-layout:tab-layout-enabled-page tabs) page)
+                 (run-queued-commands frame))))
+        (is (equal `((,frame ,page)) (calls 'note-franz-call)))
+        (is (equal `((,frame ,page a b)) (calls '(note-franz-call a b))))
+        (is (equal `((,frame ,page a)) (calls (command-callback 'note-franz-call 'a))))))))
+
 (test ledger.gadget-current-selection
   (with-ledger-frame (frame 'franz-names-frame)
     (let* ((field (find-pane-named frame 'field))

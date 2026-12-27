@@ -320,12 +320,23 @@ and must never be nil.")
 (defclass list-pane (meta-list-pane value-gadget)
   ((visible-items :initarg :visible-items ; Clim 2.2 compatibility
                   :initform nil
+                  :reader gadget-visible-items
                   :documentation "Maximum number of visible items in list"))
   (:documentation
    "The instantiable class that implements an abstract list pane, that is, a gadget
     whose semantics are similar to a radio box or check box, but whose visual
     appearance is a list of buttons.")
   (:default-initargs :value nil))
+
+(defun list-pane-selected-item-p (list-pane item)
+  "Whether ITEM of LIST-PANE is selected."
+  (let ((value (gadget-value list-pane))
+        (item-value (funcall (list-pane-value-key list-pane) item))
+        (test (list-pane-test list-pane)))
+    (and (ecase (list-pane-mode list-pane)
+           ((:one-of :exclusive) (funcall test item-value value))
+           ((:some-of :nonexclusive) (member item-value value :test test)))
+         t)))
 
 (defclass option-pane (meta-list-pane value-gadget)
   ()
@@ -337,7 +348,7 @@ and must never be nil.")
 
 ;;; 30.4.8 The abstract text-field Gadget
 
-(defclass text-field (value-gadget action-gadget)
+(defclass text-field (value-gadget focus-gadget action-gadget)
   ((editable-p :accessor editable-p :initarg :editable-p :initform t))
   (:documentation "The value is a string")
   (:default-initargs :value ""))
@@ -363,3 +374,9 @@ and must never be nil.")
            :initform nil
            :type (or null integer)))
   (:documentation "The value is a string"))
+
+(defmethod gadget-columns ((gadget text-editor))
+  (text-editor-ncolumns gadget))
+
+(defmethod gadget-lines ((gadget text-editor))
+  (text-editor-nlines gadget))

@@ -247,7 +247,22 @@
 (define-event-class window-map-event     (window-event) ())
 (define-event-class window-unmap-event   (window-event) ())
 (define-event-class window-destroy-event (window-event) ())
-(define-event-class window-repaint-event (window-event) ())
+(define-event-class window-repaint-event (window-event)
+  ((move-count :initarg :move-count :initform nil :reader window-event-move-count)))
+
+(defmethod initialize-instance :after ((event window-repaint-event) &key sheet)
+  (with-slots (move-count) event
+    (unless move-count
+      (when-let ((mirrored (and sheet (sheet-mirrored-ancestor sheet))))
+        (setf move-count (sheet-mirror-move-count mirrored))))))
+
+(defmethod window-event-region ((event window-repaint-event))
+  "Everywhere if pixels were moved since, as the damage may have moved with them."
+  (let ((mirrored (sheet-mirrored-ancestor (event-sheet event)))
+        (move-count (window-event-move-count event)))
+    (if (and mirrored move-count (/= move-count (sheet-mirror-move-count mirrored)))
+        +everywhere+
+        (call-next-method))))
 
 (define-event-class window-manager-event            (standard-event)       ())
 (define-event-class window-manager-delete-event     (window-manager-event) ())

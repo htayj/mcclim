@@ -138,3 +138,39 @@
     (is (eql 10 (text-style-size (pane-text-style button)))))
   (is (silica:gadget-editable-p (make-instance 'text-field)))
   (is (not (silica:gadget-editable-p (make-instance 'text-field :editable-p nil)))))
+
+(test ledger.focus-callbacks
+  "The callbacks of a gadget hear of the focus, with the arguments of a list."
+  (let* ((calls '())
+         (note (lambda (gadget &rest arguments)
+                 (push (list* (gadget-id gadget) arguments) calls)))
+         (first (make-instance 'text-field :id 'first :focus-in-callback (list note :in)
+                                           :focus-out-callback (list note :out)))
+         (second (make-instance 'text-field :id 'second :focus-in-callback note))
+         (silent (make-instance 'text-field :id 'silent)))
+    (is (typep first 'silica:focus-gadget))
+    (flet ((calls (gadget state)
+             (setf calls '())
+             (climi::note-input-focus-changed gadget state)
+             calls))
+      (is (equal '((first :in)) (calls first t)))
+      (is (equal '((first :out)) (calls first nil)))
+      (is (equal '((second)) (calls second t)))
+      (is (equal '() (calls second nil)))
+      (is (equal '() (calls silent t))))))
+
+(test ledger.gadget-readers
+  (is (eql 3 (silica:gadget-visible-items (make-instance 'list-pane :visible-items 3))))
+  (is (null (silica:gadget-visible-items (make-instance 'list-pane))))
+  (let ((editor (make-instance 'text-editor :ncolumns 30 :nlines 4)))
+    (is (eql 30 (silica:gadget-columns editor)))
+    (is (eql 4 (silica:gadget-lines editor))))
+  (is (eq :left (silica:gadget-alignment (make-instance 'push-button :align-x :left))))
+  (loop for (mode value . selected) in '((:one-of 2 nil t nil) (:exclusive 2 nil t nil)
+                                         (:some-of (1 3) t nil t)
+                                         (:nonexclusive (1 3) t nil t) (:some-of () nil nil nil))
+        for pane = (make-instance 'list-pane :mode mode :value value
+                                             :items '("a" "bb" "ccc") :value-key #'length)
+        do (is (equal selected
+                      (mapcar (lambda (item) (silica:list-pane-selected-item-p pane item))
+                              (list-pane-items pane))))))

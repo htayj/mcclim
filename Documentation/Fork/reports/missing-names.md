@@ -15,18 +15,32 @@ code. The groups that were agreed on are added one by one:
 - On a stream pane a new foreground shows on the earlier output too. A new text style counts for
   the later output of every thread; earlier output keeps its style, and so does output inside
   `with-text-style`. A new output history gets the later output of every thread; a presentation
-  or other record that is open at that moment is still finished as it is.
+  or other record that is open at that moment is still finished as it is. If recording is off and
+  a text style is bound when the new one is set, unrecorded output keeps the old style afterwards.
 - `silica:gadget-editable-p` reads and sets whether the user can change the text of a text field
   or text editor. The cursor now comes and goes at once; before, it stayed until the next paint.
 - The package `CLIM-SILICA`, nickname `SILICA`, is there for ported code. It has only names that
   Genera and Franz have there. A name that `CLIM` exports too is the same symbol.
+
+**S1 and S2, focus and readers of gadgets, in `CLIM-SILICA`:**
+
+- A text field or text editor takes `:focus-in-callback` and `:focus-out-callback`. They are
+  called with the gadget when it has got or lost the keyboard, for example to check a field that
+  the user leaves. As other callbacks they can be a list or come from `command-callback`. The
+  class is `silica:focus-gadget`; methods can be written on `silica:focus-in-callback` and
+  `silica:focus-out-callback`. A program that sets the focus from another thread gets them there.
+- `silica:gadget-columns` and `silica:gadget-lines` read the size of a text editor,
+  `silica:gadget-alignment` the horizontal alignment of a label, and
+  `silica:gadget-visible-items` how many items a list pane shows, `nil` for all.
+- `(silica:list-pane-selected-item-p pane item)` tells whether an item is selected.
 
 **C1, names of Franz CLIM, in `CLIM`:**
 
 - **A callback can be a list** of a function and more arguments. The function gets the gadget,
   then what the gadget passes, such as the value, then the arguments of the list, as in Franz:
   `(apply (first callback) gadget (append arguments (rest callback)))`. This goes for all
-  callbacks of gadgets. A callback that is not a list is called as before.
+  callbacks of gadgets and for the `:enabled-callback` of a tab page. A callback that is not a
+  list is called as before.
 - `(command-callback function &rest arguments)` returns such a callback. The function runs as a
   command of the frame of the gadget, with the same arguments, and not during the callback. In
   Franz the gadget only beeps when the frame is busy; here the command waits for its turn.

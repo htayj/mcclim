@@ -776,7 +776,19 @@ this might be different from the sheet's native region and transformation.")
     :initform '()
     :accessor %sheet-mirror-requests
     :documentation "The edges of the geometries that were requested for the
-mirror and not reported yet, the oldest first.")))
+mirror and not reported yet, the oldest first.")
+   (move-count
+    :initform 0
+    :type fixnum
+    :accessor sheet-mirror-move-count
+    :documentation "How often pixels of the mirror were moved.")
+   (repaint-count
+    :initform 0
+    :type fixnum
+    :documentation "Changes when a repaint starts and when it ends.")
+   (repaint-depth
+    :initform 0
+    :type fixnum)))
 
 (defmethod sheet-mirrored-ancestor ((sheet mirrored-sheet-mixin))
   sheet)
@@ -792,7 +804,18 @@ mirror and not reported yet, the oldest first.")))
 (defmethod repaint-sheet :around ((self mirrored-sheet-mixin) region)
   (declare (ignore region))
   (with-mirror-locked (self :repaint)
-    (call-next-method)))
+    (with-slots (repaint-count repaint-depth) self
+      (incf repaint-depth)
+      (incf repaint-count)
+      (unwind-protect (call-next-method)
+        (incf repaint-count)
+        (decf repaint-depth)))))
+
+(defun sheet-mirror-repaints (sheet)
+  "A value that differs after a repaint of the mirrored SHEET. NIL during one."
+  (with-slots (repaint-count repaint-depth) sheet
+    (let ((count repaint-count))
+      (and (zerop repaint-depth) count))))
 
 (defmethod sheet-mirror ((sheet mirrored-sheet-mixin))
   (sheet-direct-mirror sheet))
