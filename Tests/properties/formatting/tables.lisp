@@ -394,11 +394,42 @@ cell or, if EQUALIZE, of the widest cell of the table."
                     (reduce #'min cells :key #'formatting-top))
               (list x y)))))
 
+(defun formatting-table-places (table)
+  (mapcar #'formatting-edges (cons table (formatting-find-records #'cell-output-record-p table))))
+
 (defun formatting-check-placement (table lines indentation &rest options)
   (destructuring-bind ((left top) (x y))
       (multiple-value-list (apply #'formatting-placement table lines indentation options))
     (holds (formatting-close-p left x))
     (holds (formatting-close-p top y))))
+
+(defproperty formatting.table.keeps-the-page-width
+    ((nested (gen-boolean)) (x (gen-integer-in 130 180)) (text (gen-boolean)))
+    (:suite :mcclim.properties.formatting)
+  (let ((*formatting-page-width* 200) (inner nil))
+    (formatting-capture (stream)
+      (labels ((row ()
+                 (surrounding-output-with-border (stream :padding 0)
+                   (formatting-row (stream)
+                     (formatting-cell (stream) (draw-rectangle* stream 0 0 42 12)))))
+               (show ()
+                 (setf (stream-cursor-position stream) (values x 19))
+                 (with-end-of-line-action (stream :wrap)
+                   (setf inner (formatting-table (stream)
+                                 (row)
+                                 (when text (write-string "one two three" stream))
+                                 (row)
+                                 (holds (= (nth-value 1 (stream-cursor-position stream)) 19)))))
+                 (holds (= (formatting-left inner) x))
+                 (when text
+                   (holds (= (length (formatting-lines inner)) 1)))))
+        (if nested
+            (formatting-table (stream)
+              (formatting-row (stream) (formatting-cell (stream) (show))))
+            (show))
+        (let ((before (formatting-table-places inner)))
+          (climi::format-output-record inner stream)
+          (holds (equalp (formatting-table-places inner) before)))))))
 
 (defproperty formatting.table.graphics-outside-the-rows
     ((relative (gen-boolean)) (x (gen-integer-in 5 50)) (y (gen-integer-in 5 30)))
@@ -439,9 +470,6 @@ cell or, if EQUALIZE, of the widest cell of the table."
           (progn
             (when (eq kind :empty-row) (formatting-row (stream)))
             (formatting-row (stream) (first-cell) (last-cell)))))))
-
-(defun formatting-table-places (table)
-  (mapcar #'formatting-edges (cons table (formatting-find-records #'cell-output-record-p table))))
 
 (defproperty formatting.table.adjusting-again-keeps-the-cells-in-place
     ((kind (gen-member :right :center :narrower :empty-column :empty-row :empty-cell :minimum))

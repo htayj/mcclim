@@ -100,6 +100,13 @@
   formatting.line-breaks.no-margin-breaks-at-newlines
   " a" t)
 
+(define-regression formatting.table.keeps-the-page-width.bordered-rows
+    formatting.table.keeps-the-page-width nil 175 nil)
+(define-regression formatting.table.keeps-the-page-width.intervening-text
+    formatting.table.keeps-the-page-width nil 135 t)
+(define-regression formatting.table.keeps-the-page-width.nested
+    formatting.table.keeps-the-page-width t 175 t)
+
 (define-regression formatting.table.graphics-outside-the-rows.at-zero
     formatting.table.graphics-outside-the-rows nil 50 30)
 (define-regression formatting.table.graphics-outside-the-rows.at-the-cursor
