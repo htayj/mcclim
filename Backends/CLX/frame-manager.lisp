@@ -117,22 +117,26 @@
     (xlib:map-window
      (window (sheet-direct-mirror (slot-value frame 'top-level-sheet))))))
 
-(defun tell-window-manager-about-space-requirements (pane)
+(defun tell-window-manager-about-space-requirements (pane &optional width height)
+  "Give the window manager the limits of PANE. They include WIDTH and HEIGHT, by default
+the size that the frame asks for, because a window manager may refuse any other size."
   (unless (typep pane 'top-level-sheet-pane)
     (return-from tell-window-manager-about-space-requirements nil))
   (multiple-value-bind (w h x y) (climi::frame-geometry* (pane-frame pane))
-    (let ((q (compose-space pane :width w :height h)))
-      (let ((window (window (sheet-direct-mirror pane))))
-        (setf (xlib:wm-normal-hints window)
-              (xlib:make-wm-size-hints
-               :user-specified-position-p (and x y)
-               :x (and x (round-coordinate x)) :y (and y (round-coordinate y))
-               :width  (round (space-requirement-width q))
-               :height (round (space-requirement-height q))
-               :max-width (min 65535 (round (space-requirement-max-width q)))
-               :max-height (min 65535 (round (space-requirement-max-height q)))
-               :min-width (round (space-requirement-min-width q))
-               :min-height (round (space-requirement-min-height q))))))))
+    (let* ((width (or width w))
+           (height (or height h))
+           (q (compose-space pane :width width :height height))
+           (window (window (sheet-direct-mirror pane))))
+      (setf (xlib:wm-normal-hints window)
+            (xlib:make-wm-size-hints
+             :user-specified-position-p (and x y)
+             :x (and x (round-coordinate x)) :y (and y (round-coordinate y))
+             :width  (round width)
+             :height (round height)
+             :max-width (min 65535 (round (max width (space-requirement-max-width q))))
+             :max-height (min 65535 (round (max height (space-requirement-max-height q))))
+             :min-width (round (min width (space-requirement-min-width q)))
+             :min-height (round (min height (space-requirement-min-height q))))))))
 
 (defmethod adopt-frame :after
     ((fm clx-frame-manager) (frame standard-application-frame))
@@ -140,21 +144,12 @@
     (let* ((top-level-sheet (frame-top-level-sheet frame))
            (mirror (sheet-direct-mirror top-level-sheet))
            (window (window mirror)))
-      (case (clime:find-frame-type frame)
+      (case (or (clime:find-frame-type frame)
+                (and (frame-calling-frame frame) :dialog))
         (:override-redirect (setf (xlib:window-override-redirect window) :on))
-        (:dialog (xlib:change-property window
-                                       :_NET_WM_WINDOW_TYPE
-                                       (list (xlib:intern-atom
-                                              (xlib:window-display window)
-                                              :_NET_WM_WINDOW_TYPE_DIALOG))
-                                       :atom 32))
+        (:dialog (set-window-type window :_NET_WM_WINDOW_TYPE_DIALOG))
         ;; XXX undocumented, experimental, backend-specific.
-        (:dock (xlib:change-property window
-                                     :_NET_WM_WINDOW_TYPE
-                                     (list (xlib:intern-atom
-                                            (xlib:window-display window)
-                                            :_NET_WM_WINDOW_TYPE_DOCK))
-                                     :atom 32)))
+        (:dock (set-window-type window :_NET_WM_WINDOW_TYPE_DOCK)))
       ;; Set the size limits based on space requirements.
       (tell-window-manager-about-space-requirements top-level-sheet)
       ;; Care for calling-frame, be careful not to trip on missing bits

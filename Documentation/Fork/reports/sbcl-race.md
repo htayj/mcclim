@@ -109,6 +109,9 @@ of the unit tests, on a shared machine. A walk for every frame took 1.65 ms and 
   prepared after loading (CLX) or before the threads start, or if a layout is renewed meanwhile.
   It does not depend on chance.
 
+- `scripts/test-prepare-for-save` checks a saved image after its restart: the record is still
+  right, so nothing walks, all classes are prepared, and a class defined then is seen.
+
 Planted defects: `prepare-classes` does nothing, it never sees a change, and it leaves out
 classes without subclasses.
 With the first one, `classes-while-opening` exits 1 on both backends.
