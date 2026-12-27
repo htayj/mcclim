@@ -515,6 +515,35 @@ it."
                      (frame-port-terminated-frame condition)
                      (frame-port-terminated-cause condition)))))
 
+(defun frame-port-alive-p (frame)
+  (let* ((manager (frame-manager frame))
+         (port (and manager (port manager))))
+    (or (null port) (port-alive-p port))))
+
+(defgeneric end-frame-with-port (frame condition)
+  (:documentation "Disown FRAME, whose port was destroyed or lost because of CONDITION. If a process
+runs FRAME, make its top level end instead and return that process.")
+  (:method ((frame application-frame) condition)
+    (declare (ignore condition))
+    nil)
+  (:method ((frame standard-application-frame) condition)
+    (let ((runner (frame-runner frame)))
+      (cond ((eq (frame-state frame) :disowned)
+             nil)
+            ((process-running-p runner)
+             (when (and (null condition) (not (eq (frame-ending-p frame) :destroy)))
+               (setf (frame-ending-p frame) :destroy)
+               (wake-ended-frame frame))
+             runner)
+            ((frame-manager frame)
+             (disown-frame (frame-manager frame) frame)
+             nil)))))
+
+(defmethod note-port-ending ((sheet top-level-sheet-mixin) condition)
+  (or (when-let ((frame (and (typep sheet 'basic-pane) (pane-frame sheet))))
+        (end-frame-with-port frame condition))
+      (call-next-method)))
+
 (defgeneric frame-terminated (frame cause)
   (:documentation "Report in the process of FRAME that its port has died because of CAUSE,
 and leave FRAME and the frames that called it."))
@@ -523,7 +552,9 @@ and leave FRAME and the frames that called it."))
   (let ((outermost frame))
     (loop for waiting = frame then (frame-calling-frame waiting)
           while (and waiting (eq (frame-process waiting) (current-process)))
-          do (orf (frame-ending-p waiting) t)
+          do (if (frame-port-alive-p waiting)
+                 (orf (frame-ending-p waiting) t)
+                 (setf (frame-ending-p waiting) :destroy))
              (setf outermost waiting))
     (restart-case (error 'frame-port-terminated :frame frame :cause cause)
       (abort ()
@@ -532,7 +563,10 @@ and leave FRAME and the frames that called it."))
     (leave-ended-frame outermost)))
 
 (defmethod handle-event ((sheet top-level-sheet-mixin) (event port-terminated-event))
-  (frame-terminated (pane-frame sheet) (port-terminated-condition event)))
+  ;; A frame that met the lost connection itself leaves the event, and may run on another port now.
+  (let ((frame (pane-frame sheet)))
+    (unless (and (frame-manager frame) (frame-port-alive-p frame))
+      (frame-terminated frame (port-terminated-condition event)))))
 
 (defmethod redisplay-frame-pane ((frame application-frame) pane &key force-p)
   (declare (ignore pane force-p))
@@ -737,7 +771,10 @@ and leave FRAME and the frames that called it."))
         (*input-wait-test* #'input-context-wait-test)
         (*input-wait-handler* #'input-context-wait-handler)
         (*pointer-button-press-handler* #'input-context-button-press-handler)
-        (original-state (frame-state frame))
+        (original-state (progn
+                          (unless (frame-port-alive-p frame)
+                            (disown-frame (frame-manager frame) frame))
+                          (frame-state frame)))
         (focus-before nil))
     (declare (special *input-context* *input-wait-test* *input-wait-handler*
                       *pointer-button-press-handler*))
@@ -793,9 +830,29 @@ and leave FRAME and the frames that called it."))
                             (member original-state '(:enabled :shrunk)))
                  (disable-frame frame)))))))))
 
+(defun call-until-port-ends (frame function)
+  "Call FUNCTION. Leave FRAME when a request fails because its port was destroyed or lost."
+  (let ((port (and (frame-manager frame) (port (frame-manager frame)))))
+    (handler-bind ((error (lambda (condition)
+                            (when port
+                              (let ((lost (port-connection-lost-p port condition)))
+                                (when lost
+                                  (port-terminated port condition))
+                                (cond ((not (port-destroyed-p port))
+                                       (when lost
+                                         (frame-terminated frame condition)))
+                                      ((or lost
+                                           (and (typep condition 'port-is-terminated)
+                                                (eq (port-is-terminated-port condition) port)))
+                                       (signal 'frame-exit :frame frame))))))))
+      (funcall function))))
+
 (defmethod run-frame-top-level :around ((frame application-frame) &key port)
   (when (take-frame frame)
-    (unwind-protect (run-taken-frame frame port (lambda () (call-next-method)))
+    (unwind-protect (run-taken-frame frame port
+                                     (lambda ()
+                                       (call-until-port-ends
+                                        frame (lambda () (call-next-method)))))
       (setf (frame-runner frame) nil))))
 
 (defparameter +default-prompt-style+ (make-text-style nil :bold nil))
@@ -1112,7 +1169,7 @@ and leave FRAME and the frames that called it."))
   (cond ((frame-process frame)
          (setf (frame-ending-p frame) :destroy)
          (wake-ended-frame frame))
-        (t
+        ((frame-manager frame)
          (disown-frame (frame-manager frame) frame))))
 
 (defmethod raise-frame ((frame application-frame))

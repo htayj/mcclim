@@ -46,6 +46,20 @@
   (when (next-method-p)
     (call-next-method)))
 
+;;; The process of the stream reads events without running the frame.
+(defmethod end-frame-with-port ((frame a-window-stream) condition)
+  (when (frame-manager frame)
+    (if condition
+        (let ((sheet (frame-top-level-sheet frame)))
+          (disown-frame (frame-manager frame) frame)
+          (event-unread sheet (make-instance 'lambda-event
+                                             :sheet sheet
+                                             :thunk (lambda ()
+                                                      (frame-terminated frame condition)
+                                                      (frame-exit frame)))))
+        (close (encapsulating-stream-stream frame))))
+  nil)
+
 (defun open-window-stream (&rest args
                            &key port left top right bottom width height foreground background
                                 text-style vertical-spacing end-of-line-action end-of-page-action
