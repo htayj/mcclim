@@ -200,3 +200,11 @@
 (define-regression records.clipped-children-count-as-clipped.entries-count-instead-of-records
     records.clipped-children-count-as-clipped
   ((0 0 2 2 3) (10 0 2 2 0)) (1))
+
+(define-regression records.every-way-tells-the-parent.tree-forgets-a-changed-child
+    records.every-way-tells-the-parent
+  ((:rectangle 0 0 2 2) (:move 0 5 5)))
+
+(define-regression records.large-tree-extent.moved-tree-keeps-its-nodes
+    records.large-tree-extent
+  ((0 0 2 2 12 5)) ((:move 0 100 0)) (0 0 0))

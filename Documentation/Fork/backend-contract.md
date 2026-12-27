@@ -96,7 +96,7 @@ them: SDL2 has a `distribute-event :before` method for enter events and its own
 
 | Function | Values and meaning | Need | From |
 |---|---|---|---|
-| `make-graft (port &key orientation units)` | a `graft` (a sheet). An `:around` method pushes it on `port-grafts`. The default graft has the region 0 0 100 100 and no size [run, on Null] | must | the caller of `find-graft` |
+| `make-graft (port &key orientation units)` | a new `graft` (a sheet). The `:around` method on `basic-port` pushes it on `port-grafts` under the port lock. Only `find-graft` passes `:reuse`, to return a matching graft if another caller published it first. The `:around` method accepts this keyword; the backend method need not accept or inspect it. A direct call always makes a new graft. The default graft has the region 0 0 100 100 and no size [run, on Null] | must | the caller of `find-graft` |
 | `graft-width`, `graft-height (graft &key units)` | the size in `:device`, `:inches`, `:millimeters`; 1 for `:screen-sized` | must | any |
 | region of the graft | 0 0 width height in device units, given as `:region` | must | |
 | `graft-orientation`, `graft-units` | readers of the initargs. Only `:default` and `:device` are honoured by the window backends | may | any |

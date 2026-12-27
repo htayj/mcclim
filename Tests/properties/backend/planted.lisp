@@ -90,3 +90,38 @@
   (lambda (port pointer sheet &key multiple-window)
     (declare (ignore port pointer sheet multiple-window))
     t))
+
+(define-planted-defect backend.missing-bury-is-claimed
+    (:suite :mcclim.properties.backend.null
+     :method (bury-mirror (clim-null:null-port t)))
+  (lambda (port sheet)
+    (declare (ignore port sheet))
+    t))
+
+(define-planted-defect backend.missing-title-is-an-error
+    (:suite :mcclim.properties.backend.null
+     :method (climb:set-mirror-name (clim-null:null-port t t)))
+  (lambda (port sheet name)
+    (declare (ignore sheet name))
+    (error "No titles on ~A." port)))
+
+(define-planted-defect backend.missing-icon-is-an-error
+    (:suite :mcclim.properties.backend.null
+     :method (climb:set-mirror-icon (clim-null:null-port t t)))
+  (lambda (port sheet icon)
+    (declare (ignore sheet icon))
+    (error "No icons on ~A." port)))
+
+(define-planted-defect backend.missing-warp-is-an-error
+    (:suite :mcclim.properties.backend.null
+     :method ((setf climb::.pointer-screen-position-star.) (t t standard-pointer)))
+  (lambda (x y pointer)
+    (declare (ignore x y))
+    (error "~A cannot be moved." pointer)))
+
+(define-planted-defect backend.missing-grab-warns
+    (:suite :mcclim.properties.backend.null
+     :method (climb:port-grab-pointer (climi::basic-port t t)))
+  (lambda (port pointer sheet &key multiple-window)
+    (declare (ignore pointer sheet multiple-window))
+    (warn "No grabs on ~A." port)))

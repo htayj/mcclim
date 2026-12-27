@@ -12,7 +12,7 @@
              *warnings* :test #'string=)))
 
 (defun build ()
-  (dolist (system '("mcclim/test-util" "mcclim-raster-image" "check-it"))
+  (dolist (system '("mcclim/test-util" "mcclim-raster-image" "mcclim-svg" "check-it"))
     (asdf:load-system system))
   (assert-loaded-from-checkout)
   (handler-bind ((warning #'record-warning))
