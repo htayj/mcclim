@@ -76,16 +76,27 @@
 (defun maybe-funcall (fn)
   (and fn (funcall fn)))
 
+(defun seconds-now ()
+  (multiple-value-bind (seconds nanoseconds)
+      (sb-unix:clock-gettime sb-unix:clock-monotonic)
+    (+ seconds (/ nanoseconds 1000000000))))
+
+(defun milliseconds-until (deadline)
+  "What SDL2 takes as a timeout, a non-negative int."
+  (alx:clamp (ceiling (* 1000 (- deadline (seconds-now)))) 0 (1- (expt 2 31))))
+
 (defmethod process-next-event ((port sdl2-port) &key wait-function timeout)
   (let ((*sdl2-port* port)
-        (sdl-timeout (and timeout (truncate timeout 1000))))
+        (deadline (and timeout (+ (seconds-now) (rational timeout)))))
     (loop (multiple-value-bind (result reason)
-              (%next-sdl2 wait-function sdl-timeout)
+              (%next-sdl2 wait-function (and deadline (milliseconds-until deadline)))
             (cond ((eventp result)
                    (distribute-event (port (event-sheet result)) result)
                    (return-from process-next-event
                      (values t reason)))
-                  ((member reason '(:wait-function :timeout))
+                  ((or (eq reason :wait-function)
+                       (and (eq reason :timeout)
+                            (or (null deadline) (>= (seconds-now) deadline))))
                    (return-from process-next-event
                      (values result reason)))
                   ((member reason '(:clim-sdl2-exit-port :clim-sdl2-connection-lost))

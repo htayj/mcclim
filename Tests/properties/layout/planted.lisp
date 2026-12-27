@@ -215,3 +215,7 @@
   (lambda (pane steps)
     (alexandria:clamp (+ (gadget-value pane) steps)
                       (gadget-min-value pane) (gadget-max-value pane))))
+
+(define-planted-defect layout.neighbour-of-a-rounded-edge-is-repainted
+    (:suite :mcclim.properties.layout :function climi::left-over-p)
+  (constantly nil))
