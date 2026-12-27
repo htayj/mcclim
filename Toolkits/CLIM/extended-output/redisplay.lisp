@@ -385,6 +385,13 @@ it. The bodies that run inside another one take their records out and put them b
         (update layout-vertical-spacing)
         (update layout-horizontal-spacing)))))
 
+(defun first-line-moves-sideways-p (record stream)
+  "Whether RECORD has a line break and its first line starts at another column than before. Its
+other lines start at the margin, so it can not move as a whole."
+  (multiple-value-bind (start-x start-y) (output-record-start-cursor-position record)
+    (and (< 1/100 (abs (- (stream-cursor-position stream) start-x)))
+         (< 1/100 (abs (- (nth-value 1 (output-record-end-cursor-position record)) start-y))))))
+
 (defun update-output-record (record stream cache-value all-new)
   (let ((fixed-position (output-record-fixed-position record)))
     ;; INV when there is a sub-record then it is not the first invocation. During
@@ -399,7 +406,9 @@ it. The bodies that run inside another one take their records out and put them b
            (eq cache-value 'no-cache-value)
            (not (funcall (output-record-cache-test record)
                          cache-value
-                         (output-record-cache-value record))))
+                         (output-record-cache-value record)))
+           (and (not fixed-position)
+                (first-line-moves-sideways-p record stream)))
        (let ((*current-updating-output* record))
          (setf (output-record-cache-value record) cache-value)
          (compute-new-output-records/update-parent record stream)

@@ -163,7 +163,6 @@ entry that stays."
                                 (backing-store :not-useful)
                                 (save-under :off)
                                 (event-mask *window-event-mask*))
-  (declare (ignore port))
   (assert (null (sheet-direct-mirror sheet)))
   (with-standard-rectangle* (mx my :width mw :height mh)
       (sheet-mirror-geometry sheet)
@@ -171,18 +170,24 @@ entry that stays."
           y (round-coordinate (or y my))
           width  (round-coordinate (or width mw))
           height (round-coordinate (or height mh))))
-  (xlib:create-window
-   :parent (window (sheet-mirror (sheet-parent sheet)))
-   :width (round-coordinate width)
-   :height (round-coordinate height)
-   :x (round-coordinate x)
-   :y (round-coordinate y)
-   :override-redirect override-redirect
-   :backing-store backing-store
-   :save-under save-under
-   :gravity :north-west
-   :bit-gravity :forget   ; don't be evil! -- jd
-   :event-mask (apply #'xlib:make-event-mask event-mask)))
+  (let ((parent (window (sheet-mirror (sheet-parent sheet))))
+        (display (clx-port-display port)))
+    (xlib:with-display (display)
+      (let ((window (xlib:create-window
+                     :parent parent
+                     :width (round-coordinate width)
+                     :height (round-coordinate height)
+                     :x (round-coordinate x)
+                     :y (round-coordinate y)
+                     :override-redirect override-redirect
+                     :backing-store backing-store
+                     :save-under save-under
+                     :gravity :north-west
+                     :bit-gravity :forget
+                     :event-mask (apply #'xlib:make-event-mask event-mask))))
+        ;; A late event for an earlier use of the id can arrive before we set SHEET.
+        (setf (getf (xlib:window-plist window) 'mirror-window) t)
+        window))))
 
 (defmethod realize-mirror ((port clx-port) (sheet mirrored-sheet-mixin))
   ;; MIRRORED-SHEET-MIXIN is always in the top of the Class Precedence List.

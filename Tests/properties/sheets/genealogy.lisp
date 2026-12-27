@@ -251,15 +251,18 @@ one on top."
 (defparameter *sheets-shared-rounds* 3000)
 
 (defun sheets-start-sharing (parent)
-  "Start a process that adopts and disowns a child of PARENT many times."
+  "Start a process that adopts and disowns a child of PARENT many times. It returns
+:CHILD-LOST if PARENT does not know the child any more."
   (let ((child (make-instance 'sheets-affine)))
     (start-own-process
      (lambda ()
-       (loop repeat *sheets-shared-rounds*
-             do (sheet-adopt-child parent child)
-                (bury-sheet child)
-                (raise-sheet child)
-                (sheet-disown-child parent child))))))
+       (handler-case (loop repeat *sheets-shared-rounds*
+                           do (sheet-adopt-child parent child)
+                              (bury-sheet child)
+                              (raise-sheet child)
+                              (sheet-disown-child parent child)
+                           finally (return :shared))
+         (climi::sheet-is-not-child () :child-lost))))))
 
 (defproperty sheets.genealogy.shared-parent ((processes (gen-integer-in 2 4)))
     (:suite :mcclim.properties.sheets :cost :stateful)
@@ -271,7 +274,7 @@ one on top."
         (sheet-adopt-child graft other))
       (dolist (thread (loop repeat processes
                             collect (sheets-start-sharing graft)))
-        (join-own-process thread))
+        (holds (eq :shared (join-own-process thread))))
       (holds (equal (sheet-children graft) (reverse others))))))
 
 (defun sheets-reorder-shared-parent (parent processes)
@@ -291,8 +294,8 @@ process has overtaken is refused."
       (let ((threads (loop repeat processes
                            collect (sheets-start-sharing graft))))
         (sheets-reorder-shared-parent graft threads)
-        (dolist (thread threads)
-          (join-own-process thread)))
+        (let ((ends (mapcar #'join-own-process threads)))
+          (holds (every (lambda (end) (eq end :shared)) ends))))
       (holds (= (length (sheet-children graft)) (length others)))
       (holds (null (set-exclusive-or (sheet-children graft) others))))))
 

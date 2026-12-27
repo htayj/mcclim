@@ -81,11 +81,35 @@
     (or (eq stream (xlib::display-input-stream display))
         (eq stream (xlib::display-output-stream display)))))
 
+(defun shut-down-socket (stream)
+  (sb-alien:alien-funcall
+   (sb-alien:extern-alien "shutdown" (function sb-alien:int sb-alien:int sb-alien:int))
+   (sb-sys:fd-stream-fd stream) 2))
+
+(defun close-connection (display)
+  "Close DISPLAY. A process that waits for a reply would read from a closed stream, so it finds the
+end of the connection first, as when the server is lost."
+  (let ((stream (xlib::display-output-stream display)))
+    (flet ((close-stream ()
+             (handler-case (close stream)
+               (stream-error ()
+                 (close stream :abort t)))))
+      (when (and stream (open-stream-p stream))
+        (handler-case (xlib:display-force-output display)
+          ((or stream-error xlib:closed-display) ()))
+        (shut-down-socket stream)
+        (setf (xlib::buffer-dead display) t)
+        (loop repeat 200
+              while (xlib::display-pending-commands display)
+              do (sleep 1/100))
+        (or (sb-thread:with-recursive-lock ((xlib::buffer-lock display) :timeout 1)
+              (close-stream)
+              t)
+            (close-stream))))))
+
 (defmethod destroy-port :before ((port clx-basic-port))
   (when-let ((display (clx-port-display port)))
-    (handler-case (xlib:close-display display)
-      (stream-error ()
-        (xlib:close-display display :abort t)))))
+    (close-connection display)))
 
 (defun pointer-root-window (pointer)
   (window (sheet-mirror (find-graft :port (port pointer)))))

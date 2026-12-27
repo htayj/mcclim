@@ -20,6 +20,14 @@
   (finish-output (find-pane-named *application-frame* 'out)))
 
 (defvar *port-to-end* nil)
+(defvar *asking* nil
+  "A semaphore for a frame that asks the event process while that destroys the port.")
+(defvar *destroying* (sb-thread:make-semaphore))
+
+(define-ended-command com-ask ()
+  (let ((port (port *application-frame*)))
+    (sb-thread:signal-semaphore *asking*)
+    (climi::port-modifier-state port)))
 
 (defmethod climi::dispatch-event :before ((sheet climi::top-level-sheet-mixin) event)
   (declare (ignore event))
@@ -27,6 +35,12 @@
     (when (and *port-to-end* (eq port *port-to-end*)
                (member (clim-sys:current-process) (climi::port-processes port)))
       (setf *port-to-end* nil)
+      (when *asking*
+        (sb-thread:signal-semaphore *destroying*)
+        ;; A frame that asks something already does not get to its command.
+        (gui-log:note "The frame ~:[asks already~;asks~]"
+                      (sb-thread:wait-on-semaphore *asking* :timeout 2))
+        (sleep 1/2))
       (gui-log:note "DESTROYED BY THE EVENT PROCESS")
       (destroy-port port))))
 
@@ -34,6 +48,13 @@
   (gui-log:note "~:[WRONG~;RIGHT~] ~A" truth what)
   (unless truth
     (gui-log:leave :code 1)))
+
+(define-ended-command com-stay-and-ask ()
+  (let ((port (port *application-frame*)))
+    (sb-thread:signal-semaphore *started*)
+    (sb-thread:wait-on-semaphore *gate* :timeout 120)
+    (climi::port-modifier-state port)
+    (check "a destroyed port gives no answer" nil)))
 
 (defun wait-for (what function)
   (check what (loop repeat 3000 thereis (funcall function) do (sleep 1/100))))
@@ -105,21 +126,50 @@
                    always (climi::port-alive-p port)))
       (destroy-port (find-port)))))
 
-(defun destroy-in-the-event-process ()
+(defun destroy-in-the-event-process (&key asking)
+  (setf *asking* (and asking (sb-thread:make-semaphore)))
   (let* ((port (find-port))
          (processes (climi::port-processes port))
          (idle (make-frame port t))
          (running (make-frame port))
          (runner (start running)))
     (setf *port-to-end* port)
-    (setf (frame-pretty-name idle) "Another name")
-    (disable-frame idle)
-    (enable-frame idle)
+    (let ((changes (sb-thread:make-thread
+                    (lambda ()
+                      ;; The port may end in the middle of this.
+                      (handler-case (progn (setf (frame-pretty-name idle) "Another name")
+                                           (disable-frame idle)
+                                           (enable-frame idle))
+                        (error (condition)
+                          (gui-log:note "Met by the end of the port: ~A" (type-of condition))))
+                      :returned))))
+      (when asking
+        (check "the event process begins to destroy the port"
+               (sb-thread:wait-on-semaphore *destroying* :timeout 30))
+        (execute-frame-command running '(com-ask)))
+      (check-returned changes))
     (check-returned runner)
     (check "the frames left the port" (and (disowned-p idle) (disowned-p running)))
     (wait-for "the event process ended"
               (lambda () (notany #'sb-thread:thread-alive-p processes)))
     (check "the port is forgotten" (null climi::*all-ports*))))
+
+(defun destroy-the-only-port ()
+  ;; A frame that ended before its command ran has left its signal.
+  (setf *gate* (sb-thread:make-semaphore)
+        *started* (sb-thread:make-semaphore))
+  (let* ((port (find-port))
+         (busy (make-frame port))
+         (worker (start busy)))
+    (execute-frame-command busy '(com-stay-and-ask))
+    (check "the command started" (sb-thread:wait-on-semaphore *started* :timeout 30))
+    (destroy-port port)
+    (sb-thread:signal-semaphore *gate*)
+    (check-returned worker)
+    (check "the busy frame left the only port" (disowned-p busy))
+    (let ((port (find-port)))
+      (run-again busy port)
+      (destroy-port port))))
 
 (defun start-server ()
   "Return the process and the display of a new X server."
@@ -151,6 +201,8 @@
 (destroy-from-outside)
 (check-window-table)
 (destroy-in-the-event-process)
+(destroy-in-the-event-process :asking t)
+(destroy-the-only-port)
 (unless *sdl2*
   (end-the-server))
 (gui-log:note "DONE")

@@ -488,6 +488,9 @@
 (def-stream-method (setf stream-current-output-record)
     (record (stream standard-encapsulating-stream)))
 
+(def-stream-method (setf needs-scroll-p)
+    (value (stream standard-encapsulating-stream)))
+
 (def-stream-method stream-current-text-output-record
     ((stream standard-encapsulating-stream)))
 

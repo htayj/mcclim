@@ -201,12 +201,15 @@ user to correct the line."
                                      collect keyword
                                      collect (or value
                                                  (getf *commands-keyword-defaults* keyword))))))
-           (if another
-               (holds (equal (with-input-editing (pane)
-                               (list (accept type :stream pane :prompt nil)
-                                     (accept 'integer :stream pane :prompt nil :default -1)))
-                             (list command -1)))
-               (holds (equal (accept type :stream pane :prompt nil) command)))))))))
+           (holds (equal (handler-case
+                             (if another
+                                 (with-input-editing (pane)
+                                   (list (accept type :stream pane :prompt nil)
+                                         (accept 'integer :stream pane :prompt nil
+                                                          :default -1)))
+                                 (list (accept type :stream pane :prompt nil)))
+                           (climi::sheet-is-mute-for-input () :still-waiting))
+                         (if another (list command -1) (list command))))))))))
 
 ;;; ACCEPT on an extended input stream that is not interactive
 
