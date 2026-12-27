@@ -530,7 +530,7 @@ records they are two, and each process has its own of the second kind."
              (list (medium-foreground medium) (medium-background medium) (medium-text-style medium))))
       (holds (equal expected (drawing pane))
              "The pane has ~S, its medium ~S" expected (drawing pane))
-      (when-let ((medium (climi::%sheet-medium pane)))
+      (alexandria:when-let ((medium (climi::%sheet-medium pane)))
         (holds (equal expected (drawing medium))
                "The pane has ~S, the medium that paints it ~S" expected (drawing medium))))))
 
