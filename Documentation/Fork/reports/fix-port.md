@@ -1267,3 +1267,13 @@ these names, and the list has the keypad, Print and Pause too.
 - Letters are named `:|a|` on CLX and `:a` on SDL2. Gestures compare them without case.
 - Escape has the character `#\Escape` on SDL2 and none on CLX. Gestures match both.
 - The right Super key is also Hyper on SDL2.
+
+### What was run
+
+- `key-names` on CLX and SDL2: passes; without the change 31 keys have a wrong event on CLX and 49 on
+  SDL2, in the same table. The replay then types on the keypad and pages in Drei; without the change it
+  stops before that.
+- On SDL2 gestures on F1 to F12 matched before too, because names of keys are compared as text.
+- With `next` at `4ef4be04`: `scripts/test` PASS with 87 warnings as in the baseline, the suites input
+  (175 checks), commands (62) and robust (250), all 53 planted defects of input by pins and at random, and
+  7 older replays that use the keyboard on both backends.
