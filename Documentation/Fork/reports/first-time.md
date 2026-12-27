@@ -1137,6 +1137,49 @@ with a change on both backends. We compared window pixels for the initial
 table and after widening, swapping, removing and adding rows. All 30 pairs
 of RGB hashes matched.
 
+### What takes 50 ms when no row changes?
+
+At `e45560e6` none of the 500 cached row bodies ran. Reading a row's
+entry in the actual 500-key hash table, checking completeness and calling
+its cache test took 0.06 µs on CLX-TTF and 0.09 µs on SDL2. Reading the
+stream cursor and the saved start and end and advancing the cursor by the
+difference brought that to 0.51 and 0.61 µs. These are medians of three
+loops of 250,000 hits in the frame process. Neither loop allocated a
+measurable amount. This is a control, not a way to redisplay a document:
+it omits even attaching the rows to the new table. A full pass took about
+100 µs and 8.7 KB per row, including the work shared by all rows.
+
+We sampled the frame process with SBCL's statistical profiler on the same
+unchanged table. In 260 passes in CPU mode it collected 2,879 stacks on
+CLX-TTF and 3,656 on SDL2. In 160 passes in allocation mode it collected
+23,957 and 23,897. The table assigns each sample to one part of the call
+stack. The last column scales the mean CPU share to a 50 ms pass. It is
+not a separate timer. Allocation samples mark allocation region refills,
+not objects or exact byte counts.
+
+| Call and caller | CPU %, CLX / SDL2 | Allocation %, CLX / SDL2 | ms of 50 |
+|---|---:|---:|---:|
+| Move rows back in `update-parent` | 25.1 / 24.0 | 30.6 / 30.3 | 12.3 |
+| Move table forward in `format-insert-table` | 22.9 / 23.5 | 21.8 / 21.8 | 11.6 |
+| Position setters with the caller missing | 2.9 / 2.1 | 9.1 / 9.0 | 1.3 |
+| `map-over-updating-output` to mark old records and set the status of hits | 7.2 / 8.2 | 0.2 / 0.2 | 3.8 |
+| Other work in `invoke-updating-output`, including reparenting | 5.1 / 5.5 | 0.6 / 0.6 | 2.6 |
+| `make-table-array` and `layout-cell-grid` in `adjust-table-cells` | 5.9 / 5.7 | 6.7 / 6.5 | 2.9 |
+| `tree-recompute-extent-aux` after layout | 8.2 / 8.9 | 0 / 0 | 4.3 |
+| `shown-places` before and after computing the new output | 11.4 / 11.7 | 18.3 / 18.5 | 5.8 |
+| `changed-places` and `drawing-order-kept-p` in `compared-region` | 3.2 / 3.0 | 9.6 / 9.7 | 1.6 |
+| `incremental-redisplay`, mostly sheet notifications | 4.0 / 4.4 | 2.5 / 2.5 | 2.1 |
+| Other, including incomplete stacks | 4.1 / 3.0 | 0.7 / 1.0 | 1.8 |
+
+`map-over-output-records-1` for sequences appeared on 79% of CPU stacks,
+but only 7% ended there. Its callers included the compound position setter,
+the extent walk and both walks of the drawings. SBCL's PCL dispatch and
+slot routines in `dlisp3` and `braid` accounted for about 29% of CPU,
+17 percentage points under position setters. These shares overlap the table.
+Constructing translations accounted for 28% of allocation samples, growing
+hash tables for 11% and `same-place-p` for 8%. The latter used `every` on
+four coordinates for each of two directions and once more for drawing order.
+
 ## Opening a window that scrolls
 
 This is a separate test of opening and closing an **additional** window,
