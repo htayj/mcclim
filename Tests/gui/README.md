@@ -53,6 +53,7 @@ application. openbox puts windows into frames and runs with its own defaults. i3
 with `wm/i3.conf`. Its output is in `wm.log`. A window manager decides about the place, the
 size and the focus of a window, so a case that checks these may fail for a good reason.
 `*win*` and `visible-windows` are always the windows of the application, not the frames.
+`scripts/BACKEND-WM-known-failures.txt` lists the runs that fail only with that window manager.
 
 ## Running every case
 

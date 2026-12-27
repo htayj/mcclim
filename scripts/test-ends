@@ -113,6 +113,12 @@ printf 'clx\nsdl\n' > "$tree/cases/wrong/backends"
 : > "$tree/cases/empty/backends"
 expect nowhere - 0 $'everywhere: passed\nnot for clx: only-sdl2\nPASS: 1 runs' gui-replay-all
 expect nowhere - 0 'PASS: 2 runs' gui-replay-all --backend sdl2
+echo 'fail | everywhere | RAN' > "$tree/scripts/clx-openbox-known-failures.txt"
+expect nowhere - 0 'PASS: 1 runs' gui-replay-all
+expect nowhere - 1 'passed, but listed as a failure' gui-replay-all --wm openbox
+echo 'exit 1' >> "$tree/scripts/gui-replay"
+expect nowhere - 0 'everywhere: known failure' gui-replay-all --wm openbox
+expect nowhere - 1 'everywhere: failed' gui-replay-all
 expect nowhere - 1 'No case was run, not for clx: only-sdl2' gui-replay-all only-sdl2
 expect nowhere - 1 'Unknown backend sdl in' gui-replay-all everywhere "$tree/cases/wrong"
 expect nowhere - 1 'lists no backends' gui-replay-all "$tree/cases/empty"

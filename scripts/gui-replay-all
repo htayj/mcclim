@@ -16,6 +16,7 @@ and named in the summary, unless a line of that file is the backend.
 Failures listed in scripts/NAME-known-failures.txt are expected: a run listed
 as fail must fail with the listed text, one listed as may-fail may also pass.
 A line for the run * applies to every run, and its text is a regular expression.
+With --wm the failures in scripts/NAME-WM-known-failures.txt are expected as well.
 
   --backend NAME     clx (default) or sdl2, passed to scripts/gui-replay
   --wm NAME          window manager, passed to scripts/gui-replay
@@ -26,11 +27,11 @@ MCCLIM_GUI_TIME_SCALE applies to each run; see scripts/gui-replay --help.
 USAGE
 }
 
-backend=clx output= options=()
+backend=clx wm= output= options=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --backend) backend=${2:?--backend needs a name}; shift 2 ;;
-    --wm) options+=(--wm "${2:?--wm needs a name}"); shift 2 ;;
+    --wm) wm=${2:?--wm needs a name}; options+=(--wm "$wm"); shift 2 ;;
     --output) output=${2:?--output needs a directory}; shift 2 ;;
     --timeout) options+=(--timeout "${2:?--timeout needs a number}"); shift 2 ;;
     -h|--help) usage; exit 0 ;;
@@ -43,10 +44,10 @@ scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 source "$scripts/scratch.sh"
 results=() failures=0 left_out=()
 options+=(--backend "$backend")
-declare -A known_kind=() known_text=()
+declare -A known_kind=() known_text=() known_file=()
 known_everywhere=()
-known="$scripts/$backend-known-failures.txt"
-if [ -f "$known" ]; then
+for known in "$scripts/$backend${wm:+-$wm}-known-failures.txt" "$scripts/$backend-known-failures.txt"; do
+  [ -f "$known" ] || continue
   while IFS= read -r line; do
     [[ $line =~ ^(fail|may-fail)\ \|\ ([^|]+)\ \|\ (.+)$ ]] || {
       [[ -z $line || $line == \#* ]] && continue
@@ -57,10 +58,12 @@ if [ -f "$known" ]; then
       known_everywhere+=("${BASH_REMATCH[3]}")
       continue
     fi
+    [ -z "${known_kind[${BASH_REMATCH[2]}]:-}" ] || continue
     known_kind[${BASH_REMATCH[2]}]=${BASH_REMATCH[1]}
     known_text[${BASH_REMATCH[2]}]=${BASH_REMATCH[3]}
+    known_file[${BASH_REMATCH[2]}]=$known
   done < "$known"
-fi
+done
 
 matches_everywhere() {
   local pattern
@@ -151,7 +154,7 @@ else
 fi
 
 for key in "${!known_kind[@]}"; do
-  results+=("- $key: listed in $known, but no such run")
+  results+=("- $key: listed in ${known_file[$key]}, but no such run")
   failures=$((failures + 1))
 done
 if [ "${#results[@]}" -eq 0 ]; then
