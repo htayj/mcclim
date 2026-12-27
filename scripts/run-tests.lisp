@@ -72,29 +72,26 @@
     (format t "~&Tests of ~A: ~,1F s~%" package (seconds-since start))
     passed))
 
-(defun load-drei ()
-  "Load Drei and its tests.  Drei adds methods to ACCEPT, so this must come after
-the other suites, which test the toolkit without it."
+(defun load-and-run-suite (system package)
   (let ((start (get-internal-real-time)))
-    (asdf:load-system "drei-mcclim/test")
+    (asdf:load-system system)
     (assert-loaded-from-checkout)
-    (format t "~&Build of Drei: ~,1F s~%" (seconds-since start))))
-
-(defun load-scigraph ()
-  (let ((start (get-internal-real-time)))
-    (asdf:load-system "scigraph/test")
-    (assert-loaded-from-checkout)
-    (format t "~&Build of Scigraph: ~,1F s~%" (seconds-since start))))
+    (format t "~&Build of ~A: ~,1F s~%" system (seconds-since start))
+    (run-suite package)))
 
 (record-skips)
 
-(let* ((silex-passed (run-suite "SILEX/TESTS"))
-       (clim-passed (run-suite "CLIM-TESTS"))
-       (drei-passed (progn (load-drei) (run-suite "DREI-TESTS")))
-       (scigraph-passed (progn (load-scigraph) (run-suite "SCIGRAPH.TEST"))))
+;;; Drei adds methods to ACCEPT, so the suites that test the toolkit without it come first.
+;;; The examples of the manual define classes and commands, so they come last.
+(let ((passed (list (run-suite "SILEX/TESTS")
+                    (run-suite "CLIM-TESTS")
+                    (load-and-run-suite "drei-mcclim/test" "DREI-TESTS")
+                    (load-and-run-suite "scigraph/test" "SCIGRAPH.TEST")
+                    (load-and-run-suite "clouseau/test" "CLOUSEAU.TEST")
+                    (load-and-run-suite "mcclim/test-manual" "MANUAL-TESTS"))))
   (format t "~&Peak memory of the SBCL process: ~A~%" (peak-memory))
   (with-open-file (stream (uiop:getenv "MCCLIM_SKIPPED")
                           :direction :output :if-exists :supersede)
     (format stream "~{~A~%~}" (reverse *skipped*)))
   (finish-output)
-  (end-run (and silex-passed clim-passed drei-passed scigraph-passed)))
+  (end-run (every #'identity passed)))

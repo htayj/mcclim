@@ -205,15 +205,20 @@
     (return-from invoke-surrounding-output-with-border
       (funcall cont stream)))
   (with-keywords-removed (drawing-options (:shape :move-cursor))
-    (let ((record (apply (if outline-p
-                             #'make-outlined-output-record
-                             #'make-bordered-output-record)
-                         stream shape
-                         (with-output-to-output-record
-                             (stream 'standard-sequence-output-record)
-                           (funcall cont stream))
-                         drawing-options)))
+    (let* ((contents (with-output-to-output-record
+                         (stream 'standard-sequence-output-record)
+                       (funcall cont stream)))
+           (lines-p (< (* 2 (line-of-text-height stream))
+                       (bounding-rectangle-height contents)))
+           (record (apply (if outline-p
+                              #'make-outlined-output-record
+                              #'make-bordered-output-record)
+                          stream shape contents drawing-options)))
       (format-insert-record record stream move-cursor)
+      ;; One line in a border is a word of the line around it. Several lines are like a table.
+      (when (and move-cursor lines-p)
+        (stream-close-text-output-record stream)
+        (move-cursor-to-last-line record stream))
       record)))
 
 (defmethod draw-output-border-under

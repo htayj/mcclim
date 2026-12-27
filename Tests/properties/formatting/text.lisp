@@ -430,6 +430,9 @@ look inside a match unless INSIDE-MATCHES."
   (ecase (first item)
     (:text (write-string (second item) stream))
     (:newline (terpri stream))
+    ;; Text that is on the page already keeps its baseline, so large letters come first.
+    (:large (terpri stream)
+            (with-text-size (stream 30) (write-string "L" stream)))
     (:table (formatting-table (stream)
               (loop repeat (second item)
                     do (formatting-row (stream)
@@ -438,14 +441,15 @@ look inside a match unless INSIDE-MATCHES."
 
 (defun formatting-items-p (items)
   (every (lambda (item)
-           (and (consp item) (member (first item) '(:text :newline :table))))
+           (and (consp item) (member (first item) '(:text :newline :large :table))))
          items))
 
 (define-generator gen-formatting-items () #'formatting-items-p
-  (list (chain ((kind (gen-member :text :newline :table :table)))
+  (list (chain ((kind (gen-member :text :newline :large :table)))
           (ecase kind
             (:text (generator (tuple :text (gen-formatting-word))))
             (:newline (generator (tuple :newline)))
+            (:large (generator (tuple :large)))
             (:table (generator (tuple :table (gen-integer-in 1 4))))))
         :max-length 4))
 

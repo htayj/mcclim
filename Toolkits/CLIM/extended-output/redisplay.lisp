@@ -385,6 +385,13 @@ it. The bodies that run inside another one take their records out and put them b
         (update layout-vertical-spacing)
         (update layout-horizontal-spacing)))))
 
+(defun first-line-moves-sideways-p (record stream)
+  "Whether RECORD has a line break and its first line starts at another column than before. Its
+other lines start at the margin, so it can not move as a whole."
+  (multiple-value-bind (start-x start-y) (output-record-start-cursor-position record)
+    (and (< 1/100 (abs (- (stream-cursor-position stream) start-x)))
+         (< 1/100 (abs (- (nth-value 1 (output-record-end-cursor-position record)) start-y))))))
+
 (defun update-output-record (record stream cache-value all-new)
   (let ((fixed-position (output-record-fixed-position record)))
     ;; INV when there is a sub-record then it is not the first invocation. During
@@ -399,7 +406,9 @@ it. The bodies that run inside another one take their records out and put them b
            (eq cache-value 'no-cache-value)
            (not (funcall (output-record-cache-test record)
                          cache-value
-                         (output-record-cache-value record))))
+                         (output-record-cache-value record)))
+           (and (not fixed-position)
+                (first-line-moves-sideways-p record stream)))
        (let ((*current-updating-output* record))
          (setf (output-record-cache-value record) cache-value)
          (compute-new-output-records/update-parent record stream)
@@ -732,28 +741,26 @@ somewhere else gets a new outline there."
       (assert (not (null parent)) () "parent of ~S null." record)
       (mark-updating-output-changed parent))))
 
-(defgeneric propagate-to-updating-output
-    (record child mode old-bounding-rectangle)
-  (:method ((record standard-updating-output-record) child mode old-bbox)
-    (declare (ignore child old-bbox))
+(defgeneric propagate-to-updating-output (record child mode)
+  (:method ((record standard-updating-output-record) child mode)
+    (declare (ignore child))
     (when (and (eq mode :move)
                (eq (output-record-dirty record) :select))
       (mark-updating-output-changed record)))
-  (:method ((record output-record) child mode old-bbox)
+  (:method ((record output-record) child mode)
     (when-let ((parent (output-record-parent record)))
-      (propagate-to-updating-output parent child mode old-bbox))))
+      (propagate-to-updating-output parent child mode))))
 
 (defmethod* (setf output-record-position) :around
   (nx ny (record displayed-output-record))
-  (with-bounding-rectangle* (x1 y1 x2 y2) record
+  (with-bounding-rectangle* (x1 y1) record
     (multiple-value-prog1 (call-next-method)
       (unless (and (coordinate= x1 nx) (coordinate= y1 ny))
         (when-let* ((stream (and (slot-exists-p record 'stream)
                                  (slot-value  record 'stream)))
                     (parent (output-record-parent record)))
           (when (stream-redisplaying-p stream)
-            (propagate-to-updating-output
-             parent record :move (make-bounding-rectangle x1 y1 x2 y2))))))))
+            (propagate-to-updating-output parent record :move)))))))
 
 (defun paint-redisplayed-region (stream region)
   "Show what changed in REGION, or leave it to the flush of STREAM that follows."

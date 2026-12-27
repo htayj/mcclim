@@ -100,6 +100,4 @@
                           (sowb (write-string "baz" pane))))
                   (sowb (formatting-cell (pane)
                           (sowb (write-string "fez" pane)))))))
-        (setf (cursor-position (stream-text-cursor pane))
-              (values (clime:stream-cursor-initial-position pane)
-                      (nth-value 1 (stream-cursor-position pane))))))))
+        (fresh-line pane)))))
