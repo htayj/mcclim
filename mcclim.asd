@@ -295,6 +295,7 @@ interface management system."
                                            (:file "panes")
                                            (:file "frames")
                                            (:file "setters")
+                                           (:file "colors")
                                            (:file "gadgets")
                                            (:file "planted")
                                            (:file "regressions")))
