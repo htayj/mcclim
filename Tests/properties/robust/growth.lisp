@@ -488,6 +488,6 @@
 
 (define-planted-defect repaint.thin-requests-are-left-out
     (:suite :mcclim.properties.repaint :function climi::left-over-p)
-  (lambda (sheet shown &rest regions)
-    (declare (ignore regions))
-    (call-original sheet shown)))
+  (lambda (sheet shown visible region)
+    (declare (ignore visible region))
+    (call-original sheet shown +everywhere+ +everywhere+)))
