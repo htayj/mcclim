@@ -39,8 +39,7 @@
 
 (define-planted-defect robust.redisplay-keeps-old-records
     (:suite :mcclim.properties.robust :function erase-output-record)
-  (lambda (record stream &optional errorp)
-    (declare (ignore record stream errorp))))
+  (constantly nil))
 
 (define-planted-defect robust.menu-bar-answers-open-menus
     (:suite :mcclim.properties.robust :function climi::choose-menu-bar-item)

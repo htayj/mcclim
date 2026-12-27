@@ -115,8 +115,7 @@
 (define-planted-defect records.erase-keeps-record
     (:suite :mcclim.properties.records
      :method (erase-output-record (t climi::standard-output-recording-stream)))
-  (lambda (record stream &optional (errorp t))
-    (declare (ignore record stream errorp))))
+  (constantly nil))
 
 (define-planted-defect records.diverted-output-moves-cursor
     (:suite :mcclim.properties.records :function climi::invoke-with-pristine-viewport)
