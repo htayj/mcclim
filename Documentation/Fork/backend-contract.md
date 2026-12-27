@@ -387,11 +387,8 @@ geometry and design helpers (`pattern-array`, `%rgba-value`, `uniform-compositum
 | Size of the same frame on the same screen | 200 x 134.643 | 200 x 133.729: the fonts are scaled by 96 dpi, on CLX by the size the X server reports (100 dpi here) | [run] |
 | A fraction in a window size | rounded half up | position floored, size rounded up | [read] `Backends/CLX/window.lisp`, `Backends/SDL2/window.lisp` |
 | Text copied to and from other programs | yes | no | [read]; `fix-sdl2.md` |
-| Iconify and deiconify by the user | events | no event | `fix-sdl2.md` |
 | Size limits, dialog type and transient parent for the window manager | set | not set: SDL2 has no frame manager of its own | [run] the class; [read] the rest |
 | A menu | an override-redirect window | a borderless window, which a window manager may place | `fix-sdl2.md` |
-| A resizable window when it opens | at its place | at 0 0, then moved | `sdl2-geometry.md` |
-| The keyboard after a menu closes, without a window manager | stays with the frame | lost until the window is focused again | `fix-port.md` |
 | A letter typed without Control or Meta | a key event | text of the input method while one is enabled | `fix-port.md` |
 | Name of a letter key | `:\|a\|` | `:a` | `fix-port.md` |
 | Escape | no character | `#\Escape` | `fix-port.md` |

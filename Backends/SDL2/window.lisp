@@ -110,9 +110,46 @@
                   title x y w h flags)))
     (sdl2-ffi.functions:sdl-get-window-id window)))
 
+(defun window-with-keyboard-p (display x11-window)
+  (cffi:with-foreign-objects ((focus :unsigned-long) (revert-to :int))
+    (call-x11 "XGetInputFocus" display focus revert-to)
+    (= (cffi:mem-ref focus :unsigned-long) (cffi:pointer-address x11-window))))
+
+(defun last-window-with-keyboard (mirror)
+  "The window on the screen that had the keyboard last, other than that of MIRROR, or NIL."
+  (let ((best nil))
+    (map-sdl2-resources
+     (lambda (id candidate)
+       (declare (ignore id))
+       (when (and (typep candidate 'sdl2-mirror)
+                  (not (eq candidate mirror))
+                  (not (sdl2-resource-deallocated-p candidate))
+                  (sdl2-mirror-show-order candidate)
+                  (sdl2-mirror-focus-order candidate)
+                  (or (null best)
+                      (> (sdl2-mirror-focus-order candidate) (sdl2-mirror-focus-order best))))
+         (setf best candidate)))
+     *sdl2-port*)
+    (when best
+      (sdl2-mirror-window best))))
+
+(defun pass-keyboard-on (mirror)
+  "Give the keyboard back before the window of MIRROR closes, if it has it. SDL2 leaves this to
+the window manager. Without one, X would give the keyboard to nobody."
+  (multiple-value-bind (display x11-window) (find-x11-window (sdl2-mirror-window mirror))
+    (when (and display
+               (not (nth-value 1 (x11-window-state
+                                  display (call-x11 "XDefaultRootWindow" display))))
+               (window-with-keyboard-p display x11-window))
+      (alx:when-let ((window (last-window-with-keyboard mirror)))
+        (let ((x11-window (nth-value 1 (find-x11-window window))))
+          (when (x11-window-state display x11-window)
+            (call-x11 "XSetInputFocus" display x11-window)))))))
+
 (define-sdl2-request destroy-window (mirror)
   (unless (sdl2-resource-deallocated-p mirror)
-    (release-held-buttons mirror))
+    (release-held-buttons mirror)
+    (pass-keyboard-on mirror))
   (free-sdl2-resource mirror)
   nil)
 
@@ -195,6 +232,7 @@ window belongs until then."
   (with-existing-window (window mirror)
     (setf (sdl2-mirror-show-order mirror) nil)
     (release-held-buttons mirror)
+    (pass-keyboard-on mirror)
     (sdl2-ffi.functions:sdl-hide-window window)))
 
 (define-sdl2-request show-window (mirror)
@@ -356,10 +394,15 @@ window belongs until then."
 
 ;;; Keyboard focus
 
+(defvar *focus-order* 0)
+
 (defmethod handle-sdl2-window-event ((key (eql :focus-gained)) sheet stamp d1 d2)
   (setf (last-modifier-state *sdl2-port*) nil)
+  (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+    (setf (sdl2-mirror-focus-order mirror) (incf *focus-order*)))
   (unless (typep sheet 'unmanaged-sheet-mixin)
     (make-instance 'window-manager-focus-event :sheet sheet)))
+
 
 ;;; Without a window manager SDL2 gives the keyboard to each menu that it shows.
 (defmethod handle-sdl2-window-event ((key (eql :focus-lost)) sheet stamp d1 d2)
