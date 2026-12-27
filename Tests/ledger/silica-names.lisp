@@ -192,6 +192,71 @@
         (change first t)
         (is (null (handled-focus-calls frame)))))))
 
+(defclass watched-pane (basic-pane)
+  ((notes :initform '() :accessor watched-notes)))
+
+(defmethod note-sheet-gain-focus ((pane watched-pane))
+  (push :gain (watched-notes pane)))
+
+(defmethod note-sheet-lose-focus ((pane watched-pane))
+  (push :lose (watched-notes pane)))
+
+(define-application-frame watched-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (watched (make-pane 'watched-pane)) (field :text-field))
+  (:layouts (default (vertically () watched field))))
+
+(defun give-roles (sheet port)
+  (setf (port-keyboard-input-focus port) sheet
+        (pointer-sheet (port-pointer port)) sheet))
+
+(defun roles (port)
+  (list (climi::port-focused-sheet port) (pointer-sheet (port-pointer port))))
+
+(test ledger.focus-of-closed-window
+  "A port forgets the sheets of a window when it is closed, and only then."
+  (with-ledger-frame (frame 'watched-frame)
+    (let* ((port (port frame))
+           (pane (find-pane-named frame 'watched))
+           (kept (list pane pane)))
+      (give-roles pane port)
+      (is (equal kept (roles port)))
+      (disable-frame frame)
+      (is (equal kept (roles port)))
+      (enable-frame frame)
+      (is (equal kept (roles port)))
+      (shrink-frame frame)
+      (is (equal kept (roles port)))
+      (enable-frame frame)
+      (is (equal kept (roles port)))
+      (setf (watched-notes pane) '())
+      (disown-frame (frame-manager frame) frame)
+      (is (equal '(nil nil) (roles port)))
+      (setf (port-keyboard-input-focus port) pane)
+      (is (equal '(nil nil) (roles port)))
+      (is (null (watched-notes pane)))
+      (adopt-frame (find-frame-manager :port port) frame))))
+
+(test ledger.closed-frame-is-collected
+  "A frame that had the keyboard and the pointer when it was closed is garbage."
+  (let ((port (find-port :server-path '(:null)))
+        (pointer nil))
+    (unwind-protect
+         (progn
+           (in-other-thread
+            (lambda ()
+              (let ((frame (make-application-frame
+                            'watched-frame :frame-manager (find-frame-manager :port port))))
+                (enable-frame frame)
+                (give-roles (find-pane-named frame 'field) port)
+                (setf pointer (sb-ext:make-weak-pointer frame))
+                (destroy-frame frame)
+                nil)))
+           (sb-ext:gc :full t)
+           (is (null (sb-ext:weak-pointer-value pointer))))
+      (destroy-port port))))
+
 (test ledger.gadget-readers
   (is (eql 3 (silica:gadget-visible-items (make-instance 'list-pane :visible-items 3))))
   (is (null (silica:gadget-visible-items (make-instance 'list-pane))))
