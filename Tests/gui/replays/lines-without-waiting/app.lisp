@@ -28,11 +28,16 @@
              (format t "~D~%" i))))
     ;; The first lines ask the server for the glyphs.
     (write-lines)
-    (let ((before *replies*))
+    (let ((before *replies*)
+          (start (get-internal-real-time)))
       (write-lines)
-      (let ((waited (- *replies* before)))
-        (gui-log:note "~A WAITED ~D TIMES FOR 100 LINES" (type-of *application-frame*) waited)
-        (unless (zerop waited)
+      (let ((waited (- *replies* before))
+            (tenths (ceiling (- (get-internal-real-time) start)
+                             (/ internal-time-units-per-second 10))))
+        (gui-log:note "~A WAITED ~D TIMES FOR 100 LINES IN ~D TENTHS OF A SECOND"
+                      (type-of *application-frame*) waited tenths)
+        ;; With one wait for a line this would be 100, and before it was 800.
+        (unless (<= waited (min tenths 50))
           (incf *failures*)))))
   (frame-exit *application-frame*))
 

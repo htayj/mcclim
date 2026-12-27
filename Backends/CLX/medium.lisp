@@ -77,7 +77,7 @@
   (let ((buffering-output-p (medium-buffering-output-p medium)))
     ;; When the buffering state changes, the output before and after invoking the
     ;; continuation is sent. The server handles requests in their order, so that needs
-    ;; no wait for its answer, which would cost a round trip for every repaint.
+    ;; no wait for its answer.
     (if (alexandria:xor buffered-p buffering-output-p)
         (progn
           ;; XXX this code is prone to concurrent access races if we flip
@@ -97,15 +97,26 @@
     (when-let ((mirror (medium-drawable medium)))
       (swap-buffers mirror))))
 
+(defun wait-for-server (port)
+  (xlib:display-finish-output (clx-port-display port))
+  (setf (clx-port-last-wait port) (get-internal-real-time)))
+
+(defparameter *longest-lead* 0.1
+  "How many seconds of output a program sends before it waits for the server. Without a wait
+the picture falls behind on a slow connection. A wait for each repaint takes a round trip.")
+
 (defun send-medium-output (medium)
   (when-let ((port (port medium)))
     (show-buffered-output medium)
-    (xlib:display-force-output (clx-port-display port))))
+    (if (< (- (get-internal-real-time) (clx-port-last-wait port))
+           (* *longest-lead* internal-time-units-per-second))
+        (xlib:display-force-output (clx-port-display port))
+        (wait-for-server port))))
 
 (defmethod medium-finish-output ((medium clx-medium))
   (when-let ((port (port medium)))
     (show-buffered-output medium)
-    (xlib:display-finish-output (clx-port-display port))))
+    (wait-for-server port)))
 
 (defmethod medium-force-output ((medium clx-medium))
   (when-let ((port (port medium)))
