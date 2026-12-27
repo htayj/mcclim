@@ -107,6 +107,11 @@
       (unless (eq history old-history)
         (note-pane-contents-changed pane)))))
 
+(defun scroll-to-origin (pane)
+  "Scroll PANE to 0 0, also while its output is only recorded."
+  (with-output-recording-options (pane :draw t)
+    (scroll-extent pane 0 0)))
+
 (defun recorded-updating-record (pane)
   "The top level updating output record of PANE, unless it was cleared or erased."
   (when-let ((record (updating-record pane)))
@@ -121,6 +126,7 @@
            (invoke-display-function frame pane))
           ((or (null (recorded-updating-record pane)) force-p)
            (window-clear pane)
+           (scroll-to-origin pane)
            (setf (updating-record pane)
                  (updating-output (pane :unique-id 'top-level)
                    (invoke-display-function frame pane))))
@@ -367,7 +373,7 @@
 
 (defmethod display-title (frame (pane title-pane))
   (declare (ignore frame))
-  (let* ((title-string (title-string pane))
+  (let* ((title-string (label-text (title-string pane)))
          (a (text-style-ascent (pane-text-style pane) pane))
          (tw (text-size pane title-string)))
     (with-bounding-rectangle* (x1 y1 x2 nil :center-x cx) (sheet-region pane)

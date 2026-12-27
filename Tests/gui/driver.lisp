@@ -195,6 +195,13 @@ seconds in total or have used three times as much CPU time."
     (unless (or (null name) (string= name ""))
       name)))
 
+(defun close-window ()
+  "Ask the application to close its window. Without a window manager nobody can pass that on, and
+the programs that need it take this size for it. A window manager may refuse the size."
+  (if (window-manager)
+      (xd "windowquit" *win*)
+      (resize 333 222 0)))
+
 (defun root-windows (property)
   "The X ids in PROPERTY of the root window, as strings like those of xdotool."
   (let* ((line (uiop:run-program (list "xprop" "-root" property)

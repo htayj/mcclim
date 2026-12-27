@@ -141,6 +141,16 @@
 (defmethod run-frame-top-level ((frame accept-values) &key &allow-other-keys)
   (accept-values-top-level frame))
 
+(defun check-dialog-stream (stream environment)
+  "Warn if STREAM names no variable in ENVIRONMENT."
+  #-sbcl (declare (ignore stream environment))
+  #+sbcl
+  (when (and (symbolp stream)
+             (null (sb-cltl2:variable-information stream environment)))
+    (warn "~1@*~S in (~0@*~S (~S ...) ...) is not a variable. ~0@*~S takes a stream that ~
+           exists, such as ~2@*~S, and binds its variable to the stream of the dialog."
+          'accepting-values stream '*query-io*)))
+
 (defmacro accepting-values
     ((&optional (stream t) &rest args
       &key own-window exit-boxes initially-select-query-identifier
@@ -148,12 +158,13 @@
            align-prompts label scroll-bars x-position y-position width height
            command-table frame-class
       &allow-other-keys)
-     &body body)
+     &body body &environment environment)
   (declare (ignore own-window exit-boxes initially-select-query-identifier
                    modify-initial-query resynchronize-every-pass resize-frame
                    align-prompts label scroll-bars x-position y-position width height
                    command-table frame-class)
            #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
+  (check-dialog-stream stream environment)
   (with-stream-designator (stream '*standard-input*)
     (with-gensyms (cont)
       `(flet ((,cont (,stream) ,@body))
@@ -328,6 +339,23 @@
     (gadget-view +gadget-dialog-view+)
     ((or textual-view view) +textual-dialog-view+)))
 
+(defun erase-inline-dialog (dialog stream position)
+  "Leave STREAM as it was when its cursor was at POSITION, before DIALOG."
+  (stream-close-text-output-record stream)
+  (when-let ((record (av-record dialog)))
+    (erase-output-record record stream nil)
+    ;; Decache all queries to avoid values leaking to other AV
+    ;; calls with coinciding QUERY-IDENTIFIERs. -- jd 2025-12-12
+    (map-over-updating-output
+     (lambda (rec)
+       (when-let ((pcache (parent-cache rec)))
+         (delete-from-map pcache
+                          (output-record-unique-id rec)
+                          (output-record-id-test rec))))
+     record nil))
+  (setf (stream-cursor-position stream) (values-list position))
+  (finish-output stream))
+
 (defun invoke-accepting-values (stream continuation &rest args
                                 &key own-window view
                                      x-position y-position width height
@@ -344,6 +372,7 @@
     (if own-window
         (run-frame-top-level frame)
         (let* ((pane-frame (pane-frame stream))
+               (position (multiple-value-list (stream-cursor-position stream)))
                (old-pretty (frame-pretty-name pane-frame))
                (new-pretty (format nil "~a - Accepting Values" old-pretty)))
           (letf (((frame-command-table pane-frame) (frame-command-table frame))
@@ -353,22 +382,7 @@
             (orf view (ensure-dialog-view (stream-default-view stream)))
             (setf (stream-default-view frame) view)
             (unwind-protect (accept-values-top-level frame)
-              (when-let ((record (av-record frame)))
-                (multiple-value-bind (cx cy)
-                    (output-record-start-cursor-position record)
-                  (erase-output-record record stream nil)
-                  ;; Decache all queries to avoid values leaking to other AV
-                  ;; calls with coinciding QUERY-IDENTIFIERs. -- jd 2025-12-12
-                  (map-over-updating-output
-                   (lambda (rec)
-                     (when-let ((pcache (parent-cache rec)))
-                       (delete-from-map pcache
-                                        (output-record-unique-id rec)
-                                        (output-record-id-test rec))))
-                   record nil)
-                  (setf (stream-cursor-position stream)
-                        (values cx cy))
-                  (finish-output stream)))))))))
+              (erase-inline-dialog frame stream position)))))))
 
 
 ;;; Support for ALIGN-PROMPTS.

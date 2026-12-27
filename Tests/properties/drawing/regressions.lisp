@@ -68,6 +68,10 @@
 (define-regression drawing.shape.outline-thicker-than-the-rectangle.pin-1
   drawing.shape.outline-thicker-than-the-rectangle 8 33 1 3 (:rgb 0 0 0) 5)
 
+(define-regression drawing.shape.outlined-ellipse.square-dashes
+  drawing.shape.outlined-ellipse
+  (:draw-ellipse (:ellipse 0 0 2 0 7 15 nil nil) nil (:rgb 0 0 0) (:line-style 6 :square :miter 4)))
+
 (define-regression drawing.shape.dashes-stop-with-the-line.pin-1
   drawing.shape.dashes-stop-with-the-line 3 44 (:rgb 0 0 0) 1 :square 2)
 

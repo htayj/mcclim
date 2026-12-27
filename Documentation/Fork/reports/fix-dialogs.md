@@ -116,3 +116,19 @@ was checked alone on the robustness suite, 3 seeds and planted; the later commit
 checked only together.
 
 Not run: `--deep` budgets, the SDL2 backend, a window manager.
+
+## A dialog inside a pane
+
+`Tests/properties/robust/dialogs.lisp`, suite `robust`, on the raster backend.
+
+- A dialog leaves its pane as it was: the same output history, the same cursor and, after the next
+  output, the same pixels as without the dialog. This holds after Exit, after Cancel and after an
+  error in the first or a later pass, also if the cursor was in the middle of a line. Before, an
+  empty text record stayed behind, and an error in the first pass left the cursor where it was.
+- What is done while a field is edited waits and is done in its order. Before, only the last action
+  was done, so a changed value could be lost. A field that waits to be opened is left out if another
+  action follows it, and what still waits when the dialog ends goes with it.
+
+Known: if a program changes the value of a closed text field, the field shows the new value, but its
+text is still the old one. If the field is opened and accepted then, the old value comes back. No
+gesture does this: only gadget fields change their value in this way, and they keep no text.

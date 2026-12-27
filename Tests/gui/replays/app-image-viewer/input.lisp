@@ -25,4 +25,4 @@
     (format t "~&Kitten: image ~D, interactor ~D~%" viewer interactor)
     (assert (>= viewer 400))
     (assert (>= interactor 100)))
-  (resize 333 222 0))
+  (close-window))
