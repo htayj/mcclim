@@ -104,6 +104,8 @@
              :documentation "The place last asked for, NIL if the window may be elsewhere.")
    (size :initarg :size :initform nil :accessor sdl2-mirror-size
          :documentation "The size last asked for, NIL if the window may have another.")
+   (limits :initform nil :accessor sdl2-mirror-limits
+           :documentation "The smallest and the largest size of the window as SDL2 knows them.")
    (unplaced-p :initarg :unplaced-p :initform nil :accessor sdl2-mirror-unplaced-p
                :documentation "True until the window is shown or gets a place.")
    (show-order :initform nil :accessor sdl2-mirror-show-order

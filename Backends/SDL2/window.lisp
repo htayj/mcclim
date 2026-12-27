@@ -59,8 +59,29 @@
     ((port sdl2-port) (sheet mirrored-sheet-mixin) region)
   (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h) region
     (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+      (tell-size-limits mirror sheet w h)
       (change-window-size mirror x1 y1 w h))
     (values x1 y1 x2 y2)))
+
+(defun tell-size-limits (mirror sheet width height)
+  "Tell the window manager how small and how large the user can make the window of SHEET."
+  (when (and (typep sheet 'climi::top-level-sheet-pane)
+             (not (typep sheet 'unmanaged-sheet-mixin)))
+    (multiple-value-bind (min-width min-height max-width max-height)
+        (climi::window-size-limits sheet width height)
+      (limit-window-size mirror
+                         (max 1 (floor min-width)) (max 1 (floor min-height))
+                         (max 1 (ceiling max-width)) (max 1 (ceiling max-height))))))
+
+(defmethod note-size-limits-changed ((port sdl2-port) (sheet climi::top-level-sheet-pane))
+  (with-bounding-rectangle* (:width width :height height) sheet
+    (tell-size-limits (sheet-direct-mirror sheet) sheet width height)))
+
+(defmethod enable-mirror :before ((port sdl2-port) (sheet climi::top-level-sheet-pane))
+  (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+    (unless (sdl2-mirror-limits mirror)
+      (with-bounding-rectangle* (:width width :height height) sheet
+        (tell-size-limits mirror sheet width height)))))
 
 (defmethod enable-mirror ((port sdl2-port) (sheet mirrored-sheet-mixin))
   (alx:when-let ((window (sheet-direct-mirror sheet)))
@@ -225,6 +246,18 @@ window belongs until then."
       (when (window-maximized-p window)
         (alx:when-let ((event (window-configuration (sdl2-mirror-sheet mirror))))
           (distribute-event *sdl2-port* event))))))
+
+;;; SDL2 refuses a smallest size above the largest one, so the old limits are lifted first. With
+;;; each limit it also asks for the last size again, therefore the limits precede a new size.
+(define-sdl2-request limit-window-size (mirror min-width min-height max-width max-height)
+  (with-existing-window (window mirror)
+    (let ((limits (list min-width min-height max-width max-height)))
+      (unless (equal limits (sdl2-mirror-limits mirror))
+        (when (sdl2-mirror-limits mirror)
+          (sdl2-ffi.functions:sdl-set-window-maximum-size window 65535 65535))
+        (setf (sdl2-mirror-limits mirror) limits)
+        (sdl2-ffi.functions:sdl-set-window-minimum-size window min-width min-height)
+        (sdl2-ffi.functions:sdl-set-window-maximum-size window max-width max-height)))))
 
 (defvar *show-order* 0)
 
