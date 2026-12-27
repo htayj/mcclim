@@ -122,7 +122,9 @@
 (defun close-example (closed)
   (loop repeat 3
         until (closed-p closed)
-        do (send `(("windowsize" ,*win* 300 200) ("windowsize" ,*win* 333 222)))
+        do (send (if (window-manager)
+                     `(("windowquit" ,*win*))
+                     `(("windowsize" ,*win* 300 200) ("windowsize" ,*win* 333 222))))
            (wait-until (lambda () (closed-p closed)) :timeout 5))
   (unless (closed-p closed)
     (error "~A does not end when its window is closed" closed)))

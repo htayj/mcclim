@@ -1,0 +1,34 @@
+# text-editor-lines: a key in a text editor paints the lines that change
+
+`slow-check.md` found it: each key in a text editor pane of 1000 lines drew all 1000 lines, also
+those that are scrolled out of the window.
+
+- `handle-repaint` of a text gadget draws the lines in its region, and one more on each side,
+  because an underline or a glyph can reach into the next line.
+- After an event the gadget compares what each visible line shows now with what it showed after the
+  event before: text, selection, pre-edited text and cursor. It repaints the lines that differ.
+- A repaint that paints something newer forgets what is noted for the line, so that the next event
+  paints it again.
+- The cursor gets its place before the gadget scrolls to it. It got it only from the repaint of its
+  line, which may be out of the window now.
+
+| A key in a text editor of 1000 lines, `:clx-ttf` | Before | After |
+|---|---:|---:|
+| X requests | 3,011 | 24 |
+| Sent to X, kB | 156 | 0.9 |
+| Allocated, kB | 1,860 | 723 |
+| Processor time, ms | 41.1 | 22.1 |
+| Elapsed time, ms | 42.5 | 24.1 |
+
+The size of the text is still measured line by line after each key, so the rest still grows with its
+length.
+
+A newline makes the pane larger and moves the lines below. Both paint the visible lines, so they are
+painted twice. That does not depend on the length of the text.
+
+| Property | Without the change |
+|---|---|
+| `repaint.text-editor-draws-the-lines-that-change`: at most 6 texts for a key in 20 to 60 lines, 32 for a newline | fails: 60 texts for a key in 60 lines, 122 for a newline |
+| `repaint.text-editor-equals-repaint`: after each of random keys, drags, pre-edited texts, new values, scrolling and exposures the window shows what a full repaint shows | holds |
+
+Planted defects: `repaint.text-editor-draws-all-lines` and `repaint.text-editor-forgets-the-selection`.

@@ -584,32 +584,39 @@
                        slider)
   ())
 
+(defun slider-labels-size (pane)
+  "The width and height of the larger label at the ends of PANE, 0 if it has none."
+  (loop with text-style = (slider-range-label-text-style pane)
+        for label in (list (slider-min-label pane) (slider-max-label pane))
+        for (width height) = (if label
+                                 (multiple-value-list
+                                  (text-size pane label :text-style text-style))
+                                 '(0 0))
+        maximize width into widest
+        maximize height into highest
+        finally (return (values widest highest))))
+
+(defun slider-value-width (pane)
+  (flet ((width (value)
+           (text-size pane (format-value value (slider-decimal-places pane)))))
+    (max (width (gadget-min-value pane)) (width (gadget-max-value pane)))))
+
 (defmethod compose-space ((pane slider-pane) &key width height)
   (declare (ignore width height))
-  (let* ((value-size (ecase (gadget-orientation pane)
-                       (:horizontal (text-style-ascent (pane-text-style pane) pane))
-                       (:vertical (let* ((dp (slider-decimal-places pane))
-                                         (s1 (format-value (gadget-min-value pane) dp))
-                                         (s2 (format-value (gadget-max-value pane) dp)))
-                                    (* (max (length s1) (length s2))
-                                       (text-size pane #\0))))))
-         (label-size (if (or (slider-min-label pane) (slider-max-label pane))
-                         (ecase (gadget-orientation pane)
-                           (:horizontal (text-style-ascent (pane-text-style pane) pane))
-                           (:vertical (max (text-size pane (slider-min-label pane))
-                                           (text-size pane (slider-max-label pane)))))
-                         0.0))
-         (knob-size 8.0)
-         (tick-bar-size (if (slider-number-of-tick-marks pane) 10.0 0.0))
-         (minor (if (gadget-show-value-p pane)
-                    (+ 10.0 label-size tick-bar-size knob-size value-size)
-                    (+ 12.0 label-size tick-bar-size knob-size)))
-         (major 128))
-    (if (eq (gadget-orientation pane) :vertical)
-        (make-space-requirement :min-width  minor :width  minor
-                                :min-height major :height major)
-        (make-space-requirement :min-width  major :width  major
-                                :min-height minor :height minor))))
+  (multiple-value-bind (label-width label-height) (slider-labels-size pane)
+    (let ((major 128)
+          (value-p (gadget-show-value-p pane)))
+      (if (eq (gadget-orientation pane) :vertical)
+          (let ((minor (+ label-width 14
+                          (if value-p (+ 11 (slider-value-width pane)) 9))))
+            (make-space-requirement :min-width  minor :width  minor
+                                    :min-height major :height major))
+          (let ((minor (+ 20
+                          (if value-p (text-style-ascent (pane-text-style pane) pane) 0)
+                          (if (slider-number-of-tick-marks pane) 10 0)
+                          label-height)))
+            (make-space-requirement :min-width  major :width  major
+                                    :min-height minor :height minor))))))
 
 (defmethod handle-event ((pane slider-pane) (event pointer-enter-event))
   (with-slots (armed) pane
@@ -762,8 +769,7 @@
            (let* ((label-space 2.0)
                   (tick-and-spacing 10.0)
                   (half-track-width 2.0)
-                  (label-width (max (text-size pane (slider-max-label pane))
-                                    (text-size pane (slider-min-label pane))))
+                  (label-width (slider-labels-size pane))
                   (track-middle (+ x1 label-width label-space
                                    tick-and-spacing half-track-width))
                   (track (make-rectangle*
@@ -777,7 +783,8 @@
              (draw-knob track-middle position)
              (when (gadget-show-value-p pane)
                (draw-value (+ track-middle 10.0)
-                           (- y2 slider-button-short-dim)))
+                           (- y2 (max slider-button-short-dim
+                                      (1+ (text-style-descent (pane-text-style pane) pane))))))
              (when-let ((min-label (slider-min-label pane)))
                (draw-text* pane min-label (- track-middle 12) y1
                            :align-x :right :align-y :top
@@ -804,7 +811,7 @@
              (draw-knob position track-middle)
              (when (gadget-show-value-p pane)
                (draw-value (+ x1 slider-button-short-dim)
-                           (- track-middle 10.0)))
+                           (- track-middle 8.0)))
              (when-let ((min-label (slider-min-label pane)))
                (draw-text* pane min-label x1 (+ track-middle 12.0)
                            :align-x :left :align-y :top

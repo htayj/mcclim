@@ -9,4 +9,4 @@
          (width (parse-integer line :start (length "FIELD ") :junk-allowed t)))
     (format t "~&The text field is ~D wide in a window of 600~%" width)
     (assert (> width 550)))
-  (resize 333 222 0))
+  (close-window))

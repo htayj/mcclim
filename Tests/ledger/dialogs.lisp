@@ -103,3 +103,39 @@ action of the latest pass."
     (is (climi::equals (view 1/2 "OK") (view 1/2 "OK")))
     (is (not (climi::equals (view 1/2 "OK") (view 1/4 "OK"))))
     (is (not (climi::equals (view 1/2 "OK") (view 1/2 "Ok"))))))
+
+(defvar *dialog-variable* t)
+(define-symbol-macro dialog-symbol-macro t)
+
+(defun compile-warnings (form)
+  "The texts of the warnings of the compiler about FORM, without the summary of undefined names."
+  (let ((texts '()))
+    (let ((*error-output* (make-broadcast-stream)))
+      (with-compilation-unit (:override t)
+        (handler-bind ((warning (lambda (condition)
+                                  (push (princ-to-string condition) texts)
+                                  (muffle-warning condition))))
+          (compile nil `(lambda () ,form)))))
+    (remove-if-not (lambda (text) (search "ACCEPTING-VALUES" text)) texts)))
+
+(test ledger.accepting-values.unbound-stream
+  "A stream that is no variable is reported with the form that names it."
+  (let ((warnings (compile-warnings '(accepting-values (no-such-stream :own-window t)
+                                      (accept 'integer :stream no-such-stream)))))
+    (is (= 1 (length warnings)))
+    (is (search "NO-SUCH-STREAM" (first warnings)))))
+
+(test ledger.accepting-values.legal-streams
+  "Whatever can name a stream is taken without a warning."
+  (dolist (form '((accepting-values () 1)
+                  (accepting-values (t) 1)
+                  (accepting-values (*query-io*) 1)
+                  (accepting-values (*dialog-variable* :own-window t) 1)
+                  (accepting-values (dialog-symbol-macro) 1)
+                  (let ((s *query-io*)) (accepting-values (s) 1))
+                  (lambda (s) (accepting-values (s) (accepting-values (s) 1)))
+                  (let ((s *query-io*)) (declare (special s)) (accepting-values (s) 1))
+                  (locally (declare (special later)) (accepting-values (later) 1))
+                  (symbol-macrolet ((s *query-io*)) (accepting-values (s) 1))
+                  (with-slots (s) *dialog-variable* (accepting-values (s) 1))))
+    (is (null (compile-warnings form)) "~S gives ~S" form (compile-warnings form))))

@@ -400,6 +400,16 @@ function that returns them afterwards."
         until (and (equal colors (multiple-value-list (pane-colors pane)))
                    (eql text-style (pane-text-style pane)))))
 
+(defvar *outer-error-output* nil
+  "What *ERROR-OUTPUT* was before the window of a frame took its place.")
+
+(defun error-output-beside (pane)
+  "The stream for errors while PANE is displayed or painted. Text in PANE itself would have to
+be painted too, and could fail in the same way."
+  (if (and *outer-error-output* (eq *error-output* pane))
+      *outer-error-output*
+      *error-output*))
+
 (defmethod handle-repaint :around ((sheet basic-pane) region)
   (declare (ignore region))
   ;; Another process can have set new colors that the medium does not have yet.
@@ -410,7 +420,8 @@ function that returns them afterwards."
       (multiple-value-prog1
           (letf (((medium-foreground medium) (first colors))
                  ((medium-background medium) (second colors)))
-            (call-next-method))
+            (let ((*error-output* (error-output-beside sheet)))
+              (call-next-method)))
         ;; If the medium got other colors meanwhile, LETF has brought back the old ones.
         (unless (eq colors (pane-adopted-colors sheet))
           (update-pane-colors sheet :again t))))))

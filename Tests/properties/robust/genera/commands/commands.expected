@@ -1,0 +1,15 @@
+;;; send and log: *ERROR-OUTPUT* in a command is the error output of the frame, here the
+;;; application pane, which is its standard output too.
+(:ERROR-IS-FRAME-ERROR T :ERROR-IS-OUTER NIL :FRAME-ERROR-IS-STANDARD T
+ :STANDARD-IS-FRAME-STANDARD T)
+
+;;; disable, send-note and log: the command is disabled and is executed all the same.
+(:NOTE 7)
+
+;;; send-partial and log: the command waits for its argument.
+NIL :ENABLED "User Input"
+;;; After typing 5 and Return into the window:
+(:NOTE 5)
+
+;;; no-pane and log: no answer for a frame without error output. The form takes the pane
+;;; away while the frame runs, and *ERROR-OUTPUT* stays the application pane.

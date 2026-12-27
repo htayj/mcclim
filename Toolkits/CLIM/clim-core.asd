@@ -46,7 +46,8 @@
 
 ;;; TODO separate modules, move directories toplevel aftwards.
 (defsystem "clim-core/frames"
-  :depends-on ("clim-core/streams" (:feature :sbcl "sb-introspect"))
+  :depends-on ("clim-core/streams" (:feature :sbcl "sb-introspect")
+               (:feature :sbcl "sb-cltl2"))
   :components
   ((:module "system"
     :components ((:file "protocol-classes")
@@ -120,7 +121,8 @@
    (:module "dialogs"
     :depends-on ("panes" "frames" "input-editor" "commands" "presentations" "gadgets")
     :serial t
-    :components ((:file "accept-values-mixin")
+    :components ((:file "exit-gestures")
+                 (:file "accept-values-mixin")
                  (:file "accept-values-macro")
                  (:file "accept-values-pane")
                  (:file "dialog-views")

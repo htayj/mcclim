@@ -5,5 +5,5 @@
   (unless (wait-until (lambda () (= (length (visible-windows)) 2)))
     (error "The dialog did not open"))
   (settle)
-  (resize 333 222 0)
+  (close-window)
   (wait-for-log "CALLER ENDED"))

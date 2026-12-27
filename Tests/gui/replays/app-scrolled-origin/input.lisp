@@ -5,4 +5,4 @@
   (snap "origin")
   (when (search "BAD " (app-log))
     (error "The pane does not show the start of its contents"))
-  (resize 333 222 0))
+  (close-window))

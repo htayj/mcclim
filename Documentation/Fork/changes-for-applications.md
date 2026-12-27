@@ -18,6 +18,9 @@ and raster images are for output.
 
 ## Loading and compiling
 
+- **CLX no longer loads `mcclim-bidi:directions`.** The backend did not use it. If your program
+  calls it, add `mcclim-bidi` to its ASDF dependencies. If it uses `cl-unicode` or `cl-ppcre`
+  directly, declare those dependencies too.
 - **`CLIM` exports about 200 more names.** (G, F)
   - Before: your package could use `CLIM` and define `viewport`, `palette`, `activity`, `windowp`,
     `draw-triangle`, `menu-bar`, `present-method` or `history-length` itself.
@@ -39,6 +42,9 @@ and raster images are for output.
   | `clim-sys:atomic-incf`, `clim-sys:atomic-decf` | macros that take a place; no `funcall` | G |
   | `compute-difference-set` | returns five values, not a list | S |
 
+- **`accepting-values` warns if its stream is not a variable.** (own) It takes a stream that exists and
+  does not make one. The compiler reported only an undefined variable. Do: name a stream you have,
+  such as `*query-io*`, or give `t`.
 - **Your methods need more arguments,** or they do not load:
 
   | Method on | Must accept | Side |
@@ -107,6 +113,13 @@ and raster images are for output.
 - **`frame-exit` and `destroy-frame` end the frame in its own process.** (own) Before, a call from
   another process did nothing, or took the window away while the loop went on. Now
   `destroy-frame` returns first, and the frame goes when its top level has ended.
+- **`*error-output*` in a command is `frame-error-output`.** (G, F)
+  - Before: warnings and other output to `*error-output*` went to the terminal.
+  - Now: they go to the window. A pane that is displayed again after each command loses them at once.
+    The message of the debugger still goes to the terminal.
+  - Do: for the old way, define a method of `frame-error-output` that returns the stream of the
+    terminal.
+- **A command goes on after it has changed the layout of another frame.** It was abandoned there.
 - **A second call of `run-frame-top-level`** while the frame runs returns `nil` at once. (own)
 - **`run-frame-top-level` runs a frame that is enabled already.** (G, F)
   - Before: it returned at once and the window stayed.
@@ -236,6 +249,9 @@ and raster images are for output.
 - Prompts are longer, because types name their range or choices. Lists print as `a, b`; keywords print
   without the colon; `nil` prints as `None`. (G)
 - An emptied field keeps its value; an emptied string field is `""`. (G)
+- A command from `execute-command-in-frame` asks for the arguments that are missing, and a disabled one
+  is executed at once and does not wait for the next command. (G)
+- `destroy-frame` does nothing for a frame without a frame manager. It was an error.
 - The menu bar does nothing while a dialog in its own window is open. (F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
   Genera the menu stays)
@@ -339,5 +355,8 @@ All are in `CLIM` unless a package is named.
 - **Colors:** `clime:design-equalp` compares two designs by what they contain. (own)
 - **Classes in several processes:** `clime:prepare-classes` prepares classes of your own that are not
   based on those of CLIM, before several processes use them. (own)
-- **Saved images:** load `mcclim/prepare-image` and call `clime:prepare-for-save` before you save; the
+- **Light systems:** `mcclim/light-clx` and `mcclim/light-sdl2` load one display backend with fonts
+  and icons. You can load `mcclim` afterwards for the full set of extensions.
+- **Saved images:** load your program first. `mcclim/prepare-image` no longer brings in the full
+  `mcclim` system. Load `mcclim/prepare-image` and call `clime:prepare-for-save` before you save; the
   first window then opens sooner. (own)
