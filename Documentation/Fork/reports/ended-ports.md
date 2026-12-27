@@ -23,6 +23,10 @@ frame of the port now ends `:disowned`, without a frame manager. It can run agai
   Before, the application got the error of the backend there, on CLX `xlib:closed-display`.
   Idle frames are now disowned too.
 - A window of `open-window-stream` is closed with its port, and its event process ends.
+- On SDL2 a program now ends while frames still run in other processes. Before, it could hang.
+- A request to SDL2 after its loop has ended signals `mcclim-sdl2::sdl2-loop-ended`, a kind of
+  `sdl2-connection-lost`, with a restart that ignores the request. While the program ends, it
+  returns `nil` instead.
 
 ## What was wrong
 
@@ -33,6 +37,9 @@ frame of the port now ends `:disowned`, without a frame manager. It can run agai
   closed display and signalled an error that nobody handled. Without a debugger the Lisp ended.
 - In SDL2 all ports share one process, whose loop belonged to the port that started it. Windows of a
   destroyed port stayed in the table that leads from a window to its port.
+- A request to SDL2 waited for an answer also when the loop had ended. When a program ends, the
+  loop is stopped first, and then the Lisp terminates the other processes. A frame in one of them
+  destroys its window during that, and waited there for ever.
 
 ## The order in `destroy-port`
 
@@ -50,3 +57,6 @@ The properties are in `Tests/properties/robust/ended-ports.lisp` and use the nul
 `port-ended` runs on CLX and SDL2: idle and running frames, a command that does not return, a port
 destroyed by its event process, and frames that run again on a new port. On SDL2 a second port goes
 on after the first is destroyed. On CLX the replay also ends an X server of its own.
+
+The replay `exit-beside-frames` ends a program while a shown and a hidden frame run in processes of
+their own.
