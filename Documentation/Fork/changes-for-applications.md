@@ -174,6 +174,8 @@ and raster images are for output.
   Before, `window-viewport` always started at 0,0.
 - **Command buttons in dialogs are cached.** (S) If the prompt of a button changes, give it a
   `:cache-value`.
+- **Sizes that are set in a batch take effect.** A size that `change-space-requirements` gave inside
+  `changing-space-requirements` was lost. Now the layout at the end of the batch uses it.
 
 ## Input and gestures
 
@@ -306,6 +308,8 @@ and raster images are for output.
 - A command from `execute-command-in-frame` asks for the arguments that are missing, and a disabled one
   is executed at once and does not wait for the next command. (G)
 - `destroy-frame` does nothing for a frame without a frame manager. It was an error.
+- `notify-user`, `frame-manager-select-file` and `accepting-values` with a `:frame-manager` leave no
+  frame behind. Each call kept its closed window for as long as the program ran.
 - The menu bar does nothing while a dialog in its own window is open. (F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
   Genera the menu stays)
@@ -315,6 +319,10 @@ and raster images are for output.
 - Input histories and the kill ring keep 40 elements. (G)
 - A command that fails while its output goes to a file leaves the file as it was. The file was gone
   before.
+- `accepting-values` with `:own-window t` opens its window as large as the dialog and over the middle
+  of its frame, and the window grows if the dialog does. It was 480 by 360 unless you gave a size.
+  Your `:width`, `:height`, `:x-position` and `:y-position` stay. The body runs before the window
+  opens. (F)
 
 ## Gadgets
 

@@ -53,7 +53,7 @@
 (define-regression robust.null.closed-window-stream-ends-its-loop.pin-1
   robust.null.closed-window-stream-ends-its-loop)
 (define-regression robust.null.frames-come-and-go-at-once.pin-1
-  robust.null.frames-come-and-go-at-once)
+  robust.null.frames-come-and-go-at-once 50)
 
 ;;; Pins for the planted defects, and one for each place and context
 
