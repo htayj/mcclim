@@ -94,10 +94,14 @@
             (slot-value font 'units->pixels) units->pixels))
     (pushnew font (all-fonts face))))
 
-(defmethod zpb-ttf:kerning-offset ((left character) (right character) (font truetype-font))
+(defun font-kerning-offset (left right font)
   (if (null (font-kerning-p font))
       0
       (zpb-ttf:kerning-offset left right (zpb-ttf-font-loader (font-face font)))))
+
+(defmethod zpb-ttf:kerning-offset ((left character) (right character) (font truetype-font))
+  (clim-sys:with-lock-held (*zpb-font-lock*)
+    (font-kerning-offset left right font)))
 
 (defmethod font-face-all-sizes ((face truetype-face))
   (sort (mapcar #'font-size (all-fonts face)) #'<))
@@ -261,8 +265,8 @@
                (cx (climi::round-coordinate (/ hx 2.0)))
                (kr (climi::round-coordinate
                     (ecase direction
-                      (:left-to-right (* scale (zpb-ttf:kerning-offset char next font)))
-                      (:right-to-left (* scale (zpb-ttf:kerning-offset next char font)))
+                      (:left-to-right (* scale (font-kerning-offset char next font)))
+                      (:right-to-left (* scale (font-kerning-offset next char font)))
                       ((:top-to-bottom :bottom-to-top) 0))))
                ;; Mind the flip please.
                (ymin (- ascent))
@@ -544,6 +548,7 @@ and the bounds of the ink."
   ((back-memory-cache :initform (make-hash-table :test #'equal) :allocation :class)
    ;; source -> loader (the source may be a filename or a memory block)
    (font-loader-cache :initform (make-hash-table :test #'equal))
+   (uncopied-loaders :initform (trivial-garbage:make-weak-hash-table :weakness :key :test #'eq))
    (font-family-cache :initform (make-hash-table :test #'equal))
    ;; Cache loader -> (face fonts) - fonts is a ht keyed wit hthe size.
    (font-direct-cache :initform (make-hash-table))
@@ -551,6 +556,8 @@ and the bounds of the ink."
    (text-style-cache  :initform (make-hash-table))
    ;; All registered families. Populated by ensure-truetype-font.
    (font-families :initform '() :accessor font-families)
+   (font-catalog-lock :initform (clim-sys:make-lock "font catalog") :reader font-catalog-lock)
+   (font-catalog-complete-p :initform nil :accessor font-catalog-complete-p)
    ;; DPI (for font scaling)
    (font-dpi :initarg :dpi :accessor font-dpi)))
 
@@ -567,29 +574,64 @@ and the bounds of the ink."
       (warn "~s: DPI ~s is suspiciously small." (class-name class) dpi))
     (setf (slot-value port 'font-dpi) dpi)))
 
+;;; A painter may still need a glyph from the old file. Copy its open stream,
+;;; not its pathname, which can now name a different font.
+(defun copy-font-stream (file)
+  (handler-case
+      (let* ((position (file-position file))
+             (bytes (make-array (file-length file) :element-type '(unsigned-byte 8))))
+        (when position
+          (unwind-protect
+               (when (and (file-position file 0)
+                          (= (read-sequence bytes file) (length bytes)))
+                 (let ((copy (flexi-streams:make-in-memory-input-stream bytes)))
+                   (when (file-position copy position) copy)))
+            (file-position file position))))
+    (error () nil)))
+
+(defun retire-font-loader (loader uncopied)
+  (let ((file (zpb-ttf::input-stream loader)))
+    (when (typep file 'file-stream)
+      (if-let ((copy (copy-font-stream file)))
+        (progn
+          (setf (zpb-ttf::input-stream loader) copy)
+          (close file))
+        (setf (gethash loader uncopied) t)))))
+
+;;; Read DPI before taking either lock: making the graft may wait for the
+;;; display thread. Take the catalog lock before the font lock, never after.
+(defun clear-font-catalog (port &key destroy)
+  (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache
+               uncopied-loaders) port
+    (let ((retired nil))
+      (clim-sys:with-lock-held (*zpb-font-lock*)
+        (if destroy
+            (progn
+              (maphash-values #'zpb-ttf:close-font-loader font-loader-cache)
+              (alexandria:maphash-keys #'zpb-ttf:close-font-loader uncopied-loaders)
+              (clrhash uncopied-loaders))
+            (setf retired (alexandria:hash-table-values font-loader-cache)))
+        (clrhash font-loader-cache)
+        (clrhash font-family-cache)
+        (clrhash font-direct-cache)
+        (clrhash text-style-cache)
+        (climi::remove-shared-entries (climi::port-text-style-mappings port)
+                                      (lambda (mapping) (typep mapping 'truetype-font)))
+        (setf (font-families port) nil
+              (font-catalog-complete-p port) nil))
+      (dolist (loader retired)
+        (clim-sys:with-lock-held (*zpb-font-lock*)
+          (retire-font-loader loader uncopied-loaders))))))
+
 (defun invalidate-port-font-cache (port)
-  (clim-sys:with-lock-held (*zpb-font-lock*)
-    (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
-      (maphash-values (lambda (val) (zpb-ttf:close-font-loader val)) font-loader-cache)
-      (clrhash font-loader-cache)
-      (clrhash font-family-cache)
-      (clrhash font-direct-cache)
-      (clrhash text-style-cache))
-    (climi::remove-shared-entries (climi::port-text-style-mappings port)
-                                  (lambda (mapping) (typep mapping 'truetype-font))))
-  (setf (font-families port) nil))
+  (clim-sys:with-lock-held ((font-catalog-lock port))
+    (clear-font-catalog port)))
 
 (defmethod destroy-port :before ((port ttf-port-mixin))
-  (invalidate-port-font-cache port))
+  (clim-sys:with-lock-held ((font-catalog-lock port))
+    (clear-font-catalog port :destroy t)))
 
-(defmethod port-all-font-families ((port ttf-port-mixin) &key invalidate-cache preload)
-  (when (or (null (font-families port)) invalidate-cache)
-    (invalidate-port-font-cache port)
-    (register-all-ttf-fonts port :preload preload)
-    (register-standard-fonts port :preload preload))
-  (font-families port))
-
-(defun ensure-truetype-font (port filename source size &optional preload)
+(defun ensure-truetype-font (port filename source size dpi &optional preload)
   (setf size (climb:normalize-font-size size))
   (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
     (multiple-value-bind (loader loader-foundp) (gethash filename font-loader-cache)
@@ -602,8 +644,7 @@ and the bounds of the ink."
       (let* ((loader (or loader (zpb-ttf:open-font-loader source)))
              (f1-name (zpb-ttf:family-name loader))
              (f2-name (zpb-ttf:subfamily-name loader))
-             (text-style (make-text-style f1-name f2-name size))
-             (font-dpi (font-dpi port)))
+             (text-style (make-text-style f1-name f2-name size)))
         (flet ((make-family ()
                  (make-instance 'truetype-font-family :name f1-name :port port))
                (make-face (family)
@@ -611,7 +652,7 @@ and the bounds of the ink."
                                                :loader loader :preloaded preload))
                (make-font (face size)
                  (make-instance 'cached-truetype-font
-                                :face face :size size :dpi font-dpi)))
+                                :face face :size size :dpi dpi)))
           (when loader-foundp
             (return-from ensure-truetype-font
               (destructuring-bind (face fonts) (gethash loader font-direct-cache)
@@ -628,7 +669,7 @@ and the bounds of the ink."
             (pushnew family (font-families port))
             font))))))
 
-(defun register-ttf-font (port filename preload)
+(defun register-ttf-font (port filename dpi preload)
   (clim-sys:with-lock-held (*zpb-font-lock*)
     (let* ((vector (gethash filename (slot-value port 'back-memory-cache)))
            (source (if (and (not preload) (not vector))
@@ -638,33 +679,45 @@ and the bounds of the ink."
                                         (slot-value port 'back-memory-cache)
                                         (read-file-into-byte-vector filename))))))
       (handler-case (dolist (size '(8 10 12 14 18 24 48 72))
-                      (ensure-truetype-font port filename source size preload))
+                      (ensure-truetype-font port filename source size dpi preload))
         (error ()
           ;; mallet:suppress no-ignore-errors -- the font is given up already
           (ignore-errors (and (streamp source) (close source)))
           (remhash filename (slot-value port 'back-memory-cache)))))))
 
-(defun register-all-ttf-fonts (port &key (dir *truetype-font-path*) (preload nil))
-  (with-port-locked (port)
-    (dolist (source (directory (merge-pathnames "*.ttf" dir)))
-      (register-ttf-font port source preload))))
+(defun ensure-font-catalog (port dpi preload)
+  (unless (font-catalog-complete-p port)
+    (dolist (source (directory (merge-pathnames "*.ttf" *truetype-font-path*)))
+      (register-ttf-font port source dpi preload))
+    (loop for (nil . source) in *families/faces*
+          do (register-ttf-font port source dpi preload))
+    (setf (font-catalog-complete-p port) t)))
 
-(defun register-standard-fonts (port &key (preload nil))
-  (with-port-locked (port)
-    (dolist (source (mapcar #'cdr *families/faces*))
-      (register-ttf-font port source preload))))
+(defmethod port-all-font-families ((port ttf-port-mixin) &key invalidate-cache preload)
+  (let ((dpi (font-dpi port)))
+    (clim-sys:with-lock-held ((font-catalog-lock port))
+      (when invalidate-cache
+        (clear-font-catalog port))
+      (ensure-font-catalog port dpi preload)
+      (clim-sys:with-lock-held (*zpb-font-lock*)
+        (font-families port)))))
 
 (defmethod text-style-mapping ((port ttf-port-mixin) (text-style standard-text-style)
                                &optional charset window)
   (declare (ignore charset window))
   (setf text-style (parse-text-style* text-style))
-  (or (clim-sys:with-lock-held (*zpb-font-lock*)
-        (or (gethash text-style (slot-value port 'text-style-cache))
+  (let ((dpi (font-dpi port)))
+    (or (if (stringp (text-style-family text-style))
+            (clim-sys:with-lock-held ((font-catalog-lock port))
+              (ensure-font-catalog port dpi nil)
+              (clim-sys:with-lock-held (*zpb-font-lock*)
+                (gethash text-style (slot-value port 'text-style-cache))))
             (multiple-value-bind (family face size) (text-style-components text-style)
               (when-let ((source (assoc-value *families/faces* (list family face)
                                               :test #'equal)))
-                (ensure-truetype-font port source source size)))))
-      (error "~s can't map the text style ~s." port text-style)))
+                (clim-sys:with-lock-held (*zpb-font-lock*)
+                  (ensure-truetype-font port source source size dpi)))))
+        (error "~s can't map the text style ~s." port text-style))))
 
 (defclass ttf-device-text-style (climi::device-font-text-style)
   ((path :initarg :path :reader device-font-path)
@@ -690,8 +743,9 @@ and the bounds of the ink."
          (size (device-font-size text-style))
          (preload (device-font-preload text-style)))
     (if-let ((file (and path (probe-file path))))
-      (clim-sys:with-lock-held (*zpb-font-lock*)
-        (ensure-truetype-font port file file size preload))
+      (let ((dpi (font-dpi port)))
+        (clim-sys:with-lock-held (*zpb-font-lock*)
+          (ensure-truetype-font port file file size dpi preload)))
       (error "~s can't map the text style ~s." port text-style))))
 
 
@@ -834,7 +888,8 @@ a font implementing the protocol defined below."))
           ;; specified in graphics coordinate system.
           ;; for x1 = (- x0 (glyph-info-origin-x info))
           ;; for y1 = y0;(- y0 (glyph-info-origin-y info))
-          for region = (compute-polygon medium loader code)
+          for region = (clim-sys:with-lock-held (*zpb-font-lock*)
+                         (compute-polygon medium loader code))
           for updown = (compose-transformations
                         (make-translation-transformation x0 y0)
                         (make-scaling-transformation* units->pixels (- units->pixels) 0 0))

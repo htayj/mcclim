@@ -1,0 +1,65 @@
+name: Noise of the speed check
+
+# Measures the limits in Tests/speed/compare.lisp on the machines that use them. Push to
+# this branch to run it; CI.yml does not start there.
+on:
+  push:
+    branches: [ measure/slow-check ]
+
+permissions:
+  contents: read
+
+jobs:
+  same-code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 ]
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@v31
+    - name: Build the development shell
+      run: nix develop -c sbcl --version
+    - name: Show the machine
+      run: lscpu | tee -a machine.txt
+    - name: Compare the commit with itself
+      run: nix develop -c scripts/compare-speed --results speed-results --summary "$GITHUB_STEP_SUMMARY" HEAD
+    - name: Keep the numbers of each round
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: same-code-${{ matrix.sample }}
+        path: |
+          machine.txt
+          speed-results
+
+  planted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        slowdown: [ scrolling-repaints, cursors-move-lines ]
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@v31
+    - name: Build the development shell
+      run: nix develop -c sbcl --version
+    - name: Show the machine
+      run: lscpu | tee -a machine.txt
+    - name: Check that the planted slowdown is found
+      run: |
+        git apply Tests/speed/planted/${{ matrix.slowdown }}.patch
+        status=0
+        nix develop -c scripts/compare-speed --results speed-results --summary "$GITHUB_STEP_SUMMARY" HEAD || status=$?
+        [ "$status" -eq 1 ]
+    - name: Keep the numbers of each round
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: planted-${{ matrix.slowdown }}
+        path: |
+          machine.txt
+          speed-results

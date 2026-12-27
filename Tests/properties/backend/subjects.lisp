@@ -21,6 +21,7 @@
   (name (error "required") :read-only t)
   (server-path (error "required") :read-only t)
   (systems '() :read-only t)
+  (call-with-port nil :read-only t)
   (display nil :read-only t)
   (lacks '() :read-only t)
   (known-failures '() :read-only t))
@@ -62,12 +63,18 @@
              name))))
 
 (defun backend-active-p (subject)
-  "Whether SUBJECT runs in this image: the one that MCCLIM_BACKEND names, or by
+  "Whether SUBJECT runs in this image: one of those that MCCLIM_BACKEND names, or by
 default each one that needs no display."
   (let ((chosen (environment-value "MCCLIM_BACKEND")))
     (if chosen
-        (string-equal chosen (backend-subject-name subject))
+        (member (backend-subject-name subject) (uiop:split-string chosen)
+                :test #'string-equal)
         (not (backend-subject-display subject)))))
+
+(defun backend-load-systems ()
+  "Load what the subjects of this image need besides MCCLIM."
+  (dolist (subject (remove-if-not #'backend-active-p *backend-subjects*))
+    (mapc #'asdf:load-system (backend-subject-systems subject))))
 
 (defun backend-suite-name (subject)
   (alexandria:make-keyword
@@ -161,11 +168,15 @@ default each one that needs no display."
                  (not (backend-skip-reason property subject)))
         (backend-instantiate-pin pin property subject)))))
 
-(defmacro define-backend-subject (name &key server-path systems display lacks known-failures)
+(defmacro define-backend-subject (name &key server-path systems call-with-port display lacks
+                                         known-failures)
   "Describe a backend. LACKS lists the capabilities it does not have. KNOWN-FAILURES
-is a list of (property symptom descriptor...)."
+is a list of (property symptom descriptor...). CALL-WITH-PORT calls its argument with a
+port that is ready for use, if FIND-PORT alone does not give one. SYSTEMS are loaded
+before a run if MCCLIM does not include the backend."
   `(backend-register-subject
     (make-backend-subject :name ,name :server-path ,server-path :systems ,systems
+                          :call-with-port ,call-with-port
                           :display ,display :lacks ,lacks
                           :known-failures ,known-failures)))
 
@@ -231,9 +242,10 @@ is skipped. With REFUSES it runs only for the subjects that lack that capability
       (sb-unix:clock-gettime sb-unix:clock-monotonic)
     (+ seconds (/ nanoseconds 1000000000))))
 
-(defmacro with-backend-ports ((&key (processes '(backend-has-p :event-loop-thread)))
+(defmacro with-backend-ports ((&key (processes '(not (backend-has-p :single-process))))
                               &body body)
-  "Run BODY with an empty list of ports and destroy those it leaves behind."
+  "Run BODY with an empty list of ports and destroy those it leaves behind. Without
+PROCESSES nothing but BODY reads events, so that is the default where it is possible."
   `(let ((clim-sys:*multiprocessing-p* ,processes)
          (climi::*all-ports* '())
          (climi::*default-frame-manager* nil))
@@ -243,10 +255,15 @@ is skipped. With REFUSES it runs only for the subjects that lack that capability
 (defun backend-find-port ()
   (find-port :server-path (backend-subject-server-path *backend-subject*)))
 
+(defun call-with-backend-port (function)
+  (let ((call-with-port (backend-subject-call-with-port *backend-subject*)))
+    (if call-with-port
+        (funcall call-with-port function)
+        (funcall function (backend-find-port)))))
+
 (defmacro with-backend-port ((port &rest options) &body body)
   `(with-backend-ports ,options
-     (let ((,port (backend-find-port)))
-       ,@body)))
+     (call-with-backend-port (lambda (,port) ,@body))))
 
 (defclass backend-window (mirrored-sheet-mixin climi::top-level-sheet-mixin
                           sheet-multiple-child-mixin sheet-parent-mixin

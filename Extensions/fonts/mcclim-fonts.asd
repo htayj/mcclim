@@ -6,7 +6,8 @@
   :components ((:file "common")))
 
 (defsystem "mcclim-fonts/truetype"
-  :depends-on ("clim-core" "cl-dejavu" "zpb-ttf" "cl-vectors" "cl-paths-ttf" "cl-aa" "alexandria" "flexi-streams")
+  :depends-on ("clim-core" "cl-dejavu" "zpb-ttf" "cl-vectors" "cl-paths-ttf" "cl-aa" "alexandria" "flexi-streams"
+               "trivial-garbage")
   :components ((:static-file "README.md")
                (:file "truetype-package")
                (:file "fontconfig" :depends-on ("truetype-package"))

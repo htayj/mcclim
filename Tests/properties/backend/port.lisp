@@ -43,6 +43,52 @@
           for values = (multiple-value-list (port-modifier-state port))
           do (holds (typep values '(cons (integer 0) null))))))
 
+;;; The event process
+
+(defvar *backend-pause-before-the-end* nil
+  "Seconds between what a backend does first to destroy a port and what the core does.")
+
+(defmethod destroy-port :before ((port climi::basic-port))
+  (when *backend-pause-before-the-end*
+    (sleep *backend-pause-before-the-end*)))
+
+(defun backend-call-collecting-errors (function)
+  "Call FUNCTION and return the conditions that no other process handled meanwhile. A
+process with one ends without a debugger."
+  (let* ((lock (sb-thread:make-mutex))
+         (conditions '())
+         (self sb-thread:*current-thread*)
+         (hook (sb-ext:symbol-global-value 'sb-ext:*invoke-debugger-hook*)))
+    (setf (sb-ext:symbol-global-value 'sb-ext:*invoke-debugger-hook*)
+          (lambda (condition outer-hook)
+            (cond ((eq sb-thread:*current-thread* self)
+                   (when hook
+                     (funcall hook condition outer-hook)))
+                  (t
+                   (sb-thread:with-mutex (lock)
+                     (push (describe-condition condition) conditions))
+                   (sb-thread:abort-thread)))))
+    (unwind-protect (funcall function)
+      (setf (sb-ext:symbol-global-value 'sb-ext:*invoke-debugger-hook*) hook))
+    (sb-thread:with-mutex (lock)
+      (copy-list conditions))))
+
+(define-backend-property backend.port.ends-quietly
+    ((ports (gen-integer-in 1 10)) (milliseconds (gen-member 0 20)))
+    (:needs (:port :event-loop-thread) :cost :heavy :max-size 10)
+  (with-backend-ports (:processes t)
+    (let* ((*backend-pause-before-the-end* (/ milliseconds 1000))
+           (errors (backend-call-collecting-errors
+                    (lambda ()
+                      (loop repeat ports
+                            for port = (backend-find-port)
+                            for process = (climi::port-event-process port)
+                            do (destroy-port port)
+                               (when process
+                                 (sb-thread:join-thread process :default nil :timeout 10)
+                                 (holds (not (sb-thread:thread-alive-p process)))))))))
+      (holds (null errors)))))
+
 ;;; Waiting for events
 
 (defun backend-handle-pending-events (port)
@@ -77,13 +123,13 @@
                     '(nil :wait-function)))
       (holds (< (- (backend-now) start) 4)))))
 
+;;; Without a timeout a backend may ask again only when an event arrives.
 (define-backend-property backend.port.wait-function-ends-the-wait
-    ((refusals (gen-integer-in 0 2)))
+    ((milliseconds (gen-integer-in 1 20)))
     (:needs (:port :single-process) :cost :heavy)
   (with-backend-reader (port)
     (let ((calls 0))
       (holds (equal (multiple-value-list
-                     (process-next-event port :wait-function (lambda ()
-                                                               (> (incf calls) refusals))))
-                    '(nil :wait-function)))
-      (holds (> calls refusals)))))
+                     (process-next-event port :timeout (/ milliseconds 1000)
+                                              :wait-function (lambda () (< 1 (incf calls)))))
+                    '(nil :wait-function))))))

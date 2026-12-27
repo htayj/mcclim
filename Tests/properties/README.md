@@ -158,6 +158,7 @@ does not count. Two things to check in its output:
     nix develop -c scripts/properties --suite backend
     nix develop -c scripts/properties --suite backend.null
     MCCLIM_BACKEND=null nix develop -c scripts/properties --suite backend
+    nix develop -c scripts/conformance clx clx-fb sdl2      # each on a private Xvfb
 
 Without `MCCLIM_BACKEND` every subject that needs no display runs. The run ends with a
 line `BACKEND-SUBJECT name run=N known-failures=N skipped=N` for each subject.
