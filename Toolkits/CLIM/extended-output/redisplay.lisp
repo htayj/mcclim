@@ -307,6 +307,17 @@
         (call-next-method))
     (force-output stream)))
 
+(defun removed-from-history-p (record stream)
+  "Whether RECORD was in the output of STREAM and is gone, by itself or with a record around
+it. The bodies that run inside another one take their records out and put them back."
+  (and (null *current-updating-output*)
+       (not (output-record-ancestor-p (stream-output-history stream) record))))
+
+(defmethod clear-output-record :after ((record stream-output-history-mixin))
+  (when-let ((stream (output-history-stream record)))
+    (when (eq record (stream-output-history stream))
+      (clear-map stream))))
+
 (defmethod invoke-updating-output ((stream updating-output-stream-mixin)
                                    continuation
                                    record-type
@@ -318,6 +329,8 @@
             (null unique-id))
     (setq unique-id (generate-unique-id parent-cache)))
   (let ((record (get-from-map parent-cache unique-id id-test)))
+    (when (and record (removed-from-history-p record stream))
+      (setf record nil))
     (if (null record)
         (with-new-output-record
             (stream record-type *current-updating-output*

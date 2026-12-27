@@ -185,3 +185,11 @@
 (define-regression redisplay.decached-record-is-not-found.two-tests
     redisplay.decached-record-is-not-found
   eq eql 1)
+
+(define-regression redisplay.output-after-a-clear-is-new.history
+    redisplay.output-after-a-clear-is-new
+  :history 1 2 1)
+
+(define-regression redisplay.output-after-a-clear-is-new.same-value-after-a-group
+    redisplay.output-after-a-clear-is-new
+  :group-in-group 1 1 2)

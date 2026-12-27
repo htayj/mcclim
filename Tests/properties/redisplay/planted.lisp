@@ -175,3 +175,12 @@
      :method (decache-child-output-record
               (climi::updating-output-map-mixin updating-output-record t)))
   (constantly nil))
+
+(define-planted-defect redisplay.removed-record-comes-back
+    (:suite :mcclim.properties.redisplay :function climi::removed-from-history-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.cleared-history-keeps-its-cache
+    (:suite :mcclim.properties.redisplay
+     :method (clear-output-record :after (stream-output-history-mixin)))
+  (constantly nil))

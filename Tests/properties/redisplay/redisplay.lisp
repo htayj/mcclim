@@ -1049,3 +1049,41 @@ BOUNDING-RECTANGLE returns the record itself."
           (holds (not (eq new record)))
           (decache-child-output-record stream record t)
           (holds (eq new (find-record :record test))))))))
+
+(defproperty redisplay.output-after-a-clear-is-new
+    ((cleared (gen-member :history :group :group-in-group)) (before (gen-redisplay-value))
+     (after (gen-redisplay-value)) (count (gen-integer-in 1 12)))
+    (:suite :mcclim.properties.redisplay)
+  "What CLEAR-OUTPUT-RECORD has removed does not come back, and does not hinder new output."
+  (with-redisplay-stream (stream port)
+    (let ((full (make-redisplay-stream port '(64 64)))
+          (outer nil))
+      (flet ((show (stream value)
+               (dotimes (id count)
+                 (updating-output (stream :unique-id id :cache-value value)
+                   (draw-piece stream :solid value (* 4 id) (* 3 id))))))
+        (unwind-protect
+             (progn
+               (ecase cleared
+                 (:history (show stream before)
+                  (setf outer (stream-output-history stream)))
+                 (:group (setf outer (with-new-output-record (stream) (show stream before))))
+                 (:group-in-group
+                  (setf outer (with-new-output-record (stream)
+                                (with-new-output-record (stream) (show stream before))))))
+               (clear-output-record outer)
+               (dispatch-repaint stream +everywhere+)
+               (when (eq cleared :history)
+                 (dotimes (id count)
+                   (holds (null (find-child-output-record
+                                 stream nil 'updating-output-record
+                                 :unique-id id :unique-id-test #'eql)))))
+               (show stream after)
+               (show full after)
+               (holds (images-equal (redisplay-image full) (redisplay-image stream)))
+               (let ((shown 0))
+                 (climi::map-over-updating-output
+                  (lambda (record) (declare (ignore record)) (incf shown))
+                  (stream-output-history stream) nil)
+                 (holds (= count shown))))
+          (destroy-redisplay-stream full))))))
