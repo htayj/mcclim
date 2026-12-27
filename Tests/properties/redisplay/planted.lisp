@@ -1,5 +1,12 @@
 (cl:in-package #:clim-properties)
 
+(define-planted-defect redisplay.table-follows-the-cursor
+    (:suite :mcclim.properties.redisplay :function climi::table-anchor)
+  (lambda (table stream)
+    (if (output-record-parent table)
+        (stream-cursor-position stream)
+        (call-original table stream))))
+
 (define-planted-defect redisplay.table-starts-at-zero
     (:suite :mcclim.properties.redisplay :function climi::format-insert-table)
   (lambda (record stream move-cursor)

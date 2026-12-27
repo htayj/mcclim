@@ -194,6 +194,9 @@
     redisplay.output-after-a-clear-is-new
   :group-in-group 1 1 2)
 
+(define-regression redisplay.table-with-no-rows-at-first.after-text
+    redisplay.table-with-no-rows-at-first 28 19)
+
 (define-regression redisplay.table-lays-out-rows-in-place.plain
     redisplay.table-lays-out-rows-in-place :plain 28 19)
 (define-regression redisplay.table-lays-out-rows-in-place.keep-the-cursor
