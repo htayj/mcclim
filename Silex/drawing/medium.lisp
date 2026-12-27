@@ -347,20 +347,29 @@ it does not, an operation other than BOOLE-1 is an error.")
   (declare (ignore from-drawable from-x from-y width height to-x to-y))
   (error "MEDIUM-COPY-AREA is not implemented for basic MEDIUMs"))
 
+(defun output-to-new-pixmap (target sheet cont width height)
+  "Return a new pixmap for TARGET, a medium or a sheet, on which CONT has drawn. If CONT does
+not return, nobody gets the pixmap, and it is deallocated."
+  (let ((port (port target))
+        (pixmap (allocate-pixmap target width height))
+        (finishedp nil))
+    (unwind-protect
+         (let ((pixmap-medium (make-medium port sheet)))
+           (degraft-medium pixmap-medium port target)
+           (letf (((medium-drawable pixmap-medium) pixmap)
+                  ((medium-clipping-region pixmap-medium) (make-rectangle* 0 0 width height))
+                  ((medium-background pixmap-medium) +transparent-ink+))
+             (medium-clear-area pixmap-medium 0 0 width height)
+             (funcall cont pixmap-medium))
+           (setf finishedp t)
+           pixmap)
+      (unless finishedp
+        (deallocate-pixmap pixmap)))))
+
 (defmethod invoke-with-output-to-pixmap ((medium basic-medium) cont &key width height)
   (unless (and width height)
     (error "WITH-OUTPUT-TO-PIXMAP: please provide :WIDTH and :HEIGHT."))
-  (let* ((port (port medium))
-         (pixmap (allocate-pixmap medium width height))
-         (pixmap-medium (make-medium port (medium-sheet medium)))
-         (drawing-plane (make-rectangle* 0 0 width height)))
-    (degraft-medium pixmap-medium port medium)
-    (letf (((medium-drawable pixmap-medium) pixmap)
-           ((medium-clipping-region pixmap-medium) drawing-plane)
-           ((medium-background pixmap-medium) +transparent-ink+))
-      (medium-clear-area pixmap-medium 0 0 width height)
-      (funcall cont pixmap-medium)
-      pixmap)))
+  (output-to-new-pixmap medium (medium-sheet medium) cont width height))
 
 
 ;;; Medium-specific Drawing Functions
