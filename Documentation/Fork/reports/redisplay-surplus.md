@@ -205,11 +205,14 @@ position or the children of a record. None relies on a redisplay to show it: `cl
 the window, Drei and `concurrent-draw` erase and add records, Scigraph changes a cache value, and
 `stopwatch` moves its record in the body.
 
-### Found on the way, not changed
+### Found on the way
 
-Two overlapping records, one a translucent ellipse and one with a drop shadow, both highlighted:
-right after the second highlight, without a redisplay, 14 pixels of an outline differ from a full
-repaint.
+Two overlapping records, one a translucent ellipse and one with a drop shadow, both highlighted,
+one of them moved in between: right after the second highlight 14 pixels of an outline differed
+from a full repaint. This took two faults at once, and both are corrected. The outline stayed at
+the old place of its record, so outside the extent of the record, and a repaint chose the records
+to replay by their extent only. With both faults put back, the same 14 pixels are wrong; with one
+of them, none. The property compares the picture right after a highlight too now.
 
 ### Measured
 
