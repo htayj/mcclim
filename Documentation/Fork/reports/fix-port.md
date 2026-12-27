@@ -1277,3 +1277,13 @@ these names, and the list has the keypad, Print and Pause too.
 - With `next` at `4ef4be04`: `scripts/test` PASS with 87 warnings as in the baseline, the suites input
   (175 checks), commands (62) and robust (250), all 53 planted defects of input by pins and at random, and
   7 older replays that use the keyboard on both backends.
+
+## A second press on a scroll bar
+
+A press on an arrow of a scroll bar draws the arrow pressed. A second press without a release between
+them, on the thumb of the same bar, began to drag, and nobody painted the arrow again. Now a press first
+ends the one before as if it had been released: the bar is painted again, and a drag calls the
+value-changed callback.
+
+`robust.raster.window-equals-repaint` found this; its new pin has the two presses. Without the change 84
+pixels differ from a full repaint.
