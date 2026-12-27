@@ -623,4 +623,4 @@
                                 (climi::medium-native-transformation medium))))))
 
 (define-regression repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner.pin-1
-  repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner 30 20 0)
+  repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner 10 10 1)
