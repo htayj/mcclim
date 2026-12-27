@@ -635,14 +635,23 @@
   (make-instance 'graft :port port :mirror nil
                         :orientation orientation :units units))
 
-(defmethod make-graft :around ((port basic-port) &key orientation units)
-  (declare (ignore orientation units))
-  (let ((graft (call-next-method)))
-    (push graft (port-grafts port))
-    graft))
-
 (defmethod map-over-grafts (function (port basic-port))
   (map nil function (port-grafts port)))
+
+(defun existing-graft (port orientation units)
+  (map-over-grafts (lambda (graft)
+                     (when (and (eq orientation (graft-orientation graft))
+                                (eq units (graft-units graft)))
+                       (return-from existing-graft graft)))
+                   port))
+
+(defmethod make-graft :around ((port basic-port) &key orientation units reuse)
+  ;; The backend may wait for the display thread, which can need the port lock.
+  ;; Only publish the winner. Readers never see a change to an existing list.
+  (let ((graft (call-next-method)))
+    (with-port-locked (port)
+      (or (and reuse (existing-graft port orientation units))
+          (progn (push graft (port-grafts port)) graft)))))
 
 (defun find-graft (&key (port nil)
                      (server-path *default-server-path*)
@@ -650,12 +659,8 @@
                      (units :device))
   (when (null port)
     (setq port (find-port :server-path server-path)))
-  (map-over-grafts #'(lambda (graft)
-                       (when (and (eq orientation (graft-orientation graft))
-                                  (eq units (graft-units graft)))
-                         (return-from find-graft graft)))
-                   port)
-  (make-graft port :orientation orientation :units units))
+  (or (existing-graft port orientation units)
+      (make-graft port :orientation orientation :units units :reuse t)))
 
 (defmethod port-force-output ((port basic-port))
   (values))
