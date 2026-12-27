@@ -284,16 +284,23 @@ saves no time; it is an error to nest it for one medium."
   (funcall continuation medium))
 
 (defun call-with-clipping-region (medium continuation region)
-  (let ((old-region (medium-clipping-region medium)))
+  (let* ((old-region (medium-clipping-region medium))
+         (slanted (typecase medium
+                    (sheet (sheet-slanted-p medium))
+                    (medium (sheet-slanted-p (medium-sheet medium))))))
     (if (or (eq region +everywhere+)
             (eq region old-region)
-            (region-contains-region-p region old-region))
+            (and (or (not slanted) (rectanglep region))
+                 (region-contains-region-p region old-region)))
         (funcall continuation medium)
         (let ((old-clip (medium-region medium)))
           (unwind-protect
                (progn
                  (setf (medium-clipping-region medium)
-                       (region-intersection region old-region))
+                       (if (and slanted
+                                (not (and (rectanglep region) (rectanglep old-region))))
+                           (unmerged-intersection region old-region)
+                           (region-intersection region old-region)))
                  (funcall continuation medium))
             (setf (medium-region medium) old-clip))))))
 

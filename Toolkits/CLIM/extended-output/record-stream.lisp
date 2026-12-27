@@ -948,7 +948,7 @@ add output recording facilities. It is not instantiable."))
       (medium-force-output medium))))
 
 (defmethod handle-repaint ((stream output-recording-stream) region)
-  (let ((region-1 (region-intersection region (sheet-region stream))))
+  (let ((region-1 (climi::region-to-draw stream region (sheet-region stream))))
     (unless (region-equal region-1 +nowhere+)
       (stream-replay stream region-1))))
 

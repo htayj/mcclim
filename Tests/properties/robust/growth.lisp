@@ -284,6 +284,87 @@
        (force-output pane)
        (holds (equal (growth-colors-inside session 10 10 30 30) '(#xffff0000)))))))
 
+(defproperty repaint.any-part-of-a-rotated-pane-is-repainted-alike
+    ((width (gen-integer-in 40 200)) (height (gen-integer-in 40 200))
+     (parts (list (tuple (gen-integer-in 0 180) (gen-integer-in 0 180)
+                         (gen-integer-in 1 90) (gen-integer-in 1 90))
+                  :min-length 1 :max-length 6)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let* ((pane (growth-session-pane session))
+            (window (growth-session-window session))
+            (sheet (sheets-window-sheet window)))
+       (setf (sheet-transformation pane) (growth-transformation :rotation)
+             (sheet-region pane) (make-rectangle* 0 0 width height))
+       (robust-repaint-differences window)
+       (loop for (x y part-width part-height) in parts
+             for region = (make-rectangle* x y (+ x part-width) (+ y part-height))
+             do (holds (null (robust-differences
+                              window
+                              (lambda ()
+                                (handle-event sheet (make-instance 'window-repaint-event
+                                                                   :sheet sheet
+                                                                   :region region)))))
+                       "the repaint of ~S changes pixels" (list x y part-width part-height)))))
+   #'growth-draw))
+
+(defproperty repaint.rotated-sheet-gets-the-repaint-region-uncut
+    ((part (tuple (gen-integer-in 0 190) (gen-integer-in 0 190)
+                  (gen-integer-in 1 90) (gen-integer-in 1 90))))
+    (:suite :mcclim.properties.repaint)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (growth-session-pane session)))
+       (setf (sheet-transformation pane) (growth-transformation :rotation)
+             (sheet-region pane) (make-rectangle* 0 0 60 50))
+       (destructuring-bind (x y width height) part
+         (let* ((native (sheet-native-transformation pane))
+                (window-part (make-rectangle* x y (+ x width) (+ y height)))
+                (region (untransform-region native window-part))
+                (apart (not (region-intersects-region-p
+                             (bounding-rectangle (transform-region native (sheet-region pane)))
+                             window-part))))
+           (classify (if apart :elsewhere :inside))
+           (holds (eq (if apart +nowhere+ region)
+                      (climi::sheet-repaint-region pane region)))))))))
+
+(defproperty repaint.nested-clips-on-a-rotated-sheet-stay-simple
+    ((rectangles (list (tuple (gen-integer-in 0 40) (gen-integer-in 0 40)
+                              (gen-integer-in 50 90) (gen-integer-in 50 90))
+                       :min-length 1 :max-length 6)))
+    (:suite :mcclim.properties.repaint)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (growth-session-pane session)))
+       (setf (sheet-transformation pane) (growth-transformation :rotation)
+             (sheet-region pane) (make-rectangle* 0 0 120 110))
+       (let ((edge (sheet-native-region pane))
+             (native (sheet-native-transformation pane)))
+         (labels ((clip (rest)
+                    (if rest
+                        (with-drawing-options (pane :clipping-region
+                                                    (apply #'make-rectangle* (first rest)))
+                          (clip (rest rest)))
+                        (let ((clip (climi::sheet-device-region pane)))
+                          (holds (member edge (region-set-regions clip)))
+                          (holds (= 2 (length (region-set-regions clip))))
+                          (loop for x from 3 below 120 by 9
+                                do (loop for y from 4 below 110 by 9
+                                         do (multiple-value-bind (u v)
+                                                (transform-position native (+ x 1/3) (+ y 1/3))
+                                              (when (and (< 0 u 200) (< 0 v 200))
+                                                (holds (eq (loop for (x1 y1 x2 y2) in rectangles
+                                                                 always (and (< x1 (+ x 1/3) x2)
+                                                                             (< y1 (+ y 1/3) y2)))
+                                                           (and (region-contains-position-p
+                                                                 clip u v)
+                                                                t)))))))))))
+           (clip rectangles)))))))
+
 (defproperty repaint.scrolling-moves-pixels
     ((distances (list (gen-member 1 7 30 100 -1 -7 -30 -100) :min-length 1 :max-length 3)))
     (:suite :mcclim.properties.repaint :cost :heavy)
@@ -417,3 +498,28 @@
 (define-regression repaint.grown-pane-equals-repaint.pin-2
   repaint.grown-pane-equals-repaint
   :plain ((:transform :scaling) (:resize 102 21) (:transform :rotation)))
+
+(define-regression repaint.grown-pane-equals-repaint.pin-3
+  repaint.grown-pane-equals-repaint
+  :plain ((:transform :flip) (:resize 167 169) (:transform :rotation)))
+
+(define-regression repaint.any-part-of-a-rotated-pane-is-repainted-alike.pin-1
+  repaint.any-part-of-a-rotated-pane-is-repainted-alike 97 83 ((40 30 60 50) (3 61 90 17)))
+
+(define-regression repaint.rotated-sheet-gets-the-repaint-region-uncut.pin-1
+  repaint.rotated-sheet-gets-the-repaint-region-uncut (60 20 40 40))
+
+(define-regression repaint.nested-clips-on-a-rotated-sheet-stay-simple.pin-1
+  repaint.nested-clips-on-a-rotated-sheet-stay-simple
+  ((10 10 60 60) (20 5 70 55) (0 15 50 80)))
+
+(define-planted-defect repaint.slanted-edges-are-cut-twice
+    (:suite :mcclim.properties.repaint :function climi::region-to-draw)
+  (lambda (sheet region visible)
+    (declare (ignore visible))
+    (region-intersection (climi::sheet-visible-region sheet) region)))
+
+(define-planted-defect repaint.slanted-clips-are-cut-out
+    (:suite :mcclim.properties.repaint :function climi::unmerged-intersection)
+  (lambda (a b)
+    (region-intersection a b)))

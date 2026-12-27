@@ -275,6 +275,74 @@ may bound no area, in which case the region need not hold it."
   (geometry-check-pair operation a b)
   (geometry-check-pair operation b a))
 
+(defproperty geometry.predicates.polygon-contains-rectangle
+    ((points (list (tuple (gen-integer-in -6 6) (gen-integer-in -6 6))
+                   :min-length 1 :max-length 7))
+     (rectangle (tuple (gen-integer-in -6 5) (gen-integer-in -6 5)
+                       (gen-integer-in 1 6) (gen-integer-in 1 6))))
+    (:suite :mcclim.properties.geometry)
+  (let ((polygon (make-polygon* (append '(-6 -6 6 -5) (reduce #'append points)))))
+    (when (typep polygon 'standard-polygon)
+      (destructuring-bind (x y width height) rectangle
+        (let ((rectangle (make-rectangle* x y (+ x width) (+ y height))))
+          (classify (if (climi::convex-polygon-p polygon) :convex :other))
+          (holds (eq (and (region-contains-region-p polygon rectangle) t)
+                     (and (region-equal +nowhere+ (region-difference rectangle polygon))
+                          t))))))))
+
+(defun geometry-box-region (box)
+  (destructuring-bind (x y width height) box
+    (make-rectangle* x y (+ x width) (+ y height))))
+
+(defproperty geometry.predicates.intersection-contains-rectangle
+    ((inside (tuple (gen-integer-in -6 5) (gen-integer-in -6 5)
+                    (gen-integer-in 1 12) (gen-integer-in 1 12)))
+     (outside (tuple (gen-integer-in -6 5) (gen-integer-in -6 5)
+                     (gen-integer-in 1 6) (gen-integer-in 1 6)))
+     (box (tuple (gen-integer-in -6 5) (gen-integer-in -6 5)
+                 (gen-integer-in 1 4) (gen-integer-in 1 4))))
+    (:suite :mcclim.properties.geometry)
+  (flet ((covers-p (a b)
+           (destructuring-bind (x y width height) a
+             (destructuring-bind (u v other-width other-height) b
+               (and (<= x u) (<= y v) (<= (+ u other-width) (+ x width))
+                    (<= (+ v other-height) (+ y height))))))
+         (overlaps-p (a b)
+           (destructuring-bind (x y width height) a
+             (destructuring-bind (u v other-width other-height) b
+               (and (< x (+ u other-width)) (< u (+ x width))
+                    (< y (+ v other-height)) (< v (+ y height)))))))
+    (let ((complement (region-complement (geometry-box-region outside)))
+          (region (geometry-box-region box)))
+      (classify (if (overlaps-p outside box) :overlapping :apart))
+      (holds (eq (not (overlaps-p outside box))
+                 (and (region-contains-region-p complement region) t)))
+      (holds (eq (and (covers-p inside box) (not (overlaps-p outside box)))
+                 (and (region-contains-region-p
+                       (climi::unmerged-intersection (geometry-box-region inside) complement)
+                       region)
+                      t))))))
+
+(defproperty geometry.composition.nested-ellipses-end
+    ((ellipses (list (tuple (gen-integer-in 10 24) (gen-integer-in 10 24)
+                            (gen-integer-in 12 20) (gen-integer-in 9 16))
+                     :min-length 1 :max-length 3)))
+    (:suite :mcclim.properties.geometry)
+  (let ((region (make-polygon* '(2 2 40 12 24 36 2 30)))
+        (parts '()))
+    (loop for (x y width height) in ellipses
+          for ellipse = (make-ellipse* x y width 0 0 height)
+          do (push ellipse parts)
+             (setf region (region-intersection region ellipse)))
+    (setf region (region-intersection region (make-rectangle* 6 9 31 28)))
+    (loop for x from 7 below 31 by 4
+          do (loop for y from 10 below 28 by 4
+                   for inside = (every (lambda (part) (region-contains-position-p part x y))
+                                       (list* (make-polygon* '(2 2 40 12 24 36 2 30)) parts))
+                   do (holds (eq (and inside t)
+                                 (and (region-contains-position-p region x y) t)))))
+    (holds (typep (region-contains-region-p region (make-rectangle* 14 14 18 18)) 'boolean))))
+
 ;;; An edge from a fraction to the float next to it is not level, but the difference of its
 ;;; ends can be zero
 
