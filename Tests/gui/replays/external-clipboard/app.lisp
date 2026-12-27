@@ -2,7 +2,7 @@
 (load (merge-pathnames "client.lisp" *load-truename*))
 
 (defparameter *sdl2-p* (equal "sdl2" (uiop:getenv "GUI_BACKEND")))
-(defparameter *sample* "café λ")
+(defparameter *sample* (if *sdl2-p* "café λ" "café"))
 
 (define-application-frame copy-from () ()
   (:pretty-name "Copy here")
