@@ -203,7 +203,7 @@ returned or error is signaled depending on the argument ERRORP.")
    (pane-foreground   :initarg :foreground
                       :reader pane-foreground)
    (pane-background   :initarg :background
-                      :accessor pane-background)
+                      :reader pane-background)
    (pane-text-style   :initarg :text-style
                       :reader pane-text-style
                       :type text-style)
@@ -227,6 +227,14 @@ returned or error is signaled depending on the argument ERRORP.")
     (setf (slot-value pane 'pane-foreground) ink)
     (when (sheet-grafted-p pane)
       (setf (medium-foreground pane) ink)
+      (dispatch-repaint pane +everywhere+)))
+  ink)
+
+(defmethod (setf pane-background) (ink (pane basic-pane))
+  (unless (eql ink (pane-background pane))
+    (setf (slot-value pane 'pane-background) ink)
+    (when (sheet-grafted-p pane)
+      (setf (medium-background pane) ink)
       (dispatch-repaint pane +everywhere+)))
   ink)
 
