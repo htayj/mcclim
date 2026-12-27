@@ -22,8 +22,8 @@
   (draw-line* pane 0 0 30 30 :ink +blue+))
 
 (defmethod handle-repaint :around ((pane covered-bare-pane) region)
-  (declare (ignore region))
-  (draw-rectangle* pane 5 5 15 15 :ink +red+))
+  (with-drawing-options (pane :clipping-region region)
+    (draw-rectangle* pane 5 5 15 15 :ink +red+)))
 
 (defmethod handle-repaint :before ((pane covered-late-pane) region)
   (declare (ignore region))
@@ -207,6 +207,7 @@ after all of them. If EVERYWHERE-P, each pane paints its background also below i
          (sheet (sheets-window-sheet window))
          (*covered-failing* t)
          (climi::*most-covering-children* (if everywhere-p -1 climi::*most-covering-children*)))
+    (loop while (event-read-no-hang sheet))
     (robust-fill-image image 0 0 (image-width image) (image-height image))
     (loop for attempt from 1
           for event = (make-instance 'window-repaint-event
@@ -285,6 +286,10 @@ because it may not come to its children again. Nothing can be known in the first
 (define-regression repaint.covered-panes-equal-repaint.own-methods-around
     repaint.covered-panes-equal-repaint
   :bare 2 ((:place 3 10.5 40.5 100)))
+
+(define-regression repaint.covered-panes-equal-repaint.own-methods-around-a-child
+    repaint.covered-panes-equal-repaint
+  :bare 1 ((:toggle) (:child 0 0 17 17) (:toggle) (:expose 0 0 1 1)))
 
 (define-regression repaint.covered-panes-equal-repaint.non-local-exit
     repaint.covered-panes-equal-repaint
