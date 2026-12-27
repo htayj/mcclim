@@ -198,6 +198,29 @@ The properties are in `Tests/properties/records/tree.lisp`: after every step the
 all records together, in trees of up to some 200 records too, and an ancestor hears of a deletion
 only when the extent changed. Clipped records have a property of their own.
 
+### Moving a tree record
+
+When a tree record moves, its children move along. Each child was deleted from the spatial tree and
+inserted again. As all move by the same distance, the tree can keep its shape: now one pass gives the
+entries and the nodes above them their new rectangles (`refresh-moved-entries`).
+
+CPU time in ms for one move with all children, nine rounds that alternate between the two versions in
+one process, on a shared machine:
+
+| children | before, lowest / median | now, lowest / median |
+|---|---|---|
+| 100 | 1.6 / 1.8 | 0.21 / 0.22 |
+| 1000 | 30 / 33 | 2.7 / 3.6 |
+| 10000 | 298 / 328 | 22 / 33 |
+
+In a tree record of 10000 children the position query, the query for a small region, the replay of a
+small region and adding and deleting in the middle take as long as with 1000. Sequence records are
+linear in all of these and stay so.
+
+`records.every-way-tells-the-parent` writes text, draws, moves, deletes, formats tables, item lists
+and graphs and redisplays on one stream. After each step no parent takes a child for smaller than it
+is, and the extents are those of a full walk. Gadgets in a stream are not in it.
+
 ## Properties
 
 `repaint.grown-pane-equals-repaint`, suite `repaint`, in `Tests/properties/robust/growth.lisp`. A
