@@ -227,6 +227,12 @@ standardised form."))
 (define-accessor frame-background (ink frame))
 (define-accessor frame-text-style (text-style frame))
 (define-accessor frame-command-table (command-table frame))
+(defgeneric frame-table-under-dialog (frame)
+  (:documentation "The command table of FRAME itself while a dialog is open in one of its
+panes, or NIL.")
+  (:method (frame)
+    (declare (ignore frame))
+    nil))
 
 (defgeneric frame-standard-output (frame)
   (:documentation "Returns the stream that will be used for
