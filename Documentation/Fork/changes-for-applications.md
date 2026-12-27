@@ -127,6 +127,11 @@ and raster images are for output.
   - Before: each change of `frame-current-layout` made new, empty panes.
   - Now: the same panes come back, with their output, scroll position and values.
   - Do: call `window-clear` if you want an empty one.
+- **`:foreground`, `:background` and `:text-style` are options of a frame.** (S, F)
+  - Before: if your frame class had a slot with one of these initargs, only the slot got the value.
+  - Now: the panes of the frame get it too. A value that is no ink, or no text style, is an error when
+    the frame is made, and so are `+flipping-ink+`, `+foreground-ink+` and `+background-ink+`.
+  - Do: give your slot another initarg if it is for something else.
 - **A display function can run before the window opens,** for a pane with `:compute`. (G, F) Do: make
   its data in `initialize-instance` and not in a method on `note-frame-enabled`.
 - **`adopt-frame` on a frame that has a frame manager, `enable-frame` on a disowned frame, and a
@@ -243,6 +248,7 @@ and raster images are for output.
 
 - A new label shows at once, and the gadget gets the space for it.
 - The default button of a dialog has a heavy border. (S)
+- If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
 - A text field keeps the newlines of its value and shows them as blanks. (G, F)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum.
@@ -304,6 +310,9 @@ All are in `CLIM` unless a package is named.
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
   `(setf clim-silica:gadget-columns)`, `(setf clim-silica:gadget-lines)`. (own; Genera stores the value)
+- **Colors and text style of a frame:** the options `:foreground`, `:background` and `:text-style` of
+  `make-application-frame`, and `frame-foreground`, `frame-background` and `frame-text-style` with
+  setters that show at once. Menus and dialogs of the frame follow. (S, F)
 - **Setters that store:** `(setf pane-name)`, `(setf frame-name)`, `(setf graph-node-object)`,
   `(setf cell-min-width)`.
 - **Callbacks:** a callback can be a list of a function and more arguments; `command-callback` runs a
