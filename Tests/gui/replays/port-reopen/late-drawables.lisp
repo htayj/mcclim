@@ -24,9 +24,13 @@
         ;; Make the allocator try the old window id again before reading the events.
         (setf (xlib::display-resource-id-count display)
               (1- (ldb (xlib::display-resource-id-byte display) id)))
-        (let ((live (pixmap)))
+        (let ((live (pixmap))
+              (clim-clx::*clx-port* port))
           (assert (= (xlib:drawable-id live) id))
           (loop while (xlib:event-listen display) do (climi::process-next-event port :timeout 0))
+          (assert (eq live (gethash id ids)))
+          ;; Also try an event that was decoded before the id changed hands.
+          (clim-clx::event-handler :display display :window other :event-key :destroy-notify)
           (assert (eq live (gethash id ids)))
           (xlib:free-pixmap live))
         (let ((left (loop for object in (list old first second)
