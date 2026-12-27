@@ -100,10 +100,21 @@ scroller, written and scrolled by the process of the frame:
 | One repaint of the window | 7.0, 8.4 | 6.9, 8.8 | 21, 18 | 21, 20 |
 
 20 rounds each; a scroll is the tenth part of 5 steps down and 5 up. Every step was a copy. On CLX a
-display does not gain, as its output is buffered. If another running process writes and scrolls, as
-the measurements of section 1 did, nothing is copied and nothing gained: scrolling took 8.6 and 11.8
-before, 8.8 and 7.8 after on CLX, 21 and 22 before and after on SDL2. The spread on CLX shows how
-much the other jobs on the machine disturbed; its load was between 4.7 and 6.6.
+display does not gain, as its output is buffered. The load was between 4.7 and 6.6.
+
+In that version nothing was copied if a second running process wrote and scrolled. Since background
+writers are allowed it copies there too. Median, ms, both rounds, 8b2e4924 against c16ebabd, where
+8b2e4924 already has the faster copy into the window of SDL2; written and scrolled by a second process:
+
+| | CLX before | CLX after | SDL2 before | SDL2 after |
+|---|---|---|---|---|
+| Scroll by 30 pixels | 7.3, 8.3 | 1.2, 1.4 | 13, 16 | 4.2, 6.0 |
+| 10 more lines at the end | 23, 29 | 22, 23 | 69, 75 | 45, 45 |
+| Display | 35, 40 | 35, 38 | 92, 101 | 82, 84 |
+| One repaint of the window | 6.9, 7.1 | 6.3, 6.9 | 10, 11 | 9.2, 10 |
+
+The process of the frame scrolls as fast as before: 1.2 and 1.4 against 1.2 and 1.3 on CLX, 4.3 and 5.0
+against 4.3 and 4.5 on SDL2. The load was between 5.5 and 9.4.
 
 A sheet can change without being painted: a child is adopted, disowned, raised, buried or reordered.
 The first version still took the sheets around it for shown, so a scroll copied old pixels. A pane
