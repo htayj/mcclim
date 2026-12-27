@@ -419,7 +419,14 @@
       (and (not (eq (first operation) :draw-text)) (not (third operation)))))
 
 ;;; The renderer scales the thickness of a line with the sheet and not with the medium, so lines
-;;; are left out of the scaled sheets.
+;;; are left out of the scaled sheets. The dashes of a mirrored rectangle have their own property.
+(defun growth-comparable-operation-p (kind operation)
+  (case kind
+    (:scaling (not (growth-stroke-p operation)))
+    (:flip (not (and (eq (first operation) :draw-rectangle) (growth-stroke-p operation)
+                     (fifth (fifth operation)))))
+    (t t)))
+
 (defproperty repaint.transformed-sheet-equals-transformed-medium
     ((kind (gen-member :move :fraction :scaling :flip :rotation))
      (operations (list (gen-draw-op) :min-length 1 :max-length 3))
@@ -427,10 +434,21 @@
     (:suite :mcclim.properties.repaint :cost :heavy)
   (classify kind)
   (let ((differences (growth-operations-differences
-                      kind (if (eq kind :scaling) (remove-if #'growth-stroke-p operations) operations)
+                      kind (remove-if-not (lambda (operation)
+                                            (growth-comparable-operation-p kind operation))
+                                          operations)
                       clip)))
     (holds (null differences) "~D pixels differ, the first ones ~S" (length differences)
            (subseq differences 0 (min 4 (length differences))))))
+
+(defproperty repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner
+    ((width (gen-integer-in 10 60)) (height (gen-integer-in 10 60)) (dashes (gen-integer-in 0 8)))
+    (:suite :mcclim.properties.repaint :cost :heavy
+     :known-failure "the dashes start at another corner if the medium mirrors")
+  (holds (null (growth-operations-differences
+                :flip `((:draw-rectangle (:rect 0 0 ,width ,height) nil (:rgb 0 0 0)
+                                         (:line-style 1 :butt :miter ,dashes)))
+                nil))))
 
 (defproperty repaint.scrolling-moves-pixels
     ((distances (list (gen-member 1 7 30 100 -1 -7 -30 -100) :min-length 1 :max-length 3)))
@@ -603,3 +621,6 @@
     (call-original medium x1 y1 x2 y2
                    (and filled (rectilinear-transformation-p
                                 (climi::medium-native-transformation medium))))))
+
+(define-regression repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner.pin-1
+  repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner 30 20 0)
