@@ -8,6 +8,7 @@ Usage: scripts/test-ends
 Checks that scripts/test, scripts/properties and scripts/parity-genera fail when the
 tested code leaves the Lisp in the middle of a run with exit status 0: by the outermost
 ABORT restart, or by an exit. The scripts run on systems without content.
+Checks that scripts/properties fails when its system replaces a definition of the library.
 Checks also that scripts/gui-replay-all names the cases that are not for a backend, and
 fails for a backend that does not exist.
 USAGE
@@ -21,24 +22,41 @@ trap 'rm -rf "$own"' EXIT
 export MCCLIM_BUILD_DIR="$own/cache"
 mkdir -p "$own/tree/scripts" "$own/tree/Tests/parity/genera"
 tree=$(cd "$own/tree" && pwd -P)
-cp "$root"/scripts/{test,properties,parity-genera,gui-replay-all,environment.sh,scratch.sh,setup.lisp} \
+cp "$root"/scripts/{test,properties,parity-genera,gui-replay-all,environment.sh,scratch.sh,setup.lisp,library-guard.lisp} \
    "$root"/scripts/run-{tests,properties}.lisp "$tree/scripts"
 cp "$root/Tests/parity/genera/run.lisp" "$tree/Tests/parity/genera"
 : > "$tree/scripts/warning-baseline.txt"
 
-for system in mcclim mcclim-raster-image mcclim-svg mcclim-parity-genera silex drei-mcclim scigraph check-it; do
+echo '(asdf:defsystem "mcclim" :components ((:file "library")))' > "$tree/mcclim.asd"
+for system in mcclim-raster-image mcclim-svg mcclim-parity-genera silex drei-mcclim scigraph check-it; do
   echo "(asdf:defsystem \"$system\")" > "$tree/$system.asd"
 done
 cat >> "$tree/mcclim.asd" <<'LISP'
 (asdf:defsystem "mcclim/test-util")
 (asdf:defsystem "mcclim/test" :components ((:file "stand-in")))
-(asdf:defsystem "mcclim/properties" :components ((:file "stand-in")))
+(asdf:defsystem "mcclim/properties"
+  :depends-on ("mcclim") :components ((:file "stand-in") (:file "replacement")))
 LISP
 echo '(asdf:defsystem "silex/tests")' >> "$tree/silex.asd"
 echo '(asdf:defsystem "drei-mcclim/test")' >> "$tree/drei-mcclim.asd"
 echo '(asdf:defsystem "scigraph/test")' >> "$tree/scigraph.asd"
 echo '(asdf:defsystem "mcclim-parity-genera" :components ((:file "stand-in")))' \
   > "$tree/mcclim-parity-genera.asd"
+cat > "$tree/library.lisp" <<'LISP'
+(defpackage "LIBRARY" (:use "COMMON-LISP"))
+(in-package "LIBRARY")
+(defun a-function () 1)
+(defun (setf a-function) (new) new)
+(defmacro a-macro () 1)
+(defgeneric a-generic (x) (:method ((x integer)) x))
+(defclass a-class () ((slot :accessor a-slot)))
+(defstruct a-structure slot)
+(define-condition a-condition () ())
+(deftype a-type () 'integer)
+(defvar *a-variable* 1)
+(defvar *another-variable* 1)
+LISP
+: > "$tree/replacement.lisp"
 cat > "$tree/stand-in.lisp" <<'LISP'
 (defpackage "FIVEAM" (:use "COMMON-LISP"))
 (defpackage "STAND-IN" (:use "COMMON-LISP"))
@@ -103,6 +121,29 @@ for options in --planted "--planted --share 1/4" "--replay sample:1:1:1"; do
   expect CLIM-PROPERTIES abort 1 "$stopped" properties $options
   expect CLIM-PROPERTIES exit 1 "$stopped" properties $options
 done
+
+expect_replaced() {
+  echo "(in-package \"LIBRARY\") $2" > "$tree/replacement.lisp"
+  expect nowhere "$2" 1 "$1" properties
+}
+expect_replaced 'LIBRARY::A-FUNCTION (function)' '(defun a-function () 2)'
+expect_replaced '(SETF LIBRARY::A-FUNCTION) (function)' '(defun (setf a-function) (new) (1+ new))'
+expect_replaced 'LIBRARY::A-MACRO (function)' '(defmacro a-macro () 2)'
+expect_replaced 'LIBRARY::A-GENERIC (function)' '(defun a-generic (x) x)'
+expect_replaced 'LIBRARY::A-GENERIC (function)' '(defmethod a-generic ((x integer)) 2)'
+expect_replaced 'LIBRARY::A-CLASS (class)' '(defclass a-class () ())'
+expect_replaced 'LIBRARY::A-CONDITION (condition)' '(define-condition a-condition () ((slot)))'
+expect_replaced 'LIBRARY::A-TYPE (type)' "(deftype a-type () 'string)"
+expect_replaced 'LIBRARY::*A-VARIABLE* (variable)' '(defvar *a-variable* 2)'
+cat > "$tree/replacement.lisp" <<'LISP'
+(in-package "LIBRARY")
+(defmethod a-generic ((x string)) x)
+(defmethod a-generic :around ((x integer)) (call-next-method))
+(defclass a-new-class (a-class) ())
+(defun *another-variable* () 1)
+(setf *another-variable* 2)
+LISP
+expect nowhere "additions only" 0 PASS properties
 
 expect nowhere - 0 "" parity-genera
 expect MCCLIM-PARITY-GENERA abort 1 "$stopped" parity-genera

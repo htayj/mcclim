@@ -2354,6 +2354,7 @@
    #:set-mirror-name
    #:set-mirror-icon
    #:set-mirror-geometry
+   #:image-of-pattern
    #:put-mirror-geometry
    #:move-mirror-pixels
    ;; ~
