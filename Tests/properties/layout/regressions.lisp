@@ -565,3 +565,6 @@
 
 (define-regression layout.setter.same-gadget-setting.minimum layout.setter.same-gadget-setting
   :min-value 2 0)
+
+(define-regression layout.gadget.value-stays-in-its-range.new-maximum
+  layout.gadget.value-stays-in-its-range :slider ((:value 20) (:max 5)))
