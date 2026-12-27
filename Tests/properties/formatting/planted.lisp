@@ -116,3 +116,18 @@
     (if (and (stream-recording-p stream) (null text-style))
         (apply #'call-original stream string :text-style *default-text-style* arguments)
         (apply #'call-original stream string arguments))))
+
+(define-planted-defect formatting.character-width-is-that-of-the-ink
+    (:suite :mcclim.properties.formatting
+     :method (climb:text-style-character-width (t mcclim-truetype:ttf-medium-mixin t)))
+  (lambda (text-style medium character)
+    (multiple-value-bind (left top right)
+        (climb:text-bounding-rectangle* medium (string character) :text-style text-style)
+      (declare (ignore top))
+      (- right left))))
+
+(define-planted-defect formatting.character-width-comes-from-the-medium
+    (:suite :mcclim.properties.formatting :method (climb:text-style-character-width (t t t)))
+  (lambda (text-style sheet character)
+    (climi::with-metrics-medium (medium sheet)
+      (climb:text-style-character-width text-style medium character))))

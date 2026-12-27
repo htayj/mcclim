@@ -1,0 +1,18 @@
+(in-package "GUI-DRIVER")
+
+(defun leave (port)
+  (let ((prefix (format nil "MEASURED ~A " port)))
+    (wait-for-log prefix)
+    (settle)
+    (let* ((log (app-log))
+           (start (+ (search prefix log) (length prefix))))
+      (multiple-value-bind (x end) (parse-integer log :start start :junk-allowed t)
+        (click x (parse-integer log :start end :junk-allowed t))))))
+
+(defun exercise ()
+  (dolist (port (if (string= (uiop:getenv "GUI_BACKEND") "clx") '("CLX-TTF" "CLX") '("SDL2")))
+    (leave port))
+  (wait-for-log "FINISHED")
+  (let ((log (app-log)))
+    (assert (search "RIGHT" log) () "Nothing is measured")
+    (assert (not (search "WRONG" log)) () "A width differs from the advance")))

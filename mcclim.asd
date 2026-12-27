@@ -307,7 +307,8 @@ interface management system."
                                            (:file "lock-order")
                                            (:file "shown")
                                            (:file "thread-repaint")
-                                           (:file "layouts"))))))
+                                           (:file "layouts")
+                                           (:file "redefinition"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-properties '#:run-properties)))
 

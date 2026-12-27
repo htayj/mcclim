@@ -158,9 +158,6 @@ process has degrafted SHEET."
   (with-metrics-medium (medium sheet)
     (text-style-width ts medium)))
 
-;;; TEXT-STYLE-CHARACTER-WIDTH
-;;; TEXT-STYLE-FIXED-WIDTH-P
-
 
 
 (defclass temporary-medium-sheet-output-mixin (sheet-with-medium-mixin)

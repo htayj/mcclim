@@ -305,6 +305,43 @@ gets it, and the callbacks of the field are called only when it loses or receive
          (holds (= expected *kept-displays*))
          (holds (= 1 (length (second (kept-records once))))))))))
 
+(defproperty layout.change.another-process-may-change-it
+    ((layouts (list (gen-member 'all 'turned 'few) :min-length 1 :max-length 4)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The frame waits in a command while a process with no application frame of its own changes
+the layout."
+  (kept-call-with-frames
+   1
+   (lambda (frame)
+     (let ((panes '()) (steps 0))
+       (setf (kept-script frame)
+             (append
+              (list (lambda (frame)
+                      (setf panes (kept-panes frame))))
+              (loop for layout in layouts
+                    collect (let ((layout layout))
+                              (lambda (frame)
+                                (incf steps)
+                                (holds (null (sb-thread:join-thread
+                                              (sb-thread:make-thread
+                                               (lambda ()
+                                                 (handler-case
+                                                     (progn
+                                                       (setf (frame-current-layout frame)
+                                                             layout)
+                                                       nil)
+                                                   (error (condition)
+                                                     (princ-to-string condition)))))
+                                              :timeout 10 :default "It waits")))
+                                (loop for (name . pane) in panes
+                                      do (holds (eq (and (kept-shown-p frame name) t)
+                                                    (and (sheet-grafted-p pane) t)))))))))
+       (run-frame-top-level frame)
+       (holds (= steps (length layouts)))))))
+
+(define-regression layout.change.another-process-may-change-it.pin-1
+  layout.change.another-process-may-change-it (turned few all))
+
 (define-regression layout.change.panes-are-kept.absent-output
   layout.change.panes-are-kept
   ((:layout few) (:write :lines) (:write :bordered) (:write :table) (:layout turned)
