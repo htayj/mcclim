@@ -1295,12 +1295,18 @@ of the frame follow.
 - The medium gets the values when the pane is grafted and when a setter runs, not at each drawing.
 - Recorded output keeps the colours it was recorded with. A record without an ink of its own replays with
   the foreground of the pane.
-
 - Several processes can set these options at once, also during a repaint: the last value wins, in the
   frame and in the media of its panes.
+- All panes get their colours before the first of them is painted. A repaint holds the lock of the
+  window, and a method that waits for another process there would stop both.
+- A stream that records has one medium that paints and one for its record in each process. All of them
+  follow, also those of other processes and of panes that are not shown. A colour that a program has set
+  in the medium of the record stays.
 - Inks that a pane cannot be drawn with signal an error before anything changes: flipping inks,
   `+foreground-ink+`, `+background-ink+`, whatever is no ink, and for the foreground also opacities and
-  regions. Patterns and translucent colours are possible.
+  regions. Patterns and translucent colours are possible. One exception was measured: a toggle button
+  cannot be drawn with a pattern as its foreground, neither its own nor that of the frame.
+- The setters of a pane, such as `(setf pane-background)`, do not refuse these inks.
 
 ### Behaviour changes that applications will notice
 
@@ -1333,9 +1339,14 @@ keeps the greys, and with the usual grey as the option of the frame the picture 
 
 - Properties in `Tests/properties/layout/colors.lisp`, with pins and planted defects: which source wins,
   texts are visible on their ground, setters show at once, dialogs and recorded output, accessors and
-  initargs of a program, inactive texts, edges, and the usual picture for the usual grey.
+  initargs of a program, inactive texts, edges, the usual picture for the usual grey, several processes,
+  hidden panes of dialogs, media of other processes, and inks that are refused.
 - The replay `frame-colors` on CLX and SDL2.
-- 12 older replays on both backends before and after: the pictures are the same to the byte.
+- 12 older replays on both backends, before the frame colours and after the edges: the pictures are the
+  same to the byte. They were not compared again after the changes for several processes and the media.
+- What it costs that the media follow the colours: 10,000 short texts, written lines and points each, 15
+  rounds in turns, processor time. The fastest rounds differ by -1.5, -0.1 and +0.6 percent; the old state
+  against itself by +0.5, +0.8 and -0.2 percent.
 
 ## Steps of the wheel
 
