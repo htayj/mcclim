@@ -469,7 +469,7 @@
                  (:compute (min extent (or limit +fill+)))
                  (t user)))
          (least (if user size 0))
-         (most (max least (cond (limit) (user size) (t +fill+)))))
+         (most (max least (or limit +fill+))))
     (list (climi::clamp size least most) least most)))
 
 (defun gen-layout-stream-options ()
