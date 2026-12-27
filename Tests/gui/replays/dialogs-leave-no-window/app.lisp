@@ -52,6 +52,9 @@
 
 (define-asking-command com-ask-all ()
   (let ((frame *application-frame*))
+    (loop repeat 3000
+          until (probe-file (concatenate 'string (uiop:getenv "GUI_OUTPUT") "/seen.txt"))
+          do (sleep 1/100))
     (dolist (kind '(:notify :file :window :window-of-manager))
       (dolist (end '(leave cancel))
         (check-kind kind end frame)))
