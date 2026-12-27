@@ -5,7 +5,7 @@ The forms behind `Documentation/Fork/reports/fix-formatting.md`, and what CLIM
 
     cd Tools/genera-oracle
     ./oracle.sh up
-    for f in start text tables items equal-items graphs align-y indented-tables stop; do
+    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells stop; do
       ./oracle.sh eval ../../Tests/properties/formatting/genera/$f.lisp
     done
     ./oracle.sh down
@@ -14,3 +14,16 @@ The forms behind `Documentation/Fork/reports/fix-formatting.md`, and what CLIM
 the cursor position afterwards and the edges of the recorded text, boxes, lines,
 cells, tables and item lists. Characters are 8 by 12 with the baseline at 10, and
 the vertical spacing is 2.
+
+`moved-lines`: a body A and, behind it on the same line, a body B with an unchanged
+`:cache-value` that writes "one", a line break and "two". It gives the bodies that ran, the
+cursor and the output for the first display and for a redisplay with a larger A. B does not run
+again and moves as a whole: after a text that is 40 wider, "two" stands at x 40 and not at 0.
+
+`table-bodies`: the cursor in the bodies of a table, its rows and its cells. It stays where the
+table began, also in a table inside a cell, and stands at the right edge of the last row after it.
+
+`mixed-cells`: a table at 50 30 with one cell that writes "a" and draws a rectangle from 0 0 to
+10 10, in both orders. The letter is written at the cursor, which is at 50 30 in the cell too, and
+the rectangle at 0 0 of the cell. So the cell is 58 by 42, with the rectangle at its top left and
+the letter at its bottom right.
