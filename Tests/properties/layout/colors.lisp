@@ -572,30 +572,39 @@
             (check)))))))
 
 (defun gen-unsuitable-ink ()
-  (gen-member +flipping-ink+ (make-flipping-ink +blue+ +green+) +background-ink+ +foreground-ink+
-              :red "red" 7))
+  "Names of inks that cannot be written to a file, and values that are no inks."
+  (gen-member :flipping :other-flipping :background :foreground "red" 7))
+
+(defun unsuitable-ink (name)
+  (case name
+    (:flipping +flipping-ink+)
+    (:other-flipping (make-flipping-ink +blue+ +green+))
+    (:background +background-ink+)
+    (:foreground +foreground-ink+)
+    (t name)))
 
 (defproperty layout.colors.unsuitable-inks-change-nothing
     ((panes (tuple (gen-color-pane) (gen-color-pane) (gen-color-pane)))
-     (options (gen-color-options)) (ink (gen-unsuitable-ink))
+     (options (gen-color-options)) (name (gen-unsuitable-ink))
      (key (gen-member :foreground :background)) (way (gen-member :setter :reinitialize :make)))
     (:suite :mcclim.properties.layout)
-  (flet ((refused-p (function)
-           (handler-case (progn (funcall function) nil)
-             (error () t))))
-    (if (eq way :make)
-        (holds (refused-p (lambda ()
-                            (make-application-frame 'color-frame :frame-manager nil
-                                                                 :descriptors '() key ink))))
-        (with-color-frame (frame panes options)
-          (let ((before (nameless-picture frame)))
-            (holds (refused-p (lambda ()
-                                (cond ((eq way :reinitialize)
-                                       (reinitialize-instance frame key ink))
-                                      ((eq key :foreground)
-                                       (setf (frame-foreground frame) ink))
-                                      (t
-                                       (setf (frame-background frame) ink))))))
-            (holds (equal (subseq options 0 2)
-                          (list (frame-foreground frame) (frame-background frame))))
-            (holds (nearly-equalp before (nameless-picture frame))))))))
+  (let ((ink (unsuitable-ink name)))
+    (flet ((refused-p (function)
+             (handler-case (progn (funcall function) nil)
+               (error () t))))
+      (if (eq way :make)
+          (holds (refused-p (lambda ()
+                              (make-application-frame 'color-frame :frame-manager nil
+                                                                   :descriptors '() key ink))))
+          (with-color-frame (frame panes options)
+            (let ((before (nameless-picture frame)))
+              (holds (refused-p (lambda ()
+                                  (cond ((eq way :reinitialize)
+                                         (reinitialize-instance frame key ink))
+                                        ((eq key :foreground)
+                                         (setf (frame-foreground frame) ink))
+                                        (t
+                                         (setf (frame-background frame) ink))))))
+              (holds (equal (subseq options 0 2)
+                            (list (frame-foreground frame) (frame-background frame))))
+              (holds (nearly-equalp before (nameless-picture frame)))))))))

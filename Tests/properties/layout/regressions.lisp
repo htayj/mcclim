@@ -382,13 +382,13 @@
     layout.colors.unsuitable-inks-change-nothing
   (((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil)
    ((push-button :label "abc") nil nil nil))
-  (nil nil nil) #.+flipping-ink+ :background :setter)
+  (nil nil nil) :flipping :background :setter)
 
 (define-regression layout.colors.unsuitable-inks-change-nothing.reinitialize
     layout.colors.unsuitable-inks-change-nothing
   (((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil)
    ((push-button :label "abc") nil nil nil))
-  (nil nil nil) :red :foreground :reinitialize)
+  (nil nil nil) "red" :foreground :reinitialize)
 
 (define-regression layout.setter.text-size-is-checked.no-lines
   layout.setter.text-size-is-checked :nlines nil)
