@@ -293,7 +293,8 @@
     (let ((colors (multiple-value-list (climi::pane-colors pane))))
       (when (or again (not (equal colors (climi::pane-adopted-colors pane))))
         (climi::adopt-colors pane (first colors) (second colors))
-        (setf (climi::pane-adopted-colors pane) colors)))))
+        (setf (climi::pane-adopted-colors pane) colors)
+        t))))
 
 (define-planted-defect layout.repaint-brings-old-colors-back
     (:suite :mcclim.properties.layout :function climi::update-pane-colors)

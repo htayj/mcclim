@@ -418,7 +418,13 @@ DOMAIN with its trial."
                                     (lambda (original)
                                       (lambda (&rest arguments)
                                         (declare (ignore arguments))
-                                        (funcall original)))))
+                                        (funcall original)))
+                                    (lambda (original)
+                                      (declare (ignore original))
+                                      (lambda (n)
+                                        (error 'sb-int:simple-program-error
+                                               :format-control "odd number of arguments: ~D"
+                                               :format-arguments (list n))))))
       (let ((stale (make-planted-defect :name (planted-defect-name clamp)
                                         :suite (planted-defect-suite clamp)
                                         :function (planted-defect-function clamp)

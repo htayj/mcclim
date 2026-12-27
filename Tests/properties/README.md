@@ -137,15 +137,15 @@ already fail without a defect are left out. For each defect it prints:
 | `PLANTED-CAUGHT` | a pinned case fails | zero |
 | `PLANTED-UNPINNED` | only random trials fail; paste the `pin` line it prints into `regressions.lisp` | nonzero |
 | `PLANTED-SURVIVED` | nothing fails | nonzero |
-| `PLANTED-STALE` | the stand-in does not take the arguments of what it replaces, or calls the original with wrong ones; it catches nothing | nonzero |
+| `PLANTED-STALE` | the stand-in does not take the arguments of what it replaces, or calls the original with wrong ones, or a pinned case ends with an error about arguments or a declared type of values; it catches nothing | nonzero |
 | `PLANTED-MISSED` | the random trials of this seed pass; the pin decides the result | |
 
 It also exits nonzero if there are no defects. A pinned case that only times out
 does not count. Two things to check in its output:
 
-- The condition should be the law failing. SBCL may instead signal a
-  `type-error` because it derived the original's return type for callers in the
-  same file; that says nothing about the law.
+- The condition should be the law failing, or an error that the library signals because
+  of the defect. Return as many values as the original, and of the same types: a second
+  value may become an argument of the caller.
 - A defect may survive because the original is inlined or called directly from
   its own file, not because the law is weak.
 

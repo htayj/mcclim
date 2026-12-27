@@ -304,6 +304,13 @@ because it depends on the machine."
               (report-stale-defect defect **stale-call**)
               (values pinned-p random-p))))))
 
+(defun stand-in-error-p (condition)
+  "Whether CONDITION tells of the arguments or the values of a stand-in, not of the law."
+  (or (typep condition 'program-error)
+      (and (typep condition 'type-error)
+           (search "from the function type declaration" (princ-to-string condition))
+           t)))
+
 (defun try-planted-defect (defect pins properties seed)
   "Return true if a pinned case catches DEFECT. The random trials of SEED run as
 well and are reported, but whether they catch it depends on the seed."
@@ -316,6 +323,9 @@ well and are reported, but whether they catch it depends on the seed."
              (values pin condition
                      (let ((*shrink-failures* (null pin)))
                        (failing-property (first-tried (first pin) properties) seed))))))
+      (when (and pin (stand-in-error-p condition))
+        (setf **stale-call** (format nil "a pinned case ends with ~A"
+                                     (describe-condition condition))))
       (when pin
         (with-descriptor-syntax
           (format t "~&PLANTED-CAUGHT ~(~A~) by ~(~A~)~{ ~S~}~%  condition: ~A~%"
