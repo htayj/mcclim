@@ -49,7 +49,7 @@
     (make-cursor-table port)
     (make-graft port)
     (setf (slot-value port 'pointer)
-          (make-instance 'clim-clx::clx-basic-pointer :port port))
+          (climi::make-instance-for-setup 'clx-basic-pointer :port port))
     (unless (typep port 'ttf-port-mixin)
       (clime:port-all-font-families port))
     (restart-port port)))
@@ -113,11 +113,9 @@
          (width  (xlib:screen-width screen))
          (height (xlib:screen-height screen))
          (region (make-bounding-rectangle 0 0 width height))
-         (graft  (make-instance 'clx-graft :port        port
-                                           :region      region
-                                           :mirror      nil
-                                           :orientation orientation
-                                           :units       units))
-         (mirror (make-instance 'clx-window :mirror root :sheet graft)))
+         (graft  (climi::make-instance-for-setup 'clx-graft
+                                                 :port port :region region :mirror nil
+                                                 :orientation orientation :units units))
+         (mirror (climi::make-instance-for-setup 'clx-window :mirror root :sheet graft)))
     (setf (sheet-direct-mirror graft) mirror)
     graft))

@@ -23,7 +23,7 @@
       (appendf (frame-managers port) (list fm))
       fm))
   (:method ((port basic-port))
-    (make-instance 'standard-frame-manager :port port)))
+    (make-instance-for-setup 'standard-frame-manager :port port)))
 
 ;; FIXME: The spec says the port must "conform to options".  I've added a check
 ;; that the ports match, but we've no protocol for testing the other
