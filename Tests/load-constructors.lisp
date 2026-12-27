@@ -20,5 +20,5 @@
     (sb-int:unencapsulate 'sb-pcl::install-optimized-constructor 'count))
   (assert-loaded-from-checkout)
   (assert (plusp total))
-  (format t "~&Presentation registration installed ~D constructors.~%" registrations)
+  (format t "~&Presentation registration installed ~D constructor~:P.~%" registrations)
   (assert (<= registrations 5)))
