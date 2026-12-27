@@ -863,8 +863,12 @@ Another error stays with the program, but the window that shows errors is gone w
       (unless (port-alive-p port)
         (setf *error-output* (error-output-outside)))
       (cond ((not (port-destroyed-p port))
-             (when lost
-               (frame-terminated frame condition)))
+             (cond ((not lost))
+                   ;; The cleanup of a frame that leaves can meet the lost connection again.
+                   ((frame-ended-p frame)
+                    (leave-ended-frame frame))
+                   (t
+                    (frame-terminated frame condition))))
             ((or lost
                  (and (typep condition 'port-is-terminated)
                       (eq (port-is-terminated-port condition) port)))
