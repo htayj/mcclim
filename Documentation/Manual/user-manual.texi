@@ -728,7 +728,7 @@ user-defined code in response to an event. So what happens when you
 click a presentation?
 
 The frame button press handler visits presentations below the pointer
-and tries to find the innermost applicable presentation. Applicability
+and tries to find the smallest applicable presentation. Applicability
 is decided by testing translators available in the command table:
 
 @itemize @bullet
@@ -740,10 +740,15 @@ is decided by testing translators available in the command table:
 
 @end itemize
 
-If more than one presentation translator matches the same innermost
-presentation, then ties are resolved using the translator with the
-highest priority which may be specified when defining a translator.
-When there is no winner, then one of translators is chosen.
+If more than one presentation translator matches the same presentation,
+the one with the highest @code{:priority} is chosen, which may be specified
+when defining a translator.  Among equals the innermost input context
+decides, and then the translator that was defined first.  A presentation
+whose type is itself what the input context asks for needs no translator of
+yours: the identity translator applies, with the priority 0.
+
+If no presentation applies, the translators from the type
+@code{blank-area} are tried.
 
 When the presentation translator is chosen, it is called to translate
 the presentation to the input context type, and the program control is
@@ -1076,6 +1081,44 @@ not to clear the pane after each command-loop iteration, but to keep the
 output records around and compare them to the new ones that are produced
 during the new iteration.
 
+@cindex scrolling, place of a pane after a redisplay
+@cindex @code{:end-of-page-action}
+If the output is higher than the pane, two options decide which part of it
+the reader sees.  By default the pane follows the text cursor, so it opens
+at the @emph{end} of what the display function writes.  With
+@code{:end-of-page-action :allow} it opens at the top.  An
+incremental redisplay leaves the pane where the reader has scrolled it to;
+without @code{:incremental-redisplay} each redisplay starts again from the
+top or from the end.  A long table or text therefore usually wants both:
+
+@lisp
+(table :application :display-function 'display-table
+                    :incremental-redisplay t
+                    :end-of-page-action :allow)
+@end lisp
+
+@code{(redisplay-frame-pane frame pane :force-p t)} draws the pane from
+scratch, and shows the top or the end again.
+
+@code{updating-output} may enclose a row of a table.  Then only the rows
+that have changed are drawn again:
+
+@lisp
+(defun display-table (frame pane)
+  (formatting-table (pane)
+    (dolist (entry (entries frame))
+      (updating-output (pane :unique-id entry
+                             :cache-value (amount entry))
+        (formatting-row (pane)
+          (formatting-cell (pane) (princ (name entry) pane))
+          (formatting-cell (pane :align-x :right)
+            (princ (amount entry) pane)))))))
+@end lisp
+
+@code{with-output-as-presentation} may enclose a row in the same way; give
+it @code{:single-box t}, so that the whole row is highlighted and not each
+cell.
+
 @node Using presentation types
 @subsection Using presentation types
 @cindex presentation type
@@ -1261,11 +1304,9 @@ is @emph{false}, otherwise @t{nil} is returned.
 @end menu
 
 Menu bar has become essential part of every GUI system, including
-@mcclim{}. Ideally, @mcclim{} should try to use the menu bar provided by
-host window system via @mcclim{} backends, but the current
-@t{clx-backend} doesn't supports native menu bars. That's why it has
-some quirks of its own, like you need to keep mouse button pressed
-while accessing the sub-menus.
+@mcclim{}.  The menu bar is drawn by @mcclim{} itself on every backend.  A
+click on an item opens its sub-menu, which stays open until you choose an
+item, click elsewhere or press @kbd{Escape}.
 
 @node Creating Menu bar
 @subsubsection Creating Menu bar
@@ -1366,7 +1407,7 @@ menu-item to add after it.
 @item keystroke
 If @var{keystroke} is supplied, it will be added to comand tables
 keystroke accelerator table. Value must be a keyboard gesture name
-e.g. @code{(:s :control)} for @kbd{Control + s}.
+e.g. @code{(#\s :control)} for @kbd{Control + s}.
 
 @item text-style
 Either a text style spec or @t{NIL}. It is used to indicate that the
