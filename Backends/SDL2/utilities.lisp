@@ -133,9 +133,10 @@
 (defun call-x11 (name &rest pointers)
   (alx:when-let ((function (cffi:foreign-symbol-pointer name)))
     (destructuring-bind (&optional (a (cffi:null-pointer)) (b (cffi:null-pointer))
-                           (c (cffi:null-pointer)))
+                           (c (cffi:null-pointer)) (d (cffi:null-pointer)))
         pointers
-      (cffi:foreign-funcall-pointer function () :pointer a :pointer b :pointer c :pointer))))
+      (cffi:foreign-funcall-pointer function () :pointer a :pointer b :pointer c :pointer d
+                                                :pointer))))
 
 (cffi:defcallback handle-connection-error :int ((display :pointer))
   (unless (and *x11-display* (cffi:pointer-eq display *x11-display*))
