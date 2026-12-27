@@ -108,6 +108,8 @@
                :documentation "True until the window is shown or gets a place.")
    (show-order :initform nil :accessor sdl2-mirror-show-order
                :documentation "NIL when hidden, higher when shown later.")
+   (focus-order :initform nil :accessor sdl2-mirror-focus-order
+                :documentation "NIL before the window has the keyboard, higher when it got it later.")
    (minimized-p :initform nil :accessor sdl2-mirror-minimized-p)
    (restoring-p :initform nil :accessor sdl2-mirror-restoring-p
                 :documentation "True if the program has asked for the minimized window back.")))

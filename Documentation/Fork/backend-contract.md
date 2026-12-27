@@ -124,7 +124,7 @@ The frame manager decides which panes are such classes (2.9).
 What the mirror must tell the core, as events for the mirrored sheet (2.4):
 its geometry when the window system changes it, that it was shown or hidden, that
 part of it lost its pixels, that the user asked to close it, that it got the
-keyboard.
+keyboard, that no window of the port has the keyboard any more.
 
 The core assumes of a mirror: its region is a rectangle at 0 0, it is placed by a
 translation only, and it clips its children (`Silex/windowing/sheets.lisp`, the
@@ -148,8 +148,9 @@ sheet with the mirror; the core finds the inner sheet. `:x :y` are in the mirror
 | `window-repaint-event` | `:region` in the mirror, or `+everywhere+` | pixels were lost |
 | `window-map-event`, `window-unmap-event` | `:sheet` | shown, hidden |
 | `window-manager-delete-event` | `:sheet` | the user closes the window |
-| `window-manager-focus-event` | `:sheet` | the window got the keyboard |
-| `window-manager-iconify-event`, `window-manager-deiconify-event` | `:sheet` | CLX only |
+| `window-manager-focus-event` | `:sheet` | the window got the keyboard; not for a menu |
+| `window-manager-unfocus-event` | `:sheet` | no window of the port has the keyboard any more; not for a grab |
+| `window-manager-iconify-event`, `window-manager-deiconify-event` | `:sheet` | the user minimised or restored the window |
 | `window-destroy-event` | `:sheet` | CLX only |
 | `window-ime-commit-event` | `:text`, `:sheet` (the focused sheet) | text from an input method (SDL2 only) |
 | selection events | see 2.10 | CLX only |
@@ -387,11 +388,8 @@ geometry and design helpers (`pattern-array`, `%rgba-value`, `uniform-compositum
 | Size of the same frame on the same screen | 200 x 134.643 | 200 x 133.729: the fonts are scaled by 96 dpi, on CLX by the size the X server reports (100 dpi here) | [run] |
 | A fraction in a window size | rounded half up | position floored, size rounded up | [read] `Backends/CLX/window.lisp`, `Backends/SDL2/window.lisp` |
 | Text copied to and from other programs | yes | no | [read]; `fix-sdl2.md` |
-| Iconify and deiconify by the user | events | no event | `fix-sdl2.md` |
 | Size limits, dialog type and transient parent for the window manager | set | not set: SDL2 has no frame manager of its own | [run] the class; [read] the rest |
 | A menu | an override-redirect window | a borderless window, which a window manager may place | `fix-sdl2.md` |
-| A resizable window when it opens | at its place | at 0 0, then moved | `sdl2-geometry.md` |
-| The keyboard after a menu closes, without a window manager | stays with the frame | lost until the window is focused again | `fix-port.md` |
 | A letter typed without Control or Meta | a key event | text of the input method while one is enabled | `fix-port.md` |
 | Name of a letter key | `:\|a\|` | `:a` | `fix-port.md` |
 | Escape | no character | `#\Escape` | `fix-port.md` |
