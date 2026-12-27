@@ -6,6 +6,41 @@
     (dotimes (index (array-total-size array) image)
       (setf (row-major-aref array index) (logior #xFF000000 (* 1021 (1+ index)))))))
 
+;;; Opaque rows, including the change from single pixels to a row at width 16
+
+(defproperty render.opaque-rectangle-rows
+    ((left (gen-integer-in -5 12)) (width (gen-member 1 15 16 17 32 55))
+     (top (gen-integer-in -4 21)) (height (gen-integer-in 1 24))
+     (edge (gen-member -1 0 1/2 3/2 3073/2048 2.25 9))
+     (right (gen-member 11 23/2 26 42 43 47)))
+    (:suite :mcclim.properties.render)
+  (let* ((pixels (pattern-array (render-numbered-image 43 19)))
+         (expected (alexandria:copy-array pixels))
+         (clip (make-rectangle* edge edge right 35/2))
+         (dirty (mcclim-render:fill-image pixels +blue+ left top (+ left width) (+ top height) clip))
+         (x1 43) (y1 19) (x2 0) (y2 0))
+    (dotimes (y 19)
+      (dotimes (x 43)
+        (when (and (<= left x) (< x (+ left width)) (<= top y) (< y (+ top height))
+                   (<= edge (+ x 1/2)) (< (+ x 1/2) right)
+                   (<= edge (+ y 1/2)) (< (+ y 1/2) 35/2))
+          (setf (aref expected y x) (climi::%rgba-value +blue+)
+                x1 (min x1 x) y1 (min y1 y) x2 (1+ x) y2 (1+ y)))))
+    (holds (equalp expected pixels))
+    (holds (region-equal dirty (if (< x1 x2) (make-rectangle* x1 y1 x2 y2) +nowhere+)))))
+
+(define-regression render.opaque-rectangle-rows.offset
+  render.opaque-rectangle-rows 3 16 2 9 3/2 26)
+(define-regression render.opaque-rectangle-rows.clipped
+  render.opaque-rectangle-rows -2 55 -1 24 3073/2048 47)
+
+(define-planted-defect render.opaque-rows-stop-short
+    (:suite :mcclim.properties.render :function mcclim-render:fill-image)
+  (lambda (pixels ink x1 y1 x2 y2 clip)
+    (when (and (typep ink 'color) (rectanglep clip) (>= (- x2 x1) 16))
+      (decf x2))
+    (call-original pixels ink x1 y1 x2 y2 clip)))
+
 ;;; Filling through the strips exposed by a scroll
 
 (defun render-strip-clip (edge rectangles)
