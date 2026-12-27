@@ -21,7 +21,11 @@
 
    #:fails
 
-   #:compilation-signals))
+   #:compilation-signals
+
+   #:start-own-process
+   #:join-own-process
+   #:call-in-own-process))
 
 (cl:in-package #:clim-test-util)
 

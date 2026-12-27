@@ -37,6 +37,11 @@
     (declare (ignore translator))
     nil))
 
+(define-planted-defect presentations.nil-priority-is-last
+    (:suite :mcclim.properties.presentations :function climi::priority)
+  (lambda (translator)
+    (if (eq (climi::name translator) 'literal-nil) -1 (call-original translator))))
+
 (define-planted-defect presentations.low-order-priority-ignored
     (:suite :mcclim.properties.presentations :function climi::priority)
   (lambda (translator)
@@ -52,6 +57,13 @@
   (lambda (low high base stream)
     (declare (ignore high))
     (call-original low '* base stream)))
+
+(define-planted-defect presentations.menu-documents-the-stack
+    (:suite :mcclim.properties.presentations :function document-presentation-translator)
+  (lambda (translator presentation type &rest arguments)
+    (apply #'call-original translator presentation
+           (if (eq (climi::name translator) 'menu-integer) *input-context* type)
+           arguments)))
 
 (define-planted-defect presentations.redefined-translator-goes-last
     (:suite :mcclim.properties.presentations :function climi::add-translator)
@@ -71,6 +83,15 @@
   (lambda (object presentation context-type)
     (declare (ignore object presentation context-type))
     t))
+
+(define-planted-defect presentations.tester-loses-context-type
+    (:suite :mcclim.properties.presentations :function climi::tester)
+  (lambda (translator)
+    (let ((tester (call-original translator)))
+      (if (eq (climi::name translator) 'mixed-case-arguments)
+          (lambda (object &rest arguments)
+            (apply tester object :context-type nil arguments))
+          tester))))
 
 (define-planted-defect presentations.outer-priority-is-ignored
     (:suite :mcclim.properties.presentations :function climi::find-preferred-translator)

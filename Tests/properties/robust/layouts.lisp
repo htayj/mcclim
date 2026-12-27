@@ -342,17 +342,13 @@ the layout."
                     collect (let ((layout layout))
                               (lambda (frame)
                                 (incf steps)
-                                (holds (null (sb-thread:join-thread
-                                              (sb-thread:make-thread
-                                               (lambda ()
-                                                 (handler-case
-                                                     (progn
-                                                       (setf (frame-current-layout frame)
-                                                             layout)
-                                                       nil)
-                                                   (error (condition)
-                                                     (princ-to-string condition)))))
-                                              :timeout 10 :default "It waits")))
+                                (holds (eq :changed
+                                           (join-own-process
+                                            (start-own-process
+                                             (lambda ()
+                                               (setf (frame-current-layout frame) layout)
+                                               :changed))
+                                            :timeout 10 :default "It waits")))
                                 (loop for (name . pane) in panes
                                       do (holds (eq (and (kept-shown-p frame name) t)
                                                     (and (sheet-grafted-p pane) t)))))))))
