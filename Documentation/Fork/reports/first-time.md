@@ -163,6 +163,45 @@ dialog views have particularly long keyword lists. By comparison, 59
 definitions recompiled dispatch code. The counts do not suggest moving
 method definitions past calls or changing the keywords accepted by views.
 
+### Sharing constructors for presentation definitions
+
+SBCL includes constant initarg values in the key for a `make-instance`
+constructor. Putting the call in a macro expansion meant compiling a new
+constructor for every translator name. We saw 24 distinct constructors for
+ordinary translators, eight for actions, four for drag and drop, two for
+command translators and twelve for presentation generic function records.
+Adding the translators to their tables took only 0.3 ms altogether.
+
+The macros now pass the values to ordinary functions. They still create
+new objects and register them at the same point. A redefinition replaces
+the translator but keeps its place. Recompile a program's translator
+definitions to get the new expansions.
+
+We compared `97afa999` with a copy in which we restored the two previous
+presentation files. Each copy had its own build cache. After warming both,
+we ran five pairs of fresh Lisps, alternating the order. No trial compiled
+source files. These are process CPU ms including GC, median (minimum–maximum),
+on a shared machine. The core files are part of the first row. The last row
+is a separate compiled file loaded after the core, not part of the first row.
+
+| Load | Before | After | Median allocation, MB |
+|---|---:|---:|---:|
+| ASDF load of `clim-core` including prerequisites | 2,033 (1,996–2,146) | 1,823 (1,810–1,933) | 382 → 334 |
+| Core files | 781 (773–828) | 618 (604–684) | 154.5 → 106.8 |
+| File defining 50 integer translators | 249.5 (245–265) | 1.06 (0.71–1.21) | 49.7 → 0.29 |
+
+The median of the paired CPU ratios was 90% for the whole load and 78%
+for the core files. In the latter, calls to `pcl-compile` fell from 89 to
+40. The user file went from 50 to zero. Excluding GC it took 178 ms before
+and 1 ms after. Both versions compiled without warnings. We checked the
+50 functions' results, source files and top-level form numbers, then
+loaded the file again and checked for new objects in the same places.
+
+`scripts/test-light core` limits constructor installations for the five
+classes above to five. It failed with 62 when source files also needed
+compiling. With compiled files alone we measured 50. After the change we
+measured one, for the generic function records.
+
 ### Would one compiled file help?
 
 We recorded the ordered file names from ASDF and replayed them with `load`,
