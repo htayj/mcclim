@@ -78,9 +78,14 @@
     (or (eq stream (xlib::display-input-stream display))
         (eq stream (xlib::display-output-stream display)))))
 
+(defun shut-down-socket (stream)
+  (sb-alien:alien-funcall
+   (sb-alien:extern-alien "shutdown" (function sb-alien:int sb-alien:int sb-alien:int))
+   (sb-sys:fd-stream-fd stream) 2))
+
 (defun close-connection (display)
-  "Close DISPLAY when no process waits for a reply. CLX looks whether a connection is closed only
-at the start of a request, and one that waits would read from the closed stream."
+  "Close DISPLAY. A process that waits for a reply would read from a closed stream, so it finds the
+end of the connection first, as when the server is lost."
   (let ((stream (xlib::display-output-stream display)))
     (flet ((close-stream ()
              (handler-case (close stream)
@@ -89,6 +94,7 @@ at the start of a request, and one that waits would read from the closed stream.
       (when (and stream (open-stream-p stream))
         (handler-case (xlib:display-force-output display)
           ((or stream-error xlib:closed-display) ()))
+        (shut-down-socket stream)
         (setf (xlib::buffer-dead display) t)
         (loop repeat 200
               while (xlib::display-pending-commands display)
