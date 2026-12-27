@@ -56,6 +56,9 @@
 
 (defvar *accepting-values-stream* nil)
 
+(defvar *displayed-query* nil
+  "The query whose record is being displayed.")
+
 (defun focused-av-stream ()
   (or *accepting-values-stream*
       (with-application-frame (frame)
@@ -301,12 +304,13 @@
                                   :cache-test #'equal
                                   :parent-cache real-stream)
       (setf (query-record query) *current-updating-output*)
-      (with-drawing-options (real-stream :ink (av-query-ink query))
-        (with-output-as-presentation
-            (real-stream query 'accept-values-query :single-box t)
-          (apply #'prompt-for-accept stream ptype (query-view query)
-                 :display-default nil args)
-          (apply #'query-for-accept stream query args))))
+      (let ((*displayed-query* query))
+        (with-drawing-options (real-stream :ink (av-query-ink query))
+          (with-output-as-presentation
+              (real-stream query 'accept-values-query :single-box t)
+            (apply #'prompt-for-accept stream ptype (query-view query)
+                   :display-default nil args)
+            (apply #'query-for-accept stream query args)))))
     (let ((changed-p (query-changed-p query)))
       (setf (query-changed-p query) nil)
       (values (query-current-value query)
@@ -502,13 +506,16 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
 
 ;;; AV-CHANGE-QUERY is different from AV-SELECT-QUERY and AV-DELETE-QUERY in
 ;;; that it is the result of the acceping the query from inside the dialog.
+;;; A gadget may set its value while the query is displayed. That record is not finished
+;;; and cannot be redisplayed, so then the value is only stored.
 (defun av-change-query (query new-value)
-  (with-av-focus-manager (query av-accept-query t nil)
-    (let ((ptype (query-ptype query)))
-      (if (presentation-typep new-value ptype)
-          (av-update-query query new-value ptype)
-          (av-update-query query new-value nil))
-      (push query *av-updated-queries*))))
+  (let* ((ptype (query-ptype query))
+         (new-ptype (and (presentation-typep new-value ptype) ptype)))
+    (if (eq query *displayed-query*)
+        (av-update-query query new-value new-ptype)
+        (with-av-focus-manager (query av-accept-query t nil)
+          (av-update-query query new-value new-ptype)
+          (push query *av-updated-queries*)))))
 
 (defun av-execute-action (stream continuation resynchronizep)
   (with-av-focus-manager (stream av-accept-query nil resynchronizep)
