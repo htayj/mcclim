@@ -8,7 +8,7 @@
 
 (defmethod compose-label-space
     ((gadget labelled-gadget-mixin) &key (wider 0) (higher 0))
-  (let* ((label (gadget-label gadget))
+  (let* ((label (label-text (gadget-label gadget)))
          (text-style (pane-text-style gadget))
          (as (text-style-ascent text-style gadget))
          (ds (text-style-descent text-style gadget))
@@ -20,7 +20,7 @@
 (defmethod draw-label* ((pane labelled-gadget-mixin) x1 y1 x2 y2
                         &key (ink +foreground-ink+))
   (let* ((text-style (pane-text-style pane))
-         (label (gadget-label pane))
+         (label (label-text (gadget-label pane)))
          (align-x (gadget-label-align-x pane))
          (align-y (gadget-label-align-y pane))
          (as (text-style-ascent text-style pane))

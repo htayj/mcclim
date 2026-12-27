@@ -334,7 +334,7 @@
 
 (defmethod display-title (frame (pane title-pane))
   (declare (ignore frame))
-  (let* ((title-string (title-string pane))
+  (let* ((title-string (label-text (title-string pane)))
          (a (text-style-ascent (pane-text-style pane) pane))
          (tw (text-size pane title-string)))
     (with-bounding-rectangle* (x1 y1 x2 nil :center-x cx) (sheet-region pane)

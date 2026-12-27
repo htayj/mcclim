@@ -116,6 +116,10 @@
                          (make-rgb-color (/ (+ r1 r2) 2) (/ (+ g1 g2) 2) (/ (+ b1 b2) 2)))
     (color-rgb color) (color-rgb other)))
 
+(defun label-text (label)
+  "The text to measure and draw for LABEL, which is NIL if there is none."
+  (or label ""))
+
 (defgeneric compose-label-space (gadget &key wider higher))
 (defgeneric draw-label* (pane x1 y1 x2 y2 &key ink))
 

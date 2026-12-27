@@ -151,6 +151,16 @@
     (funcall function)
     (dispatch-repaint gadget (climi::sheet-visible-region gadget))))
 
+(define-planted-defect layout.missing-label-is-called-nil
+    (:suite :mcclim.properties.layout :function climi::label-text)
+  #'string)
+
+(define-planted-defect layout.slider-asks-for-too-little-space
+    (:suite :mcclim.properties.layout :method (compose-space (climi::slider-pane)))
+  (lambda (pane &key &allow-other-keys)
+    (declare (ignore pane))
+    (make-space-requirement :width 20 :height 20)))
+
 (define-planted-defect layout.new-text-gadgets-call-back
     (:suite :mcclim.properties.layout
      :method (initialize-instance :after (climi::text-editing-gadget)))
