@@ -117,7 +117,9 @@
                               &key (fill-width 80) (break-characters '(#\Space)))
   (let ((stream (make-instance 'column-filling-stream
                                :target target :width (column-fill-width fill-width)
-                               :column (or (stream-line-column target) 0)
+                               :column (or (and (typep target 'fundamental-stream)
+                                                (stream-line-column target))
+                                           0)
                                :breaks break-characters :prefix prefix)))
     (when initially (write-column-prefix stream nil))
     (unless subsequent (setf (slot-value stream 'prefix) nil))
