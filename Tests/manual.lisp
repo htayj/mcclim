@@ -8,6 +8,7 @@
 
 (defparameter *fragments*
   '(("chap-listener.texi" "CLIM-USER> ,Show Class Superclasses" :text)
+    ("extensions.texi" "(require :asdf)" :compiled "START-EDITOR")
     ("extensions.texi" "* (find \"DejaVu Sans Mono\"" :text)
     ("extensions.texi" "(define-gesture-name cookie :timer :cookie)" :free "MY-SHEET")
     ("reference-manual.texi" "(compose-transformations (sheet-native-transformation" :free "SHEET")
@@ -29,7 +30,8 @@
   :OUTLINE           not read if it contains three dots
   :READ              read only
   :FREE name...      compiled with these variables, not evaluated
-  :UNDEFINED name... evaluated, calls functions that the reader has to write")
+  :UNDEFINED name... evaluated, calls functions that the reader has to write
+  :COMPILED name...  the same, but not evaluated")
 
 (defparameter *not-called*
   '("FIND-APPLICATION-FRAME" "RUN-FRAME-TOP-LEVEL" "PREPARE-FOR-SAVE" "DEMODEMO" "RUN-LISTENER"
@@ -104,14 +106,15 @@
          (compile nil `(lambda ,(mapcar #'intern names)
                          (declare (ignorable ,@(mapcar #'intern names)))
                          ,form)))
-        ((and (not (definition-p form)) (calls-p form *not-called*))
+        ((or (eq kind :compiled)
+             (and (not (definition-p form)) (calls-p form *not-called*)))
          (compile nil `(lambda () ,form)))
         (t
          (eval form))))
 
 (defun expected-warning-p (condition kind names)
   (or (typep condition 'sb-kernel:redefinition-warning)
-      (and (eq kind :undefined)
+      (and (member kind '(:undefined :compiled))
            (let ((text (princ-to-string condition)))
              (and (search "undefined function" text)
                   (some (lambda (name) (uiop:string-suffix-p text name)) names))))))
