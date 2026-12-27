@@ -758,7 +758,13 @@ corresponding commands in `command-table' and invoke them using
 ;;; ESA frame mixin
 
 (defclass esa-frame-mixin (command-processor)
-  ((windows :accessor windows)))
+  ((windows :accessor windows)
+   (help-streams :initform '() :accessor help-streams)))
+
+;;; The process of the editor reads the events of its help windows.
+(defmethod run-frame-top-level :around ((frame esa-frame-mixin) &key)
+  (unwind-protect (call-next-method)
+    (mapc #'close (shiftf (help-streams frame) '()))))
 
 (defmethod esa-current-buffer ((esa esa-frame-mixin))
   (first (buffers esa)))
@@ -1043,11 +1049,17 @@ First ask if modified buffers should be saved. If you decide not to save a modif
 
 (defmethod invoke-with-help-stream (frame title continuation)
   (declare (ignore frame))
-  (funcall continuation
-           (open-window-stream
-            :label title
-            :input-buffer (climi::frame-input-buffer *application-frame*)
-            :width 400)))
+  (let* ((editor *application-frame*)
+         (stream (open-window-stream
+                  :port (port editor)
+                  :label title
+                  :input-buffer (climi::frame-input-buffer editor)
+                  :width 400)))
+    (when (typep editor 'esa-frame-mixin)
+      (setf (help-streams editor)
+            (cons stream (remove-if-not (lambda (stream) (frame-manager (pane-frame stream)))
+                                        (help-streams editor)))))
+    (funcall continuation stream)))
 
 (defmacro with-help-stream ((stream title) &body body)
   "Evaluate `body' with `stream' bound to a stream suitable for
