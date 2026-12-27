@@ -483,6 +483,30 @@
     layout.gadget.wheel-turns-pages-by-whole-steps
   ((0 :rational) (4 :single) (4 :single) (4 :single)))
 
+(define-regression layout.gadget.missing-label-is-empty.push-button
+  layout.gadget.missing-label-is-empty push-button ())
+
+(define-regression layout.gadget.missing-label-is-empty.labelling
+  layout.gadget.missing-label-is-empty climi::label-pane ())
+
+(define-regression layout.gadget.missing-label-is-empty.title
+  layout.gadget.missing-label-is-empty title-pane ())
+
+(define-regression layout.gadget.slider-stays-in-its-space.no-labels
+  layout.gadget.slider-stays-in-its-space :vertical nil nil nil nil 3 t)
+
+(define-regression layout.gadget.slider-stays-in-its-space.value
+  layout.gadget.slider-stays-in-its-space :vertical nil "abcd" nil t 100 nil)
+
+(define-regression layout.gadget.slider-stays-in-its-space.horizontal
+  layout.gadget.slider-stays-in-its-space :horizontal "a" nil 5 t 0 t)
+
+(define-regression layout.gadget.slider-stays-in-its-space.horizontal-value
+  layout.gadget.slider-stays-in-its-space :horizontal nil nil nil t 50 nil)
+
+(define-regression layout.gadget.slider-stays-in-its-space.all-of-it
+  layout.gadget.slider-stays-in-its-space :vertical "abcd" "a" 5 t 100 nil)
+
 (define-regression layout.colors.setters-show-at-once.arrow-in-a-rounded-width
     layout.colors.setters-show-at-once
   (((push-button :label "abc") nil nil nil)

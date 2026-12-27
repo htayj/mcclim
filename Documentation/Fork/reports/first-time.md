@@ -557,3 +557,49 @@ There is no longer a large allocation per row of a long edge. Repainting
 scroll bars repeatedly and updating layout after each line still cost time.
 We did not change how often those operations run. We did not repeat the full
 unit or GUI suites for the inlining change.
+
+### Opaque rectangle fills
+
+Where did the remaining difference go? On `d93b27ea`, seven warmed opens
+of the same 800 by 600 window at 96 dpi averaged 135.7 ms of processor time
+on SDL2 and 60.1 ms on CLX-TTF with probes installed. Subtracting nested
+calls, drawing accounted for 50.7 ms of the difference. SDL2 spent 31.1 ms
+on rectangle fills, 19.7 on vectors and 1.5 on glyph masks. The 35 scroll
+bar repaints cost 33.5 ms against 12.2 on CLX, including their drawing.
+Copying 3.12 million pixels into the SDL surface cost 7.9 ms; presenting it
+17 times cost 1.35 ms. The X server's time is not included. There was no
+separate SDL thread in this test. With a separate thread, three waits for
+replies took 4.7 ms elapsed but only 0.05 ms of processor time on average,
+not counting the extra requests to drain the queue for the measurement.
+
+Counting the clipped rectangles on `1126fd1b` gave 18,942,283 writes to
+480,000 pixels, or 39.5 writes per pixel. These counts include the bars'
+backgrounds, arrow boxes and thumbs, but not vector shapes or glyphs.
+The two vertical racks alone accounted for 5,131,442 writes. A repaint
+starting at a child can paint the backgrounds of all its ancestors first.
+
+| Cause | Calls to `handle-repaint` | Calls to `fill-image` | Pixel writes |
+|---|---:|---:|---:|
+| Enabling the window | 24 | 56 | 3,577,824 |
+| Layout after output | 175 | 323 | 2,617,747 |
+| Scrolling | 168 | 352 | 5,045,136 |
+| Other initial redisplay | 29 | 29 | 4,123,752 |
+| First exposure | 24 | 56 | 3,577,824 |
+
+The rectangular clip was already applied once. On SBCL, a solid color
+now goes into the pixel storage vector with one `fill` per row when at
+least 16 pixels remain across. In a trial, doing this for a single column
+made a 200-row fill slower, from 1.16 to 2.80 microseconds. Narrow rows,
+nonrectangular clips and other inks keep the old loop.
+
+A separate processor-time check compared nine alternating batches of 24
+solid 800 by 600 fills with a copy of the old loop. Before the change it
+failed the target of less than 65% of the reference time (78.1%). On
+`51f0c6f5` the median fell from 686 to 156 microseconds (22.8%). In nine
+alternating pairs of opens the median time in `fill-image` fell from 31.94
+to 14.01 ms; the whole open and close went from 128.59 (123.42–134.98) to
+104.99 (94.60–113.38) ms. These are shared-host measurements, not a timing
+threshold in CI. The full arrays and dirty bounds agreed after each of
+816 fills. The render suite passed 77/77 at seed 6540. Both the offset pin
+and trial 3 caught a missing last column in the planted check (`--share
+15/25`). We did not repeat the full unit or GUI suites for this change.

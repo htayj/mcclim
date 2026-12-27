@@ -145,6 +145,7 @@ interface management system."
                                            (:file "stream-options")
                                            (:file "gadgets")
                                            (:file "commands")
+                                           (:file "command-loop")
                                            (:file "menus")
                                            (:file "events")
                                            (:file "stream-pointer")

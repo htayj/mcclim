@@ -66,3 +66,27 @@ place on the screen.
 
 The commands are `Answer`, `Body`, `Dialog`, `Window`, `Menu`, `Destroy` and, after
 `fault-more`, `Clear` and `Leave`. For the translator, click on `row 7`.
+
+## Commands from outside
+
+The forms behind `Documentation/Fork/reports/command-loop.md`, in `commands`.
+`commands.expected` holds the answers.
+
+`start` opens a frame with an application pane and an interactor. The other forms send it
+commands with `execute-command-in-frame` while it waits for one, and `log` returns what the
+commands noted.
+
+    ./oracle.sh eval .../commands/start.lisp
+    ./oracle.sh eval .../commands/send.lisp
+    ./oracle.sh eval .../commands/log.lisp
+    ./oracle.sh eval .../commands/disable.lisp
+    ./oracle.sh eval .../commands/send-note.lisp
+    ./oracle.sh eval .../commands/log.lisp
+    ./oracle.sh eval .../commands/send-partial.lisp
+    ./oracle.sh eval .../commands/log.lisp
+    ./oracle.sh input type --enter 5
+    ./oracle.sh eval .../commands/log.lisp
+    ./oracle.sh eval .../commands/stop.lisp
+
+Not measured: a command that comes while another one runs, and how the question for the
+argument looks.

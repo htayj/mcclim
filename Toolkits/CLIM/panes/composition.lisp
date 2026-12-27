@@ -1762,7 +1762,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
 
 (defun label-pane-margins (pane)
   (let* ((alignment (label-pane-label-alignment pane))
-         (label (clime:label-pane-label pane))
+         (label (label-text (clime:label-pane-label pane)))
          (text-style (pane-text-style pane))
          (line-height (text-style-ascent text-style pane))
          (m0 2)
@@ -1818,7 +1818,7 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
   (declare (ignore region))
   (let* ((region (sheet-region pane))
          (align-x (pane-align-x pane))
-         (label (clime:label-pane-label pane)))
+         (label (label-text (clime:label-pane-label pane))))
     (with-bounding-rectangle* (x1 y1 x2 y2) region
       (multiple-value-bind (ileft itop iright ibottom
                             text-offset text-width text-height
