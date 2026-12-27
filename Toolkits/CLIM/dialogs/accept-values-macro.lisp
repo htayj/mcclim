@@ -365,10 +365,19 @@ keeps its items and its place. An item answers only if COMMAND-TABLE has its com
          ((slot-value frame 'command-table) command-table))
     (funcall function)))
 
+(defun run-own-frame (frame)
+  "Run FRAME, which no program knows, and leave nothing of it. A frame that has a frame manager
+before it runs would only be disabled."
+  (unwind-protect (run-frame-top-level frame)
+    (unless (eq (frame-state frame) :disowned)
+      (destroy-frame frame))))
+
 (defun invoke-accepting-values (stream continuation &rest args
                                 &key own-window view
                                      x-position y-position width height
                                 &allow-other-keys)
+  (unless own-window
+    (setf args (alexandria:remove-from-plist args :frame-manager)))
   (let* ((frame (apply #'make-application-frame 'accept-values
                        :displayer continuation :stream stream
                        :calling-frame
@@ -379,7 +388,7 @@ keeps its items and its place. An item answers only if COMMAND-TABLE has its com
                        args))
          (*accepting-values-stream* frame))
     (if own-window
-        (run-frame-top-level frame)
+        (run-own-frame frame)
         (let* ((pane-frame (pane-frame stream))
                (position (multiple-value-list (stream-cursor-position stream)))
                (old-pretty (frame-pretty-name pane-frame))
