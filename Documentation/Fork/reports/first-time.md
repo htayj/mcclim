@@ -1215,6 +1215,15 @@ The five comparisons on each backend matched for window pixels, record
 classes and edges, start and end cursors, saved margins and the final cursor.
 One pair does not measure the spread of the timings.
 
+Review found two more cases after this measurement. A narrow first cell
+aligned right in a column of width 21 left a gap of 16. Using the visible
+corner as the grid origin added another 16 on each adjustment. The table
+now remembers both the corner and the gap. It also moves both far margins
+with the page and finishes pending text there, so a border around a row or
+text between rows has the same space as before. One limitation remains:
+when a kept multiline body outside the rows moves with the table and is
+later redisplayed on its own, it can still use the old left margin.
+
 ## Opening a window that scrolls
 
 This is a separate test of opening and closing an **additional** window,
