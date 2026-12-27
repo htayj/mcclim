@@ -28,6 +28,14 @@
           (is (eql (= dx offset) (transformation-equal shift standard)))
           (is (eql (= dx offset) (transformation-equal standard shift))))))))
 
+(test transforms.y-inversion
+  (let ((flip (make-scaling-transformation 1 -1))
+        (move (make-translation-transformation 3 7)))
+    (is-true (climi::y-inverting-transformation-p flip))
+    (is-true (climi::y-inverting-transformation-p (compose-transformations move flip)))
+    (is-false (climi::y-inverting-transformation-p (compose-transformations flip flip)))
+    (is-false (climi::y-inverting-transformation-p (make-scaling-transformation -1 1)))))
+
 (test transforms.condition-type-relations
   (is (subtypep 'transformation-error 'error))
 

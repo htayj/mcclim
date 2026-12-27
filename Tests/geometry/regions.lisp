@@ -70,6 +70,20 @@
                     (subtypep t 'coordinate))
                (subtypep 'coordinate 'real))))
 
+(test regions.segment-interpolation
+  (declare (notinline climi::lerp climi::square climi::distance climi::segment-contains-point-p
+                      climi::coordinate= climi::coordinate/= climi::coordinate<= climi::coordinate-between*))
+  (let ((start (make-point 4 -2)))
+    (dolist (fraction '(-1 0 1/4 1/2 1 2))
+      (let ((x (climi::lerp fraction 4 1)) (y (climi::lerp fraction -2 2)))
+        (is (climi::coordinate= (climi::square (* 5 fraction))
+                                (climi::square (climi::distance start (make-point x y)))))
+        (is (eql (not (zerop fraction)) (climi::coordinate/= x 4)))
+        (is (eql (<= 0 fraction) (climi::coordinate<= -2 y)))
+        (is (eql (<= 0 fraction 1) (climi::coordinate-between* 1 x 4)))
+        (is (eql (<= 0 fraction 1) (climi::segment-contains-point-p 4 -2 1 2 x y)))
+        (is-false (climi::segment-contains-point-p 4 -2 1 2 x (1+ y)))))))
+
 (test regions.coordinate-coercion
   (declare (notinline coordinate))
   (dolist (n '(-17 5/7 3.25 1.5d0))
@@ -502,6 +516,25 @@
               (is-false (region-contains-position-p el 300 200)) ; x-aligned tip
               )
             all-ellipses)))
+
+(test regions.ellipse.sector-containment
+  (declare (notinline climi::arc-contains-point-p))
+  (let ((quarter (make-ellipse* 0 0 20 0 0 20 :start-angle 0 :end-angle (/ pi 2))))
+    (dolist (xy '((4 -4) (4 4) (-4 -4) (-4 4)))
+      (destructuring-bind (x y) xy
+        (let ((inside (and (plusp x) (minusp y))))
+          (is (eql inside (climi::arc-contains-point-p 0 (/ pi 2) x y)))
+          (is (eql inside (region-contains-region-p quarter (make-ellipse* x y 1 0 0 1)))))))
+    (is-false (region-contains-region-p quarter (make-ellipse* 5 -1 2 0 0 2)))
+    (is-true (region-contains-region-p quarter (make-ellipse* 0 0 5 0 0 5 :end-angle 1)))))
+
+(test regions.ellipse.full-turn-containment
+  (let ((plain (make-ellipse* 0 0 20 0 0 20))
+        (whole (make-ellipse* 0 0 20 0 0 20 :start-angle 0 :end-angle (* 2 pi))))
+    (dolist (inside (list (make-ellipse* 5 0 2 0 0 2)
+                          (make-ellipse* 0 0 5 0 0 5 :start-angle 5 :end-angle 7)))
+      (is-true (region-contains-region-p plain inside))
+      (is-true (region-contains-region-p whole inside)))))
 
 (test regions.ellipse.default-angles
   (loop for make in (list #'make-ellipse* #'make-elliptical-arc*)

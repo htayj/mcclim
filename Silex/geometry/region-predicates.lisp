@@ -144,6 +144,7 @@
 (defmethod region-contains-region-p ((a standard-ellipse) (b standard-ellipse))
   (and (member (ellipse-outline-side a b) '(:coincident :inside))
        (or (null (ellipse-start-angle a))
+           (>= (- (ellipse-end-angle a) (ellipse-start-angle a)) (* 2 pi))
            (ellipse-sector-contains-ellipse-p a b))))
 
 (defun ellipse-sector-contains-ellipse-p (a b)
