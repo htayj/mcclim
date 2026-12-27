@@ -58,6 +58,83 @@ The backend needs only video and events. Applications using SDL audio or
 other devices must initialize those subsystems themselves. See
 [Starting SDL2](sdl-init.md).
 
+## Loading compiled code in a fresh Lisp
+
+A compiled file still has to run its top-level forms. For instance, loading
+EXIF builds tag tables. The entries are objects. In one profile, 87% of the
+CPU time in `zpb-exif` outside GC went to SBCL compiling CLOS code, not
+reading the file or decoding an image. No application had asked for an image.
+`mcclim` loads the bitmap readers, which depend on Opticl, which depends on
+`pngload`, which depends on `zpb-exif`. JPEG is a separate, much smaller
+part of that load.
+
+We followed the two loads used above: `mcclim` and, for SDL2, then
+`mcclim-sdl2`. On `081ede75` with SBCL 2.6.8 there were 647 compiled files
+(33.2 MB) in the first part and another 135 (5.3 MB) in the second. These
+counts exclude ASDF itself. We used fresh processes and already compiled
+files. These profiles are **CPU shares** on shared machines, not new timings
+of the desktop comparison. The denominator in the first column includes
+loading ASDF and setting up the checkout. The last column covers only the
+additional load, not the complete SDL2 startup.
+
+| Work | `mcclim` | Additional SDL2 |
+|---|---:|---:|
+| SBCL compiling CLOS code inside compiled files | 21.7% | 15.3% |
+| Installing ordinary methods, including their generic function lookup | 15.5% | 8.2% |
+| Other generic function definition and lookup | 2.3% | 2.2% |
+| Class definition | 2.7% | 2.3% |
+| Updating classes and the rest of the class preparation walk | 2.5% | 2.3% |
+| Presentation types and methods, command table operations | 0.5% | — |
+| Loading the SDL foreign library | — | 2.1% |
+| Other code called by top-level forms | 9.4% | 13.8% |
+| Remaining work inside the compiled file loader | 11.6% | 19.7% |
+| GC throughout the load | 4.7% | 7.6% |
+| Setup and work outside those files, including ASDF | 29.2% | 26.6% |
+
+We timed nested calls and subtracted the children and GC. Compiling a
+constructor for a command, for example, is charged to CLOS compilation,
+not command table operations. Hooks on named registration functions only
+see calls made after their definitions are loaded. We recognized presentation
+methods by the generic function named in the expansion. The probes counted
+181 of these methods and 37 type registrations. They are not a count of
+all source macros. Timed calls to `pcl-compile` outside system files, such
+as ASDF's own first dispatches, are in the last row. The instrumented run
+took about 6% more CPU than the mean of the two uninstrumented runs on
+either side. GC can move between files or between the two loads.
+
+The largest single system in the first load was `clim-core/frames` (13%).
+Among its files, `global-commands.lisp` alone accounted for about 2%, mostly
+compilation. Other large files were `exif.lisp` in `zpb-exif` (5%),
+`api.lisp` in `cl-ppcre` (4%) and `pdf.lisp` in `cl-pdf` (2%). Babel's
+encoding files together cost about 5%. CLX uses Babel for window titles
+and the clipboard. `cl-unicode` loads tables of character properties;
+`hash-tables.lisp` was about 1%. `mcclim-fonts/truetype` and `zpb-ttf`
+together were about 1%, including setting up paths, not opening a catalog
+of font files. Of the additional SDL2 load, the binding's `autowrap.lisp`
+was about 16%. CFFI was already present from loading the PNG reader. These
+file figures include the work in the table, not extra costs to add to it.
+
+### Would one compiled file help?
+
+We recorded the ordered file names from ASDF and replayed them with `load`,
+then loaded the same bytes concatenated in order into one SBCL FASL. Across
+three fresh Lisps per case, including setup, median CPU relative to ASDF was:
+
+| Load | ASDF | Separate files | One file |
+|---|---:|---:|---:|
+| `mcclim` | 100% | 89% | 82% |
+| With SDL2 | 100% | 85% | 84% |
+
+The ranges overlapped. The bundle was made in advance. Neither shortcut is a
+replacement for ASDF. The first bare load failed looking for a font because
+`cl-dejavu` looks up registered ASDF components. We included registering that
+system in both shortcuts. The replay could then display text, but did not
+run the `mcclim` action that adds `:clim` to `*features*`. ASDF reported four
+systems loaded instead of 99 with SDL2. A later `load-system` would not know
+what was current. Concatenation also does not avoid any of the top-level work
+and the bundle has to be rebuilt on changes. We would keep normal ASDF
+loading for development.
+
 ## First use, before the changes
 
 SBCL 2.6.8, CLX on a private Xvfb, no window manager, the system already loaded.
@@ -601,8 +678,8 @@ to 14.01 ms; the whole open and close went from 128.59 (123.42–134.98) to
 104.99 (94.60–113.38) ms. These are shared-host measurements, not a timing
 threshold in CI. The full arrays and dirty bounds agreed after each of
 816 fills. The render suite passed 77/77 at seed 6540. Both the offset pin
-and trial 3 caught a missing last column in planted share `15/25`. We did
-not repeat the full unit or GUI suites for this change.
+and trial 3 caught a missing last column in the planted check (`--share
+15/25`). We did not repeat the full unit or GUI suites for this change.
 
 ### Reusing the image on first exposure: considered, not built
 
