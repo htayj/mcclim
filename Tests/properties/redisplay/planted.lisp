@@ -187,12 +187,10 @@
      :method (clear-output-record :after (stream-output-history-mixin)))
   (constantly nil))
 
-(define-planted-defect redisplay.table-is-a-word-of-its-line
-    (:suite :mcclim.properties.redisplay :function climi::format-insert-table)
-  (lambda (record stream move-cursor)
-    (if move-cursor
-        (climi::format-insert-record record stream t)
-        (call-original record stream move-cursor))))
+(define-planted-defect redisplay.cursor-stays-before-a-kept-body
+    (:suite :mcclim.properties.redisplay :function climi::restore-end-cursor)
+  (lambda (record stream)
+    (setf (stream-cursor-position stream) (output-record-start-cursor-position record))))
 
 (define-planted-defect redisplay.line-break-forgets-the-line
     (:suite :mcclim.properties.redisplay :function climi::keep-line-size)
