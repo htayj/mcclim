@@ -31,6 +31,37 @@
                      (holds calls "a new value calls nothing"))))
                type :value-changed-callback #'note options)))))
 
+(defproperty layout.gadget.new-items-keep-only-available-values
+    ((kind (gen-member :list-pane :option-pane))
+     (mode (gen-member :exclusive :nonexclusive))
+     (sequence-type (gen-member 'list 'vector 'string))
+     (letters (gen-string-of "abcd")) (invoke (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let* ((exclusive (eq mode :exclusive))
+         (selected (if exclusive '("B") '("B" "C")))
+         (items (map sequence-type #'identity letters))
+         (expected (loop for value in selected
+                         when (find (char value 0) letters :test #'char-equal)
+                           collect value))
+         (calls '()))
+    (flet ((note (pane value) (push (list pane value) calls)))
+      (layout-with-wrapped (frame kind :mode mode :items '(#\A #\B #\C)
+                                 :value (if exclusive (first selected) selected)
+                                 :value-key #'string :test #'string-equal
+                                 :value-changed-callback #'note)
+        (let ((pane (layout-wrapped-pane frame 'value-gadget)))
+          (layout-frame frame 300 300)
+          (setf (list-pane-items pane :invoke-callback invoke) items)
+          (holds (equalp (list-pane-items pane) items))
+          (let ((value (gadget-value pane)))
+            (if exclusive
+                (holds (equal (first expected) value))
+                (holds (alexandria:set-equal expected value :test #'equal)))
+            (holds (equal calls (when invoke (list (list pane value))))))
+          (when (typep pane 'list-pane)
+            (holds (equalp (map 'vector #'string letters)
+                           (climi::generic-list-pane-item-values pane)))))))))
+
 (defun turn-wheel (pane distance)
   (handle-event pane (make-instance 'climi::pointer-scroll-event
                                     :sheet pane :pointer nil :x 5 :y 5
