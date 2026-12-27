@@ -20,6 +20,13 @@
   (finish-output (find-pane-named *application-frame* 'out)))
 
 (defvar *port-to-end* nil)
+(defvar *asking* nil
+  "A semaphore for a frame that asks the event process while that destroys the port.")
+
+(define-ended-command com-ask ()
+  (let ((port (port *application-frame*)))
+    (sb-thread:signal-semaphore *asking*)
+    (climi::port-modifier-state port)))
 
 (defmethod climi::dispatch-event :before ((sheet climi::top-level-sheet-mixin) event)
   (declare (ignore event))
@@ -27,6 +34,9 @@
     (when (and *port-to-end* (eq port *port-to-end*)
                (member (clim-sys:current-process) (climi::port-processes port)))
       (setf *port-to-end* nil)
+      (when *asking*
+        (sb-thread:wait-on-semaphore *asking* :timeout 30)
+        (sleep 1/2))
       (gui-log:note "DESTROYED BY THE EVENT PROCESS")
       (destroy-port port))))
 
@@ -112,16 +122,22 @@
                    always (climi::port-alive-p port)))
       (destroy-port (find-port)))))
 
-(defun destroy-in-the-event-process ()
+(defun destroy-in-the-event-process (&key asking)
+  (setf *asking* (and asking (sb-thread:make-semaphore)))
   (let* ((port (find-port))
          (processes (climi::port-processes port))
          (idle (make-frame port t))
          (running (make-frame port))
          (runner (start running)))
     (setf *port-to-end* port)
-    (setf (frame-pretty-name idle) "Another name")
-    (disable-frame idle)
-    (enable-frame idle)
+    ;; The port may end in the middle of this.
+    (handler-case (progn (setf (frame-pretty-name idle) "Another name")
+                         (disable-frame idle)
+                         (enable-frame idle))
+      (error (condition)
+        (gui-log:note "Met by the end of the port: ~A" (type-of condition))))
+    (when asking
+      (execute-frame-command running '(com-ask)))
     (check-returned runner)
     (check "the frames left the port" (and (disowned-p idle) (disowned-p running)))
     (wait-for "the event process ended"
@@ -175,6 +191,7 @@
 (destroy-from-outside)
 (check-window-table)
 (destroy-in-the-event-process)
+(destroy-in-the-event-process :asking t)
 (destroy-the-only-port)
 (unless *sdl2*
   (end-the-server))
