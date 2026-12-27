@@ -439,6 +439,14 @@
 
 ;;;; event handler
 
+;;; A press while another one still acts counts as if that had been released before.
+(defmethod handle-event :before ((sb scroll-bar-pane) (event pointer-button-press-event))
+  (with-slots (event-state) sb
+    (when event-state
+      (when (eq (shiftf event-state nil) :dragging)
+        (setf (gadget-value sb :invoke-callback t) (gadget-value sb)))
+      (scroll-bar/update-display sb))))
+
 (defmethod handle-event ((sb scroll-bar-pane) (event pointer-button-press-event))
   (multiple-value-bind (x y) (transform-position (scroll-bar-transformation sb)
                                                  (pointer-event-x event) (pointer-event-y event))

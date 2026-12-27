@@ -1301,3 +1301,13 @@ Franz CLIM ignores events of the wheel. Genera was not asked.
 
 The replay `slider-wheel` turns the wheel over an integer slider. Three properties turn it over an option
 pane, a slider and a scroll bar by random distances whose sum is known, with 3 planted defects.
+
+## A second press on a scroll bar
+
+A press on an arrow of a scroll bar draws the arrow pressed. A second press without a release between
+them, on the thumb of the same bar, began to drag, and nobody painted the arrow again. Now a press first
+ends the one before as if it had been released: the bar is painted again, and a drag calls the
+value-changed callback.
+
+`robust.raster.window-equals-repaint` found this; its new pin has the two presses. Without the change 84
+pixels differ from a full repaint.
