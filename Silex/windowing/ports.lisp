@@ -38,7 +38,17 @@
 (defvar *all-ports* nil)
 (defvar *all-ports-lock* (make-lock "All ports lock."))
 (defvar *opening-ports* '())
-(defvar *port-opened* (sb-thread:make-waitqueue))
+
+(defstruct (port-opening (:constructor make-port-opening (path)) (:copier nil))
+  path
+  (owner (current-process))
+  (ready (make-condition-variable)))
+
+(defun wait-for-port-opening (opening)
+  (let ((ready (port-opening-ready opening)))
+    (loop while (member opening *opening-ports*)
+          do (condition-wait ready *all-ports-lock*))
+    (condition-notify ready)))
 
 (defun find-or-open-port (server-path class initargs)
   ;; An opener can join the old event process, which needs the registry to forget
@@ -52,15 +62,16 @@
                       (when (eq ports *all-ports*)
                         (when port
                           (return-from find-or-open-port (values port t)))
-                        (let ((opening (assoc server-path *opening-ports* :test #'equal)))
+                        (let ((opening (find server-path *opening-ports*
+                                             :key #'port-opening-path :test #'equal)))
                           (cond ((null opening)
-                                 (setf reservation (cons server-path (current-process)))
+                                 (setf reservation (make-port-opening server-path))
                                  (push reservation *opening-ports*)
                                  (return))
-                                ((eq (cdr opening) (current-process))
+                                ((eq (port-opening-owner opening) (current-process))
                                  (return))
                                 (t
-                                 (sb-thread:condition-wait *port-opened* *all-ports-lock*)))))))
+                                 (wait-for-port-opening opening)))))))
            (unless reservation
              (error "Recursive attempt to open the port ~S." server-path))
            (let ((port (apply #'make-instance class :server-path server-path initargs)))
@@ -69,7 +80,7 @@
       (when reservation
         (with-lock-held (*all-ports-lock*)
           (setf *opening-ports* (delete reservation *opening-ports*))
-          (sb-thread:condition-broadcast *port-opened*))))))
+          (condition-notify (port-opening-ready reservation)))))))
 
 (defun find-port (&rest initargs
                   &key (server-path *default-server-path*) &allow-other-keys)

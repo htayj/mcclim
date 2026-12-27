@@ -41,34 +41,54 @@
       (when new (destroy-port new))
       (destroy-port old))))
 
-(test locks.one-port-per-path
-  "The second caller must not construct a second port or see an unfinished one."
+(define-condition test-open-failed (error) ())
+
+(defun check-port-waiters (fail-first)
   (let ((path (lock-test-path))
-        (opening (sb-thread:make-semaphore))
-        (other-ready (sb-thread:make-semaphore))
-        (finished nil)
-        (port nil))
-    (flet ((open-first ()
-             (sb-thread:signal-semaphore opening)
-             (unless (sb-thread:wait-on-semaphore other-ready :timeout 5)
-               (error "The other opener did not start"))
-             (setf finished t)))
-      (let ((other (start-own-process
-                    (lambda ()
-                      (sb-thread:wait-on-semaphore opening)
-                      (sb-thread:signal-semaphore other-ready)
-                      (multiple-value-bind (second foundp) (find-port :server-path path)
-                        (values second foundp finished))))))
-        (unwind-protect
-             (progn
-               (setf port (find-port :server-path path :during-open #'open-first))
-               (multiple-value-bind (second foundp ready) (join-own-process other :timeout 5)
-                 (is (eq port second))
-                 (is (and foundp ready))))
-          (sb-thread:signal-semaphore opening)
-          (let ((second (join-own-process other :timeout 5)))
-            (when (and second (not (eq second port))) (destroy-port second)))
-          (when port (destroy-port port)))))))
+        (waiting (sb-thread:make-semaphore))
+        (waiters '())
+        (threads '())
+        (first nil))
+    (flet ((watch-wait (function cv lock &rest args)
+             (when (and (eq lock climi::*all-ports-lock*)
+                        (not (member (clim-sys:current-process) waiters)))
+               (push (clim-sys:current-process) waiters)
+               (sb-thread:signal-semaphore waiting))
+             (apply function cv lock args))
+           (open-first ()
+             (loop repeat 3 do
+               (push (start-own-process
+                      (lambda () (multiple-value-list (find-port :server-path path))))
+                     threads))
+             (loop repeat 3 do
+               (unless (sb-thread:wait-on-semaphore waiting :timeout 5)
+                 (error "Not all three callers waited for the first opener")))
+             (when fail-first (error 'test-open-failed))))
+      (sb-int:encapsulate 'clim-sys:condition-wait 'port-waiters #'watch-wait)
+      (unwind-protect
+           (progn
+             (handler-case (setf first (find-port :server-path path :during-open #'open-first))
+               (test-open-failed () (is (not (null fail-first)))))
+             (let* ((answers (loop for thread in threads
+                                   collect (join-own-process thread :timeout 5)))
+                    (winner (or first (caar answers))))
+               (is (every #'consp answers))
+               (is (every (lambda (answer) (eq winner (car answer))) answers))
+               (is (= (if fail-first 1 0) (count nil answers :key #'second)))))
+        (sb-int:unencapsulate 'clim-sys:condition-wait 'port-waiters)
+        (dolist (thread threads)
+          (when (sb-thread:thread-alive-p thread)
+            (sb-thread:terminate-thread thread))
+          (sb-thread:join-thread thread :default nil))
+        (dolist (port climi::*all-ports*)
+          (when (equal path (climi::port-server-path port))
+            (destroy-port port)))))))
+
+(test locks.one-port-per-path
+  (check-port-waiters nil))
+
+(test locks.three-waiters-after-error
+  (check-port-waiters t))
 
 (test locks.port-lost-before-publication
   (let* ((path (lock-test-path))

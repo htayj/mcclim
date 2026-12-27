@@ -59,7 +59,9 @@ any outer ones. A recursive lock helps only on the same object in the same proce
 connection, the opener joins the old loop. That loop has to forget the lost port before it
 can end. Neither could proceed. Now an opener reserves its parsed path, constructs outside
 the lock and publishes under the lock. Another opener of that path waits on a condition
-variable, releasing the mutex. A throw also removes the reservation and wakes the waiters.
+variable private to that reservation, releasing the mutex. A throw also removes the
+reservation. On either exit the opener wakes one waiter, which wakes the next before
+retrying. A new reservation or a different path cannot take away that wakeup.
 A recursive open of the identical path in the constructor signals an error. A port already
 lost or destroyed during construction is not put back on the list. The result and found
 flag for ordinary callers are unchanged. Initializers on different paths can now overlap.
@@ -69,7 +71,9 @@ running the real `port-terminated`. The bounded join failed before the change: ‚
 could not forget its port during initialization‚Äù. This exercises the dependency, not SDL2
 itself. Also checked by this suite: competing openers, a throw and early loss of a port.
 
-The port cases alone passed all 6 checks after the change.
+The first port cases alone passed all 6 checks after the change. The follow-up uses the
+CLIM-SYS condition functions and stops three callers just as they wait on one reservation,
+with the first constructor either returning normally or signalling an error.
 
 ## A queue predicate can wait for a producer
 
@@ -86,6 +90,8 @@ removed. A discarding peek may retry a predicate if another process changes the 
 a predicate that continually changes the head can prevent progress. The caller's own
 outer locks are still held. This change does not move event compression out of the lock:
 methods used for event data and region arithmetic there must not wait for a producer.
+
+The first combined run, including the queue cases, passed all 15 checks.
 
 ## Limits of the audit
 
