@@ -2249,6 +2249,7 @@
    ;; ports and frame managers
    #:note-input-focus-changed
    #:find-frame-type
+   #:prepare-classes
    #:note-frame-pretty-name-changed
    #:note-frame-icon-changed
    #:note-frame-command-table-changed

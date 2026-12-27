@@ -4,6 +4,7 @@
 @menu
 * Preparing a saved image::
 * Frame redefinition semantics::
+* Classes and several processes::
 * Frame and sheet icons::
 * Frame and sheet names::
 * Frame and sheet shrinking::
@@ -107,6 +108,25 @@ example-frame will be reinitialized with:
                                 :pretty-name "hellobo"
                                 :pointer-documentation T)
 @end example
+
+@node Classes and several processes
+@section Classes and several processes
+
+SBCL finalizes a class when it is first needed, and that is not safe if
+several processes need it at the same time.  @cl{typep} can signal
+@samp{failed AVER: (< I 2)} if a superclass was finalized after its
+subclasses, and @cl{make-instance} can make an instance without its
+default initargs.  Loading @mcclim{} and @cl{make-application-frame}
+prevent this for the classes of @mcclim{} and for all classes based on
+them, such as your frames, panes and gadgets.
+
+@deffn {Function} {@symbol{prepare-classes,clime}} &rest class-names
+
+Prepares the classes named @var{class-names} and all their subclasses,
+too.  Call it once, after your classes are defined and before several
+processes use them, if these classes are not based on classes of
+@mcclim{}.
+@end deffn
 
 @node Frame and sheet icons
 @section Frame and sheet icons
