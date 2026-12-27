@@ -16,3 +16,9 @@ Before the fixes, `scripts/properties --suite presentations --seed 4301` passed
 132 of 138 checks: `nil-priority`, `menu-context`, `argument-names` and their
 three pins failed. With the three fixes the same run passed all 138 checks.
 The menu property uses a test frame manager; no graphical replay was run.
+
+# Frames
+
+- `(setf frame-manager)`, and `disown-frame` followed by `adopt-frame`, keep the state of
+  a frame but make its panes anew. Output in the old panes is not carried over. Panes are
+  kept only across a change of the layout, see `kept-panes.md`.
