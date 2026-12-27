@@ -195,6 +195,11 @@
 (define-regression layout.setter.gadget-setting.radio-box layout.setter.gadget-setting
   :orientation 2 0 (0 1) :column ((push-button :label "abc")) t)
 
+(define-regression layout.setter.gadget-setting.edge-rounded-to-two-floats
+  layout.setter.gadget-setting
+  :orientation 20 14 (0 5) :column
+  ((toggle-button :label "abc" :value t) (push-button :label "abc")) nil)
+
 (define-regression layout.setter.gadget-setting.alignment layout.setter.gadget-setting
   :alignment 0 0 (1 2) :row () nil)
 
@@ -477,3 +482,10 @@
 (define-regression layout.gadget.wheel-turns-pages-by-whole-steps.sideways-and-small
     layout.gadget.wheel-turns-pages-by-whole-steps
   ((0 :rational) (4 :single) (4 :single) (4 :single)))
+
+(define-regression layout.colors.setters-show-at-once.arrow-in-a-rounded-width
+    layout.colors.setters-show-at-once
+  (((push-button :label "abc") nil nil nil)
+   ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil (:fix :roman 5))
+   ((option-pane :items ("ab" "cdefg" "h") :value "h") nil nil nil))
+  (nil nil nil) (nil nil (:fix :roman 14)) t nil)

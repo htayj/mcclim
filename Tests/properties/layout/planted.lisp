@@ -361,3 +361,7 @@
   (lambda (value min-value max-value tolerance)
     (declare (ignore tolerance))
     (alexandria:clamp value min-value max-value)))
+
+(define-planted-defect layout.neighbour-of-a-rounded-edge-is-repainted
+    (:suite :mcclim.properties.layout :function climi::left-over-p)
+  (constantly nil))
