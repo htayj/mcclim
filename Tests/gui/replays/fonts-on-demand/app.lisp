@@ -1,5 +1,20 @@
 (in-package #:clim-user)
 
+(defvar *looking-up-name* nil)
+(defvar *lock-violations* nil)
+
+(defmethod climi::invoke-with-port-locked :before
+    ((port mcclim-truetype:ttf-port-mixin) continuation)
+  (declare (ignore continuation))
+  (when *looking-up-name*
+    (sb-ext:atomic-push :port-lock *lock-violations*)))
+
+(defmethod slot-unbound :before
+    (class (port mcclim-truetype:ttf-port-mixin) (slot (eql 'mcclim-truetype::font-dpi)))
+  (declare (ignore class))
+  (when (sb-thread:holding-mutex-p mcclim-truetype:*zpb-font-lock*)
+    (sb-ext:atomic-push :dpi-under-font-lock *lock-violations*)))
+
 (defun check-fonts (port)
   (let* ((loaders (slot-value port 'mcclim-truetype::font-loader-cache))
          (plain (make-text-style :fix :roman 12))
@@ -12,11 +27,13 @@
                             (clim-test-util:start-own-process
                              (lambda ()
                                (sb-thread:wait-on-semaphore gate)
-                               (climb:text-style-mapping port named)))))
+                               (let ((*looking-up-name* t))
+                                 (climb:text-style-mapping port named))))))
              (fonts (progn (sb-thread:signal-semaphore gate 4)
                            (mapcar #'clim-test-util:join-own-process readers)))
              (sans (climb:text-style-mapping port (make-text-style :sans-serif :roman 12)))
              (families (clime:port-all-font-families port)))
+        (assert (null *lock-violations*))
         (assert (every (lambda (font) (eq font sans)) fonts))
         (assert (eq first (climb:text-style-mapping port plain)))
         (assert (find "DejaVu Serif" families :key #'clime:font-family-name :test #'equal))
