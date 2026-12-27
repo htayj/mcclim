@@ -22,6 +22,7 @@
 (defvar *port-to-end* nil)
 (defvar *asking* nil
   "A semaphore for a frame that asks the event process while that destroys the port.")
+(defvar *destroying* (sb-thread:make-semaphore))
 
 (define-ended-command com-ask ()
   (let ((port (port *application-frame*)))
@@ -35,7 +36,8 @@
                (member (clim-sys:current-process) (climi::port-processes port)))
       (setf *port-to-end* nil)
       (when *asking*
-        (sb-thread:wait-on-semaphore *asking* :timeout 30)
+        (sb-thread:signal-semaphore *destroying*)
+        (check "the frame asks" (sb-thread:wait-on-semaphore *asking* :timeout 30))
         (sleep 1/2))
       (gui-log:note "DESTROYED BY THE EVENT PROCESS")
       (destroy-port port))))
@@ -130,14 +132,20 @@
          (running (make-frame port))
          (runner (start running)))
     (setf *port-to-end* port)
-    ;; The port may end in the middle of this.
-    (handler-case (progn (setf (frame-pretty-name idle) "Another name")
-                         (disable-frame idle)
-                         (enable-frame idle))
-      (error (condition)
-        (gui-log:note "Met by the end of the port: ~A" (type-of condition))))
-    (when asking
-      (execute-frame-command running '(com-ask)))
+    (let ((changes (sb-thread:make-thread
+                    (lambda ()
+                      ;; The port may end in the middle of this.
+                      (handler-case (progn (setf (frame-pretty-name idle) "Another name")
+                                           (disable-frame idle)
+                                           (enable-frame idle))
+                        (error (condition)
+                          (gui-log:note "Met by the end of the port: ~A" (type-of condition))))
+                      :returned))))
+      (when asking
+        (check "the event process begins to destroy the port"
+               (sb-thread:wait-on-semaphore *destroying* :timeout 30))
+        (execute-frame-command running '(com-ask)))
+      (check-returned changes))
     (check-returned runner)
     (check "the frames left the port" (and (disowned-p idle) (disowned-p running)))
     (wait-for "the event process ended"
