@@ -1119,7 +1119,7 @@ calculated by `drei-bounding-rectangle*'."
                                               old-x1 old-y1 old-x2 old-y2))))
     (when (active drei)
       (climi::scroll-extent* stream (stream-text-cursor stream)))
-    (finish-output stream)))
+    (force-output stream)))
 
 ;;; Drei pane redisplay.
 

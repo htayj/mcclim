@@ -39,6 +39,10 @@
   (when-let ((medium (%sheet-medium pane)))
     (setf (medium-foreground medium) ink)))
 
+(defmethod (setf pane-background) :after (ink (pane clim-stream-pane))
+  (when-let ((medium (%sheet-medium pane)))
+    (setf (medium-background medium) ink)))
+
 (defmethod adopt-text-style ((pane clim-stream-pane) text-style)
   (let ((old-style (stream-own-text-style pane))
         (medium (%sheet-medium pane)))
@@ -127,7 +131,7 @@
         (apply (car display-function)
                frame pane (cdr display-function))
         (funcall display-function frame pane))
-    (finish-output pane)))
+    (force-output pane)))
 
 (defmethod spacing-value-to-device-units ((pane extended-output-stream) x)
   (etypecase x
@@ -203,10 +207,13 @@
                   (subtypep 'clim-stream-pane specializer))))
          (compute-applicable-methods function (list pane +everywhere+))))
 
+(defun painted-by-stream-methods-p (pane)
+  (and (drawn-by-stream-methods-p pane #'handle-repaint)
+       (drawn-by-stream-methods-p pane #'repaint-sheet)))
+
 (defmethod growth-keeps-pixels-p ((pane clim-stream-pane))
   (and (null (sheet-children pane))
-       (drawn-by-stream-methods-p pane #'handle-repaint)
-       (drawn-by-stream-methods-p pane #'repaint-sheet)))
+       (painted-by-stream-methods-p pane)))
 
 (defmethod window-clear ((pane clim-stream-pane))
   (stream-clear-output-history pane)

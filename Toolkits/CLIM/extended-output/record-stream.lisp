@@ -319,14 +319,20 @@ add output recording facilities. It is not instantiable."))
 ;;; and make it also collect SCROLL-EXTENT requests.
 (defvar *changing-stream* nil)
 (defvar *deferred-stream-changes* nil)
+(defvar *deferred-stream-finishes* nil
+  "The streams of *DEFERRED-STREAM-CHANGES* for which FINISH-OUTPUT was called.")
 (defmacro with-deferred-stream-changes ((stream) &body body)
   `(if *changing-stream*
        (progn ,@body)
        (let ((*changing-stream* ,stream)
-             (*deferred-stream-changes* '()))
+             (*deferred-stream-changes* '())
+             (*deferred-stream-finishes* '()))
          (unwind-protect (progn ,@body)
            (loop for stream in (remove-duplicates *deferred-stream-changes*) do
-             (stream-finish-output stream))))))
+             (if (and (painted-later-p stream)
+                      (not (member stream *deferred-stream-finishes*)))
+                 (stream-force-output stream)
+                 (stream-finish-output stream)))))))
 
 (defmethod stream-force-output :around ((stream standard-output-recording-stream))
   (if *changing-stream*
@@ -334,9 +340,11 @@ add output recording facilities. It is not instantiable."))
       (call-next-method)))
 
 (defmethod stream-finish-output :around ((stream standard-output-recording-stream))
-  (if *changing-stream*
-      (push stream *deferred-stream-changes*)
-      (call-next-method)))
+  (cond (*changing-stream*
+         (push stream *deferred-stream-changes*)
+         (push stream *deferred-stream-finishes*))
+        (t
+         (call-next-method))))
 
 (defmacro with-stream-history-locked ((stream state) &body body)
   (check-type state keyword)
@@ -355,6 +363,17 @@ add output recording facilities. It is not instantiable."))
                     (if (output-record-p dirty-region)
                         (copy-bounding-rectangle dirty-region)
                         dirty-region))))
+
+(defvar *streams-painted-later* '()
+  "The streams whose dirty region this process leaves alone for now.")
+
+(defmacro with-painting-later ((stream) &body body)
+  "Whatever would paint STREAM in BODY makes it dirty instead. A flush must follow BODY."
+  `(let ((*streams-painted-later* (cons ,stream *streams-painted-later*)))
+     ,@body))
+
+(defun painted-later-p (stream)
+  (member stream *streams-painted-later*))
 
 (defun stream-pop-dirty-region (self)
   (with-stream-history-locked (self :dirty-region)
@@ -958,7 +977,9 @@ add output recording facilities. It is not instantiable."))
       (stream-replay stream region-1))))
 
 (defmethod repaint-sheet :around ((stream output-recording-stream) region)
-  (declare (ignore region))
+  (when (painted-later-p stream)
+    (stream-add-dirty-region stream region)
+    (return-from repaint-sheet))
   (unless (eq (output-history-lock-owner (stream-output-history stream))
               (clim-sys:current-process)))
   (with-stream-history-locked (stream :repaint-sheet)
