@@ -255,6 +255,35 @@
                   "the text is at ~S, its record at ~S" ink
                   (mapcar #'round (list x1 y1 x2 y2)))))))))
 
+(defun growth-colors-inside (session x1 y1 x2 y2)
+  "The colors that the window shows inside a rectangle of the pane, without its edges."
+  (let ((pixels (robust-window-pixels (growth-session-window session)))
+        (native (sheet-native-transformation (growth-session-pane session)))
+        (colors '()))
+    (loop for y from 2 below 198
+          do (loop for x from 2 below 198
+                   do (multiple-value-bind (u v)
+                          (untransform-position native (+ x 1/2) (+ y 1/2))
+                        (when (and (< (+ x1 2) u (- x2 2)) (< (+ y1 2) v (- y2 2)))
+                          (pushnew (aref pixels y x) colors)))))
+    colors))
+
+(defproperty repaint.filled-areas-are-filled
+    ((transformation (gen-member :move :fraction :scaling :flip :rotation))
+     (width (gen-integer-in 40 110)) (height (gen-integer-in 40 110)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (classify transformation)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (growth-session-pane session)))
+       (setf (sheet-transformation pane) (growth-transformation transformation)
+             (sheet-region pane) (make-rectangle* 0 0 width height))
+       (holds (equal (growth-colors-inside session 0 0 width height) '(#xffffffff)))
+       (draw-rectangle* pane 10 10 30 30 :ink +red+)
+       (force-output pane)
+       (holds (equal (growth-colors-inside session 10 10 30 30) '(#xffff0000)))))))
+
 (defproperty repaint.scrolling-moves-pixels
     ((distances (list (gen-member 1 7 30 100 -1 -7 -30 -100) :min-length 1 :max-length 3)))
     (:suite :mcclim.properties.repaint :cost :heavy)
@@ -365,3 +394,14 @@
 (define-planted-defect repaint.slanted-edges-are-painted-in-part
     (:suite :mcclim.properties.repaint :function climi::region-of-rectangles)
   #'identity)
+
+(define-regression repaint.filled-areas-are-filled.pin-1
+  repaint.filled-areas-are-filled :rotation 60 50)
+
+(define-planted-defect repaint.slanted-rectangles-are-outlines
+    (:suite :mcclim.properties.repaint
+     :method (medium-draw-rectangle* (mcclim-render::render-medium-mixin t t t t t)))
+  (lambda (medium x1 y1 x2 y2 filled)
+    (call-original medium x1 y1 x2 y2
+                   (and filled (rectilinear-transformation-p
+                                (climi::medium-device-transformation medium))))))
