@@ -137,6 +137,7 @@ already fail without a defect are left out. For each defect it prints:
 | `PLANTED-CAUGHT` | a pinned case fails | zero |
 | `PLANTED-UNPINNED` | only random trials fail; paste the `pin` line it prints into `regressions.lisp` | nonzero |
 | `PLANTED-SURVIVED` | nothing fails | nonzero |
+| `PLANTED-STALE` | the stand-in does not take the arguments of what it replaces, or calls the original with wrong ones; it catches nothing | nonzero |
 | `PLANTED-MISSED` | the random trials of this seed pass; the pin decides the result | |
 
 It also exits nonzero if there are no defects. A pinned case that only times out
