@@ -56,4 +56,5 @@ two cases. Both are pinned.
   `app-scigraph-dialog`, `app-draw-text-dialog`, `drei-cursor`, `drei-wide-line`,
   `tall-input-cursor` and `app-editor-overlap`. All pass, and no expectation had to change. Of the
   78 pictures 16 differ, those of `app-text-field`, `app-editor-overlap` and `fields-shown-again`.
-  Their fields are 20 pixels narrower. In `app-text-field` the window is, too.
+  Only the right edges of their fields moved, by 20 pixels, and in `app-text-field` the window got
+  narrower with the field, by 20 pixels on CLX and by 5 on SDL2.
