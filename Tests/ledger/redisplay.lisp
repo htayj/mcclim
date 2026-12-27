@@ -100,6 +100,29 @@
         (redisplay-output-record record pane t 1 2 50 60)
         (is (equal '(51 62) (start)))))))
 
+(test ledger.redisplay-moved-drawings
+  "Moving a group marks its cached row without saving a rectangle for every leaf."
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let* ((pane (find-pane-named frame 'plain))
+           (climi::*current-updating-output* (make-instance 'standard-updating-output-record))
+           (row (make-instance 'standard-updating-output-record
+                               :parent-updating-output climi::*current-updating-output*))
+           (group (with-output-to-output-record (pane)
+                    (dotimes (x 20) (draw-rectangle* pane x 0 (1+ x) 10))))
+           (boxes 0))
+      (add-output-record group row)
+      (is (eq :select (climi::output-record-dirty row)))
+      (sb-int:encapsulate 'make-bounding-rectangle 'move
+        (lambda (function x1 y1 x2 y2)
+          (incf boxes)
+          (funcall function x1 y1 x2 y2)))
+      (unwind-protect
+           (climi::with-stream-redisplaying (pane)
+             (climi::move-output-record group 3 4))
+        (sb-int:unencapsulate 'make-bounding-rectangle 'move))
+      (is (eq :modify (climi::output-record-dirty row)))
+      (is (zerop boxes) "Made ~D rectangles moving 20 drawings" boxes))))
+
 (test ledger.decache-child-output-record
   "The child leaves the cache only when the old elements are asked for."
   (with-updating-box (pane record size)
