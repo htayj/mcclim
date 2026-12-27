@@ -48,6 +48,11 @@ When the option is a plist then additionally this plist is prepended
 to initargs applied to the function @code{reinitialize-instance}.
 @end itemize
 
+Panes with the same name stay when their definition is the same, or when
+the pane is given by its type and options were only added or changed.
+Other panes are made anew. After an error in the new definition a frame
+goes on with the panes and layouts that it had.
+
 The following initargs when present in the class definition are
 applied to @code{reinitialize-instance}: @code{:current-layout},
 @code{:pretty-name}, @code{:icon}, @code{:command-table},

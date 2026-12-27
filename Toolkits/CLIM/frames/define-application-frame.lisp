@@ -21,32 +21,10 @@
   (setf (slot-value pane 'name) name)
   pane)
 
-(defun try-reinitialize-pane (pane type &rest initargs)
-  (when-let* ((pane-class (find-concrete-pane-class *pane-realizer* type))
-              (inner-pane (find-pane-of-type pane pane-class)))
-    (when-let ((parent (sheet-parent inner-pane)))
-      (sheet-disown-child parent inner-pane))
-    (cond
-      ((member type '(:application :interactor :pointer-documentation :command-menu))
-       (multiple-value-bind (pane-options wrapper-options wrapper-space)
-           (separate-clim-pane-initargs
-            (if (intersection initargs '(:scroll-bar :scroll-bars))
-                initargs
-                (list* :scroll-bars (ecase type
-                                      (:interactor :vertical)
-                                      (:application t)
-                                      (:pointer-documentation nil)
-                                      (:command-menu t))
-                       initargs)))
-         (setf inner-pane (apply #'reinitialize-pane inner-pane pane-options))
-         (apply #'wrap-stream-pane inner-pane wrapper-space wrapper-options)))
-      ((keywordp type)
-       (multiple-value-bind (pane-options wrapper-options wrapper-space)
-           (separate-clim-pane-initargs initargs)
-         (setf inner-pane (apply #'reinitialize-pane inner-pane pane-options))
-         (apply #'wrap-clim-pane inner-pane wrapper-space wrapper-options)))
-      (t
-       (apply #'reinitialize-pane inner-pane initargs)))))
+(defstruct (pane-definition (:copier nil) (:predicate nil))
+  "An element of the option :PANES. OPTIONS has the initargs of a pane given by its type, as
+lists of the keyword, the form of its value and a function that returns the value."
+  name form maker (type nil) (options '()))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defgeneric find-pane-class-constructor (type &rest options)
@@ -90,30 +68,24 @@ that name is defined with DEFINE-PANE-TYPE.")
     (t
      `(make-pane ',type :name ',name ,@options))))
 
-(defun generate-ensure-pane (spec reinitialize-panes)
+(defun generate-pane-definition (spec)
   (with-current-source-form (spec)
     (destructuring-bind (name type &rest options) spec
       (unless (symbolp name)
         (error "~@<~S is not a valid pane name. It must be a symbol.~@:>" name))
-      (if (and reinitialize-panes (symbolp type) (not (defined-pane-type-p type)))
-          (with-gensyms (pane)
-            `(let ((,pane (assoc-value ,reinitialize-panes ',name :test #'eq)))
-               (or (and ,pane (try-reinitialize-pane ,pane ',type ,@options))
-                   ,(generate-make-pane name type options))))
-          (generate-make-pane name type options)))))
+      `(make-pane-definition
+        :name ',name :form ',(rest spec)
+        :maker (lambda () ,(generate-make-pane name type options))
+        ,@(when (and (symbolp type) (not (defined-pane-type-p type)))
+            `(:type ',type
+              :options (list ,@(loop for (key value) on options by #'cddr
+                                     collect `(list ',key ',value (lambda () ,value))))))))))
 
-(defun generate-panes-for-layout-form (panes reinitialize)
-  `(list
-    ,@(loop for spec in panes
-            for (name . nil) = spec
-            collect `(cons ',name ,(generate-ensure-pane spec reinitialize)))))
+(defun generate-pane-definitions (panes)
+  `(list ,@(mapcar #'generate-pane-definition panes)))
 
-(defun generate-panes-constructor (panes)
-  `(lambda (fm frame)
-     (declare (ignore fm))
-     (or (frame-panes-for-layout frame)
-         (setf (frame-panes-for-layout frame)
-               ,(generate-panes-for-layout-form panes nil)))))
+(defun make-named-pane (definition)
+  (cons (pane-definition-name definition) (funcall (pane-definition-maker definition))))
 
 (defun generate-layout-constructor (panes layouts)
   `(lambda (fm frame)
@@ -128,32 +100,200 @@ that name is defined with DEFINE-PANE-TYPE.")
                  ,@layouts))))))
 
 (defun generate-reinitialize-instance (class-name panes layouts)
-  (with-gensyms (old-panes)
-    ;; what about inherited methods? perhaps this should be a function that is
-    ;; called fro mthe method reinitialize-instance defined in frames.lisp?
-    `(defmethod reinitialize-panes-and-layouts ((frame ,class-name))
-       (setf (frame-panes-constructor frame)
-             ,(generate-panes-constructor panes)
-             (frame-layout-constructor frame)
-             ,(generate-layout-constructor panes layouts))
-       (let ((all-layouts ',layouts))
-         (setf (slot-value frame 'layouts) all-layouts)
-         (unless (member (frame-current-layout frame) all-layouts
-                         :key #'car :test #'eq)
-           (setf (slot-value frame 'current-layout) (car (first all-layouts)))))
-       (when-let* ((fm (frame-manager frame))
-                   (,old-panes (frame-panes-for-layout frame)))
-         (with-bounding-rectangle* (:width width :height height)
-             (frame-top-level-sheet frame)
-           (changing-space-requirements ()
-             (with-look-and-feel-realization (fm frame)
-               (disown-frame-panes fm frame)
-               (setf (frame-panes-for-layout frame) nil)
-               (generate-panes fm frame))
-             (layout-frame frame width height)))
+  ;; what about inherited methods? perhaps this should be a function that is
+  ;; called fro mthe method reinitialize-instance defined in frames.lisp?
+  `(defmethod reinitialize-panes-and-layouts ((frame ,class-name))
+     (redefine-panes-and-layouts frame
+                                 ,(generate-pane-definitions panes)
+                                 ,(generate-layout-constructor panes layouts)
+                                 ',layouts)))
+
+;;; A frame that is shown when its class is defined again
+
+(defparameter *wrapped-pane-types*
+  '(:application :interactor :pointer-documentation :command-menu)
+  "The types of panes that are made with their borders, label and scroll bars.")
+
+(defun changed-pane-options (old new)
+  "The options that differ in the definition NEW of a pane from those in OLD, and whether the pane
+can take them. It cannot take the default of an option that is gone."
+  (let* ((elsewhere (append +space-requirement-initargs+
+                            (when (member (pane-definition-type new) *wrapped-pane-types*)
+                              (list* :scroll-bar :display-time :display-after-commands
+                                     +clim-pane-wrapper-initargs+))))
+         (old-options (remove-if (lambda (option) (member (first option) elsewhere))
+                                 (pane-definition-options old)))
+         (new-options (remove-if (lambda (option) (member (first option) elsewhere))
+                                 (pane-definition-options new))))
+    (values (loop for (key form value) in new-options
+                  for old-option = (assoc key old-options)
+                  unless (and old-option (equal form (second old-option)))
+                    collect key and collect (funcall value))
+            (and (pane-definition-type new)
+                 (eq (pane-definition-type old) (pane-definition-type new))
+                 (null (set-difference old-options new-options :key #'first))))))
+
+(defun reinitialization-takes-p (pane options)
+  "Whether REINITIALIZE-INSTANCE accepts OPTIONS for PANE. Some are only for MAKE-INSTANCE."
+  (let ((keywords (loop for slot in (c2mop:class-slots (class-of pane))
+                        append (c2mop:slot-definition-initargs slot))))
+    (dolist (method (append (compute-applicable-methods #'reinitialize-instance (list pane))
+                            (compute-applicable-methods #'shared-initialize (list pane t))))
+      (multiple-value-bind (more allp) (function-keywords method)
+        (when allp
+          (return-from reinitialization-takes-p t))
+        (setf keywords (append more keywords))))
+    (loop for key in options by #'cddr
+          always (member key keywords))))
+
+(defun pane-of-definition (definition pane)
+  "The pane inside PANE that has the type of DEFINITION, if that is given by its type."
+  (when-let* ((type (pane-definition-type definition))
+              (class (find-concrete-pane-class *pane-realizer* type nil)))
+    (find-pane-of-type pane class)))
+
+(defun put-in-place-of (pane other)
+  "Give PANE the parent of OTHER, and return a function that takes it back."
+  (let ((old-parent (sheet-parent pane))
+        (new-parent (sheet-parent other)))
+    (flet ((move (from to)
+             (when from (sheet-disown-child from pane))
+             (when to (sheet-adopt-child to pane))))
+      (when new-parent
+        (sheet-disown-child new-parent other))
+      (move old-parent new-parent)
+      (lambda () (move (sheet-parent pane) old-parent)))))
+
+(defun take-first-options (pane other)
+  "Let PANE have the sizes and the display time that OTHER was made with, and return a function
+that takes them back."
+  (let ((sizes (pane-first-size-options pane))
+        (display-time (and (typep pane 'clim-stream-pane) (pane-display-time pane))))
+    (flet ((take (sizes display-time)
+             (setf (pane-first-size-options pane) sizes)
+             (when (typep pane 'clim-stream-pane)
+               (setf (slot-value pane 'display-time) display-time
+                     (pane-needs-redisplay pane) display-time))))
+      (take (pane-first-size-options other)
+            (and (typep other 'clim-stream-pane) (pane-display-time other)))
+      (lambda () (take sizes display-time)))))
+
+(defun plan-named-pane (new old pane)
+  "Return the pane for the definition NEW in a list with its name, and if it keeps the pane
+inside PANE, which was made for the definition OLD, a function that puts that into its place.
+Nothing that is shown changes before the function is called. It returns a function that takes
+all back and one that gives the pane its new options."
+  (if (and old (equal (pane-definition-form old) (pane-definition-form new)))
+      (values (cons (pane-definition-name new) pane) nil)
+      (let* ((made (make-named-pane new))
+             (new-pane (pane-of-definition new (cdr made)))
+             (old-pane (and old new-pane (pane-of-definition new pane))))
+        (multiple-value-bind (options possiblep)
+            (if old-pane (changed-pane-options old new) (values '() nil))
+          (if (and possiblep
+                   (eq (class-of old-pane) (class-of new-pane))
+                   (reinitialization-takes-p old-pane options))
+              (values (if (eq new-pane (cdr made))
+                          (cons (car made) old-pane)
+                          made)
+                      (lambda ()
+                        (let ((take-back-options (take-first-options old-pane new-pane))
+                              (put-back (put-in-place-of old-pane new-pane)))
+                          (values (lambda ()
+                                    (funcall take-back-options)
+                                    (funcall put-back))
+                                  (lambda ()
+                                    (when options
+                                      (apply #'reinitialize-instance old-pane options)))))))
+              (values made nil))))))
+
+(defun install-panes-and-layouts (frame definitions constructor layouts)
+  (setf (frame-pane-definitions frame) definitions
+        (frame-layout-constructor frame) constructor
+        (slot-value frame 'layouts) layouts)
+  (unless (member (frame-current-layout frame) layouts :key #'car :test #'eq)
+    (setf (slot-value frame 'current-layout) (car (first layouts)))))
+
+(defun lay-out-again (frame &optional functions)
+  "Build the layout of FRAME, call FUNCTIONS, and put it into the window."
+  (with-bounding-rectangle* (:width width :height height) (frame-top-level-sheet frame)
+    (let ((*before-panes-are-shown* functions))
+      (generate-panes (frame-manager frame) frame))
+    (layout-frame frame width height)))
+
+(defun forget-panes (panes kept)
+  "Output to the elements of PANES that are not among KEPT is an error from now on."
+  (loop for (nil . pane) in panes
+        unless (rassoc pane kept)
+          do (map-over-sheets (lambda (sheet)
+                                (when (and (typep sheet 'basic-pane)
+                                           (not (sheet-grafted-p sheet)))
+                                  (setf (pane-awaits-layout-p sheet) nil)))
+                              pane)))
+
+(defun replace-named-panes (frame definitions constructor layouts)
+  "Show the panes of DEFINITIONS in FRAME. After an error it shows the old ones."
+  (let ((old-definitions (frame-pane-definitions frame))
+        (old-constructor (frame-layout-constructor frame))
+        (old-layouts (frame-layouts frame))
+        (old-panes (frame-panes-for-layout frame))
+        (panes '()) (exchanges '()) (undo '()) (finish '()) (donep nil))
+    (dolist (new definitions)
+      (let ((name (pane-definition-name new)))
+        (multiple-value-bind (pane exchange)
+            (plan-named-pane new (find name old-definitions :key #'pane-definition-name)
+                             (assoc-value old-panes name :test #'eq))
+          (push pane panes)
+          (when exchange
+            (push exchange exchanges)))))
+    (setf panes (nreverse panes))
+    (changing-space-requirements ()
+      (unwind-protect
+           (progn
+             (disown-frame-panes (frame-manager frame) frame)
+             (dolist (exchange exchanges)
+               (multiple-value-bind (take-back give-options) (funcall exchange)
+                 (push take-back undo)
+                 (push give-options finish)))
+             (install-panes-and-layouts frame definitions constructor layouts)
+             (setf (frame-panes-for-layout frame) panes)
+             (lay-out-again frame finish)
+             (setf donep t))
+        (unless donep
+          (disown-frame-panes (frame-manager frame) frame)
+          (mapc #'funcall undo)
+          (install-panes-and-layouts frame old-definitions old-constructor old-layouts)
+          (setf (frame-panes-for-layout frame) old-panes)
+          (lay-out-again frame))))
+    (forget-panes old-panes panes)))
+
+;;; An instance stays obsolete if an error leaves UPDATE-INSTANCE-FOR-REDEFINED-CLASS, and the
+;;; next access to it calls that again.
+(defvar *redefined-frames* nil
+  "NIL, or a list of one list of functions, each of which reinitializes a frame.")
+
+(defun note-redefined-frame (function)
+  (if *redefined-frames*
+      (push function (first *redefined-frames*))
+      (funcall function)))
+
+(defun reinitialize-redefined-frames (class-name)
+  (let ((functions (let ((*redefined-frames* (list '())))
+                     (make-instances-obsolete (find-class class-name))
+                     (map-over-ports (lambda (port)
+                                       (map-over-frames #'frame-name :port port)))
+                     (first *redefined-frames*))))
+    (mapc #'funcall (reverse functions))))
+
+(defun redefine-panes-and-layouts (frame definitions constructor layouts)
+  (cond ((and (frame-manager frame) (frame-panes-for-layout frame))
+         (with-look-and-feel-realization ((frame-manager frame) frame)
+           (replace-named-panes frame definitions constructor layouts))
          ;; This is to ensure that we start a new iteration of the top-level
          ;; loop with new bindings etc.
-         (signal 'frame-layout-changed :frame frame)))))
+         (signal 'frame-layout-changed :frame frame))
+        (t
+         (install-panes-and-layouts frame definitions constructor layouts))))
 
 (defun geometry-specification-p (thing)
   (and (alexandria:proper-list-p thing)
@@ -325,7 +465,7 @@ that name is defined with DEFINE-PANE-TYPE.")
           :top-level-lambda (lambda (,frame-arg)
                               (,(car top-level) ,frame-arg
                                ,@(cdr top-level)))
-          :panes-constructor ,(generate-panes-constructor panes)
+          :pane-definitions ,(generate-pane-definitions panes)
           :layout-constructor ,(generate-layout-constructor panes layouts)
           ,@geometry
           ,@user-default-initargs)
@@ -335,23 +475,24 @@ that name is defined with DEFINE-PANE-TYPE.")
 
        ,@(if (car reinitialize-frames)
              `((defmethod update-instance-for-redefined-class :after
-                   ((*application-frame* ,name) as ds pl &rest initargs)
+                   ((frame ,name) as ds pl &rest initargs)
                  (declare (ignore as ds pl initargs))
-                 (reinitialize-instance
-                  *application-frame*
-                  ,@(and (rest reinitialize-frames) reinitialize-frames)
-                  ,@(and current-layout-p `(:current-layout ',current-layout))
-                  ,@(and pretty-name-p    `(:pretty-name ,pretty-name))
-                  ,@(and icon-supplied-p  `(:icon ,icon))
-                  ,@(and command-table-p  `(:command-table
-                                            (find-command-table
-                                             ',(first command-table))))
-                  ,@(and menu-bar-p       `(:menu-bar ',menu-bar))
-                  ,@(and pdoc-bar-p       `(:pointer-documentation
-                                            ,pointer-documentation))))
-               (make-instances-obsolete (find-class ',name))
-               (map-over-ports (lambda (p)
-                                 (map-over-frames #'frame-name :port p))))
+                 (note-redefined-frame
+                  (lambda ()
+                    (let ((*application-frame* frame))
+                      (reinitialize-instance
+                       frame
+                       ,@(and (rest reinitialize-frames) reinitialize-frames)
+                       ,@(and current-layout-p `(:current-layout ',current-layout))
+                       ,@(and pretty-name-p    `(:pretty-name ,pretty-name))
+                       ,@(and icon-supplied-p  `(:icon ,icon))
+                       ,@(and command-table-p  `(:command-table
+                                                 (find-command-table
+                                                  ',(first command-table))))
+                       ,@(and menu-bar-p       `(:menu-bar ',menu-bar))
+                       ,@(and pdoc-bar-p       `(:pointer-documentation
+                                                 ,pointer-documentation)))))))
+               (reinitialize-redefined-frames ',name))
              `((defmethod update-instance-for-redefined-class :after
                    ((instance ,name) as ds pl &rest initargs)
                  (declare (ignore instance as ds pl initargs)))))
