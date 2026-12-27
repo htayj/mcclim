@@ -62,6 +62,15 @@ and raster images are for output.
   - Now: it does not.
   - Do: give the body a new `:cache-value`, or report the change with
     `note-output-record-child-changed`, or repaint with `dispatch-repaint`.
+- **A redisplay without `:incremental-redisplay` scrolls the pane back.** (G, F)
+  - Before: with `:end-of-page-action :allow`, or if the display function writes no text, the pane
+    stayed where the reader had scrolled it to.
+  - Now: it goes to its top. Without `:allow` a pane with text goes to the end of the text, as before.
+    An incremental redisplay leaves the pane where it is; it went to the end of the text. With
+    `:force-p t` it begins again at the top or the end.
+  - Do: `:incremental-redisplay t` to keep the place of the reader, and `:end-of-page-action :allow`
+    to open at the top. A display function can choose the place itself with `scroll-extent` in
+    `(with-output-recording-options (pane :draw t) ...)`.
 - **`replay` does not record what it draws.** (S, F) Do: add the record to the history yourself if
   you used `replay` to copy it.
 - **A record whose edges you set yourself.** Before, the parent found the new size by a walk over all
