@@ -1191,3 +1191,10 @@ outside the tree that does the same no longer gets the call.
 and without a default and with a changing number of rows, and `layout.dialog.fields-keep-their-records`
 checks that equal identifiers find the same record. Three planted defects belong to them. The replay
 `fields-shown-again` does the same on both backends.
+
+Run on the branch with `next` at `4ec08740`: `scripts/test` PASS with 87 warnings as in the baseline; the
+suites layout (132 checks), input (170), redisplay (66) and robust (244) pass; 21 of 21 planted defects of
+layout are caught by their pins and by random trials. On CLX and SDL2 the replays `fields-shown-again`,
+`app-text-field`, `app-emptied-field`, `app-dialog-cancel`, `text-field-newline` and `app-editor-overlap`
+pass. `fields-shown-again` fails on `feb22579` with the assertion above, on both backends.
+`Examples/text-size-test.lisp` was started once by hand on both and shows its text.
