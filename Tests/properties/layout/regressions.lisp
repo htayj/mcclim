@@ -166,3 +166,28 @@
 
 (define-regression layout.open.display-is-like-any-other.lower-than-its-margins
     layout.open.display-is-like-any-other 101 1 "")
+
+(define-regression layout.setter.label.pin-1 layout.setter.label
+  :row (push-button :label "a") ((push-button :label "b")) ("abcabcabcabc" "abcabc") 0 nil)
+
+(define-regression layout.setter.label.pin-2 layout.setter.label
+  :column (toggle-button :label "abcabc") ((push-button :label "b" :width 30)) ("abc" "a") 0 t)
+
+(define-regression layout.setter.text-style.pin-1 layout.setter.text-style
+  :row (list-pane :items ("ab" "cdefg" "h") :value "h") ((push-button :label "abc"))
+  ((:fix :roman 14) (:serif :bold 9)) 0 nil)
+
+(define-regression layout.setter.editable.pin-1 layout.setter.editable
+  (text-field :value "abc") () t nil)
+
+(define-regression layout.setter.stream-text-style.pin-1 layout.setter.stream-text-style
+  ((:write :frame) (:set :new 12) (:write :frame) (:write :new)))
+
+(define-regression layout.setter.stream-text-style.pin-2 layout.setter.stream-text-style
+  ((:style 8 ((:set :new 12) (:write :frame) (:write :new))) (:write :frame)))
+
+(define-regression layout.setter.stream-text-style.pin-3 layout.setter.stream-text-style
+  ((:ink nil ((:set :new 12) (:write :frame))) (:write :frame)))
+
+(define-regression layout.setter.stream-text-style.pin-4 layout.setter.stream-text-style
+  ((:style 10 ((:record nil ((:set :frame 12) (:write :frame))) (:write :frame))) (:write :frame)))

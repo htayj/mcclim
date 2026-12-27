@@ -111,20 +111,38 @@
         (setf (cursor-extent cursor) (values 0 ds))
         (setf (cursor-visibility cursor) editable)))))
 
+(defmethod forget-text-measures ((gadget text-editing-gadget))
+  (when (sheet-grafted-p gadget)
+    (fix-cursors gadget)))
+
 (defmethod note-sheet-grafted :after ((gadget text-editing-gadget))
   (fix-cursors gadget))
 
 (defmethod initialize-instance :after ((gadget text-editing-gadget) &key value)
   (setf (gadget-value gadget :invoke-callback t) value))
 
-(defmethod (setf editable-p) :after (new-value (object text-editing-gadget))
-  (setf (cursor-visibility (edit-cursor object)) new-value))
+(defmethod (setf editable-p) :around (new-value (object text-editing-gadget))
+  (let ((old-value (editable-p object)))
+    (multiple-value-prog1 (call-next-method)
+      (unless (eq (not old-value) (not new-value))
+        (setf (cursor-visibility (edit-cursor object)) (and new-value t))
+        (note-pane-contents-changed object)))))
 
 (defmethod gadget-value ((sheet text-editing-gadget))
   (internal-buffer-string (editor-buffer sheet)))
 
+(defmethod gadget-current-selection ((gadget text-editing-gadget))
+  (let ((slide (find-slide gadget :select)))
+    (when (mark-attached-p slide)
+      (let ((string (slide-string slide)))
+        (unless (emptyp string)
+          string)))))
+
 (defmethod (setf gadget-value) (new-value (sheet text-editing-gadget) &rest args)
   (declare (ignore args))
+  (let ((selection (find-slide sheet :select)))
+    (when (mark-attached-p selection)
+      (detach-mark selection)))
   (smooth-clean-buffer (editor-buffer sheet) (edit-cursor sheet))
   (insert-gadget-text sheet new-value)
   (change-space-requirements sheet)

@@ -130,7 +130,16 @@ not the accessor of the medium."
     :initarg :default-text-style
     :initform *default-text-style*
     :accessor medium-default-text-style
-    :type text-style)))
+    :type text-style)
+   ;; The medium of a recording stream takes over a new text style of the stream, but not
+   ;; while a text style is bound.
+   (followed-text-style
+    :initform nil
+    :accessor followed-text-style)
+   (text-style-bindings
+    :initform 0
+    :type fixnum
+    :accessor text-style-bindings)))
 
 (defmethod (setf graphics-state) ((new-gs graphics-state) (gs graphics-state))
   #+(or) "This is a no-op, but :after methods don't work without a primary method.")

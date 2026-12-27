@@ -32,6 +32,9 @@
 (defclass gadget-dialog-view (gadget-view)
   ())
 
+(defclass iconic-view (gadget-view)
+  ())
+
 (defclass pointer-documentation-view (textual-view)
   ())
 
@@ -47,6 +50,8 @@
 (defparameter +gadget-menu-view+ (make-instance 'gadget-menu-view))
 
 (defparameter +gadget-dialog-view+ (make-instance 'gadget-dialog-view))
+
+(defparameter +iconic-view+ (make-instance 'iconic-view))
 
 (defparameter +pointer-documentation-view+ (make-instance 'pointer-documentation-view))
 

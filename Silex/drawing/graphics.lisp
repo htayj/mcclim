@@ -89,10 +89,10 @@ or a sheet, at this moment.")
            (when (and transformation
                       (not (identity-transformation-p transformation)))
              (compose-transformations old transformation))))
-    (macrolet ((with-options (bindings &body body)
+    (macrolet ((with-options ((bindings &key enter leave) &body body)
                  ;; What the body assigns is undone, whether an option was given
                  ;; or not.
-                 (loop for (place compute) in bindings
+                 (loop for (place compute restore) in bindings
                        for old = (gensym "OLD")
                        for new = (gensym "NEW")
                        collect `(,old ,place) into variables
@@ -100,23 +100,35 @@ or a sheet, at this moment.")
                          collect `(,new (funcall ,compute ,old)) into variables
                          and collect `(when ,new (setf ,place ,new)) into sets
                        collect `(unless (eq ,place ,old)
-                                  (setf ,place ,old))
+                                  (setf ,place ,(if restore `(funcall ,restore ,old) old)))
                          into undo
                        finally (return `(let* ,variables
-                                          (unwind-protect (progn ,@sets ,@body)
-                                            ,@(nreverse undo)))))))
+                                          (unwind-protect (progn ,enter ,@sets ,@body)
+                                            ,@(nreverse undo)
+                                            ,leave))))))
       (flet ((call-with-options (state)
                (let ((*foreground-ink* (medium-foreground state))
-                     (*background-ink* (medium-background state)))
-                 (with-options (((medium-ink state) #'compute-ink)
-                                ((medium-line-style state) #'compute-line)
-                                ((medium-text-style state) #'compute-text)
-                                ((medium-line-direction state) #'compute-ldir)
-                                ((medium-page-direction state) #'compute-pdir)
-                                ((medium-transformation state) #'compute-transformation)
-                                ((medium-region state)))
-                   (with-clipping-region (medium clipping-region)
-                     (funcall func medium))))))
+                     (*background-ink* (medium-background state))
+                     (binds-text-style-p (or text-style text-family text-face text-size))
+                     (followed (followed-text-style state)))
+                 (flet ((style-to-restore (old)
+                          ;; STATE may have taken over a new style of its stream.
+                          (if (and (not binds-text-style-p) (eq old followed))
+                              (followed-text-style state)
+                              old)))
+                   (with-options ((((medium-ink state) #'compute-ink)
+                                   ((medium-line-style state) #'compute-line)
+                                   ((medium-text-style state) #'compute-text #'style-to-restore)
+                                   ((medium-line-direction state) #'compute-ldir)
+                                   ((medium-page-direction state) #'compute-pdir)
+                                   ((medium-transformation state) #'compute-transformation)
+                                   ((medium-region state)))
+                                  :enter (when binds-text-style-p
+                                           (incf (text-style-bindings state)))
+                                  :leave (when binds-text-style-p
+                                           (decf (text-style-bindings state))))
+                     (with-clipping-region (medium clipping-region)
+                       (funcall func medium)))))))
         (declare (dynamic-extent #'call-with-options))
         (invoke-with-medium-state #'call-with-options medium)))))
 

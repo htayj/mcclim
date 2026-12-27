@@ -125,6 +125,8 @@
    ;; Flags
    (replacep :accessor query-replace-p :initform t)
    (invalidp :accessor query-invalid-p :initform nil)
+   (condition :accessor query-condition :initform nil
+              :documentation "The error that refused the text of the user, or NIL.")
    (changedp :accessor query-changed-p :initform nil))
   (:default-initargs
    :query-identifier    (alexandria:required-argument :query-identifier)
@@ -141,6 +143,7 @@
         (query-current-value query) value
         (query-replace-p query) nil
         (query-invalid-p query) (null ptype)
+        (query-condition query) nil
         (query-changed-p query) t))
 
 ;;; Text that could not be parsed is kept without a type.
@@ -312,13 +315,24 @@
 
 
 ;;; Operators defined below manipualte the whole stream.
+(defgeneric display-invalid-queries (frame stream query-info)
+  (:documentation "Called when the user leaves the dialog STREAM and values are missing or
+invalid. QUERY-INFO has a list for each of them: the query, its query identifier, and the
+condition that refused the input, or NIL. The fields are shown in red anyway.")
+  (:method (frame stream query-info)
+    (declare (ignore frame stream query-info))))
+
 (defun av-verify (av)
-  (let ((all-good-p t))
+  (let ((query-info '()))
     (domap (query (queries av))
       (unless (av-query-ok-p query)
-        (setf (query-invalid-p query) t
-              all-good-p nil)))
-    all-good-p))
+        (setf (query-invalid-p query) t)
+        (push (list query (query-identifier query) (query-condition query))
+              query-info)))
+    (when query-info
+      (display-invalid-queries (if (typep av 'application-frame) av (pane-frame av))
+                               av (nreverse query-info)))
+    (null query-info)))
 
 (defun av-submit (av)
   (when (av-verify av)

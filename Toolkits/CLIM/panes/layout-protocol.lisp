@@ -441,6 +441,12 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
   (declare (ignore pane client))
   nil)
 
+(defun note-pane-contents-changed (pane)
+  "Give PANE the space that its contents ask for now, if there is any, and paint it."
+  (change-space-requirements pane)
+  (when (sheet-grafted-p pane)
+    (dispatch-repaint pane +everywhere+)))
+
 ;;; CHANGING-SPACE-REQUIREMENTS macro
 
 ;;; KLUDGE CHANGING-SPACE-REQUIREMENTS implementation is not correct -- the

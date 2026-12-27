@@ -13,6 +13,23 @@ contain, not what it does. The groups of behaviour differences the tests accept 
 means that its argument list allows every call the Genera list allows. "absent"
 means that Franz does not export the name; for a setf function, that none was found.
 
+## On purpose
+
+These were measured on Genera or read in the source of Franz, and decided otherwise here. The
+notes for applications are in `../../reports/missing-names.md`.
+
+- **Points and boxes do not change in place.** `(setf point-x)`, `(setf rectangle-min-x)`,
+  `(setf bounding-rectangle*)` and the like are left out. On Genera a line made from a point that
+  is moved keeps its old box, and a setter on the region of a sheet changes the sheet without a
+  notification.
+- **A setter of a shown pane shows.** `(setf gadget-label)`, `(setf pane-foreground)`,
+  `(setf pane-text-style)`, `(setf stream-output-history)` and `(setf silica:gadget-editable-p)`
+  paint the pane, and it gets the space it needs within the window. Genera only stores the value.
+- **`command-callback` waits** until the frame reads its next command. In Franz the gadget beeps
+  when the frame is busy.
+- **`display-invalid-queries` does nothing by default;** the fields turn red. Franz shows a
+  window.
+
 ## A. Calls of Genera that the fork rejects (3)
 
 The column *Spec* is the status the ledger gives the fork against the specification.
