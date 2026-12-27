@@ -30,7 +30,7 @@
 
 (defun native-enough-namestring (pathname &optional
                                  (defaults *default-pathname-defaults*))
-  (native-namestring (enough-namestring pathname defaults)))
+  (native-namestring (pathname (enough-namestring pathname defaults))))
 
 ;;;; CLIM/UI utilities
 

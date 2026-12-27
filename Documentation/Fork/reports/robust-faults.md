@@ -57,6 +57,23 @@ Property names are without `robust.null.` or `robust.raster.`.
 
 Causes come from backtraces and reading the code. No fix was tried.
 
+### Slanted sheets
+
+A slanted sheet has a transformation that is not rectilinear, such as a rotation by 0.4.
+
+- Drawing through five nested clipping regions with output recording takes more than 24 s of CPU
+  time, without recording 0.24 s. The time goes into the region algebra, `over-sweep-bands`; the
+  operation that asks for it is not known yet. The replay `transformed-sheet` therefore does not
+  settle on SDL2 and is listed in `scripts/sdl2-known-failures.txt`. It passes on CLX.
+- Two nested clips draw in about 10 ms instead of 6.4 ms, because both regions are tested for
+  each pixel. Their common outline is no longer computed.
+- On CLX the edges of nested clips are off by less than a pixel. The X server draws the masks
+  with corners at whole pixels.
+- The dashes of a rectangle start at another corner if its medium mirrors than if its sheet does:
+  `repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner`, a known failure.
+- The renderer scales the thickness of a line with the sheet, CLX does not.
+- A pane that is disowned leaves its picture until its parent is repainted.
+
 ## Seen once
 
 One run of `fault-two-frames faults` met "Unsafe concurrent operations" on a hash table

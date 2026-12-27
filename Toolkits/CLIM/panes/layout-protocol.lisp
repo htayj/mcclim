@@ -502,7 +502,6 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
 (defmethod change-space-requirements :around
     ((pane layout-protocol-mixin) &rest space-req-keys
      &key resize-frame &allow-other-keys)
-  (declare (ignore space-req-keys))
   (if *changing-space-requirements*
       (let ((frame (pane-frame pane)))
         ;; FIXME we should not eagerly invalidate all requirements when
@@ -512,7 +511,11 @@ during the current execution of CHANGING-SPACE-REQUIREMENTS.")
         (invalidate-space-requirements pane)
         (if (or resize-frame (frame-resize-frame frame))
             (pushnew frame (car *changed-space-requirements*))
-            (pushnew pane  (cdr *changed-space-requirements*))))
+            (pushnew pane  (cdr *changed-space-requirements*)))
+        ;; The end of the batch lays out the frame, so that here the pane only
+        ;; takes the new values.
+        (unless (top-level-sheet-pane-p pane)
+          (apply #'call-next-method pane :resize-frame nil space-req-keys)))
       (call-next-method)))
 
 (defmethod note-space-requirements-changed :around (sheet pane)

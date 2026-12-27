@@ -61,3 +61,13 @@
     (flet ((x-at (y)
              (+ (* (- y y1) (/ (- x2 x1) (- y2 y1))) x1)))
       (values (x-at top) top (x-at bottom) bottom))))
+
+(define-planted-defect geometry.every-polygon-is-convex
+    (:suite :mcclim.properties.geometry :function climi::convex-polygon-p)
+  (constantly t))
+
+(define-planted-defect geometry.complement-contains-what-differs
+    (:suite :mcclim.properties.geometry
+     :method (region-contains-region-p (climi::standard-region-complement bounding-rectangle)))
+  (lambda (a b)
+    (not (region-intersects-region-p a (region-complement b)))))

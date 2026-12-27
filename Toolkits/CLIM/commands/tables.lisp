@@ -112,29 +112,25 @@
         (errorp (error 'command-table-not-found :command-table-name name))
         (t nil)))
 
+(defun make-standard-command-table (&rest initargs)
+  (apply #'make-instance 'standard-command-table initargs))
+
 (unless (gethash 'global-command-table *command-tables*)
   (setf (gethash 'global-command-table *command-tables*)
-        (make-instance 'standard-command-table
-                       :name 'global-command-table
-                       :inherit-from nil
-                       :menu nil)))
+        (make-standard-command-table :name 'global-command-table :inherit-from nil :menu nil)))
 
 (unless (gethash 'user-command-table *command-tables*)
   (setf (gethash 'user-command-table *command-tables*)
-        (make-instance 'standard-command-table
-                       :name 'user-command-table
-                       :inherit-from nil
-                       :menu nil)))
+        (make-standard-command-table :name 'user-command-table :inherit-from nil :menu nil)))
 
 ;;; adjusted to allow anonymous command-tables for menu-bars
 (defun make-command-table (name &key inherit-from menu inherit-menu (errorp t))
   (if (and name errorp (gethash name *command-tables*))
       (error 'command-table-already-exists :command-table-name name)
-      (let ((result (make-instance 'standard-command-table
-                                   :name name
-                                   :inherit-from inherit-from
-                                   :inherit-menu inherit-menu
-                                   :menu (menu-items-from-list menu))))
+      (let ((result (make-standard-command-table :name name
+                                                 :inherit-from inherit-from
+                                                 :inherit-menu inherit-menu
+                                                 :menu (menu-items-from-list menu))))
         (when name
           (setf (gethash name *command-tables*) result))
         result)))
