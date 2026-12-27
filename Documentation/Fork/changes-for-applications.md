@@ -80,6 +80,12 @@ and raster images are for output.
   the end of the text. With `:force-p t` the pane begins again at the end, or with
   `:end-of-page-action :allow` at the top. Do: call `scroll-extent` after the redisplay if new lines
   at the end shall be seen.
+- **The body of `formatting-table` starts at the insertion point.** Before,
+  `stream-cursor-position` returned 0,0 on entry to the table, row and cell bodies.
+  Now, with the cursor at 50,30 before the table, it reads 50,30 at the start of
+  the table body and still reads 0,0 at the start of each `formatting-row` and
+  `formatting-cell` body. This holds with `:move-cursor nil` too. To measure an
+  offset inside the table, subtract the position at entry.
 - **After a table the text goes on at its last row.** (G, S) This holds for `formatting-table`,
   `formatting-item-list` and several lines inside `surrounding-output-with-border`.
   - Before: the cursor stayed on the line of the first row. A line break in the same text passed the

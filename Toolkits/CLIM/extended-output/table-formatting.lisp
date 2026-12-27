@@ -81,7 +81,7 @@
 ;;;
 ;;; PASSP, which defaults to true, controls whether the argument is
 ;;; passed to the output record as an initarg.
-(defmacro define-formatting-macro ((name standard-output-record-class)
+(defmacro define-formatting-macro ((name standard-output-record-class &key at-cursor)
                                    args
                                    ((stream-var record-var) &body body))
   (check-type stream-var symbol)
@@ -121,6 +121,8 @@
                             &key (record-type ',standard-output-record-class)
                                  ,@keyword-arguments/defaults
                             &allow-other-keys)
+         ,@(when at-cursor
+             `((setf continuation (table-body-at-cursor ,stream-var continuation))))
          ((lambda (,record-var) ,@body)
           (with-keywords-removed (args (:record-type ,@remove-keyword-arguments))
             (apply #'invoke-with-output-to-output-record ,stream-var
@@ -371,7 +373,17 @@
     (adjust-multiple-columns table stream))
   (tree-recompute-extent table))
 
-(define-formatting-macro (formatting-table standard-table-output-record)
+(defun table-body-at-cursor (stream body)
+  "Record the rows at the cursor where the table will be inserted. Each row
+and cell still has its own viewport starting at zero."
+  (stream-close-text-output-record stream)
+  (multiple-value-bind (x y) (stream-cursor-position stream)
+    (lambda (stream)
+      (with-temporary-margins (stream :left `(:absolute ,x) :top `(:absolute ,y))
+        (setf (stream-cursor-position stream) (values x y))
+        (funcall body stream)))))
+
+(define-formatting-macro (formatting-table standard-table-output-record :at-cursor t)
     ((move-cursor :default t :passp nil)
      (x-spacing :transform (parse-space stream (or x-spacing #\Space) :horizontal))
      (y-spacing :transform (parse-space stream (or y-spacing
@@ -554,7 +566,7 @@
 
 ;;; ROWS is a vector of vectors of cells, where NIL stands for a missing cell.
 ;;; Returns the widths of the columns and the heights of the rows.
-(defun layout-cell-grid (rows ncols x-spacing y-spacing &key (x0 0) equalize)
+(defun layout-cell-grid (rows ncols x-spacing y-spacing &key (x0 0) (y0 0) equalize)
   (let* ((nrows    (length rows))
          (widths   (make-array ncols :initial-element 0))
          (heights  (make-array nrows :initial-element 0))
@@ -577,7 +589,7 @@
     (when equalize
       (fill widths (reduce #'max widths :initial-value 0)))
     (loop for row across rows
-          for y = 0 then (+ y h y-spacing)
+          for y = y0 then (+ y h y-spacing)
           for h across heights
           for ascent across ascents do
             (loop for cell across row
@@ -589,7 +601,6 @@
 
 (defmethod adjust-table-cells ((table-record standard-table-output-record)
                                stream)
-  (declare (ignore stream))
   (with-slots (x-spacing y-spacing equalize-column-widths widths heights rows)
       table-record
     ;; Tables by columns are laid out by rows as well.
@@ -597,10 +608,14 @@
         (make-table-array table-record)
       (declare (ignore nrows))
       (when table-rows
-        (setf rows table-rows
-              (values widths heights)
-              (layout-cell-grid table-rows ncols x-spacing y-spacing
-                                :equalize equalize-column-widths))))))
+        ;; A child can change after insertion, when the cursor is elsewhere.
+        (multiple-value-bind (x y) (if (output-record-parent table-record)
+                                       (output-record-position table-record)
+                                       (stream-cursor-position stream))
+          (setf rows table-rows
+                (values widths heights)
+                (layout-cell-grid table-rows ncols x-spacing y-spacing
+                                  :x0 x :y0 y :equalize equalize-column-widths)))))))
 
 (defmethod adjust-multiple-columns ((table standard-table-output-record) stream
                                     &optional n-columns column-spacing)
