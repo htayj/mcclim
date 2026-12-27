@@ -49,11 +49,13 @@
   "Return a dark, a normal, a light and an inner color for the edges of SHEET. They are shades
 of the background that the frame gives, or else the usual greys. The second value is true for
 shades."
-  (let ((background (and (typep sheet 'basic-pane)
-                         (nth-value 1 (pane-frame-colors sheet)))))
-    (if (and (typep background 'color)
-             (not (same-color-p background *3d-normal-color*))
-             (eq background (pane-background sheet)))
+  (multiple-value-bind (foreground background frame-background-p)
+      (when (typep sheet 'basic-pane)
+        (pane-colors sheet))
+    (declare (ignore foreground))
+    (if (and frame-background-p
+             (typep background 'color)
+             (not (same-color-p background *3d-normal-color*)))
         (values (shade-color background +black+ 2/5)
                 background
                 (shade-color background +white+ 17/25)

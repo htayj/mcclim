@@ -74,14 +74,17 @@
     (setf (medium-foreground medium) foreground
           (medium-background medium) background)))
 
+(defvar *stream-text-style-lock* (make-lock "text styles of stream panes"))
+
 (defmethod adopt-text-style ((pane clim-stream-pane) text-style)
-  (let ((old-style (stream-own-text-style pane))
-        (medium (%sheet-medium pane)))
-    (setf (stream-own-text-style pane) text-style)
-    (when (eq old-style (graphics-state-text-style pane))
-      (setf (graphics-state-text-style pane) text-style))
-    (when (and medium (eq old-style (medium-text-style medium)))
-      (setf (medium-text-style medium) text-style))))
+  (with-lock-held (*stream-text-style-lock*)
+    (let ((old-style (stream-own-text-style pane))
+          (medium (%sheet-medium pane)))
+      (setf (stream-own-text-style pane) text-style)
+      (when (eq old-style (graphics-state-text-style pane))
+        (setf (graphics-state-text-style pane) text-style))
+      (when (and medium (eq old-style (medium-text-style medium)))
+        (setf (medium-text-style medium) text-style)))))
 
 (defmethod (setf stream-output-history) :around (history (pane clim-stream-pane))
   (let ((old-history (stream-output-history pane)))

@@ -483,3 +483,119 @@
            (declare (ignore dark light))
            (holds (eq normal background))))))
    'bordered-frame :foreground foreground :background background))
+
+(defun gen-strong-frame-ink ()
+  (generator (or (gen-strong-ink) (gen-member nil))))
+
+(defproperty layout.colors.shades-by-the-source-of-the-background
+    ((own (gen-strong-frame-ink)) (given (gen-strong-frame-ink)) (copy-p (gen-boolean)))
+    (:suite :mcclim.properties.layout)
+  (let ((given (if (and given copy-p)
+                   (multiple-value-call #'make-rgb-color (color-rgb given))
+                   given)))
+    (with-color-frame (frame `(((push-button :label "abc") nil ,own nil)
+                               ((scroll-bar :min-value 0 :max-value 9 :value 3 :thumb-size 3)
+                                nil ,own nil)
+                               ((push-button :label "abc") nil nil nil))
+                             (list +black+ given nil))
+      (flet ((shades-p (index)
+               (nth-value 4 (climi::frame-shades (color-frame-pane frame index)))))
+        (holds (eq (and given (not own)) (shades-p 0)))
+        (holds (eq (and given (not own)) (shades-p 1)))
+        (holds (eq (and given t) (shades-p 2)))))))
+
+;;; Changes in two processes at once, or during a repaint.
+
+(defvar *color-hook* nil
+  "A function that a HOOKED-COLOR-PANE calls once when it adopts colors or is painted, or NIL.")
+
+(defclass hooked-color-pane (application-pane)
+  ())
+
+(defmethod climi::adopt-colors :before ((pane hooked-color-pane) foreground background)
+  (declare (ignore foreground background))
+  (when *color-hook*
+    (funcall (shiftf *color-hook* nil))))
+
+(defmethod handle-repaint :before ((pane hooked-color-pane) region)
+  (declare (ignore region))
+  (when *color-hook*
+    (funcall (shiftf *color-hook* nil))))
+
+(defproperty layout.colors.the-last-setter-wins
+    ((old (gen-strong-ink)) (new (gen-strong-ink)) (last (gen-strong-ink))
+     (during (gen-member :setter :repaint)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (when (eq old new)
+    (discard))
+  (with-color-frame (frame '(((hooked-color-pane) nil nil nil) ((push-button :label "abc") nil nil nil)
+                             ((push-button :label "abc") nil nil nil))
+                           (list nil old nil))
+    (let ((pane (color-frame-pane frame 0))
+          (called-p nil))
+      (let ((*color-hook* (lambda ()
+                            (setf called-p t)
+                            (call-in-own-process
+                             (lambda ()
+                               (setf (frame-background frame) last))))))
+        (ecase during
+          (:setter (setf (frame-background frame) new))
+          (:repaint (dispatch-repaint pane +everywhere+))))
+      (holds called-p)
+      (holds (eq last (frame-background frame)))
+      (holds (eq last (pane-background pane)))
+      (holds (eq last (medium-background pane))
+             "The medium has the background ~S, the pane ~S"
+             (medium-background pane) (pane-background pane)))))
+
+(defproperty layout.colors.hidden-panes-of-dialogs-follow
+    ((options (gen-color-options)) (new (gen-color-options)))
+    (:suite :mcclim.properties.layout)
+  (let ((panes '(((application-pane :display-function display-color-text) nil nil nil)
+                 ((push-button :label "abc") nil nil nil)
+                 ((push-button :label "abc") nil nil nil))))
+    (with-color-frame (frame panes options)
+      (with-color-frame (dialog panes '(nil nil nil) :calling-frame frame :current-layout 'one)
+        (let ((pane (color-frame-pane dialog 0)))
+          (set-frame-options frame new)
+          (write-line "word" pane)
+          (finish-output pane)
+          (holds (not (sheet-grafted-p pane)))
+          (flet ((check ()
+                   (holds (equal (list (pane-foreground pane) (pane-background pane)
+                                       (pane-text-style pane))
+                                 (list (medium-foreground pane) (medium-background pane)
+                                       (medium-text-style pane))))))
+            (check)
+            (setf (frame-current-layout dialog) 'all)
+            (holds (eq pane (color-frame-pane dialog 0)))
+            (check)))))))
+
+(defun gen-unsuitable-ink ()
+  (gen-member +flipping-ink+ (make-flipping-ink +blue+ +green+) +background-ink+ +foreground-ink+
+              :red "red" 7))
+
+(defproperty layout.colors.unsuitable-inks-change-nothing
+    ((panes (tuple (gen-color-pane) (gen-color-pane) (gen-color-pane)))
+     (options (gen-color-options)) (ink (gen-unsuitable-ink))
+     (key (gen-member :foreground :background)) (way (gen-member :setter :reinitialize :make)))
+    (:suite :mcclim.properties.layout)
+  (flet ((refused-p (function)
+           (handler-case (progn (funcall function) nil)
+             (error () t))))
+    (if (eq way :make)
+        (holds (refused-p (lambda ()
+                            (make-application-frame 'color-frame :frame-manager nil
+                                                                 :descriptors '() key ink))))
+        (with-color-frame (frame panes options)
+          (let ((before (nameless-picture frame)))
+            (holds (refused-p (lambda ()
+                                (cond ((eq way :reinitialize)
+                                       (reinitialize-instance frame key ink))
+                                      ((eq key :foreground)
+                                       (setf (frame-foreground frame) ink))
+                                      (t
+                                       (setf (frame-background frame) ink))))))
+            (holds (equal (subseq options 0 2)
+                          (list (frame-foreground frame) (frame-background frame))))
+            (holds (nearly-equalp before (nameless-picture frame))))))))

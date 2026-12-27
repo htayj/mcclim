@@ -1296,6 +1296,12 @@ of the frame follow.
 - Recorded output keeps the colours it was recorded with. A record without an ink of its own replays with
   the foreground of the pane.
 
+- Several processes can set these options at once, also during a repaint: the last value wins, in the
+  frame and in the media of its panes.
+- Inks that a pane cannot be drawn with signal an error before anything changes: flipping inks,
+  `+foreground-ink+`, `+background-ink+`, whatever is no ink, and for the foreground also opacities and
+  regions. Patterns and translucent colours are possible.
+
 ### Behaviour changes that applications will notice
 
 - The three names are new in the package CLIM. A program can still have accessors with these names on its
@@ -1303,7 +1309,8 @@ of the frame follow.
   It warns of a redefinition for a function or a generic function of that name, and for a method on
   `standard-application-frame` itself; the package is not locked.
 - If a slot of a frame in a program has the initarg `:foreground`, `:background` or `:text-style`, the slot
-  and the panes both get the value.
+  and the panes both get the value. If the value is not an ink or not a text style, making the frame
+  signals an error now.
 - The slot and initarg `text-style` of the frame that `notify-user` makes is `message-text-style` now.
 
 ### Differences

@@ -329,3 +329,31 @@
 (define-regression layout.colors.borders-follow-the-frame.pin
     layout.colors.borders-follow-the-frame
   #.+white+ #.+royalblue4+)
+
+(define-regression layout.colors.shades-by-the-source-of-the-background.own-color-of-the-frame
+    layout.colors.shades-by-the-source-of-the-background
+  #.+red+ #.+red+ nil)
+
+(define-regression layout.colors.the-last-setter-wins.setter
+    layout.colors.the-last-setter-wins
+  #.+white+ #.+red+ #.+black+ :setter)
+
+(define-regression layout.colors.the-last-setter-wins.repaint
+    layout.colors.the-last-setter-wins
+  #.+white+ #.+red+ #.+black+ :repaint)
+
+(define-regression layout.colors.hidden-panes-of-dialogs-follow.pin
+    layout.colors.hidden-panes-of-dialogs-follow
+  (nil nil nil) (#.+white+ #.+black+ (:fix :bold 14)))
+
+(define-regression layout.colors.unsuitable-inks-change-nothing.setter
+    layout.colors.unsuitable-inks-change-nothing
+  (((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil)
+   ((push-button :label "abc") nil nil nil))
+  (nil nil nil) #.+flipping-ink+ :background :setter)
+
+(define-regression layout.colors.unsuitable-inks-change-nothing.reinitialize
+    layout.colors.unsuitable-inks-change-nothing
+  (((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil)
+   ((push-button :label "abc") nil nil nil))
+  (nil nil nil) :red :foreground :reinitialize)

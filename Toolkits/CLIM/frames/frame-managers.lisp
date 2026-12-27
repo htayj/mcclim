@@ -342,6 +342,8 @@ present or not, and those of the menus and dialogs that are open for it."
       (when-let ((manager (frame-manager frame)))
         (map-over-frames
          (lambda (other)
+           (when (frame-called-from-p other frame)
+             (map-over-named-panes #'collect other))
            (when-let ((sheet (frame-top-level-sheet other)))
              (map-over-sheets
               (lambda (sheet)

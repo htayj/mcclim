@@ -290,17 +290,36 @@ disowns the frame if the value is :DESTROY.")
           ((null calling-style) (parse-text-style text-style))
           (t (merge-text-styles text-style calling-style)))))
 
+;;; A pane cannot be drawn with every ink, and then every repaint would signal an error. So
+;;; the frame refuses these inks before it changes anything.
+(defun check-frame-ink (ink ground-p)
+  (unless (or (null ink)
+              (and (designp ink)
+                   (not (flipping-ink-p ink))
+                   (not (member ink (list +foreground-ink+ +background-ink+)))
+                   (or ground-p
+                       (not (typep ink '(or opacity region))))))
+    (error "~S cannot be the ~:[foreground~;background~] of the panes of a frame." ink ground-p)))
+
+(defmethod shared-initialize :before
+    ((frame standard-application-frame) slot-names &key foreground background)
+  (declare (ignore slot-names))
+  (check-frame-ink foreground nil)
+  (check-frame-ink background t))
+
 (defun change-frame-drawing (frame slot value)
   (changing-space-requirements ()
     (call-with-pane-drawing-change
      (lambda () (setf (slot-value frame slot) value))
-     (frame-drawing-panes frame)))
+     (lambda () (frame-drawing-panes frame))))
   value)
 
 (defmethod (setf frame-foreground) (ink (frame standard-application-frame))
+  (check-frame-ink ink nil)
   (change-frame-drawing frame 'drawing-foreground ink))
 
 (defmethod (setf frame-background) (ink (frame standard-application-frame))
+  (check-frame-ink ink t)
   (change-frame-drawing frame 'drawing-background ink))
 
 (defmethod (setf frame-text-style) (text-style (frame standard-application-frame))
@@ -372,8 +391,9 @@ disowns the frame if the value is :DESTROY.")
     (let ((*take-back-frame-options* (frame-options-keeper frame initargs)))
       (call-with-pane-drawing-change
        #'call-next-method
-       (when (intersection initargs '(:foreground :background :text-style))
-         (frame-drawing-panes frame))))))
+       (lambda ()
+         (when (intersection initargs '(:foreground :background :text-style))
+           (frame-drawing-panes frame)))))))
 
 (defmethod (setf frame-pretty-name) :after (new-value frame)
   (note-frame-pretty-name-changed (frame-manager frame) frame new-value))

@@ -207,6 +207,10 @@ returned or error is signaled depending on the argument ERRORP.")
    (pane-text-style   :initarg :text-style :initform nil
                       :type (or null text-style)
                       :documentation "The option of the pane, or NIL.")
+   (adopted-colors    :accessor pane-adopted-colors :initform nil
+                      :documentation "The values of PANE-COLORS that the medium got last. A new
+list each time.")
+   (adopted-text-style :accessor pane-adopted-text-style :initform nil)
    ;; Display state
    (redisplay-needed  :accessor pane-redisplay-needed
                       :initarg :redisplay-needed :initform nil)
@@ -268,18 +272,19 @@ gadget that keeps its own colors takes none.")
 
 (defun pane-colors (pane)
   "Return the foreground and the background of PANE. The two come from one source: a pane that
-gives one of them does not take the other from its frame."
+gives one of them does not take the other from its frame. The third value is true when the
+background comes from the frame."
   (with-slots ((foreground pane-foreground) (background pane-background)) pane
-    (multiple-value-bind (foreground background)
-        (if (or foreground background)
-            (values foreground background)
-            (pane-frame-colors pane))
-      (if (and foreground background)
-          (values foreground background)
-          (multiple-value-bind (default-foreground default-background)
-              (pane-default-colors pane)
-            (values (or foreground default-foreground)
-                    (or background default-background)))))))
+    (flet ((complete (foreground background frame-background-p)
+             (multiple-value-bind (default-foreground default-background)
+                 (pane-default-colors pane)
+               (values (or foreground default-foreground)
+                       (or background default-background)
+                       frame-background-p))))
+      (if (or foreground background)
+          (complete foreground background nil)
+          (multiple-value-bind (foreground background) (pane-frame-colors pane)
+            (complete foreground background (and background t)))))))
 
 (defmethod pane-foreground ((pane basic-pane))
   (nth-value 0 (pane-colors pane)))
@@ -314,36 +319,56 @@ gives one of them does not take the other from its frame."
       (setf (medium-foreground pane) foreground
             (medium-background pane) background))))
 
+;;; Several processes can change what a pane draws with. None waits for another one here, since
+;;; methods on ADOPT-COLORS can do anything. Instead each looks at the pane again after it has
+;;; written to the medium, so what is written last is what the pane has.
+
+(defun update-pane-colors (pane &key again)
+  "Let PANE draw with its present colors if they have changed, or in any case when AGAIN is true.
+Return true if it did."
+  (loop with written = (if again nil (pane-adopted-colors pane))
+        for changed-p = nil then t
+        for colors = (multiple-value-list (pane-colors pane))
+        until (equal colors written)
+        do (adopt-colors pane (first colors) (second colors))
+           (setf (pane-adopted-colors pane) colors
+                 written colors)
+        finally (return changed-p)))
+
+(defun update-pane-text-style (pane)
+  (loop with written = (pane-adopted-text-style pane)
+        for changed-p = nil then t
+        for text-style = (pane-text-style pane)
+        until (eql text-style written)
+        do (adopt-text-style pane text-style)
+           (setf (pane-adopted-text-style pane) text-style
+                 written text-style)
+        finally (return changed-p)))
+
+(defmethod initialize-instance :after ((pane basic-pane) &key)
+  (setf (pane-adopted-colors pane) (multiple-value-list (pane-colors pane))
+        (pane-adopted-text-style pane) (pane-text-style pane)))
+
 (defun call-with-pane-drawing-change (function panes)
-  "Call FUNCTION, which changes what PANES draw with, and show the difference."
-  (let ((before (mapcar (lambda (pane)
-                          (multiple-value-list
-                           (multiple-value-call #'values
-                             (pane-colors pane) (pane-text-style pane))))
-                        panes)))
-    (multiple-value-prog1 (funcall function)
-      (loop for pane in panes
-            for (old-foreground old-background old-style) in before
-            for text-style = (pane-text-style pane)
-            do (multiple-value-bind (foreground background) (pane-colors pane)
-                 (unless (and (eql foreground old-foreground) (eql background old-background))
-                   (adopt-colors pane foreground background)
-                   (when (sheet-grafted-p pane)
-                     (dispatch-repaint pane +everywhere+))))
-               (unless (eql text-style old-style)
-                 (adopt-text-style pane text-style)
-                 (forget-text-measures pane)
-                 (note-pane-contents-changed pane))))))
+  "Call FUNCTION, which changes what panes draw with, and show the difference. PANES is a
+function that returns them afterwards."
+  (multiple-value-prog1 (funcall function)
+    (dolist (pane (funcall panes))
+      (when (and (update-pane-colors pane) (sheet-grafted-p pane))
+        (dispatch-repaint pane +everywhere+))
+      (when (update-pane-text-style pane)
+        (forget-text-measures pane)
+        (note-pane-contents-changed pane)))))
 
 (defmethod (setf pane-foreground) (ink (pane basic-pane))
   (call-with-pane-drawing-change
    (lambda () (setf (slot-value pane 'pane-foreground) ink))
-   (list pane)))
+   (lambda () (list pane))))
 
 (defmethod (setf pane-background) (ink (pane basic-pane))
   (call-with-pane-drawing-change
    (lambda () (setf (slot-value pane 'pane-background) ink))
-   (list pane)))
+   (lambda () (list pane))))
 
 (defmethod adopt-text-style ((pane basic-pane) text-style)
   (when (sheet-grafted-p pane)
@@ -353,7 +378,7 @@ gives one of them does not take the other from its frame."
   (let ((new-style (and text-style (parse-text-style text-style))))
     (call-with-pane-drawing-change
      (lambda () (setf (slot-value pane 'pane-text-style) new-style))
-     (list pane)))
+     (lambda () (list pane))))
   text-style)
 
 (defmethod print-object ((object basic-pane) stream)
@@ -363,13 +388,25 @@ gives one of them does not take the other from its frame."
 (defmethod engraft-medium :after (medium port (pane basic-pane))
   (declare (ignore port))
   ;; implements 29.2.2, last sentence.
-  (setf (medium-foreground medium) (pane-foreground pane)
-        (medium-background medium) (pane-background pane)
-        (medium-text-style medium) (pane-text-style pane)))
+  (loop for colors = (multiple-value-list (pane-colors pane))
+        for text-style = (pane-text-style pane)
+        do (setf (medium-foreground medium) (first colors)
+                 (medium-background medium) (second colors)
+                 (medium-text-style medium) text-style)
+        until (and (equal colors (multiple-value-list (pane-colors pane)))
+                   (eql text-style (pane-text-style pane)))))
 
 (defmethod handle-repaint :around ((sheet basic-pane) region)
   (declare (ignore region))
+  ;; Another process can have set new colors that the medium does not have yet.
+  (when (update-pane-colors sheet)
+    (dispatch-repaint sheet +everywhere+))
   (with-sheet-medium (medium sheet)
-    (letf (((medium-background medium) (pane-background sheet))
-           ((medium-foreground medium) (pane-foreground sheet)))
-      (call-next-method))))
+    (let ((colors (pane-adopted-colors sheet)))
+      (multiple-value-prog1
+          (letf (((medium-foreground medium) (first colors))
+                 ((medium-background medium) (second colors)))
+            (call-next-method))
+        ;; If the medium got other colors meanwhile, LETF has brought back the old ones.
+        (unless (eq colors (pane-adopted-colors sheet))
+          (update-pane-colors sheet :again t))))))

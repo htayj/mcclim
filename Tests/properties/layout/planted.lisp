@@ -253,3 +253,39 @@
   (lambda (pane)
     (let ((foreground (climi::frame-drawing-colors (pane-frame pane))))
       (values foreground foreground))))
+
+(define-planted-defect layout.shades-by-the-look-of-the-color
+    (:suite :mcclim.properties.layout :function climi::frame-shades)
+  (lambda (sheet)
+    (let ((background (nth-value 1 (climi::pane-frame-colors sheet))))
+      (if (and background (eq background (pane-background sheet)))
+          (values +black+ background +white+ +black+ t)
+          (call-original sheet)))))
+
+(define-planted-defect layout.two-setters-at-once
+    (:suite :mcclim.properties.layout :function climi::update-pane-colors)
+  (lambda (pane &key again)
+    (let ((colors (multiple-value-list (climi::pane-colors pane))))
+      (when (or again (not (equal colors (climi::pane-adopted-colors pane))))
+        (climi::adopt-colors pane (first colors) (second colors))
+        (setf (climi::pane-adopted-colors pane) colors)))))
+
+(define-planted-defect layout.repaint-brings-old-colors-back
+    (:suite :mcclim.properties.layout :function climi::update-pane-colors)
+  (lambda (pane &key again)
+    (declare (ignore again))
+    (call-original pane)))
+
+(define-planted-defect layout.hidden-panes-of-dialogs-are-forgotten
+    (:suite :mcclim.properties.layout :function climi::frame-drawing-panes)
+  (lambda (frame)
+    (remove-if (lambda (pane)
+                 (and (not (eq frame (pane-frame pane)))
+                      (not (sheet-grafted-p pane))))
+               (call-original frame))))
+
+(define-planted-defect layout.unsuitable-inks-are-stored
+    (:suite :mcclim.properties.layout :function climi::check-frame-ink)
+  (lambda (ink ground-p)
+    (declare (ignore ink ground-p))
+    nil))

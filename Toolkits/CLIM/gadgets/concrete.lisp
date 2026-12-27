@@ -248,14 +248,12 @@
 
 (defun scroll-bar-shades (scroll-bar)
   "Return the colors of the thumb and of its bed."
-  (let ((background (nth-value 1 (pane-frame-colors scroll-bar))))
-    (if (and (typep background 'color)
-             (eq background (pane-background scroll-bar))
-             (not (same-color-p background *3d-normal-color*)))
-        (values background (shade-color background
-                                        (if (< (color-luminosity background) 1/5) +white+ +black+)
-                                        2/15))
-        (values *3d-normal-color* *3d-inner-color*))))
+  (multiple-value-bind (dark normal light inner shades-p) (frame-shades scroll-bar)
+    (declare (ignore dark light))
+    (values normal
+            (if (and shades-p (< (color-luminosity normal) 1/5))
+                (shade-color normal +white+ 2/15)
+                inner))))
 
 (defmethod compose-space ((sb scroll-bar-pane) &key width height)
   (declare (ignore width height))
