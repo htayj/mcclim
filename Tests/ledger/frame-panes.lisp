@@ -188,3 +188,73 @@
             (disown-frame manager other))))
       (signals error (make-application-frame 'ledger-command-frame
                                              :frame-manager manager :state :other)))))
+
+(define-application-frame displayed-lines-frame ()
+  ((written-end :initform nil :accessor frame-written-end))
+  (:menu-bar nil)
+  (:panes (plain :application :display-function 'display-hundred-lines)
+          (incremental :application :display-function 'display-hundred-lines
+                                    :incremental-redisplay t)
+          (plain-allow :application :display-function 'display-hundred-lines
+                                    :end-of-page-action :allow)
+          (incremental-allow :application :display-function 'display-hundred-lines
+                                          :incremental-redisplay t :end-of-page-action :allow)
+          (added :application :display-function 'display-hundred-lines
+                              :display-time :no-clear))
+  (:layouts (default (vertically () (1/5 plain) (1/5 incremental)
+                       (1/5 plain-allow) (1/5 incremental-allow) (1/5 added)))))
+
+(defun display-hundred-lines (frame pane)
+  (dotimes (line 100)
+    (updating-output (pane :unique-id line :cache-value (gensym))
+      (format pane "line ~D~%" line)))
+  (when (frame-written-end frame)
+    (finish-output pane)
+    (with-output-recording-options (pane :draw t)
+      (scroll-extent pane 0 (frame-written-end frame)))))
+
+(defun shown-place (pane)
+  "The top of the viewport of PANE, or :END if the viewport shows the end of the output."
+  (let ((top (round (nth-value 1 (window-viewport-position pane)))))
+    (if (> (+ top (bounding-rectangle-height (window-viewport pane)))
+           (- (bounding-rectangle-max-y (stream-output-history pane)) 1))
+        :end
+        top)))
+
+(defun places-of-displays (frame name)
+  "Where the pane is after its first display, and scrolled to 200 after an ordinary and a forced one."
+  (let ((pane (find-pane-named frame name)))
+    (flet ((display (&rest arguments)
+             (apply #'redisplay-frame-pane frame pane arguments)
+             (shown-place pane)))
+      (list (display)
+            (progn (scroll-extent pane 0 200) (display))
+            (progn (scroll-extent pane 0 200) (display :force-p t))))))
+
+(test ledger.display-function.place
+  "The places that CLIM on Genera gives."
+  (with-ledger-frame (frame 'displayed-lines-frame :width 300 :height 1000)
+    (loop for (name . places) in '((plain :end :end :end)
+                                   (incremental :end 200 :end)
+                                   (plain-allow 0 0 0)
+                                   (incremental-allow 0 200 0)
+                                   (added :end :end :end))
+          do (is (equal places (places-of-displays frame name))
+                 "~S is at ~S" name (places-of-displays frame name)))))
+
+(test ledger.display-function.scrolls-itself
+  "A display function can say which part of the pane is shown."
+  (with-ledger-frame (frame 'displayed-lines-frame :width 300 :height 1000)
+    (setf (frame-written-end frame) 300)
+    (dolist (name '(plain-allow incremental-allow))
+      (is (equal '(300 300 300) (places-of-displays frame name))))))
+
+(test ledger.written-output.scrolls-to-end
+  "Output that waits when an incremental redisplay begins is still followed to its end."
+  (with-ledger-frame (frame 'displayed-lines-frame :width 300 :height 1000)
+    (let ((pane (find-pane-named frame 'incremental)))
+      (redisplay-frame-pane frame pane)
+      (scroll-extent pane 0 200)
+      (format pane "written by a command~%")
+      (redisplay-frame-pane frame pane)
+      (is (eq :end (shown-place pane))))))
