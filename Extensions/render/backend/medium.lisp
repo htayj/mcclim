@@ -46,9 +46,9 @@ medium would fill the shape, or NIL. The transformation of the medium is the ide
 
 (defun %medium-draw-image (target source x y width height to-x to-y)
   (%draw-image target source
-               (round x) (round y)
-               (round width) (round height)
-               (round to-x) (round to-y)))
+               (climi::round-coordinate x) (climi::round-coordinate y)
+               (climi::round-coordinate width) (climi::round-coordinate height)
+               (climi::round-coordinate to-x) (climi::round-coordinate to-y)))
 
 (defun rectangle-contour (medium x1 y1 x2 y2)
   "The outline of the pixels of a rectangle, in the coordinates of the mirrored sheet."
@@ -87,12 +87,14 @@ medium would fill the shape, or NIL. The transformation of the medium is the ide
           (when (< x2 x1) (rotatef x2 x1))
           (when (< y2 y1) (rotatef y2 y1))
           (%medium-fill-image medium x1 y1 x2 y2))
-        (%medium-stroke-paths medium (let ((path (make-path x1 y1)))
-                                       (line-to path x2 y1)
-                                       (line-to path x2 y2)
-                                       (line-to path x1 y2)
-                                       (close-path path)
-                                       (list path))))))
+        (let ((path (make-path x1 y1)))
+          (line-to path x2 y1)
+          (line-to path x2 y2)
+          (line-to path x1 y2)
+          (close-path path)
+          (if filled
+              (%medium-fill-paths medium (list path))
+              (%medium-stroke-paths medium (list path)))))))
 
 (defmethod medium-draw-polygon* ((medium render-medium-mixin) coord-seq closed filled)
   (let ((x (elt coord-seq 0))

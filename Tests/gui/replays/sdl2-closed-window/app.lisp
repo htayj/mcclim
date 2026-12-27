@@ -80,9 +80,7 @@
 (sb-thread:make-thread
  (lambda () (run-frame-top-level (make-application-frame 'sdl2-closed-window))))
 (sleep 1)
-(if (find-package "MCCLIM-SDL2")
-    (check-requests)
-    (gui-log:note "CLOSED-WINDOW open"))
+(check-requests)
 (gui-log:note "CLOSED-WINDOW done")
 (sleep 1/2)
 (gui-log:leave)

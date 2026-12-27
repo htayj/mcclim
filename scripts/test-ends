@@ -8,6 +8,8 @@ Usage: scripts/test-ends
 Checks that scripts/test, scripts/properties and scripts/parity-genera fail when the
 tested code leaves the Lisp in the middle of a run with exit status 0: by the outermost
 ABORT restart, or by an exit. The scripts run on systems without content.
+Checks also that scripts/gui-replay-all names the cases that are not for a backend, and
+fails for a backend that does not exist.
 USAGE
   exit 0
 fi
@@ -19,7 +21,7 @@ trap 'rm -rf "$own"' EXIT
 export MCCLIM_BUILD_DIR="$own/cache"
 mkdir -p "$own/tree/scripts" "$own/tree/Tests/parity/genera"
 tree=$(cd "$own/tree" && pwd -P)
-cp "$root"/scripts/{test,properties,parity-genera,environment.sh,scratch.sh,setup.lisp} \
+cp "$root"/scripts/{test,properties,parity-genera,gui-replay-all,environment.sh,scratch.sh,setup.lisp} \
    "$root"/scripts/run-{tests,properties}.lisp "$tree/scripts"
 cp "$root/Tests/parity/genera/run.lisp" "$tree/Tests/parity/genera"
 : > "$tree/scripts/warning-baseline.txt"
@@ -102,6 +104,26 @@ done
 
 expect nowhere - 0 "" parity-genera
 expect MCCLIM-PARITY-GENERA abort 1 "$stopped" parity-genera
+
+echo 'echo "RAN $*"' > "$tree/scripts/gui-replay"
+chmod +x "$tree/scripts/gui-replay"
+mkdir -p "$tree"/Tests/gui/replays/{everywhere,only-sdl2} "$tree"/cases/{wrong,empty}
+echo sdl2 > "$tree/Tests/gui/replays/only-sdl2/backends"
+printf 'clx\nsdl\n' > "$tree/cases/wrong/backends"
+: > "$tree/cases/empty/backends"
+expect nowhere - 0 $'everywhere: passed\nnot for clx: only-sdl2\nPASS: 1 runs' gui-replay-all
+expect nowhere - 0 'PASS: 2 runs' gui-replay-all --backend sdl2
+echo 'fail | everywhere | RAN' > "$tree/scripts/clx-openbox-known-failures.txt"
+expect nowhere - 0 'PASS: 1 runs' gui-replay-all
+expect nowhere - 1 'passed, but listed as a failure' gui-replay-all --wm openbox
+echo 'exit 1' >> "$tree/scripts/gui-replay"
+expect nowhere - 0 'everywhere: known failure' gui-replay-all --wm openbox
+expect nowhere - 1 'everywhere: failed' gui-replay-all
+expect nowhere - 1 'No case was run, not for clx: only-sdl2' gui-replay-all only-sdl2
+expect nowhere - 1 'Unknown backend sdl in' gui-replay-all everywhere "$tree/cases/wrong"
+expect nowhere - 1 'lists no backends' gui-replay-all "$tree/cases/empty"
+cp -r "$tree/cases/wrong" "$tree/Tests/gui/replays"
+expect nowhere - 1 'Unknown backend sdl in' gui-replay-all
 
 [ "$failures" -eq 0 ] || { echo "FAIL: $failures of $checks"; exit 1; }
 echo "PASS: $checks checks"

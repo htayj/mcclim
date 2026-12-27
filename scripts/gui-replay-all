@@ -3,20 +3,23 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/gui-replay-all [--backend NAME] [--output DIR] [--timeout SECONDS]
-                              [CASE...]
+Usage: scripts/gui-replay-all [--backend NAME] [--wm NAME] [--output DIR]
+                              [--timeout SECONDS] [CASE...]
 
 Runs scripts/gui-replay for every case in Tests/gui/replays and exits
 nonzero if any run fails. CASEs, names or paths as for scripts/gui-replay,
 select what to run instead. A case with a file named runs is run once for
 each nonblank line, with the words of the line as arguments. Other cases
-are run once without arguments.
+are run once without arguments. A case with a file named backends is left out,
+and named in the summary, unless a line of that file is the backend.
 
 Failures listed in scripts/NAME-known-failures.txt are expected: a run listed
 as fail must fail with the listed text, one listed as may-fail may also pass.
 A line for the run * applies to every run, and its text is a regular expression.
+With --wm the failures in scripts/NAME-WM-known-failures.txt are expected as well.
 
   --backend NAME     clx (default) or sdl2, passed to scripts/gui-replay
+  --wm NAME          window manager, passed to scripts/gui-replay
   --output DIR       write each run to DIR/CASE-N
   --timeout SECONDS  limit for each run, passed to scripts/gui-replay
 
@@ -24,10 +27,11 @@ MCCLIM_GUI_TIME_SCALE applies to each run; see scripts/gui-replay --help.
 USAGE
 }
 
-backend=clx output= options=()
+backend=clx wm= output= options=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --backend) backend=${2:?--backend needs a name}; shift 2 ;;
+    --wm) wm=${2:?--wm needs a name}; options+=(--wm "$wm"); shift 2 ;;
     --output) output=${2:?--output needs a directory}; shift 2 ;;
     --timeout) options+=(--timeout "${2:?--timeout needs a number}"); shift 2 ;;
     -h|--help) usage; exit 0 ;;
@@ -38,12 +42,12 @@ done
 
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 source "$scripts/scratch.sh"
-results=() failures=0
+results=() failures=0 left_out=()
 options+=(--backend "$backend")
-declare -A known_kind=() known_text=()
+declare -A known_kind=() known_text=() known_file=()
 known_everywhere=()
-known="$scripts/$backend-known-failures.txt"
-if [ -f "$known" ]; then
+for known in "$scripts/$backend${wm:+-$wm}-known-failures.txt" "$scripts/$backend-known-failures.txt"; do
+  [ -f "$known" ] || continue
   while IFS= read -r line; do
     [[ $line =~ ^(fail|may-fail)\ \|\ ([^|]+)\ \|\ (.+)$ ]] || {
       [[ -z $line || $line == \#* ]] && continue
@@ -54,10 +58,12 @@ if [ -f "$known" ]; then
       known_everywhere+=("${BASH_REMATCH[3]}")
       continue
     fi
+    [ -z "${known_kind[${BASH_REMATCH[2]}]:-}" ] || continue
     known_kind[${BASH_REMATCH[2]}]=${BASH_REMATCH[1]}
     known_text[${BASH_REMATCH[2]}]=${BASH_REMATCH[3]}
+    known_file[${BASH_REMATCH[2]}]=$known
   done < "$known"
-fi
+done
 
 matches_everywhere() {
   local pattern
@@ -91,8 +97,25 @@ run_case() {
   [ "$verdict" = passed ] || [ "$verdict" = "known failure" ] || failures=$((failures + 1))
 }
 
+check_backends() {
+  local file=$1/backends name names=0
+  [ -f "$file" ] || return 0
+  while read -r name || [ -n "$name" ]; do
+    case "$name" in
+      '') ;;
+      clx|sdl2) names=$((names + 1)) ;;
+      *) echo "Unknown backend $name in $file" >&2; exit 2 ;;
+    esac
+  done < "$file"
+  [ "$names" -gt 0 ] || { echo "$file lists no backends" >&2; exit 2; }
+}
+
 run_directory() {
   local case=$1 directory=$2 number=0 arguments
+  if [ -f "$directory/backends" ] && ! grep -qx "[[:space:]]*$backend[[:space:]]*" "$directory/backends"; then
+    left_out+=("$case")
+    return
+  fi
   if [ -f "$directory/runs" ]; then
     while read -r -a arguments || [ "${#arguments[@]}" -gt 0 ]; do
       [ "${#arguments[@]}" -gt 0 ] || continue
@@ -109,6 +132,12 @@ replays="$scripts/../Tests/gui/replays"
 if [ $# -gt 0 ]; then
   for case in "$@"; do
     case "$case" in
+      */*) check_backends "$case" ;;
+      *) check_backends "$replays/$case" ;;
+    esac
+  done
+  for case in "$@"; do
+    case "$case" in
       */*) run_directory "$case" "$case" ;;
       *) run_directory "$case" "$replays/$case" ;;
     esac
@@ -116,18 +145,25 @@ if [ $# -gt 0 ]; then
   known_kind=()
 else
   for directory in "$replays"/*/; do
+    check_backends "$directory"
+  done
+  for directory in "$replays"/*/; do
     [ -d "$directory" ] || continue
     run_directory "$(basename "$directory")" "$directory"
   done
 fi
 
 for key in "${!known_kind[@]}"; do
-  results+=("- $key: listed in $known, but no such run")
+  results+=("- $key: listed in ${known_file[$key]}, but no such run")
   failures=$((failures + 1))
 done
-[ "${#results[@]}" -gt 0 ] || { echo "No cases in Tests/gui/replays" >&2; exit 2; }
+if [ "${#results[@]}" -eq 0 ]; then
+  echo "No case was run${left_out:+, not for $backend: ${left_out[*]}}" >&2
+  exit 2
+fi
 echo "=== Exit status of each run"
 printf '%s\n' "${results[@]}"
+[ "${#left_out[@]}" -eq 0 ] || echo "not for $backend: ${left_out[*]}"
 if [ "$failures" -gt 0 ]; then
   echo "FAIL: $failures of ${#results[@]} runs failed"
   exit 1

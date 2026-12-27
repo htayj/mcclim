@@ -21,6 +21,7 @@ Create `Tests/gui/replays/CASE/` with these files:
 | `input.lisp` | yes      | Loaded in the driver process. Defines `exercise`              |
 | `systems`    | no       | ASDF systems to load first, one per line. Default: `mcclim`   |
 | `runs`       | no       | Argument sets for `scripts/gui-replay-all`, one per line      |
+| `backends`   | no       | The backends it is for, `clx` or `sdl2`, one per line         |
 
 `app.lisp` must run the frame in the main thread and return when the frame
 exits; SBCL then exits 0. An unhandled condition makes it exit 1. An application
@@ -34,8 +35,9 @@ loop, which damage lines. Inside a command, `*standard-output*` is a CLIM pane.
 `exercise` of no arguments. It should end by making the application quit.
 Signal an error, for example with `assert`, to fail the replay.
 
-`smoke/` is a complete small example. The application sees no window manager,
-no user configuration and no Quicklisp. The screen is 1280x900x24.
+`smoke/` is a complete small example. The application sees no window manager
+unless one is asked for, no user configuration and no Quicklisp. The screen is
+1280x900x24.
 Nothing gives the keyboard back when a menu closes on SDL2, so call
 `(xd "windowfocus" *win*)` before typing after a menu.
 
@@ -43,6 +45,15 @@ The `command-output-*` cases share one application. `command-output-visible`
 checks that output of commands and callbacks appears without `finish-output`,
 `command-output-buffered` that output buffered on purpose does not, and
 `command-output-driver` checks `*arguments*` and `diff`.
+
+## Window managers
+
+`--wm openbox` or `--wm i3` starts that window manager on the private screen before the
+application. openbox puts windows into frames and runs with its own defaults. i3 tiles them,
+with `wm/i3.conf`. Its output is in `wm.log`. A window manager decides about the place, the
+size and the focus of a window, so a case that checks these may fail for a good reason.
+`*win*` and `visible-windows` are always the windows of the application, not the frames.
+`scripts/BACKEND-WM-known-failures.txt` lists the runs that fail only with that window manager.
 
 ## Running every case
 
@@ -54,6 +65,10 @@ each nonblank line, with the words of that line as arguments. Words are split
 at whitespace; quoting is not supported. Other cases are run once without
 arguments. `--output DIR` writes each run to `DIR/CASE-N`, and
 `--timeout SECONDS` applies to each run.
+
+A case with a file `backends` is left out on every other backend, and the summary
+says so: `not for clx: ...`. Use it only for a case that has nothing to check there.
+Run every other new case on both backends.
 
 ## Driver functions
 

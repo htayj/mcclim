@@ -44,12 +44,12 @@
 ;;; raster images should be mediums on their own rights (aren't they?).
 (defun copy-image (src-image sx sy width height dst-image dx dy
                    &aux
-                   (sx (round sx))
-                   (sy (round sy))
-                   (dx (round dx))
-                   (dy (round dy))
-                   (width (round width))
-                   (height (round height))
+                   (sx (climi::round-coordinate sx))
+                   (sy (climi::round-coordinate sy))
+                   (dx (climi::round-coordinate dx))
+                   (dy (climi::round-coordinate dy))
+                   (width (climi::round-coordinate width))
+                   (height (climi::round-coordinate height))
                    (src-array (climi::pattern-array src-image))
                    (dst-array (climi::pattern-array dst-image)))
   "Copy SRC-IMAGE to DST-IMAGE region-wise. Both may be the same image."
@@ -88,12 +88,12 @@
 
 (defun blend-image (src-image sx sy width height dst-image dx dy
                     &aux
-                    (sx (round sx))
-                    (sy (round sy))
-                    (dx (round dx))
-                    (dy (round dy))
-                    (width (round width))
-                    (height (round height))
+                    (sx (climi::round-coordinate sx))
+                    (sy (climi::round-coordinate sy))
+                    (dx (climi::round-coordinate dx))
+                    (dy (climi::round-coordinate dy))
+                    (width (climi::round-coordinate width))
+                    (height (climi::round-coordinate height))
                     (src-array (climi::pattern-array src-image))
                     (dst-array (climi::pattern-array dst-image)))
   "Blend SRC-IMAGE into DST-IMAGE region-wise. Both may be the same image."

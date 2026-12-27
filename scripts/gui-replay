@@ -3,8 +3,8 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/gui-replay [--backend NAME] [--output DIR] [--timeout SECONDS]
-                          CASE [ARGUMENT...]
+Usage: scripts/gui-replay [--backend NAME] [--wm NAME] [--output DIR]
+                          [--timeout SECONDS] CASE [ARGUMENT...]
 
 Runs a GUI case on a private Xvfb and exits with the application's status.
 CASE is the name of a directory in Tests/gui/replays, or any path
@@ -12,6 +12,7 @@ containing a slash, such as Tests/gui/smoke. ARGUMENTs are available to
 the input script as *ARGUMENTS*. See Tests/gui/README.md.
 
   --backend NAME     clx (default) or sdl2
+  --wm NAME          run the window manager NAME, openbox or i3; none by default
   --output DIR       write logs and screenshots to DIR, which must not exist
                      or must be empty
   --timeout SECONDS  limit for the whole replay, default 60 times the scale
@@ -26,10 +27,11 @@ scale=${MCCLIM_GUI_TIME_SCALE:-15}
   echo "MCCLIM_GUI_TIME_SCALE must be a positive integer, not $scale" >&2
   exit 2
 }
-backend=clx output= limit=$((60 * scale))
+backend=clx wm= output= limit=$((60 * scale))
 while [ $# -gt 0 ]; do
   case "$1" in
     --backend) backend=${2:?--backend needs a name}; shift 2 ;;
+    --wm) wm=${2:?--wm needs a name}; shift 2 ;;
     --output) output=${2:?--output needs a directory}; shift 2 ;;
     --timeout) limit=${2:?--timeout needs a number}; shift 2 ;;
     -h|--help) usage; exit 0 ;;
@@ -41,6 +43,10 @@ done
 case "$backend" in
   clx|sdl2) ;;
   *) echo "Unknown backend $backend" >&2; exit 2 ;;
+esac
+case "$wm" in
+  ''|openbox|i3) ;;
+  *) echo "Unknown window manager $wm" >&2; exit 2 ;;
 esac
 name=$1
 shift
@@ -64,7 +70,7 @@ fi
 mkdir -p "$output"
 [ -z "$(ls -A "$output")" ] || { echo "$output is not empty" >&2; exit 2; }
 export GUI_OUTPUT=$(cd "$output" && pwd -P)
-export GUI_CASE=$case_directory GUI_TIMEOUT=$limit GUI_BACKEND=$backend
+export GUI_CASE=$case_directory GUI_TIMEOUT=$limit GUI_BACKEND=$backend GUI_WM=$wm
 echo "Output: $GUI_OUTPUT"
 
 checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)

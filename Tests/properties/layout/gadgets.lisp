@@ -31,6 +31,29 @@
                      (holds calls "a new value calls nothing"))))
                type :value-changed-callback #'note options)))))
 
+(defproperty layout.gadget.wheel-moves-an-option-by-one
+    ((count (gen-integer-in 1 5))
+     (start (gen-natural))
+     (distances (list (gen-member -1 1 0 -1.0 1.0 0.0 -0.25 2.5 -3.0d0) :max-length 6)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let ((items (alexandria:iota count))
+        (position (mod start count)))
+    (layout-call-with-wrapped
+     (lambda (frame)
+       (layout-frame frame 300 300)
+       (let ((pane (layout-wrapped-pane frame 'value-gadget)))
+         (dolist (distance distances)
+           (handle-event pane (make-instance 'climi::pointer-scroll-event
+                                             :sheet pane :pointer nil :x 5 :y 5
+                                             :button +pointer-wheel-up+ :modifier-state 0
+                                             :delta-x 0 :delta-y distance))
+           (setf position (alexandria:clamp (+ position (cond ((plusp distance) 1)
+                                                              ((minusp distance) -1)
+                                                              (t 0)))
+                                            0 (1- count)))
+           (holds (eql position (gadget-value pane))))))
+     :option-pane :items items :value position)))
+
 ;;; Dialogs in a pane
 
 (defvar *layout-fields*)

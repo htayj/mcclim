@@ -297,3 +297,7 @@
 (define-regression layout.colors.initargs-of-a-program-reach-the-panes-too.pin
     layout.colors.initargs-of-a-program-reach-the-panes-too
   #.+red+ #.+black+)
+
+(define-regression layout.gadget.wheel-moves-an-option-by-one.distance-in-floats
+    layout.gadget.wheel-moves-an-option-by-one
+  3 1 (1.0 -1.0 0.0))
