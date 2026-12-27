@@ -130,6 +130,11 @@
 (define-condition sdl2-connection-lost (error) ()
   (:report "The connection to the window system is lost."))
 
+(define-condition sdl2-loop-ended (sdl2-connection-lost) ()
+  (:report "SDL2 is not initialized, or its loop has ended."))
+
+(defvar *process-exits-p* nil)
+
 (defun call-x11 (name &rest pointers)
   (alx:when-let ((function (cffi:foreign-symbol-pointer name)))
     (destructuring-bind (&optional (a (cffi:null-pointer)) (b (cffi:null-pointer))
@@ -391,13 +396,27 @@ connection concerns the loop itself."
         (tch:push-queue reply queue)))
     reply))
 
+(defun sdl2-loop-ended-p ()
+  (let ((process *initialized-p*))
+    (not (and process (clim-sys:process-state process)))))
+
+(defun refuse-request ()
+  "Signal that nobody answers. While the program ends, return NIL instead: its processes are
+being terminated, and the requests come from their cleanup."
+  (unless *process-exits-p*
+    (cerror "Ignore request" 'sdl2-loop-ended)))
+
 (defun await-reply (queue)
   (loop
-    (multiple-value-bind (reply answeredp) (tch:try-pop-queue queue :timeout 0.5)
-      (cond (answeredp
-             (return (reply-value reply)))
-            (*connection-lost-p*
-             (error 'sdl2-connection-lost))))))
+    ;; The loop may send its last reply and end while this process waits.
+    (let ((ended (sdl2-loop-ended-p)))
+      (multiple-value-bind (reply answeredp) (tch:try-pop-queue queue :timeout (if ended 0 0.5))
+        (cond (answeredp
+               (return (reply-value reply)))
+              (*connection-lost-p*
+               (error 'sdl2-connection-lost))
+              (ended
+               (return (refuse-request))))))))
 
 ;;; FIXME queues should be reused (make a pool).
 ;;; NIH implement our own "user events" similar to cl-sdl2
@@ -416,9 +435,8 @@ connection concerns the loop itself."
               (handle-sdl2-event ,event-type ,user-data-no-sync))
              (*connection-lost-p*
               (error 'sdl2-connection-lost))
-             ((null *initialized-p*)
-              (cerror "Ignore request"
-                      "Request ~s called, but SDL2 is not initialized." ',name))
+             ((sdl2-loop-ended-p)
+              (refuse-request))
              ((null ,sync)
               (sdl2:push-user-event ,event-type ,user-data-no-sync)
               nil)
