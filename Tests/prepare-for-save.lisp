@@ -81,8 +81,35 @@
     (assert (equal hook *opened-in-hook*))
     (unless hook (check-window backend))))
 
+(defun class-walks ()
+  "How many times CLIME:PREPARE-CLASSES looks at every class."
+  (let ((walks 0))
+    (sb-int:encapsulate 'climi::walk-classes 'count
+                        (lambda (function roots)
+                          (incf walks)
+                          (funcall function roots)))
+    (unwind-protect (clime:prepare-classes)
+      (sb-int:unencapsulate 'climi::walk-classes 'count))
+    walks))
+
+(defun check-classes ()
+  "The record of the classes that was saved is still right, and sees a class defined now."
+  (assert (= 0 (class-walks)))
+  (dolist (class (climi::classes-to-prepare '()))
+    (assert (sb-mop:class-finalized-p class))
+    (assert (not (sb-kernel:layout-invalid
+                  (sb-kernel:classoid-layout
+                   (sb-kernel:layout-classoid (sb-pcl::class-wrapper class)))))))
+  (sb-mop:ensure-class 'pane-after-restart :direct-superclasses '(application-pane))
+  (assert (plusp (class-walks)))
+  (assert (sb-mop:class-finalized-p (find-class 'pane-after-restart)))
+  (assert (= 0 (class-walks))))
+
+(clime:prepare-classes)
+
 (defun check-headless ()
   (assert (null climi::*all-ports*))
+  (check-classes)
   (assert (zerop (sdl2-ffi.functions:sdl-was-init 0)))
   (assert (zerop (hash-table-count sdl2::*user-events*)))
   (assert (gethash :clim-image-ping sdl2::*user-event-codes*))
