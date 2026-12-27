@@ -126,11 +126,10 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
                      (if other-process
                          (lambda ()
                            (let ((cell *setter-drawing*))
-                             (sb-thread:join-thread
-                              (sb-thread:make-thread
-                               (lambda ()
-                                 (let ((*setter-drawing* cell) (*measured-texts* t))
-                                   (funcall change frame)))))))
+                             (call-in-own-process
+                              (lambda ()
+                                (let ((*setter-drawing* cell) (*measured-texts* t))
+                                  (funcall change frame))))))
                          (lambda () (funcall change frame)))))
            (geometry (setter-geometry frame))
            (picture (setter-picture frame)))
@@ -287,7 +286,7 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
 (defun call-in-setter-thread (thread function)
   (ecase thread
     (:frame (funcall function))
-    (:new (sb-thread:join-thread (sb-thread:make-thread function)))))
+    (:new (call-in-own-process function))))
 
 (defun run-stream-steps (stream steps)
   "Run STEPS on STREAM and return the text sizes that the lines should have."
