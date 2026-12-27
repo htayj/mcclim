@@ -1,0 +1,28 @@
+(in-package "GUI-DRIVER")
+
+(defun prompts ()
+  "How often the extended command has asked for a name."
+  (loop with log = (app-log)
+        for start = (search "EXTENDED COMMAND" log)
+          then (search "EXTENDED COMMAND" log :start2 (1+ start))
+        while start count t))
+
+(defun ask-extended-command (count &rest keysyms)
+  (dolist (keysym keysyms)
+    (key keysym)
+    (settle))
+  (unless (wait-until (lambda () (= (prompts) count)) :timeout 5)
+    (error "~{~A~^ ~} asked ~D times for a command, not ~D" keysyms (prompts) count))
+  (snap (format nil "prompt-~D" count))
+  (key "ctrl+g")
+  (settle))
+
+(defun exercise ()
+  (settle)
+  (ask-extended-command 1 "alt+x")
+  (ask-extended-command 2 "Escape" "x")
+  (assert (app-alive-p))
+  (assert (= (prompts) 2))
+  (xd "keydown" "ctrl")
+  (key "x" "c")
+  (xd "keyup" "ctrl"))

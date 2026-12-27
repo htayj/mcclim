@@ -185,6 +185,12 @@
 (define-robust-fault-command (com-fault-change :name "Change" :menu t) ()
   (incf (fault-changes *application-frame*)))
 
+(make-command-table 'fault-submenu :menu '(("Change again" :command com-fault-change))
+                                   :errorp nil)
+
+(add-menu-item-to-command-table 'robust-fault "More" :menu 'fault-submenu
+                                :after :end :errorp nil)
+
 (define-robust-fault-command (com-fault-body :name "Body") ()
   (let ((stream (find-pane-named *application-frame* 'interactor)))
     (fault-call-nested (fault-nesting *application-frame*) stream
@@ -304,9 +310,13 @@
 ;;; Input
 
 (defun fault-pane (session name)
-  (if (eq name 'menu-bar)
-      (first (sheet-children (climi::frame-menu-bar-pane (robust-frame session))))
-      (find-pane-named (robust-frame session) name)))
+  (flet ((menu-bar-items ()
+           (sheet-children (climi::frame-menu-bar-pane (robust-frame session)))))
+    (case name
+      (menu-bar (first (menu-bar-items)))
+      (submenu (find-if (lambda (item) (typep item 'climi::menu-button-submenu-pane))
+                        (menu-bar-items)))
+      (t (find-pane-named (robust-frame session) name)))))
 
 (defun fault-move-to (session sheet x y)
   (multiple-value-bind (x y) (transform-position (sheet-native-transformation sheet) x y)
@@ -375,6 +385,9 @@
         (:delete (sheets-send-server-event port :delete window))
         (:end-from-outside
          (fault-end-from-outside (robust-frame session) (first arguments)))
+        (:key-without-character
+         (robust-press-key port window (first arguments) nil 0))
+        (:call (funcall (first arguments) session))
         (:do (fault-queue-event session 'climi::lambda-event :thunk (first arguments)))))))
 
 ;;; What must be the same after a fault
@@ -846,6 +859,55 @@ queue has no port, and only a scheduled event can reach it."
     ((site (gen-fault-site *fault-finished-sites*)))
     (:suite :mcclim.properties.robust :cost :stateful)
   (fault-signal-at '(:robust-null) site :plain :action (constantly nil) :debugged 0))
+
+;;; Closing a menu by key
+
+(defparameter *fault-menus*
+  '((:choose (:command com-fault-wait :menu))
+    (:presentation (:row 2) (:press :right) (:release :right))
+    (:menu-bar (:pane submenu) (:press :left) (:release :left)))
+  "For each kind of menu the input that opens it.")
+
+(defparameter *fault-closing-keys*
+  '((:escape (:key :escape))
+    (:escape-without-character (:key-without-character :escape))
+    (:abort (:key :control-c))))
+
+(defun fault-mapped-windows (session)
+  (remove-if-not #'sheets-window-mapped (sheets-port-live-windows (robust-port session))))
+
+(defun fault-check-cursors (session)
+  "Only sheets that still have a window have a pointer cursor."
+  (loop for sheet being the hash-keys of (climi::port-cursors (robust-port session))
+        do (holds (sheet-direct-mirror sheet) "~A keeps its pointer cursor" sheet)))
+
+(defproperty robust.null.closed-menu-leaves-nothing
+    ((menu (gen-member :choose :presentation :menu-bar))
+     (key (gen-member :escape :escape-without-character :abort)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (when (and (eq menu :menu-bar) (eq key :abort))
+    (discard))
+  (classify menu)
+  (let ((before nil))
+    (flet ((note (session)
+             (setf before (fault-mapped-windows session)))
+           (enter-menu (session)
+             (let ((opened (set-difference (fault-mapped-windows session) before)))
+               (holds opened "the menu does not open")
+               (multiple-value-bind (x y) (sheets-window-origin (first opened))
+                 (sheets-server-move-pointer (robust-port session)
+                                             (floor (+ x 4)) (floor (+ y 4))))))
+           (check-closed (session)
+             (holds (null (set-exclusive-or before (fault-mapped-windows session)))
+                    "the menu does not close")
+             (holds (null (climi::port-grabbed-sheet (robust-port session))))
+             (fault-check-cursors session)))
+      (fault-run '(:robust-null) nil
+                 `((:call ,#'note) ,@(rest (assoc menu *fault-menus*))
+                   (:call ,#'enter-menu)
+                   ,@(rest (assoc key *fault-closing-keys*))
+                   (:call ,#'check-closed))
+                 :debugged 0))))
 
 (defproperty robust.null.release-ends-press ((gesture (gen-member :drag :option)))
     (:suite :mcclim.properties.robust :cost :stateful)
