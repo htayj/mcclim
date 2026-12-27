@@ -328,6 +328,7 @@ interface management system."
                                            (:file "graft")
                                            (:file "refusals")
                                            (:file "windows")
+                                           (:file "text")
                                            (:file "planted")
                                            (:file "regressions"))))))
   :perform (test-op (operation component)

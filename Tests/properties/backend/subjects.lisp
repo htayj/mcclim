@@ -13,6 +13,7 @@
   (append *backend-common-capabilities*
           '(:mirrors :inner-mirrors :x-windows :stacking :title :icon :iconify :iconify-events
             :geometry-is-final :geometry-events)
+          '(:text-widths :fonts)
           '(:events :pointer :pointer-warp :grab :cursors :keys :text-input)
           '(:pixels :read-pixels :pixmaps :copy-area :copy-functions :move-pixels :buffering)
           '(:external-clipboard :connection-loss :pages :event-loop-thread :single-process)))
@@ -22,6 +23,7 @@
   (server-path (error "required") :read-only t)
   (systems '() :read-only t)
   (call-with-port nil :read-only t)
+  (call-with-medium nil :read-only t)
   (display nil :read-only t)
   (lacks '() :read-only t)
   (known-failures '() :read-only t)
@@ -170,16 +172,18 @@ default each one that needs no display."
                  (not (backend-skip-reason property subject)))
         (backend-instantiate-pin pin property subject)))))
 
-(defmacro define-backend-subject (name &key server-path systems call-with-port display lacks
-                                         known-failures skips)
+(defmacro define-backend-subject (name &key server-path systems call-with-port
+                                         call-with-medium display lacks known-failures skips)
   "Describe a backend. LACKS lists the capabilities it does not have. KNOWN-FAILURES
 is a list of (property symptom descriptor...). SKIPS is one of (property reason), for a
 failure that does not happen every time. CALL-WITH-PORT calls its argument with a
-port that is ready for use, if FIND-PORT alone does not give one. SYSTEMS are loaded
+port that is ready for use, if FIND-PORT alone does not give one. CALL-WITH-MEDIUM does
+the same with a medium, if MAKE-MEDIUM with the graft gives none that measures text. SYSTEMS are loaded
 before a run if MCCLIM does not include the backend."
   `(backend-register-subject
     (make-backend-subject :name ,name :server-path ,server-path :systems ,systems
                           :call-with-port ,call-with-port
+                          :call-with-medium ,call-with-medium
                           :display ,display :lacks ,lacks
                           :known-failures ,known-failures :skips ,skips)))
 

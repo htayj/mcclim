@@ -388,6 +388,10 @@ one with the button down if the pointer is outside every window."
   (declare (ignore text-style))
   2)
 
+(defmethod climb:text-style-character-width (text-style (medium sheets-medium) character)
+  (declare (ignore text-style character))
+  8)
+
 (defmethod text-size ((medium sheets-medium) string &key text-style (start 0) end)
   (let* ((string (string string))
          (width (* 8 (- (or end (length string)) start)))

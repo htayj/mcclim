@@ -69,3 +69,22 @@
 (define-regression backend.image-of-a-pattern.indexed backend.image-of-a-pattern :indexed)
 (define-regression backend.image-of-a-pattern.stencil backend.image-of-a-pattern :stencil)
 (define-regression backend.image-of-a-pattern.tile backend.image-of-a-pattern :tile)
+
+(define-backend-regression backend.text.size-of-a-line.pin-1
+  backend.text.size-of-a-line "ab" (:text-style :sans-serif :roman :normal))
+(define-backend-regression backend.text.lines-are-stacked.pin-1
+  backend.text.lines-are-stacked ("abc" "a") (:text-style :sans-serif :roman :normal))
+(define-backend-regression backend.text.part-of-a-string.pin-1
+  backend.text.part-of-a-string "M" "ab" "W" (:text-style :sans-serif :roman :normal))
+(define-backend-regression backend.text.fixed-width.pin-1
+  backend.text.fixed-width "iM" (:text-style :fix :roman :normal))
+(define-backend-regression backend.text.ink-ends-where-the-line-ends.pin-1
+  backend.text.ink-ends-where-the-line-ends "ab" (:text-style :serif :italic :large))
+(define-backend-regression backend.text.ink-of-lines-is-where-they-are.pin-1
+  backend.text.ink-of-lines-is-where-they-are ("" "") (:text-style :fix :roman :normal))
+(define-backend-regression backend.text.every-style-has-a-font.pin-1
+  backend.text.every-style-has-a-font (:text-style :serif (:bold :italic) 17))
+(define-backend-regression backend.text.ink-has-a-height.pin-1
+  backend.text.ink-has-a-height "" (:text-style :fix :roman :normal))
+(define-backend-regression backend.text.character-is-a-string.pin-1
+  backend.text.character-is-a-string #\a (:text-style :fix :roman :normal))
