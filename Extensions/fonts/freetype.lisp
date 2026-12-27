@@ -161,7 +161,8 @@ forms."
   t)
 
 (defmethod clim-extensions:font-face-text-style ((face freetype-font-face) &optional size)
-  (clim:make-text-style (clim-extensions:font-face-family face)
+  (clim:make-text-style (clim-extensions:font-family-name
+                         (clim-extensions:font-face-family face))
                         (clim-extensions:font-face-name face)
                         size))
 
