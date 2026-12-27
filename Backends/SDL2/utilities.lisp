@@ -143,6 +143,21 @@
     (error 'sdl2-connection-lost))
   0)
 
+;;; The handler that Xlib has by itself ends the process. A request can always fail, since any
+;;; window can be gone by the time that the server reads the request. SDL2 wakes its loop with an
+;;; event to one of the windows, on another connection and in the process that pushes an event,
+;;; so this runs in any process. A handler must not make requests, and it must return.
+(cffi:defcallback log-request-error :int ((display :pointer) (event :pointer))
+  (declare (ignore display))
+  (ignore-errors
+   (log:warn "X error ~d for request ~d.~d about the resource #x~x"
+             (cffi:mem-ref event :uint8 32) (cffi:mem-ref event :uint8 33)
+             (cffi:mem-ref event :uint8 34) (cffi:mem-ref event :unsigned-long 16)))
+  0)
+
+(defun load-x11 ()
+  (sb-alien:load-shared-object "libX11.so.6" :dont-save t))
+
 (cffi:defcallback ignore-request-error :int ((display :pointer) (event :pointer))
   (declare (ignore display event))
   0)
@@ -169,7 +184,7 @@
 (defun watch-connection (window)
   (unless *x11-display*
     (alx:when-let ((display (find-x11-window window)))
-      (sb-alien:load-shared-object "libX11.so.6" :dont-save t)
+      (load-x11)
       (when (cffi:foreign-symbol-pointer "XSetIOErrorExitHandler")
         (setf *x11-display* display)
         (call-x11 "XSetIOErrorHandler" (cffi:callback handle-connection-error))
@@ -196,7 +211,9 @@
     ;; Otherwise the first drawing replaces the X window by one for OpenGL, and
     ;; the window is unmapped and mapped again. Wayland has no other way to draw.
     (when (equal (sdl2-ffi.functions:sdl-get-current-video-driver) "x11")
-      (sdl2-ffi.functions:sdl-set-hint "SDL_FRAMEBUFFER_ACCELERATION" "0"))
+      (sdl2-ffi.functions:sdl-set-hint "SDL_FRAMEBUFFER_ACCELERATION" "0")
+      (load-x11)
+      (call-x11 "XSetErrorHandler" (cffi:callback log-request-error)))
     (clim-sys:with-lock-held (*initialized-lock*)
       (setf *initialized-p* (clim-sys:current-process))
       (clim-sys:condition-notify *initialized-cv*))
@@ -209,8 +226,7 @@
     (handler-case (sdl2-ffi.functions:sdl-quit)
       (sdl2-connection-lost ()
         (setf *half-quit-p* t)))
-    (when *connection-lost-p*
-      (call-x11 "XSetErrorHandler"))))
+    (call-x11 "XSetErrorHandler")))
 
 (defun %read-sdl2 (event timeout)
   (let ((rc (if (null timeout)
