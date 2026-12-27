@@ -368,8 +368,7 @@ it. The bodies that run inside another one take their records out and put them b
             (funcall continuation stream))))
   (with-stream-page-layout (stream (record-text-cursor record)
                                    (record-page-layout record))
-    (setf (output-record-complete-p record) nil)
-    (update-output-record record stream (output-record-cache-value record) nil))
+    (update-output-record record stream (output-record-cache-value record) t))
   record)
 
 (defun update-record-page-layout (record stream)
@@ -402,8 +401,6 @@ it. The bodies that run inside another one take their records out and put them b
                          cache-value
                          (output-record-cache-value record))))
        (let ((*current-updating-output* record))
-         (when all-new
-           (clear-map record))
          (setf (output-record-cache-value record) cache-value)
          (compute-new-output-records/update-parent record stream)
          (compute-new-output-records/invoke-displayer record stream)

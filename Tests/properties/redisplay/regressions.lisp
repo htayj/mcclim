@@ -166,13 +166,13 @@
     redisplay.body-without-a-cache-value-runs
   (5 12) :always)
 
-(define-regression redisplay.all-new-reaches-the-bodies-inside.new-then-cached
-    redisplay.all-new-reaches-the-bodies-inside
-  (t nil t) 2 2)
+(define-regression redisplay.all-new-runs-its-own-body-only.same-value-inside
+    redisplay.all-new-runs-its-own-body-only
+  ((t nil)) 2)
 
-(define-regression redisplay.all-new-reaches-the-bodies-inside.many-rows
-    redisplay.all-new-reaches-the-bodies-inside
-  (t nil) 14 1)
+(define-regression redisplay.all-new-runs-its-own-body-only.new-value-inside
+    redisplay.all-new-runs-its-own-body-only
+  ((t t) (nil t) (t nil)) 2)
 
 (define-regression redisplay.ordinary-record-is-replayed.leaf
     redisplay.ordinary-record-is-replayed
