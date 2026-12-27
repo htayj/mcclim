@@ -62,6 +62,25 @@
                                history)
       (is (= 2 counter)))))
 
+(defclass counted-moves (basic-output-record)
+  ((moves :initform 0 :accessor moves)))
+
+(climi::defmethod* (setf output-record-position) :before (x y (child counted-moves))
+  (declare (ignore x y))
+  (incf (moves child)))
+
+(test recording.move-only-when-the-parent-moves
+  (let* ((parent (make-instance 'standard-sequence-output-record))
+         (child (make-instance 'counted-moves :x1 2 :y1 3 :x2 10 :y2 20 :parent parent)))
+    (setf (output-record-position parent) (values 2 3))
+    (is (zerop (moves child)))
+    (setf (output-record-position parent) (values 2 7/2))
+    (is (= 1 (moves child)))
+    (is (= 7/2 (bounding-rectangle-min-y child)))
+    (setf (output-record-position parent) (values 5 7/2))
+    (is (= 2 (moves child)))
+    (is (= 5 (bounding-rectangle-min-x child)))))
+
 ;;; Moving the compound output record may not update its internal structure.
 ;;; Ensure that it does. See #1319.
 (test recording.parent-updates-its-structure
