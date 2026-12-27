@@ -231,3 +231,7 @@
 (define-regression layout.run.frame-of-a-dead-process-runs-again.pin-1
     layout.run.frame-of-a-dead-process-runs-again
   :disabled)
+
+(define-regression layout.gadget.wheel-moves-an-option-by-one.distance-in-floats
+    layout.gadget.wheel-moves-an-option-by-one
+  3 1 (1.0 -1.0 0.0))
