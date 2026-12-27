@@ -24,7 +24,9 @@
 
 SBCL builds some method dispatch code and constructors on first use.
 To do part of that work before saving an application, load the application
-and its backends, then evaluate these forms in order:
+and its backends first, then evaluate these forms in order.  The preparation
+system does not load the full @code{mcclim} system.  You can use it with a
+light system too:
 
 @lisp
 (asdf:load-system "mcclim/prepare-image")

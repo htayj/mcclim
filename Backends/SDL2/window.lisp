@@ -142,6 +142,12 @@
   (setf (sdl2-mirror-position mirror) nil
         (sdl2-mirror-size mirror) nil))
 
+(defconstant +sdl-window-maximized+ #x80)
+
+(defun window-maximized-p (window)
+  (logtest +sdl-window-maximized+
+           (cffi:foreign-funcall "SDL_GetWindowFlags" :pointer (autowrap:ptr window) :uint32)))
+
 ;;; Setting the position of a hidden window takes 10 ms with sdl2-compat, also if it is there
 ;;; already. SDL 3 only makes a note of the position. A hidden window that is not resizable moves
 ;;; when its size is set, so the size has to follow each new position. Otherwise a menu is
@@ -158,7 +164,12 @@
              (set-window-size window size))
             ((not (equal size (sdl2-mirror-size mirror)))
              (setf (sdl2-mirror-size mirror) size)
-             (set-window-size window size))))))
+             (set-window-size window size)))
+      ;; SDL2 ignores a new geometry for a maximized window, as all windows are with i3, and
+      ;; sends no event. The sheet has the geometry that it asked for until it hears of another.
+      (when (window-maximized-p window)
+        (alx:when-let ((event (window-configuration (sdl2-mirror-sheet mirror))))
+          (distribute-event *sdl2-port* event))))))
 
 (defvar *show-order* 0)
 

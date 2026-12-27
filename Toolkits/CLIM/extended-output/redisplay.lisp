@@ -634,6 +634,22 @@ somewhere else gets a new outline there."
 (defun redisplay (record stream &key (check-overlapping t))
   (redisplay-output-record record stream check-overlapping))
 
+(defmethod redisplay-output-record :around ((record updating-output-record)
+                                            (stream updating-output-stream-mixin)
+                                            &optional check-overlapping
+                                                      x y parent-x parent-y)
+  "What REDISPLAY writes does not scroll STREAM. Output that waited before it still does."
+  (declare (ignore check-overlapping x y parent-x parent-y))
+  (if (stream-redisplaying-p stream)
+      (call-next-method)
+      (let ((scroll-p (or (needs-scroll-p stream)
+                          (stream-current-text-output-record stream))))
+        (multiple-value-prog1 (let ((*stream-keeping-place* stream))
+                                (call-next-method))
+          (when scroll-p
+            (setf (needs-scroll-p stream) t)
+            (force-output stream))))))
+
 (defmethod redisplay-output-record ((record updating-output-record)
                                     (stream updating-output-stream-mixin)
                                     &optional (check-overlapping t)
