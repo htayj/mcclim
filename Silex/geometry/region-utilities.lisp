@@ -152,6 +152,10 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
     (normalize-angle theta)))
 
 ;;; Line utilities
+;;;
+;;; A fraction and a float are compared exactly but subtracted with rounding: the difference of
+;;; two coordinates can be zero although they are not equal. So before a division by a
+;;; difference, look at the difference and not at the coordinates.
 
 (declaim (inline line-contains-point-p))
 (defun line-contains-point-p (x1 y1 x2 y2 px py)
@@ -219,6 +223,8 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
                                   (sy1 (+ (* (- sx1 x1) (/ dy dx)) y1))
                                   (sy2 (+ (* (- sx2 x1) (/ dy dx)) y1)))
                              (values :coincident sx1 sy1 sx2 sy2)))
+                          ((zerop dy)
+                           (values :coincident x1 y1 x2 y2))
                           (t
                            (let* ((sy1 (max (min y1 y2) (min v1 v2)))
                                   (sy2 (min (max y1 y2) (max v1 v2)))
@@ -285,9 +291,12 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
   ;; is (x1 y1). 0.5d0 is in a middle of the segment and not in the
   ;; interval (0d0 1d0) don't belong to the segment. -- jd 2019-10-10
   (let ((dx (- x1 x0)) (dy (- y1 y0)))
-    (if (> (abs dx) (abs dy))
-        (/ (- px x0) dx)
-        (/ (- py y0) dy))))
+    (cond ((> (abs dx) (abs dy))
+           (/ (- px x0) dx))
+          ((zerop dy)
+           0)
+          (t
+           (/ (- py y0) dy)))))
 
 (defun collinear-segment-intersection* (x1 y1 x2 y2 u1 v1 u2 v2)
   ;; Return a segment or +nowhere+ following CLIM dimensionality rules.
@@ -567,10 +576,13 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
     (results)))
 
 (defun restrict-line-on-y-interval* (x1 y1 x2 y2 ry0 ry1)
-  (let ((dx (- x2 x1))
-        (dy (- y2 y1)))
-    (values (+ (* (- ry0 y1) (/ dx dy)) x1) ry0
-            (+ (* (- ry1 y1) (/ dx dy)) x1) ry1)))
+  (let ((dy (- y2 y1)))
+    (flet ((x-at (y)
+             (cond ((= y y2) x2)
+                   ((or (= y y1) (zerop dy)) x1)
+                   (t (clamp (+ x1 (* (/ (- y y1) dy) (- x2 x1)))
+                             (min x1 x2) (max x1 x2))))))
+      (values (x-at ry0) ry0 (x-at ry1) ry1))))
 
 (defun pg-splitter->polygon (s)
   (make-polygon (nconc (pg-splitter-left s)
