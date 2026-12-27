@@ -1,0 +1,750 @@
+tier	whole name never	name	specializers	kind	file	examples	called by exported	expressions	inline
+1	yes	event		define-sdl2-handler	Backends/SDL2/port.lisp	47	100	6	-
+1	yes	(setf radio-box-current-selection)	(t clim:radio-box)	method	Toolkits/CLIM/gadgets/abstract.lisp	7	0	2	-
+1	yes	run-program		function	Silex/system/os.lisp	3	0	2	-
+1	yes	stream-insertion-pointer	(clim:standard-input-editing-stream)	method	Toolkits/CLIM/input-editor/editing-stream.lisp	2	2	4	-
+1	yes	format-graph-from-root		function	Toolkits/CLIM/extended-output/graph-formatting.lisp	2	0	4	-
+1	yes	port-type	(clim:basic-port)	method	Silex/windowing/ports.lisp	1	2	3	-
+1	yes	make-device-font-text-style	(clim-postscript-font:postscript-font-port t)	method	Backends/PostScript/font/font.lisp	1	0	19	-
+1	yes	frame-parent	(clim:standard-application-frame)	method	Toolkits/CLIM/frames/frames.lisp	1	0	5	-
+1	yes	make-device-font-text-style	(t t)	method	Silex/drawing/text-style.lisp	1	0	3	-
+1	yes	process-interrupt		function	Silex/system/multiprocessing.lisp	1	0	3	-
+1	yes	reset-frame	(t)	method	Toolkits/CLIM/frames/frames.lisp	1	0	3	-
+1	yes	contrasting-inks-limit	(t)	method	Silex/drawing/design.lisp	1	0	2	-
+1	yes	process-whostate		function	Silex/system/multiprocessing.lisp	1	0	1	-
+1	yes	(setf stream-recording-p)	:around (t clim:standard-output-recording-stream)	method	Toolkits/CLIM/extended-output/record-stream.lisp	0	7	13	-
+1	yes	(setf gadget-max-value)	:after (t clim-internals::range-gadget)	method	Toolkits/CLIM/gadgets/base.lisp	0	6	9	-
+1	yes	(setf gadget-min-value)	:after (t clim-internals::range-gadget)	method	Toolkits/CLIM/gadgets/base.lisp	0	6	9	-
+1	yes	(setf gadget-max-value)	:after (t clim:scroll-bar-pane)	method	Toolkits/CLIM/gadgets/concrete.lisp	0	6	2	-
+1	yes	(setf gadget-min-value)	:after (t clim:scroll-bar-pane)	method	Toolkits/CLIM/gadgets/concrete.lisp	0	6	2	-
+1	yes	stream-redisplaying-p	(t)	method	Toolkits/CLIM/extended-output/protocol.lisp	0	3	1	-
+1	yes	text-style-size	(t)	method	Silex/drawing/protocol.lisp	0	3	1	-
+1	yes	(setf scroll-bar-current-value)	(t clim:scroll-bar)	method	Toolkits/CLIM/gadgets/abstract.lisp	0	1	15	-
+1	yes	add-character-output-to-text-record	(clim-internals::standard-text-displayed-output-record t t t t t)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	1	10	-
+1	yes	class-presentation-type-name		function	Toolkits/CLIM/presentations/presentation-types.lisp	0	1	10	-
+1	yes	raise-frame	(clim:application-frame)	method	Toolkits/CLIM/frames/frames.lisp	0	1	10	-
+1	yes	(setf push-button-show-as-default)	:after (t clim:push-button-pane)	method	Toolkits/CLIM/gadgets/concrete.lisp	0	1	9	-
+1	yes	slider-decimal-places	(clim:slider-view)	method	Toolkits/CLIM/dialogs/dialog-views.lisp	0	1	5	-
+1	yes	(setf client-setting)	(t t t)	method	Toolkits/CLIM/frames/frames.lisp	0	1	2	-
+1	yes	output-record-contents-ok	(clim:updating-output-record)	method	Toolkits/CLIM/extended-output/redisplay.lisp	0	1	1	-
+1	yes	stream-read-line	(clim:standard-extended-input-stream)	method	Toolkits/CLIM/extended-input/stream-input.lisp	0	0	38	-
+1	yes	decode-indirect-view		function	Toolkits/CLIM/dialogs/dialog-views.lisp	0	0	34	-
+1	yes	stream-read-line	(clim:standard-input-stream)	method	Toolkits/CLIM/extended-input/stream-input.lisp	0	0	33	-
+1	yes	stream-peek-char	(clim:standard-extended-input-stream)	method	Toolkits/CLIM/extended-input/stream-input.lisp	0	0	26	-
+1	yes	(setf scroll-bar-current-size)	(t clim:scroll-bar)	method	Toolkits/CLIM/gadgets/abstract.lisp	0	0	24	-
+1	yes	make-design-from-output-record	(clim:basic-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	0	22	-
+1	yes	frame-manager-display-pointer-documentation-string	(clim:standard-frame-manager t t t)	method	Toolkits/CLIM/frames/frame-managers.lisp	0	0	20	-
+1	yes	graft-pixels-per-millimeter		function	Silex/windowing/grafts.lisp	0	0	19	-
+1	yes	map-over-command-table-translators		function	Toolkits/CLIM/commands/tables.lisp	0	0	19	-
+1	yes	process-wait-with-timeout		function	Silex/system/multiprocessing.lisp	0	0	15	-
+1	yes	map-resource		function	Silex/utilities/resources.lisp	0	0	14	-
+1	yes	sheet-allocated-region	(clim:basic-sheet clim:sheet)	method	Silex/windowing/sheets.lisp	0	0	13	-
+1	yes	(setf stream-baseline)	(t clim:standard-extended-output-stream)	method	Toolkits/CLIM/extended-output/output-stream.lisp	0	0	10	-
+1	yes	stream-baseline	(clim:standard-extended-output-stream)	method	Toolkits/CLIM/extended-output/output-stream.lisp	0	0	10	-
+1	yes	frame-find-innermost-applicable-presentation	(clim:standard-application-frame t t t t)	method	Toolkits/CLIM/frames/frames.lisp	0	0	9	-
+1	yes	stream-add-character-output	(clim:standard-output-recording-stream t t t t t)	method	Toolkits/CLIM/extended-output/record-stream.lisp	0	0	9	-
+1	yes	check-box-selections	(clim:check-box)	method	Toolkits/CLIM/gadgets/abstract.lisp	0	0	8	-
+1	yes	draw-arrow		function	Silex/windowing/output.lisp	0	0	8	-
+1	yes	radio-box-selections	(clim:radio-box)	method	Toolkits/CLIM/gadgets/abstract.lisp	0	0	8	-
+1	yes	map-sheet-rectangle*-to-child	(clim:sheet-parent-mixin t t t t)	method	Silex/windowing/sheets.lisp	0	0	7	-
+1	yes	map-sheet-rectangle*-to-parent	(clim:sheet-parent-mixin t t t t)	method	Silex/windowing/sheets.lisp	0	0	7	-
+1	yes	port-name	(clim:basic-port)	method	Silex/windowing/ports.lisp	0	0	6	-
+1	yes	draw-oval		function	Silex/windowing/output.lisp	0	0	5	-
+1	yes	erase-input-buffer	(clim:standard-input-editing-stream)	method	Toolkits/CLIM/input-editor/editing-stream.lisp	0	0	5	-
+1	yes	presentation-type-direct-supertypes		function	Toolkits/CLIM/presentations/presentation-types.lisp	0	0	5	-
+1	yes	stream-peek-char	(clim-internals::string-input-stream)	method	Toolkits/CLIM/input-editor/input-editing.lisp	0	0	5	-
+1	yes	scroll-to-bottom-callback	(clim:scroll-bar t t)	method	Toolkits/CLIM/gadgets/abstract.lisp	0	0	4	-
+1	yes	scroll-to-top-callback	(clim:scroll-bar t t)	method	Toolkits/CLIM/gadgets/abstract.lisp	0	0	4	-
+1	yes	stream-peek-char	(clim:standard-input-stream)	method	Toolkits/CLIM/extended-input/stream-input.lisp	0	0	4	-
+1	yes	frame-replay	(t t)	method	Toolkits/CLIM/frames/frames.lisp	0	0	3	-
+1	yes	hierarchical-menu-choose		function	Toolkits/CLIM/dialogs/menu-choose.lisp	0	0	3	-
+1	yes	window-event-mirrored-sheet	(clim:window-event)	method	Silex/windowing/events.lisp	0	0	3	-
+1	yes	(setf check-box-current-selection)	(t clim:check-box)	method	Toolkits/CLIM/gadgets/abstract.lisp	0	0	2	-
+1	yes	check-box-current-selection	(clim:check-box)	method	Toolkits/CLIM/gadgets/abstract.lisp	0	0	2	-
+1	yes	disable-process		function	Silex/system/multiprocessing.lisp	0	0	2	-
+1	yes	enable-process		function	Silex/system/multiprocessing.lisp	0	0	2	-
+1	yes	frame-manager-display-help	(t t t t)	method	Toolkits/CLIM/frames/frame-managers.lisp	0	0	2	-
+1	yes	map-sheet-rectangle*-to-child	(clim:basic-sheet t t t t)	method	Silex/windowing/sheets.lisp	0	0	2	-
+1	yes	map-sheet-rectangle*-to-parent	(clim:basic-sheet t t t t)	method	Silex/windowing/sheets.lisp	0	0	2	-
+1	yes	processp		function	Silex/system/multiprocessing.lisp	0	0	2	-
+1	yes	recompute-contents-ok	(clim:updating-output-record)	method	Toolkits/CLIM/extended-output/redisplay.lisp	0	0	2	-
+1	yes	restart-process		function	Silex/system/multiprocessing.lisp	0	0	2	-
+1	yes	pixmap-depth	(clim-internals::recorded-pixmap)	method	Toolkits/CLIM/extended-output/recorded-pixmaps.lisp	0	0	1	-
+1	yes	coordinate		function	Silex/geometry/coordinates.lisp	7	12	1	inline
+1	yes	presentation-type-name		function	Toolkits/CLIM/presentations/presentation-types.lisp	0	7	19	inline
+1	no	present	(t clim-internals::mark-text-gadget t clim:gadget-view)	presentation-method	Toolkits/CLIM/builtin/output-selection.lisp	45	17	93	-
+1	no	present	(t clim-internals::mark-area-gadget t clim:gadget-view)	presentation-method	Toolkits/CLIM/builtin/output-selection.lisp	45	17	50	-
+1	no	present	(t clim-internals::mark-area-corner t clim:gadget-view)	presentation-method	Toolkits/CLIM/builtin/output-selection.lisp	45	17	33	-
+1	no	present	(t clim-internals::mark-text-corner t clim:gadget-view)	presentation-method	Toolkits/CLIM/builtin/output-selection.lisp	45	17	16	-
+1	no	present	(t clim:command-table t clim:textual-view)	presentation-method	Toolkits/CLIM/commands/ptypes.lisp	45	17	10	-
+1	no	accept	(clim:completion t clim-internals::pop-up-menu-view)	presentation-method	Toolkits/CLIM/dialogs/dialog-views.lisp	26	16	30	-
+1	no	accept	(clim-backend:stream-destination t clim:textual-view)	presentation-method	Toolkits/CLIM/commands/ptypes.lisp	26	16	26	-
+1	no	accept	(clim-backend:output-destination t clim:textual-view)	presentation-method	Toolkits/CLIM/commands/ptypes.lisp	26	16	24	-
+1	no	accept	(clim:command-table t clim:textual-view)	presentation-method	Toolkits/CLIM/commands/ptypes.lisp	26	16	11	-
+1	no	accept	(clim-backend:file-destination t clim:textual-view)	presentation-method	Toolkits/CLIM/commands/ptypes.lisp	26	16	11	-
+1	no	window-clear	(clim:pane)	method	Toolkits/CLIM/panes/construction.lisp	21	3	1	-
+1	no	draw-design	(t clim:elliptical-arc)	method	Silex/drawing/graphics.lisp	17	20	28	-
+1	no	draw-design	(t clim-internals::out-compositum)	method	Silex/drawing/graphics.lisp	17	20	16	-
+1	no	draw-design	(t clim:polyline)	method	Silex/drawing/graphics.lisp	17	20	12	-
+1	no	draw-design	(t clim-internals::polybezier)	method	Silex/drawing/graphics.lisp	17	20	10	-
+1	no	draw-design	(t clim-internals::bezigon)	method	Silex/drawing/graphics.lisp	17	20	10	-
+1	no	draw-design	(t clim-extensions:transformed-design)	method	Silex/drawing/graphics.lisp	17	20	8	-
+1	no	draw-design	(t clim:basic-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	17	20	4	-
+1	no	draw-design	(t clim-internals::standard-flipping-ink)	method	Silex/drawing/graphics.lisp	17	20	2	-
+1	no	value-changed-callback	:before (t clim:check-box t t)	method	Toolkits/CLIM/gadgets/abstract.lisp	17	1	13	-
+1	no	handle-event	:before (clim:clim-stream-pane clim-extensions:window-ime-preedit-event)	method	Toolkits/CLIM/panes/stream-panes.lisp	12	5	22	-
+1	no	handle-event	:after (clim:clim-stream-pane clim-extensions:window-ime-preedit-event)	method	Toolkits/CLIM/panes/stream-panes.lisp	12	5	15	-
+1	no	handle-event	(clim-extensions:viewport-pane clim-extensions:pointer-scroll-event)	method	Toolkits/CLIM/panes/composition.lisp	12	5	14	-
+1	no	handle-event	(clim:basic-sheet clim-internals::port-terminated-event)	method	Silex/windowing/ports.lisp	12	5	8	-
+1	no	handle-event	:before (t clim-internals::pulse-event)	method	Silex/windowing/events.lisp	12	5	7	-
+1	no	handle-event	:after (clim:standard-input-stream clim:key-press-event)	method	Toolkits/CLIM/extended-input/stream-input.lisp	12	5	6	-
+1	no	handle-event	(clim:immediate-sheet-input-mixin t)	method	Silex/windowing/input.lisp	12	5	5	-
+1	no	handle-event	(clim:delegate-sheet-input-mixin t)	method	Silex/windowing/input.lisp	12	5	4	-
+1	no	handle-event	:after (clim:standard-extended-input-stream clim:timer-event)	method	Toolkits/CLIM/extended-input/stream-input.lisp	12	5	3	-
+1	no	handle-event	(clim:sheet-mute-input-mixin t)	method	Silex/windowing/input.lisp	12	5	2	-
+1	no	activate-callback	(clim:generic-option-pane t t)	method	Toolkits/CLIM/gadgets/concrete.lisp	11	1	5	-
+1	no	compose-in	(clim:design clim-extensions:indirect-ink)	method	Silex/drawing/design.lisp	10	7	4	-
+1	no	compose-in	(clim:design clim-internals::nowhere-mixin)	method	Silex/drawing/design.lisp	10	7	1	-
+1	no	bounding-rectangle*	(clim:space-requirement)	method	Silex/geometry/space-requirements.lisp	8	20	39	-
+1	no	bounding-rectangle*	(clim-internals::size-req)	method	Silex/geometry/space-requirements.lisp	8	20	9	-
+1	no	bounding-rectangle*	(clim-internals::masked-compositum)	method	Silex/drawing/design.lisp	8	20	3	-
+1	no	bounding-rectangle*	(clim-extensions:standard-region-complement)	method	Silex/geometry/regions.lisp	8	20	2	-
+1	no	presentation-typep	(t clim:blank-area)	presentation-method	Toolkits/CLIM/presentations/standard-presentations.lisp	7	12	37	-
+1	no	presentation-typep	(t clim:command-name)	presentation-method	Toolkits/CLIM/commands/ptypes.lisp	7	12	9	-
+1	no	presentation-typep	(t clim-internals::null-command)	presentation-method	Toolkits/CLIM/commands/ptypes.lisp	7	12	4	-
+1	no	presentation-typep	(t clim-internals::possibility)	presentation-method	Toolkits/CLIM/input-editor/complete-input.lisp	7	12	1	-
+1	no	execute-frame-command	(clim:application-frame t)	method	Toolkits/CLIM/frames/frames.lisp	7	1	6	-
+1	no	transform-region	(t clim-internals::bezier-thing)	method	Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	6	29	9	-
+1	no	transform-region	(t clim:design)	method	Silex/drawing/design.lisp	6	29	9	-
+1	no	transform-region	(clim-internals::standard-identity-transformation t)	method	Silex/geometry/transforms.lisp	6	29	1	-
+1	no	presentation-subtypep	(complex t)	presentation-method	Toolkits/CLIM/presentations/standard-presentations.lisp	6	12	9	-
+1	no	presentation-type-of	(number)	method	Toolkits/CLIM/presentations/presentation-types.lisp	6	3	1	-
+1	no	presentation-type-of	(real)	method	Toolkits/CLIM/presentations/presentation-types.lisp	6	3	1	-
+1	no	presentation-type-of	(rational)	method	Toolkits/CLIM/presentations/presentation-types.lisp	6	3	1	-
+1	no	compose-transformations	(clim:transformation clim-internals::standard-identity-transformation)	method	Silex/geometry/transforms.lisp	4	22	1	-
+1	no	change-space-requirements	(clim-postscript::postscript-stream)	method	Backends/PostScript/sheet.lisp	4	12	1	-
+1	no	change-space-requirements	(clim-pdf::clim-pdf-stream)	method	Backends/PDF/sheet.lisp	4	12	1	-
+1	no	replay-output-record	(clim-internals::compound-output-record clim:encapsulating-stream)	method	Toolkits/CLIM/extended-output/record-stream.lisp	4	8	7	-
+1	no	pattern-width	(clim-internals::masked-compositum)	method	Silex/drawing/design.lisp	4	6	3	-
+1	no	queue-event	(clim:delegate-sheet-input-mixin t)	method	Silex/windowing/input.lisp	4	5	4	-
+1	no	queue-event	(clim:sheet-mute-input-mixin t)	method	Silex/windowing/input.lisp	4	5	2	-
+1	no	clear-output-record	(clim:basic-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	4	2	3	-
+1	no	clear-output-record	:after (clim:standard-updating-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	4	2	2	-
+1	no	highlight-presentation	(clim:blank-area t t t)	presentation-method	Toolkits/CLIM/presentations/standard-presentations.lisp	4	2	1	-
+1	no	graft	(clim:basic-medium)	method	Silex/drawing/medium.lisp	3	40	5	-
+1	no	graft	(clim:application-frame)	method	Toolkits/CLIM/frames/frames.lisp	3	40	5	-
+1	no	(setf sheet-transformation)	:before (clim:transformation clim:sheet-y-inverting-transformation-mixin)	method	Silex/windowing/sheets.lisp	3	19	7	-
+1	no	(setf sheet-transformation)	(t clim:basic-sheet)	method	Silex/windowing/sheets.lisp	3	19	2	-
+1	no	sheet-transformation	(clim:basic-sheet)	method	Silex/windowing/sheets.lisp	3	19	2	-
+1	no	region-contains-position-p	(clim:elliptical-arc t t)	method	Silex/geometry/3.2.5-ellipses-and-elliptical-arcs.lisp	3	18	55	-
+1	no	region-contains-position-p	(clim:rectangle t t)	method	Silex/geometry/3.2.4-rectangles.lisp	3	18	14	-
+1	no	region-contains-position-p	(clim-extensions:standard-bezigon t t)	method	Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	3	18	5	-
+1	no	pattern-height	(clim-internals::masked-compositum)	method	Silex/drawing/design.lisp	3	6	3	-
+1	no	output-record-children	(clim:basic-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	3	6	1	-
+1	no	delete-output-record	(t clim:basic-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	3	2	4	-
+1	no	interactive-stream-p	(clim:standard-input-editing-stream)	method	Toolkits/CLIM/input-editor/editing-stream.lisp	3	2	1	-
+1	no	scroll-extent	(clim-postscript::postscript-stream t t)	method	Backends/PostScript/sheet.lisp	3	2	1	-
+1	no	scroll-extent	(clim-pdf::clim-pdf-stream t t)	method	Backends/PDF/sheet.lisp	3	2	1	-
+1	no	region-difference	(clim-extensions:standard-region-complement clim:bounding-rectangle)	method	Silex/geometry/region-composition.lisp	2	14	5	-
+1	no	region-difference	(clim-extensions:standard-region-complement  clim-extensions:standard-region-complement)	method	Silex/geometry/region-composition.lisp	2	14	4	-
+1	no	compose-over	(clim-extensions:indirect-ink clim:design)	method	Silex/drawing/design.lisp	2	5	4	-
+1	no	compose-over	(clim:design clim-extensions:indirect-ink)	method	Silex/drawing/design.lisp	2	5	4	-
+1	no	sheet-adopt-child	(clim:basic-sheet clim:sheet)	method	Silex/windowing/sheets.lisp	2	4	4	-
+1	no	sheet-disown-child	(clim:sheet-leaf-mixin clim:sheet)	method	Silex/windowing/sheets.lisp	2	3	2	-
+1	no	make-flipping-ink	((eql clim:+foreground-ink+) (eql clim:+background-ink+))	method	Silex/drawing/design.lisp	2	0	1	-
+1	no	make-flipping-ink	((eql clim:+background-ink+) (eql clim:+foreground-ink+))	method	Silex/drawing/design.lisp	2	0	1	-
+1	no	region-equal	(clim-backend:everywhere-region clim-backend:everywhere-region)	method	Silex/geometry/regions.lisp	1	25	1	-
+1	no	region-equal	(clim-backend:nowhere-region clim-backend:nowhere-region)	method	Silex/geometry/regions.lisp	1	25	1	-
+1	no	stream-read-gesture	(stream)	method	Toolkits/CLIM/extended-input/stream-input.lisp	1	14	25	-
+1	no	medium-copy-area	(clim-clx::clx-mirror t t t t clim-clx::clx-mirror t t)	method	Backends/CLX/pixmap.lisp	1	12	24	-
+1	no	medium-copy-area	(clim:sheet t t t t clim:sheet t t)	method	Silex/windowing/output.lisp	1	12	11	-
+1	no	medium-copy-area	(clim:sheet t t t t t t t)	method	Silex/windowing/output.lisp	1	12	10	-
+1	no	medium-copy-area	(t t t t t clim:sheet t t)	method	Silex/windowing/output.lisp	1	12	10	-
+1	no	medium-copy-area	(clim-internals::recorded-pixmap t t t t clim-internals::recorded-pixmap t t)	method	Toolkits/CLIM/extended-output/recorded-pixmaps.lisp	1	12	9	-
+1	no	medium-copy-area	(clim:standard-output-recording-stream t t t t  clim:standard-output-recording-stream t t)	method	Toolkits/CLIM/extended-output/record-stream.lisp	1	12	3	-
+1	no	medium-copy-area	(clim:basic-medium t t t t t t t)	method	Silex/drawing/medium.lisp	1	12	2	-
+1	no	medium-copy-area	(t t t t t clim:basic-medium t t)	method	Silex/drawing/medium.lisp	1	12	2	-
+1	no	medium-copy-area	(clim:standard-output-recording-stream t t t t t t t)	method	Toolkits/CLIM/extended-output/record-stream.lisp	1	12	2	-
+1	no	medium-copy-area	(t t t t t clim:standard-output-recording-stream t t)	method	Toolkits/CLIM/extended-output/record-stream.lisp	1	12	2	-
+1	no	(setf port-keyboard-input-focus)	(t mcclim-null:null-port)	method	Backends/Null/port.lisp	1	9	1	-
+1	no	accept-present-default	(clim:completion t clim-internals::pop-up-menu-view t t t t)	presentation-method	Toolkits/CLIM/dialogs/dialog-views.lisp	1	7	26	-
+1	no	accept-present-default	(t t t t t t t)	presentation-method	Toolkits/CLIM/dialogs/dialog-views.lisp	1	7	1	-
+1	no	accept-present-default	(t t clim:gadget-view t t t t)	presentation-method	Toolkits/CLIM/dialogs/dialog-views.lisp	1	7	1	-
+1	no	medium-draw-line*	(clim:basic-medium t t t t)	method	Silex/drawing/medium.lisp	1	5	9	-
+1	no	add-output-record	(t clim:basic-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	1	4	3	-
+1	no	copy-from-pixmap	(t t t t t clim:standard-output-recording-stream t t)	method	Toolkits/CLIM/extended-output/record-stream.lisp	1	4	2	-
+1	no	frame-name	(clim-internals::menu-frame)	method	Toolkits/CLIM/frames/menu-frame.lisp	1	4	1	-
+1	no	compose-out	(clim-extensions:indirect-ink clim:design)	method	Silex/drawing/design.lisp	1	3	4	-
+1	no	compose-out	(clim:design clim-extensions:indirect-ink)	method	Silex/drawing/design.lisp	1	3	4	-
+1	no	compose-out	(clim:design clim-internals::nowhere-mixin)	method	Silex/drawing/design.lisp	1	3	1	-
+1	no	output-record-count	(clim:displayed-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	1	3	1	-
+1	no	text-style-width	(t clim-postscript-font:postscript-font-medium)	method	Backends/PostScript/font/font.lisp	1	2	7	-
+1	no	medium-clear-area	(clim:basic-medium t t t t)	method	Silex/drawing/medium.lisp	1	1	11	-
+1	no	deallocate-pixmap	(t)	method	Silex/windowing/pixmaps.lisp	1	1	4	-
+1	no	tree-recompute-extent	:after (clim-internals::clipping-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	1	0	2	-
+1	no	redisplayable-stream-p	(clim-internals::updating-output-stream-mixin)	method	Toolkits/CLIM/extended-output/record-stream.lisp	1	0	1	-
+1	no	(setf text-style-mapping)	(t clim-postscript-font:postscript-font-port clim:text-style)	method	Backends/PostScript/font/font.lisp	0	16	17	-
+1	no	text-style-mapping	(clim:port clim:text-style)	method	Silex/drawing/text-style.lisp	0	16	1	-
+1	no	text-style-mapping	(mcclim-null:null-port clim:text-style)	method	Backends/Null/port.lisp	0	16	1	-
+1	no	opacity-value	(clim-internals::nowhere-mixin)	method	Silex/drawing/design.lisp	0	15	1	-
+1	no	map-over-region-set-regions	(t clim:region-set)	method	Silex/geometry/regions.lisp	0	14	5	-
+1	no	region-contains-region-p	(clim-extensions:standard-region-complement  clim-extensions:standard-region-complement)	method	Silex/geometry/region-predicates.lisp	0	12	9	-
+1	no	region-contains-region-p	(clim:bounding-rectangle clim-extensions:standard-region-complement)	method	Silex/geometry/region-predicates.lisp	0	12	1	-
+1	no	region-intersects-region-p	(clim-extensions:standard-region-complement  clim-extensions:standard-region-complement)	method	Silex/geometry/region-predicates.lisp	0	8	8	-
+1	no	map-over-polygon-segments	(t clim-backend:nowhere-region)	method	Silex/geometry/regions.lisp	0	8	1	-
+1	no	medium-draw-ellipse*	(clim:basic-medium t t t t t t t t t)	method	Silex/drawing/medium.lisp	0	7	17	-
+1	no	stream-unread-gesture	(stream t)	method	Toolkits/CLIM/extended-input/stream-input.lisp	0	7	3	-
+1	no	recompute-extent-for-changed-child	:after (clim-internals::clipping-output-record t t t t t)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	7	2	-
+1	no	medium-draw-rectangle*	(clim:basic-medium t t t t t)	method	Silex/drawing/medium.lisp	0	5	13	-
+1	no	medium-draw-rectangles*	(mcclim-null:null-medium t t)	method	Backends/Null/medium.lisp	0	5	1	-
+1	no	medium-draw-point*	(clim:basic-medium t t)	method	Silex/drawing/medium.lisp	0	4	15	-
+1	no	text-style-components	(clim-internals::device-font-text-style)	method	Silex/drawing/text-style.lisp	0	4	4	-
+1	no	(setf gadget-orientation)	:after (t clim:check-box-pane)	method	Toolkits/CLIM/gadgets/concrete.lisp	0	4	2	-
+1	no	shrink-frame	(clim-internals::menu-frame)	method	Toolkits/CLIM/frames/menu-frame.lisp	0	4	2	-
+1	no	find-child-output-record	(clim:updating-output-record t t)	method	Toolkits/CLIM/extended-output/redisplay.lisp	0	3	25	-
+1	no	stream-process-gesture	(clim-internals::string-input-stream t t)	method	Toolkits/CLIM/input-editor/input-editing.lisp	0	3	8	-
+1	no	invoke-with-new-output-record	(clim:standard-encapsulating-stream t t)	method	Toolkits/CLIM/system/encapsulate.lisp	0	3	7	-
+1	no	dispatch-event	(clim:delegate-sheet-input-mixin t)	method	Silex/windowing/input.lisp	0	3	4	-
+1	no	dispatch-event	(clim:immediate-sheet-input-mixin t)	method	Silex/windowing/input.lisp	0	3	3	-
+1	no	stream-process-gesture	(clim-internals::input-stream-kernel t t)	method	Toolkits/CLIM/extended-input/stream-input.lisp	0	3	3	-
+1	no	allocate-pixmap	(clim:medium t t)	method	Silex/windowing/pixmaps.lisp	0	3	2	-
+1	no	dispatch-event	(clim:sheet-mute-input-mixin t)	method	Silex/windowing/input.lisp	0	3	2	-
+1	no	medium-draw-points*	(mcclim-null:null-medium t)	method	Backends/Null/medium.lisp	0	3	1	-
+1	no	polyline-closed	(clim:standard-line)	method	Silex/geometry/3.2.3-lines.lisp	0	3	1	-
+1	no	stream-rescanning-p	(clim:extended-input-stream)	method	Toolkits/CLIM/system/declarations.lisp	0	3	1	-
+1	no	stream-rescanning-p	(clim-internals::string-input-stream)	method	Toolkits/CLIM/input-editor/input-editing.lisp	0	3	1	-
+1	no	presentation-replace-input	(clim:input-editing-stream t t t)	method	Toolkits/CLIM/input-editor/input-editing.lisp	0	2	17	-
+1	no	raise-mirror	(clim-clx::clx-basic-port clim:basic-sheet)	method	Backends/CLX/window.lisp	0	2	10	-
+1	no	space-requirement-components	(clim-internals::legacy-space-requirement)	method	Silex/geometry/space-requirements.lisp	0	2	8	-
+1	no	medium-force-output	:before (clim-clx-fb::clx-fb-medium)	method	Backends/CLX-fb/medium.lisp	0	2	5	-
+1	no	raise-mirror	(mcclim-sdl2::sdl2-port clim-extensions:top-level-sheet-mixin)	method	Backends/SDL2/window.lisp	0	2	5	-
+1	no	(setf pointer-cursor)	(clim-extensions:image-pattern mcclim-sdl2::sdl2-pointer)	method	Backends/SDL2/pointer.lisp	0	2	4	-
+1	no	event-unread	(clim:delegate-sheet-input-mixin t)	method	Silex/windowing/input.lisp	0	2	4	-
+1	no	event-listen	(clim:delegate-sheet-input-mixin)	method	Silex/windowing/input.lisp	0	2	3	-
+1	no	event-read-no-hang	(clim:delegate-sheet-input-mixin)	method	Silex/windowing/input.lisp	0	2	3	-
+1	no	note-output-record-child-changed	:before (clim:item-list-output-record t t t t t)	method	Toolkits/CLIM/extended-output/table-formatting.lisp	0	2	3	-
+1	no	note-output-record-child-changed	:before (clim:text-displayed-output-record t t t t t)	method	Toolkits/CLIM/extended-output/table-formatting.lisp	0	2	3	-
+1	no	output-record-end-cursor-position	(clim:basic-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	2	3	-
+1	no	event-listen	(clim:sheet-mute-input-mixin)	method	Silex/windowing/input.lisp	0	2	2	-
+1	no	event-read-no-hang	(clim:sheet-mute-input-mixin)	method	Silex/windowing/input.lisp	0	2	2	-
+1	no	event-unread	(clim:sheet-mute-input-mixin t)	method	Silex/windowing/input.lisp	0	2	2	-
+1	no	map-sheet-position-to-child	(clim:basic-sheet t t)	method	Silex/windowing/sheets.lisp	0	2	2	-
+1	no	map-over-polygon-coordinates	(t clim:standard-rectangle)	method	Silex/geometry/3.2.4-rectangles.lisp	0	1	13	-
+1	no	frame-drag-and-drop-feedback	(clim:standard-application-frame t clim:encapsulating-stream t t t t t)	method	Toolkits/CLIM/frames/frames.lisp	0	1	10	-
+1	no	frame-document-highlighted-presentation	(clim:standard-application-frame t t t t t clim:encapsulating-stream)	method	Toolkits/CLIM/frames/frames.lisp	0	1	9	-
+1	no	invoke-with-text-style	:around (clim-postscript-font:postscript-font-medium t          clim-internals::device-font-text-style)	method	Backends/PostScript/font/font.lisp	0	1	9	-
+1	no	invoke-with-text-style	(clim:medium t t)	method	Silex/drawing/text-style.lisp	0	1	8	-
+1	no	map-over-polygon-coordinates	(t clim:standard-line)	method	Silex/geometry/3.2.3-lines.lisp	0	1	7	-
+1	no	invoke-with-text-style	(clim:standard-encapsulating-stream t t)	method	Toolkits/CLIM/system/encapsulate.lisp	0	1	6	-
+1	no	medium-beep	(clim-clx:clx-medium)	method	Backends/CLX/medium.lisp	0	1	6	-
+1	no	output-record-hit-detection-rectangle*	(clim-internals::ad-hoc-presentation)	method	Toolkits/CLIM/gadgets/concrete.lisp	0	1	5	-
+1	no	event-peek	(clim:delegate-sheet-input-mixin)	method	Silex/windowing/input.lisp	0	1	4	-
+1	no	event-read	(clim:delegate-sheet-input-mixin)	method	Silex/windowing/input.lisp	0	1	3	-
+1	no	queue-repaint	(clim:immediate-repainting-mixin clim:region)	method	Silex/windowing/repaint.lisp	0	1	3	-
+1	no	(setf menu-bar-command-table)	(t clim:menu-bar)	method	Toolkits/CLIM/gadgets/menu.lisp	0	1	2	-
+1	no	bury-sheet	(clim:basic-sheet)	method	Silex/windowing/sheets.lisp	0	1	2	-
+1	no	event-peek	(clim:sheet-mute-input-mixin)	method	Silex/windowing/input.lisp	0	1	2	-
+1	no	event-read	(clim:sheet-mute-input-mixin)	method	Silex/windowing/input.lisp	0	1	2	-
+1	no	raise-sheet	(clim:basic-sheet)	method	Silex/windowing/sheets.lisp	0	1	2	-
+1	no	frame-drag-and-drop-feedback	(clim:standard-application-frame t t t t t t t)	method	Toolkits/CLIM/frames/frames.lisp	0	1	1	-
+1	no	make-medium	(clim:port t)	method	Silex/drawing/medium.lisp	0	1	1	-
+1	no	make-medium	(mcclim-sdl2::sdl2-port t)	method	Backends/SDL2/window.lisp	0	1	1	-
+1	no	map-over-polygon-coordinates	(t clim-backend:nowhere-region)	method	Silex/geometry/regions.lisp	0	1	1	-
+1	no	medium-beep	(mcclim-null:null-medium)	method	Backends/Null/medium.lisp	0	1	1	-
+1	no	transformation-equal	(clim:transformation clim-internals::standard-identity-transformation)	method	Silex/geometry/transforms.lisp	0	1	1	-
+1	no	transformation-equal	(clim:transformation clim-internals::standard-translation)	method	Silex/geometry/transforms.lisp	0	1	1	-
+1	no	reorder-sheets	:after (clim-internals::box-layout-mixin t)	method	Toolkits/CLIM/panes/composition.lisp	0	0	28	-
+1	no	realize-mirror	(mcclim-sdl2::sdl2-port clim-extensions:top-level-sheet-mixin)	method	Backends/SDL2/window.lisp	0	0	27	-
+1	no	realize-mirror	(mcclim-sdl2::sdl2-port clim-extensions:unmanaged-sheet-mixin)	method	Backends/SDL2/window.lisp	0	0	26	-
+1	no	stream-read-char-no-hang	(clim-internals::string-input-stream)	method	Toolkits/CLIM/input-editor/input-editing.lisp	0	0	11	-
+1	no	stream-read-char-no-hang	(clim:standard-input-stream)	method	Toolkits/CLIM/extended-input/stream-input.lisp	0	0	10	-
+1	no	restart-port	(mcclim-sdl2::sdl2-port)	method	Backends/SDL2/port.lisp	0	0	6	-
+1	no	stream-unread-char	(clim:standard-input-stream t)	method	Toolkits/CLIM/extended-input/stream-input.lisp	0	0	4	-
+1	no	destroy-mirror	(clim:basic-port clim:mirrored-sheet-mixin)	method	Silex/windowing/ports.lisp	0	0	2	-
+1	no	map-sheet-position-to-parent	(clim:basic-sheet t t)	method	Silex/windowing/sheets.lisp	0	0	2	-
+1	no	realize-mirror	(clim:basic-port clim:mirrored-sheet-mixin)	method	Silex/windowing/ports.lisp	0	0	2	-
+1	no	frame-input-context-button-press-handler	(clim:standard-application-frame t t)	method	Toolkits/CLIM/frames/frames.lisp	0	0	1	-
+1	no	map-over-output-records-overlapping-region	(t clim:displayed-output-record t)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	0	1	-
+2	yes	make-polybezier*		function	Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	4	0	7	-
+2	yes	(setf list-pane-items)	:after (t clim-internals::meta-list-pane)	method	Toolkits/CLIM/gadgets/concrete.lisp	3	3	41	-
+2	yes	(setf list-pane-items)	(t clim:generic-list-pane)	method	Toolkits/CLIM/gadgets/concrete.lisp	3	3	4	-
+2	yes	(setf list-pane-items)	(t clim-internals::meta-list-pane)	method	Toolkits/CLIM/gadgets/concrete.lisp	3	3	2	-
+2	yes	schedule-pulse-event		function	Silex/windowing/events.lisp	2	0	7	-
+2	yes	delete-pulse-event		function	Silex/windowing/events.lisp	2	0	2	-
+2	yes	pattern-array	(clim-extensions:transformed-design)	method	Silex/drawing/pattern.lisp	1	7	3	-
+2	yes	(setf frame-icon)	:after (t t)	method	Toolkits/CLIM/frames/frames.lisp	1	1	5	-
+2	yes	font-face-text-style	(clim-internals::basic-font-face)	method	Silex/windowing/fonts.lisp	1	0	29	-
+2	yes	font-family-all-faces	(clim-internals::basic-font-family)	method	Silex/windowing/fonts.lisp	1	0	12	-
+2	yes	font-face-all-sizes	(clim-internals::basic-font-face)	method	Silex/windowing/fonts.lisp	1	0	8	-
+2	yes	font-face-text-style	(clim-clx::clx-font-face)	method	Backends/CLX/fonts.lisp	1	0	7	-
+2	yes	schedule-timer-event		function	Silex/windowing/events.lisp	1	0	7	-
+2	yes	event-read-with-timeout	(clim:delegate-sheet-input-mixin)	method	Silex/windowing/input.lisp	0	1	7	-
+2	yes	event-read-with-timeout	(clim:standard-sheet-input-mixin)	method	Silex/windowing/input.lisp	0	1	5	-
+2	yes	make-polybezier		function	Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	0	1	5	-
+2	yes	note-frame-icon-changed	(clim:standard-frame-manager clim:standard-application-frame t)	method	Toolkits/CLIM/frames/frame-managers.lisp	0	1	5	-
+2	yes	event-read-with-timeout	(clim:sheet-mute-input-mixin)	method	Silex/windowing/input.lisp	0	1	2	-
+2	yes	stream-cursor-final-position		function	Toolkits/CLIM/extended-output/output-buffer.lisp	0	0	23	-
+2	yes	compute-requested-wire-formats		function	Silex/windowing/selections.lisp	0	0	14	-
+2	yes	compute-published-wire-formats		function	Silex/windowing/selections.lisp	0	0	13	-
+2	yes	output-record-baseline		function	Toolkits/CLIM/extended-output/output-record.lisp	0	0	6	-
+2	yes	stream-line-width	(clim:standard-extended-output-stream)	method	Toolkits/CLIM/extended-output/output-stream.lisp	0	0	3	-
+2	yes	bezigon-order	(clim:polyline)	method	Silex/geometry/3.2.2-polygons-and-polylines.lisp	0	0	1	-
+2	yes	bezigon-order	(clim:polygon)	method	Silex/geometry/3.2.2-polygons-and-polylines.lisp	0	0	1	-
+2	yes	bezigon-order	(clim-internals::bezier-thing)	method	Silex/geometry/3.2.6-bezigons-and-bezier-curves.lisp	0	0	1	-
+2	yes	effective-transformed-design		function	Silex/drawing/design.lisp	0	0	1	-
+2	yes	font-face-scalable-p	(clim-internals::basic-font-face)	method	Silex/windowing/fonts.lisp	0	0	1	-
+2	yes	font-face-scalable-p	(clim-clx::clx-font-face)	method	Backends/CLX/fonts.lisp	0	0	1	-
+2	no	schedule-event	(clim:delegate-sheet-input-mixin t t)	method	Silex/windowing/input.lisp	4	4	5	-
+2	no	schedule-event	(clim:sheet-mute-input-mixin t t)	method	Silex/windowing/input.lisp	4	4	2	-
+2	no	invoke-with-output-to-drawing-stream	(t t null)	method	Toolkits/CLIM/frames/window-stream.lisp	2	7	11	-
+2	no	invoke-with-output-to-drawing-stream	(t mcclim-raster-image::raster-image-port stream)	method	Backends/RasterImage/output-to-image.lisp	2	7	11	-
+2	no	invoke-with-output-to-drawing-stream	(t mcclim-raster-image::raster-image-port t)	method	Backends/RasterImage/output-to-image.lisp	2	7	4	-
+2	no	invoke-with-output-to-drawing-stream	(t t t)	method	Silex/windowing/with-output-to-drawing-stream.lisp	2	7	3	-
+2	no	note-input-focus-changed	(clim-extensions:viewport-pane t)	method	Toolkits/CLIM/panes/composition.lisp	1	1	4	-
+2	no	port-all-font-families	(clim:basic-port)	method	Silex/windowing/fonts.lisp	1	0	10	-
+2	no	bezigon-points	(clim:polyline)	method	Silex/geometry/3.2.2-polygons-and-polylines.lisp	0	5	2	-
+2	no	bezigon-points	(clim:polygon)	method	Silex/geometry/3.2.2-polygons-and-polylines.lisp	0	5	2	-
+2	no	color-rgba	(clim-internals::nowhere-mixin)	method	Silex/drawing/design.lisp	0	4	2	-
+2	no	color-rgba	(clim-internals::everywhere-mixin)	method	Silex/drawing/design.lisp	0	4	2	-
+2	no	event-listen-or-wait	(clim:delegate-sheet-input-mixin)	method	Silex/windowing/input.lisp	0	3	7	-
+2	no	design-ink	(clim-internals::standard-flipping-ink t t)	method	Silex/drawing/design.lisp	0	3	1	-
+2	no	highlight-output-record-tree	(t t t)	method	Toolkits/CLIM/extended-output/bordered-output.lisp	0	3	1	-
+2	no	medium-miter-limit	(clim-clx:clx-medium)	method	Backends/CLX/medium.lisp	0	3	1	-
+2	no	medium-miter-limit	(mcclim-null:null-medium)	method	Backends/Null/medium.lisp	0	3	1	-
+2	no	map-over-bezigon-segments	(t clim:polyline)	method	Silex/geometry/3.2.2-polygons-and-polylines.lisp	0	1	3	-
+2	no	map-over-bezigon-segments	(t clim:polygon)	method	Silex/geometry/3.2.2-polygons-and-polylines.lisp	0	1	3	-
+2	no	shrink-sheet	(clim:basic-sheet)	method	Silex/windowing/sheets.lisp	0	1	2	-
+3	yes	medium-line-direction	(t)	method	Backends/PostScript/graphics.lisp	1	3	1	-
+3	yes	medium-page-direction	(t)	method	Backends/PostScript/graphics.lisp	0	2	1	-
+3	yes	destination-element-type	(clim-backend:file-destination)	method	Toolkits/CLIM/extended-output/output-stream.lisp	0	1	1	-
+3	yes	destination-element-type	(mcclim-raster-image::raster-image-destination)	method	Backends/RasterImage/output-destination.lisp	0	1	1	-
+3	yes	graft-pixel-aspect-ratio	(clim:graft)	method	Silex/windowing/grafts.lisp	0	0	21	-
+3	yes	medium-native-region	(clim:medium)	method	Silex/drawing/medium.lisp	0	0	13	-
+3	yes	unshrink-mirror	(mcclim-sdl2::sdl2-port clim-extensions:top-level-sheet-mixin)	method	Backends/SDL2/window.lisp	0	0	5	-
+3	yes	normalize-font-size		function	Silex/drawing/text-style.lisp	0	2	52	inline
+3	no	port-force-output	(clim:basic-port)	method	Silex/windowing/ports.lisp	1	0	1	-
+3	no	find-port-type	(symbol)	method	Silex/windowing/ports.lisp	0	4	3	-
+3	no	find-port-type	((eql :sdl2-base))	method	Backends/SDL2/port.lisp	0	4	3	-
+3	no	find-port-type	((eql :sdl2-soft))	method	Backends/SDL2/medium-sw.lisp	0	4	3	-
+3	no	find-port-type	((eql :x11))	method	Backends/CLX/port.lisp	0	4	2	-
+3	no	invoke-with-output-to-pixmap	(clim:sheet t)	method	Silex/windowing/output.lisp	0	2	8	-
+3	no	invoke-with-output-to-pixmap	(clim-backend:output-copying-medium-mixin t)	method	Toolkits/CLIM/extended-output/recorded-pixmaps.lisp	0	2	8	-
+3	no	set-sheet-pointer-cursor	(clim:basic-port t t)	method	Silex/windowing/ports.lisp	0	2	3	-
+3	no	make-graft	(clim:basic-port)	method	Silex/windowing/ports.lisp	0	1	1	-
+3	no	invoke-with-standard-output	(t mcclim-raster-image::raster-image-destination)	method	Backends/RasterImage/output-destination.lisp	0	0	14	-
+3	no	invoke-with-standard-output	(t clim-backend:file-destination)	method	Toolkits/CLIM/extended-output/output-stream.lisp	0	0	6	-
+3	no	invoke-with-standard-output	(t clim-postscript::postscript-destination)	method	Backends/PostScript/output-destination.lisp	0	0	5	-
+3	no	invoke-with-standard-output	(t clim-pdf::pdf-destination)	method	Backends/PDF/output-destination.lisp	0	0	5	-
+3	no	invoke-with-standard-output	(t clim-backend:stream-destination)	method	Toolkits/CLIM/extended-output/output-stream.lisp	0	0	4	-
+3	no	set-mirror-geometry	(clim:port clim:mirrored-sheet-mixin t)	method	Silex/windowing/mirrors.lisp	0	0	2	-
+3	no	port-ungrab-pointer	(clim:basic-port t t)	method	Silex/windowing/ports.lisp	0	0	1	-
+4	yes	inherit-from	((eql clim-internals::*builtin-t-class*))	method	Toolkits/CLIM/presentations/presentation-types.lisp	18	2	1	-
+4	yes	options	((eql clim-internals::*builtin-t-class*))	method	Toolkits/CLIM/presentations/presentation-types.lisp	13	44	1	-
+4	yes	history	(standard-class)	method	Toolkits/CLIM/presentations/presentation-types.lisp	8	16	1	-
+4	yes	history	((eql clim-internals::*builtin-t-class*))	method	Toolkits/CLIM/presentations/presentation-types.lisp	8	16	1	-
+4	yes	curry		function	Silex/utilities/utilities.lisp	8	8	5	-
+4	yes	parameters	((eql clim-internals::*builtin-t-class*))	method	Toolkits/CLIM/presentations/presentation-types.lisp	3	18	1	-
+4	yes	(setf visible-items)		function	Toolkits/CLIM/gadgets/concrete.lisp	1	2	9	-
+4	yes	highlight-completion-choice		function	Toolkits/CLIM/presentations/standard-presentations.lisp	0	8	4	-
+4	yes	(setf stream-activator)	(t t)	method	Toolkits/CLIM/input-editor/accept.lisp	0	4	1	-
+4	yes	space-requirement-measure	(t)	method	Silex/geometry/space-requirements.lisp	0	3	12	-
+4	yes	(setf stream-fill-pointer)	(t clim:input-editing-stream)	method	Toolkits/CLIM/input-editor/input-editing.lisp	0	3	4	-
+4	yes	stream-fill-pointer	(clim:input-editing-stream)	method	Toolkits/CLIM/input-editor/input-editing.lisp	0	3	3	-
+4	yes	space-requirement-margins	(t)	method	Silex/geometry/space-requirements.lisp	0	3	1	-
+4	yes	space-requirement-padding	(t)	method	Silex/geometry/space-requirements.lisp	0	3	1	-
+4	yes	clim-postscript::text-extent		function	Backends/PostScript/graphics.lisp	0	2	28	-
+4	yes	member-alist-doc-key		function	Toolkits/CLIM/presentations/standard-presentations.lisp	0	2	17	-
+4	yes	clim-clx::make-selection-token		function	Backends/CLX/clipboard.lisp	0	2	4	-
+4	yes	(setf scroll-bar-thumb-size)	:after (t clim:scroll-bar-pane)	method	Toolkits/CLIM/gadgets/concrete.lisp	0	2	2	-
+4	yes	polygonalize-ellipse		function	Silex/geometry/region-utilities.lisp	0	1	83	-
+4	yes	ellipse-sector-contains-ellipse-p		function	Silex/geometry/region-predicates.lisp	0	1	62	-
+4	yes	clim-clx::kill-outstanding-request		function	Backends/CLX/clipboard.lisp	0	1	36	-
+4	yes	map-over-area-strings		function	Toolkits/CLIM/extended-output/output-record.lisp	0	1	30	-
+4	yes	clim-postscript-font::read-afm-stream		function	Backends/PostScript/font/afm.lisp	0	1	27	-
+4	yes	highlight-shade	(clim:color)	method	Toolkits/CLIM/extended-output/bordered-output.lisp	0	1	25	-
+4	yes	generic-list-pane-handle-right-click		function	Toolkits/CLIM/gadgets/concrete.lisp	0	1	20	-
+4	yes	y-inverting-transformation-p	(clim-internals::standard-transformation)	method	Silex/geometry/transforms.lisp	0	1	20	-
+4	yes	match-fuzzy		function	Toolkits/CLIM/input-editor/complete-input.lisp	0	1	18	-
+4	yes	clim-postscript::write-font-to-postscript-stream		function	Backends/PostScript/sheet.lisp	0	1	15	-
+4	yes	mark-line-feedback		function	Toolkits/CLIM/builtin/output-selection.lisp	0	1	14	-
+4	yes	mcclim-sdl2::clim-free-port		function	Backends/SDL2/port.lisp	0	1	13	-
+4	yes	clim-pdf::change-page-dimensions		function	Backends/PDF/sheet.lisp	0	1	12	-
+4	yes	compute-requested-wire-format-paths		function	Silex/windowing/selections.lisp	0	1	12	-
+4	yes	make-counter-completer		function	Toolkits/CLIM/input-editor/complete-input.lisp	0	1	12	-
+4	yes	(setf numeric-argument)	(t clim-internals::edward-mixin)	method	Toolkits/CLIM/input-editor/edward.lisp	0	1	11	-
+4	yes	mcclim-sdl2::sdl2-connection-lost		define-sdl2-request	Backends/SDL2/port.lisp	0	1	11	-
+4	yes	medium-draw-circle*	(clim:basic-medium t t t t t t)	method	Silex/drawing/medium.lisp	0	1	11	-
+4	yes	clim-clx::push-outstanding-request		function	Backends/CLX/clipboard.lisp	0	1	8	-
+4	yes	forget-items	(clim:generic-option-pane)	method	Toolkits/CLIM/gadgets/concrete.lisp	0	1	8	-
+4	yes	compute-published-wire-format-paths		function	Silex/windowing/selections.lisp	0	1	7	-
+4	yes	match-apropos		function	Toolkits/CLIM/input-editor/complete-input.lisp	0	1	5	-
+4	yes	mcclim-sdl2::restore-window		define-sdl2-request	Backends/SDL2/window.lisp	0	1	5	-
+4	yes	mcclim-sdl2::raise-window		define-sdl2-request	Backends/SDL2/window.lisp	0	1	3	-
+4	yes	forget-items	(clim:generic-list-pane)	method	Toolkits/CLIM/gadgets/concrete.lisp	0	1	2	-
+4	yes	(setf stream-scroll-after-motion-commands)	(t t)	method	Toolkits/CLIM/extended-input/protocol.lisp	0	1	1	-
+4	yes	frame-table-under-dialog	(t)	method	Toolkits/CLIM/system/declarations.lisp	0	1	1	-
+4	yes	highlight-shade	(clim:design)	method	Toolkits/CLIM/extended-output/bordered-output.lisp	0	1	1	-
+4	yes	highlight-shade	((eql clim:+background-ink+))	method	Toolkits/CLIM/extended-output/bordered-output.lisp	0	1	1	-
+4	yes	highlight-shade	((eql clim:+foreground-ink+))	method	Toolkits/CLIM/extended-output/bordered-output.lisp	0	1	1	-
+4	yes	stream-scroll-after-motion-commands	(t)	method	Toolkits/CLIM/extended-input/protocol.lisp	0	1	1	-
+4	yes	view-gadget-initargs	(clim:gadget-view)	method	Toolkits/CLIM/dialogs/dialog-views.lisp	0	1	1	-
+4	yes	square		function	Silex/geometry/region-utilities.lisp	10	2	3	inline
+4	yes	distance		function	Silex/geometry/region-utilities.lisp	4	2	11	inline
+4	yes	lerp		function	Silex/utilities/utilities.lisp	2	1	9	inline
+4	yes	ensure-list		function	Silex/utilities/utilities.lisp	1	4	7	inline
+4	yes	ensure-car		function	Silex/utilities/utilities.lisp	1	1	7	inline
+4	yes	coordinate=		function	Silex/geometry/coordinates.lisp	0	17	3	inline
+4	yes	maybe-funcall		function	Silex/utilities/utilities.lisp	0	5	2	inline
+4	yes	coordinate/=		function	Silex/geometry/coordinates.lisp	0	4	1	inline
+4	yes	segment-contains-point-p		function	Silex/geometry/region-utilities.lisp	0	3	18	inline
+4	yes	coordinate-between*		function	Silex/geometry/coordinates.lisp	0	3	4	inline
+4	yes	arc-contains-point-p		function	Silex/geometry/region-utilities.lisp	0	2	14	inline
+4	yes	find-shared-entry		function	Silex/utilities/shared-tables.lisp	0	2	5	inline
+4	yes	coordinate<=		function	Silex/geometry/coordinates.lisp	0	2	3	inline
+4	yes	%enclosing-transform-polygon		function	Toolkits/CLIM/extended-output/output-record.lisp	0	1	32	inline
+4	no	setf		defmethod*	Toolkits/CLIM/system/encapsulate.lisp	115	319	14	-
+4	no	clim-clx::clx-drawable	(clim:sheet)	method	Backends/CLX/mirror.lisp	0	6	3	-
+4	no	format-output-record	(clim-internals::formatted-output-record t)	method	Toolkits/CLIM/extended-output/protocol.lisp	0	3	1	-
+4	no	get-ptype-metaclass	(t)	method	Toolkits/CLIM/presentations/presentation-types.lisp	0	3	1	-
+4	no	get-ptype-metaclass	(clim-internals::presentation-type-info)	method	Toolkits/CLIM/presentations/presentation-types.lisp	0	3	1	-
+4	no	equals	(clim:standard-text-cursor clim:standard-text-cursor)	method	Toolkits/CLIM/extended-output/text-cursor.lisp	0	2	35	-
+4	no	clim-clx::%realize-mirror	(clim-clx:clx-port clim:basic-sheet)	method	Backends/CLX/port.lisp	0	2	23	-
+4	no	clim-clx::medium-gcontext	(clim-clx:clx-medium clim-extensions:pattern)	method	Backends/CLX/medium.lisp	0	2	19	-
+4	no	equals	(clim-internals::accept-result clim-internals::accept-result)	method	Toolkits/CLIM/input-editor/editing-stream.lisp	0	2	18	-
+4	no	clim-clx::medium-gcontext	(clim-clx:clx-medium clim-internals::uniform-compositum)	method	Backends/CLX/medium.lisp	0	2	17	-
+4	no	clim-clx::medium-gcontext	(clim-clx:clx-medium clim-extensions:transformed-design)	method	Backends/CLX/medium.lisp	0	2	17	-
+4	no	clim-clx::medium-gcontext	(clim-clx:clx-medium clim-internals::standard-opacity)	method	Backends/CLX/medium.lisp	0	2	12	-
+4	no	clim-clx::%realize-mirror	(clim-clx-fb::clx-fb-port clim-extensions:unmanaged-sheet-mixin)	method	Backends/CLX-fb/port.lisp	0	2	5	-
+4	no	clim-clx::medium-gcontext	(clim-clx:clx-medium clim-internals::over-compositum)	method	Backends/CLX/medium.lisp	0	2	4	-
+4	no	equals	(clim:space-requirement clim:space-requirement)	method	Silex/geometry/space-requirements.lisp	0	2	3	-
+4	no	equals	(clim:region clim:region)	method	Silex/geometry/regions.lisp	0	2	3	-
+4	no	equals	(clim:design clim:design)	method	Silex/drawing/design.lisp	0	2	3	-
+4	no	equals	(clim:line-style clim:line-style)	method	Silex/drawing/line-style.lisp	0	2	3	-
+4	no	clim-sys/dynamic-vars::make-dynamic-variable-using-key	(null)	method	Silex/system/dynamic-vars.lisp	0	2	2	-
+4	no	equals	(clim-internals::noise-string clim-internals::noise-string)	method	Toolkits/CLIM/input-editor/editing-stream.lisp	0	2	1	-
+4	no	text-metrics	(t vector)	method	Toolkits/CLIM/extended-output/output-buffer.lisp	0	1	100	-
+4	no	queue-read-or-wait	(clim-internals::simple-queue t t)	method	Silex/windowing/queues.lisp	0	1	82	-
+4	no	match-output-records-1	and (clim-internals::coord-seq-mixin)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	1	8	-
+4	no	text-metrics	(t t)	method	Toolkits/CLIM/extended-output/output-buffer.lisp	0	1	8	-
+4	no	event-matches-gesture-p	(clim:timer-event t)	method	Toolkits/CLIM/extended-input/gestures.lisp	0	1	6	-
+4	no	reinitialize-instance	:after (clim-internals::range-gadget)	method	Toolkits/CLIM/gadgets/base.lisp	0	1	6	-
+4	no	history-elements-equal	(clim-internals::basic-history t t)	method	Toolkits/CLIM/system/histories.lisp	0	1	3	-
+4	no	reinitialize-instance	:after (clim:label-pane)	method	Toolkits/CLIM/panes/composition.lisp	0	1	3	-
+4	no	usual-text-size	(clim-internals::text-editing-gadget)	method	Toolkits/CLIM/input-editor/gadgets.lisp	0	1	3	-
+4	no	adjust-menu-size-and-position	(t)	method	Toolkits/CLIM/dialogs/menu-choose.lisp	0	1	1	-
+4	no	call-with-only-layout	(t t t)	method	Toolkits/CLIM/panes/layout-protocol.lisp	0	1	1	-
+4	no	change-record-ink	(t t)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	1	1	-
+4	no	character-from-gesture-spec	(character)	method	Toolkits/CLIM/extended-input/gestures.lisp	0	1	1	-
+4	no	presentation-ptype-supers	((eql clim-internals::*builtin-t-class*))	method	Toolkits/CLIM/presentations/presentation-types.lisp	0	1	1	-
+4	no	presentation-ptype-supers	(clim-internals::presentation-type-info)	method	Toolkits/CLIM/presentations/presentation-types.lisp	0	1	1	-
+5	yes	describe		function	Toolkits/CLIM/system/describe.lisp	8	0	9	-
+5	yes	%ellipse-angle->position		function	Silex/geometry/region-utilities.lisp	1	0	18	-
+5	yes	clim-clx::process-selection-request		function	Backends/CLX/clipboard.lisp	0	0	169	-
+5	yes	triangulate-polygon		function	Silex/geometry/region-utilities.lisp	0	0	113	-
+5	yes	clim-clx::process-selection-notify		function	Backends/CLX/clipboard.lisp	0	0	112	-
+5	yes	clim-clx::clx-render-flipping-picture		function	Backends/CLX/medium-xrender.lisp	0	0	101	-
+5	yes	clim-clx::clx-render-over-compositum		function	Backends/CLX/medium-xrender.lisp	0	0	89	-
+5	yes	map-over-lines-with-slides		function	Toolkits/CLIM/system/internal-buffer.lisp	0	0	87	-
+5	yes	bands-op-recu		function	Silex/geometry/region-utilities.lisp	0	0	81	-
+5	yes	transformation-transformator	(clim-internals::standard-transformation)	method	Silex/geometry/transforms.lisp	0	0	81	-
+5	yes	clim-clx::compute-rgb-mask		function	Backends/CLX/medium.lisp	0	0	70	-
+5	yes	solve-quadratic		function	Silex/geometry/region-utilities.lisp	0	0	63	-
+5	yes	clim-clx::design-gcontext	(clim-clx:clx-medium clim-extensions:pattern)	method	Backends/CLX/medium.lisp	0	0	61	-
+5	yes	describe-object	(symbol t)	method	Toolkits/CLIM/system/describe.lisp	0	0	59	-
+5	yes	mark-text-collect-string		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	49	-
+5	yes	make-space-requirement*		function	Silex/geometry/space-requirements.lisp	0	0	48	-
+5	yes	clim-clx::compute-rgb-image		function	Backends/CLX/medium.lisp	0	0	47	-
+5	yes	invoke-with-xxx		function	Silex/utilities/utilities.lisp	0	0	47	-
+5	yes	describe-object	(package t)	method	Toolkits/CLIM/system/describe.lisp	0	0	45	-
+5	yes	ellipse-cubic-bezier-points		function	Silex/geometry/region-utilities.lisp	0	0	40	-
+5	yes	bezier-segment/quadric-to-cubic		function	Silex/geometry/region-utilities.lisp	0	0	38	-
+5	yes	clim-postscript-font::read-char-metrics		function	Backends/PostScript/font/afm.lisp	0	0	38	-
+5	yes	simple-pprint-object-args	(t t)	method	Silex/utilities/utilities.lisp	0	0	36	-
+5	yes	drag-area-new-range		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	34	-
+5	yes	spacing-value-p		function	Toolkits/CLIM/panes/layout-protocol.lisp	0	0	34	-
+5	yes	fill-req-combine*		function	Silex/geometry/space-requirements.lisp	0	0	31	-
+5	yes	mcclim-sdl2::prepare-sdl2-for-save		function	Backends/SDL2/saved-image.lisp	0	0	30	-
+5	yes	generic-list-pane-deselect-items		function	Toolkits/CLIM/gadgets/concrete.lisp	0	0	29	-
+5	yes	mark-text-break-line-p		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	29	-
+5	yes	clim-xcommon::modifier-keycode->keysyms		function	Backends/CLX/keysyms-common.lisp	0	0	28	-
+5	yes	ensure-space-requirements		function	Silex/geometry/space-requirements.lisp	0	0	28	-
+5	yes	simple-pprint-object-args	(t clim:standard-rectangle)	method	Silex/geometry/3.2.4-rectangles.lisp	0	0	28	-
+5	yes	generic-list-pane-scroll		function	Toolkits/CLIM/gadgets/concrete.lisp	0	0	26	-
+5	yes	make-regular-polygon		function	Silex/geometry/3.2.2-polygons-and-polylines.lisp	0	0	26	-
+5	yes	mark-area-feedback		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	26	-
+5	yes	mark-updating-output-changed		function	Toolkits/CLIM/extended-output/redisplay.lisp	0	0	26	-
+5	yes	meta-list-pane-call-presentation-menu		function	Toolkits/CLIM/gadgets/concrete.lisp	0	0	26	-
+5	yes	drag-area-feedback		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	25	-
+5	yes	mark-text-finish		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	25	-
+5	yes	smooth-warp-line		function	Toolkits/CLIM/system/internal-buffer.lisp	0	0	25	-
+5	yes	find-viewport-for-scroll		function	Toolkits/CLIM/panes/composition.lisp	0	0	23	-
+5	yes	mark-area-finish		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	23	-
+5	yes	minimize-bound		function	Silex/geometry/space-requirements.lisp	0	0	23	-
+5	yes	append-output-record		function	Toolkits/CLIM/extended-output/redisplay.lisp	0	0	22	-
+5	yes	set-complete-input-matcher		function	Toolkits/CLIM/input-editor/complete-input.lisp	0	0	22	-
+5	yes	clim-clx::invert-drawable		function	Backends/CLX/medium-xrender.lisp	0	0	21	-
+5	yes	ie-kill-slide	(clim-internals::edward-mixin cluffer:buffer t t)	method	Toolkits/CLIM/input-editor/edward.lisp	0	0	21	-
+5	yes	line-bounds-from-region		function	Toolkits/CLIM/extended-output/output-record.lisp	0	0	21	-
+5	yes	map-over-area-items		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	20	-
+5	yes	maximize-bound		function	Silex/geometry/space-requirements.lisp	0	0	20	-
+5	yes	scroll-extent/line		function	Toolkits/CLIM/panes/composition.lisp	0	0	20	-
+5	yes	simple-pprint-object	(t t)	method	Silex/utilities/utilities.lisp	0	0	20	-
+5	yes	drag-text-feedback		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	19	-
+5	yes	generic-list-pane-add-selected-items		function	Toolkits/CLIM/gadgets/concrete.lisp	0	0	19	-
+5	yes	mark-text-feedback		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	19	-
+5	yes	mcclim-sdl2::sdl2-create-color-cursor		define-sdl2-request	Backends/SDL2/resources.lisp	0	0	19	-
+5	yes	size-req-combine*		function	Silex/geometry/space-requirements.lisp	0	0	19	-
+5	yes	space-requirement-combine*		function	Silex/geometry/space-requirements.lisp	0	0	19	-
+5	yes	clim-clx::process-selection-clear		function	Backends/CLX/clipboard.lisp	0	0	18	-
+5	yes	drag-text-new-range		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	18	-
+5	yes	mcclim-sdl2::create-window		define-sdl2-request	Backends/SDL2/window.lisp	0	0	18	-
+5	yes	region-from-line-bounds		function	Toolkits/CLIM/extended-output/output-record.lisp	0	0	18	-
+5	yes	%compose-in!		function	Toolkits/CLIM/extended-output/bordered-output.lisp	0	0	17	-
+5	yes	ie-cut	(clim-internals::edward-mixin cluffer:buffer t t)	method	Toolkits/CLIM/input-editor/edward.lisp	0	0	17	-
+5	yes	clim-postscript-font::take-integer		function	Backends/PostScript/font/afm.lisp	0	0	16	-
+5	yes	clim-postscript-font::take-line		function	Backends/PostScript/font/afm.lisp	0	0	16	-
+5	yes	smooth-jump-line		function	Toolkits/CLIM/system/internal-buffer.lisp	0	0	16	-
+5	yes	clim-clx::find-oldest-refused-request		function	Backends/CLX/clipboard.lisp	0	0	15	-
+5	yes	clim-lisp::standard-describe-object-header		function	Toolkits/CLIM/system/describe.lisp	0	0	15	-
+5	yes	clim-postscript-font::take-number		function	Backends/PostScript/font/afm.lisp	0	0	15	-
+5	yes	ie-copy	(clim-internals::edward-mixin cluffer:buffer t t)	method	Toolkits/CLIM/input-editor/edward.lisp	0	0	15	-
+5	yes	mcclim-sdl2::restore-event-types		function	Backends/SDL2/saved-image.lisp	0	0	15	-
+5	yes	scan-next-item		function	Toolkits/CLIM/input-editor/editing-stream.lisp	0	0	15	-
+5	yes	smooth-replace-line		function	Toolkits/CLIM/system/internal-buffer.lisp	0	0	15	-
+5	yes	clim-postscript-font::take-name		function	Backends/PostScript/font/afm.lisp	0	0	14	-
+5	yes	evaluate-constant		function	Silex/utilities/utilities.lisp	0	0	14	-
+5	yes	map-over-strings		function	Toolkits/CLIM/extended-output/output-record.lisp	0	0	14	-
+5	yes	describe-object	(string t)	method	Toolkits/CLIM/system/describe.lisp	0	0	13	-
+5	yes	draw-area-feedback		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	13	-
+5	yes	make-legacy-space-requirement*		function	Silex/geometry/space-requirements.lisp	0	0	13	-
+5	yes	mcclim-sdl2::restore-sdl2-state		function	Backends/SDL2/saved-image.lisp	0	0	13	-
+5	yes	parse-method		function	Toolkits/CLIM/system/utilities.lisp	0	0	13	-
+5	yes	clim-clx::call-outstanding-request		function	Backends/CLX/clipboard.lisp	0	0	12	-
+5	yes	clim-clx::clx-fill-polygon		function	Backends/CLX/drawing.lisp	0	0	12	-
+5	yes	make-pg-edge		function	Silex/geometry/region-utilities.lisp	0	0	12	-
+5	yes	mcclim-sdl2::expand-handler-for-core-event		function	Backends/SDL2/utilities.lisp	0	0	11	-
+5	yes	mcclim-sdl2::get-window-size		define-sdl2-request	Backends/SDL2/window.lisp	0	0	11	-
+5	yes	mcclim-sdl2::sdl2-window		function	Backends/SDL2/utilities.lisp	0	0	11	-
+5	yes	mcclim-sdl2::update-graft-region		function	Backends/SDL2/screen.lisp	0	0	11	-
+5	yes	pane-border	(clim:basic-pane)	method	Toolkits/CLIM/panes/composition.lisp	0	0	11	-
+5	yes	sequence=		function	Silex/utilities/utilities.lisp	0	0	11	-
+5	yes	clim-clx::release-help-buffer		function	Backends/CLX/mirror.lisp	0	0	10	-
+5	yes	map-over-lambda-list		function	Toolkits/CLIM/presentations/presentation-types.lisp	0	0	10	-
+5	yes	mark-area-rectangle		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	10	-
+5	yes	protocol-predicate-name		function	Silex/utilities/utilities.lisp	0	0	10	-
+5	yes	%ellipse-position->angle		function	Silex/geometry/region-utilities.lisp	0	0	9	-
+5	yes	clim-clx::clx-fill-triangles		function	Backends/CLX/drawing.lisp	0	0	9	-
+5	yes	clim-clx::clx-fill-trifan		function	Backends/CLX/drawing.lisp	0	0	9	-
+5	yes	clim-clx::clx-fill-tristrip		function	Backends/CLX/drawing.lisp	0	0	9	-
+5	yes	clim-postscript-font::skip-whitespaces		function	Backends/PostScript/font/afm.lisp	0	0	9	-
+5	yes	make-fake-input-context		function	Toolkits/CLIM/presentations/typed-input.lisp	0	0	9	-
+5	yes	make-legacy-space-requirement		function	Silex/geometry/space-requirements.lisp	0	0	9	-
+5	yes	mcclim-sdl2::sdl2-port-prototype		function	Backends/SDL2/saved-image.lisp	0	0	9	-
+5	yes	clim-clx::find-outstanding-request		function	Backends/CLX/clipboard.lisp	0	0	8	-
+5	yes	clim-clx::medium-stencil-format		function	Backends/CLX/medium-xrender.lisp	0	0	8	-
+5	yes	clim-postscript-font::assert-whitespace		function	Backends/PostScript/font/afm.lisp	0	0	8	-
+5	yes	clim-postscript-font::skip-until-delimiter		function	Backends/PostScript/font/afm.lisp	0	0	8	-
+5	yes	clim-postscript-font::take-keyword		function	Backends/PostScript/font/afm.lisp	0	0	8	-
+5	yes	generic-option-pane-text-size		function	Toolkits/CLIM/gadgets/concrete.lisp	0	0	8	-
+5	yes	graphics-state-line-style-border	(clim-internals::gs-line-style-mixin clim:medium)	method	Silex/drawing/medium.lisp	0	0	8	-
+5	yes	make-clim-pane		function	Toolkits/CLIM/panes/construction.lisp	0	0	8	-
+5	yes	schedule-command		function	Toolkits/CLIM/frames/frames.lisp	0	0	8	-
+5	yes	bitmap-output-supported-p		function	Silex/drawing/pattern.lisp	0	0	7	-
+5	yes	clim-postscript-font::take-string		function	Backends/PostScript/font/afm.lisp	0	0	7	-
+5	yes	clim-postscript::write-angle		function	Backends/PostScript/graphics.lisp	0	0	7	-
+5	yes	find-next-active-query		function	Toolkits/CLIM/dialogs/accept-values-mixin.lisp	0	0	7	-
+5	yes	mark-area-collect-records		function	Toolkits/CLIM/builtin/output-selection.lisp	0	0	7	-
+5	yes	mark-visible-p		function	Toolkits/CLIM/system/internal-buffer.lisp	0	0	7	-
+5	yes	mcclim-sdl2::sdl2-get-keyboard-focus		define-sdl2-request	Backends/SDL2/keyboard.lisp	0	0	7	-
+5	yes	rewrite-event-for-grab		function	Toolkits/CLIM/gadgets/concrete.lisp	0	0	7	-
+5	yes	stream-write-vector	(clim:standard-extended-output-stream t t t)	method	Toolkits/CLIM/extended-output/output-stream.lisp	0	0	7	-
+5	yes	cull-keywords		function	Toolkits/CLIM/presentations/presentation-types.lisp	0	0	6	-
+5	yes	gesture-match		function	Toolkits/CLIM/extended-input/gestures.lisp	0	0	6	-
+5	yes	ie-cut	(clim-internals::text-editing-gadget cluffer:buffer t t)	method	Toolkits/CLIM/input-editor/gadgets.lisp	0	0	6	-
+5	yes	invoke-with-output-to-parent-record	(clim:output-recording-stream t t)	method	Toolkits/CLIM/extended-output/record-stream.lisp	0	0	6	-
+5	yes	make-activation-gestures		function	Toolkits/CLIM/extended-input/standard-gestures.lisp	0	0	6	-
+5	yes	make-delimiter-gestures		function	Toolkits/CLIM/extended-input/standard-gestures.lisp	0	0	6	-
+5	yes	mcclim-sdl2::sdl2-get-grabbed-window		define-sdl2-request	Backends/SDL2/pointer.lisp	0	0	6	-
+5	yes	mcclim-sdl2::sdl2-grab-keyboard		define-sdl2-request	Backends/SDL2/keyboard.lisp	0	0	6	-
+5	yes	output-record-cache-ok		function	Toolkits/CLIM/extended-output/redisplay.lisp	0	0	6	-
+5	yes	(setf frame-menu-bar)	:after (t t)	method	Toolkits/CLIM/frames/frames.lisp	0	0	5	-
+5	yes	clim-lisp::present-simply		function	Toolkits/CLIM/system/describe.lisp	0	0	5	-
+5	yes	clim-postscript-font::load-afm-file		function	Backends/PostScript/font/afm.lisp	0	0	5	-
+5	yes	describe-object	(t t)	method	Toolkits/CLIM/system/describe.lisp	0	0	5	-
+5	yes	describe-object	(number t)	method	Toolkits/CLIM/system/describe.lisp	0	0	5	-
+5	yes	get-scroll-extent		function	Toolkits/CLIM/panes/composition.lisp	0	0	5	-
+5	yes	input-editor-present		function	Toolkits/CLIM/input-editor/editing-stream.lisp	0	0	5	-
+5	yes	mcclim-raster-image::extract-format		function	Backends/RasterImage/output-to-image.lisp	0	0	5	-
+5	yes	mcclim-sdl2::maximize-window		define-sdl2-request	Backends/SDL2/window.lisp	0	0	5	-
+5	yes	transformation-transformator	(clim:transformation)	method	Silex/geometry/transforms.lisp	0	0	5	-
+5	yes	clim-lisp::describe-object-type	(t t)	method	Toolkits/CLIM/system/describe.lisp	0	0	4	-
+5	yes	clim-postscript-font::end-of-line-p		function	Backends/PostScript/font/afm.lisp	0	0	4	-
+5	yes	collect-normal-expander		function	Silex/utilities/utilities.lisp	0	0	4	-
+5	yes	describe-object	(standard-object t)	method	Toolkits/CLIM/system/describe.lisp	0	0	4	-
+5	yes	describe-object	(structure-object t)	method	Toolkits/CLIM/system/describe.lisp	0	0	4	-
+5	yes	find-keysym-keyname		function	Silex/windowing/standard-keys.lisp	0	0	4	-
+5	yes	fuse-space-requirements		function	Silex/geometry/space-requirements.lisp	0	0	4	-
+5	yes	input-contains-junk		function	Toolkits/CLIM/input-editor/parsing-conditions.lisp	0	0	4	-
+5	yes	input-parsing-error		function	Toolkits/CLIM/input-editor/parsing-conditions.lisp	0	0	4	-
+5	yes	match-always-compound		function	Toolkits/CLIM/input-editor/complete-input.lisp	0	0	4	-
+5	yes	match-apropos-compound		function	Toolkits/CLIM/input-editor/complete-input.lisp	0	0	4	-
+5	yes	match-fuzzy-compound		function	Toolkits/CLIM/input-editor/complete-input.lisp	0	0	4	-
+5	yes	mcclim-sdl2::%poll-sdl2		function	Backends/SDL2/utilities.lisp	0	0	4	-
+5	yes	mcclim-sdl2::sdl2-get-display-orientation		define-sdl2-request	Backends/SDL2/screen.lisp	0	0	4	-
+5	yes	sb-mop:slot-makunbound-using-class	(standard-class t clim-sys/dynamic-vars::dynamic-effective-slot)	method	Silex/system/dynamic-vars.lisp	0	0	4	-
+5	yes	2+		function	Silex/utilities/utilities.lisp	0	0	3	-
+5	yes	2-		function	Silex/utilities/utilities.lisp	0	0	3	-
+5	yes	bound-combine*		function	Silex/geometry/space-requirements.lisp	0	0	3	-
+5	yes	clim-clx::selection-token-property		function	Backends/CLX/clipboard.lisp	0	0	3	-
+5	yes	clim-clx::selection-token-window		function	Backends/CLX/clipboard.lisp	0	0	3	-
+5	yes	clim-lisp::describe-object-self	(t t)	method	Toolkits/CLIM/system/describe.lisp	0	0	3	-
+5	yes	clim-lisp::describe-object-self	(symbol t)	method	Toolkits/CLIM/system/describe.lisp	0	0	3	-
+5	yes	clim-postscript-font::space-char-p		function	Backends/PostScript/font/afm.lisp	0	0	3	-
+5	yes	compute-keyboard-event-character		function	Silex/windowing/standard-keys.lisp	0	0	3	-
+5	yes	edward-insert-input		function	Toolkits/CLIM/input-editor/edward.lisp	0	0	3	-
+5	yes	fillp		function	Silex/geometry/space-requirements.lisp	0	0	3	-
+5	yes	grid-p		function	Toolkits/CLIM/panes/composition.lisp	0	0	3	-
+5	yes	mcclim-sdl2::sdl2-delay		define-sdl2-request	Backends/SDL2/port.lisp	0	0	3	-
+5	yes	null-space-req-p		function	Silex/geometry/space-requirements.lisp	0	0	3	-
+5	yes	output-record-offset-x		function	Toolkits/CLIM/extended-output/output-record.lisp	0	0	3	-
+5	yes	region-equals	(clim:transformation clim:transformation)	method	Silex/geometry/transforms.lisp	0	0	3	-
+5	yes	required-argument		function	Silex/utilities/utilities.lisp	0	0	3	-
+5	yes	restraining-pane-p		function	Toolkits/CLIM/panes/composition.lisp	0	0	3	-
+5	yes	spacing-p		function	Toolkits/CLIM/panes/composition.lisp	0	0	3	-
+5	yes	table-pane-p		function	Toolkits/CLIM/panes/composition.lisp	0	0	3	-
+5	yes	view-gadget-name	(clim:gadget-view)	method	Toolkits/CLIM/dialogs/dialog-views.lisp	0	0	3	-
+5	yes	(setf push-button-show-as-default-p)	(t clim:push-button)	method	Toolkits/CLIM/gadgets/concrete.lisp	0	0	2	-
+5	yes	clim-postscript-font::take-delimiter		function	Backends/PostScript/font/afm.lisp	0	0	2	-
+5	yes	clim-sys/dynamic-vars::allocate-dynamic-slot		function	Silex/system/dynamic-vars.lisp	0	0	2	-
+5	yes	input-context-cont		function	Toolkits/CLIM/presentations/typed-input.lisp	0	0	2	-
+5	yes	make-unsupplied-arguments		function	Toolkits/CLIM/commands/commands.lisp	0	0	2	-
+5	yes	mcclim-sdl2::sdl2-get-display-name		define-sdl2-request	Backends/SDL2/screen.lisp	0	0	2	-
+5	yes	push-button-show-as-default-p	(clim:push-button)	method	Toolkits/CLIM/gadgets/concrete.lisp	0	0	2	-
+5	yes	clim-xcommon:keysym-name-to-keysym		function	Backends/CLX/keysyms-common.lisp	0	0	1	-
+5	yes	find-pane-class-constructor	(t)	method	Toolkits/CLIM/frames/define-application-frame.lisp	0	0	1	-
+5	yes	match-always		function	Toolkits/CLIM/input-editor/complete-input.lisp	0	0	1	-
+5	yes	mcclim-sdl2::sdl2-get-cursor		define-sdl2-request	Backends/SDL2/pointer.lisp	0	0	1	-
+5	yes	mcclim-sdl2::sdl2-get-num-video-displays		define-sdl2-request	Backends/SDL2/screen.lisp	0	0	1	-
+5	yes	mcclim-sdl2::sdl2-text-input-active-p		define-sdl2-request	Backends/SDL2/keyboard.lisp	0	0	1	-
+5	yes	options-lambda-list	((eql clim-internals::*builtin-t-class*))	method	Toolkits/CLIM/presentations/presentation-types.lisp	0	0	1	-
+5	yes	parameters-are-types	((eql clim-internals::*builtin-t-class*))	method	Toolkits/CLIM/presentations/presentation-types.lisp	0	0	1	-
+5	yes	reinitialize-panes-and-layouts	(t)	method	Toolkits/CLIM/frames/frames.lisp	0	0	1	-
+5	yes	sb-gray:stream-line-length	(clim:standard-encapsulating-stream)	method	Toolkits/CLIM/system/encapsulating-streams.lisp	0	0	1	-
+5	yes	slots-for-pprint-object	append (t)	method	Silex/utilities/utilities.lisp	0	0	1	-
+5	yes	slots-for-pprint-object	append (clim-internals::standard-hairy-transformation)	method	Silex/geometry/transforms.lisp	0	0	1	-
+5	yes	slots-for-pprint-object	append (clim:region-set)	method	Silex/geometry/regions.lisp	0	0	1	-
+5	yes	slots-for-pprint-object	append (clim:standard-point)	method	Silex/geometry/3.2.1-points.lisp	0	0	1	-
+5	yes	slots-for-pprint-object	append (clim:standard-polyline)	method	Silex/geometry/3.2.2-polygons-and-polylines.lisp	0	0	1	-
+5	yes	slots-for-pprint-object	append (clim:standard-polygon)	method	Silex/geometry/3.2.2-polygons-and-polylines.lisp	0	0	1	-
+5	yes	slots-for-pprint-object	append (clim:standard-line)	method	Silex/geometry/3.2.3-lines.lisp	0	0	1	-
+5	yes	now		function	Silex/windowing/queues.lisp	1	0	3	inline
+5	yes	segment-difference		function	Silex/geometry/region-utilities.lisp	0	0	73	inline
+5	yes	find-in-cells		function	Silex/utilities/shared-tables.lisp	0	0	36	inline
+5	yes	arc-contains-angle-p		function	Silex/geometry/region-utilities.lisp	0	0	33	inline
+5	yes	compute-decay		function	Silex/windowing/queues.lisp	0	0	17	inline
+5	yes	colinear-p		function	Silex/geometry/region-utilities.lisp	0	0	16	inline
+5	yes	part-way		function	Silex/geometry/region-utilities.lisp	0	0	16	inline
+5	yes	colinear-p*		function	Silex/geometry/region-utilities.lisp	0	0	15	inline
+5	yes	line-contains-point-p		function	Silex/geometry/region-utilities.lisp	0	0	15	inline
+5	yes	point-lessp*		function	Silex/geometry/region-utilities.lisp	0	0	13	inline
+5	yes	unlerp		function	Silex/utilities/utilities.lisp	0	0	13	inline
+5	yes	distance*		function	Silex/geometry/region-utilities.lisp	0	0	10	inline
+5	yes	first-cell		function	Silex/utilities/shared-tables.lisp	0	0	10	inline
+5	yes	coordinate-between		function	Silex/geometry/coordinates.lisp	0	0	9	inline
+5	yes	part-way*		function	Silex/geometry/region-utilities.lisp	0	0	9	inline
+5	yes	point-lessp		function	Silex/geometry/region-utilities.lisp	0	0	9	inline
+5	yes	maybe-apply		function	Silex/utilities/utilities.lisp	0	0	3	inline
+5	yes	coordinate-epsilon		function	Silex/geometry/coordinates.lisp	0	0	1	inline
+5	no	print-object	(clim-internals::elliptical-thing t)	method	Silex/geometry/3.2.5-ellipses-and-elliptical-arcs.lisp	7	0	36	-
+5	no	print-object	(clim-internals::%menu-item t)	method	Toolkits/CLIM/commands/commands.lisp	7	0	35	-
+5	no	print-object	(clim-internals::buffer-slide t)	method	Toolkits/CLIM/system/internal-buffer.lisp	7	0	27	-
+5	no	print-object	(clim-internals::bound t)	method	Silex/geometry/space-requirements.lisp	7	0	21	-
+5	no	print-object	(clim:standard-updating-output-record t)	method	Toolkits/CLIM/extended-output/output-record.lisp	7	0	21	-
+5	no	print-object	(clim-internals::fill-req t)	method	Silex/geometry/space-requirements.lisp	7	0	20	-
+5	no	print-object	(clim:standard-line-style t)	method	Silex/drawing/line-style.lisp	7	0	20	-
+5	no	print-object	(clim-internals::presentation-action t)	method	Toolkits/CLIM/presentations/translators.lisp	7	0	19	-
+5	no	print-object	(clim-internals::command-item t)	method	Toolkits/CLIM/commands/commands.lisp	7	0	19	-
+5	no	print-object	(clim:standard-presentation t)	method	Toolkits/CLIM/presentations/presentation-types.lisp	7	0	17	-
+5	no	print-object	(clim-internals::standard-text-displayed-output-record t)	method	Toolkits/CLIM/extended-output/output-record.lisp	7	0	13	-
+5	no	print-object	(clim:standard-rectangle t)	method	Silex/geometry/3.2.4-rectangles.lisp	7	0	12	-
+5	no	print-object	(mcclim-svg::svg-graft t)	method	Backends/SVG/svg-backend.lisp	7	0	12	-
+5	no	print-object	(clim-internals::legacy-space-requirement t)	method	Silex/geometry/space-requirements.lisp	7	0	11	-
+5	no	print-object	(clim-internals::standard-space-requirement t)	method	Silex/geometry/space-requirements.lisp	7	0	10	-
+5	no	print-object	(clim:standard-line t)	method	Silex/geometry/3.2.3-lines.lisp	7	0	10	-
+5	no	print-object	(clim-internals::masked-compositum t)	method	Silex/drawing/design.lisp	7	0	10	-
+5	no	print-object	(clim-internals::presentation-translator t)	method	Toolkits/CLIM/presentations/translators.lisp	7	0	10	-
+5	no	print-object	(clim-extensions:font-face t)	method	Silex/windowing/fonts.lisp	7	0	9	-
+5	no	print-object	(clim:standard-text-cursor t)	method	Toolkits/CLIM/extended-output/text-cursor.lisp	7	0	9	-
+5	no	print-object	(clim-internals::size-req t)	method	Silex/geometry/space-requirements.lisp	7	0	8	-
+5	no	print-object	(clim:standard-point t)	method	Silex/geometry/3.2.1-points.lisp	7	0	8	-
+5	no	print-object	(clim-internals::device-font-text-style t)	method	Silex/drawing/text-style.lisp	7	0	8	-
+5	no	print-object	(clim-internals::%array-pattern t)	method	Silex/drawing/pattern.lisp	7	0	8	-
+5	no	print-object	(clim:keyboard-event t)	method	Silex/windowing/events.lisp	7	0	8	-
+5	no	print-object	(clim:pointer-event t)	method	Silex/windowing/events.lisp	7	0	8	-
+5	no	print-object	(clim-internals::standard-hairy-transformation t)	method	Silex/geometry/transforms.lisp	7	0	7	-
+5	no	print-object	(clim-internals::standard-translation t)	method	Silex/geometry/transforms.lisp	7	0	7	-
+5	no	print-object	(clim-internals::standard-flipping-ink t)	method	Silex/drawing/design.lisp	7	0	7	-
+5	no	print-object	(clim-internals::standard-transformation t)	method	Silex/geometry/transforms.lisp	7	0	6	-
+5	no	print-object	(clim:opacity t)	method	Silex/drawing/design.lisp	7	0	6	-
+5	no	print-object	(clim-extensions:font-family t)	method	Silex/windowing/fonts.lisp	7	0	6	-
+5	no	print-object	(clim-internals::selection-action t)	method	Silex/windowing/selections.lisp	7	0	6	-
+5	no	print-object	(mcclim-sdl2::sdl2-graft t)	method	Backends/SDL2/screen.lisp	7	0	6	-
+5	no	print-object	(clim-internals::shared-table t)	method	Silex/utilities/shared-tables.lisp	7	0	5	-
+5	no	print-object	((eql clim:+flipping-ink+) t)	method	Silex/drawing/design.lisp	7	0	4	-
+5	no	print-object	(clim-internals::sheet-supports-only-one-child t)	method	Silex/windowing/sheets.lisp	7	0	4	-
+5	no	print-object	(clim:region-set t)	method	Silex/geometry/regions.lisp	7	0	2	-
+5	no	print-object	(clim:standard-polyline t)	method	Silex/geometry/3.2.2-polygons-and-polylines.lisp	7	0	2	-
+5	no	print-object	(clim:standard-polygon t)	method	Silex/geometry/3.2.2-polygons-and-polylines.lisp	7	0	2	-
+5	no	print-object	(clim-internals::standard-identity-transformation t)	method	Silex/geometry/transforms.lisp	7	0	1	-
+5	no	print-object	(clim:basic-output-record t)	method	Toolkits/CLIM/extended-output/output-record.lisp	7	0	1	-
+5	no	shared-initialize	:after (mcclim-raster-image::raster-image-destination t)	method	Backends/RasterImage/output-destination.lisp	4	0	9	-
+5	no	make-load-form	(clim:standard-rectangle)	method	Silex/geometry/3.2.4-rectangles.lisp	2	0	6	-
+5	no	make-load-form	(clim:standard-text-style)	method	Silex/drawing/text-style.lisp	2	0	2	-
+5	no	make-load-form	(clim-backend:nowhere-region)	method	Silex/geometry/regions.lisp	2	0	1	-
+5	no	clim-clx::clx-draw-region	(t t t t t t t clim:standard-region-intersection)	method	Backends/CLX/drawing.lisp	0	0	118	-
+5	no	clim-clx::clx-draw-region	(t t t t t t t clim-extensions:standard-region-complement)	method	Backends/CLX/drawing.lisp	0	0	29	-
+5	no	ie-select-region	(clim:standard-input-editing-stream cluffer:buffer clim:pointer-event t)	method	Toolkits/CLIM/input-editor/editing-stream.lisp	0	0	29	-
+5	no	ie-yank-next-item	(clim-internals::text-editing-gadget cluffer:buffer t t)	method	Toolkits/CLIM/input-editor/gadgets.lisp	0	0	24	-
+5	no	mcclim-svg::medium-clip	(mcclim-svg::svg-medium clim-extensions:standard-region-complement)	method	Backends/SVG/svg-backend.lisp	0	0	24	-
+5	no	mcclim-svg::medium-design-ink	(mcclim-svg::svg-medium clim-internals::out-compositum)	method	Backends/SVG/svg-backend.lisp	0	0	23	-
+5	no	clim-clx::clx-draw-region	(t t t t t t t t)	method	Backends/CLX/drawing.lisp	0	0	22	-
+5	no	clim-postscript::region-outline	(clim-internals::bezigon)	method	Backends/PostScript/paths.lisp	0	0	21	-
+5	no	mcclim-svg::medium-design-ink	(mcclim-svg::svg-medium clim-extensions:image-pattern)	method	Backends/SVG/svg-backend.lisp	0	0	21	-
+5	no	clim-clx::clx-draw-region	(t t t t t t t clim-backend:standard-rectangle-set)	method	Backends/CLX/drawing.lisp	0	0	14	-
+5	no	mcclim-sdl2::ev		define-sdl2-handler	Backends/SDL2/keyboard.lisp	0	0	13	-
+5	no	output-record-equal	and (clim-internals::standard-text-displayed-output-record      clim-internals::standard-text-displayed-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	0	13	-
+5	no	clim-clx::clx-draw-region	(t t t t t t t clim-extensions:standard-bezigon)	method	Backends/CLX/drawing.lisp	0	0	12	-
+5	no	mcclim-sdl2::free-sdl2-resource	(mcclim-sdl2::sdl2-cursor)	method	Backends/SDL2/resources.lisp	0	0	12	-
+5	no	port-connection-lost-p	(clim-clx::clx-basic-port stream-error)	method	Backends/CLX/basic.lisp	0	0	12	-
+5	no	clim-clx::clx-draw-region	(t t t t t t t clim:standard-rectangle)	method	Backends/CLX/drawing.lisp	0	0	10	-
+5	no	clim-clx::clx-draw-region	(t t t t t t t clim-backend:everywhere-region)	method	Backends/CLX/drawing.lisp	0	0	9	-
+5	no	mcclim-svg::medium-design-ink	(mcclim-svg::svg-medium t)	method	Backends/SVG/svg-backend.lisp	0	0	8	-
+5	no	position-from-text-index	(t clim-internals::draw-text-output-record t)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	0	7	-
+5	no	clim-clx::medium-source-picture	(clim-clx:clx-render-medium t)	method	Backends/CLX/medium-xrender.lisp	0	0	6	-
+5	no	ie-ime-commit-object	(clim:standard-extended-input-stream cluffer:buffer  clim-extensions:window-ime-commit-event t)	method	Toolkits/CLIM/extended-input/stream-input.lisp	0	0	6	-
+5	no	ie-ime-preedit-object	(clim:standard-extended-input-stream cluffer:buffer  clim-extensions:window-ime-preedit-event t)	method	Toolkits/CLIM/extended-input/stream-input.lisp	0	0	6	-
+5	no	invoke-with-input-editor-typeout	(t t)	method	Toolkits/CLIM/input-editor/editing-stream.lisp	0	0	6	-
+5	no	clim-clx::medium-source-picture	(clim-clx:clx-render-medium clim-extensions:pattern)	method	Backends/CLX/medium-xrender.lisp	0	0	5	-
+5	no	ie-release-object	(clim:standard-input-editing-stream cluffer:buffer clim:pointer-event t)	method	Toolkits/CLIM/input-editor/editing-stream.lisp	0	0	5	-
+5	no	position-from-text-index	(t clim:basic-output-record t)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	0	5	-
+5	no	text-index-from-position	(t clim-internals::draw-text-output-record t t)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	0	5	-
+5	no	text-index-from-position	(t clim:basic-output-record t t)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	0	5	-
+5	no	pane-popup-panes	(clim-internals::menu-button-submenu-pane)	method	Toolkits/CLIM/gadgets/menu.lisp	0	0	4	-
+5	no	clim-clx::medium-source-picture	(clim-clx:clx-render-medium clim-internals::over-compositum)	method	Backends/CLX/medium-xrender.lisp	0	0	3	-
+5	no	clim-clx::medium-source-picture	(clim-clx:clx-render-medium clim-internals::standard-flipping-ink)	method	Backends/CLX/medium-xrender.lisp	0	0	3	-
+5	no	clim-clx::mirror-height	(clim-clx::clx-mirror)	method	Backends/CLX/mirror.lisp	0	0	3	-
+5	no	clim-clx::mirror-width	(clim-clx::clx-mirror)	method	Backends/CLX/mirror.lisp	0	0	3	-
+5	no	invoke-without-drawing-options	(t t)	method	Silex/drawing/graphics.lisp	0	0	3	-
+5	no	stream-discard-gesture	(clim:standard-input-editing-stream t)	method	Toolkits/CLIM/input-editor/editing-stream.lisp	0	0	3	-
+5	no	text-style-equalp	(clim:text-style clim:text-style)	method	Silex/drawing/text-style.lisp	0	0	3	-
+5	no	invoke-with-aligned-prompts	(t t)	method	Toolkits/CLIM/dialogs/accept-values-macro.lisp	0	0	2	-
+5	no	output-record-text-length	(clim-internals::draw-text-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	0	2	-
+5	no	%invalidate-cached-device-regions	(t)	method	Silex/windowing/sheets.lisp	0	0	1	-
+5	no	clim-postscript::region-outline	(t)	method	Backends/PostScript/paths.lisp	0	0	1	-
+5	no	end-frame-with-port	(clim:application-frame t)	method	Toolkits/CLIM/frames/frames.lisp	0	0	1	-
+5	no	mcclim-sdl2::handle-sdl2-window-event	((eql :close) t t t t)	method	Backends/SDL2/window.lisp	0	0	1	-
+5	no	mcclim-sdl2::handle-sdl2-window-event	((eql :take-focus) t t t t)	method	Backends/SDL2/window.lisp	0	0	1	-
+5	no	output-changes-space-p	(t)	method	Toolkits/CLIM/extended-output/output-stream.lisp	0	0	1	-
+5	no	output-record-text-length	(clim:basic-output-record)	method	Toolkits/CLIM/extended-output/output-record.lisp	0	0	1	-
+5	no	port-connection-lost-p	(mcclim-sdl2::sdl2-port mcclim-sdl2::sdl2-connection-lost)	method	Backends/SDL2/port.lisp	0	0	1	-
+5	no	sheet-find-presentation	(t t t t t)	method	Toolkits/CLIM/extended-input/pointer-tracking.lisp	0	0	1	-

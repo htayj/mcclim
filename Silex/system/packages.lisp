@@ -2371,6 +2371,7 @@
    #:synthesize-pointer-motion-event
    ;; Events
    #:window-manager-focus-event
+   #:window-manager-unfocus-event
    #:window-manager-iconify-event
    #:window-manager-deiconify-event
    #:window-map-event
