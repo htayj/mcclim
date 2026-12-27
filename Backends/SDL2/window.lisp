@@ -269,48 +269,35 @@
   (log:info "Window exposed")
   (make-instance 'window-repaint-event :sheet sheet :region +everywhere+))
 
+;;; SDL2 reports the place and the size with an event each, but an event queue keeps only the
+;;; last WINDOW-CONFIGURATION-EVENT of a sheet. So each of them has the whole geometry.
+(defun window-configuration (sheet)
+  "The event for the present place and size of the window of SHEET, or NIL without one."
+  (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+    (multiple-value-bind (x y w h) (get-window-dimensions mirror)
+      (forget-other-geometry mirror :position (list x y) :size (list w h))
+      (log:info "Window is at [~a ~a] with size [~a ~a]" x y w h)
+      (make-instance 'window-configuration-event
+                     :sheet sheet
+                     :region (make-bounding-rectangle x y (+ x w) (+ y h))))))
+
 ;;; SDL2 sends no :MOVED or :SIZE-CHANGED event when the window is created, so
 ;;; the geometry is reported when the window is shown.
 (defmethod handle-sdl2-window-event ((key (eql :shown)) sheet stamp d1 d2)
   (log:info "Window shown")
-  (alx:when-let ((mirror (sheet-mirror sheet)))
-    (multiple-value-bind (x y w h) (get-window-dimensions mirror)
-      (forget-other-geometry mirror :position (list x y) :size (list w h))
-      (log:info "Window is shown at [~a ~a] with size [~a ~a]" x y w h)
-      (distribute-event *sdl2-port*
-                        (make-instance 'window-configuration-event
-                                       :sheet sheet
-                                       :region (make-bounding-rectangle
-                                                x y (+ x w) (+ y h))))))
+  (alx:when-let ((event (window-configuration sheet)))
+    (distribute-event *sdl2-port* event))
   (make-instance 'window-map-event :sheet sheet))
 
 (defmethod handle-sdl2-window-event ((key (eql :hidden)) sheet stamp d1 d2)
   (log:info "Window hidden")
   (make-instance 'window-unmap-event :sheet sheet))
 
-;;; FIXME we access the internal interface sheet-mirror-geometry - we should
-;;; either query the window position with sdl2 interfaces, export the
-;;; interface, or move updating the mirror geometry to the backend. Because it
-;;; is not an obvious decision I'm leaving this until we resolve the issue.
-
 (defmethod handle-sdl2-window-event ((key (eql :moved)) sheet stamp d1 d2)
-  (log:info "Window position changed to ~s ~s" d1 d2)
-  (alx:when-let ((mirror (sheet-mirror sheet)))
-    (forget-other-geometry mirror :position (list d1 d2)))
-  (with-bounding-rectangle* (:width w :height h)
-      (climi::sheet-mirror-geometry sheet)
-    (make-instance 'window-configuration-event
-                   :sheet sheet
-                   :region (make-bounding-rectangle d1 d2 (+ d1 w) (+ d2 h)))))
+  (window-configuration sheet))
 
 (defmethod handle-sdl2-window-event ((key (eql :size-changed)) sheet stamp d1 d2)
-  (log:info "Window size changed to ~s ~s" d1 d2)
-  (alx:when-let ((mirror (sheet-mirror sheet)))
-    (forget-other-geometry mirror :size (list d1 d2)))
-  (with-bounding-rectangle* (x y) (climi::sheet-mirror-geometry sheet)
-    (make-instance 'window-configuration-event
-                   :sheet sheet
-                   :region (make-bounding-rectangle x y (+ x d1) (+ y d2)))))
+  (window-configuration sheet))
 
 ;;; Keyboard focus
 
