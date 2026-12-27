@@ -197,7 +197,8 @@
 (defun records-way-p (value)
   (and (consp value)
        (member (first value) '(:string :add-string :newline :cursor :rectangle :group :move
-                               :table :items :graph :redisplay :delete))
+                               :table :items :graph :redisplay :delete
+                               :gadget :size-gadget :label-gadget))
        (every #'integerp (rest value))))
 
 (defun gen-records-size ()
@@ -218,7 +219,10 @@
          (2 (tuple :items (gen-records-size) (gen-records-size)))
          (2 (tuple :graph (gen-records-size) (gen-records-size)))
          (4 (tuple :redisplay (gen-records-size) (gen-records-size)))
-         (3 (tuple :delete (gen-records-index))))))
+         (3 (tuple :delete (gen-records-index)))
+         (3 (tuple :gadget (gen-records-size) (gen-records-size)))
+         (3 (tuple :size-gadget (gen-records-index) (gen-records-size) (gen-records-size)))
+         (2 (tuple :label-gadget (gen-records-index) (gen-integer-in 0 3))))))
 
 (defun records-below (record)
   "All records in RECORD, without RECORD."
@@ -237,6 +241,26 @@
       (updating-output (stream :unique-id part :cache-value size)
         (records-draw-block stream size)))))
 
+(define-application-frame records-frame ()
+  ()
+  (:menu-bar nil)
+  (:pane (make-clim-stream-pane :name 'pane :scroll-bars nil :width 200 :height 200)))
+
+(defun records-call-with-pane (function)
+  (let* ((port (find-port :server-path '(:null)))
+         (frame (make-application-frame 'records-frame
+                                        :frame-manager (find-frame-manager :port port)))
+         (*application-frame* frame))
+    (unwind-protect
+         (progn
+           (enable-frame frame)
+           (funcall function (find-pane-named frame 'pane)))
+      (destroy-frame frame))))
+
+(defun records-make-gadget (stream width height)
+  (with-output-as-gadget (stream)
+    (make-pane 'push-button :label "a" :width (* 10 width) :height (* 5 height))))
+
 (defun records-ways-runner (stream)
   "A function that does one step on STREAM."
   (let ((sizes nil) (document nil) (history (stream-output-history stream)))
@@ -252,6 +276,16 @@
                                        (text-style-height style stream)
                                        (text-style-ascent style stream))))
           (:newline (terpri stream))
+          (:gadget (records-make-gadget stream a b))
+          (:size-gadget
+           (let ((gadgets (sheet-children stream)))
+             (when gadgets
+               (change-space-requirements (records-pick a gadgets)
+                                          :width (* 10 b) :height (* 5 width)))))
+          (:label-gadget
+           (let ((gadgets (sheet-children stream)))
+             (when gadgets
+               (setf (gadget-label (records-pick a gadgets)) (aref *records-strings* b)))))
           (:cursor (setf (stream-cursor-position stream) (values a b)))
           (:rectangle (draw-rectangle* stream a b (+ a width) (+ b height)))
           (:group (with-new-output-record (stream)
@@ -312,19 +346,32 @@
            "the extent of ~S" record))
   (mapc #'records-check-parents (records-inserted-children record)))
 
+(defun records-check-gadgets (stream)
+  "The history of STREAM reaches around its gadgets, which follow their records when it is replayed."
+  (clim:replay (stream-output-history stream) stream)
+  (destructuring-bind (left top right bottom) (records-edges (stream-output-history stream))
+    (dolist (gadget (sheet-children stream))
+      (with-bounding-rectangle* (x1 y1 x2 y2)
+          (transform-region (sheet-transformation gadget) (sheet-region gadget))
+        (holds (and (<= left x1) (<= top y1) (>= right x2) (>= bottom y2))
+               "~S is outside of the history" gadget)))))
+
 (defproperty records.every-way-tells-the-parent
     ((ways (gen-records-ways)))
     (:suite :mcclim.properties.records :cost :stateful :max-size 30)
-  (with-raster-image (stream)
-    (with-output-recording-options (stream :record t)
-      (let ((run (records-ways-runner stream))
-            (history (stream-output-history stream)))
-        (dolist (way ways)
-          (classify (first way))
-          (funcall run way)
-          (when (eq (first way) :rectangle)
-            (holds (plusp (output-record-count history)) "nothing is recorded"))
-          (records-check-parents history))))))
+  (records-call-with-pane
+   (lambda (stream)
+     (let ((run (records-ways-runner stream))
+           (history (stream-output-history stream)))
+       (dolist (way ways)
+         (classify (first way))
+         (funcall run way)
+         (when (member (first way) '(:rectangle :gadget))
+           (holds (plusp (output-record-count history)) "nothing is recorded"))
+         (when (eq (first way) :gadget)
+           (holds (sheet-children stream) "the stream has no gadget"))
+         (records-check-parents history)
+         (records-check-gadgets stream))))))
 
 ;;; Extent computed from scratch
 

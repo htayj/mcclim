@@ -308,6 +308,8 @@ and raster images are for output.
 - A command from `execute-command-in-frame` asks for the arguments that are missing, and a disabled one
   is executed at once and does not wait for the next command. (G)
 - `destroy-frame` does nothing for a frame without a frame manager. It was an error.
+- `notify-user`, `frame-manager-select-file` and `accepting-values` with a `:frame-manager` leave no
+  frame behind. Each call kept its closed window for as long as the program ran.
 - The menu bar does nothing while a dialog in its own window is open. (F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
   Genera the menu stays)
