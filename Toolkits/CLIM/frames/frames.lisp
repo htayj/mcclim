@@ -803,7 +803,10 @@ and leave FRAME and the frames that called it."))
                    (display pane))
           (lay-out))))))
 
-(defun open-frame (frame)
+(defgeneric open-frame (frame)
+  (:documentation "Enable FRAME, which is adopted, when its window has its size."))
+
+(defmethod open-frame (frame)
   (let ((panes '()))
     (unless (or (not (typep frame 'frame-geometry-mixin)) (frame-size-given-p frame))
       (map-over-sheets (lambda (sheet)
