@@ -38,22 +38,26 @@
 (defclass pointer-documentation-view (textual-view)
   ())
 
+;; Each of these views is made just once. Do not compile a constructor per class.
+(defun make-default-view (class)
+  (declare (notinline make-instance))
+  (make-instance class))
 
-(defparameter +textual-view+ (make-instance 'textual-view))
+(defparameter +textual-view+ (make-default-view 'textual-view))
 
-(defparameter +textual-menu-view+ (make-instance 'textual-menu-view))
+(defparameter +textual-menu-view+ (make-default-view 'textual-menu-view))
 
-(defparameter +textual-dialog-view+ (make-instance 'textual-dialog-view))
+(defparameter +textual-dialog-view+ (make-default-view 'textual-dialog-view))
 
-(defparameter +gadget-view+ (make-instance 'gadget-view))
+(defparameter +gadget-view+ (make-default-view 'gadget-view))
 
-(defparameter +gadget-menu-view+ (make-instance 'gadget-menu-view))
+(defparameter +gadget-menu-view+ (make-default-view 'gadget-menu-view))
 
-(defparameter +gadget-dialog-view+ (make-instance 'gadget-dialog-view))
+(defparameter +gadget-dialog-view+ (make-default-view 'gadget-dialog-view))
 
-(defparameter +iconic-view+ (make-instance 'iconic-view))
+(defparameter +iconic-view+ (make-default-view 'iconic-view))
 
-(defparameter +pointer-documentation-view+ (make-instance 'pointer-documentation-view))
+(defparameter +pointer-documentation-view+ (make-default-view 'pointer-documentation-view))
 
 
 (defmethod stream-default-view (stream)

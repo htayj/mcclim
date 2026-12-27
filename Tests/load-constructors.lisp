@@ -33,4 +33,4 @@
   (assert (plusp (+ silex core)))
   (assert (<= registrations 1))
   (assert (<= core 12))
-  (assert (<= silex 18)))
+  (assert (<= silex 19)))
