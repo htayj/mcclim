@@ -78,8 +78,16 @@
                            nil)
                   (simple-error (condition)
                     (search "can't map the text style" (princ-to-string condition)))))
-        (clime:port-all-font-families port :invalidate-cache t)
-        (assert (not (eq first (climb:text-style-mapping port plain))))))))
+        (let* ((loader (mcclim-truetype::zpb-ttf-font-loader (clime:font-face first)))
+               (file (zpb-ttf::input-stream loader)))
+          (assert (typep file 'file-stream))
+          (clim-test-util:call-in-own-process
+           (lambda () (clime:port-all-font-families port :invalidate-cache t)))
+          (assert (not (eq first (climb:text-style-mapping port plain))))
+          (assert (not (open-stream-p file)))
+          (assert (open-stream-p (zpb-ttf::input-stream loader)))
+          (assert (mcclim-truetype:font-glyph-info
+                   first (mcclim-truetype:char-glyph-code #\Q nil) :left-to-right)))))))
 
 (define-application-frame fonts-on-demand () ()
   (:menu-bar nil)

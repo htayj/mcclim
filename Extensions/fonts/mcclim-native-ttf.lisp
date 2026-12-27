@@ -94,10 +94,14 @@
             (slot-value font 'units->pixels) units->pixels))
     (pushnew font (all-fonts face))))
 
-(defmethod zpb-ttf:kerning-offset ((left character) (right character) (font truetype-font))
+(defun font-kerning-offset (left right font)
   (if (null (font-kerning-p font))
       0
       (zpb-ttf:kerning-offset left right (zpb-ttf-font-loader (font-face font)))))
+
+(defmethod zpb-ttf:kerning-offset ((left character) (right character) (font truetype-font))
+  (clim-sys:with-lock-held (*zpb-font-lock*)
+    (font-kerning-offset left right font)))
 
 (defmethod font-face-all-sizes ((face truetype-face))
   (sort (mapcar #'font-size (all-fonts face)) #'<))
@@ -261,8 +265,8 @@
                (cx (climi::round-coordinate (/ hx 2.0)))
                (kr (climi::round-coordinate
                     (ecase direction
-                      (:left-to-right (* scale (zpb-ttf:kerning-offset char next font)))
-                      (:right-to-left (* scale (zpb-ttf:kerning-offset next char font)))
+                      (:left-to-right (* scale (font-kerning-offset char next font)))
+                      (:right-to-left (* scale (font-kerning-offset next char font)))
                       ((:top-to-bottom :bottom-to-top) 0))))
                ;; Mind the flip please.
                (ymin (- ascent))
@@ -544,6 +548,7 @@ and the bounds of the ink."
   ((back-memory-cache :initform (make-hash-table :test #'equal) :allocation :class)
    ;; source -> loader (the source may be a filename or a memory block)
    (font-loader-cache :initform (make-hash-table :test #'equal))
+   (uncopied-loaders :initform (trivial-garbage:make-weak-hash-table :weakness :key :test #'eq))
    (font-family-cache :initform (make-hash-table :test #'equal))
    ;; Cache loader -> (face fonts) - fonts is a ht keyed wit hthe size.
    (font-direct-cache :initform (make-hash-table))
@@ -569,12 +574,43 @@ and the bounds of the ink."
       (warn "~s: DPI ~s is suspiciously small." (class-name class) dpi))
     (setf (slot-value port 'font-dpi) dpi)))
 
+;;; A painter may still need a glyph from the old file. Copy its open stream,
+;;; not its pathname, which can now name a different font.
+(defun copy-font-stream (file)
+  (handler-case
+      (let* ((position (file-position file))
+             (bytes (make-array (file-length file) :element-type '(unsigned-byte 8))))
+        (when position
+          (unwind-protect
+               (when (and (file-position file 0)
+                          (= (read-sequence bytes file) (length bytes)))
+                 (let ((copy (flexi-streams:make-in-memory-input-stream bytes)))
+                   (when (file-position copy position) copy)))
+            (file-position file position))))
+    (error () nil)))
+
+(defun retire-font-loader (loader uncopied)
+  (let ((file (zpb-ttf::input-stream loader)))
+    (when (typep file 'file-stream)
+      (if-let ((copy (copy-font-stream file)))
+        (progn
+          (setf (zpb-ttf::input-stream loader) copy)
+          (close file))
+        (setf (gethash loader uncopied) t)))))
+
 ;;; Read DPI before taking either lock: making the graft may wait for the
 ;;; display thread. Take the catalog lock before the font lock, never after.
-(defun clear-font-catalog (port)
+(defun clear-font-catalog (port &key destroy)
   (clim-sys:with-lock-held (*zpb-font-lock*)
-    (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
-      (maphash-values #'zpb-ttf:close-font-loader font-loader-cache)
+    (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache
+                 uncopied-loaders) port
+      (if destroy
+          (progn
+            (maphash-values #'zpb-ttf:close-font-loader font-loader-cache)
+            (alexandria:maphash-keys #'zpb-ttf:close-font-loader uncopied-loaders)
+            (clrhash uncopied-loaders))
+          (maphash-values (lambda (loader) (retire-font-loader loader uncopied-loaders))
+                          font-loader-cache))
       (clrhash font-loader-cache)
       (clrhash font-family-cache)
       (clrhash font-direct-cache)
@@ -589,7 +625,8 @@ and the bounds of the ink."
     (clear-font-catalog port)))
 
 (defmethod destroy-port :before ((port ttf-port-mixin))
-  (invalidate-port-font-cache port))
+  (clim-sys:with-lock-held ((font-catalog-lock port))
+    (clear-font-catalog port :destroy t)))
 
 (defun ensure-truetype-font (port filename source size dpi &optional preload)
   (setf size (climb:normalize-font-size size))
@@ -848,7 +885,8 @@ a font implementing the protocol defined below."))
           ;; specified in graphics coordinate system.
           ;; for x1 = (- x0 (glyph-info-origin-x info))
           ;; for y1 = y0;(- y0 (glyph-info-origin-y info))
-          for region = (compute-polygon medium loader code)
+          for region = (clim-sys:with-lock-held (*zpb-font-lock*)
+                         (compute-polygon medium loader code))
           for updown = (compose-transformations
                         (make-translation-transformation x0 y0)
                         (make-scaling-transformation* units->pixels (- units->pixels) 0 0))
