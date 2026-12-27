@@ -1476,7 +1476,8 @@ if INVOKE-CALLBACK is given."))
   (with-bounding-rectangle* (nil y0 x1 y1) pane
     (multiple-value-bind (widget-width widget-height)
         (generic-option-pane-widget-size pane)
-      (let ((center (floor (/ (- y1 y0) 2)))
+      ;; A layout can make the pane 113.99999 wide and not 114. The arrows stay where they are.
+      (let ((center (floor (+ (/ (- y1 y0) 2) 1/1000)))
             (height/2 (/ widget-height 2))
             (highlight-color (compose-over (compose-in +white+ (make-opacity 0.85))
                                            (pane-background pane)))
@@ -1488,7 +1489,7 @@ if INVOKE-CALLBACK is given."))
                                           (+ center height/2)
                                           highlight-color shadow-color)
         (let* ((x (+ (- x1 widget-width) (/ widget-width 2)))
-               (frob-x (+ (floor x) 0)))
+               (frob-x (floor (+ x 1/1000))))
           (draw-vertical-arrow pane frob-x (- center 6) :up)
           (draw-vertical-arrow pane frob-x (+ center 6) :down))))))
 

@@ -1334,6 +1334,8 @@ keeps the greys, and with the usual grey as the option of the frame the picture 
   background of the frame.
 - The highlight of an inactive text is left out where it would have the colour of the background.
 - The borders `:inset` of text in a stream keep the fixed greys.
+- The arrows of an option pane were one pixel aside where the layout made the pane 113.99999 wide and not
+  114. They no longer depend on what the rounding of floats leaves.
 
 ### What was run
 

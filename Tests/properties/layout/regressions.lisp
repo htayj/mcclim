@@ -472,3 +472,10 @@
 (define-regression layout.gadget.wheel-turns-pages-by-whole-steps.sideways-and-small
     layout.gadget.wheel-turns-pages-by-whole-steps
   ((0 :rational) (4 :single) (4 :single) (4 :single)))
+
+(define-regression layout.colors.setters-show-at-once.arrow-in-a-rounded-width
+    layout.colors.setters-show-at-once
+  (((push-button :label "abc") nil nil nil)
+   ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil (:fix :roman 5))
+   ((option-pane :items ("ab" "cdefg" "h") :value "h") nil nil nil))
+  (nil nil nil) (nil nil (:fix :roman 14)) t nil)
