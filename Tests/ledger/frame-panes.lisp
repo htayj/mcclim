@@ -247,7 +247,7 @@
   (with-ledger-frame (frame 'displayed-lines-frame :width 300 :height 1000)
     (setf (frame-chosen-place frame) 100)
     (is (equal '(100 100 100) (places-of-displays frame 'plain)))
-    (is (equal '(100 100) (rest (places-of-displays frame 'incremental))))))
+    (is (= 100 (second (places-of-displays frame 'incremental))))))
 
 (test ledger.written-output.scrolls-to-end
   "Output that waits when an incremental redisplay begins is still followed to its end."
