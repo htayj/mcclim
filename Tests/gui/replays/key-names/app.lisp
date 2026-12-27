@@ -13,12 +13,16 @@
                              :activate-callback (lambda (gadget)
                                                   (declare (ignore gadget))
                                                   (gui-log:note "ACTIVATED")))
-          (editor (make-pane 'drei:drei-gadget-pane)))
+          (editor (make-pane 'drei:drei-gadget-pane))
+          (quit :push-button :label "Quit"
+                             :activate-callback (lambda (gadget)
+                                                  (frame-exit (pane-frame gadget)))))
   (:layouts (default (vertically (:width 300)
                        (100 stream)
                        (40 field)
-                       (200 (scrolling (:height 200) editor)))))
-  (:geometry :left 0 :top 0 :width 300 :height 340))
+                       (200 (scrolling (:height 200) editor))
+                       (40 quit))))
+  (:geometry :left 0 :top 0 :width 300 :height 380))
 
 (defmethod handle-event :before ((sheet clim-stream-pane) (event key-press-event))
   (when (eq (pane-name sheet) 'stream)
@@ -48,7 +52,7 @@
 
 (defmethod note-frame-enabled :after (manager (frame key-names))
   (declare (ignore manager))
-  (dolist (name '(stream field editor))
+  (dolist (name '(stream field editor quit))
     (note-place (find-pane-named frame name) name)))
 
 (run-frame-top-level (make-application-frame 'key-names))

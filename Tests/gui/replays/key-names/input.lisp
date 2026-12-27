@@ -117,7 +117,8 @@
   (apply #'click (place 'editor))
   (check-paging "Next" "Prior")
   (check-paging 89 81)
-  (snap "end"))
+  (snap "end")
+  (apply #'click (place 'quit)))
 
 (defun check-key-activates (key)
   (xd "key" key)
