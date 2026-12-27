@@ -50,7 +50,8 @@
     (make-graft port)
     (setf (slot-value port 'pointer)
           (make-instance 'clim-clx::clx-basic-pointer :port port))
-    (clime:port-all-font-families port)
+    (unless (typep port 'ttf-port-mixin)
+      (clime:port-all-font-families port))
     (restart-port port)))
 
 (defclass clx-basic-pointer (standard-pointer)
