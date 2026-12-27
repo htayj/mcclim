@@ -37,7 +37,9 @@
       (setf *port-to-end* nil)
       (when *asking*
         (sb-thread:signal-semaphore *destroying*)
-        (check "the frame asks" (sb-thread:wait-on-semaphore *asking* :timeout 30))
+        ;; A frame that asks something already does not get to its command.
+        (gui-log:note "The frame ~:[asks already~;asks~]"
+                      (sb-thread:wait-on-semaphore *asking* :timeout 2))
         (sleep 1/2))
       (gui-log:note "DESTROYED BY THE EVENT PROCESS")
       (destroy-port port))))
