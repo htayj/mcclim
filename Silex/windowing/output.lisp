@@ -117,8 +117,20 @@ process has degrafted SHEET."
   (frob-function medium-beep)
   (frob-function medium-miter-limit))
 
+(defgeneric invoke-with-metrics-medium (continuation sheet)
+  (:documentation "Call CONTINUATION with a medium that knows the fonts of the port.")
+  (:method (continuation (sheet sheet))
+    (invoke-with-sheet-medium continuation sheet)))
+
+(defmacro with-metrics-medium ((medium sheet) &body body)
+  (check-type medium symbol)
+  (let ((fn (gensym)))
+    `(flet ((,fn (,medium) ,@body))
+       (declare (dynamic-extent (function ,fn)))
+       (invoke-with-metrics-medium (function ,fn) ,sheet))))
+
 (defmethod text-bounding-rectangle* ((sheet sheet-with-medium-mixin) string &rest args)
-  (with-sheet-medium (medium sheet)
+  (with-metrics-medium (medium sheet)
     (apply #'text-bounding-rectangle* medium string args)))
 
 (defmethod invoke-with-output-buffered
@@ -127,23 +139,23 @@ process has degrafted SHEET."
     (invoke-with-output-buffered medium continuation buffered-p)))
 
 (defmethod text-size ((sheet sheet) string &rest more)
-  (with-sheet-medium (medium sheet)
+  (with-metrics-medium (medium sheet)
     (apply #'text-size medium string more)))
 
 (defmethod text-style-ascent (ts (sheet sheet))
-  (with-sheet-medium (medium sheet)
+  (with-metrics-medium (medium sheet)
     (text-style-ascent ts medium)))
 
 (defmethod text-style-descent (ts (sheet sheet))
-  (with-sheet-medium (medium sheet)
+  (with-metrics-medium (medium sheet)
     (text-style-descent ts medium)))
 
 (defmethod text-style-height (ts (sheet sheet))
-  (with-sheet-medium (medium sheet)
+  (with-metrics-medium (medium sheet)
     (text-style-height ts medium)))
 
 (defmethod text-style-width (ts (sheet sheet))
-  (with-sheet-medium (medium sheet)
+  (with-metrics-medium (medium sheet)
     (text-style-width ts medium)))
 
 ;;; TEXT-STYLE-CHARACTER-WIDTH

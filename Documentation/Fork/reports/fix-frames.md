@@ -58,6 +58,14 @@ and the frame side of a dead port is ready for `fix-port`.
   their own `run-frame-top-level` method, such as dialogs. A command sent to such a frame
   from another process is queued. It ran in the process of the sender.
 - The process of a window stream ends when the stream is closed.
+- `run-frame-top-level` runs a frame that is on the screen already, for example one made with
+  `:state :enabled`. It returned at once, and the window stayed there without an answer.
+- When `run-frame-top-level` returns, the frame is disabled whatever its state was before, as on
+  Genera and in Franz. A frame that was disowned is disowned again. The frames of an activity keep
+  their windows when the activity goes from one to another.
+- One process at a time runs a frame. A second call returns `nil` at once while the first runs or
+  closes the frame; two calls at the same moment could both get in. Franz signals a continuable
+  error for a second call. A process that has died does not count, also for `frame-process`.
 
 ## Interface for fix-port
 

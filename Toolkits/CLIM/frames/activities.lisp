@@ -44,11 +44,9 @@
     (values (activity-event-queue activity) nil)
     (call-next-method)))
 
-(defmethod frame-runnable-p ((frame activity-frame))
-  (or (call-next-method)
-      (and *activity*
-           (eq *activity* (frame-activity frame))
-           (null (frame-process frame)))))
+(defmethod frame-stays-open-p ((frame activity-frame))
+  (and *activity*
+       (eq *activity* (frame-activity frame))))
 
 (defgeneric start-initial-application-frame (activity))
 
@@ -122,7 +120,7 @@
 
 ;;; This does not call the next method, which runs the top level of one frame.
 (defmethod run-frame-top-level :around ((activity activity) &key)
-  (when (frame-process activity)
+  (when (process-running-p (frame-process activity))
     (error "~S runs already in ~S." activity (frame-process activity)))
   (block nil
     (handler-bind ((frame-exit (lambda (condition)

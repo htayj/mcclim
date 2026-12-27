@@ -184,3 +184,15 @@
 
 (define-regression formatting.page.text-starts-at-the-margins.words-on-a-page-without-width
     formatting.page.text-starts-at-the-margins 4 60 (5 5 5 5) :wrap* "Two words")
+
+(define-regression formatting.text-size.recording-changes-nothing.current-style
+  formatting.text-size.recording-changes-nothing
+  "Wj" (:text-style :fix :roman 8) (:text-style :serif :bold 20) nil)
+
+(define-regression formatting.text-size.recording-changes-nothing.italic-in-bold
+  formatting.text-size.recording-changes-nothing
+  "" (:text-style :fix :roman 8) (:text-style :fix :bold 8) (:text-style :serif :italic 8))
+
+(define-regression formatting.text-size.recording-changes-nothing.italic-in-bold-in-italic
+  formatting.text-size.recording-changes-nothing
+  "" (:text-style :fix :italic 8) (:text-style :fix :bold 8) (:text-style :serif :italic 8))

@@ -126,3 +126,19 @@
                      :descent (clim-postscript-font::char-descent metrics)
                      :xmin (clim-postscript-font::char-xmin metrics)
                      :xmax (clim-postscript-font::char-xmax metrics)))))
+
+(define-planted-defect drawing.translucent-ink-is-not-drawn
+    (:suite :mcclim.properties.drawing
+     :method (medium-draw-line* :around (climi::basic-medium t t t t)))
+  (lambda (medium x1 y1 x2 y2)
+    (when (typep (medium-ink medium) '(or color climi::pattern))
+      (call-original medium x1 y1 x2 y2))))
+
+(define-planted-defect drawing.transparent-ink-is-drawn
+    (:suite :mcclim.properties.drawing
+     :method (medium-draw-rectangle* :around (climi::basic-medium t t t t t)))
+  (lambda (medium x1 y1 x2 y2 filled)
+    (climi::letf (((medium-ink medium) (if (eq (medium-ink medium) +transparent-ink+)
+                                           (compose-in +black+ (make-opacity 1/255))
+                                           (medium-ink medium))))
+      (call-original medium x1 y1 x2 y2 filled))))

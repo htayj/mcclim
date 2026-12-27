@@ -435,6 +435,28 @@ it does not, an operation other than BOOLE-1 is an error.")
   (with-identity-transformation* (medium x y toward-x toward-y)
     (call-next-method medium string x y start end align-x align-y toward-x toward-y transform-glyphs)))
 
+;;; Tables draw a transparent rectangle in each cell, so it pays to notice that
+;;; nothing is to be drawn before the backend does.
+(macrolet ((define-invisible-output (&rest functions)
+             `(progn
+                ,@(loop for (name . parameters) in functions
+                        collect `(defmethod ,name :around ((medium basic-medium) ,@parameters)
+                                   (declare (ignore ,@parameters))
+                                   (unless (eq (medium-ink medium) +transparent-ink+)
+                                     (call-next-method)))))))
+  (define-invisible-output
+    (medium-draw-point* x y)
+    (medium-draw-points* coord-seq)
+    (medium-draw-line* x1 y1 x2 y2)
+    (medium-draw-lines* coord-seq)
+    (medium-draw-polygon* coord-seq closed filled)
+    (medium-draw-bezigon* coord-seq closed filled)
+    (medium-draw-rectangle* x1 y1 x2 y2 filled)
+    (medium-draw-rectangles* coord-seq filled)
+    (medium-draw-ellipse* cx cy rdx1 rdy1 rdx2 rdy2 eta1 eta2 filled)
+    (medium-draw-text* string x y start end align-x align-y toward-x toward-y
+                       transform-glyphs)))
+
 (defmethod medium-copy-area :around ((from-drawable transform-coordinates-mixin)
                                      from-x from-y width height
                                      (to-drawable transform-coordinates-mixin) to-x to-y)
