@@ -2,12 +2,9 @@
 # KIND | RUN | TEXT IN THE OUTPUT OF THE RUN
 # fail: must fail with this text. may-fail: a race, may also pass.
 
-# They close or resize a window to a size that openbox does not allow: below the smallest
-# size that the application gives, or larger than the screen.
-fail | app-default-layout | Application 2 was not checked
-fail | app-image-viewer | The application was still running and was stopped by the driver
+# It resizes a window to a size that openbox does not allow: below the smallest size that the
+# application gives, or larger than the screen.
 fail | app-resize | The assertion (AND (= NEW-WIDTH WIDTH) (= NEW-HEIGHT HEIGHT)) failed
-fail | app-text-field | The application was still running and was stopped by the driver
 
 # It takes the frame that openbox puts around the window for another window.
 fail | bury-window | The host is not on top
