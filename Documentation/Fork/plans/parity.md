@@ -11,8 +11,8 @@ Evidence labels used throughout:
 - **[U]** unverified: an inference or a design choice nobody has exercised.
 
 Nothing here was run on Genera and McCLIM was not loaded. Paths: `MUSEUM` is
-`~/projects/lisp-machine-container-museum` (at `26e95f1`), `FRANZ` is
-`~/projects/lisp-machine/evidence/clim/clim2` (at `6af41f1`).
+a checkout of `lisp-machine-container-museum` (at `26e95f1`), `FRANZ` is
+a checkout of Franz `clim2` (at `6af41f1`).
 
 ## 0. Corrections to the task's premises
 

@@ -25,9 +25,9 @@ the "incomplete" status in `cart-mcclim.md`, `cart-spec.md` and `cart-genera.md`
 
 Web UI:
 
-- <http://192.168.7.152:7070/ui/#cards/source%2Fmcclim-fork>
-- <http://192.168.7.152:7070/ui/#graph/source%2Fclim-2-spec>
-- <http://192.168.7.152:7070/ui/#graph/source%2Fgenera-clim-72>
+- `$CARTULARY_URL/ui/#cards/source%2Fmcclim-fork`
+- `$CARTULARY_URL/ui/#graph/source%2Fclim-2-spec`
+- `$CARTULARY_URL/ui/#graph/source%2Fgenera-clim-72`
 
 Checks from the individual reports:
 
@@ -115,4 +115,4 @@ to stop there, and every later connection failure did.
 - No McCLIM build or test was run; this work changes no code.
 
 The adapted loaders, the shared client, the write journal and the logs are in
-`/var/tmp/mcclim-cart-loader/`, outside git. The saved originals are unchanged.
+a scratch directory, outside git. The saved originals are unchanged.

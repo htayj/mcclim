@@ -93,4 +93,4 @@ and one `arguments` line per invocation. Adjust the keys if the runner differs.
 
 The first job was killed by systemd-oomd while building, with host swap full.
 It was retried at the same 4G limit with the sandbox moved from tmpfs to disk.
-Trial logs and traces are in `/var/tmp/mcclim-menu-crash/`.
+Trial logs and traces are outside the repository.

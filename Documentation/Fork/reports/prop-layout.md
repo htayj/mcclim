@@ -14,7 +14,7 @@ Only `Tests/properties/layout/*` and this file changed.
 
 ## Results
 
-Every command ran as `flock -w 14400 ~/worktrees/.mcclim-slot.N agent-job
+Every command ran as `flock -w 14400 SLOT.N agent-job
 --memory-max 4G -- nix develop -c ...`, several to one slot.
 
 | Command | Result |

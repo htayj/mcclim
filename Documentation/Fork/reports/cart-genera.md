@@ -19,28 +19,28 @@ catalogue gate.
 | Load into the shared server | **not run** |
 
 After the load the cluster is at
-<http://192.168.7.152:7070/ui/#graph/source%2Fgenera-clim-72>.
+`$CARTULARY_URL/ui/#graph/source%2Fgenera-clim-72`.
 
 ## Resuming: exact commands
 
-Everything is in `~/worktrees/.mcclim-cartulary/cart-genera/`, outside git because
+Everything is in `$KEPT/cart-genera/`, outside git because
 it contains the symbol dump. `README.md` there describes the files. **Do not run the
 second or third command before the lead releases the hold.**
 
 ```bash
-cd ~/worktrees/.mcclim-cartulary/cart-genera
+cd $KEPT/cart-genera
 
 # 1. sends nothing; prints 261 steps, largest request 43310 bytes, 4.05 MB in all
-python3 load.py --url http://192.168.7.152:7070 --dry-run
+python3 load.py --url $CARTULARY_URL --dry-run
 
 # 2. a trial of 5 small writes, then stop and look at the server
-python3 load.py --url http://192.168.7.152:7070 --shared-server-approved --pause 10 --max-requests 5
+python3 load.py --url $CARTULARY_URL --shared-server-approved --pause 10 --max-requests 5
 
 # 3. the load; run the same command again to resume after any stop
-python3 load.py --url http://192.168.7.152:7070 --shared-server-approved --pause 10
+python3 load.py --url $CARTULARY_URL --shared-server-approved --pause 10
 
 # 4. reads only; prints "verify: missing 0"
-python3 load.py --url http://192.168.7.152:7070 --shared-server-approved --pause 2 --verify
+python3 load.py --url $CARTULARY_URL --shared-server-approved --pause 2 --verify
 
 # 5. the gate
 cy catalog check_catalog_gate '{"cluster":"source/genera-clim-72"}'

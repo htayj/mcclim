@@ -129,7 +129,7 @@ their windows go" corrects them for three defects at once. The commits before it
 pass the tests on their own.
 
 Left in place: the branch `backup/fix-frames-draft`, which is contained in this branch, and
-three scratch worktrees, `series`, `series2` and `old`, under `/var/tmp/mcclim-fix-frames/`.
+three scratch worktrees, `series`, `series2` and `old`.
 
 ## Gates
 

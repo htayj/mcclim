@@ -6,7 +6,7 @@ Worker `plan-parity`, branch `w/plan-parity`, 2026-12-23. Deliverable:
 ## What was run
 
 - Read `PLAN.md` and `Documentation/Fork/CONVENTIONS.md`.
-- Read, in `~/projects/lisp-machine-container-museum` at `26e95f1`:
+- Read, in a checkout of `lisp-machine-container-museum` at `26e95f1`:
   `docs/genera/genera-computer-use-harness.md` and `docs/clim-2-on-genera.md`
   in full; parts of `README.md`, `docs/clim-demonstrations-and-tutorial.md`,
   `docs/genera/application-enablement-roadmap.md`,
