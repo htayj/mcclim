@@ -325,6 +325,12 @@ and raster images are for output.
 ## Gadgets
 
 - A new label shows at once, and the gadget gets the space for it.
+- `radio-box-selections` and `check-box-selections` have the buttons in the order of the choices.
+  They were backwards. (F)
+- A check box calls its value-changed callback once for a new value, not again for each button that
+  changes, and its buttons have the value true or false. A press on the button of a radio box that is
+  on already calls no callback of the box, because the box does not change. (own)
+- A slider shows a new minimum or maximum at once. (own)
 - A label of `nil` is no label, and a tab page with the title `nil` has none. (F) Both showed `NIL`.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.

@@ -38,7 +38,8 @@ not grow with the number of dialogs.
   debugger release their frames. The example `drawing-tests` did not, and does now.
 - A frame that leaves an activity is only disabled, as in Franz CLIM. A program can use it again.
 - The frames of Scigraph stay, because it uses them again.
-- Not looked at to the end: the help window of ESA, after its user has closed it.
+- The help window of ESA releases its frame when the user closes it. One that was still open when
+  the editor ended stayed; the editor closes it now. The replay is `editor-help-window`.
 
 The property `robust.dialogs-leave-no-frame` opens a frame in nine ways, ends it normally, by a
 cancel and by an error, and compares the frames of the frame manager and the windows on the

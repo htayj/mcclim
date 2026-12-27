@@ -41,6 +41,9 @@
   (expect 2 "help is open again")
   (in-editor #'esa::com-quit))
 
+(gui-log:note "Names of keys: ~{~A~^, ~}"
+              (mapcar #'esa:gesture-name
+                      '((#\x :control) (:left :meta) (#\x #\y) ((#\x :control) (#\b)))))
 (clim-sys:make-process #'use-editor)
 (run-frame-top-level *editor*)
 (expect 0 "the editor ended")

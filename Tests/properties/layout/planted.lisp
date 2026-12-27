@@ -379,3 +379,29 @@
   (lambda (value min-value max-value tolerance)
     (declare (ignore tolerance))
     (alexandria:clamp value min-value max-value)))
+
+(define-planted-defect layout.boxes-have-their-buttons-backwards
+    (:suite :mcclim.properties.layout :function climi::box-buttons)
+  (lambda (pane)
+    (reverse (call-original pane))))
+
+(define-planted-defect layout.check-boxes-tell-each-button
+    (:suite :mcclim.properties.layout
+     :method (value-changed-callback :before (t check-box t t)))
+  (lambda (button box identifier value)
+    (declare (ignore identifier))
+    (setf (gadget-value box :invoke-callback t)
+          (if value
+              (adjoin button (gadget-value box))
+              (remove button (gadget-value box))))))
+
+(define-planted-defect layout.values-stay-above-a-new-maximum
+    (:suite :mcclim.properties.layout
+     :method ((setf gadget-max-value) :after (t climi::range-gadget)))
+  (lambda (value gadget)
+    (declare (ignore value gadget))))
+
+(define-planted-defect layout.scroll-bars-count-at-least-one
+    (:suite :mcclim.properties.layout :function climi::scroll-bar-extent)
+  (lambda (pane)
+    (max 1 (call-original pane))))

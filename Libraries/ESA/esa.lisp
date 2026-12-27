@@ -1124,6 +1124,8 @@ sense for the ESA."
 (defmethod gesture-name ((gesture list))
   (cond ((eq (car gesture) :keyboard)
          (translate-name-and-modifiers (second gesture) (third gesture)))
+        ((and (typep (car gesture) '(or character keyword)) (every #'keywordp (cdr gesture)))
+         (translate-name-and-modifiers (car gesture) (apply #'make-modifier-state (cdr gesture))))
         ;; Assume `gesture' is a list of gestures.
         (t (format nil "~{~A~#[~; ~; ~]~}" (mapcar #'gesture-name gesture)))))
 

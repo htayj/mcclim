@@ -84,6 +84,8 @@ is for a Lisp without processes. The first four of these are tests that exist an
    `radio-box-selections`, and the change of the value by a click.
 5. `(setf gadget-min-value)` and `(setf gadget-max-value)` on sliders and scroll bars.
 6. `(setf scroll-bar-current-value)` and `(setf scroll-bar-current-size)`.
+
+   Items 3 to 6 have tests now, `layout.gadget.*` and `layout.setter.*`, and their faults are mended.
 7. `draw-design` of an elliptical arc, a polyline, both kinds of Bezier curves, a transformed
    design, a compositum and an output record.
 8. `draw-arrow` and `draw-oval`, the ones that take points.
