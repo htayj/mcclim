@@ -115,13 +115,35 @@
     (declare (type argb-pixel-array src-array))
     (make-instance 'climi::%rgba-pattern :array (alexandria:copy-array src-array))))
 
+(defun fill-strips (clip)
+  "Disjoint rectangles that select the same pixels as testing CLIP at each pixel."
+  (when (typep clip 'standard-rectangle-set)
+    ;; A rectangle tests the exact center, a set a point just beyond it.
+    ;; Keep the general test if an edge lies between those two points.
+    (flet ((same-pixels (edge)
+             (let ((fraction (mod edge 1)))
+               (not (and (< 1/2 fraction) (<= fraction +pixel-center+))))))
+      (when (every (lambda (band) (every #'same-pixels band))
+                   (climi::standard-rectangle-set-bands clip))
+        (region-set-regions clip)))))
+
 (defun fill-image (image-array design x1 y1 x2 y2 clipping-region)
   (declare #-ccl (type argb-pixel-array image-array)
            (type design design))
-  (multiple-value-call #'make-rectangle*
-    (with-brushes (nil)
-      (do-regions* ((dst-j dst-i x1 y1 x2 y2))
-        (set-value dst-i dst-j)))))
+  ;; Scrolling exposes narrow strips around a large rectangle. Walk those
+  ;; strips once, not the pixels of the whole window once per pane. Keep the
+  ;; original bounds for the mirror's dirty rectangle.
+  (let ((strips (fill-strips clipping-region)))
+    (when strips (setf clipping-region +everywhere+))
+    (multiple-value-call #'make-rectangle*
+      (with-brushes (nil)
+        (flet ((paint (left top right bottom)
+                 (do-regions* ((dst-j dst-i left top right bottom))
+                   (set-value dst-i dst-j))))
+          (if strips
+              (dolist (strip strips)
+                (multiple-value-call #'paint (clip-to-rectangle x1 y1 x2 y2 strip)))
+              (paint x1 y1 x2 y2)))))))
 
 (defun clear-image (image-array design x1 y1 x2 y2 clipping-region)
   (declare #-ccl (type argb-pixel-array image-array)
