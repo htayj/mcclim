@@ -75,28 +75,36 @@
 (defmethod invoke-with-output-buffered
     ((medium clx-medium) continuation &optional (buffered-p t))
   (let ((buffering-output-p (medium-buffering-output-p medium)))
-    ;; When the buffering state changes, then we ensure that all output is
-    ;; synchronized before and after invoking the continuation.
-    ;; MEDIUM-FINISH-OUTPUT may behave differently when buffering output.
+    ;; When the buffering state changes, the output before and after invoking the
+    ;; continuation is sent. The server handles requests in their order, so that needs
+    ;; no wait for its answer, which would cost a round trip for every repaint.
     (if (alexandria:xor buffered-p buffering-output-p)
         (progn
           ;; XXX this code is prone to concurrent access races if we flip
           ;; BUFFERED-P to different values. See commit message for details.
-          (medium-finish-output medium)
+          (send-medium-output medium)
           (setf (medium-buffering-output-p medium) buffered-p)
           (unwind-protect (multiple-value-prog1 (funcall continuation)
-                            (medium-finish-output medium))
+                            (send-medium-output medium))
             (setf (medium-buffering-output-p medium) buffering-output-p)))
         (funcall continuation))))
 
 ;;; Other Medium-specific Output Functions
 
+(defun show-buffered-output (medium)
+  (free-collected-resources (port medium))
+  (when (medium-buffering-output-p medium)
+    (when-let ((mirror (medium-drawable medium)))
+      (swap-buffers mirror))))
+
+(defun send-medium-output (medium)
+  (when-let ((port (port medium)))
+    (show-buffered-output medium)
+    (xlib:display-force-output (clx-port-display port))))
+
 (defmethod medium-finish-output ((medium clx-medium))
   (when-let ((port (port medium)))
-    (free-collected-resources port)
-    (when (medium-buffering-output-p medium)
-      (when-let ((mirror (medium-drawable medium)))
-        (swap-buffers mirror)))
+    (show-buffered-output medium)
     (xlib:display-finish-output (clx-port-display port))))
 
 (defmethod medium-force-output ((medium clx-medium))
