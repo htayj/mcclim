@@ -136,8 +136,10 @@
     :accessor frame-resize-frame)
    (output-pane
     :initform nil
-    :accessor frame-standard-output
-    :accessor frame-error-output)
+    :accessor frame-standard-output)
+   (error-pane
+    :initform nil
+    :writer (setf frame-error-output))
    (input-pane
     :initform nil
     :accessor frame-standard-input)
@@ -573,6 +575,10 @@ it."
   (when (frame-process frame)
     (let ((sheet (frame-top-level-sheet frame)))
       (event-unread sheet (make-instance 'frame-ended-event :sheet sheet)))))
+
+(defmethod frame-error-output ((frame application-frame))
+  (or (slot-value frame 'error-pane)
+      (frame-standard-output frame)))
 
 (defmethod frame-exit ((frame standard-application-frame))
   (signal 'frame-exit :frame frame)

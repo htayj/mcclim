@@ -320,7 +320,8 @@ interface management system."
                                            (:file "shown")
                                            (:file "thread-repaint")
                                            (:file "layouts")
-                                           (:file "redefinition")))
+                                           (:file "redefinition")
+                                           (:file "dialogs")))
                              (:module "backend"
                               :serial t
                               :components ((:file "subjects")
@@ -330,6 +331,7 @@ interface management system."
                                            (:file "graft")
                                            (:file "refusals")
                                            (:file "windows")
+                                           (:file "text")
                                            (:file "planted")
                                            (:file "regressions"))))))
   :perform (test-op (operation component)

@@ -136,6 +136,43 @@ Replays: `sdl2-lost-window` sends an event to a window that is gone, from the lo
 another process. `sdl2-other-x-client` has a second client with its own handler, before,
 during and after the port.
 
+## Step 3: text
+
+> **For applications: text of several lines moves on PostScript and PDF if it is aligned at its
+> center or bottom.** It now stands where `:align-y` says. On the other backends nothing moves.
+
+`text.*` has nine properties: the size of a line, several lines, a part of a string, a
+character for a string, fixed width, the ink and its end, the ink of several lines, and a font
+for every style. They use a medium that has no window. The capabilities `:text-widths` and
+`:fonts` are new; Null lacks both, the scripted subject lacks `:fonts`.
+
+| Where | Before | Now |
+|---|---|---|
+| Core: `text-bounding-rectangle*` of several lines | each line moved on by the height of its ink, and the end was that of the last line alone | the lines are as far apart as they are drawn, and the end agrees with `text-size` |
+| Core: `text-bounding-rectangle*` of a character | an error | as for a string of one character |
+| Null: the ink of a text | top and bottom exchanged, so it had no height | from the ascent to the descent |
+
+What moves, for lines "acne" in the default style; y grows downward:
+
+| Backend | Lines | Bottom of the ink before, now | `:center` moves up by | `:bottom` moves up by |
+|---|---|---|---|---|
+| PostScript | 2 | 7.95, 13.16 | 2.60 | 5.21 |
+| PostScript | 3 | 15.69, 26.11 | 5.21 | 10.42 |
+| PostScript | 4 | 23.44, 39.06 | 7.81 | 15.62 |
+| CLX | 2, 3, 4 | 29, 53, 77 both times | 0 | 0 |
+| RasterImage | 2, 3, 4 | 16, 29, 42 both times | 0 | 0 |
+
+The TrueType backends give the height of the line as that of the ink, so only the end was
+wrong there. `:top`, `:baseline` and text of one line move nowhere. PDF measures text with the
+same code as PostScript.
+
+Text on Null has a height now, as on every other backend, and the layout of lines uses it. Three
+tests had relied on flat text: a property wrote more lines than its pane can show, another
+moved the pointer from one mark to empty ground where now the next mark is, and
+`ledger.input-cursor` expected the cursor beside a tall object at the top of the line. On CLX
+it has always stood at the top of the object, 24 and not 5, because the origin of the object is
+on the baseline. The test expects that now.
+
 ## Open
 
 - **SDL2 copies `clim-sys:*multiprocessing-p*` when it is loaded** (`Backends/SDL2/utilities.lisp`).

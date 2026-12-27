@@ -192,6 +192,24 @@ for a command."
         (is (equal '(t t) notes))
         (is (equal "" outside))))))
 
+(define-application-frame loop-test-with-own-output ()
+  ()
+  (:menu-bar nil)
+  (:panes (first-pane :application :scroll-bars nil)
+          (talk :interactor :scroll-bars nil))
+  (:layouts (default (vertically () first-pane talk))))
+
+(defmethod frame-standard-output ((frame loop-test-with-own-output))
+  (find-pane-named frame 'talk))
+
+(test ledger.error-output-is-standard-output
+  "The specification says so for a frame that gives only its own standard output."
+  (with-ledger-frame (frame 'loop-test-with-own-output)
+    (is (eq (find-pane-named frame 'talk) (frame-error-output frame)))
+    (setf (frame-error-output frame) (find-pane-named frame 'first-pane))
+    (is (eq (find-pane-named frame 'first-pane) (frame-error-output frame)))
+    (is (eq (find-pane-named frame 'talk) (frame-standard-output frame)))))
+
 (test ledger.error-output-without-pane
   (with-ledger-frame (frame 'loop-test-without-output)
     (flet ((complain (frame)
