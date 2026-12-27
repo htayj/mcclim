@@ -551,6 +551,7 @@ and the bounds of the ink."
    (text-style-cache  :initform (make-hash-table))
    ;; All registered families. Populated by ensure-truetype-font.
    (font-families :initform '() :accessor font-families)
+   (font-catalog-complete-p :initform nil :accessor font-catalog-complete-p)
    ;; DPI (for font scaling)
    (font-dpi :initarg :dpi :accessor font-dpi)))
 
@@ -568,26 +569,31 @@ and the bounds of the ink."
     (setf (slot-value port 'font-dpi) dpi)))
 
 (defun invalidate-port-font-cache (port)
-  (clim-sys:with-lock-held (*zpb-font-lock*)
-    (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
-      (maphash-values (lambda (val) (zpb-ttf:close-font-loader val)) font-loader-cache)
-      (clrhash font-loader-cache)
-      (clrhash font-family-cache)
-      (clrhash font-direct-cache)
-      (clrhash text-style-cache))
-    (climi::remove-shared-entries (climi::port-text-style-mappings port)
-                                  (lambda (mapping) (typep mapping 'truetype-font))))
-  (setf (font-families port) nil))
+  (with-port-locked (port)
+    (clim-sys:with-lock-held (*zpb-font-lock*)
+      (with-slots (font-loader-cache font-family-cache font-direct-cache text-style-cache) port
+        (maphash-values (lambda (val) (zpb-ttf:close-font-loader val)) font-loader-cache)
+        (clrhash font-loader-cache)
+        (clrhash font-family-cache)
+        (clrhash font-direct-cache)
+        (clrhash text-style-cache))
+      (climi::remove-shared-entries (climi::port-text-style-mappings port)
+                                    (lambda (mapping) (typep mapping 'truetype-font)))
+      (setf (font-families port) nil
+            (font-catalog-complete-p port) nil))))
 
 (defmethod destroy-port :before ((port ttf-port-mixin))
   (invalidate-port-font-cache port))
 
 (defmethod port-all-font-families ((port ttf-port-mixin) &key invalidate-cache preload)
-  (when (or (null (font-families port)) invalidate-cache)
-    (invalidate-port-font-cache port)
-    (register-all-ttf-fonts port :preload preload)
-    (register-standard-fonts port :preload preload))
-  (font-families port))
+  (with-port-locked (port)
+    (when invalidate-cache
+      (invalidate-port-font-cache port))
+    (unless (font-catalog-complete-p port)
+      (register-all-ttf-fonts port :preload preload)
+      (register-standard-fonts port :preload preload)
+      (setf (font-catalog-complete-p port) t))
+    (font-families port)))
 
 (defun ensure-truetype-font (port filename source size &optional preload)
   (setf size (climb:normalize-font-size size))
@@ -658,6 +664,8 @@ and the bounds of the ink."
                                &optional charset window)
   (declare (ignore charset window))
   (setf text-style (parse-text-style* text-style))
+  (when (stringp (text-style-family text-style))
+    (port-all-font-families port))
   (or (clim-sys:with-lock-held (*zpb-font-lock*)
         (or (gethash text-style (slot-value port 'text-style-cache))
             (multiple-value-bind (family face size) (text-style-components text-style)
