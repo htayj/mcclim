@@ -311,6 +311,7 @@ interface management system."
                                            (:file "fault-planted")
                                            (:file "fault-regressions")
                                            (:file "growth")
+                                           (:file "text-editor")
                                            (:file "command-loop")
                                            (:file "threads")
                                            (:file "thread-planted")

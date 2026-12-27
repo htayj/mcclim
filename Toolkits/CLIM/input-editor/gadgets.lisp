@@ -21,7 +21,11 @@
                         :initarg :activation-gestures)
    (scroller :accessor text-gadget-scroller
              :initform nil
-             :documentation "The scroller pane that was made with the gadget, or NIL."))
+             :documentation "The scroller pane that was made with the gadget, or NIL.")
+   (shown-lines :accessor shown-lines
+                :initform '()
+                :documentation "What the visible lines showed after the last event: a list
+of (number . look), see LINE-LOOK."))
   (:default-initargs :allow-line-breaks t
                      :activation-gestures '()))
 
@@ -161,9 +165,80 @@
         (activate-callback sheet (gadget-client sheet) (gadget-id sheet))
         (call-next-method))))
 
+(defun editor-line-height (gadget)
+  (text-style-height (medium-text-style gadget) gadget))
+
+(defun map-over-lines-in-region (function gadget region)
+  "Call FUNCTION with each line of GADGET that may draw in REGION, and its number. What a
+line draws can reach into the line above and the line below."
+  (let ((region (region-intersection region (sheet-region gadget))))
+    (unless (region-equal region +nowhere+)
+      (with-bounding-rectangle* (nil y1 nil y2) region
+        (loop with buffer = (editor-buffer gadget)
+              with line-height = (editor-line-height gadget)
+              for number from (max 0 (1- (floor y1 line-height)))
+                below (min (cluffer:line-count buffer) (1+ (ceiling y2 line-height)))
+              do (funcall function (cluffer:find-line buffer number) number))))))
+
+(defun line-look (gadget line number)
+  "What LINE shows, to be compared with EQUAL."
+  (flet ((slide-part (slide)
+           (when (mark-attached-p slide)
+             (let ((first (cluffer:line-number (lcursor slide)))
+                   (last (cluffer:line-number (rcursor slide))))
+               (when (<= first number last)
+                 (list (if (= first number) (cluffer:cursor-position (lcursor slide)) 0)
+                       (if (= last number)
+                           (cluffer:cursor-position (rcursor slide))
+                           (cluffer:item-count line))))))))
+    (let ((cursor (edit-cursor gadget))
+          (pre-edit (find-slide gadget :pre-edit)))
+      (list (shown-line-string line)
+            (and (cursor-active cursor)
+                 (eq line (cluffer:line cursor))
+                 (cluffer:cursor-position cursor))
+            (slide-part (find-slide gadget :select))
+            (when-let ((part (slide-part pre-edit)))
+              (append part (mark-properties pre-edit) '()))))))
+
+(defun repaint-changed-lines (gadget)
+  "Repaint the visible lines of GADGET that look different than after the last event."
+  (let ((visible (sheet-visible-region gadget))
+        (line-height (editor-line-height gadget))
+        (old-lines (shown-lines gadget))
+        (new-lines '())
+        (ranges '()))
+    (map-over-lines-in-region
+     (lambda (line number)
+       (push (cons number (line-look gadget line number)) new-lines))
+     gadget visible)
+    (setf (shown-lines gadget) new-lines)
+    (flet ((note-change (number)
+             (if (and ranges (<= (- number (cdr (first ranges))) 2))
+                 (setf (cdr (first ranges)) number)
+                 (push (cons number number) ranges))))
+      (loop for number in (sort (union (mapcar #'car old-lines) (mapcar #'car new-lines)) #'<)
+            unless (equal (assoc number old-lines) (assoc number new-lines))
+              do (note-change number)))
+    (unless (region-equal visible +nowhere+)
+      (with-bounding-rectangle* (x1 nil x2 nil) visible
+        (loop for (first . last) in ranges
+              do (dispatch-repaint gadget
+                                   (make-rectangle* x1 (floor (* (1- first) line-height))
+                                                    x2 (ceiling (* (+ last 2) line-height)))))))))
+
+(defun place-edit-cursor (gadget)
+  (let ((cursor (edit-cursor gadget)))
+    (when (cursor-active cursor)
+      (setf (cursor-position cursor)
+            (values (nth-value 2 (text-size gadget (shown-line-string (cluffer:line cursor))
+                                            :end (cluffer:cursor-position cursor)))
+                    (* (cluffer:line-number cursor) (editor-line-height gadget)))))))
+
 (defun update-gadget (sheet)
   (change-space-requirements sheet)
-  (dispatch-repaint sheet (sheet-region sheet))
+  (place-edit-cursor sheet)
+  (repaint-changed-lines sheet)
   (let ((edit (edit-cursor sheet)))
     (scroll-extent* sheet edit)))
 
@@ -214,10 +289,9 @@
   (dispatch-repaint sheet (sheet-region sheet)))
 
 (defmethod handle-repaint ((sheet text-editing-gadget) region)
-  (declare (ignore region))
+  (place-edit-cursor sheet)
   (let* ((edit-cursor (edit-cursor sheet))
-         (text-style (medium-text-style sheet))
-         (line-height (text-style-height text-style sheet))
+         (line-height (editor-line-height sheet))
          (current-y 0)
          ;; Selection
          (select-slide (find-slide sheet :select))
@@ -228,17 +302,10 @@
     (unless (and (mark-attached-p pre-edit-slide)
                  (getf (mark-properties pre-edit-slide) :active))
       (setf pre-edit-slide nil))
-    (labels ((fix-cursor (line text)
-               ;; Update the cursor.
+    (labels ((draw-cursor (line)
                (when (and (cursor-active edit-cursor)
                           (eq line (cluffer:line edit-cursor)))
-                 (let ((pos (cluffer:cursor-position edit-cursor)))
-                   (setf (cursor-position edit-cursor)
-                         (values (nth-value 2 (text-size sheet text :end pos))
-                                 current-y))
-                   pos)
-                 (draw-design sheet edit-cursor)
-                 (setf edit-cursor nil)))
+                 (draw-design sheet edit-cursor)))
              (fix-select (slide line text draw-fun)
                (when (mark-attached-p slide)
                  (let ((select-i0 (cluffer:cursor-position (lcursor slide)))
@@ -277,16 +344,22 @@
                      (unless (and (= cur-i1 i1) (= cur-i0 i0))
                        (draw-line* sheet cx1 underline-y cx2 underline-y
                                    :line-thickness 2))))))
-             (draw-line (line)
+             (note-look (line number)
+               ;; What this paints may be newer than what the last event left.
+               (when-let ((shown (assoc number (shown-lines sheet))))
+                 (unless (equal (cdr shown) (line-look sheet line number))
+                   (setf (shown-lines sheet) (remove shown (shown-lines sheet))))))
+             (draw-line (line number)
+               (note-look line number)
+               (setf current-y (* number line-height))
                (let ((string (shown-line-string line)))
                  (and select-slide
                       (fix-select select-slide line string #'draw-rect))
                  (draw-text* sheet string 0 current-y :align-x :left :align-y :top)
                  (and pre-edit-slide
                       (fix-select pre-edit-slide line string #'draw-preedit-text))
-                 (and edit-cursor (fix-cursor line string)))
-               (incf current-y line-height)))
-      (map-over-lines #'draw-line (editor-buffer sheet)))))
+                 (draw-cursor line))))
+      (map-over-lines-in-region #'draw-line sheet region))))
 
 (defgeneric usual-text-size (gadget)
   (:documentation "The columns and lines of GADGET if it was given NIL for them.")
