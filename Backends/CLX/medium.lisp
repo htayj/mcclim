@@ -143,11 +143,8 @@
 (defun translate-join-shape (clim-shape)
   (case clim-shape
     (:miter :miter)
-    (:bevel :bevel)
+    ((:bevel :none) :bevel)
     (:round :round)
-    (:none
-     (prog1 :miter
-       (warn "Unsupported join style :NONE, using :MITER.")))
     (otherwise
      (prog1 :miter
        (warn "Unknown join style ~s, using :MITER." clim-shape)))))

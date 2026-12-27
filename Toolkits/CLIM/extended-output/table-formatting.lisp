@@ -252,12 +252,12 @@
                                            (x-offset 0) (y-offset 0))
   (with-drawing-options (stream :clipping-region region)
     (let (other-records)
-      (map-over-output-records-overlapping-region
+      (map-over-records-to-replay
        #'(lambda (record)
            (if (cell-output-record-p record)
                (replay-output-record record stream region x-offset y-offset)
                (push record other-records)))
-       bl region (- x-offset) (- y-offset))
+       bl stream region x-offset y-offset)
       (mapc #'(lambda (record)
                 (replay-output-record record stream region x-offset y-offset))
             (nreverse other-records)))))
@@ -345,13 +345,13 @@
                                            (x-offset 0) (y-offset 0))
   (with-drawing-options (stream :clipping-region region)
     (let (other-records)
-      (map-over-output-records-overlapping-region
+      (map-over-records-to-replay
        #'(lambda (record)
            (if (or (column-output-record-p record)
                    (row-output-record-p record))
                (replay-output-record record stream region x-offset y-offset)
                (push record other-records)))
-       table region (- x-offset) (- y-offset))
+       table stream region x-offset y-offset)
       (mapc #'(lambda (record)
                 (replay-output-record record stream region x-offset y-offset))
             (nreverse other-records)))))

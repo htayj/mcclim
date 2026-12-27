@@ -432,14 +432,48 @@ the associated sheet can be determined."
                  (values (+ x dx) (+ y dy)))))
        self))))
 
+(defun region-of-whole-pixels (sheet region)
+  "REGION grown to cover every pixel of the mirror that drawing in it may touch."
+  (if (typep region '(or everywhere-region nowhere-region))
+      region
+      (let ((native (sheet-native-transformation sheet))
+            (pixels +nowhere+))
+        (map-over-region-set-regions
+         (lambda (part)
+           (let ((bounds (transform-region native (bounding-rectangle part))))
+             (setf pixels
+                   (region-union pixels
+                                 (untransform-region
+                                  native (rounded-bounding-rectangle bounds))))))
+         region)
+        pixels)))
+
+;;; X rounds coordinates to whole pixels, so a shape may paint one pixel outside its extent.
+;;; A record next to a repainted region may have ink in it: a replay clips to the region, but
+;;; it chooses the records with the pixels next to the region.
+
+(defvar *replayed-region* '(nil nil nil)
+  "The stream and the region of the replay that runs, and the region to choose records with.")
+
+(defun map-over-records-to-replay (function record stream region x-offset y-offset)
+  (destructuring-bind (known-stream known-region chosen) *replayed-region*
+    (unless (and (eq stream known-stream) (eq region known-region))
+      (setf chosen (if (and (typep stream 'basic-sheet) (sheet-mirrored-ancestor stream))
+                       (region-of-whole-pixels stream region)
+                       region)))
+    (let ((*replayed-region* (list stream region chosen)))
+      (map-over-output-records-overlapping-region
+       function record chosen (- x-offset) (- y-offset)))))
+
 (defmethod replay-output-record ((record compound-output-record) stream
                                  &optional region (x-offset 0) (y-offset 0))
   (unless region
     (setf region (sheet-visible-region stream)))
   (with-drawing-options (stream :clipping-region region)
-    (map-over-output-records-overlapping-region
-     #'replay-output-record record region (- x-offset) (- y-offset)
-     stream region x-offset y-offset)))
+    (map-over-records-to-replay
+     (lambda (child)
+       (replay-output-record child stream region x-offset y-offset))
+     record stream region x-offset y-offset)))
 
 (defmethod note-output-record-lost-sheet :after ((record compound-output-record) sheet)
   (map-over-output-records #'note-output-record-lost-sheet record 0 0 sheet))

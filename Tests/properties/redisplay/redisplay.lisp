@@ -869,6 +869,31 @@ to the right and lower side."
                       "painted ~S" *redisplay-painted*))
           (destroy-redisplay-stream stream))))))
 
+(defproperty redisplay.pieces-of-a-repaint-stay-apart
+    ((lefts (list (gen-integer-in 0 5) :min-length 1 :max-length 6))
+     (offset (gen-member 0 1/2 0.3)))
+    (:suite :mcclim.properties.redisplay)
+  "A repaint covers half a pixel around each piece, and nothing between the pieces."
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(200 40))))
+      (unwind-protect
+           (let* ((pieces (loop for left in lefts
+                                for x from 4 by 30
+                                collect (make-rectangle* (+ x left offset) 10
+                                                         (+ x left offset 6) 16)))
+                  (grown (climi::region-of-whole-pixels
+                          stream (reduce #'region-union pieces))))
+             (holds (eq +everywhere+ (climi::region-of-whole-pixels stream +everywhere+)))
+             (holds (eq +nowhere+ (climi::region-of-whole-pixels stream +nowhere+)))
+             (dolist (piece pieces)
+               (with-bounding-rectangle* (x1 y1 x2 y2) piece
+                 (holds (region-contains-region-p
+                         grown (make-rectangle* (- x1 1/2) (- y1 1/2)
+                                                (+ x2 1/2) (+ y2 1/2))))
+                 (holds (not (region-contains-position-p grown (- (floor x1) 2) 13)))
+                 (holds (not (region-contains-position-p grown (+ (ceiling x2) 2) 13))))))
+        (destroy-redisplay-stream stream)))))
+
 ;;; Changes in place
 
 (defun copied-extent (record)

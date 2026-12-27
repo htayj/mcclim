@@ -3,6 +3,14 @@
 Measured on `f065f319`. The two steps at the end were made afterwards, on `w/paint-once` and
 `w/paint-changes`; step 2 has a note for applications.
 
+## What the figures hold for
+
+**All figures here are for a program that calls `redisplay` itself**, as the measuring program
+does. They are not the figures for a pane that the command loop redisplays: `do-redisplay-pane`
+in `Toolkits/CLIM/frames/frames.lisp` ends each `redisplay-frame-pane` with a repaint of the
+whole pane, with its scroll bars, also for a pane with `:incremental-redisplay t`. There neither
+step makes the painted area smaller than the pane. The command loop was not measured.
+
 ## Result
 
 A redisplay paints the whole redisplayed record, twice, whatever has changed. Painting it once
@@ -208,6 +216,8 @@ repaint.
 
 ### Measured
 
+For a direct call of `redisplay` only, see the beginning of this report.
+
 The table of the first part, on the commit `89f8819b`, all variants in one run: *whole* paints
 the whole record once, as step 1 does; *step 2*; and step 2 with the gutters counted. Pixels
 painted / records replayed, and the median of 11 redisplays in ms. The times are lower than those
@@ -260,3 +270,31 @@ Before the last merge of `next` (`151f5f0a`):
 
 Not run: the other replays, and loading all systems. `stopwatch` and `concurrent-draw` were read
 only, no replay shows them.
+
+## The records next to a repainted region
+
+2540 shapes were drawn on each backend and repainted in full, and the pictures searched for ink
+outside the extents of the records.
+
+| | CLX | SDL2 |
+|---|---|---|
+| Text: 3 families, 4 faces, 8 sizes, 10 strings, written and drawn, 1920 cases | none | none |
+| Lines, borders at half pixels | 1 pixel to the right or below | none |
+| The same at whole pixels or at .3 | none | none |
+| Polygons with the joint `:none` | more than 10 pixels, drawn as `:miter` | none |
+
+The joint `:none` is now drawn as `:bevel` on CLX, as the renderer and SVG do.
+
+The painted region is wide enough for the one pixel: `rounded-bounding-rectangle` adds half a
+pixel before it rounds. But a record *next to* the region could have ink in it. The region was
+painted over, and the record was not drawn again, because its extent only touches the region.
+This was so for each region of several rectangles: changes in several places, and the strip that is
+exposed by scrolling. In a region of a single rectangle a record that touches it counts as inside.
+The three methods of `replay-output-record` that choose
+records, for compound records, tables, and rows and columns, now choose them with the pixels next
+to the region. The clip is still the region.
+
+The replay `half-pixels` compares each change with a full repaint: a line at a half pixel beside a
+square that is drawn, moved and erased, then random shapes that change, are drawn, exposed and
+erased. It then breaks the covered region and the choice of the records, one after the other, and
+fails on CLX if it does not notice either of them.
