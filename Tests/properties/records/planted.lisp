@@ -147,3 +147,10 @@
               :before (t t climi::gs-ink-mixin)))
   (lambda (x y record)
     (declare (ignore x y record))))
+
+(define-planted-defect records.tree-forgets-a-changed-child
+    (:suite :mcclim.properties.records
+     :method (recompute-extent-for-changed-child
+              :before (standard-tree-output-record t t t t t)))
+  (lambda (record child x1 y1 x2 y2)
+    (declare (ignore record child x1 y1 x2 y2))))
