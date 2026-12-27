@@ -608,6 +608,55 @@ that many were made."
        (lambda ()
          (sheets-read-tree operation (nth reader sheets) (first sheets)))))))
 
+(defclass sheets-damage-probe (sheets-leaf)
+  ((damage :initform nil :accessor sheets-damage)))
+
+(defmethod handle-repaint ((sheet sheets-damage-probe) region)
+  (push region (sheets-damage sheet)))
+
+(5am:def-test sheets.events.immediate-damage (:suite :mcclim.properties.sheets)
+  (with-sheets-world (world)
+    (let* ((top (sheets-node-sheet (sheets-node-in world t :top)))
+           (sheet (make-instance 'sheets-damage-probe
+                                 :transformation (make-translation-transformation 3 4)))
+           (damage (make-rectangle* 2 1 7 6)))
+      (sheet-adopt-child top sheet)
+      (let ((event (make-instance 'window-repaint-event :sheet sheet
+                                  :region (make-rectangle* 5 5 10 10))))
+        (5am:is (eq top (window-event-mirrored-sheet event)))
+        (5am:is (region-equal damage (window-event-region event)))
+        (setf (sheets-damage sheet) nil)
+        (queue-repaint sheet (window-event-region event))
+        (5am:is (= 1 (length (sheets-damage sheet))))
+        (5am:is (region-equal damage (first (sheets-damage sheet))))))))
+
+(5am:def-test sheets.events.sheet-to-pixmap (:suite :mcclim.properties.sheets)
+  (with-sheets-world (world)
+    (let* ((sheet (sheets-node-sheet (sheets-node-in world t :top)))
+           (original (sheet-medium sheet))
+           (drawable nil)
+           (pixmap (with-output-to-pixmap (medium sheet :width 7 :height 5)
+                     (setf drawable (medium-drawable medium))
+                     (draw-line* medium 0 0 6 4))))
+      (unwind-protect
+           (progn
+             (5am:is (eq drawable pixmap))
+             (5am:is (eq original (sheet-medium sheet)))
+             (5am:is (>= (pixmap-width pixmap) 7))
+             (5am:is (>= (pixmap-height pixmap) 5)))
+        (deallocate-pixmap pixmap)))))
+
+(defproperty sheets.media.point-arguments
+    ((x (gen-integer-in 12 20)) (y (gen-integer-in 12 20)) (filled (gen-boolean)))
+    (:suite :mcclim.properties.sheets :cost :heavy)
+  (let ((points (with-raster-image (stream :width 48 :height 48)
+                  (draw-oval stream (make-point x y) 10 5 :filled filled :ink +blue+)
+                  (draw-arrow stream (make-point 4 38) (make-point 42 y) :from-head t :ink +red+)))
+        (spread (with-raster-image (stream :width 48 :height 48)
+                  (draw-oval* stream x y 10 5 :filled filled :ink +blue+)
+                  (draw-arrow* stream 4 38 42 y :from-head t :ink +red+))))
+    (holds (images-equal points spread))))
+
 (defclass sheets-painter (sheets-multi) ())
 
 (defmethod sheet-medium :before ((sheet sheets-painter))

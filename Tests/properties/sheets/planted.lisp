@@ -12,6 +12,11 @@
   (lambda (sheet x1 y1 x2 y2)
     (map-sheet-rectangle*-to-parent sheet x1 y1 x2 y2)))
 
+(define-planted-defect sheets.oval-swaps-radii
+    (:suite :mcclim.properties.sheets :function draw-oval)
+  (lambda (sheet center rx ry &rest options)
+    (apply #'call-original sheet center ry rx options)))
+
 (define-planted-defect sheets.pulse-does-not-repeat
     (:suite :mcclim.properties.sheets :method (handle-event :before (t climi::pulse-event)))
   (lambda (sheet event) (declare (ignore sheet event))))

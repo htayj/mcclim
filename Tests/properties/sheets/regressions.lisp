@@ -50,6 +50,7 @@
 (define-regression sheets.mirrors.stacking-after-grafting.pin-1
   sheets.mirrors.stacking-after-grafting 2)
 
+(define-regression sheets.media.point-arguments.pin-1 sheets.media.point-arguments 14 18 nil)
 (define-regression sheets.events.distribution.pin-1 sheets.events.distribution
   ((:motion 1 1) (:motion-into 3)))
 (define-regression sheets.events.distribution.pin-2 sheets.events.distribution
