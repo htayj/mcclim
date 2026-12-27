@@ -152,3 +152,13 @@
     (call-original record stream
                    (if (eq cache-value 'climi::no-cache-value) :missing cache-value)
                    all-new)))
+
+(define-planted-defect redisplay.all-new-keeps-the-caches-inside
+    (:suite :mcclim.properties.redisplay :function climi::clear-map)
+  (constantly nil))
+
+(define-planted-defect redisplay.old-record-takes-its-successor-along
+    (:suite :mcclim.properties.redisplay :function climi::delete-record-from-map)
+  (lambda (map record)
+    (climi::delete-from-map map (output-record-unique-id record)
+                            (climi::output-record-id-test record))))

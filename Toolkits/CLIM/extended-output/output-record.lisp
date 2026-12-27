@@ -2485,6 +2485,13 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
     (when deleted
       (decf (element-count map)))))
 
+(defun delete-record-from-map (map record)
+  "Remove RECORD from MAP, unless another record has taken the place of its unique id."
+  (let ((id (output-record-unique-id record))
+        (test (output-record-id-test record)))
+    (when (eq record (get-from-map map id test))
+      (delete-from-map map id test))))
+
 
 
 ;;; Updating output record.
@@ -2638,9 +2645,7 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
   (declare (ignore record errorp))
   (let ((pcache (parent-cache child)))
     (unless (eql pcache *current-updating-output*)
-      (delete-from-map pcache
-                       (output-record-unique-id child)
-                       (output-record-id-test child)))))
+      (delete-record-from-map pcache child))))
 
 (defmethod clear-output-record :after ((obj standard-updating-output-record))
   (clear-map obj))

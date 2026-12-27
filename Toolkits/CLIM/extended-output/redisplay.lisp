@@ -189,9 +189,7 @@
         (:delete
          ;; RECORD-1 that is in the :DELETE was removed along with
          ;; RECORDs old children. We don't want to erase it twice.
-         (delete-from-map (parent-cache record-1)
-                          (output-record-unique-id record-1)
-                          (output-record-id-test record-1)))))
+         (delete-record-from-map (parent-cache record-1) record-1))))
     (if (null check-overlapping)
         (values (erases) nil (draws)      nil nil)
         (values      nil nil (draws) (erases) nil))))
@@ -359,7 +357,8 @@
             (funcall continuation stream))))
   (with-stream-page-layout (stream (record-text-cursor record)
                                    (record-page-layout record))
-    (update-output-record record stream (output-record-cache-value record) t))
+    (setf (output-record-complete-p record) nil)
+    (update-output-record record stream (output-record-cache-value record) nil))
   record)
 
 (defun update-record-page-layout (record stream)
@@ -392,6 +391,8 @@
                          cache-value
                          (output-record-cache-value record))))
        (let ((*current-updating-output* record))
+         (when all-new
+           (clear-map record))
          (setf (output-record-cache-value record) cache-value)
          (compute-new-output-records/update-parent record stream)
          (compute-new-output-records/invoke-displayer record stream)

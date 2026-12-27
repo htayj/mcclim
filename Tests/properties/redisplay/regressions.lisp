@@ -165,3 +165,11 @@
 (define-regression redisplay.body-without-a-cache-value-runs.pin-2
     redisplay.body-without-a-cache-value-runs
   (5 12) :always)
+
+(define-regression redisplay.all-new-reaches-the-bodies-inside.new-then-cached
+    redisplay.all-new-reaches-the-bodies-inside
+  (t nil t) 2 2)
+
+(define-regression redisplay.all-new-reaches-the-bodies-inside.many-rows
+    redisplay.all-new-reaches-the-bodies-inside
+  (t nil) 14 1)
