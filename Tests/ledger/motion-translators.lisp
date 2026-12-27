@@ -126,7 +126,7 @@
           (is (eq event (event-read pane))))))))
 
 (test ledger.read-gesture.timeout
-  "Motions do not prolong the timeout, with and without an input wait test."
+  "Motions do not prolong the timeout, also when the input wait test is always true."
   (with-ledger-frame (frame 'motion-frame)
     (let ((pane (find-pane-named frame 'target)))
       (dolist (wait-test (list nil (constantly t)))
@@ -137,11 +137,13 @@
                                while moving
                                do (queue-pointer pane 'pointer-motion-event 10 10)
                                   (sleep 1/20)))))
-               (start (get-internal-real-time)))
+               (reader (start-own-process
+                        (lambda ()
+                          (multiple-value-list
+                           (read-gesture :stream pane :timeout 1/2
+                                         :input-wait-test wait-test))))))
           (is (equal '(nil :timeout)
-                     (multiple-value-list (read-gesture :stream pane :timeout 1/2
-                                                        :input-wait-test wait-test))))
-          (is (< (- (get-internal-real-time) start) (* 2 internal-time-units-per-second)))
+                     (join-own-process reader :timeout 2 :default :still-waiting)))
           (setf moving nil)
           (join-own-process mover :timeout 5))))))
 

@@ -159,7 +159,11 @@
               ;;   (:eof (return-from stream-read-gesture (values nil :eof))
               (case reason
                 (:input-wait-test
-                 (maybe-funcall input-wait-handler stream))
+                 (maybe-funcall input-wait-handler stream)
+                 (when (and timeout (zerop timeout)
+                            (not (skip-unread-pointer-events stream))
+                            (not (event-listen stream)))
+                   (return-from stream-read-gesture (values nil :timeout))))
                 (:timeout
                  (return-from stream-read-gesture (values nil :timeout)))
                 (otherwise
