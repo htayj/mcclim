@@ -388,6 +388,8 @@ and raster images are for output.
 - A window appears straight in the place its frame gives. It appeared at 0 0 before and then moved.
   Under a window manager the place is that of the whole window with its title bar, as on CLX, no
   longer that of its contents.
+- `raise-frame` brings a window to the front and leaves the keyboard where it is, as on CLX. Under a
+  window manager it took the keyboard from the window that the user worked in.
 - The window manager holds a window to the smallest and the largest size of the layout, as on CLX. A
   frame whose panes give a fixed width can no longer be made wider by the user.
 - A program ends while frames still run in other processes. It could hang before.

@@ -310,10 +310,13 @@ window belongs until then."
     (forget-geometry mirror)
     (sdl2-ffi.functions:sdl-restore-window window)))
 
-;;; Specified by SDL2 but doesn't seem to work on X11.
 (define-sdl2-request raise-window (mirror)
   (with-existing-window (window mirror)
-    (sdl2-ffi.functions:sdl-raise-window window)))
+    (let ((hint "SDL_WINDOW_ACTIVATE_WHEN_RAISED"))
+      ;; Otherwise SDL2 also takes the keyboard from the window that the user works in.
+      (sdl2-ffi.functions:sdl-set-hint hint "0")
+      (unwind-protect (sdl2-ffi.functions:sdl-raise-window window)
+        (sdl2-ffi.functions:sdl-set-hint hint "1")))))
 
 ;;; SDL2 has no function for this, so X is asked directly.
 (define-sdl2-request bury-window (mirror)
