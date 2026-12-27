@@ -611,6 +611,9 @@ and near zero rounding decides whether they meet."
 (define-regression repaint.rotated-sheet-gets-the-repaint-region-uncut.at-the-corner
   repaint.rotated-sheet-gets-the-repaint-region-uncut (58 5 11 5))
 
+(define-regression repaint.rotated-sheet-gets-the-repaint-region-uncut.pin-2
+  repaint.rotated-sheet-gets-the-repaint-region-uncut (50 6 19 4))
+
 (define-regression repaint.rotated-sheet-gets-the-repaint-region-uncut.beside
   repaint.rotated-sheet-gets-the-repaint-region-uncut (58 4 11 5))
 

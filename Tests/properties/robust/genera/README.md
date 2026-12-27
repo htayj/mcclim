@@ -97,3 +97,8 @@ argument looks.
 of `:initial-cursor-visibility` and closes it again. `window-cursor.expected` holds the answers.
 Without the option the cursor is as with `:off`: active, but not shown. The new window does not have
 the keyboard, and reading a gesture from it changes nothing.
+
+## Processes
+
+`processes.lisp` can be evaluated alone and takes about ten seconds. It disables, interrupts,
+restarts and ends a process that counts. `processes.expected` holds the answers.
