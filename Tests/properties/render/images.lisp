@@ -78,6 +78,37 @@
       (setf clip (make-instance 'climi::standard-region-union :regions (region-set-regions clip))))
     (call-original pixels ink x1 y1 x2 y2 clip)))
 
+;;; A bevel like the side of a scroll bar
+
+(defproperty render.long-edges-allocate-little ()
+    (:suite :mcclim.properties.render)
+  (let ((bar '(((3.25d0 . 0d0) (4.25d0 . 1d0) (4.25d0 . 399d0) (3.25d0 . 400d0))))
+        (pixels 0))
+    (flet ((paint ()
+             (mcclim-render::map-contour-coverage
+              bar mcclim-render::+odd-even+ +identity-transformation+ 0 0 10 400
+              (lambda (x y alpha)
+                (declare (ignore x y alpha))
+                (incf pixels)))))
+      (paint)
+      (setf pixels 0)
+      (let ((before (sb-ext:get-bytes-consed)))
+        (dotimes (index 20) (paint))
+        (let ((bytes (- (sb-ext:get-bytes-consed) before)))
+          (holds (> pixels (* 20 790)))
+          (holds (< bytes (* 20 24000)) "~D bytes for twenty narrow bevels" bytes))))))
+
+(define-regression render.long-edges-allocate-little.bevel render.long-edges-allocate-little)
+
+(define-planted-defect render.coverage-collects-pixels
+    (:suite :mcclim.properties.render :function mcclim-render::map-contour-coverage)
+  (lambda (contours mask transformation x1 y1 x2 y2 function)
+    (let ((pixels nil))
+      (multiple-value-prog1
+          (call-original contours mask transformation x1 y1 x2 y2
+                         (lambda (x y alpha) (push (list x y alpha) pixels)))
+        (dolist (pixel (nreverse pixels)) (apply function pixel))))))
+
 ;;; Copies within one image
 
 (defproperty render.copy-within-an-image

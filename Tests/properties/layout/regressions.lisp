@@ -469,6 +469,16 @@
     layout.gadget.wheel-moves-a-slider-by-whole-steps
   10 5 t ((-10 :single)))
 
+(define-regression layout.gadget.wheel-moves-a-slider-in-small-ranges.one-tenth
+    layout.gadget.wheel-moves-a-slider-in-small-ranges
+  0 1 5 :single ((-10 :single)))
+
+(define-regression layout.gadget.wheel-moves-a-slider-in-small-ranges.down-to-the-end
+    layout.gadget.wheel-moves-a-slider-in-small-ranges
+  -1 2.0 10 :single
+  ((10 :single) (10 :single) (10 :single) (10 :single) (10 :single)
+   (10 :single) (10 :single) (10 :single) (10 :single) (10 :single)))
+
 (define-regression layout.gadget.wheel-turns-pages-by-whole-steps.sideways-and-small
     layout.gadget.wheel-turns-pages-by-whole-steps
   ((0 :rational) (4 :single) (4 :single) (4 :single)))
