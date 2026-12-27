@@ -224,7 +224,7 @@
 
 (defun chosen-actions ()
   (let ((names (remove "" (uiop:split-string (or (uiop:getenv "MCCLIM_SPEED_ACTIONS") "")
-                                             :separator ",")
+                                             :separator ";")
                        :test #'string=)))
     (if names
         (remove-if-not (lambda (action)

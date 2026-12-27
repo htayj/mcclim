@@ -232,15 +232,21 @@
 
 ;;; Scrolling and repainting
 
-(define-action "Scroll by a line" (:repetitions 20)
+(define-action "Scroll by a line, five times" (:repetitions 10)
   (with-frame (frame 'speed-pane :display 'display-lines)
     (let ((pane (find-pane-named frame 'output)))
-      (repeat (index) (scroll-to pane (* 20 index))))))
+      (repeat (index)
+        (dotimes (step 5)
+          (scroll-to pane (* 20 (+ step (* 5 index))))
+          (settle))))))
 
-(define-action "Scroll by a page" (:repetitions 12)
+(define-action "Scroll by a page, five times" (:repetitions 8)
   (with-frame (frame 'speed-pane :display 'display-lines)
     (let ((pane (find-pane-named frame 'output)))
-      (repeat (index) (scroll-to pane (* 580 (mod index 10)))))))
+      (repeat (index)
+        (dotimes (step 5)
+          (scroll-to pane (* 580 (mod (+ step (* 5 index)) 13)))
+          (settle))))))
 
 (define-action "Scroll a table by a page" (:repetitions 12)
   (with-frame (frame 'speed-pane :display 'display-many-rows)
@@ -278,13 +284,14 @@
         (t nil))
       (assert (climi::frame-highlited-presentation frame)))))
 
-(define-action "Find what a click means among 10,000" (:repetitions 40)
+(define-action "Find what 100 clicks mean among 10,000" (:repetitions 10)
   (with-frame (frame 'speed-pane :display 'display-items)
     (let ((pane (find-pane-named frame 'output)))
       (repeat (index)
-        (let ((x (+ 3 (* 7 (mod index 90)))) (y (+ 2 (* 5 (mod index 80)))))
-          (assert (find-innermost-applicable-presentation
-                   '((speed-item)) pane x y :frame frame)))))))
+        (dotimes (click 100)
+          (let ((x (+ 3 (* 7 (mod (+ click index) 90)))) (y (+ 2 (* 5 (mod click 80)))))
+            (assert (find-innermost-applicable-presentation
+                     '((speed-item)) pane x y :frame frame))))))))
 
 ;;; Typing
 

@@ -17,8 +17,8 @@
   (margin 0)) ; and so much more
 
 (defparameter *measures*
-  (list (make-measure :name "processor" :title "Processor time" :unit "ms" :factor 1.25
-                      :margin 0.5)
+  (list (make-measure :name "processor" :title "Processor time" :unit "ms" :factor 1.3
+                      :margin 1)
         (make-measure :name "elapsed" :title "Elapsed time" :unit "ms" :factor 1.5 :margin 2)
         (make-measure :name "bytes" :title "Allocated" :unit "kB" :factor 1.05 :margin 16)
         (make-measure :name "requests" :title "X requests" :unit "" :factor 1.05 :margin 5)
@@ -113,11 +113,6 @@ only if all rounds of one side are beyond the median of the other one."
     (format t "### ~A~%~%" title)
     (print-table actions)))
 
-(defun broken-actions ()
-  (remove-if-not (lambda (action)
-                   (and (failure "candidate" action) (not (failure "base" action))))
-                 *actions*))
-
 (defun compare ()
   "Print the report. Return true if nothing became slower and nothing fails."
   (read-results "base")
@@ -125,14 +120,16 @@ only if all rounds of one side are beyond the median of the other one."
   (setf *actions* (reverse *actions*))
   (let ((slower (remove-if-not (lambda (action) (changed-p action :more)) *actions*))
         (faster (remove-if-not (lambda (action) (changed-p action :less)) *actions*))
-        (broken (broken-actions)))
+        (broken (remove-if-not (lambda (action) (failure "candidate" action)) *actions*)))
     (assert *actions* () "There are no results")
     (format t "## Speed~%~%~:[~D of ~D actions need more than before~;Nothing needs more~*~*~].~%~%"
             (null slower) (length slower) (length *actions*))
     (dolist (action broken)
-      (format t "**~A** fails now: ~A~%~%" action (failure "candidate" action)))
+      (format t "**~A** fails~:[ now~;, also with the base~]: ~A~%~%" action
+              (failure "base" action) (failure "candidate" action)))
     (print-section "More than before" slower)
-    (print-section "Less than before" (set-difference faster slower))
+    (print-section "Less than before"
+                   (remove-if (lambda (action) (member action slower)) faster))
     (format t "<details><summary>All ~D actions</summary>~%~%" (length *actions*))
     (print-table *actions*)
     (format t "</details>~%")

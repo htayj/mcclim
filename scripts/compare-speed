@@ -11,15 +11,15 @@ of this checkout, in turn, and prints what needs more time, memory, X requests, 
 records, repaints or layouts than before. BASE is a commit or a directory with a
 checkout. Exits 1 if something needs more, 2 if nothing was compared.
 
-  --rounds N      measure each side N times, 5 by default
+  --rounds N      measure each side N times, 8 by default
   --backend NAME  clx (default) or sdl2
-  --actions LIST  only the actions with these names, separated by commas
+  --actions LIST  only the actions with these names, separated by semicolons
   --results DIR   keep the numbers of each round in DIR, which must be empty
   --summary FILE  append the report to FILE as well
 USAGE
 }
 
-rounds=5 backend=clx results= summary=
+rounds=8 backend=clx results= summary=
 while [ $# -gt 0 ]; do
   case "$1" in
     --rounds) rounds=${2:?--rounds needs a number}; shift 2 ;;

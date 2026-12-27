@@ -172,6 +172,8 @@ jobs:
     - uses: cachix/install-nix-action@v31
     - name: Build the development shell
       run: nix develop -c sbcl --version
+    - name: Check the verdicts of the comparison
+      run: nix develop -c scripts/test-compare-speed
     - name: Compare the speed with that of the merge base
       env:
         PUSHED_OVER: ${{ github.ref == 'refs/heads/master' && github.event.before || '' }}

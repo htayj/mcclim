@@ -28,5 +28,27 @@ The program runs in one thread and the port has no process of its own. So each e
 at the same place in every run, and the counts do not depend on the machine. The counters slow the
 program down. They are installed after the times are taken, in the first round only.
 
-An action that fails with the base only is shown as new. One that fails with the candidate only is
+An action that fails with the base only is shown as new. One that fails with the candidate is
 named and counts as a failure.
+
+## When something counts as more
+
+All rounds of the candidate must be above the median of the base times a factor plus a margin. One
+disturbed round changes neither side. The same rule the other way round lists what needs less.
+
+| Measure | Factor | Margin | Differs between runs of the same code |
+|---|---|---|---|
+| X requests | 1.05 | 5 | never |
+| Records visited | 1.05 | 20 | never |
+| Repaints, layouts | 1.05 | 1 | never |
+| Sent to X | 1.05 | 1 kB | never |
+| Allocated | 1.05 | 16 kB | by 2.2 % or 70 kB of 35 MB at most |
+| Processor time | 1.3 | 1 ms | see below |
+| Elapsed time | 1.5 | 2 ms | see below |
+
+The factor for the counts is not about noise: a change may need a few more. A slowdown that adds
+no request, record, repaint, layout or garbage is seen only by its time, so one below 30 % stays
+hidden. The figures of each round are in the artifact for a closer look.
+
+**An intended price** is shown too. The report says what it is; whether it is worth it is for the
+reader.
