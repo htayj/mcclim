@@ -88,6 +88,32 @@
       (note-input-focus-changed stream nil)
       (is (equal '((cursor-focus nil t) (cursor-focus t nil)) (reverse (cursor-notes cursor)))))))
 
+(test ledger.cursor-shown
+  "Only a cursor that is on shows, in another color without the keyboard focus."
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let* ((stream (find-pane-named frame 'plain))
+           (cursor (make-instance 'standard-text-cursor :sheet stream)))
+      (setf (cursor-extent cursor) (values 0 10))
+      (flet ((inks (visibility)
+               (setf (cursor-visibility cursor) visibility)
+               (let ((record (with-output-to-output-record (stream)
+                               (draw-design stream cursor)))
+                     (inks '()))
+                 (map-over-output-records (lambda (drawn) (push (displayed-output-record-ink drawn)
+                                                                inks))
+                                          record)
+                 inks)))
+        (setf (port-keyboard-input-focus (port stream)) stream)
+        (is (null (inks :off)))
+        (is (null (inks nil)))
+        (let ((with-focus (inks :on)))
+          (is (= 1 (length with-focus)))
+          (setf (port-keyboard-input-focus (port stream)) (frame-top-level-sheet frame))
+          (let ((without-focus (inks :on)))
+            (is (= 1 (length without-focus)))
+            (is (not (equal with-focus without-focus))))
+          (is (null (inks :off))))))))
+
 (test ledger.text-style-mapping-exists-p
   (let ((port (find-port :server-path '(:raster))))
     (flet ((exists (&rest style) (clim:text-style-mapping-exists-p port style)))

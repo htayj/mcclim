@@ -286,6 +286,8 @@ and raster images are for output.
 
 - Counts such as Meta-5 repeat motion and deletion. (G)
 - The input cursor is as high as its line.
+- A cursor whose `cursor-visibility` is `:off` is not drawn. It was dark grey before, for example in
+  the fields of a dialog that you are not typing in. (G, S)
 - A pointer gesture of the type `:pointer-button` also matches a click and a hold.
 - During a drag the pointer has the cursor `:move`.
 

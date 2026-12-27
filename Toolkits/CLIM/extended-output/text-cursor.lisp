@@ -156,13 +156,10 @@ has it."
             (+ x dx ex) (+ y dy ey))))
 
 (defun compute-cursor-ink (cursor)
-  (case (cursor-visibility cursor)
-    (:on (if (cursor-focus cursor) +red+ +blue+))
-    (:off +dark-grey+)
-    (otherwise +transparent-ink+)))
+  (if (cursor-focus cursor) +red+ +blue+))
 
 (defmethod draw-design (sheet (cursor standard-text-cursor) &rest args)
-  (when (cursor-active cursor)
+  (when (eq (cursor-visibility cursor) :on)
     (with-bounding-rectangle* (x1 y1 x2 y2) cursor
       (let ((ink (compute-cursor-ink cursor)))
         (cond
