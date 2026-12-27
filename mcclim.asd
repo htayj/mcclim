@@ -303,7 +303,8 @@ interface management system."
                                            (:file "command-loop")
                                            (:file "threads")
                                            (:file "thread-planted")
-                                           (:file "thread-regressions"))))))
+                                           (:file "thread-regressions")
+                                           (:file "lock-order"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-properties '#:run-properties)))
 

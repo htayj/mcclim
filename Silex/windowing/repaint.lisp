@@ -180,7 +180,39 @@ A pixel at a slanted edge would be painted over only in part."
         (reduce #'region-union parts)
         region)))
 
+;;; A process that holds the lock of an output history must not wait for the lock of a
+;;; mirror: a repaint locks the mirror first and the histories in the window afterwards.
+(defvar *deferred-repaints* nil
+  "NIL, or a list of one list of (sheet . region) to repaint when the locks are released.")
+
+(defun defer-repaint (sheet region)
+  (let ((entry (assoc sheet (first *deferred-repaints*))))
+    (if entry
+        (region-union-f (cdr entry) region)
+        (push (cons sheet region) (first *deferred-repaints*)))))
+
+(defun invoke-with-deferred-repaints (continuation)
+  (if *deferred-repaints*
+      (funcall continuation)
+      (let ((repaints (list '())))
+        (unwind-protect (let ((*deferred-repaints* repaints))
+                          (funcall continuation))
+          (loop for (sheet . region) in (reverse (first repaints))
+                do (dispatch-repaint sheet region))))))
+
+(defmacro with-deferred-repaints (() &body body)
+  "Evaluate BODY. What it repaints at once otherwise is repainted after it, however it ends."
+  (let ((continuation (gensym)))
+    `(flet ((,continuation () ,@body))
+       (declare (dynamic-extent #',continuation))
+       (invoke-with-deferred-repaints #',continuation))))
+
 (defun repaint-from-mirror (sheet region)
+  (if *deferred-repaints*
+      (defer-repaint sheet region)
+      (repaint-from-mirror-now sheet region)))
+
+(defun repaint-from-mirror-now (sheet region)
   ;; Only repaint when the sheet has a mirror. Repaint directly from the mirror
   ;; to ensure, that transparent parts are rendered correctly.
   (let* ((sheets (sheet-ancestry sheet))
@@ -320,7 +352,7 @@ SHEET-MIRROR-REPAINTS before the move."
         (when-let ((parent (sheet-parent sheet)))
           (if-let ((rest (cond ((transformation-equal old-transformation new-transformation)
                                 (sheet-growth sheet old-region new-region))
-                               ((eq old-region new-region)
+                               ((and (eq old-region new-region) (not *deferred-repaints*))
                                 (move-pixels sheet old-transformation new-transformation
                                              repaints)))))
             (unless (region-equal rest +nowhere+)
@@ -332,7 +364,7 @@ SHEET-MIRROR-REPAINTS before the move."
                                   (transform-region old-transformation old-region))
                                  (rounded-bounding-rectangle
                                   (transform-region new-transformation new-region))))
-              (setf (sheet-shown-whole-p sheet) t)))))))
+              (setf (sheet-shown-whole-p sheet) (not *deferred-repaints*))))))))
 
 (defmethod (setf sheet-region) :around (new-region (sheet basic-sheet))
   (let ((old-region (sheet-region sheet)))

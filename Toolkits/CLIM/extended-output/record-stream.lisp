@@ -351,11 +351,12 @@ add output recording facilities. It is not instantiable."))
   (let ((history (gensym)))
     `(let ((,history (stream-output-history ,stream)))
        (with-deferred-stream-changes (,stream)
-         (with-recursive-lock-held
-             ((output-history-lock ,history) ,state)
-           (letf (((output-history-lock-owner ,history) (clim-sys:current-process))
-                  ((output-history-lock-state ,history) ,state))
-             ,@body))))))
+         (with-deferred-repaints ()
+           (with-recursive-lock-held
+               ((output-history-lock ,history) ,state)
+             (letf (((output-history-lock-owner ,history) (clim-sys:current-process))
+                    ((output-history-lock-state ,history) ,state))
+               ,@body)))))))
 
 (defun stream-add-dirty-region (self dirty-region)
   (with-stream-history-locked (self :dirty-region)
@@ -986,7 +987,8 @@ add output recording facilities. It is not instantiable."))
     (with-output-recording-options (stream :record nil :draw t)
       (call-next-method))))
 
-;;; Check an invariant to avoid deadlocks with the mirror.
+;;; Check an invariant to avoid deadlocks: the lock of the mirror is taken before the lock
+;;; of a history, never the other way round. See WITH-DEFERRED-REPAINTS for other sheets.
 (defmethod dispatch-repaint :around ((stream output-recording-stream) region)
   (unless (eq (output-history-lock-owner (stream-output-history stream))
               (clim-sys:current-process))
