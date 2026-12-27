@@ -306,20 +306,23 @@ NIL if SHEET must be repainted whole. Pixels at the old edges count as not shown
     nil))
 
 (defun sheet-covered-p (sheet mirrored)
-  (loop for child = sheet then (sheet-parent child)
+  "Whether a sheet may cover SHEET. Another process may just have taken it out of MIRRORED."
+  (loop for child = sheet then parent
+        for parent = (and (not (eq child mirrored)) (sheet-parent child))
         until (eq child mirrored)
-        thereis (sheet-occluding-sheets (sheet-parent child) child)))
+        thereis (or (null parent)
+                    (handler-case (sheet-occluding-sheets parent child)
+                      (sheet-is-not-child () t)))))
 
 (defun whole-pixels* (region)
   (with-bounding-rectangle* (x1 y1 x2 y2) region
     (values (ceiling x1) (ceiling y1) (floor x2) (floor y2))))
 
-(defun move-pixels (sheet old-transformation new-transformation repaints)
+(defun move-pixels (sheet parent old-transformation new-transformation repaints)
   "Copy what SHEET shows to its new place. Return the region that is left to repaint, in the
 coordinates of the parent, or NIL if all must be repainted. REPAINTS is the value of
 SHEET-MIRROR-REPAINTS before the move. The mirror is locked."
-  (let* ((parent (sheet-parent sheet))
-         (mirrored (sheet-mirrored-ancestor parent))
+  (let* ((mirrored (sheet-mirrored-ancestor parent))
          (native (sheet-native-transformation parent))
          (old-native (compose-transformations native old-transformation))
          (new-native (compose-transformations native new-transformation)))
@@ -365,7 +368,7 @@ SHEET-MIRROR-REPAINTS before the move. The mirror is locked."
   (if-let ((rest (cond ((transformation-equal old-transformation new-transformation)
                         (sheet-growth sheet old-region new-region))
                        ((and (eq old-region new-region) (not *deferred-repaints*))
-                        (move-pixels sheet old-transformation new-transformation
+                        (move-pixels sheet parent old-transformation new-transformation
                                      repaints)))))
     (unless (region-equal rest +nowhere+)
       (dispatch-repaint parent rest))

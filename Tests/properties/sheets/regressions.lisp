@@ -105,6 +105,12 @@
   sheets.events.disown-while-reading :disable 1 4 4)
 (define-regression sheets.events.disown-while-reading.resize
   sheets.events.disown-while-reading :resize 1 4 0)
+(define-regression sheets.events.disown-while-reading.move
+  sheets.events.disown-while-reading :move 12 2 2)
+(define-regression sheets.events.disown-while-reading.move-ancestor
+  sheets.events.disown-while-reading :move 10 3 3)
+(define-regression sheets.events.disown-while-reading.move-covered
+  sheets.events.disown-while-reading :move 19 1 1)
 (define-regression sheets.events.disown-while-reading.repaint
   sheets.events.disown-while-reading :repaint 3 0 0)
 (define-regression sheets.events.disown-while-reading.dispatch-repaint

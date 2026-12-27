@@ -1,0 +1,6 @@
+# Runs of scripts/gui-replay-all that fail on the SDL2 backend only with --wm openbox.
+# KIND | RUN | TEXT IN THE OUTPUT OF THE RUN
+# fail: must fail with this text. may-fail: a race, may also pass.
+
+# It takes the frame that openbox puts around the window for another window.
+fail | bury-window | The host is not on top
