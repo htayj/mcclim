@@ -145,6 +145,8 @@ numbers have 16 bits."
             (setf (xlib:drawable-x window) (round-coordinate x1)
                   (xlib:drawable-y window) (round-coordinate y1)))
           (when (or (/= w ow) (/= h oh))
+            (when (and (typep sheet 'top-level-sheet-pane) (xlib:wm-normal-hints window))
+              (tell-window-manager-about-space-requirements sheet w h))
             (setf (xlib:drawable-width window) (round-coordinate w)
                   (xlib:drawable-height window) (round-coordinate h)))))
       (values x1 y1 x2 y2))))

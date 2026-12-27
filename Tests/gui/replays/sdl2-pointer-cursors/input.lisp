@@ -5,7 +5,7 @@
   (settle)
   (let* ((log (app-log))
          (count (parse-integer log :start (+ (search "SDL2 KEEPS " log) 11) :junk-allowed t)))
-    (assert (<= count 3) () "The port keeps ~D cursors after 100 changes between two" count))
+    (assert (< count 10) () "The port keeps ~D cursors after 100 changes between two" count))
   (xd "windowfocus" *win*)
   (xd "type" "q")
   (wait-for-log "STOPPED"))

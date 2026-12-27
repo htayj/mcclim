@@ -151,7 +151,8 @@
           (size (list (ceiling w) (ceiling h))))
       (cond ((not (equal position (sdl2-mirror-position mirror)))
              (setf (sdl2-mirror-position mirror) position
-                   (sdl2-mirror-size mirror) size)
+                   (sdl2-mirror-size mirror) size
+                   (sdl2-mirror-unplaced-p mirror) nil)
              (set-window-position window position)
              (set-window-size window size))
             ((not (equal size (sdl2-mirror-size mirror)))
@@ -168,6 +169,8 @@
 (define-sdl2-request show-window (mirror)
   (with-existing-window (window mirror)
     (setf (sdl2-mirror-show-order mirror) (incf *show-order*))
+    (when (shiftf (sdl2-mirror-unplaced-p mirror) nil)
+      (map-unplaced-window window))
     (sdl2-ffi.functions:sdl-show-window window)))
 
 (define-sdl2-request minimize-window (mirror)
