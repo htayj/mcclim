@@ -150,7 +150,7 @@ We compared three alternatives in a private copy of `294337eb`:
   writer, PDF or PostScript output report which system to load. They do
   not load code behind the caller's back.
 
-This was a timing experiment, not a change to the installed systems. We
+These timings are of the prototype, not the installed systems. We
 used an otherwise quiet machine, SBCL 2.6.8 with a 1,250 MiB dynamic space,
 a private Xvfb, CLX-TTF and software SDL2. After warming the build cache,
 we ran three rounds, rotating which variant went first. All 18 fresh Lisps
@@ -192,8 +192,8 @@ threads first request a format. The bitmap reader and writer tables are
 populated by loading code. The stream macros are not the only way to reach
 PDF and PostScript: there are drawing streams, ports and registered output
 destinations. A delivered application without ASDF or source files must
-load what it needs before saving. `mcclim/prepare-image` already depends
-on the full system. We did not test delivering a light image.
+load what it needs before saving. The prototype did not test delivering
+a light image. The separate restart check below covers that case.
 
 ## First use, before the changes
 
@@ -423,7 +423,8 @@ loading the backends.
 
 ## Before saving an image
 
-`mcclim/prepare-image` is a separate system. Loading `mcclim` does not load or run it.
+`mcclim/prepare-image` depends on the core and Null backend, not the full
+`mcclim` system. Loading `mcclim` does not load or run it.
 `clim-extensions:prepare-for-save` opens a sample frame twice on a private null port,
 including a table and gadgets. A second instance exercises constructor and dispatch
 paths that the first does not. No display server, SBCL internals or cache files are

@@ -20,6 +20,8 @@ Directories in the project have been reorganized:
 - Auxiliary :: contains experimental code, tools, icons, deprecated systems etc
 
 ** Backend changes
+*** Load "mcclim-bidi" explicitly to use MCCLIM-BIDI:DIRECTIONS; CLX no longer loads it.
+*** "mcclim/light-clx" and "mcclim/light-sdl2" load one display backend without the output extensions.
 ** Extension changes
 *** mcclim-bezier is now deprecated
 "mcclim-bezier" is an old extension and is now obsolete because we have a better

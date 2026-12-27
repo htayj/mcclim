@@ -18,6 +18,9 @@ and raster images are for output.
 
 ## Loading and compiling
 
+- **CLX no longer loads `mcclim-bidi:directions`.** The backend did not use it. If your program
+  calls it, add `mcclim-bidi` to its ASDF dependencies. If it uses `cl-unicode` or `cl-ppcre`
+  directly, declare those dependencies too.
 - **`CLIM` exports about 200 more names.** (G, F)
   - Before: your package could use `CLIM` and define `viewport`, `palette`, `activity`, `windowp`,
     `draw-triangle`, `menu-bar`, `present-method` or `history-length` itself.
@@ -349,5 +352,8 @@ All are in `CLIM` unless a package is named.
 - **Colors:** `clime:design-equalp` compares two designs by what they contain. (own)
 - **Classes in several processes:** `clime:prepare-classes` prepares classes of your own that are not
   based on those of CLIM, before several processes use them. (own)
-- **Saved images:** load `mcclim/prepare-image` and call `clime:prepare-for-save` before you save; the
+- **Light systems:** `mcclim/light-clx` and `mcclim/light-sdl2` load one display backend with fonts
+  and icons. You can load `mcclim` afterwards for the full set of extensions.
+- **Saved images:** load your program first. `mcclim/prepare-image` no longer brings in the full
+  `mcclim` system. Load `mcclim/prepare-image` and call `clime:prepare-for-save` before you save; the
   first window then opens sooner. (own)
