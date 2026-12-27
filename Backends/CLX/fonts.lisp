@@ -226,6 +226,9 @@
           #'string<
           :key #'clime:font-family-name)))
 
+(defmethod clime:font-face-scalable-p ((face clx-font-face))
+  nil)
+
 (defmethod clime:font-face-text-style ((face clx-font-face) &optional size)
   (make-text-style (clx-font-family-raw-name (clime:font-face-family face))
                    (clx-font-face-raw-name face)

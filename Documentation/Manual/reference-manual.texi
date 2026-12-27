@@ -831,7 +831,7 @@ label.  Other panes such as the vbox layout pane compute the space as a
 combination of the space requirements of their children.  The result of
 such a query (in the form of a space-requirement object) is stored in
 the pane for later use, and is only changed as a result of a call to
-@genfun{note-space-requirement-changed}.
+@genfun{note-space-requirements-changed}.
 
 Most @gloss{composite panes} can be given explicit values for the values
 of @initarg{:width}, @initarg{:min-width}, @initarg{:max-width},
@@ -845,7 +845,7 @@ given, applying the rule only in one of the dimensions.
 
 Subsequent calls to @genfun{compose-space} with the same arguments are
 assumed to return the same space-requirement object, unless a call to
-note-space-requirement-changed has been called in between.
+note-space-requirements-changed has been called in between.
 
 @node Space allocation
 @subsubsection Space allocation
@@ -877,7 +877,7 @@ We then compute the space requirement of the pane as follows:
 When the call to the primary method is not necessary we simply return
 the stored value.
 
-The @pane{spacer-pane} is an exception to the rule indicated above.  The
+The @pane{spacing-pane} is an exception to the rule indicated above.  The
 explicit size you can give for this pane should represent the margin
 size.  So its primary method should only call compose on the child.  And
 the around method will compute the explicit sizes for it from the space
@@ -898,7 +898,7 @@ should wrap the body in a macro @fmacro{changing-space-requirements} that
 defers them until the end of the dynamic context of the body.
 
 @mcclim{} propagates the change by calling
-@genfun{note-space-requirement-changed} and the specialization is responsible
+@genfun{note-space-requirements-changed} and the specialization is responsible
 for accommodating new requirements, or propagating the change upwards. New
 requirements are usually accomodated by invoking the layout protocol.
 

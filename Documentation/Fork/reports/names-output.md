@@ -43,9 +43,10 @@ Branch `w/names-output`, which contains master `a8aba901`. Not pushed.
   `r-tree-output-record` and `r-tree-output-history` are second names of classes of the
   fork. `class-name` and the printed form keep the first name. Subclasses and methods work
   on both.
-- `pointer-set-position` is the setter of `pointer-position`, which is in screen
-  coordinates in the fork. Genera uses the sheet under the pointer. The specification
-  (`extended-input.tex`, pointer protocol) names no coordinates. Not changed here.
+- `pointer-set-position` is the setter of `pointer-position`. Both use the coordinates of the sheet
+  under the pointer, as on Genera, or those of the graft if there is none. This was changed later, in
+  `2b94a787`; before, they used those of the screen. A backend has the position on the screen in
+  `climb:pointer-screen-position`.
 - `pointer-native-position` is relative to the window under the pointer, as measured.
 - `port-set-pointer-cursor` lasts until the pointer enters a sheet with another cursor.
 - `pointer-click-hold-event` is a class only. No backend of the fork makes such events.
