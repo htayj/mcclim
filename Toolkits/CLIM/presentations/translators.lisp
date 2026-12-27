@@ -216,6 +216,10 @@ and used to ensure that presentation-translators-caches are up to date.")
       :priority (or ,priority 0)
       :translator-function (function ,(make-translator-fun arglist body)))))
 
+;; In a macro expansion SBCL compiles a constructor for each literal name.
+(defun make-translator (class &rest initargs)
+  (apply #'make-instance class initargs))
+
 (defmacro define-presentation-translator
     (name (from-type to-type command-table
            &rest translator-options
@@ -245,7 +249,7 @@ and used to ensure that presentation-translators-caches are up to date.")
                              :translator-class))
       `(add-translator
         (presentation-translators (find-command-table ',command-table))
-        (make-instance ',translator-class ,@initargs ,@translator-options)))))
+        (make-translator ',translator-class ,@initargs ,@translator-options)))))
 
 (defmacro define-presentation-action
     (name (from-type to-type command-table
@@ -264,7 +268,7 @@ and used to ensure that presentation-translators-caches are up to date.")
                    menu priority arglist body)))
     `(add-translator
       (presentation-translators (find-command-table ',command-table))
-      (make-instance 'presentation-action ,@initargs))))
+      (make-translator 'presentation-action ,@initargs))))
 
 (defmacro define-presentation-to-command-translator
     (name (from-type command-name command-table
