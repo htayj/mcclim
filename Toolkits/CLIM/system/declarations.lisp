@@ -218,6 +218,10 @@ standardised form."))
 
 (defgeneric frame-name (frame))
 (define-accessor frame-pretty-name (name frame))
+(defgeneric frame-user-specified-position-p (frame)
+  (:documentation "T if left and top were given when FRAME was made, else :UNSPECIFIED."))
+(defgeneric frame-user-specified-size-p (frame)
+  (:documentation "T if width and height were given when FRAME was made, else :UNSPECIFIED."))
 (define-accessor frame-icon (icon frame))
 (define-accessor frame-command-table (command-table frame))
 
@@ -376,6 +380,10 @@ FRAME, managed by FRAME-MANAGER, changed to NEW-COMMAND-TABLE."))
 ;;;; 29.3.3 Scroller Pane Classes
 
 (defgeneric pane-viewport (pane))
+(defgeneric pane-contents (pane)
+  (:documentation "The pane that the scroller pane PANE scrolls."))
+(defgeneric scroller-pane-horizontal-scroll-bar (pane))
+(defgeneric scroller-pane-vertical-scroll-bar (pane))
 (defgeneric pane-viewport-region (pane))
 (defgeneric pane-scroller (pane))
 (defgeneric scroll-extent (pane x y))

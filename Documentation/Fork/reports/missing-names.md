@@ -37,6 +37,24 @@ code. The groups that were agreed on are added one by one:
   `silica:gadget-visible-items` how many items a list pane shows, `nil` for all.
 - `(silica:list-pane-selected-item-p pane item)` tells whether an item is selected.
 
+**S3, S4 and S5, scrolling, classes to build on, sheets and frames, in `CLIM-SILICA`:**
+
+- `(silica:pane-contents scroller)` is the pane that a scroller pane scrolls, which is the border
+  if the pane was given with one;
+  `silica:scroller-pane-vertical-scroll-bar` and `silica:scroller-pane-horizontal-scroll-bar`
+  are its scroll bars, `nil` for one that it does not have.
+- `(silica:viewport-contents-extent viewport)` is a region: the output history of a stream pane,
+  or else the pane in the viewport.
+- `silica:standard-sheet`, `silica:composite-pane` and `silica:leaf-pane` are superclasses for own
+  sheets, for panes with children and for panes without.
+- `(silica:sheet-top-level-sheet sheet)` is the window that a sheet is in, or `nil`.
+- `silica:frame-user-specified-position-p` is `t` if a frame was made with left and top,
+  `silica:frame-user-specified-size-p` if it was made with a width and a height. Else they return
+  `:unspecified`, as on Genera and in Franz: compare with `(eq t ...)`, as that counts as true.
+  The options `:user-specified-position-p` and `:user-specified-size-p` say otherwise.
+- `(silica:invoke-callback-function callback &rest arguments)` calls a callback that can be a
+  list.
+
 **C1, names of Franz CLIM, in `CLIM`:**
 
 - **A callback can be a list** of a function and more arguments. The function gets the gadget,

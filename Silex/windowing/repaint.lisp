@@ -425,3 +425,13 @@ SHEET-MIRROR-REPAINTS before the move. The mirror is locked."
       (dispatch-repaint-region sheet
                                old-transformation old-region
                                new-transformation new-region))))
+
+;;; A class to build on, for sheets that are no panes.
+
+(defclass standard-sheet (sheet-multiple-child-mixin
+                          sheet-transformation-mixin
+                          standard-repainting-mixin
+                          standard-sheet-input-mixin
+                          permanent-medium-sheet-output-mixin
+                          basic-sheet)
+  ())
