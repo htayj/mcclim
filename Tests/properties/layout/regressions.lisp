@@ -599,3 +599,10 @@
 
 (define-regression layout.gadget.value-stays-in-its-range.new-maximum
   layout.gadget.value-stays-in-its-range :slider ((:value 20) (:max 5)))
+
+;;; The ledger of the examples in a window of 600 by 400, and the same without scroll bars.
+(define-regression layout.stream-pane.size-alone-is-the-least-size.pin-1
+  layout.stream-pane.size-alone-is-the-least-size 380 170 :both 61)
+
+(define-regression layout.stream-pane.size-alone-is-the-least-size.pin-2
+  layout.stream-pane.size-alone-is-the-least-size 380 170 nil 150)
