@@ -41,9 +41,11 @@
   (let ((port (sdl2-port-prototype)))
     (when (or *initialized-p* (and port (sdl2-clients port)))
       (error "Close all SDL2 ports before saving the Lisp image.")))
-  ;; An application may have pushed a hook that opens a window since loading
-  ;; the backend. SBCL calls the hooks in list order after reopening libraries.
-  (setf sb-ext:*init-hooks* (cons 'restore-sdl2-state
-                                 (remove 'restore-sdl2-state sb-ext:*init-hooks*))))
+  ;; An application hook may open a window immediately. The port logs its
+  ;; first request, so log4cl must also have replaced its saved console.
+  (let ((hooks (remove 'restore-sdl2-state sb-ext:*init-hooks*)))
+    (when (member 'log4cl-impl::init-hook hooks)
+      (setf hooks (cons 'log4cl-impl::init-hook (remove 'log4cl-impl::init-hook hooks))))
+    (setf sb-ext:*init-hooks* (cons 'restore-sdl2-state hooks))))
 
 (pushnew 'prepare-sdl2-for-save sb-ext:*save-hooks*)

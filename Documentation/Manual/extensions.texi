@@ -37,6 +37,12 @@ your application, load its fonts or exercise native windows.  In a Lisp
 that you do not save, the cost of preparation can exceed the time saved
 when opening frames.  Loading @code{mcclim} alone does not run it.
 
+Close native ports before saving.  The SDL2 backend checks for open SDL2
+ports and restores its event registrations on restart, independently of
+preparation.  Use event names rather than saving numeric SDL event codes.
+The optional CLX FreeType backend cannot be saved; use the ordinary CLX
+TrueType backend instead.
+
 @node Frame redefinition semantics
 @section Frame redefinition semantics
 
