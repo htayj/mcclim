@@ -601,5 +601,31 @@ to 14.01 ms; the whole open and close went from 128.59 (123.42–134.98) to
 104.99 (94.60–113.38) ms. These are shared-host measurements, not a timing
 threshold in CI. The full arrays and dirty bounds agreed after each of
 816 fills. The render suite passed 77/77 at seed 6540. Both the offset pin
-and trial 3 caught a missing last column in the planted check (`--share
-15/25`). We did not repeat the full unit or GUI suites for this change.
+and trial 3 caught a missing last column in planted share `15/25`. We did
+not repeat the full unit or GUI suites for this change.
+
+### Reusing the image on first exposure: considered, not built
+
+On `c7febb97` the first SDL2 exposure of the 20-line window caused 24
+calls to `handle-repaint` without changing a single RGB pixel. Could the
+backend just present the window surface again? On Xvfb that gave the same
+picture, until we deliberately cleared the native surface before handling
+the exposure. The mirror still reported no pending changes, but all 480,000
+pixels were wrong. `SDL_UpdateWindowSurface` alone showed a blank window.
+Copying the full Lisp image to the surface again before presenting it
+restored the original picture, with and without an SDL event thread.
+
+SDL invalidates the surface on resize and may change its pixel buffer on
+presentation. The backend also clears the surface when showing a window.
+In the threaded run the exposure arrived while the application was still
+painting. To omit a repaint we would need to know that the current mirror
+image had been painted in full, without failure, at the current size. An
+empty list of dirty rectangles does not establish that. This experiment
+says nothing about GL buffers, restoring a minimized window or later
+exposures.
+
+In nine interleaved trials, copying the image instead of repainting reduced
+median open and close CPU time from 103 to 94 ms without an event thread
+and from 96 to 87 ms with one. The ranges overlapped in both cases. We
+kept the repaint rather than add state to track image validity for that
+saving. Avoiding covered backgrounds would reduce the cost of both paints.
