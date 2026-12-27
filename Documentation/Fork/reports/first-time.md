@@ -232,6 +232,88 @@ The frames had four application panes with a line of text and one
 interactor. The command tables inherited from the global table. The last
 file defined Control and Meta key combinations.
 
+Another probe timed SBCL's top-level source processing on the other
+machine. Of 775 ms in the type definitions, 355 went into `present`, 196
+into `accept`, and 224 into the types themselves, including 70 for the
+methods that translate a type specifier to its supertype. Of 326 ms in
+the command definitions, 132 went into the functions and 100 into their
+parser functions. The largest parts of defining frames were the classes
+(88 ms) and the methods that reinitialize panes and layouts (81 of 240 ms).
+These are compiler-thread times. The generated methods and functions do
+real work. We found no comparable repeated compilation to remove here.
+
+### Where the first five-pane window spends its time
+
+On `33c0f14b`, loading the ten frame definitions compiled no CLOS code.
+Making the first frame compiled none either. The work began when we ran
+its top level. In three fresh Lisps per light backend, about **80% of
+first-paint CPU on CLX and 78% on SDL2** went into `pcl-compile`. We timed
+the compiler on the calling thread and the opening on the process. We
+counted calls on all threads. Allocation is for the whole process.
+
+Here are medians on a shared machine, not the desktop. We started the
+clock at `run-frame-top-level`, checked that all four display functions
+had written their lines and that the window was visible, and used the
+last repaint or flush before 170 ms of quiet. The first window stayed
+open. The second was another instance of the same class, the third an
+instance of another class with the same panes and layout. We let input
+setup settle between openings, outside the paint clock.
+
+| Backend | Frame | Wall ms | CPU ms | MB | PCL calls | PCL CPU ms |
+|---|---|---:|---:|---:|---:|---:|
+| CLX-TTF | First | 869 | 932 | 219 | 196 | 753 |
+| CLX-TTF | Same class | 44 | 54 | 6.3 | 3 | 10 |
+| CLX-TTF | Other class | 86 | 88 | 17.7 | 11 | 42 |
+| SDL2 | First | 1,088 | 1,204 | 263 | 236 | 940 |
+| SDL2 | Same class | 91 | 69 | 10.7 | 3 | 11 |
+| SDL2 | Other class | 119 | 99 | 21.7 | 11 | 42 |
+
+Paint is not readiness for input. In two CLX trials another 26 compiles
+finished after the first paint interval. In other runs some of this
+work came before a later flush and the first interval counted 220
+compiles. Opening the other class straight after the first paint on a
+second machine counted 22 calls on CLX and 11 on SDL2. Nine for
+`redisplay-frame-pane` stood out on both, no matter which order we used.
+
+#### Can we save the compiler's work in a file?
+
+We traced the keys in two more fresh processes per backend. The first
+196 and 236 calls matched the counts by operation and generic function
+at the paint boundary above. Every one had a distinct key or constructor
+identity in its own cache.
+
+| SBCL 2.6.8 cache | CLX | SDL2 |
+|---|---:|---:|
+| Function generators with only interned symbols and literal data in the key | 58 | 74 |
+| Generators with a fresh restart location for keyword checks | 47 | 45 |
+| Other generators with uninterned symbols or objects | 14 | 21 |
+| Dispatch function constructors | 25 | 34 |
+| Instance constructors and allocators | 52 | 62 |
+
+`precompile-random-code-segments` is a local macro in SBCL's
+`src/pcl/precom2.lisp`. Neither it nor the three precompilers it calls
+were present in our running Lisp. `precompile-ctors` installs constructors
+in the current process, not in an application FASL. All the new dispatch
+constructor entries were already marked `PCL`, not selected by a dump for
+another system. The generator table is global. Its precompiler is for a
+single-threaded system build. The 58 and 74 simple keys matched between
+runs, with 55 common to both backends. That does not establish that the
+generated functions can be saved and safely installed in another Lisp.
+We did not change SBCL's caches.
+
+The nine `redisplay-frame-pane` keys look alike except for fresh symbols
+and restart locations. `wrap-with-applicable-keyword-check` generates
+these even when callers supply literal `:force-p`. `compose-space` had
+nine such keys on CLX and seven on SDL2. Collapsing primary methods would
+not remove the generic function's keyword checks. Accepting unknown keys
+would change error handling; calling a private function instead could skip
+application methods. Neither is a transparent optimization.
+
+Only three and four constructor compilations came through the dynamic
+class caches. We saw no compilation inside the traced calls to `slot-value`
+or its setter. We therefore looked for objects made infrequently during
+window setup, not a general change to slot access or instance creation.
+
 ### Would one compiled file help?
 
 We recorded the ordered file names from ASDF and replayed them with `load`,
