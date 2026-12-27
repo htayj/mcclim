@@ -655,7 +655,10 @@ to the right and lower side."
                    *redisplay-painted* '())
              (redisplay record stream :check-overlapping check-overlapping)
              (finish-output stream)
-             (holds (= 1 (length *redisplay-painted*)) "painted ~S" *redisplay-painted*)
+             (holds (if (equal before after)
+                        (null *redisplay-painted*)
+                        (= 1 (length *redisplay-painted*)))
+                    "painted ~S" *redisplay-painted*)
              (cached-blocks full after)
              (holds (images-equal (redisplay-image full) (redisplay-image stream))))
         (destroy-redisplay-stream full)
@@ -681,4 +684,238 @@ to the right and lower side."
              (holds (= 1 (length *redisplay-painted*)) "painted ~S" *redisplay-painted*)
              (holds (region-contains-region-p (first *redisplay-painted*)
                                               (climi::copy-bounding-rectangle record))))
+        (destroy-redisplay-stream stream)))))
+
+;;; What a redisplay shows is what a repaint of the whole stream shows
+
+(defvar *mark-value* 0
+  "What the look of a MARKED-RECORD depends on, besides its contents.")
+
+(defclass marked-record (climi::standard-sequence-output-record)
+  ())
+
+(defmethod replay-output-record :after
+    ((record marked-record) stream &optional region (x-offset 0) (y-offset 0))
+  (declare (ignore region x-offset y-offset))
+  (with-bounding-rectangle* (x1 y1 x2 y2) record
+    (with-identity-transformation (stream)
+      (draw-rectangle* stream x1 y1 x2 y2 :filled nil :ink (redisplay-ink *mark-value*)))))
+
+(defparameter *overhanging-style* (make-text-style :serif :italic 20))
+
+(defun draw-piece (stream kind value x y)
+  (let ((ink (redisplay-ink value))
+        (size (+ 8 (* 3 value))))
+    (ecase kind
+      (:solid (draw-rectangle* stream x y (+ x size) (+ y size) :ink ink))
+      (:translucent (draw-ellipse* stream (+ x 8) (+ y 8) size 0 0 (/ size 2)
+                                   :ink (compose-in ink (make-opacity 1/2))))
+      (:text (draw-text* stream (aref #("fjf" "Jf" "f" "jj") value) x (+ y 16)
+                         :text-style *overhanging-style* :ink ink))
+      (:written (setf (stream-cursor-position stream) (values x y))
+       (with-drawing-options (stream :ink ink :text-style *redisplay-text-style*)
+         (write-string (aref #("W" "aW" "a" "WWW") value) stream)))
+      (:border (surrounding-output-with-border (stream :shape :drop-shadow)
+                 (draw-rectangle* stream x y (+ x size) (+ y size) :ink ink)))
+      (:marked (with-new-output-record (stream 'marked-record)
+                 (draw-rectangle* stream x y (+ x size) (+ y size) :ink ink))))))
+
+(define-descriptor :piece (id kind value x y)
+  :valid (and (typep id '(integer 0 5))
+              (member kind '(:solid :translucent :text :written :border :marked))
+              (redisplay-value-p value) (typep x '(integer 0 40)) (typep y '(integer 0 40)))
+  :realize (list id kind value x y))
+
+(define-generator gen-piece () (lambda (value) (descriptor-kind-p value :piece))
+  (tuple :piece (gen-integer-in 0 5)
+         (gen-member :solid :solid :translucent :translucent :text :written :border :marked)
+         (gen-redisplay-value) (gen-integer-in 0 40) (gen-integer-in 0 40)))
+
+(defparameter *piece-edits*
+  '(:value :place :swap :hide :highlight :highlight-group :mark :stray :nothing))
+
+(define-descriptor :piece-edit (kind index a b)
+  :valid (and (member kind *piece-edits*) (typep index '(integer 0 5))
+              (typep a '(integer 0 40)) (typep b '(integer 0 40)))
+  :realize (list kind index a b))
+
+(define-generator gen-piece-edit () (lambda (value) (descriptor-kind-p value :piece-edit))
+  (tuple :piece-edit
+         (gen-member :value :value :place :place :swap :swap :hide :highlight
+                     :highlight-group :mark :stray :nothing)
+         (gen-integer-in 0 5) (gen-integer-in 0 40) (gen-integer-in 0 40)))
+
+(defun piece-record (root id)
+  "The updating output record of the piece ID below ROOT."
+  (climi::map-over-updating-output
+   (lambda (record)
+     (when (and (not (eq record root)) (eql (output-record-unique-id record) id))
+       (return-from piece-record record)))
+   root nil))
+
+(defun edit-pieces (pieces edit)
+  (destructuring-bind (kind index a b) edit
+    (let* ((pieces (copy-tree pieces))
+           (piece (nth (mod index (length pieces)) pieces)))
+      (case kind
+        (:value (setf (third piece) (mod (+ (third piece) a) *redisplay-values*)))
+        (:place (setf (fourth piece) a (fifth piece) b))
+        (:swap (rotatef (nth (mod index (length pieces)) pieces)
+                        (nth (mod a (length pieces)) pieces))))
+      pieces)))
+
+(defproperty redisplay.shows-what-a-repaint-shows
+    ((pieces (list (gen-piece) :min-length 1 :max-length 5))
+     (edits (list (gen-piece-edit) :min-length 1 :max-length 6))
+     (count (gen-integer-in 5 40)) (check-overlapping (gen-member t nil)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((stream (make-redisplay-stream port '(64 64)))
+           (*mark-value* 0)
+           (pieces (mapcar #'copy-list
+                           (remove-duplicates (mapcar #'realize pieces) :key #'first)))
+           (hidden '())
+           (stray nil)
+           (erase-stray-p nil)
+           (record nil))
+      (flet ((show ()
+               (when erase-stray-p
+                 (erase-output-record stray stream nil)
+                 (setf erase-stray-p nil))
+               (loop for piece in pieces
+                     for (id kind value x y) = piece
+                     unless (member id hidden)
+                       do (updating-output (stream :unique-id id :cache-value (copy-list piece)
+                                                   :cache-test #'equal)
+                            (draw-piece stream kind value x y)))))
+        (unwind-protect
+             (progn
+               (setf stray (with-new-output-record (stream)
+                             (draw-rectangle* stream 50 50 64 64 :ink +orange+))
+                     record (updating-output (stream) (show)))
+               (finish-output stream)
+               (dotimes (step count)
+                 (let* ((edit (realize (nth (mod step (length edits)) edits)))
+                        (id (first (nth (mod (second edit) (length pieces)) pieces)))
+                        (piece (piece-record record id)))
+                   (classify (first edit))
+                   (case (first edit)
+                     (:hide (setf hidden (if (member id hidden)
+                                             (remove id hidden)
+                                             (cons id hidden))))
+                     (:highlight
+                      (when piece
+                        (highlight-output-record piece stream
+                                                 (if (climi::get-property piece :highlight)
+                                                     :unhighlight
+                                                     :highlight))))
+                     (:highlight-group
+                      ;; The next redisplay makes a new group and keeps the pieces in it.
+                      (highlight-output-record (climi::sub-record record) stream :highlight))
+                     (:mark (setf *mark-value* (mod (third edit) *redisplay-values*)))
+                     (:stray (when (output-record-parent stray)
+                               (setf erase-stray-p t)))
+                     (t (setf pieces (edit-pieces pieces edit))))
+                   ;; What the highlighting itself paints is not the question here.
+                   (when (member (first edit) '(:highlight :highlight-group))
+                     (finish-output stream)
+                     (dispatch-repaint stream +everywhere+))
+                   (redisplay record stream :check-overlapping check-overlapping)
+                   (let ((shown (redisplay-image stream)))
+                     (dispatch-repaint stream +everywhere+)
+                     (holds (images-equal (redisplay-image stream) shown)
+                            "step ~D, ~S" step edit)))))
+          (destroy-redisplay-stream stream))))))
+
+(defproperty redisplay.paints-near-the-change
+    ((values (list (gen-redisplay-value) :max-length 5))
+     (index (gen-integer-in 0 7)) (cached (gen-member :rows :cells)))
+    (:suite :mcclim.properties.redisplay)
+  "A cell gets another color and nothing moves: the other rows are not painted."
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((stream (make-redisplay-stream port '(64 200)))
+           (values (list* 1 2 1 values))
+           (changed (mod index (length values)))
+           (inks (make-list (length values) :initial-element +red+)))
+      (labels ((cell (row column)
+                 (let ((ink (if (= column 1) (nth row inks) +blue+)))
+                   (formatting-cell (stream)
+                     (flet ((draw ()
+                              (draw-rectangle* stream 0 0 10 (+ 4 (nth row values)) :ink ink)))
+                       (if (eq cached :cells)
+                           (updating-output (stream :unique-id column :cache-value ink) (draw))
+                           (draw))))))
+               (row (row)
+                 (formatting-row (stream)
+                   (dotimes (column 3) (cell row column))))
+               (show ()
+                 (formatting-table (stream)
+                   (dotimes (row (length values))
+                     (if (eq cached :rows)
+                         (updating-output (stream :unique-id row :cache-value (nth row inks))
+                           (row row))
+                         (updating-output (stream :unique-id row) (row row)))))))
+        (unwind-protect
+             (let ((record (updating-output (stream) (show))))
+               (finish-output stream)
+               (setf inks (substitute-if +green+ (constantly t) inks :start changed
+                                                                     :end (1+ changed))
+                     *redisplay-painted* '())
+               (redisplay record stream)
+               (finish-output stream)
+               (holds (= 1 (length *redisplay-painted*)))
+               (holds (<= (bounding-rectangle-height (first *redisplay-painted*))
+                          (+ 6 (nth changed values)))
+                      "painted ~S" *redisplay-painted*))
+          (destroy-redisplay-stream stream))))))
+
+;;; Changes in place
+
+(defun copied-extent (record)
+  "As Documentation/Fork/reports/redisplay-surplus.md tells applications to do it:
+BOUNDING-RECTANGLE returns the record itself."
+  (multiple-value-call #'make-bounding-rectangle (bounding-rectangle* record)))
+
+(defproperty redisplay.reported-change-is-shown
+    ((change (gen-member :move :delete :add)) (value (gen-redisplay-value))
+     (x (gen-integer-in 0 40)) (y (gen-integer-in 0 40)))
+    (:suite :mcclim.properties.redisplay)
+  "A program changes what a body with a kept cache value has drawn, and reports it."
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(64 64))) (inner nil))
+      (unwind-protect
+           (let ((record (updating-output (stream)
+                           (setf inner
+                                 (updating-output (stream :unique-id 1 :cache-value 1)
+                                   (draw-piece stream :translucent value 10 10)
+                                   (draw-piece stream :solid 1 5 5))))))
+             (finish-output stream)
+             (let* ((parent (climi::sub-record inner))
+                    (child (elt (output-record-children parent) 0))
+                    (old (copied-extent child))
+                    (mode :change))
+               (ecase change
+                 (:move (setf (output-record-position child) (values x y)
+                              mode :move))
+                 (:delete (delete-output-record child parent)
+                  (setf mode :delete))
+                 (:add (setf child (with-output-to-output-record (stream)
+                                     (draw-piece stream :solid value x y))
+                             old (copied-extent child)
+                             mode :add)
+                  (add-output-record child parent)))
+               (note-output-record-child-changed
+                parent child mode nil old stream
+                '() '()
+                (unless (eq change :delete)
+                  (list (list child (bounding-rectangle child))))
+                (unless (eq change :add) (list (list child old)))
+                '())
+               (let ((shown (redisplay-image stream)))
+                 (dispatch-repaint stream +everywhere+)
+                 (holds (images-equal (redisplay-image stream) shown)))
+               (redisplay record stream)
+               (let ((shown (redisplay-image stream)))
+                 (dispatch-repaint stream +everywhere+)
+                 (holds (images-equal (redisplay-image stream) shown)))))
         (destroy-redisplay-stream stream)))))
