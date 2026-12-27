@@ -19,7 +19,8 @@
   (:layouts (default target)))
 
 (defun input-cursor-extent (contents position)
-  "The top and the height of the cursor at POSITION, and the height of a text line."
+  "The top and the height of the cursor at POSITION, and the ascent and the height of a text
+line."
   (with-ledger-frame (frame 'input-cursor-frame)
     (let ((pane (find-pane-named frame 'target)))
       (block editing
@@ -35,15 +36,16 @@
             (return-from editing
               (list (nth-value 1 (cursor-position cursor))
                     (climi::cursor-height cursor)
+                    (text-style-ascent (medium-text-style pane) pane)
                     (+ (text-style-ascent (medium-text-style pane) pane)
                        (text-style-descent (medium-text-style pane) pane))))))))))
 
 (test ledger.input-cursor
-  "The cursor is as high as its line, which an object may make higher."
-  (destructuring-bind (text-top text-height line) (input-cursor-extent "abc" 3)
+  "The cursor is as high as a line of text, or as the object beside it, which stands on the
+baseline with its origin."
+  (destructuring-bind (text-top text-height ascent line) (input-cursor-extent "abc" 3)
     (is (= line text-height))
     (loop for position from 0 to 1
-          do (destructuring-bind (top height line) (input-cursor-extent 'box position)
-               (declare (ignore line))
-               (is (= text-top top))
+          do (destructuring-bind (top height) (subseq (input-cursor-extent 'box position) 0 2)
+               (is (= (+ text-top ascent) top))
                (is (<= 40 height 42))))))
