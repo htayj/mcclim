@@ -308,3 +308,47 @@
 (define-regression formatting.graph.objects-need-not-be-stored.cycle
     formatting.graph.objects-need-not-be-stored
   (:graph (:node 10 5 1) (:node 20 8 0) (:node 7 9 0)) :cyclic :horizontal 4)
+
+(define-regression formatting.extents-are-read-a-few-times-for-each-cell.rows
+  formatting.extents-are-read-a-few-times-for-each-cell
+  :rows)
+
+(define-regression formatting.extents-are-read-a-few-times-for-each-cell.column
+  formatting.extents-are-read-a-few-times-for-each-cell
+  :column)
+
+(define-regression formatting.extents-are-read-a-few-times-for-each-cell.multiple-columns
+  formatting.extents-are-read-a-few-times-for-each-cell
+  :multiple-columns)
+
+(define-regression formatting.extents-are-read-a-few-times-for-each-cell.item-list
+  formatting.extents-are-read-a-few-times-for-each-cell
+  :item-list)
+
+(define-regression formatting.table.extents-cover-the-cells.rows
+  formatting.table.extents-cover-the-cells
+  (:table (:options 5 5 nil)
+          (:row (:cell "ab" :left :top) (:cell (:box 9 20) :right :center))
+          (:row (:cell (:box 30 8) :left :bottom) (:cell "abc" :center :baseline)))
+  nil 2 t)
+
+(define-regression formatting.table.borders-surround-what-the-table-moved.row
+  formatting.table.borders-surround-what-the-table-moved
+  (:table (:options 5 5 nil)
+          (:row (:cell "ab" :left :top) (:cell (:box 9 20) :right :center))
+          (:row (:cell (:box 30 8) :left :bottom) (:cell "abc" :center :top)))
+  :row nil)
+
+(define-regression formatting.table.borders-surround-what-the-table-moved.cell
+  formatting.table.borders-surround-what-the-table-moved
+  (:table (:options 5 5 nil)
+          (:row (:cell "ab" :left :top) (:cell (:box 9 20) :right :center))
+          (:row (:cell (:box 30 8) :left :bottom) (:cell "abc" :center :top)))
+  :cell nil)
+
+(define-regression formatting.table.borders-surround-what-the-table-moved.content
+  formatting.table.borders-surround-what-the-table-moved
+  (:table (:options 5 5 nil)
+          (:row (:cell "ab" :left :top) (:cell (:box 9 20) :right :center))
+          (:row (:cell (:box 30 8) :left :bottom) (:cell "abc" :center :top)))
+  :content nil)
