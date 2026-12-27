@@ -194,16 +194,13 @@ and must never be nil.")
 
 (defmethod value-changed-callback :before (value-gadget (client radio-box) gadget-id value)
   (declare (ignorable value-gadget gadget-id value))
-  ;; Note that we ignore 'value', this is because if value is non-NIL,
-  ;; then the toggle button was turned off, which would make no
-  ;; toggle-button turned on => constraint "always exactly one
-  ;; selected" missed. So simply turning this toggle button on again
-  ;; fixes it.
+  ;; One button is always on. A press on that button has turned it off, so it is turned on
+  ;; again, and the box has not changed.
   (unless (or (and (not value)
                    (not (eq (gadget-value client) value-gadget)))
               (and value
                    (eq (gadget-value client) value-gadget)))
-    (setf (gadget-value client :invoke-callback t) value-gadget)))
+    (setf (gadget-value client :invoke-callback (and value t)) value-gadget)))
 
 ;;;; CHECK-BOX
 

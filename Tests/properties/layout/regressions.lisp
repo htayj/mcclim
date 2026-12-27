@@ -548,6 +548,9 @@
 (define-regression layout.gadget.box-and-buttons-agree.one-callback
   layout.gadget.box-and-buttons-agree :check-box 3 0 ((:select (0 1 2) t)))
 
+(define-regression layout.gadget.box-and-buttons-agree.same-button-again
+  layout.gadget.box-and-buttons-agree :radio-box 1 0 ((:press 0)))
+
 (define-regression layout.gadget.box-and-buttons-agree.presses
   layout.gadget.box-and-buttons-agree :check-box 2 0 ((:press 1) (:press 0)))
 
