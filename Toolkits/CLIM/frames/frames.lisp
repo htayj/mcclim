@@ -853,12 +853,15 @@ and leave FRAME and the frames that called it."))
       sheet)))
 
 (defun leave-frame-without-port (frame condition)
-  "Leave FRAME if CONDITION comes from a request that failed because its port was destroyed or lost."
+  "Leave FRAME if CONDITION comes from a request that failed because its port was destroyed or lost.
+Another error stays with the program, but the window that shows errors is gone with the port."
   (when-let* ((manager (frame-manager frame))
               (port (port manager)))
     (let ((lost (port-connection-lost-p port condition)))
       (when lost
         (port-terminated port condition))
+      (unless (port-alive-p port)
+        (setf *error-output* (error-output-outside)))
       (cond ((not (port-destroyed-p port))
              (when lost
                (frame-terminated frame condition)))
