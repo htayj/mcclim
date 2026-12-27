@@ -266,7 +266,8 @@
   "The part before the visible one, and the visible one, are what they were set to. The visible
 part does not go past the end."
   (layout-with-wrapped (frame :scroll-bar :min-value minimum :max-value (+ minimum range)
-                                          :value minimum :thumb-size (/ range 4))
+                                          :value minimum :thumb-size (/ range 4)
+                                          :height 280)
     (layout-frame frame 300 300)
     (let ((pane (layout-wrapped-pane frame 'climi::scroll-bar-pane)) (value 0) (size 1/5))
       (loop for (kind tenths) in steps
@@ -280,6 +281,7 @@ part does not go past the end."
                (holds (= size (scroll-bar-current-size pane)))
                (holds (= value (scroll-bar-current-value pane)))
                (multiple-value-bind (y1 y2 y3) (climi::scroll-bar/thumb-bed* pane)
+                 (holds (< (* 5 climi::*minimum-thumb-size*) (- y3 y1)))
                  (holds (<= (abs (- (- y3 y2)
                                     (max climi::*minimum-thumb-size* (* size (- y3 y1)))))
                             1)
