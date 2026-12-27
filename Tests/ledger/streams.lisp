@@ -93,7 +93,7 @@
   (with-ledger-frame (frame 'stream-options-frame)
     (let* ((stream (find-pane-named frame 'plain))
            (cursor (make-instance 'standard-text-cursor :sheet stream)))
-      (setf (cursor-extent cursor) (values 0 10))
+      (setf (climi::cursor-extent cursor) (values 0 10))
       (flet ((inks (visibility)
                (setf (cursor-visibility cursor) visibility)
                (let ((record (with-output-to-output-record (stream)
