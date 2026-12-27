@@ -1007,6 +1007,31 @@ the associated sheet can be determined."
 (defmethod displayed-output-record-ink ((self standard-displayed-output-record))
   (graphics-state-ink self))
 
+(defgeneric change-record-ink (record ink)
+  (:documentation "Give RECORD and its parts INK, and return true if any had another.")
+  (:method (record ink)
+    (declare (ignore record ink))
+    nil)
+  (:method ((record gs-ink-mixin) ink)
+    (unless (design-equalp ink (graphics-state-ink record))
+      (setf (graphics-state-ink record) ink)
+      t)))
+
+(defun repaint-record (record stream)
+  "Paint the place of RECORD again if it is in the output history of STREAM."
+  (when (and (output-recording-stream-p stream)
+             (sheetp stream)
+             (sheet-grafted-p stream)
+             (loop for ancestor = record then (output-record-parent ancestor)
+                   while ancestor
+                     thereis (eq ancestor (stream-output-history stream))))
+    (dispatch-repaint stream (bounding-rectangle record))))
+
+(defmethod (setf displayed-output-record-ink) (ink (record standard-displayed-output-record))
+  (when (change-record-ink record ink)
+    (repaint-record record (slot-value record 'stream)))
+  ink)
+
 (defclass standard-graphics-displayed-output-record
     (standard-displayed-output-record
      graphics-displayed-output-record)
@@ -1921,6 +1946,13 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
    (records
     :accessor text-output-record-chunks
     :initform (make-array 0 :adjustable t :fill-pointer t))))
+
+(defmethod change-record-ink ((record standard-text-displayed-output-record) ink)
+  (let ((changedp (call-next-method)))
+    (loop for chunk across (text-output-record-chunks record)
+          when (change-record-ink chunk ink)
+            do (setf changedp t))
+    changedp))
 
 ;;; Forget MATCH-OUTPUT-RECORDS-1 for STANDARD-TEXT-DISPLAYED-OUTPUT-RECORD; it
 ;;; doesn't make sense because these records have state that is not initialized

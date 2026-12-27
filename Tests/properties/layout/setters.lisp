@@ -108,9 +108,12 @@
        (dispatch-repaint pane +everywhere+)))))
 
 (defun nearly-equalp (first second)
-  "EQUALP, but numbers may differ by what the rounding of floats leaves."
+  "EQUALP, but numbers may differ by what the rounding of floats leaves, and equal inks may be
+different objects: an inactive gadget mixes its inks whenever it is painted."
   (cond ((and (numberp first) (numberp second))
          (< (abs (- first second)) 1/100))
+        ((and (designp first) (designp second))
+         (clime:design-equalp first second))
         ((and (consp first) (consp second))
          (and (nearly-equalp (car first) (car second))
               (nearly-equalp (cdr first) (cdr second))))
@@ -253,6 +256,65 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
   (check-pane-setter #'(setf silica:gadget-editable-p) :editable-p :row
                      (cons (descriptor-with first :editable-p old) others)
                      (list (not old)) 0 other-process))
+
+;;; Settings of gadgets
+
+(defun gadget-setting (name)
+  "The setter for NAME, its option, its values, and gadgets that have it."
+  (ecase name
+    (:active
+     (values #'(setf gadget-active-p) :active '(t nil)
+             '((push-button :label "abc") (toggle-button :label "abc" :value t)
+               (slider :value 3 :min-value 0 :max-value 9)
+               (list-pane :items ("ab" "cdefg") :value "ab"))))
+    (:orientation
+     (values #'(setf gadget-orientation) :orientation '(:vertical :horizontal)
+             '((slider :value 3 :min-value 0 :max-value 9 :show-value-p t)
+               (scroll-bar :value 3 :min-value 0 :max-value 9)
+               (radio-box :choices ("a" "bcd" "ef")) (check-box :choices ("a" "bcd")))))
+    (:alignment
+     (values #'(setf silica:gadget-alignment) :align-x '(:left :center :right)
+             '((push-button :label "abc" :width 90) (toggle-button :label "abc" :width 200))))
+    (:indicator-type
+     (values #'(setf gadget-indicator-type) :indicator-type '(:one-of :some-of)
+             '((toggle-button :label "abc" :value t))))
+    (:columns
+     (values #'(setf silica:gadget-columns) :ncolumns '(5 9 20)
+             '((text-editor :value "abc" :nlines 2))))
+    (:lines
+     (values #'(setf silica:gadget-lines) :nlines '(1 2 5)
+             '((text-editor :value "abc" :ncolumns 9))))))
+
+(defun gen-gadget-setting ()
+  (gen-member :active :orientation :alignment :indicator-type :columns :lines))
+
+(defproperty layout.setter.gadget-setting
+    ((name (gen-gadget-setting))
+     (which (gen-natural)) (old (gen-natural)) (new (tuple (gen-natural) (gen-natural)))
+     (direction (gen-member :row :column))
+     (others (list (gen-setter-pane) :max-length 2))
+     (other-process (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (classify name)
+  (multiple-value-bind (setter option values gadgets) (gadget-setting name)
+    (flet ((pick (index list)
+             (elt list (mod index (length list)))))
+      (check-pane-setter setter option direction
+                         (cons (descriptor-with (pick which gadgets) option (pick old values))
+                               others)
+                         (loop for index in new collect (pick index values))
+                         0 other-process))))
+
+(defproperty layout.setter.same-gadget-setting
+    ((name (gen-gadget-setting)) (which (gen-natural)) (index (gen-natural)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (multiple-value-bind (setter option values gadgets) (gadget-setting name)
+    (let ((value (elt values (mod index (length values))))
+          (gadget (elt gadgets (mod which (length gadgets)))))
+      (with-setter-frame (frame :row (list (descriptor-with gadget option value)))
+        (holds (null (drawn-in-setter-frame
+                      (lambda ()
+                        (funcall setter value (setter-pane frame 0))))))))))
 
 ;;; The text style of a stream pane counts for the later output of every thread, but not
 ;;; where a text style is bound.

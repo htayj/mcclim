@@ -80,6 +80,29 @@ code. The groups that were agreed on are added one by one:
 - A text field or editor that gets a new value drops its selection. Before, the new text was
   selected if some of the old text had been.
 
+**F2, setters for what could only be read:**
+
+- `(setf gadget-active-p)` calls `activate-gadget` or `deactivate-gadget`.
+- `(setf gadget-orientation)`, `(setf gadget-indicator-type)`, `(setf silica:gadget-alignment)`,
+  `(setf silica:gadget-columns)` and `(setf silica:gadget-lines)` paint a gadget that is on the
+  screen again. It gets the space that it now asks for, except after a new alignment, which needs
+  none, and the window keeps its size. The buttons of a radio box or check box are placed anew.
+  For a `:text-editor` the scroller around it follows; sizes that the program gave that scroller
+  with `change-space-requirements` are lost. On Genera the setters only store the value; there
+  was no answer for the indicator type.
+- `(setf displayed-output-record-ink)` paints the place of a record in the output history again.
+  All parts of a line of text get the ink.
+- `(setf cursor-focus)` with true gives the keyboard to the stream of the cursor, and with `nil`
+  takes it away, so that no pane has it. In Franz the cursor has a flag of its own instead, which
+  the setter changes and which leaves the keyboard where it is.
+- `(setf pane-name)`, `(setf frame-name)`, `(setf graph-node-object)`, `(setf cell-min-width)` and
+  `(setf cell-min-height)` store the value. `find-pane-named` finds the new name of a pane. The
+  title of a frame is its pretty name and stays. The sizes of a cell count in `formatting-cell`,
+  so changing them later moves nothing.
+- `(setf frame-current-layout)` returns the layout, also if it is the one that is shown.
+- The same value again does nothing, and all of them may be called from another thread. An
+  orientation, alignment or type of a toggle button that does not exist is an error.
+
 **C3, a new label of a gadget shows:**
 
 - `(setf gadget-label)` paints a gadget that is on the screen again and gives it the space that

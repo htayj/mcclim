@@ -18,7 +18,10 @@
     :reader allow-line-breaks
     :initarg :allow-line-breaks) ; single line?
    (activation-gestures :accessor activation-gestures
-                        :initarg :activation-gestures))
+                        :initarg :activation-gestures)
+   (scroller :accessor text-gadget-scroller
+             :initform nil
+             :documentation "The scroller pane that was made with the gadget, or NIL."))
   (:default-initargs :foreground +black+
                      :background +white+
                      :allow-line-breaks t
@@ -307,16 +310,36 @@
                      :allow-line-breaks nil
                      :activation-gestures *standard-activation-gestures*))
 
-(defun wrap-text-gadget-pane (realizer pane)
+(defun text-gadget-scroller-sizes (realizer pane)
   (with-sheet-medium-bound (pane (allocate-medium (port realizer) pane))
     (let ((space (compose-space pane)))
-      (wrap-clim-pane pane nil :scroll-bars
-                      `(nil :min-width ,(space-requirement-min-width space)
-                            :min-height ,(space-requirement-min-height space)
-                            :width ,(space-requirement-min-width space)
-                            :height ,(space-requirement-min-height space)
-                            :max-width ,(space-requirement-max-width space)
-                            :max-height ,(space-requirement-max-height space))))))
+      (list :min-width (space-requirement-min-width space)
+            :min-height (space-requirement-min-height space)
+            :width (space-requirement-min-width space)
+            :height (space-requirement-min-height space)
+            :max-width (space-requirement-max-width space)
+            :max-height (space-requirement-max-height space)))))
+
+(defun wrap-text-gadget-pane (realizer pane)
+  (let ((scroller (wrap-clim-pane pane nil :scroll-bars
+                                  (list* nil (text-gadget-scroller-sizes realizer pane)))))
+    (setf (text-gadget-scroller pane) scroller)))
+
+(defun resize-text-gadget-scroller (pane)
+  (when-let ((scroller (text-gadget-scroller pane))
+             (manager (frame-manager (pane-frame pane))))
+    (apply #'change-space-requirements scroller (text-gadget-scroller-sizes manager pane))
+    (note-first-size-options scroller)))
+
+(defmethod (setf gadget-columns) :after (columns (gadget text-editing-gadget))
+  (declare (ignore columns))
+  (setf (pane-space-requirement gadget) nil)
+  (resize-text-gadget-scroller gadget))
+
+(defmethod (setf gadget-lines) :after (lines (gadget text-editing-gadget))
+  (declare (ignore lines))
+  (setf (pane-space-requirement gadget) nil)
+  (resize-text-gadget-scroller gadget))
 
 (defmethod make-pane-1 :around
     (realizer frame (type (eql :text-field)) &rest initargs)

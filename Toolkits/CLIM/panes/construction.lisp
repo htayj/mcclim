@@ -191,7 +191,7 @@ returned or error is signaled depending on the argument ERRORP.")
                       pane
                       basic-sheet)
   ((name              :initarg :name
-                      :reader pane-name
+                      :accessor pane-name
                       :initform nil)
    ;; Context
    (port              :initarg :port)

@@ -320,3 +320,66 @@
 (test ledger.invoke-callback-function
   (is (equal '(1 2) (silica:invoke-callback-function #'list 1 2)))
   (is (equal '(1 2 a) (silica:invoke-callback-function '(list a) 1 2))))
+
+;;; Setters
+
+(define-application-frame settings-frame ()
+  ((columns :initarg :columns :reader settings-columns))
+  (:menu-bar nil)
+  (:panes (editor (make-pane :text-editor :ncolumns (settings-columns *application-frame*)
+                                          :nlines 3))
+          (output :application :scroll-bars nil :borders nil :width 200 :height 100))
+  (:layouts (default (vertically () editor output))
+            (other (horizontally () output editor))))
+
+(defun wrapped-editor (frame)
+  (climi::find-pane-of-type (find-pane-named frame 'editor) 'text-editor))
+
+(defun editor-space (frame)
+  (with-slots (climi::user-min-width climi::user-width climi::user-min-height)
+      (find-pane-named frame 'editor)
+    (list climi::user-min-width climi::user-width climi::user-min-height)))
+
+(test ledger.set-gadget-columns.scroller
+  "The scroller around a text editor gets the size for the new columns, and keeps it in another
+layout."
+  (let ((expected (with-ledger-frame (frame 'settings-frame :columns 30)
+                    (editor-space frame))))
+    (with-ledger-frame (frame 'settings-frame :columns 10)
+      (is (not (equalp expected (editor-space frame))))
+      (setf (silica:gadget-columns (wrapped-editor frame)) 30)
+      (is (equalp expected (editor-space frame)))
+      (let ((*application-frame* frame))
+        (setf (frame-current-layout frame) 'other))
+      (is (equalp expected (editor-space frame))))))
+
+(test ledger.set-names
+  (with-ledger-frame (frame 'settings-frame :columns 10)
+    (let ((output (find-pane-named frame 'output)))
+      (is (eq 'result (setf (pane-name output) 'result)))
+      (is (eq output (find-pane-named frame 'result)))
+      (is (null (find-pane-named frame 'output nil))))
+    (let ((title (frame-pretty-name frame)))
+      (is (eq 'renamed (setf (frame-name frame) 'renamed)))
+      (is (eq 'renamed (frame-name frame)))
+      (is (equal title (frame-pretty-name frame))))))
+
+(test ledger.set-record-values
+  (let ((cell (make-instance 'climi::standard-cell-output-record))
+        (node (make-instance 'climi::standard-graph-node-output-record :object 1)))
+    (setf (climi::cell-min-width cell) 30
+          (climi::cell-min-height cell) 20
+          (graph-node-object node) 2)
+    (is (= 30 (climi::cell-min-width cell)))
+    (is (= 20 (climi::cell-min-height cell)))
+    (is (= 2 (graph-node-object node)))))
+
+(test ledger.set-gadget-settings.wrong-values
+  (with-ledger-frame (frame 'settings-frame :columns 10)
+    (let ((*application-frame* frame))
+      (signals type-error
+        (setf (gadget-orientation (make-pane 'slider)) :diagonal))
+      (signals type-error
+        (setf (silica:gadget-alignment (make-pane 'push-button)) :top))
+      (signals type-error
+        (setf (gadget-indicator-type (make-pane 'toggle-button)) :none)))))

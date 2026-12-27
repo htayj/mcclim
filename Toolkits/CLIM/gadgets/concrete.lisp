@@ -106,7 +106,7 @@
   ((indicator-type :type (member :one-of :some-of)
                    :initarg :indicator-type
                    :reader toggle-button-indicator-type
-                   :reader gadget-indicator-type
+                   :accessor gadget-indicator-type
                    :initform :some-of) )
   (:default-initargs :value nil
                      :align-x :left
@@ -114,6 +114,10 @@
                      :x-spacing 2
                      :y-spacing 2
                      :background *3d-normal-color*))
+
+(defmethod (setf gadget-indicator-type) :around (type (pane toggle-button-pane))
+  (check-type type (member :one-of :some-of))
+  (call-changing-gadget pane (gadget-indicator-type pane) type #'call-next-method))
 
 (defmethod compose-space ((pane toggle-button-pane) &key width height)
   (declare (ignore width height))
@@ -787,6 +791,9 @@
   (unless active
     (deactivate-gadget pane)))
 
+(defmethod (setf gadget-orientation) :after (orientation (pane radio-box-pane))
+  (setf (box-layout-orientation pane) orientation))
+
 (defmethod (setf gadget-value) :after (button (radio-box radio-box-pane) &key invoke-callback)
   ;; this is silly, but works ...
   (dolist (c (sheet-children radio-box))
@@ -820,6 +827,9 @@
     (mapc (curry #'sheet-adopt-child pane) children))
   (unless active
     (deactivate-gadget pane)))
+
+(defmethod (setf gadget-orientation) :after (orientation (pane check-box-pane))
+  (setf (box-layout-orientation pane) orientation))
 
 
 ;;; ---------------------------------------------------------------------------

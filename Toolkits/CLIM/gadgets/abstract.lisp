@@ -24,7 +24,7 @@
 (defclass menu-button (labelled-gadget-mixin value-gadget)
   ((indicator-type :type (member :one-of :some-of)
                    :initarg :indicator-type
-                   :reader gadget-indicator-type
+                   :accessor gadget-indicator-type
                    :initform :some-of))
   (:documentation "The value is a button"))
 
@@ -380,3 +380,15 @@ and must never be nil.")
 
 (defmethod gadget-lines ((gadget text-editor))
   (text-editor-nlines gadget))
+
+(defmethod (setf gadget-columns) (columns (gadget text-editor))
+  (setf (slot-value gadget 'ncolumns) columns))
+
+(defmethod (setf gadget-lines) (lines (gadget text-editor))
+  (setf (slot-value gadget 'nlines) lines))
+
+(defmethod (setf gadget-columns) :around (columns (gadget text-editor))
+  (call-changing-gadget gadget (gadget-columns gadget) columns #'call-next-method))
+
+(defmethod (setf gadget-lines) :around (lines (gadget text-editor))
+  (call-changing-gadget gadget (gadget-lines gadget) lines #'call-next-method))

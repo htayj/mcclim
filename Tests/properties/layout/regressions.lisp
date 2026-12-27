@@ -177,6 +177,42 @@
   :row (list-pane :items ("ab" "cdefg" "h") :value "h") ((push-button :label "abc"))
   ((:fix :roman 14) (:serif :bold 9)) 0 nil)
 
+(define-regression layout.setter.gadget-setting.active layout.setter.gadget-setting
+  :active 0 0 (0 1) :row () nil)
+
+(define-regression layout.setter.gadget-setting.inactive-toggle-button
+  layout.setter.gadget-setting :active 1 0 (0 5) :row () nil)
+
+(define-regression layout.setter.gadget-setting.inactive-slider
+  layout.setter.gadget-setting :active 2 0 (0 1) :row () nil)
+
+(define-regression layout.setter.gadget-setting.inactive-list-pane
+  layout.setter.gadget-setting :active 3 0 (0 1) :row () t)
+
+(define-regression layout.setter.gadget-setting.slider layout.setter.gadget-setting
+  :orientation 0 0 (0 1) :row ((push-button :label "abc")) nil)
+
+(define-regression layout.setter.gadget-setting.radio-box layout.setter.gadget-setting
+  :orientation 2 0 (0 1) :column ((push-button :label "abc")) t)
+
+(define-regression layout.setter.gadget-setting.alignment layout.setter.gadget-setting
+  :alignment 0 0 (1 2) :row () nil)
+
+(define-regression layout.setter.gadget-setting.indicator layout.setter.gadget-setting
+  :indicator-type 0 0 (0 1) :row () nil)
+
+(define-regression layout.setter.gadget-setting.columns layout.setter.gadget-setting
+  :columns 0 0 (1 2) :row ((push-button :label "abc")) nil)
+
+(define-regression layout.setter.gadget-setting.lines layout.setter.gadget-setting
+  :lines 0 0 (1 2) :column ((push-button :label "abc")) nil)
+
+(define-regression layout.setter.same-gadget-setting.active layout.setter.same-gadget-setting
+  :active 0 0)
+
+(define-regression layout.setter.same-gadget-setting.alignment
+  layout.setter.same-gadget-setting :alignment 0 1)
+
 (define-regression layout.setter.editable.pin-1 layout.setter.editable
   (text-field :value "abc") () t nil)
 

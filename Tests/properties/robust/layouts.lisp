@@ -342,12 +342,11 @@ the layout."
                     collect (let ((layout layout))
                               (lambda (frame)
                                 (incf steps)
-                                (holds (eq :changed
+                                (holds (eq layout
                                            (join-own-process
                                             (start-own-process
                                              (lambda ()
-                                               (setf (frame-current-layout frame) layout)
-                                               :changed))
+                                               (setf (frame-current-layout frame) layout)))
                                             :timeout 10 :default "It waits")))
                                 (loop for (name . pane) in panes
                                       do (holds (eq (and (kept-shown-p frame name) t)
@@ -408,6 +407,9 @@ is displayed again, and the commands that follow are run."
 
 (define-regression layout.change.another-process-may-change-it.pin-1
   layout.change.another-process-may-change-it (turned few all))
+
+(define-regression layout.change.another-process-may-change-it.same-layout
+  layout.change.another-process-may-change-it (all))
 
 (define-regression layout.change.panes-are-kept.absent-output
   layout.change.panes-are-kept
@@ -499,3 +501,132 @@ is displayed again, and the commands that follow are run."
   (lambda (pane x y)
     (when (stream-drawing-p pane)
       (call-original pane x y))))
+
+;;; The keyboard through the text cursor
+
+(defproperty layout.change.cursor-focus-moves-the-keyboard
+    ((changes (list (tuple (gen-member 'talk 'out 'rows) (gen-boolean))
+                    :min-length 1 :max-length 5)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (kept-call-with-frames
+   1
+   (lambda (frame)
+     (enable-frame frame)
+     (let* ((panes (kept-panes frame)) (port (port frame))
+            (expected (port-keyboard-input-focus port)))
+       (loop for (name focusp) in changes
+             for pane = (kept-pane panes name)
+             for cursor = (stream-text-cursor pane)
+             do (cond (focusp (setf expected pane))
+                      ((eq pane expected) (setf expected (frame-top-level-sheet frame))))
+                (holds (eq focusp (setf (cursor-focus cursor) focusp)))
+                (holds (eq expected (port-keyboard-input-focus port)))
+                (loop for (other . sheet) in panes
+                      when (member other '(talk out rows))
+                        do (holds (eq (eq sheet expected)
+                                      (and (cursor-focus (stream-text-cursor sheet)) t)))))))))
+
+(define-regression layout.change.cursor-focus-moves-the-keyboard.pin-1
+  layout.change.cursor-focus-moves-the-keyboard
+  ((out t) (rows nil) (out nil) (talk t) (rows t)))
+
+(define-planted-defect layout.cursor-focus-is-not-taken-away
+    (:suite :mcclim.properties.layout
+     :method ((setf cursor-focus) (t climi::standard-text-cursor)))
+  (lambda (focusp cursor)
+    (when focusp
+      (call-original focusp cursor))
+    focusp))
+
+;;; The ink of a record that is shown
+
+(define-generator gen-inked-output () #'keywordp
+  (gen-member :word :line :rectangle :circle :two-inks))
+
+(defun write-inked-output (stream what)
+  (ecase what
+    (:word (format stream "a word~%"))
+    (:two-inks (write-string "two " stream)
+     (with-drawing-options (stream :ink +blue+)
+       (write-string "inks" stream))
+     (terpri stream))
+    (:line (draw-line* stream 5 5 90 40))
+    (:rectangle (draw-rectangle* stream 20 10 70 50))
+    (:circle (draw-circle* stream 60 30 20 :filled nil)))
+  (force-output stream))
+
+(defun inked-records (stream)
+  (let ((records '()))
+    (labels ((visit (record)
+               (if (typep record 'displayed-output-record)
+                   (push record records)
+                   (map-over-output-records #'visit record))))
+      (visit (stream-output-history stream)))
+    (reverse records)))
+
+(defproperty layout.change.ink-of-a-shown-record
+    ((outputs (list (gen-inked-output) :min-length 1 :max-length 4))
+     (changes (list (tuple (gen-natural) (gen-member 0 1 2) (gen-boolean))
+                    :min-length 1 :max-length 3)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The window looks as after a full repaint, and differs from before if the ink does."
+  (kept-call-with-frames
+   1
+   (lambda (frame)
+     (enable-frame frame)
+     (let ((out (kept-pane (kept-panes frame) 'out))
+           (window (sheet-mirror (frame-top-level-sheet frame))))
+       (dolist (what outputs)
+         (write-inked-output out what))
+       (let ((records (inked-records out)))
+         (loop for (index ink-index other-process) in changes
+               for record = (elt records (mod index (length records)))
+               for ink = (elt (list +red+ +green+ +transparent-ink+) ink-index)
+               do (flet ((change ()
+                           (setf (displayed-output-record-ink record) ink)))
+                    (if other-process
+                        (call-in-own-process #'change)
+                        (change)))
+                  (holds (eq ink (displayed-output-record-ink record)))
+                  (when (typep record 'text-displayed-output-record)
+                    (loop for chunk across (climi::text-output-record-chunks record)
+                          do (holds (eq ink (displayed-output-record-ink chunk)))))
+                  (robust-check-differences window
+                                            (robust-repaint-differences window))))))))
+
+(define-regression layout.change.ink-of-a-shown-record.pin-1
+  layout.change.ink-of-a-shown-record (:rectangle) ((0 0 nil)))
+
+(define-regression layout.change.ink-of-a-shown-record.pin-2
+  layout.change.ink-of-a-shown-record (:line :two-inks) ((1 1 t) (1 2 nil)))
+
+(define-planted-defect layout.new-ink-is-not-painted
+    (:suite :mcclim.properties.layout :function climi::repaint-record)
+  (lambda (record stream)
+    (declare (ignore record stream))))
+
+(define-planted-defect layout.new-ink-misses-parts-of-a-line
+    (:suite :mcclim.properties.layout
+     :method (climi::change-record-ink (climi::standard-text-displayed-output-record t)))
+  (lambda (record ink)
+    (setf (climi::graphics-state-ink record) ink)
+    t))
+
+(define-planted-defect layout.gadget-settings-only-store
+    (:suite :mcclim.properties.layout :function climi::call-changing-gadget)
+  (lambda (gadget old new function)
+    (declare (ignore gadget old))
+    (funcall function)
+    new))
+
+(define-planted-defect layout.same-gadget-setting-is-painted
+    (:suite :mcclim.properties.layout :method ((setf gadget-active-p) (t climi::basic-gadget)))
+  (lambda (value gadget)
+    (if value (activate-gadget gadget) (deactivate-gadget gadget))
+    value))
+
+(define-planted-defect layout.boxes-keep-their-orientation
+    (:suite :mcclim.properties.layout
+     :method ((setf gadget-orientation) :after (t climi::radio-box-pane)))
+  (lambda (orientation pane)
+    (declare (ignore orientation pane))))
