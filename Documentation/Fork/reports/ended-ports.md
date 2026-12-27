@@ -60,3 +60,16 @@ on after the first is destroyed. On CLX the replay also ends an X server of its 
 
 The replay `exit-beside-frames` ends a program while a shown and a hidden frame run in processes of
 their own.
+
+The replay `fault-lost-in-command` loses the connection while a command draws, and before a command
+signals an error of its own. That error reaches the debugger. A handler that prints it, like the one
+of `load`, writes to the output from before the window.
+
+## An open observation
+
+`robust.null.input-is-handled` failed with seed 4613, only in the check of the planted defects
+(`scripts/properties --planted --suite robust --seed 4613`), on two states before the merge: the
+work on `2a295295` that later became `19cef391`, and `00509af5`. The message was
+`PLANTED-SKIPPED robust.null.input-is-handled: fails without a planted defect`. This check does not
+print the trial or the condition. At `1e8b2919` the property passed with this seed in that check and
+in the plain suite. The reason is not known.
