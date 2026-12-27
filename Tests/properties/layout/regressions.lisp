@@ -527,3 +527,24 @@
 
 (define-regression layout.gadget.box-value-is-its-selection.check-box
   layout.gadget.box-value-is-its-selection :check-box 3 (0 2) nil)
+
+(define-regression layout.gadget.box-and-buttons-agree.order
+  layout.gadget.box-and-buttons-agree :radio-box 2 0 nil)
+
+(define-regression layout.gadget.box-and-buttons-agree.one-callback
+  layout.gadget.box-and-buttons-agree :check-box 3 0 ((:select (0 1 2) t)))
+
+(define-regression layout.gadget.box-and-buttons-agree.presses
+  layout.gadget.box-and-buttons-agree :check-box 2 0 ((:press 1) (:press 0)))
+
+(define-regression layout.gadget.scroll-bar-fractions.small-range
+  layout.gadget.scroll-bar-fractions 0 1/2 ((:size 3) (:value 9)))
+
+(define-regression layout.setter.gadget-setting.minimum layout.setter.gadget-setting
+  :min-value 0 0 (0 1) :row nil nil)
+
+(define-regression layout.setter.gadget-setting.maximum-with-its-value
+  layout.setter.gadget-setting :max-value 1 0 (1 2) :row nil nil)
+
+(define-regression layout.setter.same-gadget-setting.minimum layout.setter.same-gadget-setting
+  :min-value 2 0)
