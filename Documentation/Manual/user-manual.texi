@@ -329,6 +329,12 @@ command line in the terminal.
 
 @end table
 
+@cindex scroll bars
+@cindex @code{:scroll-bars}
+An application pane has a vertical and a horizontal scroll bar, an
+interactor pane a vertical one.  Give a pane @code{:scroll-bars
+:vertical}, @code{:horizontal}, @code{:both} or @code{nil} to choose.
+
 The @t{:layouts} option allows us to specify how panes are arranged in
 the frame. Each layout is defined by a list where the first element is
 the layout's name and the second form evaluates to a pane. Macros like
@@ -390,6 +396,11 @@ The presentation method @emph{present} draws the object on the screen.
 Objects presented with the function @emph{present} are recognized by
 @clim{} when their presentation type matches the @gloss{input context}.
 
+Define a @emph{present} method for every class whose objects the user
+sees.  Without one an object is shown as @code{prin1} prints it, such as
+@samp{#<BOOK @{1203F0C683@}>}, in the pane, in the interactor after a click,
+and in menus.
+
 The presentation method @emph{accept} is responsible for parsing input
 into the object of the requested presentation type. Standard classes
 don't have default readable representation, so we need to specialize the
@@ -448,8 +459,13 @@ keyboard (when the interactor is present), or click objects presented on
 the screen with the pointer.
 
 @example
-Command: Read Book flatland Command: Stop Reading Book
+Command: Read Book flatland
+Command: Stop Reading Book
 @end example
+
+@cindex input cursor, colors of
+The input cursor is red while the pane has the keyboard focus, so that what
+you type goes there, and blue while it has not.
 
 Notice that after we type in the interactor @emph{Read Book }, we can
 use @t{tab} to autocomplete words from the suggestions provided by our
@@ -508,6 +524,29 @@ presentation, the command name of the command that will be returned by
 the translator, and the command table that the translator belongs to.
 Then we have the activation gesture and the tester. The tester may be
 used to further narrow the translator applicability based on the object.
+
+@cindex gestures of translators
+These gestures are defined for translators.  @code{:gesture t} stands for
+every pointer button, and @code{:gesture nil} for the menu alone.
+
+@multitable @columnfractions .3 .6
+@headitem Gesture @tab Pointer button
+@item @code{:select} @tab left
+@item @code{:describe} @tab middle
+@item @code{:menu} @tab right, opens the menu of the presentation
+@item @code{:edit} @tab Meta and left
+@item @code{:delete} @tab Shift and middle
+@end multitable
+
+@code{define-gesture-name} defines more of them:
+
+@lisp
+(define-gesture-name :mark :pointer-button (:left :control :shift))
+@end lisp
+
+The pointer documentation, a line at the bottom of the frame that
+@code{(:pointer-documentation t)} in @code{define-application-frame} adds,
+shows what each button does at the place of the pointer.
 
 Presentation to action translators are defined with the operator
 @t{define-presentation-action}. Actions, unlike commands, do not
@@ -1336,9 +1375,34 @@ is used to provide the menu bar (@xref{Using command tables}).
 
 @cindex Adding sub-menu to menu bar
 
-To add a sub-menu to menu bar, you need to change the type of
-menu-item from @t{:command} to @t{:menu} (which requires another
-@t{command-table} as argument) which is described in the next section.
+A menu bar with named menus needs a command table for each menu.  The
+command table of the frame inherits the commands from them and names them in
+its @code{:menu} option.  Commands of the frame itself with @code{:menu t}
+stand directly on the menu bar.
+
+@lisp
+(define-command-table file-commands)
+(define-command-table view-commands)
+
+(define-application-frame ledger ()
+  ()
+  (:command-table (ledger :inherit-from (file-commands view-commands)
+                          :menu (("File" :menu file-commands)
+                                 ("View" :menu view-commands))))
+  (:menu-bar t)
+  (:panes (out :application)
+          (int :interactor))
+  (:layouts (default (vertically () out int))))
+
+(define-command (com-save :command-table file-commands :name t :menu t
+                          :keystroke (#\s :control))
+    ()
+  (format t "Saved.~%"))
+
+(define-command (com-show-all :command-table view-commands :name t :menu t)
+    ()
+  (format t "All of it.~%"))
+@end lisp
 
 @node Modifying Menu bar
 @subsubsection Modifying Menu bar
