@@ -178,11 +178,17 @@
 (defconstant +substructure-redirect-mask+ (ash 1 20))
 
 (defun x11-window-state (display x11-window)
-  "Whether X11-WINDOW is mapped, and whether a client decides about the places of its children."
+  "Whether X11-WINDOW is mapped, whether a client decides about the places of its children, and
+whether the window exists."
   (cffi:with-foreign-object (attributes :uint8 256)
-    (call-x11 "XGetWindowAttributes" display x11-window attributes)
-    (values (plusp (cffi:mem-ref attributes :int 92))
-            (logtest +substructure-redirect-mask+ (cffi:mem-ref attributes :long 96)))))
+    ;; The answer is a number of 32 bits, 0 for a window that is gone.
+    (if (zerop (ldb (byte 32 0)
+                    (cffi:pointer-address
+                     (call-x11 "XGetWindowAttributes" display x11-window attributes))))
+        (values nil nil nil)
+        (values (plusp (cffi:mem-ref attributes :int 92))
+                (logtest +substructure-redirect-mask+ (cffi:mem-ref attributes :long 96))
+                t))))
 
 (defun map-unplaced-window (window)
   "SDL2 chooses a place for a window without one, and moves the window there after it maps
@@ -194,7 +200,10 @@ Without a window manager the window belongs where its sheet is."
         (call-x11 "XMoveWindow" display x11-window))
       (call-x11 "XMapRaised" display x11-window)
       (loop repeat 200
-            until (x11-window-state display x11-window)
+            until (multiple-value-bind (mapped-p redirect-p exists-p)
+                      (x11-window-state display x11-window)
+                    (declare (ignore redirect-p))
+                    (or mapped-p (not exists-p)))
             do (sleep 1/1000)))))
 
 (define-sdl2-request sdl2-create-mirror (class sheet title x y width height flags)

@@ -157,6 +157,42 @@
 ;;; https://wiki.libsdl.org/SDL2/SDL_MouseMotionEvent
 ;;; https://wiki.libsdl.org/SDL2/SDL_TouchFingerEvent
 
+(defun send-button-release (window button)
+  "Send WINDOW the event of the X server for the release of BUTTON of SDL2."
+  (multiple-value-bind (display x11-window) (find-x11-window window)
+    (when display
+      (cffi:with-foreign-object (event :uint8 192)
+        (dotimes (index 192)
+          (setf (cffi:mem-aref event :uint8 index) 0))
+        (setf (cffi:mem-ref event :int 0) +x11-button-release+
+              (cffi:mem-ref event :pointer 24) display
+              (cffi:mem-ref event :pointer 32) x11-window
+              ;; X counts the four directions of the wheel as the buttons 4 to 7.
+              (cffi:mem-ref event :uint 84) (if (< button 4) button (+ button 4))
+              (cffi:mem-ref event :int 88) 1)
+        (call-x11 "XSendEvent" display x11-window
+                  (cffi:null-pointer) (cffi:null-pointer) event)
+        (call-x11 "XSync" display)))))
+
+;;; When a window goes while a button is held in it, the X server gives the release to what is
+;;; then under the pointer, perhaps to no window of ours. SDL2 would take the button for held
+;;; and ignore the next press. So the release comes before the window goes.
+(defun release-held-buttons (mirror)
+  (let ((window (sdl2-mirror-window mirror))
+        (pointer (and (boundp '*sdl2-port*) (port-pointer *sdl2-port*)))
+        (held (cffi:foreign-funcall "SDL_GetMouseState" :pointer (cffi:null-pointer)
+                                                        :pointer (cffi:null-pointer) :uint32)))
+    (when (and pointer
+               (plusp held)
+               (or (eq mirror (first (last-position pointer)))
+                   (cffi:pointer-eq (autowrap:ptr window)
+                                    (cffi:foreign-funcall "SDL_GetMouseFocus" :pointer))))
+      (loop for button from 1 to (integer-length held)
+            when (logbitp (1- button) held)
+              do (send-button-release window button))
+      (cffi:foreign-funcall "SDL_PumpEvents" :void)
+      (setf (held-buttons pointer) 0))))
+
 (defvar *ignore-touch-events* t)
 
 ;;; While a button is held or the mouse is captured, SDL2 sends the events to the

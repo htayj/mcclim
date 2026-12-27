@@ -133,28 +133,123 @@
 (defun call-x11 (name &rest pointers)
   (alx:when-let ((function (cffi:foreign-symbol-pointer name)))
     (destructuring-bind (&optional (a (cffi:null-pointer)) (b (cffi:null-pointer))
-                           (c (cffi:null-pointer)) (d (cffi:null-pointer)))
+                           (c (cffi:null-pointer)) (d (cffi:null-pointer))
+                           (e (cffi:null-pointer)))
         pointers
       (cffi:foreign-funcall-pointer function () :pointer a :pointer b :pointer c :pointer d
-                                                :pointer))))
+                                                :pointer e :pointer))))
 
 (cffi:defcallback handle-connection-error :int ((display :pointer))
   (unless (and *x11-display* (cffi:pointer-eq display *x11-display*))
     (error 'sdl2-connection-lost))
   0)
 
-(cffi:defcallback ignore-request-error :int ((display :pointer) (event :pointer))
-  (declare (ignore display event))
-  0)
+;;; The handler that Xlib has by itself ends the process. A request can always fail, since any
+;;; window can be gone by the time that the server reads the request. SDL2 wakes its loop with an
+;;; event to one of the windows, on another connection and in the process that pushes an event,
+;;; so this runs in any process. A handler must not make requests, and it must return.
+;;;
+;;; Xlib has one handler for all connections of the process. If another library has set one, it
+;;; keeps the errors of every display that is not known to be the one of SDL2.
+(defvar *other-error-handler* nil
+  "The handler for X errors that another library had set before SDL2 started, or NIL.")
+
+(cffi:defcallback log-request-error :int ((display :pointer) (event :pointer))
+  (cond ((and *other-error-handler*
+              (not (and *x11-display* (cffi:pointer-eq display *x11-display*))))
+         (cffi:foreign-funcall-pointer *other-error-handler* ()
+                                       :pointer display :pointer event :int))
+        (t
+         (unless *connection-lost-p*
+           (handler-case
+               (log:warn "X error ~d for request ~d.~d about the resource #x~x"
+                         (cffi:mem-ref event :uint8 32) (cffi:mem-ref event :uint8 33)
+                         (cffi:mem-ref event :uint8 34) (cffi:mem-ref event :unsigned-long 16))
+             (error () nil)))
+         0)))
+
+(defun load-x11 ()
+  (sb-alien:load-shared-object "libX11.so.6" :dont-save t))
+
+(defun handle-request-errors ()
+  (let* ((own (cffi:callback log-request-error))
+         (other (call-x11 "XSetErrorHandler" own)))
+    (unless (cffi:pointer-eq other own)
+      (call-x11 "XSetErrorHandler")
+      (let ((default (call-x11 "XSetErrorHandler" own)))
+        (setf *other-error-handler* (if (cffi:pointer-eq other default) nil other))))))
+
+(defun stop-handling-request-errors ()
+  "Put back the handler from before, unless another library has set its own meanwhile."
+  (when (cffi:foreign-symbol-pointer "XSetErrorHandler")
+    (let ((current (call-x11 "XSetErrorHandler" (or *other-error-handler* (cffi:null-pointer)))))
+      (unless (cffi:pointer-eq current (cffi:callback log-request-error))
+        (call-x11 "XSetErrorHandler" current)))))
 
 (cffi:defcallback note-lost-connection :void ((display :pointer) (data :pointer))
   (declare (ignore display data))
   (unless *connection-lost-p*
     (setf *connection-lost-p* t)
-    (call-x11 "XSetErrorHandler" (cffi:callback ignore-request-error))
     (sdl2:push-user-event :clim-sdl2-connection-lost nil)))
 
 (defconstant +sdl-syswm-x11+ 2)
+
+;;; SDL2 gets a click from the device, and once more when a window manager that held it back
+;;; lets it go. It knows the second one only while the button is down, so a short click comes
+;;; twice. The X server gives both the same time. SDL2 hides that time, but passes on every X
+;;; event just before the event that it makes of it.
+(defconstant +sdl-syswmevent+ #x201)
+(defconstant +sdl-mousebuttondown+ #x401)
+(defconstant +sdl-mousebuttonup+ #x402)
+(defconstant +x11-button-press+ 4)
+(defconstant +x11-button-release+ 5)
+(defconstant +x11-generic-event+ 35)
+
+(defvar *x11-button-time* nil)
+(defvar *last-button-events* '()
+  "For a press and for a release, the time, window and button of the last one.")
+
+(defun x11-button-time (x11-event)
+  "The time of a press or release, which XInput2 has in the data of a generic event. An event of
+SEND-BUTTON-RELEASE has the time 0."
+  (flet ((button-event-p (type)
+           (<= +x11-button-press+ type +x11-button-release+)))
+    (let ((type (cffi:mem-ref x11-event :int)))
+      (cond ((button-event-p type)
+             (cffi:mem-ref x11-event :unsigned-long 56))
+            ((and (= type +x11-generic-event+)
+                  (button-event-p (cffi:mem-ref x11-event :int 36)))
+             (let ((data (cffi:mem-ref x11-event :pointer 48)))
+               (unless (cffi:null-pointer-p data)
+                 (cffi:mem-ref data :unsigned-long 40))))))))
+
+(defun repeated-button-event-p (type window-id button)
+  (when (and *x11-button-time* (plusp *x11-button-time*))
+    (let ((event (list *x11-button-time* window-id button)))
+      (or (equal event (getf *last-button-events* type))
+          (progn (setf (getf *last-button-events* type) event)
+                 nil)))))
+
+(cffi:defcallback keep-event-p :int ((data :pointer) (event :pointer))
+  (declare (ignore data))
+  (let ((type (cffi:mem-ref event :uint32)))
+    (sdl2-bool
+     (cond ((= type +sdl-syswmevent+)
+            (let ((message (cffi:mem-ref event :pointer 8)))
+              (when (= +sdl-syswm-x11+ (cffi:mem-ref message :int 4))
+                (setf *x11-button-time* (x11-button-time (cffi:inc-pointer message 8)))))
+            nil)
+           ((or (= type +sdl-mousebuttondown+) (= type +sdl-mousebuttonup+))
+            (not (repeated-button-event-p type (cffi:mem-ref event :uint32 8)
+                                          (cffi:mem-ref event :uint8 16))))
+           (t t)))))
+
+(defun drop-repeated-button-events ()
+  (setf *x11-button-time* nil
+        *last-button-events* '())
+  (cffi:foreign-funcall "SDL_SetEventFilter" :pointer (cffi:callback keep-event-p)
+                                             :pointer (cffi:null-pointer) :void)
+  (cffi:foreign-funcall "SDL_EventState" :uint32 +sdl-syswmevent+ :int 1 :uint8))
 
 (defun find-x11-window (window)
   "The X display and the X window of an SDL2 window, or NIL."
@@ -169,7 +264,7 @@
 (defun watch-connection (window)
   (unless *x11-display*
     (alx:when-let ((display (find-x11-window window)))
-      (sb-alien:load-shared-object "libX11.so.6" :dont-save t)
+      (load-x11)
       (when (cffi:foreign-symbol-pointer "XSetIOErrorExitHandler")
         (setf *x11-display* display)
         (call-x11 "XSetIOErrorHandler" (cffi:callback handle-connection-error))
@@ -196,7 +291,10 @@
     ;; Otherwise the first drawing replaces the X window by one for OpenGL, and
     ;; the window is unmapped and mapped again. Wayland has no other way to draw.
     (when (equal (sdl2-ffi.functions:sdl-get-current-video-driver) "x11")
-      (sdl2-ffi.functions:sdl-set-hint "SDL_FRAMEBUFFER_ACCELERATION" "0"))
+      (sdl2-ffi.functions:sdl-set-hint "SDL_FRAMEBUFFER_ACCELERATION" "0")
+      (load-x11)
+      (handle-request-errors)
+      (drop-repeated-button-events))
     (clim-sys:with-lock-held (*initialized-lock*)
       (setf *initialized-p* (clim-sys:current-process))
       (clim-sys:condition-notify *initialized-cv*))
@@ -209,8 +307,7 @@
     (handler-case (sdl2-ffi.functions:sdl-quit)
       (sdl2-connection-lost ()
         (setf *half-quit-p* t)))
-    (when *connection-lost-p*
-      (call-x11 "XSetErrorHandler"))))
+    (stop-handling-request-errors)))
 
 (defun %read-sdl2 (event timeout)
   (let ((rc (if (null timeout)
