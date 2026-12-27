@@ -461,6 +461,22 @@
 (define-regression layout.gadget.failing-client-leaves-no-old-look.radio-box
   layout.gadget.failing-client-leaves-no-old-look (radio-box :choices ("a" "bcd")) t)
 
+(define-regression layout.gadget.new-items.empty-vector
+    layout.gadget.new-items-keep-only-available-values
+  :option-pane :exclusive vector "" nil)
+
+(define-regression layout.gadget.new-items.drop-option
+    layout.gadget.new-items-keep-only-available-values
+  :option-pane :exclusive vector "a" t)
+
+(define-regression layout.gadget.new-items.keep-option
+    layout.gadget.new-items-keep-only-available-values
+  :option-pane :exclusive string "db" nil)
+
+(define-regression layout.gadget.new-items.keep-one-of-two
+    layout.gadget.new-items-keep-only-available-values
+  :list-pane :nonexclusive list "cd" t)
+
 (define-regression layout.gadget.wheel-moves-an-option-by-whole-steps.ten-small-parts
     layout.gadget.wheel-moves-an-option-by-whole-steps
   3 1 ((1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single)))
