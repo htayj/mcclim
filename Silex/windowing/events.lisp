@@ -307,9 +307,13 @@
 (define-event-class pulse-event (timer-event)
   ((delay :initarg :delay :accessor pulse-event-delay)))
 
+(defvar *forwarded-event* nil
+  "The event already handled by a delegating sheet, which scheduled its next pulse.")
+
 (defmethod handle-event :before (sheet (event pulse-event))
-  (when-let ((delay (pulse-event-delay event)))
-    (schedule-event sheet event delay)))
+  (unless (eq event *forwarded-event*)
+    (when-let ((delay (pulse-event-delay event)))
+      (schedule-event sheet event delay))))
 
 (defun schedule-pulse-event (sheet qualifier delay)
   (let ((event (make-instance 'pulse-event

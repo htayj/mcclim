@@ -39,6 +39,7 @@
 (defgeneric shrink-sheet (sheet))
 (pledge :condition sheet-is-not-child (error))
 (pledge :condition sheet-is-top-level (error))
+(pledge :condition sheet-is-not-top-level (error))
 (pledge :condition sheet-ordering-underspecified (error))
 (pledge :condition sheet-is-not-ancestor (error))
 (pledge :condition sheet-already-has-parent (error))

@@ -191,35 +191,10 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (%queue-read queue))
 
 (defmethod queue-read-or-wait ((queue simple-queue) timeout wait-function)
-  (do-port-force-output queue)
-  ;; Preemptive check (timeout may be past due or wait-function may
-  ;; already return true). -- jd 2020-01-22
-  (check-schedule queue)
-  (multiple-value-bind (available reason)
-      (queue-process-next-event queue :timeout 0 :wait-function wait-function)
-    (declare (ignore available))
-    (cond ((eq reason :wait-function)
-           (return-from queue-read-or-wait
-             (values nil :wait-function)))
-          ((queue-head queue)
-           (return-from queue-read-or-wait
-             (%queue-read queue)))))
-  (loop
-    with timeout-time = (and timeout (+ timeout (now)))
-    do (cond ((maybe-funcall wait-function)
-              (return (values nil :wait-function)))
-             ((queue-head queue)
-              (return (%queue-read queue)))
-             ((and timeout-time (> (now) timeout-time))
-              (return (values nil :timeout)))
-             ((multiple-value-bind (available reason)
-                  (let* ((schedule-time (event-schedule-time queue))
-                         (decay (compute-decay timeout-time schedule-time)))
-                    (queue-process-next-event
-                     queue :timeout decay :wait-function wait-function))
-                (when (null available)
-                  (return (values nil reason)))))
-             (t (check-schedule queue)))))
+  (multiple-value-bind (available reason) (queue-listen-or-wait queue timeout wait-function)
+    (if available
+        (%queue-read queue)
+        (values nil reason))))
 
 (defmethod queue-append ((queue simple-queue) item)
   (flet ((event-delete-if (predicate)
@@ -359,14 +334,16 @@ sheet is not grafted: then only a scheduled event can still arrive."
               (return t))
              ((and timeout-time (> (now) timeout-time))
               (return (values nil :timeout)))
-             ((multiple-value-bind (available reason)
-                  (let* ((schedule-time (event-schedule-time queue))
-                         (decay (compute-decay timeout-time schedule-time)))
-                    (queue-process-next-event
-                     queue :timeout decay :wait-function wait-function))
-                (when (null available)
-                  (return (values nil reason)))))
-             (t (check-schedule queue)))))
+             (t
+              (let* ((alarm (event-schedule-time queue))
+                     (delay (compute-decay timeout-time alarm)))
+                (multiple-value-bind (available reason)
+                    (queue-process-next-event queue :timeout delay :wait-function wait-function)
+                  (unless (or available
+                              (and (eq reason :timeout) alarm
+                                   (or (null timeout-time) (<= alarm timeout-time))))
+                    (return (values nil reason))))
+                (check-schedule queue))))))
 
 (defmethod queue-listen ((queue simple-queue))
   (do-port-force-output queue)

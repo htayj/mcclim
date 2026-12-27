@@ -11,10 +11,20 @@
   ((0 0 2 2 nil) (0 -2 2 2 nil)))
 (define-regression sheets.genealogy.occluding-sheets.pin-2 sheets.genealogy.occluding-sheets
   ((0 6 2 8 nil) (0 14 2 2 nil)))
+(define-regression sheets.genealogy.occluding-sheets.partial sheets.genealogy.occluding-sheets
+  ((2 4 8 8 nil) (0 2 6 6 nil) (6 4 4 8 t)))
 (define-regression sheets.genealogy.shared-parent.pin-1 sheets.genealogy.shared-parent 4)
 (define-regression sheets.genealogy.reorder-shared-parent.pin-1
   sheets.genealogy.reorder-shared-parent 3)
 
+(define-regression sheets.geometry.rectangle-bounds.point
+  sheets.geometry.rectangle-bounds 1 0 0 0 0)
+(define-regression sheets.geometry.rectangle-bounds.shear
+  sheets.geometry.rectangle-bounds -1 3 4 2 5)
+(define-regression sheets.geometry.rectangle-bounds.line
+  sheets.geometry.rectangle-bounds 1 -1 0 0 2)
+(define-regression sheets.geometry.rectangle-bounds.inverted
+  sheets.geometry.rectangle-bounds 0 1 3 4 -2)
 (define-regression sheets.geometry.delta-transformation.pin-1
   sheets.geometry.delta-transformation
   (:tr 1 0 0 1 0 1) (:tr 1 0 0 1/2 0 0) (:point 0 0))
@@ -40,6 +50,7 @@
 (define-regression sheets.mirrors.stacking-after-grafting.pin-1
   sheets.mirrors.stacking-after-grafting 2)
 
+(define-regression sheets.media.point-arguments.pin-1 sheets.media.point-arguments 14 18 nil)
 (define-regression sheets.events.distribution.pin-1 sheets.events.distribution
   ((:motion 1 1) (:motion-into 3)))
 (define-regression sheets.events.distribution.pin-2 sheets.events.distribution
@@ -127,6 +138,12 @@
 (define-regression sheets.hygiene.focus.pin-1 sheets.hygiene.focus 0)
 (define-regression sheets.hygiene.top-level-focus.pin-1 sheets.hygiene.top-level-focus 0)
 
+(define-regression sheets.events.delegated-timers.once sheets.events.delegated-timers 1 1 nil)
+(define-regression sheets.events.delegated-timers.chain sheets.events.delegated-timers 2 2 nil)
+(define-regression sheets.events.delegated-timers.direct sheets.events.delegated-timers 0 1 t)
+(define-regression sheets.queues.timer-deadline.read sheets.queues.timer-deadline nil nil :timer)
+(define-regression sheets.queues.timer-deadline.listen sheets.queues.timer-deadline nil t :timer)
+(define-regression sheets.queues.timer-deadline.tie sheets.queues.timer-deadline t nil :tie)
 (define-regression sheets.queues.listen.pin-1 sheets.queues.listen nil)
 (define-regression sheets.queues.read-after-degraft.pin-1 sheets.queues.read-after-degraft
   :read-no-hang nil)
