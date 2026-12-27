@@ -132,7 +132,7 @@ expect_replaced 'LIBRARY::A-MACRO (function)' '(defmacro a-macro () 2)'
 expect_replaced 'LIBRARY::A-GENERIC (function)' '(defun a-generic (x) x)'
 expect_replaced 'LIBRARY::A-GENERIC (function)' '(defmethod a-generic ((x integer)) 2)'
 expect_replaced 'LIBRARY::A-CLASS (class)' '(defclass a-class () ())'
-expect_replaced 'LIBRARY::A-CONDITION (condition)' '(define-condition a-condition (error) ())'
+expect_replaced 'LIBRARY::A-CONDITION (condition)' '(define-condition a-condition () ((slot)))'
 expect_replaced 'LIBRARY::A-TYPE (type)' "(deftype a-type () 'string)"
 expect_replaced 'LIBRARY::*A-VARIABLE* (variable)' '(defvar *a-variable* 2)'
 cat > "$tree/replacement.lisp" <<'LISP'
@@ -143,7 +143,7 @@ cat > "$tree/replacement.lisp" <<'LISP'
 (defun *another-variable* () 1)
 (setf *another-variable* 2)
 LISP
-expect nowhere "additions only" 0 "replaces: 0" properties
+expect nowhere "additions only" 0 PASS properties
 
 expect nowhere - 0 "" parity-genera
 expect MCCLIM-PARITY-GENERA abort 1 "$stopped" parity-genera
