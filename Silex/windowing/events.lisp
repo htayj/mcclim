@@ -45,6 +45,7 @@
 ;;;     window-manager-event
 ;;;       window-manager-delete-event
 ;;;       window-manager-focus-event
+;;;       window-manager-unfocus-event
 ;;;     timer-event
 
 (defvar *last-timestamp* 0)
@@ -267,6 +268,7 @@
 (define-event-class window-manager-event            (standard-event)       ())
 (define-event-class window-manager-delete-event     (window-manager-event) ())
 (define-event-class window-manager-focus-event      (window-manager-event) ())
+(define-event-class window-manager-unfocus-event    (window-manager-event) ())
 (define-event-class window-manager-iconify-event    (window-manager-event) ())
 (define-event-class window-manager-deiconify-event  (window-manager-event) ())
 
@@ -286,6 +288,7 @@
        window-event
        window-manager-delete-event
        window-manager-focus-event
+       window-manager-unfocus-event
        window-manager-iconify-event
        window-manager-deiconify-event
        window-ime-event))

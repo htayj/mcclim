@@ -146,7 +146,7 @@ entry that stays."
     :button-press :button-release
     :owner-grab-button
     :enter-window :leave-window
-    :structure-notify
+    :structure-notify :focus-change
     :pointer-motion :button-motion))
 
 (defvar *sheet-event-mask*
