@@ -24,11 +24,16 @@
   (:documentation
    "Mixin class for gadgets, whose appearence depends on its activatated state."))
 
-(defmethod activate-gadget :after ((gadget activate/deactivate-repaint-mixin))
-  (dispatch-repaint gadget (sheet-visible-region gadget)))
+(defun call-and-repaint-gadget (gadget function)
+  "Call FUNCTION and paint GADGET, also if a method of its client signals an error."
+  (unwind-protect (funcall function)
+    (dispatch-repaint gadget (sheet-visible-region gadget))))
 
-(defmethod deactivate-gadget :after ((gadget activate/deactivate-repaint-mixin))
-  (dispatch-repaint gadget (sheet-visible-region gadget)))
+(defmethod activate-gadget :around ((gadget activate/deactivate-repaint-mixin))
+  (call-and-repaint-gadget gadget #'call-next-method))
+
+(defmethod deactivate-gadget :around ((gadget activate/deactivate-repaint-mixin))
+  (call-and-repaint-gadget gadget #'call-next-method))
 
 (defclass value-changed-repaint-mixin ()
   ()
@@ -64,11 +69,13 @@
   (:documentation
    "Mixin class for composite gadgets which (de)activate their children."))
 
-(defmethod activate-gadget :after ((gadget activate/deactivate-children-mixin))
-  (mapc #'activate-gadget (sheet-children gadget)))
+(defmethod activate-gadget :around ((gadget activate/deactivate-children-mixin))
+  (unwind-protect (call-next-method)
+    (mapc #'activate-gadget (sheet-children gadget))))
 
-(defmethod deactivate-gadget :after ((gadget activate/deactivate-children-mixin))
-  (mapc #'deactivate-gadget (sheet-children gadget)))
+(defmethod deactivate-gadget :around ((gadget activate/deactivate-children-mixin))
+  (unwind-protect (call-next-method)
+    (mapc #'deactivate-gadget (sheet-children gadget))))
 
 ;;; Common behavior on `basic-gadget'
 

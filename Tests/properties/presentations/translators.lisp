@@ -243,6 +243,21 @@ LEVELS. Return the first table and the candidates."
              (holds (same-presentations-set-p
                      expected (presentations-find from to (aref tables index)))))))))))
 
+(define-command-table presentations-priorities :inherit-from nil)
+
+(define-presentation-translator literal-nil
+    (integer integer presentations-priorities :priority nil) (object) object)
+
+(defproperty presentations.translators.nil-priority
+    ((priority (gen-integer-in -10 10)))
+    (:suite :mcclim.properties.presentations)
+  (define-presentation-translator computed-priority
+      (integer integer presentations-priorities :priority (unless (zerop priority) priority))
+      (object) object)
+  (let ((found (presentations-find :integer :integer 'presentations-priorities)))
+    (holds (equal (mapcar #'climi::priority found)
+                  (list (max priority 0) (min priority 0))))))
+
 ;;; Translators that tie completely, after 23.7.2 and Genera: those of the table
 ;;; itself, then inherited ones, each in the order of definition.
 
@@ -416,6 +431,40 @@ LEVELS. Return the first table and the candidates."
         (classify :applies)
         (holds (presentations-expected-match-p descriptor type object context-type))))))
 
+(define-command-table presentations-menu :inherit-from nil)
+
+(define-presentation-translator menu-integer
+    (integer integer presentations-menu
+     :documentation ((object context-type stream) (prin1 context-type stream)))
+    (object) object)
+
+(defclass presentations-menu-frame (presentations-frame)
+  ((expected :initarg :expected :reader presentations-menu-expected)))
+
+(defmethod frame-manager ((frame presentations-menu-frame)) frame)
+
+(defmethod frame-manager-menu-choose ((frame presentations-menu-frame) items
+                                      &key printer &allow-other-keys)
+  (let ((item (first items))
+        (expected (prin1-to-string (presentations-menu-expected frame))))
+    (holds (equal (getf (rest item) :documentation) expected))
+    (holds (equal (with-output-to-string (stream) (funcall printer item stream)) expected))
+    (first item)))
+
+(defproperty presentations.translators.menu-context
+    ((type (gen-member 'integer 'rational 'number '(integer 0 9))))
+    (:suite :mcclim.properties.presentations)
+  (let* ((*application-frame* (make-instance 'presentations-menu-frame
+                                            :table (find-command-table 'presentations-menu)
+                                            :expected type))
+         (*pointer-documentation-output* nil)
+         (presentation (presentations-make-presentation 5 '(:ptype :integer))))
+    (holds (eql 5 (with-input-context (type :override t) (object)
+                      (with-input-context ('string) ()
+                          (call-presentation-menu presentation *input-context*
+                                                  *application-frame* nil nil nil))
+                    (integer object))))))
+
 ;;; Lookup through a frame
 
 (defproperty presentations.translators.applicable
@@ -504,6 +553,36 @@ LEVELS. Return the first table and the candidates."
                (holds (eq result object))
                (when (or (eq context t) (eq context type))
                  (holds (eq name 'climi::default-translator)))))))))
+
+(define-command-table presentations-arguments :inherit-from nil)
+
+(define-presentation-translator mixed-case-arguments
+    (integer integer presentations-arguments
+     :tester ((object cl-user::|Context-Type|) (eq cl-user::|Context-Type| 'integer))
+     :documentation ((object cl-user::|sTream| |x|)
+                     (declare (ignore object))
+                     (princ |x| cl-user::|sTream|))
+     :pointer-documentation ((object |stream| cl-user::|y|)
+                             (princ cl-user::|y| |stream|)))
+    (object cl-user::|X| |y| |Event|)
+  (declare (ignore |Event|))
+  (+ object cl-user::|X| |y|))
+
+(defproperty presentations.translators.argument-names
+    ((x (gen-integer-in 0 99)) (y (gen-integer-in 0 99)))
+    (:suite :mcclim.properties.presentations)
+  (let ((translator (find-presentation-translator 'mixed-case-arguments
+                                                'presentations-arguments))
+        (presentation (presentations-make-presentation 1 '(:ptype :integer))))
+    (holds (test-presentation-translator translator presentation 'integer nil nil x y))
+    (holds (= (+ 1 x y)
+              (call-presentation-translator translator presentation 'integer nil nil nil x y)))
+    (flet ((document (kind)
+             (with-output-to-string (stream)
+               (document-presentation-translator translator presentation 'integer nil nil nil
+                                                 x y :stream stream :documentation-type kind))))
+      (holds (equal (document :normal) (princ-to-string x)))
+      (holds (equal (document :pointer) (princ-to-string y))))))
 
 ;;; Which translator a click runs when input contexts are nested. As on Genera, the
 ;;; smallest presentation that matches any context is the first choice, and a higher

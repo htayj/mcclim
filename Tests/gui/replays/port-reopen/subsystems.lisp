@@ -1,0 +1,17 @@
+(in-package #:clim-user)
+
+(defun active-subsystems ()
+  (sdl2-ffi.functions:sdl-was-init 0))
+
+(let* ((first (find-port))
+       (second (find-port :server-path '(:sdl2 :version :second)))
+       (wanted (logior sdl2-ffi:+sdl-init-video+ sdl2-ffi:+sdl-init-events+)))
+  (assert (not (eq first second)))
+  (assert (= wanted (active-subsystems)))
+  (destroy-port first)
+  (assert (= wanted (active-subsystems)))
+  (assert (plusp (graft-width (find-graft :port second))))
+  (destroy-port second)
+  (assert (zerop (active-subsystems)))
+  (find-port)
+  (assert (= wanted (active-subsystems))))
