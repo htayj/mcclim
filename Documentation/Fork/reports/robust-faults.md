@@ -54,6 +54,7 @@ Property names are without `robust.null.` or `robust.raster.`.
 | `graph-is-drawn-at-once` | A graph drawn by a command into the interactor lacks some pixels until a repaint. No fault is needed | Not traced. One node is right, two levels are not | Window equals repaint |
 | `translated-text-is-drawn-at-once` | The same for text inside `with-translation` | Not traced | Window equals repaint |
 | `fault-two-frames scrolled` (CLX) | A scrolling interactor draws over the border above it, one row high | Not traced. Clearing the pane does not mend it; a repaint of the window does | Window equals repaint |
+| Small letters before large ones | On one line, letters written before an `indenting-output` or an `updating-output` keep their baseline if larger letters follow inside it; they stand too high. Found by `formatting.indenting.keeps-line-heights`, which begins large letters on a new line for this reason | Each text record places its own letters; one that is closed does not move, `finish-text-output-record` in `Toolkits/CLIM/extended-output/record-stream.lisp` | One baseline for the line, as without the indentation. Not asked on Genera |
 
 Causes come from backtraces and reading the code. No fix was tried.
 

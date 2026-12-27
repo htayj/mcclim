@@ -89,6 +89,11 @@ and raster images are for output.
   - Do: nothing if a line break or `fresh-line` follows the table. A program that sets only the x of
     the cursor to begin a new line now writes over the last row: use `fresh-line`. Text that shall stand beside the
     first row needs a cell of its own, or `:move-cursor nil` and a cursor that you set.
+- **After a graph the text goes on at its last line,** as after a table. (G) This holds for
+  `format-graph-from-roots` and `format-graph-from-root`.
+  - Before: the cursor was at the lower right corner. Text written at once stood below the graph, and
+    `fresh-line` left an empty line.
+  - Do: nothing if a line break or `fresh-line` follows the graph. Otherwise add `fresh-line`.
 - **`replay` does not record what it draws.** (S, F) Do: add the record to the history yourself if
   you used `replay` to copy it.
 - **A record whose edges you set yourself.** Before, the parent found the new size by a walk over all
@@ -276,7 +281,12 @@ and raster images are for output.
 - The body inside one with `:all-new t` is kept if its `:cache-value` is the same, as before. (G; S and
   F let it run) Do: give it a new `:cache-value`.
 - An `updating-output` body with a line break runs again, also with the same `:cache-value`, if its
-  first line starts at another column than before. Its text moved sideways as a whole.
+  first line starts at another column than before. Its text moved sideways as a whole. A body runs
+  again too if something higher than text stands before it on its line and has another height now.
+- A line break in `updating-output` or in a presentation passes all that is on the line, also a border,
+  graphics or larger text. It passed one line of text, and the next line was drawn over the rest.
+- After `indenting-output`, text goes on where it was, also if it ended exactly at the indentation. It
+  went back to the margin and was drawn over the line.
 - A pane shows its output before the frame waits, also without `finish-output`. Use
   `with-output-buffered` to hold it back.
 - What a display function draws without recording stays on an incremental pane until that place is
