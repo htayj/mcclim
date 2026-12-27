@@ -368,7 +368,7 @@
   (multiple-value-bind (x y same-screen-p child mask)
       (xlib:query-pointer (clx-port-window port))
     (declare (ignore x y same-screen-p child))
-    (clim-xcommon:x-event-state-modifiers port mask)))
+    (values (clim-xcommon:x-event-state-modifiers port mask))))
 
 (defmethod port-grab-pointer ((port clx-basic-port) pointer sheet
                               &key multiple-window)

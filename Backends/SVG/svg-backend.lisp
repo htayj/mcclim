@@ -673,7 +673,7 @@
     (:device +identity-transformation+)
     (:inches (make-scaling-transformation dpi dpi))
     (:millimeters (make-scaling-transformation (/ dpi 25.4) (/ dpi 25.4)))
-    (:screen (make-scaling-transformation width height))))
+    ((:screen-sized :screen) (make-scaling-transformation width height))))
 
 ;;; The constructor is used as a converter - it is possible to supply any valid
 ;;; combination of the orientation and units and the created graft will have its
@@ -713,7 +713,7 @@
       (:device native-width)
       (:inches (/ native-width (density graft)))
       (:millimeters (* (/ native-width (density graft)) 25.4))
-      (:screen 1))))
+      ((:screen-sized :screen) 1))))
 
 (defmethod graft-height ((graft svg-graft) &key (units :device))
   (let ((native-height (bounding-rectangle-height (sheet-native-region graft))))
@@ -721,7 +721,7 @@
       (:device native-height)
       (:inches (/ native-height (density graft)))
       (:millimeters (* (/ native-height (density graft)) 25.4))
-      (:screen 1))))
+      ((:screen-sized :screen) 1))))
 
 ;;; When SCALE-TO-FIT is T then all output is transformed so that its bounding
 ;;; rectangle is the same as the graft native region. Transformation must
