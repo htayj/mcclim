@@ -232,6 +232,21 @@ and raster images are for output.
 
 - See "Keys have the same names" above. Nothing else in the backend needs a change.
 
+## Ports
+
+- **`destroy-port` ends the frames of the port.** (F)
+  - Before: they stayed on the dead port with their frame manager, and a running one waited for ever.
+  - Now: every frame ends `:disowned`, without a frame manager. `run-frame-top-level` returns in the
+    process of the frame, without an error. The frame can run again on another port.
+  - Do: nothing, if you end your frames before the port. Otherwise expect that
+    `run-frame-top-level` returns, and do not use the frame manager of the frame afterwards.
+- **`destroy-port` can take up to two seconds.** (own) It waits that long for a command that does not
+  return, and then takes the windows of its frame away. It does not wait in a command of a frame on
+  this port, or in the event process.
+- **The frame manager of an ended port takes no frames.** (own) `adopt-frame`, and
+  `make-application-frame` with this `:frame-manager`, signal `climi::port-is-terminated`. Do: ask
+  `find-frame-manager` again, and do not keep a frame manager longer than its port.
+
 ## Threads
 
 - **One process at a time lays out a frame.** (own)
@@ -345,10 +360,14 @@ and raster images are for output.
 - A window appears straight in the place its frame gives. It appeared at 0 0 before and then moved.
   Under a window manager the place is that of the whole window with its title bar, as on CLX, no
   longer that of its contents.
+- A program ends while frames still run in other processes. It could hang before.
+- A request after the last port is gone signals `mcclim-sdl2::sdl2-loop-ended`. It was a plain error.
 
 ## CLX
 
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
+  That is one `climi::frame-port-terminated`, also when a command is drawing at that moment. Frames
+  that do not run are disowned.
 - Pixmaps of patterns that are collected are freed.
 - Clipping to a rectangle covers the same pixels as filling it.
 - A program can give its window any size, also under a window manager that keeps to limits.
