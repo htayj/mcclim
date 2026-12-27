@@ -53,30 +53,32 @@
 
 (defvar *preparation-timeout* 30)
 
-(defun prepare-window (class port)
-  ;; The default top level redisplays the panes and starts reading input
-  ;; before handling this event. Do not guess how long painting will take.
+(defun run-preparation-frame (class port notify)
+  (let* ((*default-frame-manager* nil)
+         (*default-server-path* (port-server-path port))
+         (manager (find-frame-manager :port port))
+         (frame (make-application-frame class :frame-manager manager))
+         (sheet (frame-top-level-sheet frame)))
+    ;; The default top level redisplays the panes and starts reading input
+    ;; before handling this event. Do not guess how long painting will take.
+    (queue-event sheet (make-instance 'lambda-event :sheet sheet :thunk notify))
+    (run-frame-top-level frame :port port)))
+
+(defun prepare-window (class port firstp)
   (let ((ready (sb-thread:make-semaphore))
         (process nil)
         (handled nil))
-    (flet ((run ()
-             (unwind-protect
-                  (handler-case
-                      (let* ((*default-frame-manager* nil)
-                             (*default-server-path* (port-server-path port))
-                             (manager (find-frame-manager :port port))
-                             (frame (make-application-frame class :frame-manager manager))
-                             (sheet (frame-top-level-sheet frame)))
-                        (queue-event sheet (make-instance 'lambda-event :sheet sheet
-                                             :thunk (lambda ()
-                                                      (setf handled t)
-                                                      (sb-thread:signal-semaphore ready))))
-                        (run-frame-top-level frame :port port)
-                        nil)
-                    (error (condition) condition))
-               (sb-thread:signal-semaphore ready))))
+    (labels ((notify ()
+               (setf handled t)
+               (sb-thread:signal-semaphore ready))
+             (run ()
+               (unwind-protect
+                    (handler-case (progn (run-preparation-frame class port #'notify) nil)
+                      (error (condition) condition))
+                 (sb-thread:signal-semaphore ready))))
       (unwind-protect
            (progn
+             (when firstp (prepare-null-frame))
              (setf process (make-process #'run :name "Prepare window"))
              (unless (sb-thread:wait-on-semaphore ready :timeout *preparation-timeout*)
                (error "Timed out waiting for ~S to handle an event." class)))
@@ -109,10 +111,11 @@ Run before starting any other work, with no open ports."
            (unless (member (first path) '(:clx-ttf :sdl2))
              (error "Use :CLX-TTF or :SDL2 to prepare a window."))
            (when *all-ports* (error "Close all open ports before preparing a window."))
-           (prepare-null-frame)
-           (dolist (class (alexandria:ensure-list (or frame-class 'sample-window)))
-             (prepare-window class (preparation-port path))
-             (when *all-ports* (error "~S left open ports. Do not save this image." class)))))
+           (unless *multiprocessing-p* (error "Preparing a window requires multiprocessing."))
+           (loop for class in (alexandria:ensure-list (or frame-class 'sample-window))
+                 for firstp = t then nil
+                 do (prepare-window class (preparation-port path) firstp)
+                    (when *all-ports* (error "~S left open ports. Do not save this image." class)))))
         (frame-class (error "Supply :SERVER-PATH when preparing a frame class."))
         (t (prepare-null-frame)))
   (values))
