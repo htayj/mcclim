@@ -708,7 +708,6 @@ The following symbols are exported from the @cl{clouseau} package:
 * Funtions for Invoking Clouseau::
 * Functions for Extending Clouseau::
 * Other Functions::
-* Deprecated Functions::
 @end menu
 
 @node Funtions for Invoking Clouseau
@@ -746,64 +745,3 @@ on the following generic functions:
 
 @include docstrings/fun-clouseau-inspect-object.texi
 
-@node Deprecated Functions
-@subsubsection Deprecated Functions
-
-A previous version of Clouseau provided the following functions and
-macros which are now deprecated:
-
-@deffn {Generic Function} {@symbol{inspect-object-briefly,clouseau}} object pane
-
-A brief version of @genfun{inspect-object}. The output should be short,
-and should try to fit on one line.
-
-@cartouche
-@b{Deprecated}
-
-A method on @genfunref{clouseau:inspect-object-using-state} specialized
-to style @t{(eql :collapsed)} should be used instead
-@end cartouche
-@end deffn
-
-@deffn {Macro} {@symbol{inspector-table,clouseau}} (object pane) header \body body
-
-Present @cl{object} in tabular form on @cl{pane}, with @cl{header}
-evaluated to print a label in a box at the top. @cl{body} should output
-the rows of the table, possibly using @cl{inspector-table-row}.
-
-@cartouche
-@b{Deprecated}
-
-@fmacro{clim:formatting-table} should be used instead.
-@end cartouche
-@end deffn
-
-@deffn {Macro} {@symbol{inspector-table-row,clouseau}} (pane) left right
-
-Output a table row with two items, produced by evaluating @cl{left} and
-@cl{right}, on @cl{pane}. This should be used only within
-@cl{inspector-table}.
-
-When possible, you should try to use this and @cl{inspector-table} for
-consistency, and because they handle quite a bit of effort for you.
-
-@cartouche
-@b{Deprecated}
-
-@funref{clouseau:format-place-row} should be used instead.
-@end cartouche
-@end deffn
-
-@deffn {Generic Function} {@symbol{define-inspector-command,clouseau}} name args &rest body
-
-This is just an inspector-specific version of
-@genfun{define-command}. If you want to define an inspector command for
-some reason, use this.
-
-@cartouche
-@b{Deprecated}
-
-@fmacro{clim:define-command} with @cl{:command-table clouseau:inspector}
-should be used instead.
-@end cartouche
-@end deffn
