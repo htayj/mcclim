@@ -328,6 +328,23 @@
     (gadget-view +gadget-dialog-view+)
     ((or textual-view view) +textual-dialog-view+)))
 
+(defun erase-inline-dialog (dialog stream position)
+  "Leave STREAM as it was when its cursor was at POSITION, before DIALOG."
+  (stream-close-text-output-record stream)
+  (when-let ((record (av-record dialog)))
+    (erase-output-record record stream nil)
+    ;; Decache all queries to avoid values leaking to other AV
+    ;; calls with coinciding QUERY-IDENTIFIERs. -- jd 2025-12-12
+    (map-over-updating-output
+     (lambda (rec)
+       (when-let ((pcache (parent-cache rec)))
+         (delete-from-map pcache
+                          (output-record-unique-id rec)
+                          (output-record-id-test rec))))
+     record nil))
+  (setf (stream-cursor-position stream) (values-list position))
+  (finish-output stream))
+
 (defun invoke-accepting-values (stream continuation &rest args
                                 &key own-window view
                                      x-position y-position width height
@@ -344,6 +361,7 @@
     (if own-window
         (run-frame-top-level frame)
         (let* ((pane-frame (pane-frame stream))
+               (position (multiple-value-list (stream-cursor-position stream)))
                (old-pretty (frame-pretty-name pane-frame))
                (new-pretty (format nil "~a - Accepting Values" old-pretty)))
           (letf (((frame-command-table pane-frame) (frame-command-table frame))
@@ -353,22 +371,7 @@
             (orf view (ensure-dialog-view (stream-default-view stream)))
             (setf (stream-default-view frame) view)
             (unwind-protect (accept-values-top-level frame)
-              (when-let ((record (av-record frame)))
-                (multiple-value-bind (cx cy)
-                    (output-record-start-cursor-position record)
-                  (erase-output-record record stream nil)
-                  ;; Decache all queries to avoid values leaking to other AV
-                  ;; calls with coinciding QUERY-IDENTIFIERs. -- jd 2025-12-12
-                  (map-over-updating-output
-                   (lambda (rec)
-                     (when-let ((pcache (parent-cache rec)))
-                       (delete-from-map pcache
-                                        (output-record-unique-id rec)
-                                        (output-record-id-test rec))))
-                   record nil)
-                  (setf (stream-cursor-position stream)
-                        (values cx cy))
-                  (finish-output stream)))))))))
+              (erase-inline-dialog frame stream position)))))))
 
 
 ;;; Support for ALIGN-PROMPTS.

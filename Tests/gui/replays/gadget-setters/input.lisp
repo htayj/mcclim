@@ -18,6 +18,15 @@
                      :output :string)
    :junk-allowed t))
 
+(defun colors-around (name x y)
+  "How many colors the picture NAME has in a small square around X and Y."
+  (parse-integer
+   (uiop:run-program (list "magick" (path name)
+                           "-crop" (format nil "30x30+~D+~D" (- x 15) (- y 15))
+                           "-format" "%k" "info:")
+                     :output :string)
+   :junk-allowed t))
+
 (defun click-button (places index)
   (apply #'click (subseq places (+ 2 (* 2 index)) (+ 4 (* 2 index)))))
 
@@ -36,6 +45,8 @@
          (ink (progn (away) (snap "shown") (step-to shown "INK" "ink")))
          (turned (step-to ink "TURNED" "turned"))
          (other (step-to turned "OTHER" "other")))
+    (assert (< 1 (colors-around "shown" (elt shown 10) (elt shown 11))) ()
+            "The vertical slider is not visible")
     (assert (equal shown ink) () "Another ink moved the panes")
     (assert (zerop (ink-pixels "shown" "red")))
     (assert (plusp (ink-pixels "ink" "red")) () "The first line is not red")
