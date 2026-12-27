@@ -396,9 +396,8 @@ connection concerns the loop itself."
         (tch:push-queue reply queue)))
     reply))
 
-(defun sdl2-loop-ended-p ()
-  (let ((process *initialized-p*))
-    (not (and process (clim-sys:process-state process)))))
+(defun sdl2-loop-ended-p (process)
+  (not (and process (clim-sys:process-state process))))
 
 (defun refuse-request ()
   "Signal that nobody answers. While the program ends, return NIL instead: its processes are
@@ -406,10 +405,11 @@ being terminated, and the requests come from their cleanup."
   (unless *process-exits-p*
     (cerror "Ignore request" 'sdl2-loop-ended)))
 
-(defun await-reply (queue)
+(defun await-reply (queue process)
+  "Wait for what PROCESS answers. Another loop may have started since the request."
   (loop
     ;; The loop may send its last reply and end while this process waits.
-    (let ((ended (sdl2-loop-ended-p)))
+    (let ((ended (sdl2-loop-ended-p process)))
       (multiple-value-bind (reply answeredp) (tch:try-pop-queue queue :timeout (if ended 0 0.5))
         (cond (answeredp
                (return (reply-value reply)))
@@ -423,7 +423,7 @@ being terminated, and the requests come from their cleanup."
 ;;; FIXME we want to return multiple values from handlers
 (defmacro define-sdl2-request (name args &body body)
   (assert (null (intersection args lambda-list-keywords)))
-  (alx:with-gensyms (sync queue timeout)
+  (alx:with-gensyms (sync queue process timeout)
     (let ((event-type (intern (format nil "CLIM-~a" name) :keyword))
           (user-data `(list ,@args :synchronize ,queue))
           (user-data-no-sync `(list ,@args)))
@@ -435,17 +435,18 @@ being terminated, and the requests come from their cleanup."
               (handle-sdl2-event ,event-type ,user-data-no-sync))
              (*connection-lost-p*
               (error 'sdl2-connection-lost))
-             ((sdl2-loop-ended-p)
+             ((sdl2-loop-ended-p *initialized-p*)
               (refuse-request))
              ((null ,sync)
               (sdl2:push-user-event ,event-type ,user-data-no-sync)
               nil)
              ((let ((,queue (tch:make-queue))
+                    (,process *initialized-p*)
                     (,timeout (and (numberp ,sync) ,sync)))
                 (sdl2:push-user-event ,event-type ,user-data)
                 (if ,timeout
                     (reply-value (tch:try-pop-queue ,queue :timeout ,timeout))
-                    (await-reply ,queue))))))
+                    (await-reply ,queue ,process))))))
          (define-sdl2-handler (^event ,event-type) ,args
            (assert-sdl2-thread)
            (block ,name ,@body))))))
