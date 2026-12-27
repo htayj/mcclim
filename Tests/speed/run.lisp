@@ -3,8 +3,8 @@
 
 (handler-bind ((warning #'muffle-warning))
   (asdf:load-system "mcclim")
-  (unless (equal (uiop:getenv "MCCLIM_SPEED_BACKEND") "clx")
-    (asdf:load-system (format nil "mcclim-~A" (uiop:getenv "MCCLIM_SPEED_BACKEND")))))
+  (when (equal (uiop:getenv "MCCLIM_SPEED_BACKEND") "sdl2")
+    (asdf:load-system "mcclim-sdl2")))
 (assert-loaded-from-checkout)
 
 (unless (uiop:getenvp "MCCLIM_SPEED_BUILD")
