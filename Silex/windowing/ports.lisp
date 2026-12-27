@@ -681,7 +681,7 @@
 
 (defmethod port-grab-pointer ((port basic-port) pointer sheet &key multiple-window)
   (declare (ignore pointer sheet multiple-window))
-  (warn "Port ~A has not implemented pointer grabbing." port))
+  nil)
 
 (defmethod port-grab-pointer :around ((port basic-port) pointer sheet &key multiple-window)
   (declare (ignore pointer))
@@ -694,7 +694,7 @@
 
 (defmethod port-ungrab-pointer ((port basic-port) pointer sheet)
   (declare (ignore pointer sheet))
-  (warn "Port ~A  has not implemented pointer grabbing." port))
+  nil)
 
 (defmethod port-ungrab-pointer :around ((port basic-port) pointer sheet)
   (declare (ignore pointer sheet))

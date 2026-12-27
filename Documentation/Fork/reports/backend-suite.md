@@ -21,18 +21,36 @@ time, and `null`. No library code is changed.
 | `graft.screen-is-one` | 1 in `:screen-sized` |
 | `refusal.*` | a missing capability returns `nil`, changes nothing and does not warn |
 
-Known failures, all on `null`:
+Nine of these failed on `null` when the suite was new. The next section mends them.
 
-| Property | Symptom |
-|---|---|
-| `port.modifier-state` | `nil` instead of 0 |
-| `graft.region-is-its-size`, `graft.units-agree`, `graft.screen-is-one` | the size is `nil` in every unit |
-| `refusal.stacking`, `refusal.title`, `refusal.icon` | no method applies |
-| `refusal.pointer-warp` | the default method of the core signals an error |
-| `refusal.grab-is-silent` | the default method of the core warns, then refuses as agreed |
+Each property has a planted defect, in `scripted` or, for the refusals that `scripted`
+does not have, in `null`.
 
-The last two are in the core, not in the Null backend.
+## The mends that step 1 asked for
 
-Planted defects: 13, twelve in `scripted` and one, a grab that is claimed, in `null`. The
-known failures on `null` have none: a property that fails already cannot catch one. The
-properties for stacking, title, icon and pointer warp run on no other subject so far.
+> **For applications: a program on the Null backend has a screen of 1920 by 1080.**
+> Before, `graft-width` and `graft-height` returned `nil` and the region of the graft was
+> 100 by 100. A frame without a size of its own is now at most as large as that screen, as
+> on the other backends.
+
+> **For applications: a backend without grabs or without a way to move the pointer says so
+> by returning `nil`.** Before, `port-grab-pointer` warned and setting
+> `pointer-screen-position` or `pointer-position` was an error. `with-pointer-grabbed`
+> still warns that it has no grab.
+
+| Where | Before | Now |
+|---|---|---|
+| Null: `graft-width`, `graft-height` | `nil` | 1920 by 1080 at 96 dots per inch, in all four units; the region is the same |
+| Null: `port-modifier-state` | `nil` | 0 |
+| Null: `raise-mirror`, `bury-mirror`, `set-mirror-name`, `set-mirror-icon` | no method | `nil` |
+| Core: `(setf pointer-screen-position)` on a pointer that cannot be moved | an error | `nil` |
+| Core: `port-grab-pointer`, `port-ungrab-pointer` on a port without grabs | a warning | `nil` |
+| SVG: size of the graft in `:screen-sized`, and a graft with these units | an error; only `:screen` was known | 1; `:screen` still works |
+| SDL2: `process-next-event` with a timeout, in a program without processes | divided the seconds by 1000, so that anything below 1000 s was no wait at all | waits for that time, also when events arrive that mean nothing to CLIM |
+
+The first five rows and SVG are held by the backend suite, SDL2 by the replay
+`port-timeout`.
+
+SVG is a subject of the suite from here on. It has two known failures: `find-port` with
+the same path gives a new port each time, because the path gets an id of its own, and
+`port-modifier-state` has no method.
