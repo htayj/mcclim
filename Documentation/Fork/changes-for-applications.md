@@ -371,6 +371,11 @@ and raster images are for output.
 
 ## SDL2
 
+- **Copy and paste now share text with other programs.** Control-C copies, Control-Y yanks,
+  and the middle button pastes the primary selection (SDL 2.26 or later). This includes the
+  Listener, text fields and text editors. SDL takes a copy at publication. Closing the pane or
+  releasing the selection does not erase the desktop copy. Use `:local-selection` for private
+  data. A paste from an unresponsive X client can pause all SDL2 frames for a second per chunk.
 - The screensaver can start. `SDL_VIDEO_ALLOW_SCREENSAVER=0` in the environment prevents it.
 - Fonts follow the resolution of the screen, or 96 dots per inch. It was fixed at 72.
 - Windows send map and unmap events, and `bury-frame` works on X11.

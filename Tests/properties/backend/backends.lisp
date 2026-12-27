@@ -26,7 +26,7 @@
   :systems '("mcclim-sdl2")
   :display t
   :lacks '(:inner-mirrors :geometry-is-final :iconify-events :buffering
-           :external-clipboard :pages :single-process))
+           :pages :single-process))
 
 ;;; Backends that write a picture or a file. Their port is of use only inside the
 ;;; output to a drawing stream.

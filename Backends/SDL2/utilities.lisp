@@ -61,6 +61,7 @@
 ;;; https://wiki.libsdl.org/SDL_Event
 (defvar *event-type-accessors*
   '(((:audiodeviceadded :audiodeviceremoved)                                     :adevice)
+    ((:clipboardupdate)                                                          :common)
     ((:controlleraxismotion)                                                     :caxis)
     ((:controllerbuttondown :controllerbuttonup)                                 :cbutton)
     ((:controllerdeviceadded :controllerdeviceremoved :controllerdeviceremapped) :cdevice)
