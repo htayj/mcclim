@@ -124,7 +124,8 @@ interface management system."
                              (:file "frame-flush")
                              (:module "locks"
                               :serial t
-                              :components ((:file "ports")))
+                              :components ((:file "ports")
+                                           (:file "queues")))
                              (:file "text-formatting")
                              (:file "text-styles")
                              (:file "setf-star")

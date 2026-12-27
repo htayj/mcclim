@@ -69,6 +69,24 @@ running the real `port-terminated`. The bounded join failed before the change: �
 could not forget its port during initialization”. This exercises the dependency, not SDL2
 itself. Also checked by this suite: competing openers, a throw and early loss of a port.
 
+The port cases alone passed all 6 checks after the change.
+
+## A queue predicate can wait for a producer
+
+The concurrent queue used to run both peek predicates under its nonrecursive lock. In
+`Tests/locks/queues.lisp` the predicate wakes a producer and joins it. Both joins timed
+out before the fix; calling `queue-listen` on the same queue also signalled “Recursive
+lock attempt”. `queue-peek-if` now tests a snapshot of the list. `queue-peek-discarding`
+tests one head outside the lock and rechecks the cell and item before keeping or removing
+it. A prepend during the test must not be lost or hidden by the previous answer.
+
+Neither peek holds **any queue or schedule lock** for the predicate. It may inspect the
+same queue or take an application lock. A non-discarding peek can report an item since
+removed. A discarding peek may retry a predicate if another process changes the head;
+a predicate that continually changes the head can prevent progress. The caller's own
+outer locks are still held. This change does not move event compression out of the lock:
+methods used for event data and region arithmetic there must not wait for a producer.
+
 ## Limits of the audit
 
 These are source paths, not a proof that arbitrary methods, handlers or foreign libraries cannot
