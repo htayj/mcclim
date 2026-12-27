@@ -25,6 +25,13 @@ notes for applications are in `../../reports/missing-names.md`.
 - **A setter of a shown pane shows.** `(setf gadget-label)`, `(setf pane-foreground)`,
   `(setf pane-text-style)`, `(setf stream-output-history)` and `(setf silica:gadget-editable-p)`
   paint the pane, and it gets the space it needs within the window. Genera only stores the value.
+- **Rows and cells start with a local cursor.** With a table at 50,30, `stream-cursor-position`
+  starts at 50,30 in the table body here and on Genera. In the row and cell bodies it starts at
+  0,0 here, also for a table inside a cell. On Genera it stays at 50,30 even in the second row,
+  the second column and the nested table. The probe reads 58,30 after a single `a`, 98,44 after
+  two rows of two cells and 74,44 after the inner table, 90,44 after the outer one on Genera.
+  See `Tests/properties/formatting/genera/table-bodies.lisp`. Changing the local origin could
+  move text relative to graphics that programs draw at 0,0.
 - **`command-callback` waits** until the frame reads its next command. In Franz the gadget beeps
   when the frame is busy.
 - **`display-invalid-queries` does nothing by default;** the fields turn red. Franz shows a
