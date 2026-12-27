@@ -31,10 +31,11 @@
   (and (consp form) (null (cdr (last form)))))
 
 (defun details (qualifiers lambda-list)
-  (format nil "~{~(~S~) ~}~(~S~)" qualifiers
-          (loop for item in lambda-list
-                until (member item lambda-list-keywords)
-                collect (if (and (consp item) (consp (cdr item))) (second item) t))))
+  (let ((*print-pretty* nil))
+    (format nil "~{~(~S~) ~}~(~S~)" qualifiers
+            (loop for item in lambda-list
+                  until (member item lambda-list-keywords)
+                  collect (if (and (consp item) (consp (cdr item))) (second item) t)))))
 
 (defun map-definitions (function form path)
   "Call FUNCTION with kind, name, details, path and index of the body of each function and
@@ -231,7 +232,8 @@ method that FORM, which is at PATH in its file, defines."
        (definitions (add-mentions
                      (loop for file being the hash-keys of table using (hash-value value)
                            nconc (measured-definitions file (car value) (cdr value)))))
-       (never (sort (remove :never definitions :test-not #'eq :key #'m-state) #'likelier-p))
+       (never (sort (copy-list (remove :never definitions :test-not #'eq :key #'m-state))
+                    #'likelier-p))
        (list (merge-pathnames "never-entered.tsv" *directory*)))
   (print-table definitions)
   (write-list never list)
