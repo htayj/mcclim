@@ -1,11 +1,17 @@
 (in-package "GUI-DRIVER")
 
+(defun window-under-pointer ()
+  (let ((answer (first (xd "getmouselocation"))))
+    (princ-to-string (parse-integer answer :start (+ (search "window:" answer) 7)
+                                           :junk-allowed t))))
+
 (defun host-on-top-p ()
-  (let* ((answer (first (xd "getmouselocation")))
-         (window (parse-integer answer :start (+ (search "window:" answer) 7)
-                                       :junk-allowed t)))
-    (format t "~&UNDER THE POINTER ~D, HOST ~A~%" window *win*)
-    (= window (parse-integer *win*))))
+  "A window manager has a frame of its own under the pointer, but lists the windows."
+  (let ((window (if (window-manager)
+                    (first (last (root-windows "_NET_CLIENT_LIST_STACKING")))
+                    (window-under-pointer))))
+    (format t "~&ON TOP ~A, HOST ~A~%" window *win*)
+    (equal window *win*)))
 
 (defun expect-on-top (host-p)
   (unless (wait-until (lambda () (eq host-p (host-on-top-p))) :timeout 5)
