@@ -811,7 +811,8 @@ that many were made."
     (flet ((wait-function ()
              (incf waits)
              ;; Move the alarm to the present after the initial queue poll.
-             (when (eq first :timer) (setf (climi::event-schedule-time queue) 0))
+             (when (and (eq first :timer) (climi::event-schedule-time queue))
+               (setf (climi::event-schedule-time queue) 0))
              (eq first :wait-function)))
       (multiple-value-bind (result reason)
           (funcall (if listen #'event-listen-or-wait #'event-read-with-timeout)
