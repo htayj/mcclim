@@ -1310,3 +1310,22 @@ of the frame follow.
 
 - Menus and dialogs take the colours of the frame that calls them. In Franz they do not.
 - A pane does not take colours from the panes around it, only from its frame.
+
+### Edges
+
+Edges, scroll bars and the texts of inactive gadgets were drawn in fixed greys. When a pane takes its
+background from the frame, they are shades of that background now. A pane with a background of its own
+keeps the greys, and with the usual grey as the option of the frame the picture is the usual one.
+
+- An outlined pane draws its line in the foreground of the frame. Raised and lowered panes take the
+  background of the frame.
+- The highlight of an inactive text is left out where it would have the colour of the background.
+- The borders `:inset` of text in a stream keep the fixed greys.
+
+### What was run
+
+- Properties in `Tests/properties/layout/colors.lisp`, with pins and planted defects: which source wins,
+  texts are visible on their ground, setters show at once, dialogs and recorded output, accessors and
+  initargs of a program, inactive texts, edges, and the usual picture for the usual grey.
+- The replay `frame-colors` on CLX and SDL2.
+- 12 older replays on both backends before and after: the pictures are the same to the byte.

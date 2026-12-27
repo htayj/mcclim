@@ -301,3 +301,31 @@
 (define-regression layout.gadget.wheel-moves-an-option-by-one.distance-in-floats
     layout.gadget.wheel-moves-an-option-by-one
   3 1 (1.0 -1.0 0.0))
+
+(define-regression layout.colors.inactive-texts-are-visible.white-on-black
+    layout.colors.inactive-texts-are-visible
+  (((push-button :label "abc") nil nil nil) ((scroll-bar :min-value 0 :max-value 9 :value 3 :thumb-size 3 :orientation :vertical) nil nil nil)
+   ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil nil))
+  (#.+white+ #.+black+ nil))
+
+(define-regression layout.colors.edges-are-shades-of-the-background.active
+    layout.colors.edges-are-shades-of-the-background
+  (((push-button :label "abc") nil nil nil) ((scroll-bar :min-value 0 :max-value 9 :value 3 :thumb-size 3 :orientation :vertical) nil nil nil)
+   ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil nil))
+  #.+white+ #.+royalblue4+ t)
+
+(define-regression layout.colors.edges-are-shades-of-the-background.inactive
+    layout.colors.edges-are-shades-of-the-background
+  (((push-button :label "abc") nil nil nil) ((scroll-bar :min-value 0 :max-value 9 :value 3 :thumb-size 3 :orientation :vertical) nil nil nil)
+   ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil nil))
+  #.+white+ #.+royalblue4+ nil)
+
+(define-regression layout.colors.usual-grey-gives-the-usual-picture.pin
+    layout.colors.usual-grey-gives-the-usual-picture
+  (((push-button :label "abc") nil nil nil) ((scroll-bar :min-value 0 :max-value 9 :value 3 :thumb-size 3 :orientation :vertical) nil nil nil)
+   ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil nil))
+  nil)
+
+(define-regression layout.colors.borders-follow-the-frame.pin
+    layout.colors.borders-follow-the-frame
+  #.+white+ #.+royalblue4+)

@@ -37,6 +37,7 @@
               '(list-pane :items ("ab" "cdefg" "h") :value "h")
               '(option-pane :items ("ab" "cdefg" "h") :value "h")
               '(text-field :value "abc")
+              '(scroll-bar :min-value 0 :max-value 9 :value 3 :thumb-size 3 :orientation :vertical)
               '(label-pane :label "abc")
               '(own-color-pane :label "abc")
               '(title-pane :title-string "abc")
@@ -115,6 +116,17 @@
   (when filled
     (note-color-drawing medium :ground left top right bottom)))
 
+(defmethod medium-draw-line* :after ((medium clim-null:null-medium) x1 y1 x2 y2)
+  (note-color-drawing medium :edge x1 y1 x2 y2))
+
+(defmethod medium-draw-lines* :after ((medium clim-null:null-medium) positions)
+  (apply #'note-color-drawing medium :edge (coerce positions 'list)))
+
+(defmethod medium-draw-polygon* :after
+    ((medium clim-null:null-medium) positions closed filled)
+  (declare (ignore closed filled))
+  (apply #'note-color-drawing medium :edge (coerce positions 'list)))
+
 (defun color-drawing (function)
   (let ((*color-drawing* (list :drawing)))
     (funcall function)
@@ -135,8 +147,9 @@
 (defun check-visible-texts (frame)
   (let ((grounds '()))
     (loop for (sheet kind ink nil . geometry) in (color-picture frame)
-          do (if (eq kind :ground)
-                 (push (list* sheet ink geometry) grounds)
+          do (case kind
+               (:ground (push (list* sheet ink geometry) grounds))
+               (:text
                  (destructuring-bind (x y text) geometry
                    (let ((ground (find-if (lambda (ground)
                                             (destructuring-bind (other ink x1 y1 x2 y2) ground
@@ -147,7 +160,8 @@
                      (holds (not (equalp ink (if ground
                                                  (second ground)
                                                  (ink-value (pane-background sheet)))))
-                            "~S of ~S is drawn in the color ~S it stands on" text sheet ink)))))))
+                            "~S of ~S is drawn in the color ~S it stands on"
+                            text sheet ink))))))))
 
 (defun gave-unreadable-colors-p (pane options)
   "Whether the program gave PANE a color that is the other one it gave or the default beside it."
@@ -372,3 +386,100 @@
                      (list (pane-foreground pane) (pane-background pane)
                            (pane-text-style pane)))))
      'own-initargs-frame :foreground ink :background ground :text-style style)))
+
+;;; Edges, and texts of inactive gadgets, are drawn in shades of the background.
+
+(defun usual-greys ()
+  (mapcar #'ink-value (list climi::*3d-dark-color* climi::*3d-normal-color*
+                            climi::*3d-light-color* climi::*3d-inner-color*)))
+
+(defun gen-strong-ink ()
+  (gen-member +black+ +white+ +red+ +royalblue4+ +lemonchiffon+))
+
+(defun gen-grey-pane ()
+  "A gadget that is black on the usual grey without any option."
+  (generator (tuple (gen-member '(push-button :label "abc")
+                                '(toggle-button :label "abc" :value t)
+                                '(slider :value 3 :min-value 0 :max-value 9
+                                         :show-value-p t :label "abc")
+                                '(option-pane :items ("ab" "cdefg" "h") :value "h")
+                                '(scroll-bar :min-value 0 :max-value 9 :value 3 :thumb-size 3
+                                             :orientation :vertical))
+                    (gen-member nil) (gen-member nil) (gen-member nil))))
+
+(defun deactivate-panes (frame)
+  (map-over-sheets (lambda (sheet)
+                     (when (typep sheet 'gadget)
+                       (deactivate-gadget sheet)))
+                   (frame-top-level-sheet frame)))
+
+(defproperty layout.colors.inactive-texts-are-visible
+    ((panes (tuple (gen-color-pane) (gen-color-pane) (gen-color-pane)))
+     (options (gen-color-options)))
+    (:suite :mcclim.properties.layout)
+  (when (some (lambda (pane) (gave-unreadable-colors-p pane options)) panes)
+    (discard))
+  (with-color-frame (frame panes options)
+    (deactivate-panes frame)
+    (let ((visible (make-hash-table :test #'equal)))
+      (loop for (sheet kind ink nil nil nil text) in (color-picture frame)
+            when (eq kind :text)
+              do (setf (gethash (list sheet text) visible)
+                       (or (gethash (list sheet text) visible)
+                           (not (equalp ink (ink-value (pane-background sheet)))))))
+      (maphash (lambda (key seen)
+                 (holds seen "The inactive text ~A of ~S cannot be seen" (second key) (first key)))
+               visible))))
+
+(defproperty layout.colors.edges-are-shades-of-the-background
+    ((panes (tuple (gen-grey-pane) (gen-grey-pane) (gen-grey-pane)))
+     (foreground (gen-strong-ink)) (background (gen-strong-ink)) (active (gen-boolean)))
+    (:suite :mcclim.properties.layout)
+  (with-color-frame (frame panes (list foreground background nil))
+    (unless active
+      (deactivate-panes frame))
+    (loop for (sheet kind ink) in (color-picture frame)
+          do (holds (not (member ink (usual-greys) :test #'equalp))
+                    "~S draws a ~(~A~) in the usual grey ~S" sheet kind ink))))
+
+(defun visible-picture (frame)
+  "The picture of FRAME without grounds that the next drawing of the same sheet covers."
+  (loop for (drawing . later) on (color-picture frame)
+        for (sheet kind nil nil . geometry) = drawing
+        for next = (find sheet later :key #'first)
+        unless (and (eq kind :ground) next (eq (second next) :ground)
+                    (equal geometry (nthcdr 4 next)))
+          collect (cons (type-of sheet) (rest drawing))))
+
+(defproperty layout.colors.usual-grey-gives-the-usual-picture
+    ((panes (tuple (gen-grey-pane) (gen-grey-pane) (gen-grey-pane))) (active (gen-boolean)))
+    (:suite :mcclim.properties.layout)
+  (flet ((picture (options)
+           (with-color-frame (frame panes options)
+             (unless active
+               (deactivate-panes frame))
+             (visible-picture frame))))
+    (holds (equalp (picture '(nil nil nil))
+                   (picture (list +black+ climi::*3d-normal-color* nil))))))
+
+(define-application-frame bordered-frame () ()
+  (:menu-bar nil)
+  (:panes (button (make-pane 'push-button :label "abc")))
+  (:layouts (default (raising () (lowering () (outlining () button))))))
+
+(defproperty layout.colors.borders-follow-the-frame
+    ((foreground (gen-strong-ink)) (background (gen-strong-ink)))
+    (:suite :mcclim.properties.layout)
+  (call-with-own-frame
+   (lambda (frame button)
+     (declare (ignore frame))
+     (let* ((outlined (sheet-parent button))
+            (lowered (sheet-parent outlined))
+            (raised (sheet-parent lowered)))
+       (holds (equal (list foreground background background)
+                     (mapcar #'pane-background (list outlined lowered raised))))
+       (dolist (pane (list lowered raised))
+         (multiple-value-bind (dark normal light) (climi::frame-shades pane)
+           (declare (ignore dark light))
+           (holds (eq normal background))))))
+   'bordered-frame :foreground foreground :background background))

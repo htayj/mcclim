@@ -133,14 +133,16 @@
   (:method ((gadget toggle-button-pane) (type (eql :one-of)) value x1 y1 x2 y2)
     (multiple-value-bind (cx cy) (values (/ (+ x1 x2) 2) (/ (+ y1 y2) 2))
       (let ((radius (/ (- y2 y1) 2)))
-        (draw-circle* gadget cx cy radius
-                      :start-angle (* 1/4 pi)
-                      :end-angle (* 5/4 pi)
-                      :ink *3d-dark-color*)
-        (draw-circle* gadget cx cy radius
-                      :start-angle (* 5/4 pi)
-                      :end-angle (* 9/4 pi)
-                      :ink *3d-light-color*)
+        (multiple-value-bind (dark normal light) (frame-shades gadget)
+          (declare (ignore normal))
+          (draw-circle* gadget cx cy radius
+                        :start-angle (* 1/4 pi)
+                        :end-angle (* 5/4 pi)
+                        :ink dark)
+          (draw-circle* gadget cx cy radius
+                        :start-angle (* 5/4 pi)
+                        :end-angle (* 9/4 pi)
+                        :ink light))
         (draw-circle* gadget cx cy (max 1 (- radius 2))
                       :ink (effective-gadget-input-area-color gadget))
         (when value
@@ -243,6 +245,17 @@
 
 (defmethod pane-default-colors ((pane scroll-bar-pane))
   (values +black+ *3d-inner-color*))
+
+(defun scroll-bar-shades (scroll-bar)
+  "Return the colors of the thumb and of its bed."
+  (let ((background (nth-value 1 (pane-frame-colors scroll-bar))))
+    (if (and (typep background 'color)
+             (eq background (pane-background scroll-bar))
+             (not (same-color-p background *3d-normal-color*)))
+        (values background (shade-color background
+                                        (if (< (color-luminosity background) 1/5) +white+ +black+)
+                                        2/15))
+        (values *3d-normal-color* *3d-inner-color*))))
 
 (defmethod compose-space ((sb scroll-bar-pane) &key width height)
   (declare (ignore width height))
@@ -349,43 +362,47 @@
 ;;;; Redisplay
 
 (defun %scroll-bar/update-display (scroll-bar)
-  (flet ((draw-sb-arrow (pg armedp)
-           (multiple-value-bind (ink style)
-               (if armedp
-                   (values *3d-inner-color* :inset)
-                   (values *3d-normal-color* :outset))
-             (draw-polygon scroll-bar pg :ink ink)
-             (draw-bordered-polygon scroll-bar pg :style style :border-width 2))))
-    (let ((value (gadget-value scroll-bar))
-          (trans (scroll-bar-transformation scroll-bar)))
-      (with-drawing-options (scroll-bar :transformation trans)
-        (with-slots (event-state) scroll-bar
-          ;; redraw up arrow
-          (with-bounding-rectangle* (x1 y1 x2 y2 :center-x cx)
-              (scroll-bar-up-region scroll-bar)
-            (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink *3d-inner-color*)
-            (let ((pg (list (make-point cx y1)
-                            (make-point x1 y2)
-                            (make-point x2 y2))))
-              (draw-sb-arrow pg (eq event-state :up-armed))))
-          ;; redraw dn arrow
-          (with-bounding-rectangle* (x1 y1 x2 y2 :center-x cx)
-              (scroll-bar-down-region scroll-bar)
-            (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink *3d-inner-color*)
-            (let ((pg (list (make-point cx y2)
-                            (make-point x1 y1)
-                            (make-point x2 y1))))
-              (draw-sb-arrow pg (eq event-state :dn-armed))))
-          ;; thumb
-          (with-bounding-rectangle* (bx1 by1 bx2 by2) (scroll-bar-thumb-bed-region scroll-bar)
-            (with-bounding-rectangle* (x1 y1 x2 y2) (scroll-bar-thumb-region scroll-bar value)
-              (draw-rectangle* scroll-bar bx1 by1 bx2 y1 :ink *3d-inner-color*)
-              (draw-rectangle* scroll-bar bx1 y2 bx2 by2 :ink *3d-inner-color*)
-              (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink *3d-normal-color*)
-              (draw-bordered-polygon scroll-bar
-                                     (polygon-points (make-rectangle* x1 y1 x2 y2))
-                                     :style :outset
-                                     :border-width 2))))))))
+  (multiple-value-bind (normal inner) (scroll-bar-shades scroll-bar)
+    (flet ((draw-sb-arrow (pg armedp)
+             (multiple-value-bind (ink style)
+                 (if armedp
+                     (values inner :inset)
+                     (values normal :outset))
+               (draw-polygon scroll-bar pg :ink ink)
+               (draw-bordered-polygon scroll-bar pg :style style :border-width 2))))
+      (let ((value (gadget-value scroll-bar))
+            (trans (scroll-bar-transformation scroll-bar)))
+        ;; The arrows and the bed leave a border.
+        (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region scroll-bar)
+          (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink inner))
+        (with-drawing-options (scroll-bar :transformation trans)
+          (with-slots (event-state) scroll-bar
+            ;; redraw up arrow
+            (with-bounding-rectangle* (x1 y1 x2 y2 :center-x cx)
+                (scroll-bar-up-region scroll-bar)
+              (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink inner)
+              (let ((pg (list (make-point cx y1)
+                              (make-point x1 y2)
+                              (make-point x2 y2))))
+                (draw-sb-arrow pg (eq event-state :up-armed))))
+            ;; redraw dn arrow
+            (with-bounding-rectangle* (x1 y1 x2 y2 :center-x cx)
+                (scroll-bar-down-region scroll-bar)
+              (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink inner)
+              (let ((pg (list (make-point cx y2)
+                              (make-point x1 y1)
+                              (make-point x2 y1))))
+                (draw-sb-arrow pg (eq event-state :dn-armed))))
+            ;; thumb
+            (with-bounding-rectangle* (bx1 by1 bx2 by2) (scroll-bar-thumb-bed-region scroll-bar)
+              (with-bounding-rectangle* (x1 y1 x2 y2) (scroll-bar-thumb-region scroll-bar value)
+                (draw-rectangle* scroll-bar bx1 by1 bx2 y1 :ink inner)
+                (draw-rectangle* scroll-bar bx1 y2 bx2 by2 :ink inner)
+                (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink normal)
+                (draw-bordered-polygon scroll-bar
+                                       (polygon-points (make-rectangle* x1 y1 x2 y2))
+                                       :style :outset
+                                       :border-width 2)))))))))
 
 (defun scroll-bar/update-display (scroll-bar)
   (dispatch-repaint scroll-bar +everywhere+))
@@ -616,7 +633,7 @@
   (let ((position (convert-value-to-position pane))
         (slider-button-half-short-dim (floor slider-button-short-dim 2))
         (background-color (pane-background pane))
-        (inner-color *3d-normal-color*))
+        (inner-color (nth-value 1 (frame-shades pane))))
     (flet ((draw-knob (x y)
              (if (gadget-active-p pane)
                  (progn
@@ -630,25 +647,25 @@
                                  :filled nil :ink +black+
                                  :start-angle (* 1.25 pi)
                                  :end-angle   (* 2.25 pi)))
-                 (progn
-                   (draw-circle* pane (1+ x) (1+ y) 8.0 :filled t :ink *3d-light-color*)
-                   (draw-circle* pane x y 8.0 :filled t :ink *3d-dark-color*))))
+                 (draw-engraved pane
+                                (lambda (distance ink)
+                                  (draw-circle* pane (+ x distance) (+ y distance) 8.0
+                                                :filled t :ink ink)))))
            (draw-value (x y)
              (let ((text (format-value (gadget-value pane)
                                        (slider-decimal-places pane))))
                (if (gadget-active-p pane)
                    (draw-text* pane text x y)
-                   (progn
-                     (draw-text* pane text (1+ x) (1+ y)
-                                 :ink *3d-light-color*)
-                     (draw-text* pane text x y
-                                 :ink *3d-dark-color*)))))
+                   (draw-engraved pane
+                                  (lambda (distance ink)
+                                    (draw-text* pane text (+ x distance) (+ y distance)
+                                                :ink ink))))))
            (draw-tick-marks (bounding-rect orientation)
              (when-let ((n-ticks (slider-number-of-tick-marks pane)))
                (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h)
                    bounding-rect
                  (with-drawing-options (pane :line-thickness 2
-                                             :ink *3d-dark-color*)
+                                             :ink (values (frame-shades pane)))
                    (loop
                      with tick-lerp = (/ (- n-ticks 1))
                      with offset = slider-button-half-short-dim
@@ -1629,17 +1646,13 @@ if INVOKE-CALLBACK is given."))
                         x y
                         :align-x :center
                         :align-y :baseline)
-            (progn
-              (draw-text* pane (slot-value pane 'current-label)
-                          (1+ x) (1+ y)
-                          :align-x :center
-                          :align-y :baseline
-                          :ink *3d-light-color*)
-              (draw-text* pane (slot-value pane 'current-label)
-                          x y
-                          :align-x :center
-                          :align-y :baseline
-                          :ink *3d-dark-color*))))
+            (draw-engraved pane
+                           (lambda (distance ink)
+                             (draw-text* pane (slot-value pane 'current-label)
+                                         (+ x distance) (+ y distance)
+                                         :align-x :center
+                                         :align-y :baseline
+                                         :ink ink)))))
       (generic-option-pane-draw-widget pane))))
 
 

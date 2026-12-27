@@ -227,3 +227,29 @@
                                        :sheet pane :pointer nil :x 5 :y 5
                                        :button +pointer-wheel-up+ :modifier-state 0
                                        :delta-x 0 :delta-y (- (climi::pointer-event-delta-y event))))))
+
+(define-planted-defect layout.edges-stay-grey
+    (:suite :mcclim.properties.layout :function climi::frame-shades)
+  (lambda (sheet)
+    (declare (ignore sheet))
+    (values climi::*3d-dark-color* climi::*3d-normal-color* climi::*3d-light-color*
+            climi::*3d-inner-color* nil)))
+
+(define-planted-defect layout.inactive-texts-in-the-background
+    (:suite :mcclim.properties.layout :function climi::draw-engraved)
+  (lambda (pane function)
+    (funcall function 0 (pane-background pane))))
+
+(define-planted-defect layout.usual-grey-gets-shades
+    (:suite :mcclim.properties.layout :function climi::draw-engraved)
+  (lambda (pane function)
+    (if (nth-value 1 (climi::pane-frame-colors pane))
+        (funcall function 0 (pane-foreground pane))
+        (call-original pane function))))
+
+(define-planted-defect layout.raised-panes-take-the-color-of-texts
+    (:suite :mcclim.properties.layout
+     :method (climi::pane-frame-colors (climi::raised-pane)))
+  (lambda (pane)
+    (let ((foreground (climi::frame-drawing-colors (pane-frame pane))))
+      (values foreground foreground))))

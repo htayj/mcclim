@@ -1090,8 +1090,15 @@ application since the last such change that a map or unmap event confirmed.")
 ;; same as SPACING-PANE but a different default background.
 
 (defclass outlined-pane (spacing-pane)
-  ()
-  (:default-initargs :background +black+))
+  ())
+
+(defmethod pane-default-colors ((pane outlined-pane))
+  (values +black+ +black+))
+
+;;; The outline has the color that the frame gives to texts.
+(defmethod pane-frame-colors ((pane outlined-pane))
+  (let ((foreground (call-next-method)))
+    (values foreground foreground)))
 
 (defmacro outlining ((&rest options &key thickness &allow-other-keys) &body contents)
   (declare (ignore thickness))
@@ -1125,6 +1132,9 @@ application since the last such change that a map or unmap event confirmed.")
   (:default-initargs
    :border-width 2))
 
+(defmethod pane-frame-colors ((pane raised-pane))
+  (frame-drawing-colors (pane-frame pane)))
+
 (defmacro raising ((&rest options) &body contents)
   `(make-pane 'raised-pane ,@options :contents (list ,@contents)))
 
@@ -1141,6 +1151,9 @@ application since the last such change that a map or unmap event confirmed.")
   ()
   (:default-initargs
    :border-width 2))
+
+(defmethod pane-frame-colors ((pane lowered-pane))
+  (frame-drawing-colors (pane-frame pane)))
 
 (defmacro lowering ((&rest options) &body contents)
   `(make-pane 'lowered-pane ,@options :contents (list ,@contents)))

@@ -37,6 +37,46 @@
 ;;; gadget's colors
 ;;;
 
+(defun shade-color (color other fraction)
+  "COLOR moved towards OTHER by FRACTION of the way."
+  (multiple-value-call (lambda (r1 g1 b1 r2 g2 b2)
+                         (flet ((between (from to)
+                                  (+ from (* fraction (- to from)))))
+                           (make-rgb-color (between r1 r2) (between g1 g2) (between b1 b2))))
+    (color-rgb color) (color-rgb other)))
+
+(defun frame-shades (sheet)
+  "Return a dark, a normal, a light and an inner color for the edges of SHEET. They are shades
+of the background that the frame gives, or else the usual greys. The second value is true for
+shades."
+  (let ((background (and (typep sheet 'basic-pane)
+                         (nth-value 1 (pane-frame-colors sheet)))))
+    (if (and (typep background 'color)
+             (not (same-color-p background *3d-normal-color*))
+             (eq background (pane-background sheet)))
+        (values (shade-color background +black+ 2/5)
+                background
+                (shade-color background +white+ 17/25)
+                (shade-color background +black+ 2/15)
+                t)
+        (values *3d-dark-color* *3d-normal-color* *3d-light-color* *3d-inner-color* nil))))
+
+(defun draw-engraved (pane function)
+  "Call FUNCTION with a distance and an ink for the lower and for the upper layer of a text that
+stands for something inactive."
+  (multiple-value-bind (dark normal light inner shades-p) (frame-shades pane)
+    (declare (ignore inner))
+    (cond (shades-p
+           (unless (same-color-p light normal)
+             (funcall function 1 light))
+           (let ((foreground (pane-foreground pane)))
+             (funcall function 0 (if (typep foreground 'color)
+                                     (shade-color foreground normal 2/5)
+                                     foreground))))
+          (t
+           (funcall function 1 light)
+           (funcall function 0 dark)))))
+
 (defgeneric gadget-highlight-background (gadget)
   (:method ((gadget gadget))
     (let ((ink (compose-over (compose-in +white+ (make-opacity .5))
@@ -248,9 +288,12 @@
                                    :ink
                                    (if (<= (* 1/4 pi) a (* 5/4 pi))
                                        dark light)))))))
-      (let ((light (if color (mix-colors color +white+) *3d-light-color*))
-            (dark  (if color (mix-colors color +black+) *3d-dark-color*))
-            (color (or color +black+)))
+      (multiple-value-bind (dark normal light) (frame-shades medium)
+        (declare (ignore normal))
+        (when color
+          (setf light (mix-colors color +white+)
+                dark (mix-colors color +black+)))
+        (setf color (or color +black+))
         ;;
         (ecase style
           ((:dotted :dashed)
@@ -326,5 +369,7 @@
            options))
 
   (defun draw-engraved-label* (pane x1 y1 x2 y2)
-    (draw-label* pane (1+ x1) (1+ y1) (1+ x2) (1+ y2) :ink *3d-light-color*)
-    (draw-label* pane x1 y1 x2 y2 :ink *3d-dark-color*)))
+    (draw-engraved pane
+                   (lambda (distance ink)
+                     (draw-label* pane (+ x1 distance) (+ y1 distance)
+                                  (+ x2 distance) (+ y2 distance) :ink ink)))))
