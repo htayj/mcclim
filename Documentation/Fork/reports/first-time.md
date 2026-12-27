@@ -714,7 +714,7 @@ loading the backends.
 
 `mcclim/prepare-image` depends on the core and Null backend, not the full
 `mcclim` system. Loading `mcclim` does not load or run it.
-`clim-extensions:prepare-for-save` opens a sample frame twice on a private null port,
+With no arguments `clim-extensions:prepare-for-save` opens a sample frame twice on a private null port,
 including a table and gadgets. A second instance exercises constructor and dispatch
 paths that the first does not. No display server, SBCL internals or cache files are
 needed for preparation. The command table is anonymous. No hook automatically
@@ -771,6 +771,98 @@ that state. Do not bake SBCL's private, image-wide constructor and method caches
 application FASLs; those depend on the classes, methods and implementation in the
 receiving Lisp. The application builder can exercise more of its own code headlessly
 before saving if that code has no lasting side effects.
+
+### Preparing a window on a real display
+
+We tried this separately on the five-pane application described above.
+We loaded one light backend and the preparation system, called the
+no-argument function and saved the image. We compared that with a fresh
+Lisp loading the same light backend without preparation. Both loaded
+the compiled application after startup. Three trials per backend and
+case on the same shared machine. Through first paint, CLX went from
+1,152 to 521 ms process CPU (220 to 105 PCL compilations), SDL2 from
+992 to 596 ms (236 to 124). The second window of the same class in the
+prepared image took only 37 and 43 ms. The no-argument call cost 688
+and 744 ms in the build.
+
+For the next comparison, before saving we also opened a window on the
+real backend under Xvfb. We let its normal command loop start, closed
+it and destroyed the port. We checked that no ports or new threads
+remained. In one case the window had the same panes and layout but a
+different frame class, and we loaded the application after restart. In
+the other, we loaded the application before saving and used its first
+frame class. Three restarts per image in rotating order, median times
+in ms. The clock still starts at `run-frame-top-level`, not at process
+startup. These are exploratory measurements at `e3988824`, before the
+window constructor changes, not measurements of the eventual API.
+
+| Backend | Preparation | First wall | First CPU | First MB | PCL calls | Second CPU |
+|---|---|---:|---:|---:|---:|---:|
+| CLX-TTF | Null only | 514 | 535 | 128 | 105 | 44 |
+| CLX-TTF | Also another class | 155 | 151 | 21 | 10 | 63 |
+| CLX-TTF | Also the program's class | 74 | 75 | 8.6 | 1 | 45 |
+| SDL2 | Null only | 636 | 696 | 144 | 125 | 52 |
+| SDL2 | Also another class | 174 | 150 | 24 | 10 | 90 |
+| SDL2 | Also the program's class | 120 | 88 | 12 | 1 | 49 |
+
+For the other class we still saw nine compilations for
+`redisplay-frame-pane` and one for `make-graft` on each backend. For the
+program's own class only `make-graft` remained. It still has to connect,
+create native resources and draw. The extra opening cost 883 or 961 ms
+CPU for CLX, 666 or 756 for SDL2. Core sizes were 239, 233 and 233 MB
+for CLX, 264, 279 and 279 MB for SDL2. The amount of unused space in a
+saved core varies; this is not a measurement of retained objects.
+
+### Preparing the program with `:server-path` and `:frame-class`
+
+With a server path, `prepare-for-save` also runs a real command loop.
+Without `:frame-class` it uses four text panes and an interactor. A class
+name or a list of names selects the program's own frames instead. These
+must work without extra initargs. We enqueue an event on the adopted
+frame. The normal command loop redisplays the panes and starts reading
+input before dispatching it. The caller waits for that event or the end
+of the top level, calls `destroy-port` and joins the frame process. There
+is a 30 second limit on the event wait and on the join. There is no attempt
+to undo the program's own side effects. Do not save on error.
+
+We repeated the three-image comparison with the implemented interface at
+`16b669148`. Three restarts each, rotating the order, on another shared
+machine. Medians, with the same paint boundary as above. Preparation CPU
+includes the null sample in all three cases, one build per image.
+
+| Backend | Prepare | Build CPU ms | First wall ms | First CPU ms | PCL calls | Second CPU ms |
+|---|---|---:|---:|---:|---:|---:|
+| CLX-TTF | No arguments | 793 | 696 | 589 | 100 | 46 |
+| CLX-TTF | Server path | 1,550 | 150 | 117 | 10 | 60 |
+| CLX-TTF | Server path and class | 1,561 | 104 | 68 | 1 | 48 |
+| SDL2 | No arguments | 778 | 905 | 745 | 116 | 79 |
+| SDL2 | Server path | 1,359 | 203 | 160 | 10 | 76 |
+| SDL2 | Server path and class | 1,279 | 152 | 103 | 1 | 56 |
+
+The first paint with the program's class took 67–74 ms CPU on CLX and
+95–110 on SDL2. It allocated 8.6 and 12.2 MB. The first compilation was
+for `make-graft`. In separate traces two more compilations on each
+backend, for `handle-event` and `type-name`, fell after the last paint.
+One no-argument CLX trial counted only 77 calls before that boundary.
+Uncompressed cores were about 236 MB for CLX and 266 MB for SDL2 in all
+three cases. These tests used Xvfb, not a window manager or Wayland.
+
+The original function failed the new `scripts/test-prepare-for-save`
+check with `invalid number of arguments: 2`. The first implementation
+failed another check: `Started preparation before checking the server
+path.` We now open the display before running either sample. With no
+display, the check requires an error mentioning the display and compares
+the same image state as for the null sample. The real-window tests also
+check refusal of a live port, a frame that does not handle events, a
+single class and two classes, and no new threads or ports left over.
+They open the program's own window again after restart.
+
+At `3a6fc2961` the quick image check passed all twelve restarts, both
+headless checks and both live SDL2 save refusals. The separate FreeType
+refusal passed. `scripts/test-light` passed both backends including the
+upgrade from the saved image. `scripts/test-ends` passed 49 checks;
+lint reported 1,215 files and 584 known findings. We did not build the
+manual or test a standalone executable.
 
 ### What survives a save
 
