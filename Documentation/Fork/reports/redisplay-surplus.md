@@ -383,6 +383,19 @@ redisplay. After each step the window equals a full repaint.
 On an incremental pane it stays after a redisplay, and is gone after a forced one. On a pane that
 is cleared it does not show, not even right after the display function. It is the same here.
 
+### What was run
+
+- `repaint.command-loop-shows-what-a-repaint-shows` with 40 seeds,
+  `repaint.a-command-paints-a-pane-once` with 10, `repaint.new-lines-paint-a-pane-once` with 20,
+  and the 13 planted defects of the suite. All pass; each defect has a pinned case.
+- `command-loop-panes` on both backends. It has a pane that paints itself, an `:accept-values`
+  pane and a pane that keeps its content.
+- 22 replays on both backends, before `finish-output` got its exception and before the merge with
+  the copy on scroll. All pass. Of the 121 pictures those differ that show a path or an address.
+  On SDL2 also three pixels at the corners of a scroll bar differ, by one level of 255.
+- After both: `scroll-covered`, `shown-setters`, `fault-two-frames`, `app-scrolled-origin`,
+  `app-listener-sort` and `half-pixels` on both backends. All pass.
+
 ### Found on the way
 
 An `:accept-values` pane with `:display-time :command-loop` fails an assertion when it is
