@@ -67,6 +67,18 @@
               (port (port sheet)))
     (eq sheet (port-keyboard-input-focus port))))
 
+(defmethod (setf cursor-focus) (focusp (cursor standard-text-cursor))
+  "Give the keyboard to the sheet of CURSOR, or take it away so that no sheet in the window
+has it."
+  (when-let* ((sheet (cursor-sheet cursor))
+              (port (port sheet)))
+    (cond ((eq (and focusp t) (cursor-focus cursor)))
+          (focusp
+           (setf (port-keyboard-input-focus port) sheet))
+          (t
+           (focus-sheet port (get-top-level-sheet sheet)))))
+  focusp)
+
 (defmethod cursor-visibility ((cursor standard-text-cursor))
   (if (cursor-active cursor)
       (if (cursor-state cursor)

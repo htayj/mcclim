@@ -309,7 +309,16 @@ interface management system."
                                            (:file "shown")
                                            (:file "thread-repaint")
                                            (:file "layouts")
-                                           (:file "redefinition"))))))
+                                           (:file "redefinition")))
+                             (:module "backend"
+                              :serial t
+                              :components ((:file "subjects")
+                                           (:file "scripted")
+                                           (:file "port")
+                                           (:file "graft")
+                                           (:file "refusals")
+                                           (:file "planted")
+                                           (:file "regressions"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-properties '#:run-properties)))
 
