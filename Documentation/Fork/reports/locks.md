@@ -53,6 +53,22 @@ any outer ones. A recursive lock helps only on the same object in the same proce
 | Resources | Counter lock and list lock separately. Constructor, matcher and initializer outside both | `Silex/utilities/resources:152–161,201–209,244–253,267–274,315` |
 | Thread-local bindings, timestamp | Publish bindings after filtering by process state; serialize timestamp | `Silex/system/dynamic-vars:153–157`, `W/events:52–68` |
 
+## Opening a port while the old event process ends
+
+`find-port` used to hold the registry across initialization. On SDL2, after loss of the
+connection, the opener joins the old loop. That loop has to forget the lost port before it
+can end. Neither could proceed. Now an opener reserves its parsed path, constructs outside
+the lock and publishes under the lock. Another opener of that path waits on a condition
+variable, releasing the mutex. A throw also removes the reservation and wakes the waiters.
+A recursive open of the identical path in the constructor signals an error. A port already
+lost or destroyed during construction is not put back on the list. The result and found
+flag for ordinary callers are unchanged. Initializers on different paths can now overlap.
+
+`Tests/locks/ports.lisp` uses a headless port whose initializer wakes and joins a process
+running the real `port-terminated`. The bounded join failed before the change: “The old loop
+could not forget its port during initialization”. This exercises the dependency, not SDL2
+itself. Also checked by this suite: competing openers, a throw and early loss of a port.
+
 ## Limits of the audit
 
 These are source paths, not a proof that arbitrary methods, handlers or foreign libraries cannot
