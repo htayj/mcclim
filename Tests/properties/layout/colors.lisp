@@ -1,0 +1,311 @@
+(cl:in-package #:clim-properties)
+
+;;; The foreground, the background and the text style that a frame gives to its panes.
+
+(defclass own-color-pane (climi::push-button-pane)
+  ()
+  (:default-initargs :background +yellow+))
+
+(define-application-frame color-frame ()
+  ((descriptors :initarg :descriptors :reader color-frame-descriptors))
+  (:menu-bar nil)
+  (:panes (first (make-color-pane 0))
+          (second (make-color-pane 1))
+          (third (make-color-pane 2)))
+  (:layouts (all (vertically () first second third))
+            (one (vertically () second))))
+
+(defun display-color-text (frame stream)
+  (declare (ignore frame))
+  (write-string "abc" stream))
+
+(defun make-color-pane (index)
+  (apply #'make-pane (nth index (color-frame-descriptors *application-frame*))))
+
+(defun gen-color-ink ()
+  (gen-member nil +black+ +white+ +red+ +royalblue4+ +lemonchiffon+
+              (make-gray-color .75) (make-gray-color .5) (make-gray-color .45)))
+
+(defun gen-color-style ()
+  (generator (or (gen-member nil '(nil :bold nil))
+                 (tuple (gen-member :fix :serif) (gen-member :roman :bold) (gen-member 5 14)))))
+
+(defun gen-color-kind ()
+  (gen-member '(push-button :label "abc")
+              '(toggle-button :label "abc" :value t)
+              '(slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc")
+              '(list-pane :items ("ab" "cdefg" "h") :value "h")
+              '(option-pane :items ("ab" "cdefg" "h") :value "h")
+              '(text-field :value "abc")
+              '(label-pane :label "abc")
+              '(own-color-pane :label "abc")
+              '(title-pane :title-string "abc")
+              '(application-pane :display-function display-color-text)))
+
+(defun gen-color-pane ()
+  (generator (tuple (gen-color-kind) (gen-color-ink) (gen-color-ink) (gen-color-style))))
+
+(defun gen-color-options ()
+  (generator (tuple (gen-color-ink) (gen-color-ink) (gen-color-style))))
+
+(defun color-descriptor (pane)
+  (destructuring-bind (kind foreground background text-style) pane
+    (append kind
+            (and foreground (list :foreground foreground))
+            (and background (list :background background))
+            (and text-style (list :text-style (parse-text-style text-style))))))
+
+(defun call-with-color-frame (function panes options &rest initargs)
+  (let* ((*measured-texts* t)
+         (port (find-port :server-path '(:null)))
+         (frame (apply #'make-application-frame 'color-frame
+                       :frame-manager (find-frame-manager :port port)
+                       :descriptors (mapcar #'color-descriptor panes)
+                       (append (loop for key in '(:foreground :background :text-style)
+                                     for value in options
+                                     when value collect key and collect value)
+                               initargs)))
+         (*application-frame* frame))
+    (unwind-protect
+         (progn
+           (enable-frame frame)
+           (funcall function frame))
+      (destroy-frame frame))))
+
+(defmacro with-color-frame ((frame panes options &rest initargs) &body body)
+  `(call-with-color-frame (lambda (,frame) ,@body) ,panes ,options ,@initargs))
+
+(defun color-frame-pane (frame index)
+  (cdr (nth index (climi::frame-panes-for-layout frame))))
+
+(defun set-frame-options (frame options)
+  (destructuring-bind (foreground background text-style) options
+    (setf (frame-foreground frame) foreground
+          (frame-background frame) background
+          (frame-text-style frame) text-style)))
+
+;;; What is drawn, with the ground below each text.
+
+(defvar *color-drawing* nil
+  "A list whose rest collects (SHEET KIND INK TEXT-STYLE . GEOMETRY), last first, or NIL.")
+
+(defun ink-value (ink)
+  (if (typep ink 'color) (multiple-value-list (color-rgb ink)) ink))
+
+(defun note-color-drawing (medium kind &rest geometry)
+  (when *color-drawing*
+    (let ((ink (medium-ink medium)))
+      (push (list* (medium-sheet medium) kind
+                   (ink-value (cond ((eq ink +foreground-ink+) (medium-foreground medium))
+                                    ((eq ink +background-ink+) (medium-background medium))
+                                    (t ink)))
+                   (and (eq kind :text) (climi::medium-merged-text-style medium))
+                   geometry)
+            (rest *color-drawing*)))))
+
+(defmethod medium-draw-text* :after
+    ((medium clim-null:null-medium) string x y start end align-x align-y
+     toward-x toward-y transform-glyphs)
+  (declare (ignore align-x toward-x toward-y transform-glyphs))
+  (note-color-drawing medium :text x (if (eq align-y :top) (1+ y) y)
+                      (subseq (string string) start end)))
+
+(defmethod medium-draw-rectangle* :after
+    ((medium clim-null:null-medium) left top right bottom filled)
+  (when filled
+    (note-color-drawing medium :ground left top right bottom)))
+
+(defun color-drawing (function)
+  (let ((*color-drawing* (list :drawing)))
+    (funcall function)
+    (reverse (rest *color-drawing*))))
+
+(defun color-picture (frame)
+  (color-drawing
+   (lambda ()
+     (map-over-sheets (lambda (sheet)
+                        (when (typep sheet 'climi::basic-pane)
+                          (dispatch-repaint sheet +everywhere+)))
+                      (frame-top-level-sheet frame)))))
+
+(defun nameless-picture (frame)
+  (mapcar (lambda (drawing) (cons (type-of (first drawing)) (rest drawing)))
+          (color-picture frame)))
+
+(defun check-visible-texts (frame)
+  (let ((grounds '()))
+    (loop for (sheet kind ink nil . geometry) in (color-picture frame)
+          do (if (eq kind :ground)
+                 (push (list* sheet ink geometry) grounds)
+                 (destructuring-bind (x y text) geometry
+                   (let ((ground (find-if (lambda (ground)
+                                            (destructuring-bind (other ink x1 y1 x2 y2) ground
+                                              (declare (ignore ink))
+                                              (and (eq sheet other)
+                                                   (<= x1 x x2) (<= y1 y y2))))
+                                          grounds)))
+                     (holds (not (equalp ink (if ground
+                                                 (second ground)
+                                                 (ink-value (pane-background sheet)))))
+                            "~S of ~S is drawn in the color ~S it stands on" text sheet ink)))))))
+
+(defun gave-unreadable-colors-p (pane options)
+  "Whether the program gave PANE a color that is the other one it gave or the default beside it."
+  (destructuring-bind ((class . arguments) foreground background text-style) pane
+    (declare (ignore arguments text-style))
+    (let ((background (or background (and (eq class 'own-color-pane) +yellow+))))
+      (unless (or foreground background (member class '(list-pane text-field)))
+        (setf foreground (first options)
+              background (second options)))
+      (and (or foreground background)
+           (equalp (ink-value (or foreground +black+))
+                   (ink-value (or background
+                                  (if (member class '(list-pane text-field title-pane
+                                                      application-pane))
+                                      +white+
+                                      climi::*3d-normal-color*))))))))
+
+(defproperty layout.colors.order
+    ((panes (tuple (gen-color-pane) (gen-color-pane) (gen-color-pane)))
+     (options (gen-color-options)))
+    (:suite :mcclim.properties.layout)
+  (with-color-frame (frame panes options)
+    (destructuring-bind (frame-foreground frame-background frame-style) options
+      (loop for ((class) foreground background text-style) in panes
+            for index from 0
+            for pane = (climi::find-pane-of-type
+                        (color-frame-pane frame index)
+                        (find-class (case class
+                                      ((own-color-pane title-pane application-pane) class)
+                                      (t 'climi::basic-pane))))
+            for given-background = (or background (and (eq class 'own-color-pane) +yellow+))
+            unless (member class '(list-pane text-field))
+              do (multiple-value-bind (wanted-foreground wanted-background)
+                     (if (or foreground given-background)
+                         (values foreground given-background)
+                         (values frame-foreground frame-background))
+                   (when wanted-foreground
+                     (holds (eq wanted-foreground (pane-foreground pane))
+                            "~S has the foreground ~S" pane (pane-foreground pane)))
+                   (when wanted-background
+                     (holds (eq wanted-background (pane-background pane))
+                            "~S has the background ~S" pane (pane-background pane))))
+                 (when (and frame-style (null text-style))
+                   (let ((wanted (parse-text-style frame-style)))
+                     (holds (eq (merge-text-styles wanted (pane-text-style pane))
+                                (pane-text-style pane))
+                            "~S has the text style ~S" pane (pane-text-style pane))))))))
+
+(defproperty layout.colors.texts-are-visible
+    ((panes (tuple (gen-color-pane) (gen-color-pane) (gen-color-pane)))
+     (options (gen-color-options))
+     (armed (gen-integer-in 0 2)))
+    (:suite :mcclim.properties.layout)
+  (when (some (lambda (pane) (gave-unreadable-colors-p pane options)) panes)
+    (discard))
+  (with-color-frame (frame panes options)
+    (let ((pane (color-frame-pane frame armed)))
+      (when (typep pane 'gadget)
+        (climi::arm-gadget pane)))
+    (check-visible-texts frame)))
+
+(defproperty layout.colors.setters-show-at-once
+    ((panes (tuple (gen-color-pane) (gen-color-pane) (gen-color-pane)))
+     (old (gen-color-options))
+     (new (gen-color-options))
+     (absent (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (with-color-frame (wanted panes new :current-layout 'all)
+    (with-color-frame (frame panes old :current-layout (if absent 'one 'all))
+      (let ((drawn (color-drawing (lambda () (set-frame-options frame new)))))
+        (map-over-sheets
+         (lambda (sheet)
+           (when (typep sheet 'climi::basic-pane)
+             (with-sheet-medium (medium sheet)
+               (holds (and (eq (medium-foreground medium) (pane-foreground sheet))
+                           (eq (medium-background medium) (pane-background sheet)))
+                      "The medium of ~S keeps its colors" sheet))))
+         (frame-top-level-sheet frame))
+        (unless (or absent (equalp (subseq old 0 2) (subseq new 0 2)))
+          (loop for index below 3
+                for (nil foreground background) in panes
+                for pane = (color-frame-pane frame index)
+                when (and (typep pane 'climi::push-button-pane)
+                          (not (typep pane 'own-color-pane))
+                          (not foreground) (not background))
+                  do (holds (find pane drawn :key #'first) "~S is not drawn again" pane))))
+      (dolist (each (list wanted frame))
+        (dotimes (index 3)
+          (let ((pane (color-frame-pane each index)))
+            (when (typep pane 'application-pane)
+              (write-line "word" pane)
+              (finish-output pane)))))
+      (when absent
+        (setf (frame-current-layout frame) 'all))
+      (let ((size (multiple-value-list
+                   (bounding-rectangle-size (frame-top-level-sheet wanted)))))
+        (layout-frame frame (first size) (second size)))
+      (holds (nearly-equalp (nameless-picture wanted) (nameless-picture frame))
+             "Another picture than with the options from the start"))))
+
+(defproperty layout.colors.dialogs-take-them-from-the-calling-frame
+    ((panes (tuple (gen-color-pane) (gen-color-pane) (gen-color-pane)))
+     (options (gen-color-options))
+     (new (gen-color-options)))
+    (:suite :mcclim.properties.layout)
+  (with-color-frame (wanted panes new)
+    (with-color-frame (caller panes options)
+      (with-color-frame (dialog panes '(nil nil nil) :calling-frame caller)
+        (set-frame-options caller new)
+        (loop for index below 3
+              do (dolist (reader (list #'pane-foreground #'pane-background #'pane-text-style))
+                   (let ((pane (color-frame-pane dialog index))
+                         (other (color-frame-pane wanted index)))
+                     (holds (eq (funcall reader pane) (funcall reader other))
+                            "~S is ~S and not ~S" reader
+                            (funcall reader pane) (funcall reader other)))))))))
+
+(defproperty layout.colors.panes-without-a-frame-answer
+    ((kind (gen-member 'climi::push-button-pane 'climi::label-pane 'title-pane
+                       'climi::scroll-bar-pane 'application-pane)))
+    (:suite :mcclim.properties.layout)
+  (let ((pane (make-instance kind :frame nil)))
+    (holds (typep (pane-foreground pane) 'color) "No foreground")
+    (holds (typep (pane-background pane) 'color) "No background")
+    (holds (text-style-p (pane-text-style pane)) "No text style")))
+
+(defproperty layout.colors.recorded-output-follows-the-setter
+    ((steps (list (or (tuple (gen-member :write) (gen-member nil +green+))
+                      (tuple (gen-member :color) (gen-member +white+ +red+ +blue+)))
+                  :min-length 1 :max-length 6))
+     (of-frame (gen-boolean)))
+    (:suite :mcclim.properties.layout)
+  (let ((panes '(((application-pane) nil nil nil)
+                 ((push-button :label "abc") nil nil nil)
+                 ((push-button :label "abc") nil nil nil)))
+        (inks '())
+        (foreground +black+))
+    (with-color-frame (frame panes '(nil nil nil))
+      (let ((stream (color-frame-pane frame 0)))
+        (loop for (operation ink) in steps
+              do (ecase operation
+                   (:write
+                    (if ink
+                        (with-drawing-options (stream :ink ink)
+                          (write-line "abc" stream))
+                        (write-line "abc" stream))
+                    (finish-output stream)
+                    (push ink inks))
+                   (:color
+                    (setf foreground ink)
+                    (if of-frame
+                        (setf (frame-foreground frame) ink)
+                        (setf (pane-foreground stream) ink)))))
+        (let ((wanted (loop for ink in (reverse inks)
+                            collect (ink-value (or ink foreground))))
+              (drawn (loop for (sheet kind ink)
+                             in (color-drawing
+                                 (lambda () (dispatch-repaint stream +everywhere+)))
+                           when (and (eq sheet stream) (eq kind :text))
+                             collect ink)))
+          (holds (equalp wanted drawn) "The lines are ~S and not ~S" drawn wanted))))))

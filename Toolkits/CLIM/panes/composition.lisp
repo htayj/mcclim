@@ -1224,7 +1224,6 @@ application since the last such change that a map or unmap event confirmed.")
 (defclass viewport-pane (single-child-composite-pane) ())
 
 (defmethod initialize-instance :after ((pane viewport-pane) &key)
-  (setf (pane-background pane) *3d-normal-color*)
   #+ (or) ;; useful for debugging
   (setf (pane-background pane) +deep-pink+))
 
@@ -1705,11 +1704,12 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
     :initarg :label-alignment
     :reader label-pane-label-alignment))
   (:default-initargs
-   :background *3d-normal-color*
    :align-y    :center
-   :text-style (make-text-style :sans-serif nil nil)
    :label-alignment :top
    :label ""))
+
+(defmethod pane-default-text-style ((pane label-pane))
+  (make-text-style :sans-serif nil nil))
 
 (defmethod reinitialize-instance :after ((instance label-pane)
                                          &key (label nil label-supplied-p))

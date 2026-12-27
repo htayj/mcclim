@@ -231,3 +231,55 @@
 (define-regression layout.run.frame-of-a-dead-process-runs-again.pin-1
     layout.run.frame-of-a-dead-process-runs-again
   :disabled)
+
+(define-regression layout.colors.order.options-of-the-frame layout.colors.order
+  (((push-button :label "abc") nil nil nil) ((title-pane :title-string "abc") nil nil nil)
+   ((label-pane :label "abc") nil nil nil))
+  (#.+white+ #.+black+ (:fix :bold 14)))
+
+(define-regression layout.colors.order.initargs-of-a-class-are-given layout.colors.order
+  (((own-color-pane :label "abc") nil nil nil) ((push-button :label "abc") nil #.+red+ nil)
+   ((push-button :label "abc") nil nil nil))
+  (#.+white+ #.+black+ nil))
+
+(define-regression layout.colors.texts-are-visible.white-field
+    layout.colors.texts-are-visible
+  (((text-field :value "abc") nil nil nil) ((list-pane :items ("ab" "h") :value "h") nil nil nil)
+   ((push-button :label "abc") nil nil nil))
+  (#.+white+ #.+black+ nil) 2)
+
+(define-regression layout.colors.texts-are-visible.selected-item
+    layout.colors.texts-are-visible
+  (((list-pane :items ("ab" "h") :value "h") #.+white+ #.+royalblue4+ nil)
+   ((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil))
+  (nil nil nil) 2)
+
+(define-regression layout.colors.setters-show-at-once.absent-panes
+    layout.colors.setters-show-at-once
+  (((application-pane :display-function display-color-text) nil nil nil)
+   ((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil))
+  (nil nil nil) (#.+white+ #.+black+ (:fix :bold 14)) t)
+
+(define-regression layout.colors.setters-show-at-once.present-panes
+    layout.colors.setters-show-at-once
+  (((application-pane :display-function display-color-text) nil nil nil)
+   ((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil))
+  (nil nil nil) (#.+white+ #.+black+ nil) nil)
+
+(define-regression layout.colors.dialogs-take-them-from-the-calling-frame.pin
+    layout.colors.dialogs-take-them-from-the-calling-frame
+  (((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil)
+   ((push-button :label "abc") nil nil nil))
+  (nil nil nil) (#.+white+ #.+black+ nil))
+
+(define-regression layout.colors.recorded-output-follows-the-setter.written-before-and-between
+    layout.colors.recorded-output-follows-the-setter
+  ((:write nil) (:color #.+red+) (:write nil) (:write #.+green+) (:color #.+blue+)) nil)
+
+(define-regression layout.colors.recorded-output-follows-the-setter.of-the-frame
+    layout.colors.recorded-output-follows-the-setter
+  ((:write nil) (:color #.+red+) (:write nil) (:write #.+green+) (:color #.+blue+)) t)
+
+(define-regression layout.colors.panes-without-a-frame-answer.pin
+    layout.colors.panes-without-a-frame-answer
+  climi::push-button-pane)

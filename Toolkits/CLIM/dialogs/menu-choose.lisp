@@ -168,8 +168,10 @@
   default-presentation)
 
 (defclass menu-pane (clim-stream-pane)
-  ((menu-frame))
-  (:default-initargs :background *3d-normal-color*))
+  ((menu-frame)))
+
+(defmethod pane-default-colors ((pane menu-pane))
+  (values +black+ *3d-normal-color*))
 
 
 ;; When the menu frame is created it is disabled.
@@ -275,11 +277,9 @@
           (when text-style
             (setf (medium-text-style menu) text-style))
           (when foreground
-            (setf (slot-value menu 'pane-foreground) foreground
-                  (medium-foreground menu) foreground))
+            (setf (pane-foreground menu) foreground))
           (when background
-            (setf (pane-background menu) background
-                  (medium-background menu) background))
+            (setf (pane-background menu) background))
           (letf (((stream-default-view menu) +textual-menu-view+))
             (menu-choose-from-drawer menu (or presentation-type 'menu-item)
                                      #'drawer

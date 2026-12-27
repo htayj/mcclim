@@ -160,3 +160,51 @@
     (:suite :mcclim.properties.layout :function climi::process-running-p)
   (lambda (process)
     (and process t)))
+
+(define-planted-defect layout.white-fields-take-the-foreground-of-the-frame
+    (:suite :mcclim.properties.layout :function climi::pane-colors)
+  (lambda (pane)
+    (multiple-value-bind (foreground background) (call-original pane)
+      (values (or (climi::frame-drawing-colors (pane-frame pane)) foreground) background))))
+
+(define-planted-defect layout.default-colors-before-the-frame
+    (:suite :mcclim.properties.layout :function climi::pane-colors)
+  (lambda (pane)
+    (climi::pane-default-colors pane)))
+
+(define-planted-defect layout.selected-items-in-the-highlight-ink
+    (:suite :mcclim.properties.layout :function climi::distinct-ink)
+  (lambda (ink ground)
+    (declare (ignore ground))
+    ink))
+
+(define-planted-defect layout.frame-options-miss-absent-panes
+    (:suite :mcclim.properties.layout :function climi::frame-drawing-panes)
+  (lambda (frame)
+    (remove-if-not #'sheet-grafted-p (call-original frame))))
+
+(define-planted-defect layout.frame-options-wait-for-a-repaint
+    (:suite :mcclim.properties.layout :function climi::frame-drawing-panes)
+  (lambda (frame)
+    (declare (ignore frame))
+    '()))
+
+(define-planted-defect layout.dialogs-ignore-the-calling-frame
+    (:suite :mcclim.properties.layout
+     :method (climi::frame-drawing-colors (climi::standard-application-frame)))
+  (lambda (frame)
+    (values (frame-foreground frame) (frame-background frame))))
+
+(define-planted-defect layout.new-output-keeps-the-color-of-its-time
+    (:suite :mcclim.properties.layout
+     :method (climi::adopt-colors :after (clim-stream-pane t t)))
+  (lambda (pane foreground background)
+    (call-original pane foreground background)
+    (setf (medium-ink pane) foreground)))
+
+(define-planted-defect layout.panes-without-a-frame-have-no-colors
+    (:suite :mcclim.properties.layout :function climi::pane-colors)
+  (lambda (pane)
+    (if (pane-frame pane)
+        (call-original pane)
+        (values nil nil))))

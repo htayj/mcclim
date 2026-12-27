@@ -26,9 +26,6 @@
                                            standard-output-recording-stream)
   ((view :initarg :default-view :accessor stream-default-view))
   (:default-initargs :default-view +textual-view+
-                     :foreground +black+
-                     :background +white+
-                     :text-style *default-text-style*
                      :margins +default-margins+
                      :line-direction :left-to-right
                      :page-direction :top-to-bottom

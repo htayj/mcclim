@@ -17,7 +17,6 @@
                             push-button)
   ((pressedp :initform nil))
   (:default-initargs
-   :background *3d-normal-color*
    :align-x :center
    :align-y :center
    :x-spacing 4
@@ -112,8 +111,7 @@
                      :align-x :left
                      :align-y :center
                      :x-spacing 2
-                     :y-spacing 2
-                     :background *3d-normal-color*))
+                     :y-spacing 2))
 
 (defmethod compose-space ((pane toggle-button-pane) &key width height)
   (declare (ignore width height))
@@ -192,8 +190,7 @@
                             arm/disarm-repaint-mixin
                             menu-button)
   ()
-  (:default-initargs :background *3d-normal-color*
-                     :x-spacing 3
+  (:default-initargs :x-spacing 3
                      :y-spacing 2
                      :align-x :left
                      :align-y :center))
@@ -242,8 +239,10 @@
   ((event-state :initform nil)
    (drag-dy :initform nil))
   (:default-initargs :border-width 2
-                     :border-style :inset
-                     :background *3d-inner-color*))
+                     :border-style :inset))
+
+(defmethod pane-default-colors ((pane scroll-bar-pane))
+  (values +black+ *3d-inner-color*))
 
 (defmethod compose-space ((sb scroll-bar-pane) &key width height)
   (declare (ignore width height))
@@ -769,8 +768,7 @@
                           activate/deactivate-repaint-mixin
                           activate/deactivate-children-mixin
                           radio-box)
-  ()
-  (:default-initargs :background *3d-normal-color*))
+  ())
 
 (defmethod initialize-instance :after
     ((pane radio-box-pane)
@@ -801,8 +799,7 @@
                           activate/deactivate-repaint-mixin
                           activate/deactivate-children-mixin
                           check-box)
-  ()
-  (:default-initargs :background *3d-normal-color*))
+  ())
 
 (defmethod initialize-instance :after ((pane check-box-pane)
                                        &key choices current-selection orientation (active t) &allow-other-keys)
@@ -883,9 +880,13 @@ selection via the control modifier.")
                  :documentation "Number of items")
    (items-origin :initform 0 :accessor items-origin
                  :documentation "Index of the first item to be rendered. This changes in
-response to scroll wheel events."))
-  (:default-initargs :background +white+
-                     :foreground +black+))
+response to scroll wheel events.")))
+
+(defmethod pane-default-colors ((pane generic-list-pane))
+  (values +black+ +white+))
+
+(defmethod pane-frame-colors ((pane generic-list-pane))
+  (values nil nil))
 
 (defmethod initialize-instance :after ((gadget meta-list-pane) &rest rest)
   (declare (ignorable rest))
@@ -1000,6 +1001,7 @@ response to scroll wheel events."))
              (foreground-ink (pane-foreground pane))
              (background-ink (pane-background pane))
              (highlight-ink (list-pane-highlight-ink pane))
+             (selected-ink (distinct-ink background-ink highlight-ink))
              ;; Depending on the presence of a value in the VALUE slot
              ;; and whether PANE is in "exclusive mode" select a
              ;; function for computing the foreground and background
@@ -1015,14 +1017,14 @@ response to scroll wheel events."))
                                 (value (gadget-value pane)))
                             (lambda (elt-index)
                               (if (funcall test (elt values elt-index) value)
-                                  (values background-ink highlight-ink)
+                                  (values selected-ink highlight-ink)
                                   (values foreground-ink background-ink)))))
                          (t
                           (let ((test (list-pane-test pane))
                                 (value (gadget-value pane)))
                             (lambda (elt-index)
                               (if (member (elt values elt-index) value :test test)
-                                  (values background-ink highlight-ink)
+                                  (values selected-ink highlight-ink)
                                   (values foreground-ink background-ink))))))))
         (with-drawing-options (pane :text-style (pane-text-style pane))
           (loop with strings = (generic-list-pane-item-strings pane)
@@ -1361,7 +1363,7 @@ if INVOKE-CALLBACK is given."))
                (list x0 y0
                      (+ 1 x0 dx) (+ y0 (- dy))
                      (- x0 dx)   (+ y0 (- dy))))))
-    (draw-polygon* sheet shape :ink +black+)))
+    (draw-polygon* sheet shape :ink +foreground-ink+)))
 
 (defun generic-option-pane-compute-max-label-width (pane)
   (max
@@ -1752,7 +1754,6 @@ if INVOKE-CALLBACK is given."))
                                basic-gadget)
   ((dragging-state :initform nil
                    :accessor dragging-state))
-  (:default-initargs :background *3d-inner-color*)
   (:documentation "The box-adjuster-gadget allows users to resize the panes
 in a layout by dragging the boundary between the panes.  To use it, insert
 it in a layout between two panes that are to be resizeable.  E.g.:
@@ -1760,6 +1761,9 @@ it in a layout between two panes that are to be resizeable.  E.g.:
     top-pane
     (make-pane 'clim-extensions:box-adjuster-gadget)
     bottom-pane)"))
+
+(defmethod pane-default-colors ((pane clim-extensions:box-adjuster-gadget))
+  (values +black+ *3d-inner-color*))
 
 (defmethod compose-space ((gadget clim-extensions:box-adjuster-gadget)
                           &key width height)

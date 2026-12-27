@@ -200,13 +200,13 @@ returned or error is signaled depending on the argument ERRORP.")
                       :initform *application-frame*
                       :reader pane-frame)
    ;; Drawing defaults
-   (pane-foreground   :initarg :foreground
-                      :reader pane-foreground)
-   (pane-background   :initarg :background
-                      :reader pane-background)
-   (pane-text-style   :initarg :text-style
-                      :reader pane-text-style
-                      :type text-style)
+   (pane-foreground   :initarg :foreground :initform nil
+                      :documentation "The option of the pane, or NIL.")
+   (pane-background   :initarg :background :initform nil
+                      :documentation "The option of the pane, or NIL.")
+   (pane-text-style   :initarg :text-style :initform nil
+                      :type (or null text-style)
+                      :documentation "The option of the pane, or NIL.")
    ;; Display state
    (redisplay-needed  :accessor pane-redisplay-needed
                       :initarg :redisplay-needed :initform nil)
@@ -214,49 +214,146 @@ returned or error is signaled depending on the argument ERRORP.")
                     :documentation "Whether the next display is already in the output history.")
    (awaits-layout :accessor pane-awaits-layout-p :initform nil
                   :documentation "Whether the pane is kept for a later layout of its frame.
-Output to it is recorded and not drawn."))
-  (:default-initargs
-   :foreground +black+
-   :background *3d-normal-color*
-   :text-style *default-text-style*))
+Output to it is recorded and not drawn.")))
+
+(defgeneric pane-default-colors (pane)
+  (:documentation "Return the foreground and the background of a PANE when neither the program
+nor the frame gives them.")
+  (:method ((pane basic-pane))
+    (values +black+ *3d-normal-color*)))
+
+(defgeneric pane-default-text-style (pane)
+  (:method ((pane basic-pane))
+    *default-text-style*))
+
+(defgeneric pane-popup-panes (pane)
+  (:documentation "The panes that PANE shows in a window of their own, open or not.")
+  (:method (pane)
+    (declare (ignore pane))
+    '()))
+
+(defgeneric frame-drawing-colors (frame)
+  (:documentation "Return the foreground and the background that FRAME gives to its panes, or NIL
+for what it does not give.")
+  (:method (frame)
+    (declare (ignore frame))
+    (values nil nil)))
+
+(defgeneric frame-drawing-text-style (frame)
+  (:method (frame)
+    (declare (ignore frame))
+    nil))
+
+(defgeneric pane-frame-colors (pane)
+  (:documentation "Return the foreground and the background that PANE takes from its frame. A
+gadget that keeps its own colors takes none.")
+  (:method ((pane basic-pane))
+    (frame-drawing-colors (pane-frame pane))))
+
+(defun same-color-p (ink other)
+  (or (eql ink other)
+      (and (typep ink 'color) (typep other 'color)
+           (equalp (multiple-value-list (color-rgb ink))
+                   (multiple-value-list (color-rgb other))))))
+
+(defun distinct-ink (ink ground)
+  "INK, or black or white when it cannot be seen on GROUND."
+  (cond ((not (same-color-p ink ground)) ink)
+        ((< (color-luminosity ground) 1/2) +white+)
+        (t +black+)))
+
+(defun color-luminosity (color)
+  (multiple-value-bind (red green blue) (color-rgb color)
+    (+ (* 0.299 red) (* 0.587 green) (* 0.114 blue))))
+
+(defun pane-colors (pane)
+  "Return the foreground and the background of PANE. The two come from one source: a pane that
+gives one of them does not take the other from its frame."
+  (with-slots ((foreground pane-foreground) (background pane-background)) pane
+    (multiple-value-bind (foreground background)
+        (if (or foreground background)
+            (values foreground background)
+            (pane-frame-colors pane))
+      (if (and foreground background)
+          (values foreground background)
+          (multiple-value-bind (default-foreground default-background)
+              (pane-default-colors pane)
+            (values (or foreground default-foreground)
+                    (or background default-background)))))))
+
+(defmethod pane-foreground ((pane basic-pane))
+  (nth-value 0 (pane-colors pane)))
+
+(defmethod pane-background ((pane basic-pane))
+  (nth-value 1 (pane-colors pane)))
+
+(defmethod pane-text-style ((pane basic-pane))
+  (let ((own-style (slot-value pane 'pane-text-style))
+        (frame-style (frame-drawing-text-style (pane-frame pane))))
+    (cond ((null frame-style)
+           (or own-style (pane-default-text-style pane)))
+          (own-style
+           (merge-text-styles own-style frame-style))
+          (t
+           (merge-text-styles frame-style (pane-default-text-style pane))))))
 
 ;;; XXX this is for code ported from other CLIM implementations that seem to
 ;;; allow text-style being passed as a cons. -- jd 2022-09-16
 (defmethod initialize-instance :before ((obj basic-pane) &key text-style)
-  (check-type text-style text-style))
+  (check-type text-style (or null text-style)))
 
 (defmethod sheet-medium-port ((pane basic-pane))
   (or (call-next-method)
       (and (pane-awaits-layout-p pane)
            (port (pane-frame pane)))))
 
-(defmethod (setf pane-foreground) (ink (pane basic-pane))
-  (unless (eql ink (pane-foreground pane))
-    (setf (slot-value pane 'pane-foreground) ink)
+(defgeneric adopt-colors (pane foreground background)
+  (:documentation "Let the medium of PANE draw with new colors.")
+  (:method ((pane basic-pane) foreground background)
     (when (sheet-grafted-p pane)
-      (setf (medium-foreground pane) ink)
-      (dispatch-repaint pane +everywhere+)))
-  ink)
+      (setf (medium-foreground pane) foreground
+            (medium-background pane) background))))
+
+(defun call-with-pane-drawing-change (function panes)
+  "Call FUNCTION, which changes what PANES draw with, and show the difference."
+  (let ((before (mapcar (lambda (pane)
+                          (multiple-value-list
+                           (multiple-value-call #'values
+                             (pane-colors pane) (pane-text-style pane))))
+                        panes)))
+    (multiple-value-prog1 (funcall function)
+      (loop for pane in panes
+            for (old-foreground old-background old-style) in before
+            for text-style = (pane-text-style pane)
+            do (multiple-value-bind (foreground background) (pane-colors pane)
+                 (unless (and (eql foreground old-foreground) (eql background old-background))
+                   (adopt-colors pane foreground background)
+                   (when (sheet-grafted-p pane)
+                     (dispatch-repaint pane +everywhere+))))
+               (unless (eql text-style old-style)
+                 (adopt-text-style pane text-style)
+                 (forget-text-measures pane)
+                 (note-pane-contents-changed pane))))))
+
+(defmethod (setf pane-foreground) (ink (pane basic-pane))
+  (call-with-pane-drawing-change
+   (lambda () (setf (slot-value pane 'pane-foreground) ink))
+   (list pane)))
 
 (defmethod (setf pane-background) (ink (pane basic-pane))
-  (unless (eql ink (pane-background pane))
-    (setf (slot-value pane 'pane-background) ink)
-    (when (sheet-grafted-p pane)
-      (setf (medium-background pane) ink)
-      (dispatch-repaint pane +everywhere+)))
-  ink)
+  (call-with-pane-drawing-change
+   (lambda () (setf (slot-value pane 'pane-background) ink))
+   (list pane)))
 
 (defmethod adopt-text-style ((pane basic-pane) text-style)
   (when (sheet-grafted-p pane)
     (setf (medium-text-style pane) text-style)))
 
 (defmethod (setf pane-text-style) (text-style (pane basic-pane))
-  (let ((new-style (parse-text-style text-style)))
-    (unless (eql new-style (pane-text-style pane))
-      (setf (slot-value pane 'pane-text-style) new-style)
-      (adopt-text-style pane new-style)
-      (forget-text-measures pane)
-      (note-pane-contents-changed pane)))
+  (let ((new-style (and text-style (parse-text-style text-style))))
+    (call-with-pane-drawing-change
+     (lambda () (setf (slot-value pane 'pane-text-style) new-style))
+     (list pane)))
   text-style)
 
 (defmethod print-object ((object basic-pane) stream)

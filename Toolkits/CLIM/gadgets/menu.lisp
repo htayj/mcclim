@@ -268,6 +268,9 @@
          (call-next-method))
     (call-next-method)))
 
+(defmethod pane-popup-panes ((pane menu-button-submenu-pane))
+  (list (frame-panes (submenu-frame pane))))
+
 (defmethod gadget-active-p ((gadget menu-button-submenu-pane))
   (let* ((submenu (submenu-pane gadget))
          (command-table (and submenu (menu-bar-command-table submenu))))
@@ -369,9 +372,10 @@
          (type (command-menu-item-type item))
          (value (command-menu-item-value item))
          (item-text-style (command-menu-item-text-style item))
-         (text-style (if (eq item-text-style *default-text-style*)
-                         (merge-text-styles default-text-style item-text-style)
-                         (merge-text-styles item-text-style default-text-style)))
+         (text-style (cond ((not (eq item-text-style *default-text-style*))
+                            (merge-text-styles item-text-style default-text-style))
+                           (default-text-style
+                            (merge-text-styles default-text-style item-text-style))))
          (frame (typecase client
                   (application-frame client)
                   (pane (pane-frame client))
@@ -383,8 +387,9 @@
                     initargs)))
       (case type
         (:divider
-         (setf text-style
-               (merge-text-styles text-style '(:sans-serif :roman :smaller)))
+         (when text-style
+           (setf text-style
+                 (merge-text-styles text-style '(:sans-serif :roman :smaller))))
          (make-sub-pane 'menu-divider-leaf-pane))
         ((:command :function)
          (let* ((command (extract-menu-item-command item nil))

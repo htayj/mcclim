@@ -39,8 +39,11 @@
 
 (defgeneric gadget-highlight-background (gadget)
   (:method ((gadget gadget))
-    (compose-over (compose-in +white+ (make-opacity .5))
-                  (pane-background gadget))))
+    (let ((ink (compose-over (compose-in +white+ (make-opacity .5))
+                             (pane-background gadget))))
+      (if (same-color-p ink (pane-foreground gadget))
+          (pane-background gadget)
+          ink))))
 
 (defgeneric effective-gadget-foreground (gadget)
   (:method  ((gadget gadget))
@@ -59,10 +62,14 @@
 
 (defgeneric effective-gadget-input-area-color (gadget)
   (:method  ((gadget gadget))
-    (if (gadget-active-p gadget)
-        +lemonchiffon+
-        (compose-over (compose-in +lemonchiffon+ (make-opacity .5))
-                      (pane-background gadget)))))
+    (let ((foreground (pane-foreground gadget)))
+      (cond ((and (typep foreground 'color) (<= 1/2 (color-luminosity foreground)))
+             (pane-background gadget))
+            ((gadget-active-p gadget)
+             +lemonchiffon+)
+            (t
+             (compose-over (compose-in +lemonchiffon+ (make-opacity .5))
+                           (pane-background gadget)))))))
 
 ;;;
 ;;; 3D-BORDER-MIXIN Class

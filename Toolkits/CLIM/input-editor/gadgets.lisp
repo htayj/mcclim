@@ -19,10 +19,14 @@
     :initarg :allow-line-breaks) ; single line?
    (activation-gestures :accessor activation-gestures
                         :initarg :activation-gestures))
-  (:default-initargs :foreground +black+
-                     :background +white+
-                     :allow-line-breaks t
+  (:default-initargs :allow-line-breaks t
                      :activation-gestures '()))
+
+(defmethod pane-default-colors ((pane text-editing-gadget))
+  (values +black+ +white+))
+
+(defmethod pane-frame-colors ((pane text-editing-gadget))
+  (values nil nil))
 
 (defmethod ie-insert-newline :around
     ((sheet text-editing-gadget) buffer event numarg)

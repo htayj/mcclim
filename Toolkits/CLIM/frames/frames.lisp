@@ -166,6 +166,21 @@ disowns the frame if the value is :DESTROY.")
     :initarg :palette
     :initform nil
     :documentation "A palette, or NIL for the palette of the frame manager.")
+   (foreground
+    :initarg :foreground
+    :initform nil
+    :reader frame-foreground
+    :documentation "The foreground of the panes that have no color of their own, or NIL.")
+   (background
+    :initarg :background
+    :initform nil
+    :reader frame-background
+    :documentation "The background of the panes that have no color of their own, or NIL.")
+   (text-style
+    :initarg :text-style
+    :initform nil
+    :reader frame-text-style
+    :documentation "The text style of the panes that have none of their own, or NIL.")
    (client-settings
     :accessor client-settings
     :initform nil)
@@ -240,6 +255,38 @@ disowns the frame if the value is :DESTROY.")
 (defmethod frame-parent ((frame standard-application-frame))
   (or (frame-calling-frame frame)
       (frame-manager frame)))
+
+(defmethod frame-drawing-colors ((frame standard-application-frame))
+  (let ((foreground (frame-foreground frame))
+        (background (frame-background frame)))
+    (if (or foreground background)
+        (values foreground background)
+        (frame-drawing-colors (frame-calling-frame frame)))))
+
+(defmethod frame-drawing-text-style ((frame standard-application-frame))
+  (let ((text-style (frame-text-style frame))
+        (calling-style (frame-drawing-text-style (frame-calling-frame frame))))
+    (cond ((null text-style) calling-style)
+          ((null calling-style) (parse-text-style text-style))
+          (t (merge-text-styles text-style calling-style)))))
+
+(defun change-frame-drawing (frame slot value)
+  (changing-space-requirements ()
+    (call-with-pane-drawing-change
+     (lambda () (setf (slot-value frame slot) value))
+     (frame-drawing-panes frame)))
+  value)
+
+(defmethod (setf frame-foreground) (ink (frame standard-application-frame))
+  (change-frame-drawing frame 'foreground ink))
+
+(defmethod (setf frame-background) (ink (frame standard-application-frame))
+  (change-frame-drawing frame 'background ink))
+
+(defmethod (setf frame-text-style) (text-style (frame standard-application-frame))
+  (when text-style
+    (parse-text-style text-style))
+  (change-frame-drawing frame 'text-style text-style))
 
 (defmethod frame-query-io ((frame standard-application-frame))
   (or (frame-standard-input frame)

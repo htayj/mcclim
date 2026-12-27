@@ -53,13 +53,26 @@
   (when (eq (pane-display-time pane) t)
     (setf (pane-needs-redisplay pane) t)))
 
-(defmethod (setf pane-foreground) :after (ink (pane clim-stream-pane))
-  (when-let ((medium (%sheet-medium pane)))
-    (setf (medium-foreground medium) ink)))
+(defmethod initialize-instance :after ((pane clim-stream-pane) &key)
+  (let ((style (pane-text-style pane)))
+    (setf (values (slot-value pane 'foreground) (slot-value pane 'background))
+          (pane-colors pane)
+          (slot-value pane 'text-style) style
+          (stream-own-text-style pane) style)))
 
-(defmethod (setf pane-background) :after (ink (pane clim-stream-pane))
+(defmethod pane-default-colors ((pane clim-stream-pane))
+  (values +black+ +white+))
+
+(defmethod make-context-medium ((pane clim-stream-pane))
+  (let ((medium (call-next-method)))
+    (setf (values (medium-foreground medium) (medium-background medium))
+          (pane-colors pane))
+    medium))
+
+(defmethod adopt-colors :after ((pane clim-stream-pane) foreground background)
   (when-let ((medium (%sheet-medium pane)))
-    (setf (medium-background medium) ink)))
+    (setf (medium-foreground medium) foreground
+          (medium-background medium) background)))
 
 (defmethod adopt-text-style ((pane clim-stream-pane) text-style)
   (let ((old-style (stream-own-text-style pane))
@@ -325,12 +338,14 @@
           :accessor title-string))
   (:default-initargs :display-time t
                      :title-string "Default Title"
-                     :text-style (make-text-style :serif :bold :very-large)
                      :display-function 'display-title
                      :width :compute
                      :max-width +fill+
                      :height :compute
                      :end-of-line-action :allow))
+
+(defmethod pane-default-text-style ((pane title-pane))
+  (make-text-style :serif :bold :very-large))
 
 (defmethod display-title (frame (pane title-pane))
   (declare (ignore frame))
@@ -358,11 +373,15 @@
    :min-height '(2 :line)
    :max-height '(2 :line)
    :text-margins '(:top 0 :bottom 0)
-   :text-style (make-text-style :sans-serif :roman :normal)
-   :foreground *default-pointer-documentation-foreground*
-   :background *default-pointer-documentation-background*
    :end-of-line-action :allow
    :end-of-page-action :allow))
+
+(defmethod pane-default-colors ((pane pointer-documentation-pane))
+  (values *default-pointer-documentation-foreground*
+          *default-pointer-documentation-background*))
+
+(defmethod pane-default-text-style ((pane pointer-documentation-pane))
+  (make-text-style :sans-serif :roman :normal))
 
 
 ;;; Constructors
