@@ -151,8 +151,12 @@
     :initarg :highlited-presentation
     :accessor frame-highlited-presentation)
    (process
-    :accessor frame-process
+    :writer (setf frame-process)
     :initform nil)
+   (runner
+    :accessor frame-runner
+    :initform nil
+    :documentation "The process in RUN-FRAME-TOP-LEVEL, also while it closes the frame.")
    (ending-p
     :accessor frame-ending-p
     :initform nil
@@ -424,6 +428,15 @@ disowns the frame if the value is :DESTROY.")
 (define-event-class frame-ended-event (window-manager-event)
   ())
 
+(defun process-running-p (process)
+  (and process
+       (or (eq process (current-process))
+           (process-state process))))
+
+(defmethod frame-process ((frame standard-application-frame))
+  (let ((process (slot-value frame 'process)))
+    (and (process-running-p process) process)))
+
 (defun frame-ended-p (frame)
   "True if the top level of FRAME must return. A frame ends with the frame that called
 it."
@@ -654,11 +667,22 @@ and leave FRAME and the frames that called it."))
     (unless (frame-ended-p frame)
       (enable-frame frame))))
 
-(defgeneric frame-runnable-p (frame)
+(defgeneric frame-stays-open-p (frame)
+  (:documentation "Whether the window of FRAME stays when its top level returns.")
   (:method (frame)
-    (member (frame-state frame) '(:disowned :disabled))))
+    (declare (ignore frame))
+    nil))
 
-(defmethod run-frame-top-level :around ((frame application-frame) &key port)
+(defvar *frame-runner-lock* (make-lock "runners of frames"))
+
+(defun take-frame (frame)
+  "Make the current process the runner of FRAME, and return NIL if one that is alive runs it."
+  (with-lock-held (*frame-runner-lock*)
+    (unless (process-running-p (frame-runner frame))
+      (setf (frame-runner frame) (current-process)))))
+
+(defun run-taken-frame (frame port continuation)
+  "Open FRAME, call CONTINUATION until the top level returns, and close FRAME."
   (let ((*application-frame* frame)
         (*top-level-frame* frame)
         (*input-context* nil)
@@ -668,8 +692,6 @@ and leave FRAME and the frames that called it."))
         (original-state (frame-state frame)))
     (declare (special *input-context* *input-wait-test* *input-wait-handler*
                       *pointer-button-press-handler*))
-    (unless (frame-runnable-p frame)
-      (return-from run-frame-top-level))
     (letf (((frame-process frame) (current-process))
            ((frame-ending-p frame) nil))
       (invoke-with-exit-restart
@@ -704,15 +726,21 @@ and leave FRAME and the frames that called it."))
                                 (return-from run-frame-loop
                                   (if query-io
                                       (with-input-focus (query-io)
-                                        (call-next-method))
-                                      (call-next-method)))))))))
+                                        (funcall continuation))
+                                      (funcall continuation)))))))))
            (setf (frame-process frame) nil)
            (if (or (eq original-state :disowned)
                    (eq (frame-ending-p frame) :destroy))
                (when-let ((fm (frame-manager frame)))
                  (disown-frame fm frame))
-               (unless (member original-state '(:enabled :shrunk))
+               (unless (and (frame-stays-open-p frame)
+                            (member original-state '(:enabled :shrunk)))
                  (disable-frame frame)))))))))
+
+(defmethod run-frame-top-level :around ((frame application-frame) &key port)
+  (when (take-frame frame)
+    (unwind-protect (run-taken-frame frame port (lambda () (call-next-method)))
+      (setf (frame-runner frame) nil))))
 
 (defparameter +default-prompt-style+ (make-text-style nil :bold nil))
 

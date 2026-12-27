@@ -95,12 +95,19 @@
                 (loop for name in '(one two editor)
                       collect (gadget-value (find-pane-named (pane-frame gadget) name)))))
 
+(defun note-closed-sheets (port)
+  (loop for (role sheet) in `((focus ,(climi::port-focused-sheet port))
+                              (pointer ,(pointer-sheet (port-pointer port))))
+        when (and sheet (not (sheet-grafted-p sheet)))
+          do (gui-log:note "HELD ~(~A~) ~A" role sheet)))
+
 (defvar *other* (make-application-frame 'other :pretty-name "Other"))
 
 (defvar *process*
   (clim-sys:make-process
    (lambda ()
      (run-frame-top-level *other*)
+     (note-closed-sheets (find-port))
      (gui-log:note "CLOSED other"))))
 
 (clim-sys:process-wait "other" (lambda () (eq (frame-state *other*) :enabled)))

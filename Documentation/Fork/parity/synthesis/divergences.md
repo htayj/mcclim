@@ -29,6 +29,9 @@ notes for applications are in `../../reports/missing-names.md`.
   when the frame is busy.
 - **`display-invalid-queries` does nothing by default;** the fields turn red. Franz shows a
   window.
+- **A closed window gives up the keyboard and the pointer.** On Genera the port keeps the sheet
+  that had them, and with it the frame. A pane that is taken out of an open window keeps them, as
+  on Genera.
 
 ## A. Calls of Genera that the fork rejects (3)
 

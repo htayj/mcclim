@@ -104,6 +104,7 @@
     (expect "to the window to close" '("two" "out") '("field" "in"))
     (press other "close")
     (wait-for-log "CLOSED other")
+    (assert (null (log-lines "HELD ")) () "The port holds a sheet of the closed window")
     (press fields "two")
     (expect "after the window is gone" '("two" "in"))
     (press fields "quit")
