@@ -70,6 +70,17 @@
                       (and geometry-bottom (- geometry-bottom geometry-height)))))
         (values width height left top)))))
 
+(defun window-size-limits (pane width height)
+  "The smallest width and height and the largest ones that the user can give to the window of
+the top-level sheet PANE. They include WIDTH and HEIGHT, the size that the program asks for,
+because a window manager may refuse any other size."
+  (let ((largest 65535)
+        (space (compose-space pane :width width :height height)))
+    (values (min width (space-requirement-min-width space))
+            (min height (space-requirement-min-height space))
+            (min largest (max width (space-requirement-max-width space)))
+            (min largest (max height (space-requirement-max-height space))))))
+
 (defclass standard-application-frame (application-frame
                                       properties-mixin
                                       frame-geometry-mixin
@@ -496,7 +507,10 @@ disowns the frame if the value is :DESTROY.")
 (defmethod layout-frame ((frame application-frame) &optional width height)
   (when (alexandria:xor width height)
     (error "LAYOUT-FRAME must be called with both WIDTH and HEIGHT or neither"))
-  (%layout-sheet (frame-top-level-sheet frame) width height))
+  (let ((sheet (frame-top-level-sheet frame)))
+    (%layout-sheet sheet width height)
+    (when (and (sheet-direct-mirror sheet) (not (typep sheet 'unmanaged-sheet-mixin)))
+      (note-size-limits-changed (port sheet) sheet))))
 
 (defun find-pane-of-type (parent type)
   "Returns a pane of `type' in the forest growing from `parent'."

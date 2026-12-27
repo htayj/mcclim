@@ -2352,6 +2352,7 @@
    #:disable-mirror
    #:shrink-mirror
    #:unshrink-mirror
+   #:note-size-limits-changed
    #:raise-mirror
    #:bury-mirror
    #:set-mirror-name

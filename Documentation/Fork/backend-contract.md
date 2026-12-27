@@ -118,6 +118,7 @@ The frame manager decides which panes are such classes (2.9).
 | `raise-mirror`, `bury-mirror (port sheet)` | stacking. No default method: an error on a backend without one | must for windows | F |
 | `set-mirror-name (port sheet name)`, `set-mirror-icon (port sheet icon)` | title and icon of a top-level sheet. No default method | must for windows | F |
 | `shrink-mirror (port sheet)` | iconify. No default method | must for windows | F |
+| `note-size-limits-changed (port sheet)` | called after a top-level sheet was laid out. Tells the window manager the smallest and the largest size that `climi::window-size-limits` gives for the present size. The default does nothing. CLX and SDL2 also tell the limits in `set-mirror-geometry`, before the new size | may | |
 | `unshrink-mirror (port sheet)` | only SDL2 has a method, and nothing calls it: a shrunk frame is enabled again through `enable-mirror` | unused | |
 | `set-sheet-pointer-cursor (port sheet cursor)` | show this cursor over the mirror; `cursor` is a keyword, and a pattern on SDL2. Default: a warning | may | E and F |
 

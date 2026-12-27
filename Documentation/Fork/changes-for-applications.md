@@ -406,6 +406,8 @@ and raster images are for output.
 - A window appears straight in the place its frame gives. It appeared at 0 0 before and then moved.
   Under a window manager the place is that of the whole window with its title bar, as on CLX, no
   longer that of its contents.
+- The window manager holds a window to the smallest and the largest size of the layout, as on CLX. A
+  frame whose panes give a fixed width can no longer be made wider by the user.
 - A program ends while frames still run in other processes. It could hang before.
 - A request after the last port is gone signals `mcclim-sdl2::sdl2-loop-ended`. It was a plain error.
 
@@ -414,6 +416,10 @@ and raster images are for output.
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
   That is one `climi::frame-port-terminated`, also when a command is drawing at that moment. Frames
   that do not run are disowned.
+- A window that gets a new width and height is laid out once. It had the new width with the old height
+  in between.
+- The window manager hears the limits of a new layout at once. It kept to those of the old one, unless
+  the window changed its size.
 - Pixmaps of patterns that are collected are freed.
 - Clipping to a rectangle covers the same pixels as filling it.
 - A program can give its window any size, also under a window manager that keeps to limits.
