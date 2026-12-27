@@ -208,7 +208,7 @@ and used to ensure that presentation-translators-caches are up to date.")
           `(:pointer-documentation
             (function ,(make-documentation-fun pointer-documentation))))
       :menu ',menu
-      :priority ,priority
+      :priority (or ,priority 0)
       :translator-function (function ,(make-translator-fun arglist body)))))
 
 (defmacro define-presentation-translator

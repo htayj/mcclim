@@ -90,6 +90,9 @@
     presentations.any-text.expression
   "(")
 
+(define-regression presentations.translators.nil-priority.computed
+    presentations.translators.nil-priority 0)
+
 (define-regression presentations.translators.test-any-gesture.pin-1
     presentations.translators.test-any-gesture
   (:ptranslator (:ptype :integer) (:ptype :integer) 0 t t nil 0)

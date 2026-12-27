@@ -243,6 +243,21 @@ LEVELS. Return the first table and the candidates."
              (holds (same-presentations-set-p
                      expected (presentations-find from to (aref tables index)))))))))))
 
+(define-command-table presentations-priorities :inherit-from nil)
+
+(define-presentation-translator literal-nil
+    (integer integer presentations-priorities :priority nil) (object) object)
+
+(defproperty presentations.translators.nil-priority
+    ((priority (gen-integer-in -10 10)))
+    (:suite :mcclim.properties.presentations)
+  (define-presentation-translator computed-priority
+      (integer integer presentations-priorities :priority (unless (zerop priority) priority))
+      (object) object)
+  (let ((found (presentations-find :integer :integer 'presentations-priorities)))
+    (holds (equal (mapcar #'climi::priority found)
+                  (list (max priority 0) (min priority 0))))))
+
 ;;; Translators that tie completely, after 23.7.2 and Genera: those of the table
 ;;; itself, then inherited ones, each in the order of definition.
 

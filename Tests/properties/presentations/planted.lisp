@@ -37,6 +37,11 @@
     (declare (ignore translator))
     nil))
 
+(define-planted-defect presentations.nil-priority-is-last
+    (:suite :mcclim.properties.presentations :function climi::priority)
+  (lambda (translator)
+    (if (eq (climi::name translator) 'literal-nil) -1 (call-original translator))))
+
 (define-planted-defect presentations.low-order-priority-ignored
     (:suite :mcclim.properties.presentations :function climi::priority)
   (lambda (translator)
