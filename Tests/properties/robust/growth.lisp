@@ -54,6 +54,7 @@
                (make-scaling-transformation 3/2 5/4) 5 5))
     (:flip (compose-transformations (make-translation-transformation 120 20)
                                     (make-scaling-transformation -1 1)))
+    (:quarter (make-transformation 0 -1 1 0 150 20))
     (:rotation (compose-transformations (make-translation-transformation 60 10)
                                         (make-rotation-transformation 0.4)))))
 
@@ -419,12 +420,10 @@
       (and (not (eq (first operation) :draw-text)) (not (third operation)))))
 
 ;;; The renderer scales the thickness of a line with the sheet and not with the medium, so lines
-;;; are left out of the scaled sheets. The dashes of a mirrored rectangle have their own property.
+;;; are left out of the scaled sheets.
 (defun growth-comparable-operation-p (kind operation)
   (case kind
     (:scaling (not (growth-stroke-p operation)))
-    (:flip (not (and (eq (first operation) :draw-rectangle) (growth-stroke-p operation)
-                     (fifth (fifth operation)))))
     (t t)))
 
 (defproperty repaint.transformed-sheet-equals-transformed-medium
@@ -441,13 +440,14 @@
     (holds (null differences) "~D pixels differ, the first ones ~S" (length differences)
            (subseq differences 0 (min 4 (length differences))))))
 
-(defproperty repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner
-    ((width (gen-integer-in 10 60)) (height (gen-integer-in 10 60)) (dashes (gen-integer-in 0 8)))
-    (:suite :mcclim.properties.repaint :cost :heavy
-     :known-failure "the dashes start at another corner if the medium mirrors")
+(defproperty repaint.dashes-of-an-upright-rectangle-start-at-the-same-place
+    ((kind (gen-member :flip :quarter)) (width (gen-integer-in 10 60))
+     (height (gen-integer-in 10 60)) (dashes (gen-integer-in 0 8)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (classify kind)
   (holds (null (growth-operations-differences
-                :flip `((:draw-rectangle (:rect 0 0 ,width ,height) nil (:rgb 0 0 0)
-                                         (:line-style 1 :butt :miter ,dashes)))
+                kind `((:draw-rectangle (:rect 0 0 ,width ,height) nil (:rgb 0 0 0)
+                                        (:line-style 1 :butt :miter ,dashes)))
                 nil))))
 
 (defproperty repaint.scrolling-moves-pixels
@@ -622,8 +622,11 @@
                    (and filled (rectilinear-transformation-p
                                 (climi::medium-native-transformation medium))))))
 
-(define-regression repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner.pin-1
-  repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner 10 10 1)
+(define-regression repaint.dashes-of-an-upright-rectangle-start-at-the-same-place.mirrored
+  repaint.dashes-of-an-upright-rectangle-start-at-the-same-place :flip 10 10 1)
+
+(define-regression repaint.dashes-of-an-upright-rectangle-start-at-the-same-place.quarter-turn
+  repaint.dashes-of-an-upright-rectangle-start-at-the-same-place :quarter 30 20 5)
 
 (define-regression repaint.transformed-sheet-equals-transformed-medium.dash-ends-at-a-corner
   repaint.transformed-sheet-equals-transformed-medium
@@ -749,3 +752,9 @@
 (define-planted-defect repaint.neighbour-of-a-rounded-edge-is-repainted
     (:suite :mcclim.properties.repaint :function climi::left-over-p)
   (constantly nil))
+
+(define-planted-defect repaint.dashes-start-at-the-mirrored-corner
+    (:suite :mcclim.properties.repaint :function mcclim-render::rectangle-path)
+  (lambda (transformation x1 y1 x2 y2)
+    (declare (ignore transformation))
+    (call-original +identity-transformation+ x1 y1 x2 y2)))

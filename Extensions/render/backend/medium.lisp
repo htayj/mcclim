@@ -80,6 +80,28 @@ medium would fill the shape, or NIL. The transformation of the medium is the ide
       (%clear-image mirror x1 y1 x2 y2
                     (medium-background medium) (medium-device-region medium)))))
 
+(defun rectangle-path (transformation x1 y1 x2 y2)
+  "The outline of the rectangle from X1 Y1 to X2 Y2, which are its least and its greatest
+coordinates. An upright one starts at its upper left corner in the window and goes to the right,
+whatever TRANSFORMATION does, since its dashes start there."
+  (multiple-value-bind (mxx mxy myx myy) (climi::get-transformation transformation)
+    (let* ((upright (rectilinear-transformation-p transformation))
+           (turned (and upright (zerop mxx))))
+      (when (and upright (minusp (if turned myx mxx)))
+        (rotatef x1 x2))
+      (when (and upright (minusp (if turned mxy myy)))
+        (rotatef y1 y2))
+      (let ((path (make-path x1 y1)))
+        (if turned
+            (line-to path x1 y2)
+            (line-to path x2 y1))
+        (line-to path x2 y2)
+        (if turned
+            (line-to path x2 y1)
+            (line-to path x1 y2))
+        (close-path path)
+        path))))
+
 (defmethod medium-draw-rectangle* ((medium render-medium-mixin) x1 y1 x2 y2 filled)
   (let ((transformation (medium-device-transformation medium)))
     (if (and filled (rectilinear-transformation-p transformation))
@@ -87,11 +109,7 @@ medium would fill the shape, or NIL. The transformation of the medium is the ide
           (when (< x2 x1) (rotatef x2 x1))
           (when (< y2 y1) (rotatef y2 y1))
           (%medium-fill-image medium x1 y1 x2 y2))
-        (let ((path (make-path x1 y1)))
-          (line-to path x2 y1)
-          (line-to path x2 y2)
-          (line-to path x1 y2)
-          (close-path path)
+        (let ((path (rectangle-path transformation x1 y1 x2 y2)))
           (if filled
               (%medium-fill-paths medium (list path))
               (%medium-stroke-paths medium (list path)))))))
