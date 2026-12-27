@@ -208,7 +208,7 @@
     (let* ((contents (with-output-to-output-record
                          (stream 'standard-sequence-output-record)
                        (funcall cont stream)))
-           (lines-p (< (* 2 (text-style-height (medium-merged-text-style stream) stream))
+           (lines-p (< (* 2 (line-of-text-height stream))
                        (bounding-rectangle-height contents)))
            (record (apply (if outline-p
                               #'make-outlined-output-record

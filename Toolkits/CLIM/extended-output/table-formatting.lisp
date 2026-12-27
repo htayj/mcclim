@@ -155,11 +155,13 @@
   (when (and move-cursor (not (null-bounding-rectangle-p record)))
     (move-cursor-to-last-line record stream)))
 
+(defun line-of-text-height (stream)
+  (- (stream-line-height stream) (stream-vertical-spacing stream)))
+
 (defun move-cursor-to-last-line (record stream)
   (setf (stream-cursor-position stream)
         (values (bounding-rectangle-max-x record)
-                (- (bounding-rectangle-max-y record)
-                   (text-style-height (medium-merged-text-style stream) stream)))
+                (- (bounding-rectangle-max-y record) (line-of-text-height stream)))
         (needs-scroll-p stream) t))
 
 (defun format-insert-record (record stream move-cursor)

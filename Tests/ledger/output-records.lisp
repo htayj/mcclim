@@ -151,3 +151,32 @@
       (is (eq :history (r-tree-name (stream-output-history stream))))
       (is (eq 'standard-tree-output-record
               (class-name (find-class 'clim:r-tree-output-record)))))))
+
+(test ledger.cursor-after-lines
+  "The cursor after a table, an item list and lines in a border, also on a stream that encapsulates
+another one, as the input editor does."
+  (with-measured-stream (stream)
+    (flet ((lines (stream)
+             (format stream "one~%two~%three"))
+           (cells (stream)
+             (dotimes (i 3)
+               (formatting-cell (stream) (format stream "cell ~D" i)))))
+      (dolist (stream (list stream (make-instance 'standard-encapsulating-stream :stream stream)))
+        (dolist (record (list (lambda ()
+                                (formatting-table (stream)
+                                  (dotimes (i 3)
+                                    (formatting-row (stream) (cells stream)))))
+                              (lambda ()
+                                (formatting-item-list (stream :n-columns 1) (cells stream)))
+                              (lambda ()
+                                (surrounding-output-with-border (stream) (lines stream)))))
+          (fresh-line stream)
+          (let ((record (funcall record)))
+            (multiple-value-bind (x y) (stream-cursor-position stream)
+              (is (= x (bounding-rectangle-max-x record)))
+              (is (= (bounding-rectangle-max-y record)
+                     (+ y (- (stream-line-height stream) (stream-vertical-spacing stream))))))
+            (updating-output (stream)
+              (terpri stream))
+            (is (<= (bounding-rectangle-max-y record)
+                    (nth-value 1 (stream-cursor-position stream))))))))))
