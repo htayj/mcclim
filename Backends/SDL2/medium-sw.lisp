@@ -114,7 +114,7 @@ pixels begin PITCH bytes apart. The rectangle has to be inside both."
     (map-sdl2-resources #'sync port)))
 
 (defmethod make-medium ((port sdl2-sw-port) sheet)
-  (make-instance 'sdl2-sw-medium :port port :sheet sheet))
+  (climi::make-instance-for-setup 'sdl2-sw-medium :port port :sheet sheet))
 
 (defmethod medium-finish-output :before ((medium sdl2-sw-medium))
   (alx:when-let ((mirror (medium-drawable medium)))

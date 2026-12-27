@@ -23,7 +23,7 @@
     :reader sheet-event-queue
     :initarg :%event-queue
     :initform (if *multiprocessing-p*
-                  (make-instance 'concurrent-queue)
+                  (make-instance-for-setup 'concurrent-queue)
                   (make-instance 'simple-queue)))
    (%event-queue-owner-p
     :reader %sheet-event-queue-owner-p
