@@ -11,3 +11,20 @@ at seed 39271, trial 2, size 4: `TYPE-ERROR: The value #() is not of type LIST`.
 The nonempty vector pin failed too. The law compares retained values under a
 key and a case-insensitive test, checks callback delivery and checks that a
 list pane forgets its old item values. Its planted defect omits the adjustment.
+After the fix the four pins and 25 trials passed at seed 39271. The stale-value
+defect was caught by the nonexclusive list pin and trial 0.
+
+## Choosing a presentation
+
+The button and wait handlers on recording streams went directly to the finder.
+A frame method had no say in what lit up or what was taken. They now ask the
+frame once each. The default still does one hit test: the full gesture for a
+button, only its modifiers for motion. See CLIM II chapters 23 and 28 and the note for
+applications. No changes to the translator ranking or the input contexts.
+
+Before the fix `robust.frame.lookup-controls-hover-and-press` saw no frame
+lookup at seed 39271, trial 0, size 2 and on all three original pins. It
+compares the default result with the old finder, checks the arguments and
+number of calls, the highlight and the receiving context, then repeats with
+a frame method that rejects all hits. Its planted defect requires a motion
+to match the button gesture.

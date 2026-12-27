@@ -1439,20 +1439,20 @@ frames and will not have focus.
 (defmethod frame-find-innermost-applicable-presentation
     ((frame standard-application-frame) input-context stream x y
      &key event)
-  (find-innermost-applicable-presentation input-context stream
-                                          x y
-                                          :frame frame :event event))
+  (if (typep event '(and device-event (not pointer-button-event)))
+      (find-innermost-applicable-presentation input-context stream x y
+                                             :frame frame :modifier-state (event-modifier-state event))
+      (find-innermost-applicable-presentation input-context stream x y
+                                             :frame frame :event event)))
 
 (defmethod frame-input-context-button-press-handler
     ((frame standard-application-frame)
      (stream output-recording-stream)
      button-press-event)
-  (let ((presentation (find-innermost-applicable-presentation
-                       *input-context*
-                       stream
+  (let ((presentation (frame-find-innermost-applicable-presentation
+                       frame *input-context* stream
                        (pointer-event-x button-press-event)
                        (pointer-event-y button-press-event)
-                       :frame frame
                        :event button-press-event)))
     (when presentation
       (throw-highlighted-presentation presentation
@@ -1479,13 +1479,10 @@ frames and will not have focus.
      (stream output-recording-stream)
      event)
   (let* ((input-context *input-context*)
-         (modifier (event-modifier-state event))
          (x (device-event-x event))
          (y (device-event-y event))
-         (presentation (find-innermost-applicable-presentation
-                        input-context stream x y
-                        :frame frame
-                        :modifier-state modifier)))
+         (presentation (frame-find-innermost-applicable-presentation
+                        frame input-context stream x y :event event)))
     (set-highlighted-presentation stream presentation)
     (frame-document-highlighted-presentation frame presentation input-context stream x y
                                              (frame-pointer-documentation-output frame))))
