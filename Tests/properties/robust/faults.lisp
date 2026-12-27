@@ -252,6 +252,9 @@
           (accepting-values (stream :own-window t :label "Fault") (ask stream))
           (accepting-values (stream) (ask stream))))))
 
+(defvar *fault-chosen* nil
+  "What the menu returned.")
+
 (defun fault-menu ()
   (menu-choose '(1 2 3) :printer (lambda (item stream)
                                    (format stream "Item ~D" item)
@@ -289,7 +292,7 @@
     (ecase context
       (:dialog (fault-dialog nil))
       (:own-window (fault-dialog t))
-      (:menu (fault-menu))
+      (:menu (setf *fault-chosen* (fault-menu)))
       (:track (fault-track nil))
       (:track-windows (fault-track t))
       (:track-presentations (fault-track-presentations))
@@ -964,6 +967,36 @@ queue has no port, and only a scheduled event can reach it."
                    (:call ,#'check-same)
                    (:pane toggle) (:press :left) (:release :left)
                    (:call ,#'check-toggled))
+                 :debugged 0))))
+
+(defun fault-move-to-menu-item (session item)
+  (dolist (manager (climi::frame-managers (robust-port session)))
+    (dolist (frame (frame-manager-frames manager))
+      (when (typep frame 'climi::menu-frame)
+        (climi::map-over-sheets
+         (lambda (sheet)
+           (when (typep sheet 'climi::menu-pane)
+             (let ((record (fault-find-presentation
+                            sheet (lambda (record) (eql (presentation-object record) item)))))
+               (holds record "the menu does not show ~S" item)
+               (multiple-value-call #'fault-move-to session sheet (fault-center record))
+               (return-from fault-move-to-menu-item))))
+         (frame-top-level-sheet frame)))))
+  (holds nil "there is no menu"))
+
+(defproperty robust.null.menu-returns-the-chosen-item
+    ((item (gen-integer-in 1 3)) (again (gen-integer-in 1 3)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (let ((*fault-chosen* nil))
+    (flet ((choose (item)
+             `((:command com-fault-wait :menu)
+               (:call ,(lambda (session) (fault-move-to-menu-item session item)))
+               (:press :left) (:release :left)
+               (:call ,(lambda (session)
+                         (declare (ignore session))
+                         (holds (eql item *fault-chosen*)
+                                "~S was chosen instead of ~S" *fault-chosen* item))))))
+      (fault-run '(:robust-null) nil (append (choose item) (choose again))
                  :debugged 0))))
 
 (defproperty robust.null.release-ends-press ((gesture (gen-member :drag :option)))

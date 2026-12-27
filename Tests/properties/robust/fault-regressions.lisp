@@ -354,3 +354,7 @@
 (define-regression robust.null.press-beside-menu-only-closes-it.pin-3
     robust.null.press-beside-menu-only-closes-it
   :choose toggle :left nil)
+
+(define-regression robust.null.menu-returns-the-chosen-item.pin-1
+    robust.null.menu-returns-the-chosen-item
+  2 1)

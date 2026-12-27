@@ -1216,4 +1216,7 @@ Divergence on purpose: on Genera a click beside a menu does nothing and the menu
 The replay `press-beside-menu` presses a text editor, a push button, an inactive button, a scroll bar
 and a stream with the menu open, and then types into the field that had the focus.
 `robust.null.press-beside-menu-only-closes-it` presses six kinds of panes with each button, also
-inactive gadgets, and checks that a later click works as usual. It has 3 planted defects.
+inactive gadgets, and checks that a later click works as usual.
+`robust.null.menu-returns-the-chosen-item` chooses entries in the menu itself. The panes of a menu have
+the calling frame as their frame too, so a press is compared by window, not by frame. Together they have
+4 planted defects.

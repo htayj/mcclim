@@ -403,8 +403,11 @@ maximum size according to `frame')."
 (defvar *press-beside-menu* nil
   "A function that closes the open menu, or NIL.")
 
+;;; The panes of the menu have the calling frame as their PANE-FRAME, but another window.
 (defun beside-menu-p (sheet)
-  (and *press-beside-menu* *application-frame* (eq (pane-frame sheet) *application-frame*)))
+  (and *press-beside-menu*
+       *application-frame*
+       (eq (get-top-level-sheet sheet) (frame-top-level-sheet *application-frame*))))
 
 (defun close-menu-beside (sheet event)
   (when (beside-menu-p sheet)

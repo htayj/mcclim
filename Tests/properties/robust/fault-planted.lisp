@@ -273,3 +273,8 @@
   (lambda (sheet event)
     (unless (and (typep sheet 'gadget) (not (gadget-active-p sheet)))
       (call-original sheet event))))
+
+(define-planted-defect robust.menus-count-as-beside-themselves
+    (:suite :mcclim.properties.robust :function climi::beside-menu-p)
+  (lambda (sheet)
+    (and climi::*press-beside-menu* (eq (pane-frame sheet) *application-frame*))))
