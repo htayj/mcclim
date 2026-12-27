@@ -7,6 +7,11 @@
 
 * Changes in mcclim-1.x.x-dev "???" relative to 1.0.0 "Koliada"
 
+** Changes for applications
+What a program that comes from upstream McCLIM can notice, with what to do about
+it, and the new functions and options are in
+[[file:Documentation/Fork/changes-for-applications.md]].
+
 ** Core infrastructure changes
 *** Reorganize directories
 Directories in the project have been reorganized:
