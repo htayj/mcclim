@@ -19,6 +19,13 @@
   (write-string "The port is gone" (find-pane-named *application-frame* 'out))
   (finish-output (find-pane-named *application-frame* 'out)))
 
+(define-ended-command com-stay-and-ask ()
+  (let ((pointer (port-pointer (port *application-frame*))))
+    (sb-thread:signal-semaphore *started*)
+    (sb-thread:wait-on-semaphore *gate* :timeout 120)
+    (pointer-position pointer)
+    (gui-log:note "WRONG: a destroyed port gave an answer")))
+
 (defvar *port-to-end* nil)
 
 (defmethod climi::dispatch-event :before ((sheet climi::top-level-sheet-mixin) event)
@@ -121,6 +128,20 @@
               (lambda () (notany #'sb-thread:thread-alive-p processes)))
     (check "the port is forgotten" (null climi::*all-ports*))))
 
+(defun destroy-the-only-port ()
+  (let* ((port (find-port))
+         (busy (make-frame port))
+         (worker (start busy)))
+    (execute-frame-command busy '(com-stay-and-ask))
+    (check "the command started" (sb-thread:wait-on-semaphore *started* :timeout 30))
+    (destroy-port port)
+    (sb-thread:signal-semaphore *gate*)
+    (check-returned worker)
+    (check "the busy frame left the only port" (disowned-p busy))
+    (let ((port (find-port)))
+      (run-again busy port)
+      (destroy-port port))))
+
 (defun start-server ()
   "Return the process and the display of a new X server."
   (let* ((process (uiop:launch-program '("Xvfb" "-displayfd" "1" "-noreset" "-nolisten" "tcp"
@@ -151,6 +172,7 @@
 (destroy-from-outside)
 (check-window-table)
 (destroy-in-the-event-process)
+(destroy-the-only-port)
 (unless *sdl2*
   (end-the-server))
 (gui-log:note "DONE")
