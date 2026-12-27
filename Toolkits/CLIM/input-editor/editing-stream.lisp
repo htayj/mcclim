@@ -304,7 +304,7 @@ in the buffer of STREAM. To change the buffer set the place.")
             (cluffer:update ibuf time #'sync #'skip #'modify #'create)))
     (map-over-lines (lambda (line)
                       (updating-output (stream :unique-id line
-                                               :cache-test (constantly t)
+                                               :cache-value line
                                                :all-new (find line plan))
                         (replay-input-line self line)
                         (unless (cluffer:last-line-p line)

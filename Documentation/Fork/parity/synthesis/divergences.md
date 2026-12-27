@@ -33,6 +33,13 @@ notes for applications are in `../../reports/missing-names.md`.
   that had them, and with it the frame. A pane that is taken out of an open window keeps them, as
   on Genera.
 
+## As on Genera, unlike the specification and Franz
+
+- **`:all-new` of `updating-output` holds for its own body only.** A body inside it is kept if its
+  `:cache-value` is the same. The specification says that all of the output is new, and in the
+  source of Franz the bodies inside run. To have them run, give them a new `:cache-value`.
+  Measured with `Tests/properties/redisplay/genera/when-bodies-run.lisp`.
+
 ## A. Calls of Genera that the fork rejects (3)
 
 The column *Spec* is the status the ledger gives the fork against the specification.
