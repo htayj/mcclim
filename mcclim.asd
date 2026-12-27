@@ -170,6 +170,7 @@ interface management system."
                                            (:file "lambda-lists")
                                            (:file "item-lists")
                                            (:file "frame-panes")
+                                           (:file "fonts")
                                            (:file "redisplay")
                                            (:file "output-records")
                                            (:file "compose")

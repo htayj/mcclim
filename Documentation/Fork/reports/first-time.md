@@ -114,6 +114,94 @@ of font files. Of the additional SDL2 load, the binding's `autowrap.lisp`
 was about 16%. CFFI was already present from loading the PNG reader. These
 file figures include the work in the table, not extra costs to add to it.
 
+### What a fresh load of `clim-core` does
+
+We measured `asdf:load-system` of just `clim-core` at `8b68c06e`, with ASDF
+already loaded and all source files compiled. These are process CPU times
+on a shared machine, not the wall times on the quiet desktop below. Two
+fresh Lisps took 1,650 and 1,659 ms. The 86 `clim-core` files themselves
+took 654 and 717 ms, Silex 239 and 223 ms, other prerequisites 93 and 96 ms.
+The rest was outside the file loads, including ASDF's work. On another
+machine the core files took 36–39% of total CPU in five fresh Lisps.
+
+We timed the load functions in SBCL 2.6.8 and the registration functions
+in McCLIM. The instrumented load took 1,703 ms, including 727 ms in the
+core files. Here is that 727 ms by outer operation. A method includes
+ensuring its generic function, for example. GC is separate. Counts are
+calls, not a count of literal forms in the source.
+
+| Work in the core files | Calls | CPU ms |
+|---|---:|---:|
+| Install optimized constructors outside other operations | 83 | 234 |
+| Load ordinary methods | 1,943 | 163 |
+| Load classes | 260 | 53 |
+| Prepare classes | 1 | 44 |
+| Load generic functions | 674 | 16 |
+| Load methods on presentation protocols | 179 | 14 |
+| Set up command tables and entries | 19 | 11 |
+| Other calls to ensure generic functions | 307 | 7 |
+| Record presentation types | 37 | 7 |
+| Add gesture names, including normalization | 163 | 0.4 |
+| Add translators after constructing them | 38 | 0.3 |
+| Other top-level work | | 35 |
+| Remaining file loading and measurement overhead | | 92 |
+| GC | | 50 |
+
+The same load made 661 calls to `make-hash-table` in the core files,
+including those inside CLOS, for about 1 ms. We saw no calls through
+`cl:eval` or `cl:compile` there. SBCL uses its own compiler entry point
+for CLOS. Of 89 calls to `pcl-compile`, 87 compiled constructors (232 ms).
+Four of the 87 were inside other operations in the table. A second probe
+found just two dispatch compilations, 912 cache misses, 7,834 updates of
+discriminating functions and 40 effective method cache flushes. Only one
+constructor was installed twice, for `standard-command-table`.
+
+The expensive generic function was `initialize-instance`. Its 63 method
+definitions cost 64 ms, 59 of them in `ensure-generic-function`. The nine
+dialog views have particularly long keyword lists. By comparison, 59
+`handle-event` definitions took 3 ms. None of the `initialize-instance`
+definitions recompiled dispatch code. The counts do not suggest moving
+method definitions past calls or changing the keywords accepted by views.
+
+### Sharing constructors for presentation definitions
+
+SBCL includes constant initarg values in the key for a `make-instance`
+constructor. Putting the call in a macro expansion meant compiling a new
+constructor for every translator name. We saw 24 distinct constructors for
+ordinary translators, eight for actions, four for drag and drop, two for
+command translators and twelve for presentation generic function records.
+Adding the translators to their tables took only 0.3 ms altogether.
+
+The macros now pass the values to ordinary functions. They still create
+new objects and register them at the same point. A redefinition replaces
+the translator but keeps its place. Recompile a program's translator
+definitions to get the new expansions.
+
+We compared `97afa999` with a copy in which we restored the two previous
+presentation files. Each copy had its own build cache. After warming both,
+we ran five pairs of fresh Lisps, alternating the order. No trial compiled
+source files. These are process CPU ms including GC, median (minimum–maximum),
+on a shared machine. The core files are part of the first row. The last row
+is a separate compiled file loaded after the core, not part of the first row.
+
+| Load | Before | After | Median allocation, MB |
+|---|---:|---:|---:|
+| ASDF load of `clim-core` including prerequisites | 2,033 (1,996–2,146) | 1,823 (1,810–1,933) | 382 → 334 |
+| Core files | 781 (773–828) | 618 (604–684) | 154.5 → 106.8 |
+| File defining 50 integer translators | 249.5 (245–265) | 1.06 (0.71–1.21) | 49.7 → 0.29 |
+
+The median of the paired CPU ratios was 90% for the whole load and 78%
+for the core files. In the latter, calls to `pcl-compile` fell from 89 to
+40. The user file went from 50 to zero. Excluding GC it took 178 ms before
+and 1 ms after. Both versions compiled without warnings. We checked the
+50 functions' results, source files and top-level form numbers, then
+loaded the file again and checked for new objects in the same places.
+
+`scripts/test-light core` limits constructor installations for the five
+classes above to five. It failed with 62 when source files also needed
+compiling. With compiled files alone we measured 50. After the change we
+measured one, for the generic function records.
+
 ### Would one compiled file help?
 
 We recorded the ordered file names from ASDF and replayed them with `load`,
