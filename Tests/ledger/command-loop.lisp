@@ -263,6 +263,27 @@ for a command."
           (is (equal "Debugger: Fault. Debugger: Fault. " outside))
           (is (equal '(nil nil) said)))))))
 
+(test ledger.lost-port-reported-outside
+  "The panes of a frame cannot show the report that their port is gone, also not what a handler
+writes before the debugger, as the handler of LOAD does."
+  (with-loop-frames (frame called)
+    (flet ((lose-port (frame)
+             (handler-bind ((climi::frame-port-terminated
+                              (lambda (condition)
+                                (format *error-output* "Handler. ")
+                                (invoke-restart (find-restart 'abort condition)))))
+               (climi::frame-terminated frame "no reason"))))
+      (is (equal "Handler. "
+                 (loop-text-outside frame `((com-loop-call ,#'lose-port)))))
+      (is (equal "Handler. "
+                 (loop-text-outside
+                  frame
+                  `((com-loop-call
+                     ,(lambda (frame)
+                        (declare (ignore frame))
+                        (let ((*loop-script* `((com-loop-call ,#'lose-port))))
+                          (run-frame-top-level called)))))))))))
+
 (test ledger.command-installs-debugger
   "A debugger that a command installs is there after the command, as before."
   (with-loop-frames (frame)

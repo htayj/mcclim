@@ -606,7 +606,10 @@ and leave FRAME and the frames that called it."))
           while (and waiting (eq (frame-process waiting) (current-process)))
           do (orf (frame-ending-p waiting) t)
              (setf outermost waiting))
-    (restart-case (error 'frame-port-terminated :frame frame :cause cause)
+    (restart-case
+        ;; Handlers can write about an error before the debugger does, as that of LOAD.
+        (let ((*error-output* (error-output-outside)))
+          (error 'frame-port-terminated :frame frame :cause cause))
       (abort ()
         :report (lambda (stream)
                   (format stream "Exit ~A" (frame-pretty-name outermost)))))
@@ -951,9 +954,7 @@ and leave FRAME and the frames that called it."))
     (flet ((debug-outside (condition hook)
              (declare (ignore hook))
              (let ((sb-ext:*invoke-debugger-hook* outer-hook)
-                   (*error-output* (if (extended-output-stream-p *error-output*)
-                                       *outer-error-output*
-                                       *error-output*)))
+                   (*error-output* (error-output-outside)))
                (invoke-debugger condition))))
       ;; A command may install another debugger, which stays.
       (let ((installed #'debug-outside))
@@ -966,9 +967,7 @@ and leave FRAME and the frames that called it."))
 
 (defun invoke-with-frame-streams (frame continuation)
   "Call CONTINUATION with the standard streams of FRAME."
-  (let* ((*outer-error-output* (if (extended-output-stream-p *error-output*)
-                                   (or *outer-error-output* *error-output*)
-                                   *error-output*))
+  (let* ((*outer-error-output* (error-output-outside))
          (*standard-input*  (or (frame-standard-input frame)  *standard-input*))
          (*standard-output* (or (frame-standard-output frame) *standard-output*))
          (*query-io* (or (frame-query-io frame) *query-io*))
