@@ -47,7 +47,8 @@ the second build replaces files the first may be loading.
 
 - `:suite` is required. It is one of `:mcclim.properties.` followed by
   `geometry`, `drawing`, `records`, `redisplay`, `formatting`, `presentations`,
-  `input`, `commands`, `sheets`, `layout`, `robust`, `threads`.
+  `input`, `commands`, `sheets`, `layout`, `robust`, `threads`. The suite `backend`
+  has a macro of its own; see The backend suite.
   `NIL` registers the property without a test.
 - `:cost` is `:light` (default), `:stateful` or `:heavy`; see Budgets.
 - `:max-size` lowers the largest size. Nothing raises the time cap.
@@ -148,6 +149,45 @@ does not count. Two things to check in its output:
   its own file, not because the law is weak.
 
 `(with-planted-defect (name) body...)` installs one defect at the REPL.
+
+## The backend suite
+
+`backend/` checks any backend against the contract in
+`Documentation/Fork/backend-contract.md`. No property in it names a backend.
+
+    nix develop -c scripts/properties --suite backend
+    nix develop -c scripts/properties --suite backend.null
+    MCCLIM_BACKEND=null nix develop -c scripts/properties --suite backend
+
+Without `MCCLIM_BACKEND` every subject that needs no display runs. The run ends with a
+line `BACKEND-SUBJECT name run=N known-failures=N skipped=N` for each subject.
+
+    (define-backend-subject :null
+      :server-path '(:null)
+      :lacks '(:grab :title ...)
+      :known-failures '((backend.graft.screen-is-one "symptom" :horizontal)))
+
+    (define-backend-property backend.port.timeout
+        ((milliseconds (gen-integer-in 0 40)))
+        (:needs (:port :single-process) :cost :heavy)
+      (with-backend-reader (port) ...))
+
+- `:lacks` takes the capabilities of `*backend-capabilities*`. All that is not listed is
+  claimed. `:port`, `:graft`, `:medium` and `:text-metrics` cannot be lacking, and a
+  subject with `:mirrors` lacks exactly one of `:geometry-is-final` and
+  `:geometry-events`.
+- `backend.port.timeout` becomes one property for each subject,
+  `backend.null.port.timeout`. Use that name with `--replay`.
+- `:needs` skips the property on a subject that lacks one of the capabilities, and says so.
+- `:refuses :grab` runs the property only on subjects that lack `:grab`: it checks how the
+  lack is answered. The function returns `nil`, changes nothing and does not warn.
+- `:known-failures` belongs to the subject and pins one case. The other pins of that
+  property do not run on that subject until the entry is removed.
+- `define-backend-regression` pins a case on every subject that runs the property.
+- Plant a defect for one subject, with `:suite :mcclim.properties.backend.scripted`.
+
+A backend outside this system defines its subject after loading `mcclim/properties`; the
+properties that exist already are made for it then.
 
 ## Generators and descriptors
 
