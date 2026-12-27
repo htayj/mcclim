@@ -242,6 +242,7 @@ interface management system."
                               :components ((:file "model")
                                            (:file "transforms")
                                            (:file "regions")
+                                           (:file "curves")
                                            (:file "bounding-rectangles")
                                            (:file "planted")
                                            (:file "regressions")))

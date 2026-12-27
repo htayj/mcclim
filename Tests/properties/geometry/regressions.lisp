@@ -206,3 +206,27 @@
     geometry.composition.slice-and-polygon
   :difference (:ellipse -3 0 11 4 -45/2 21/2 4.71238898038469d0 4.057890510886816d0)
   (:polygon (-9 6) (-8 -3) (-2 -7) (2 -2) (5 -2)))
+
+(define-regression geometry.membership.elliptical-arc.center
+    geometry.membership.elliptical-arc
+  (:ellipse 0 0 1 0 0 1 nil nil) 0 0 (:tr 1 0 0 1 0 0))
+
+(define-regression geometry.membership.elliptical-arc.near-the-line
+    geometry.membership.elliptical-arc
+  (:ellipse 0 0 4 0 0 4 nil nil) 5 99/100 (:tr 1 0 0 1 0 0))
+
+(define-regression geometry.membership.elliptical-arc.ends-of-a-thin-image
+    geometry.membership.elliptical-arc
+  (:ellipse 0 0 1 0 0 1/2 0.1308996938995747d0 0.2617993877991494d0) 0 0 (:tr -5 -6 3 3 0 0))
+
+(define-regression geometry.membership.polybezier.one-curve
+    geometry.membership.polybezier
+  ((0 2 2 2 2 0)) (:tr 1 0 0 1 0 0))
+
+(define-regression geometry.membership.bezigon.small-loop
+    geometry.membership.bezigon
+  ((0 4 4 4 0 0)) (:tr 1 0 0 1 0 0))
+
+(define-regression geometry.membership.rectangle-of-an-application.beside
+    geometry.membership.rectangle-of-an-application
+  (:rect 0 0 1 1) 2 0)
