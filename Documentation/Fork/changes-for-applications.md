@@ -125,6 +125,15 @@ and raster images are for output.
   - Before: `accepting-values` returned to its caller.
   - Now: the command that opened the dialog is left. The code after `accepting-values` does not run.
   - Do: put `accepting-values` into `with-simple-restart` with `abort` if you need to go on.
+- **A menu item and an accelerator ask for every required argument.** (S, G, F)
+  - Before: a required argument with a `:default` was not asked for. A command whose required
+    arguments all have one ran at once.
+  - Now: a dialog asks for it, with the default filled in. Keyword arguments keep their defaults
+    unless you change them. A typed command takes the defaults as before.
+  - A frame without an interactor does not ask yet: it takes the defaults, and for an argument
+    without one it waits for a click on an object of that type.
+  - Do: to run at once, give the arguments in the item, as in `:command (com-save "name")`, or make
+    them keyword arguments.
 - **A click can run another translator.** (G, F)
   - Before: the innermost input context came first, and the identity translator had the priority 100.
   - Now: the smallest presentation under the pointer comes first, then the highest priority, then the
