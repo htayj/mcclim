@@ -530,6 +530,10 @@ trial was classified under."
 
 (defvar *run-seed* nil)
 (defvar *image-use* nil)
+(defvar *run-results* '()
+  "Conses of each property that a run has tried and the reason if it was skipped.")
+(defvar *run-reports* '()
+  "Functions that are called with *RUN-RESULTS* at the end of a run.")
 
 (defun claim-image (use)
   (when (and *image-use* (not (eq *image-use* use)))
@@ -541,6 +545,7 @@ trial was classified under."
   (let* ((property (find-property name))
          (known (property-known-failure property))
          (skip-reason (funcall (property-skip-reason property))))
+    (push (cons property skip-reason) *run-results*)
     (cond
       (skip-reason
        (format t "~&PROPERTY-SKIPPED ~(~A~): ~A~%" name skip-reason)
@@ -579,9 +584,14 @@ trial was classified under."
   "Run a suite and return true if nothing failed."
   (claim-image :normal)
   (let ((*current-budget* (if budget (find-budget budget) (default-budget)))
-        (*run-seed* (or seed (default-seed))))
+        (*run-seed* (or seed (default-seed)))
+        (*run-results* '()))
     (print-run-line *run-seed* *current-budget*)
-    (values (5am:run! (find-suite suite)))))
+    (let ((passed (5am:run! (find-suite suite))))
+      (dolist (report *run-reports*)
+        (funcall report *run-results*))
+      (finish-output)
+      (values passed))))
 
 (defun replay (name &key seed trial size)
   "Regenerate one trial, print and shrink it as the original run did, then call
