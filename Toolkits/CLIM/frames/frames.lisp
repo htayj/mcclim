@@ -485,9 +485,9 @@ and leave FRAME and the frames that called it."))
   (declare (ignore pane force-p))
   nil)
 
-;;; Redisplaying the pane from scratch involves clearing the old output history,
-;;; recording the new output record history, updating the window dimensiosn and
-;;; repainting the sheet.
+;;; What the display function clears, draws and erases, and a new size or place of the pane,
+;;; makes the pane dirty. It is painted once at the end, and when the display function calls
+;;; FINISH-OUTPUT. Our own code calls FORCE-OUTPUT there, which does not paint.
 (defgeneric do-redisplay-pane (pane cont clearp)
   (:method ((pane pane) cont clearp)
     (with-output-buffered (pane)
@@ -496,16 +496,14 @@ and leave FRAME and the frames that called it."))
       (funcall cont)))
   (:method ((pane clim-stream-pane) cont clearp)
     (with-output-buffered (pane)
-      (with-output-recording-options (pane :record t :draw nil)
-        (changing-space-requirements ()
-          (when clearp
-            (stream-clear-output-history pane)
-            (reset-stream-cursor pane (stream-text-cursor pane)))
-          (funcall cont)))
-      (seos-finish-output pane)
-      (if-let ((scroller (pane-scroller pane)))
-        (dispatch-repaint scroller +everywhere+)
-        (dispatch-repaint pane +everywhere+)))))
+      (with-painting-later (pane)
+        (with-output-recording-options (pane :record t :draw nil)
+          (changing-space-requirements ()
+            (when clearp
+              (stream-clear-output-history pane)
+              (reset-stream-cursor pane (stream-text-cursor pane)))
+            (funcall cont))))
+      (seos-paint-now pane))))
 
 (defmethod redisplay-frame-pane :around
     ((frame application-frame) pane &key force-p)
@@ -521,6 +519,9 @@ and leave FRAME and the frames that called it."))
               (unhighlight-highlighted-presentation pane)
               (highlight-applicable-presentation frame pane *input-context*))
           (when (or force-p redisplayp)
+            (when (and (typep pane-object 'clim-stream-pane)
+                       (or force-p (not (painted-by-stream-methods-p pane-object))))
+              (stream-add-dirty-region pane-object +everywhere+))
             (do-redisplay-pane pane-object #'call-next-method clearp)
             (unless (or (eq redisplayp :command-loop) (eq redisplayp :no-clear))
               (setf (pane-needs-redisplay pane-object) nil))))

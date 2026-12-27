@@ -63,6 +63,14 @@ a" 0 0 ((:set-position 4) (:buffer-command :backward)))
     input.gestures.match-their-specifications
     ((:gesture :keyboard #\a 0)) 0 0)
 
+(define-regression input.gestures.a-key-and-its-character-are-one.escape-is-no-character
+    input.gestures.a-key-and-its-character-are-one
+    :escape :name :escape :both 0 0)
+
+(define-regression input.gestures.a-key-and-its-character-are-one.keys-without-a-character-match-no-character
+    input.gestures.a-key-and-its-character-are-one
+    :escape :name :escape :name 0 0)
+
 (define-regression input.queue.appended-events-keep-their-order.motion-compression-ignores-sheet
     input.queue.appended-events-keep-their-order
     :simple ((:event :motion 1 0 0) (:event :motion 0 0 0)))

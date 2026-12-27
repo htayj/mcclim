@@ -171,7 +171,9 @@
               scroll-p (needs-scroll-p stream)
               (needs-layout-p stream) nil
               (needs-scroll-p stream) nil
-              region (stream-pop-dirty-region stream)))
+              region (if (painted-later-p stream)
+                         +nowhere+
+                         (stream-pop-dirty-region stream))))
       (when (and layout-p (output-changes-space-p stream))
         (seos-update-layout stream))
       (when scroll-p
@@ -180,6 +182,13 @@
         (dispatch-repaint stream region)))
     (values)))
 
+(defun seos-paint-now (stream)
+  "Lay STREAM out and paint it once, also within WITH-PAINTING-LATER."
+  (with-painting-later (stream)
+    (seos-finish-output stream))
+  (let ((*streams-painted-later* (remove stream *streams-painted-later*)))
+    (seos-finish-output stream)))
+
 (defmethod stream-force-output :after ((stream standard-extended-output-stream))
   (stream-close-text-output-record stream)
   (seos-finish-output stream)
@@ -187,7 +196,7 @@
 
 (defmethod stream-finish-output :after ((stream standard-extended-output-stream))
   (stream-close-text-output-record stream)
-  (seos-finish-output stream)
+  (seos-paint-now stream)
   (medium-finish-output stream))
 
 (defgeneric stream-write-object (stream object)

@@ -1859,7 +1859,7 @@ it in a layout between two panes that are to be resizeable.  E.g.:
 ;;; gadget, for example -- and must be delivered in the application process.
 
 (define-event-class callback-event (standard-event)
-  ((sheet :initarg :gadget :reader event-gadget
+  ((sheet :reader event-gadget
           :documentation "An alias for sheet, for readability")
    (callback-function :initarg :callback-function :reader callback-function)
    (client :initarg :client :reader event-client)
@@ -1869,7 +1869,7 @@ it in a layout between two panes that are to be resizeable.  E.g.:
 (defun queue-callback (fn gadget client client-id &rest other-args)
   (queue-event gadget (make-instance 'callback-event
                                      :callback-function fn
-                                     :gadget gadget
+                                     :sheet gadget
                                      :client client
                                      :client-id client-id
                                      :other-args other-args)))

@@ -164,7 +164,7 @@
                 :cell-align-x cell-align-x
                 :cell-align-y (or cell-align-y :top)
                 :row-wise row-wise)
-  (finish-output stream)
+  (force-output stream)
   default-presentation)
 
 (defclass menu-pane (clim-stream-pane)

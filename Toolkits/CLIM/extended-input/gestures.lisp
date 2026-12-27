@@ -112,6 +112,9 @@
 ;;; a character (see EVENT-CHAR). In the case of ESA we match the gesture after
 ;;; it is processed, and in that case we lose the information about a key name.
 ;;; After adding TEXT-INPUT-EVENT remove this. -- jd 2024-03-29
+;;;
+;;; Backends also differ in the keys they report with a character: CLX has none for
+;;; Escape. So both the gesture and the event are compared by this designator.
 (defun gesture-key-name-designator (key-or-name)
   (case key-or-name
     (:newline   #\newline)
@@ -120,8 +123,17 @@
     (:tab       #\tab)
     (:backspace #\backspace)
     (:page      #\page)
-    (:rubout    #\rubout)
+    (:space     #\space)
+    (:escape    #\escape)
+    ((:rubout :delete) #\rubout)
     (otherwise  key-or-name)))
+
+(defun same-key-p (key-or-name other)
+  (let ((key (gesture-key-name-designator key-or-name))
+        (other (gesture-key-name-designator other)))
+    (or (eql key other)
+        (and (or (keywordp key) (keywordp other))
+             (string-equal key other)))))
 
 (defun normalize-keyboard-physical-gesture (gesture-spec)
   (destructuring-bind (key-or-name &rest modifiers)
@@ -342,9 +354,7 @@
                                  (typep type 'pointer-button-gesture-type)))
                         (or (matches-with-wildcards-p device-name gname)
                             (and (eq gtype :keyboard)
-                                 (or (keywordp device-name)
-                                     (keywordp gname))
-                                 (string-equal device-name gname)))
+                                 (same-key-p device-name gname)))
                         (matches-with-wildcards-p modifier-state gmods))))))
     (or (eq physical-gestures t)
         (and (eq type :ignore)

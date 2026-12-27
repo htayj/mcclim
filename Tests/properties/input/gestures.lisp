@@ -177,6 +177,46 @@ and linefeed are one character in SBCL."
       (holds (eq (and (event-matches-gesture-name-p (event +pointer-left-button+) name) t)
                  (eq kind :press))))))
 
+;;; Backends differ in the keys they report with a character, and a stream reads an
+;;; unmodified key as its character.
+
+(defparameter *input-named-characters*
+  (append *input-character-keys*
+          '((:escape #\Escape) (:space #\Space) (:delete #\Rubout))))
+
+(defun input-shaped-event (shape name character modifiers)
+  (ecase shape
+    (:name (input-press nil name nil modifiers))
+    (:both (input-press nil name character modifiers))
+    (:character (input-press nil nil character modifiers))
+    (:read character)))
+
+(defproperty input.gestures.a-key-and-its-character-are-one
+    ((wanted (apply #'gen-member (mapcar #'first *input-named-characters*)))
+     (written (gen-member :name :character))
+     (pressed (apply #'gen-member (mapcar #'first *input-named-characters*)))
+     (shape (gen-member :name :both :character :read))
+     (wanted-bits (gen-integer-in 0 31))
+     (pressed-bits (gen-integer-in 0 31)))
+    (:suite :mcclim.properties.input)
+  (flet ((key-character (name)
+           (second (assoc name *input-named-characters*))))
+    (loop for (key bits) in (list (list wanted wanted-bits) (list wanted pressed-bits)
+                                  (list pressed wanted-bits))
+          for modifiers = (if (eq shape :read) 0 bits)
+          for event = (input-shaped-event shape key (key-character key)
+                                          (input-modifier-state modifiers))
+          for spec = (cons (if (eq written :name) wanted (key-character wanted))
+                           (input-modifier-names wanted-bits))
+          for expected = (and (eql (key-character key) (key-character wanted))
+                              (= modifiers wanted-bits))
+          do (with-input-gesture-name (name)
+               (add-gesture-name name :keyboard spec)
+               (holds (eq (and (event-matches-gesture-name-p event name) t) expected)
+                      "~S as ~S for the gesture ~S" key shape spec)
+               (holds (eq (and (event-matches-gesture-name-p event spec) t) expected)
+                      "~S as ~S for the literal ~S" key shape spec)))))
+
 ;;; The editor's own command table
 
 (defun input-physical-gestures (designator)

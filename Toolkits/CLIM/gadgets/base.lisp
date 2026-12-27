@@ -302,9 +302,14 @@
   (invoke-callback gadget (gadget-focus-out-callback gadget)))
 
 (defmethod note-input-focus-changed :after ((gadget focus-gadget) state)
-  (if state
-      (focus-in-callback gadget (gadget-client gadget) (gadget-id gadget))
-      (focus-out-callback gadget (gadget-client gadget) (gadget-id gadget))))
+  (when (sheet-grafted-p gadget)
+    (queue-callback 'call-focus-callback gadget (gadget-client gadget) (gadget-id gadget) state)))
+
+(defun call-focus-callback (gadget client gadget-id state)
+  (when (sheet-grafted-p gadget)
+    (if state
+        (focus-in-callback gadget client gadget-id)
+        (focus-out-callback gadget client gadget-id))))
 
 (defclass action-gadget (basic-gadget)
   ((activate-callback :initarg :activate-callback

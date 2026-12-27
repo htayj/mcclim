@@ -145,33 +145,51 @@ window equals a full repaint."
        (holds (= (1+ before) (growth-move-count session)) "all was repainted")
        (growth-check session)))))
 
-(defproperty threads.repaint.scrolling-in-updating-output
-    ((distance (gen-writer-distance)))
+(defproperty threads.repaint.scrolling-while-the-command-loop-redisplays
+    ((name (gen-member 'incremental 'plain))
+     (row (gen-integer-in 0 12))
+     (scrolls (list (gen-integer-in 0 200) :min-length 1 :max-length 4)))
     (:suite :mcclim.properties.threads :cost :heavy)
-  (growth-call-with-pane
-   :plain
-   (lambda (session)
-     (growth-perform session '(:lines 60))
-     (growth-perform session '(:scroll -300))
-     (let ((pane (find-pane-named (growth-session-frame session) 'scrolled))
-           (frame (growth-session-frame session))
-           (window (sheets-window-sheet (growth-session-window session)))
-           (inside (sb-thread:make-semaphore)))
-       (setf (stream-end-of-page-action pane) :allow)
-       (threads-run
-        (lambda ()
-          (let ((*application-frame* frame))
-            (updating-output (pane :unique-id 'writer)
-              (writer-perform pane '(:draw 50))
-              (sb-thread:signal-semaphore inside)
-              (sleep *writer-stop*)
-              (writer-perform pane (list :scroll distance)))
-            (force-output pane)))
-        (lambda ()
-          (let ((*application-frame* frame))
-            (sb-thread:wait-on-semaphore inside :timeout 5)
-            (repaint-sheet window +everywhere+))))
-       (growth-check session)))))
+  "One process stops inside the display function of a pane, which is painted when it ends.
+Another one scrolls the pane meanwhile."
+  (classify name)
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((manager (find-frame-manager :port port))
+            (frame (make-application-frame 'loop-frame :frame-manager manager))
+            (*application-frame* frame)
+            (meeting (make-writer-meeting)))
+       (enable-frame frame)
+       (unwind-protect
+            (let ((pane (find-pane-named frame name))
+                  (window (sheet-mirror (frame-top-level-sheet frame))))
+              (setf (loop-rows frame) (loop for index below 16 collect (mod index 7)))
+              (redisplay-frame-panes frame :force-p t)
+              (setf (loop-rows frame) (copy-list (loop-rows frame))
+                    (nth row (loop-rows frame)) 9)
+              (sb-int:encapsulate 'draw-ellipse* 'writer-stop
+                                  (lambda (function stream &rest arguments)
+                                    (when (eq stream pane)
+                                      (writer-stop meeting))
+                                    (apply function stream arguments)))
+              (unwind-protect
+                   (threads-run
+                    (lambda ()
+                      (let ((*application-frame* frame))
+                        (setf (writer-meeting-thread meeting) sb-thread:*current-thread*)
+                        (redisplay-frame-pane frame pane)))
+                    (lambda ()
+                      (let ((*application-frame* frame))
+                        (sb-thread:wait-on-semaphore (writer-meeting-reached meeting) :timeout 5)
+                        (dolist (y scrolls)
+                          (scroll-extent pane 0 y))
+                        (sb-thread:signal-semaphore (writer-meeting-done meeting)))))
+                (sb-int:unencapsulate 'draw-ellipse* 'writer-stop))
+              (redisplay-frame-panes frame)
+              (finish-output pane)
+              (robust-check-differences window (robust-repaint-differences window)))
+         (disown-frame manager frame))))))
 
 (define-regression threads.repaint.writer-is-stopped-before-painting.drawing
   threads.repaint.writer-is-stopped-before-painting (:draw 100) 30)
@@ -186,7 +204,7 @@ window equals a full repaint."
   threads.repaint.scrolling-is-stopped-before-copying 30 (:scroll -7))
 
 (define-planted-defect threads.repaint.region-is-computed-before-the-lock
-    (:suite :mcclim.properties.threads :function climi::repaint-from-mirror)
+    (:suite :mcclim.properties.threads :function climi::repaint-from-mirror-now)
   (lambda (sheet region)
     (let* ((sheets (climi::sheet-ancestry sheet))
            (mirrored (sheet-mirrored-ancestor sheet)))

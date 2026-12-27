@@ -5,11 +5,8 @@ Measured on `f065f319`. The two steps at the end were made afterwards, on `w/pai
 
 ## What the figures hold for
 
-**All figures here are for a program that calls `redisplay` itself**, as the measuring program
-does. They are not the figures for a pane that the command loop redisplays: `do-redisplay-pane`
-in `Toolkits/CLIM/frames/frames.lisp` ends each `redisplay-frame-pane` with a repaint of the
-whole pane, with its scroll bars, also for a pane with `:incremental-redisplay t`. There neither
-step makes the painted area smaller than the pane. The command loop was not measured.
+**All figures down to "Step 3" are for a program that calls `redisplay` itself**, as the measuring
+program does. For a pane that the command loop redisplays, the figures are under "Step 3".
 
 ## Result
 
@@ -298,3 +295,109 @@ The replay `half-pixels` compares each change with a full repaint: a line at a h
 square that is drawn, moved and erased, then random shapes that change, are drawn, exposed and
 erased. It then breaks the covered region and the choice of the records, one after the other, and
 fails on CLX if it does not notice either of them.
+
+## Step 3: the command loop
+
+`do-redisplay-pane` ended each `redisplay-frame-pane` with a repaint of the whole pane and its
+scroll bars, so the first two steps gained nothing there. A pane that is cleared was painted
+twice in full: empty after the clearing, and once more at the end.
+
+### Why the repaint was there
+
+It was taken out and put back in October 2024. At that time a display function ran with `:draw
+nil` and nothing remembered what it had drawn, so nothing else painted it. This is from reading
+the code of that time. Now each record that is added, erased or cleared makes the stream dirty.
+
+With the line taken out of today's tree, 22 replays pass on CLX, and of their 121 pictures only
+those differ that show a path or an address. 40 random command sequences showed one reason that
+was left: a new `pane-background` was painted by that line only. A cleared pane, output outside
+`updating-output`, output with `:draw nil`, an extent that gets smaller and the scroll bar are
+all in the random commands and need no such line.
+
+### What is done now
+
+- While the display function runs and the pane gets its new size, whatever would paint the pane
+  makes it dirty instead (`with-painting-later`). At the end the pane is laid out first and then
+  painted once. A `finish-output` of the display function does the same for what is dirty then
+  (`seos-paint-now`). Our own code called `finish-output` in four places that a redisplay can
+  reach: after the display function, in `draw-standard-menu`, in Drei, and when the lock of the
+  output history is released. During a redisplay these do not paint now.
+- A pane is painted in full if it is cleared, if the redisplay is forced, or if a class of the
+  application has its own `handle-repaint` or `repaint-sheet` for it.
+- `(setf pane-background)` repaints the pane, as `(setf pane-foreground)` does.
+
+### Note for applications
+
+- What a display function draws without recording stays on an incremental pane until something
+  repaints that place. Until now the next redisplay removed it.
+- A method on `handle-repaint` for a class of your own, also a `:before` or `:after` method, has
+  the pane painted in full for each command. If the method only counts or logs, that is the price.
+- During a redisplay by the command loop nothing of the pane is painted before the end. The
+  display function of a normal pane can show what it has drawn so far with `finish-output`: each
+  call paints what is dirty at that moment. `force-output` does not. Within an open
+  `updating-output` nothing is shown until it ends, as before. That includes the whole display
+  function of a pane with `:incremental-redisplay t`.
+
+### Measured
+
+One pane of 752640 pixels, alone in its frame, with the rows of the table above. Before and after,
+pixels painted and the median in ms of one `redisplay-frame-pane`, of 9 runs for 160 rows and 41
+for 20.
+
+| Pane | Change | Pixels, CLX | ms, CLX | Pixels, SDL2 | ms, SDL2 |
+|---|---|---|---|---|---|
+| 160 rows, incremental | Table, nothing changed | 752640 to 0 | 49 to 17 | 752640 to 0 | 53 to 13 |
+| 160 rows, incremental | Table, one row | 753510 to 870 | 48 to 15 | 848010 to 95370 | 84 to 41 |
+| 160 rows, incremental | Table, new row in front | 864175 to 111535 | 67 to 42 | 848011 to 95371 | 95 to 51 |
+| 160 rows, incremental | Table with cached cells, one cell | 752820 to 180 | 84 to 51 | 821082 to 68442 | 116 to 74 |
+| 160 rows, incremental | Lines, one row | 753140 to 500 | 8 to 2 | 753090 to 450 | 35 to 2 |
+| 160 rows, normal | Table, nothing changed | 1616973 to 752640 | 133 to 100 | 1599687 to 752640 | 167 to 106 |
+| 160 rows, normal | Table, one row | 1616973 to 752640 | 152 to 107 | 1600809 to 752640 | 170 to 110 |
+| 160 rows, normal | Table, new row in front | 1616973 to 752640 | 145 to 95 | 1600809 to 752640 | 167 to 101 |
+| 160 rows, normal | Table with cached cells, one cell | 1616973 to 752640 | 158 to 125 | 1600809 to 752640 | 195 to 127 |
+| 160 rows, normal | Lines, one row | 1585099 to 752640 | 86 to 38 | 1576989 to 752640 | 137 to 58 |
+| 20 rows, incremental | Table, nothing changed | 752640 to 0 | 11 to 3 | 752640 to 0 | 22 to 2 |
+| 20 rows, incremental | Table, one row | 753510 to 870 | 13 to 4 | 764710 to 12070 | 36 to 7 |
+| 20 rows, incremental | Table, new row in front | 766735 to 14095 | 16 to 7 | 764711 to 12071 | 36 to 9 |
+| 20 rows, incremental | Table with cached cells, one cell | 752820 to 180 | 17 to 8 | 761302 to 8662 | 39 to 11 |
+| 20 rows, incremental | Lines, one row | 753140 to 500 | 3 to 1 | 753090 to 450 | 30 to 1 |
+| 20 rows, normal | Table, nothing changed | 1519393 to 752640 | 23 to 17 | 1517227 to 752640 | 53 to 27 |
+| 20 rows, normal | Table, one row | 1519393 to 752640 | 24 to 17 | 1517369 to 752640 | 52 to 27 |
+| 20 rows, normal | Table, new row in front | 1519393 to 752640 | 25 to 19 | 1517369 to 752640 | 51 to 26 |
+| 20 rows, normal | Table with cached cells, one cell | 1519393 to 752640 | 26 to 20 | 1517369 to 752640 | 56 to 30 |
+| 20 rows, normal | Lines, one row | 1514819 to 752640 | 13 to 8 | 1513849 to 752640 | 46 to 20 |
+
+After each case the window equals a full repaint, on both backends.
+
+### Together with the copy on scroll
+
+A command that adds lines at the end of a pane scrolls it. The scroll makes the pane dirty where
+it cannot copy, and the pane is painted once, at the end. In the replay `command-loop-panes` a
+command adds six lines. On SDL2 each redisplay copies pixels six times and paints the pane once.
+On CLX it paints the pane once and copies nothing, because the output is buffered during a
+redisplay. After each step the window equals a full repaint.
+
+### Genera
+
+`Tests/properties/robust/genera/unrecorded.lisp` draws without recording in a display function.
+On an incremental pane it stays after a redisplay, and is gone after a forced one. On a pane that
+is cleared it does not show, not even right after the display function. It is the same here.
+
+### What was run
+
+- `repaint.command-loop-shows-what-a-repaint-shows` with 40 seeds,
+  `repaint.a-command-paints-a-pane-once` with 10, `repaint.new-lines-paint-a-pane-once` with 20,
+  and the 13 planted defects of the suite. All pass; each defect has a pinned case.
+- `command-loop-panes` on both backends. It has a pane that paints itself, an `:accept-values`
+  pane and a pane that keeps its content.
+- 22 replays on both backends, before `finish-output` got its exception and before the merge with
+  the copy on scroll. All pass. Of the 121 pictures those differ that show a path or an address.
+  On SDL2 also three pixels at the corners of a scroll bar differ, by one level of 255.
+- After both: `scroll-covered`, `shown-setters`, `fault-two-frames`, `app-scrolled-origin`,
+  `app-listener-sort` and `half-pixels` on both backends. All pass.
+
+### Found on the way
+
+An `:accept-values` pane with `:display-time :command-loop` fails an assertion when it is
+redisplayed, `(zerop (output-record-count record))` for the record of a field. It did so before
+this step.
