@@ -424,6 +424,28 @@ cell or, if EQUALIZE, of the widest cell of the table."
     (:suite :mcclim.properties.formatting :max-size 6)
   (formatting-check-placement table lines indentation :move-cursor nil))
 
+(defproperty formatting.table.text-goes-on-at-the-last-line
+    ((table (gen-formatting-table)) (lines (gen-integer-in 0 3)))
+    (:suite :mcclim.properties.formatting :max-size 6)
+  (formatting-capture (stream)
+    (dotimes (line lines)
+      (terpri stream))
+    (let* ((record (climi::invoke-formatting-table
+                    stream (lambda (stream)
+                             (dolist (row (formatting-table-rows table))
+                               (formatting-row (stream)
+                                 (dolist (cell row)
+                                   (formatting-draw-cell stream cell)))))))
+           (height (text-style-height (medium-merged-text-style stream) stream)))
+      (when (climi::null-bounding-rectangle-p record)
+        (discard))
+      (multiple-value-bind (x y) (stream-cursor-position stream)
+        (holds (formatting-close-p x (bounding-rectangle-max-x record)))
+        (holds (formatting-close-p (+ y height) (bounding-rectangle-max-y record))))
+      (terpri stream)
+      (holds (<= (bounding-rectangle-max-y record)
+                 (nth-value 1 (stream-cursor-position stream)))))))
+
 (defproperty formatting.table.graphics-align-at-the-bottom
     ((boxes (tuple (gen-formatting-box) (gen-formatting-box))))
     (:suite :mcclim.properties.formatting)
