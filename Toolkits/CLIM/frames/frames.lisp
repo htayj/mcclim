@@ -86,10 +86,11 @@
    ;; that after redefining the frame class the existing frames are not changed.
    ;; Previously setting panes and layout was implemented directly in the method
    ;; generate-panes defined by the define-application-frame. -- jd 2021-06-01
-   (panes-constructor
-    :initarg :panes-constructor
-    :accessor frame-panes-constructor
-    :documentation "A function responsible for filling panes-for-layout.")
+   (pane-definitions
+    :initarg :pane-definitions
+    :initform '()
+    :accessor frame-pane-definitions
+    :documentation "What the panes in panes-for-layout are made from.")
    (layout-constructor
     :initarg :layout-constructor
     :accessor frame-layout-constructor

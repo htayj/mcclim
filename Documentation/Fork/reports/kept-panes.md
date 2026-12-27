@@ -22,7 +22,27 @@
   every change.
 - What a layout form makes itself, such as `vertically` or a pane without a name, is made anew
   at every change, and so are the menu bar and the pointer documentation.
-- When the frame class is defined again while its window is open, all panes are new, as before.
+- `(setf frame-current-layout)` can be called from any process, without a binding of
+  `*application-frame*`. While the frame runs in another process, its command loop goes on with
+  the streams that it has.
+
+When the class of a frame is defined again while its window is open, and the definition has
+`:reinitialize-frames` or the program calls `reinitialize-instance`:
+
+- A pane whose definition is the same stays as it is, with its contents. All panes were new.
+- A pane given by its type, such as `:application`, stays also when options were added or
+  changed. Only these are passed to `reinitialize-instance`. Sizes, borders, label and scroll
+  bars of a stream pane follow the new definition, also when one of them is gone.
+- A pane is made anew if its type changed, if another option is gone, because
+  `reinitialize-instance` cannot take back a default, if it does not accept a changed option,
+  such as `:end-of-line-action`, or if a form such as `(make-pane ...)` changed.
+- Output to a pane that is gone from the definition is an error, as to any pane without a
+  window.
+- After an error in the new definition the window has its old panes and layouts and goes on.
+  The error is signaled where the definition is evaluated, or in the process of the frame if
+  that runs. Other options of the frame, such as `:menu-bar`, keep their new values. An error
+  in a layout that is not shown comes when the layout changes to it, as before, and then leaves
+  the window without panes.
 
 ## Cause
 
@@ -33,6 +53,10 @@ found any.
 Two flaws showed only when panes were kept: output to a pane outside the window signaled
 "Sheet is not grafted", and a pane that came back had its text cursor at the top, so that new
 text was drawn over the old.
+
+A definition that was evaluated again made new panes too: the function that reinitialized the
+old ones never got them. An error in it left the instance obsolete, so that the next access to
+the frame signaled it once more. The panes are now exchanged after the instance is converted.
 
 ## Other implementations
 
@@ -60,5 +84,9 @@ defects:
 | `scrolled-pane-stays-where-it-was`, `size-options-go-back` | There and back |
 | `keyboard-stays-with-its-pane` | In a running frame, with the focus callbacks |
 | `display-function-runs-when-its-pane-returns` | Once for each return |
+
+Properties in `Tests/properties/robust/redefinition.lisp` evaluate `define-application-frame`
+again, also with an error in a pane, an option or the layout; five planted defects.
+`layout.change.another-process-may-change-it` changes the layout of a running frame.
 
 The replay `kept-panes` does the same with the pointer and the keyboard on CLX and SDL2.
