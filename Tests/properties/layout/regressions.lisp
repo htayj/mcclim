@@ -177,6 +177,42 @@
   :row (list-pane :items ("ab" "cdefg" "h") :value "h") ((push-button :label "abc"))
   ((:fix :roman 14) (:serif :bold 9)) 0 nil)
 
+(define-regression layout.setter.gadget-setting.active layout.setter.gadget-setting
+  :active 0 0 (0 1) :row () nil)
+
+(define-regression layout.setter.gadget-setting.inactive-toggle-button
+  layout.setter.gadget-setting :active 1 0 (0 5) :row () nil)
+
+(define-regression layout.setter.gadget-setting.inactive-slider
+  layout.setter.gadget-setting :active 2 0 (0 1) :row () nil)
+
+(define-regression layout.setter.gadget-setting.inactive-list-pane
+  layout.setter.gadget-setting :active 3 0 (0 1) :row () t)
+
+(define-regression layout.setter.gadget-setting.slider layout.setter.gadget-setting
+  :orientation 0 0 (0 1) :row ((push-button :label "abc")) nil)
+
+(define-regression layout.setter.gadget-setting.radio-box layout.setter.gadget-setting
+  :orientation 2 0 (0 1) :column ((push-button :label "abc")) t)
+
+(define-regression layout.setter.gadget-setting.alignment layout.setter.gadget-setting
+  :alignment 0 0 (1 2) :row () nil)
+
+(define-regression layout.setter.gadget-setting.indicator layout.setter.gadget-setting
+  :indicator-type 0 0 (0 1) :row () nil)
+
+(define-regression layout.setter.gadget-setting.columns layout.setter.gadget-setting
+  :columns 0 0 (1 2) :row ((push-button :label "abc")) nil)
+
+(define-regression layout.setter.gadget-setting.lines layout.setter.gadget-setting
+  :lines 0 0 (1 2) :column ((push-button :label "abc")) nil)
+
+(define-regression layout.setter.same-gadget-setting.active layout.setter.same-gadget-setting
+  :active 0 0)
+
+(define-regression layout.setter.same-gadget-setting.alignment
+  layout.setter.same-gadget-setting :alignment 0 1)
+
 (define-regression layout.setter.editable.pin-1 layout.setter.editable
   (text-field :value "abc") () t nil)
 
@@ -232,6 +268,60 @@
     layout.run.frame-of-a-dead-process-runs-again
   :disabled)
 
-(define-regression layout.gadget.wheel-moves-an-option-by-one.distance-in-floats
-    layout.gadget.wheel-moves-an-option-by-one
-  3 1 (1.0 -1.0 0.0))
+(define-regression layout.setter.text-size-is-checked.no-lines
+  layout.setter.text-size-is-checked :nlines nil)
+
+(define-regression layout.setter.text-size-is-checked.negative-lines
+  layout.setter.text-size-is-checked :nlines -1)
+
+(define-regression layout.setter.text-size-is-checked.pair
+  layout.setter.text-size-is-checked :ncolumns (3 :line))
+
+(define-regression layout.setter.gadget-setting.usual-lines layout.setter.gadget-setting
+  :lines 0 0 (3 1) :column ((push-button :label "abc")) nil)
+
+(define-regression layout.gadget.deactivation-ends-a-press.button
+  layout.gadget.deactivation-ends-a-press
+  (push-button :label "abc" :activate-callback note-gadget-call) 0 t t nil)
+
+(define-regression layout.gadget.deactivation-ends-a-press.thumb
+  layout.gadget.deactivation-ends-a-press
+  (scroll-bar :value 50 :min-value 0 :max-value 100 :thumb-size 20 :orientation :vertical
+              :height 200 :value-changed-callback note-gadget-call
+              :drag-callback note-gadget-call)
+  3 nil nil t)
+
+(define-regression layout.gadget.deactivation-ends-a-press.slider
+  layout.gadget.deactivation-ends-a-press
+  (slider :value 50 :min-value 0 :max-value 100 :orientation :horizontal
+          :value-changed-callback note-gadget-call :drag-callback note-gadget-call)
+  3 t nil nil)
+
+(define-regression layout.gadget.deactivation-ends-a-press.box-adjuster
+  layout.gadget.deactivation-ends-a-press (clim-extensions:box-adjuster-gadget) 0 nil t t)
+
+(define-regression layout.gadget.failing-client-leaves-no-old-look.button
+  layout.gadget.failing-client-leaves-no-old-look (push-button :label "abc") nil)
+
+(define-regression layout.gadget.failing-client-leaves-no-old-look.radio-box
+  layout.gadget.failing-client-leaves-no-old-look (radio-box :choices ("a" "bcd")) t)
+
+(define-regression layout.gadget.wheel-moves-an-option-by-whole-steps.ten-small-parts
+    layout.gadget.wheel-moves-an-option-by-whole-steps
+  3 1 ((1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single)))
+
+(define-regression layout.gadget.wheel-moves-an-option-by-whole-steps.direction-turns
+    layout.gadget.wheel-moves-an-option-by-whole-steps
+  3 1 ((9 :double) (-1 :double) (2 :double) (10 :single)))
+
+(define-regression layout.gadget.wheel-moves-a-slider-by-whole-steps.integer-stays-integer
+    layout.gadget.wheel-moves-a-slider-by-whole-steps
+  10 5 nil ((-10 :single)))
+
+(define-regression layout.gadget.wheel-moves-a-slider-by-whole-steps.quanta
+    layout.gadget.wheel-moves-a-slider-by-whole-steps
+  10 5 t ((-10 :single)))
+
+(define-regression layout.gadget.wheel-turns-pages-by-whole-steps.sideways-and-small
+    layout.gadget.wheel-turns-pages-by-whole-steps
+  ((0 :rational) (4 :single) (4 :single) (4 :single)))
