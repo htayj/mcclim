@@ -76,7 +76,7 @@
                                       presentation-history-mixin)
   ((name
     :initarg :name
-    :reader frame-name)
+    :accessor frame-name)
    (pretty-name
     :initarg :pretty-name
     :accessor frame-pretty-name)
@@ -349,7 +349,8 @@ disowns the frame if the value is :DESTROY.")
             (change)))
       (when fm
         (note-frame-layout-changed fm frame)
-        (signal 'frame-layout-changed :frame frame)))))
+        (signal 'frame-layout-changed :frame frame)))
+    name))
 
 (defmethod (setf frame-command-table) :after (new-table frame)
   (note-frame-command-table-changed (frame-manager frame) frame new-table))

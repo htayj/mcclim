@@ -64,6 +64,132 @@
     (:suite :mcclim.properties.records :cost :stateful :max-size 30)
   (records-check-every-step operations #'records-check-extents))
 
+;;; A tree of many records looks for its edges in the nodes of the spatial tree
+
+(defun records-column-p (value)
+  (and (= (length value) 6)
+       (every #'integerp value)
+       (notany #'minusp (cddr value))))
+
+(define-generator gen-records-columns () (lambda (value) (every #'records-column-p value))
+  (list (tuple (gen-records-coordinate) (gen-integer-in -200 200)
+               (gen-integer-in 0 12) (gen-integer-in 0 12)
+               (gen-integer-in 1 12) (gen-integer-in 0 16))))
+
+(defun records-add-columns (columns root stream)
+  "Each column is the first rectangle, the number of its copies and the step down."
+  (loop for (x y width height copies step) in columns
+        do (loop for copy below copies
+                 for top = (+ y (* copy step))
+                 do (records-apply (list :add 0 x top width height) root stream nil))))
+
+(defproperty records.large-tree-extent
+    ((columns (gen-records-columns))
+     (operations (gen-records-operations :smallest 0))
+     (deletions (list (gen-integer-in 0 200))))
+    (:suite :mcclim.properties.records :cost :stateful :max-size 60)
+  (with-records-stream (stream)
+    (let ((root (records-make-compound :tree)))
+      (records-add-columns columns root stream)
+      (records-check-extents root)
+      (dolist (operation operations)
+        (classify (first operation))
+        (records-apply operation root stream nil)
+        (records-check-extents root))
+      (dolist (index deletions)
+        (records-apply (list :delete index) root stream nil)
+        (records-check-extents root)))))
+
+(defproperty records.recompute-tells-the-tree
+    ((operations (gen-records-dense-operations))
+     (dx (gen-records-coordinate)) (dy (gen-records-coordinate))
+     (deletions (list (gen-records-index))))
+    (:suite :mcclim.properties.records :cost :stateful :max-size 30)
+  (with-records-stream (stream)
+    (let ((root (records-build operations stream :tree)))
+      (dolist (node (records-nodes root))
+        (unless (records-compound-p node)
+          (records-shift-model node dx dy)
+          (setf (climi::rectangle-edges* (records-node-record node))
+                (values-list (records-node-rectangle node)))))
+      (tree-recompute-extent (records-node-record root))
+      (records-check-extents root)
+      (dolist (index deletions)
+        (records-apply (list :delete index) root stream :tree)
+        (records-check-extents root)))))
+
+;;; A clipped record shrinks after its parent was told of the whole child
+
+(defun records-clip-p (value)
+  (and (= (length value) 5)
+       (every #'integerp value)
+       (notany #'minusp (cddr value))))
+
+(define-generator gen-records-clips () (lambda (value) (every #'records-clip-p value))
+  (list (tuple (gen-records-coordinate) (gen-records-coordinate)
+               (gen-integer-in 1 12) (gen-integer-in 1 12) (gen-integer-in 0 12))))
+
+(defun records-add-clipped (stream parent x y width height margin)
+  "Clip a rectangle that is larger than the clipping region by MARGIN on each side."
+  (let ((clipped (make-instance 'climi::clipping-output-record
+                                :clipping-region (make-rectangle* x y (+ x width) (+ y height)))))
+    (add-output-record clipped parent)
+    (add-output-record (records-make-leaf stream (- x margin) (- y margin)
+                                          (+ x width margin) (+ y height margin))
+                       clipped)
+    clipped))
+
+(defproperty records.clipped-children-count-as-clipped
+    ((clips (gen-records-clips)) (deletions (list (gen-records-index))))
+    (:suite :mcclim.properties.records :cost :stateful :max-size 60)
+  (with-records-stream (stream)
+    (let* ((tree (make-instance 'standard-tree-output-record))
+           (left (loop for clip in clips
+                       collect (cons (apply #'records-add-clipped stream tree clip)
+                                     (destructuring-bind (x y width height margin) clip
+                                       (declare (ignore margin))
+                                       (list x y (+ x width) (+ y height)))))))
+      (dolist (index deletions)
+        (when left
+          (let ((deleted (records-pick index left)))
+            (delete-output-record (car deleted) tree)
+            (setf left (remove deleted left)))
+          (let ((edges (mapcar #'cdr left)))
+            (holds (records-same-edges-p
+                    (records-edges tree)
+                    (if edges
+                        (list (reduce #'min edges :key #'first) (reduce #'min edges :key #'second)
+                              (reduce #'max edges :key #'third) (reduce #'max edges :key #'fourth))
+                        '(0 0 0 0))))))))))
+
+;;; Only a change of the own extent reaches the ancestors
+
+(defclass records-listening-record (standard-tree-output-record)
+  ((changes :initform '() :accessor records-changes)))
+
+(defmethod recompute-extent-for-changed-child :before
+    ((record records-listening-record) child x1 y1 x2 y2)
+  (push (records-same-edges-p (records-edges child) (list x1 y1 x2 y2))
+        (records-changes record)))
+
+(defproperty records.deletion-tells-changes-only
+    ((columns (gen-records-columns))
+     (deletions (list (gen-integer-in 0 200) :min-length 1)))
+    (:suite :mcclim.properties.records :cost :stateful :max-size 60)
+  (with-records-stream (stream)
+    (let ((root (records-make-compound :tree))
+          (ancestor (make-instance 'records-listening-record)))
+      (records-add-columns columns root stream)
+      (add-output-record (records-node-record root) ancestor)
+      (dolist (index deletions)
+        (let ((before (records-edges (records-node-record root))))
+          (setf (records-changes ancestor) '())
+          (records-apply (list :delete index) root stream nil)
+          (let ((changedp (not (records-same-edges-p
+                                before (records-edges (records-node-record root))))))
+            (classify (if changedp :changed :same))
+            (holds (equal (records-changes ancestor) (and changedp '(nil))))))))))
+
 ;;; Extent computed from scratch
 
 (defun records-check-recomputed-extent (node)

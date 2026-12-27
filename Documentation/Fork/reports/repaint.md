@@ -151,6 +151,40 @@ In the property suites the reader `mirrored-sheet-lock` signals an error if a pr
 lock of a history is about to lock a mirror it has not locked yet. That needs no second process, so
 every suite looks for the next breach.
 
+## 4. The extent of a long history
+
+The highlight of a presentation is a record in the output history. When it goes, the history
+needs its extent again, and it took that from all its records, which it sorted first. A history is
+a tree record, and now each of the four edges is looked up in the spatial tree, outermost branch
+first. Records without an extent do not count, as before. An entry of the spatial tree can be
+larger than its record (a clipped record shrinks after its parent was told), so the entry says
+where to look and the record gives the edge. An entry must not be smaller. `tree-recompute-extent`
+sets the edges of nested records, and now tells the tree that holds them.
+
+Sequence records walk their children as before.
+
+Medians in ms, two rounds each, Xvfb without a window manager, load 3.4 to 7.6. The state before
+is `195d5274`.
+
+| 10000 presentations | CLX before | CLX now | SDL2 before | SDL2 now |
+|---|---|---|---|---|
+| pointer motion, the highlight changes | 18.3 / 18.5 | 3.8 / 3.4 | 17.2 / 18.8 | 3.8 / 3.3 |
+| press on a presentation until all is painted | 17.5 / 19.2 | 2.6 / 1.9 | 19.2 / 17.2 | 2.2 / 2.1 |
+
+| 1000 presentations | CLX before | CLX now | SDL2 before | SDL2 now |
+|---|---|---|---|---|
+| pointer motion, the highlight changes | 4.8 / 4.8 | 3.2 / 3.6 | 4.6 / 5.1 | 3.5 / 3.5 |
+| press on a presentation until all is painted | 3.5 / 3.6 | 2.1 / 2.4 | 3.5 / 4.0 | 2.3 / 2.2 |
+
+| erasing one record (200 erased, load 5.0 to 5.7) | before | now |
+|---|---|---|
+| out of 1000 | 0.15 to 0.20 | 0.009 to 0.013 |
+| out of 10000 | 2.8 to 3.6 | 0.013 to 0.022 |
+
+The properties are in `Tests/properties/records/tree.lisp`: after every step the extent is that of
+all records together, in trees of up to some 200 records too, and an ancestor hears of a deletion
+only when the extent changed. Clipped records have a property of their own.
+
 ## Properties
 
 `repaint.grown-pane-equals-repaint`, suite `repaint`, in `Tests/properties/robust/growth.lisp`. A
