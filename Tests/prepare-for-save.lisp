@@ -52,6 +52,55 @@
   (:geometry :width 300 :height 200)
   (:top-level (check-visible)))
 
+(defvar *painted-classes* nil)
+(defvar *after-restart* nil)
+
+(defun display-program (frame pane)
+  (write-line "Program" pane)
+  (pushnew (class-name (class-of frame)) *painted-classes*)
+  (when *after-restart*
+    (let ((sheet (frame-top-level-sheet frame)))
+      (queue-event sheet (make-instance 'climi::lambda-event :sheet sheet
+                                         :thunk (lambda () (frame-exit frame)))))))
+
+(define-application-frame program-window () ()
+  (:menu-bar nil)
+  (:panes (output :application :display-function 'display-program)
+          (input :interactor))
+  (:layouts (default (vertically () output input)))
+  (:geometry :width 300 :height 200))
+
+(define-application-frame other-program-window () ()
+  (:menu-bar nil)
+  (:pane :application :display-function 'display-program)
+  (:geometry :width 300 :height 200))
+
+(defun expect-preparation-error (text &rest args)
+  (let ((before (image-state))
+        (condition (handler-case (progn (apply #'clime:prepare-for-save args) nil)
+                     (error (c) c))))
+    (assert (and condition (search text (princ-to-string condition) :test #'char-equal))
+            () "Expected an error mentioning ~A, got ~A" text condition)
+    (assert (equal before (image-state)))))
+
+(defun check-preparation (backend)
+  (let ((path (list backend))
+        (threads (sb-thread:list-all-threads))
+        (default *default-server-path*)
+        (manager *default-frame-manager*))
+    (clime:prepare-for-save :server-path path)
+    (with-port (port :null)
+      (assert (member port climi::*all-ports*))
+      (expect-preparation-error "open port" :server-path path))
+    (dolist (classes '(program-window (other-program-window program-window)))
+      (setf *painted-classes* nil)
+      (clime:prepare-for-save :server-path path :frame-class classes)
+      (assert (alexandria:set-equal (alexandria:ensure-list classes) *painted-classes*)))
+    (assert (null climi::*all-ports*))
+    (assert (eq default *default-server-path*))
+    (assert (eq manager *default-frame-manager*))
+    (assert (null (set-difference (sb-thread:list-all-threads) threads)))))
+
 (defun check-window (backend)
   (assert (null climi::*all-ports*))
   (let ((port (find-port :server-path (list backend))))
@@ -79,7 +128,16 @@
 (defun check-restart (backend)
   (let ((hook (uiop:getenvp "MCCLIM_TEST_HOOK")))
     (assert (equal hook *opened-in-hook*))
-    (unless hook (check-window backend))))
+    (unless hook (check-window backend)))
+  (when *painted-classes*
+    (assert (member 'program-window *painted-classes*))
+    (setf *after-restart* t *painted-classes* nil)
+    (let ((port (find-port :server-path (list backend))))
+      (unwind-protect
+           (run-frame-top-level (make-application-frame 'program-window) :port port)
+        (destroy-port port)))
+    (assert (equal *painted-classes* '(program-window)))
+    (assert (null climi::*all-ports*))))
 
 (defun class-walks ()
   "How many times CLIME:PREPARE-CLASSES looks at every class."
@@ -110,6 +168,8 @@
 (defun check-headless ()
   (assert (null climi::*all-ports*))
   (check-classes)
+  (dolist (path '((:clx-ttf) (:sdl2)))
+    (expect-preparation-error "display" :server-path path))
   (assert (zerop (sdl2-ffi.functions:sdl-was-init 0)))
   (assert (zerop (hash-table-count sdl2::*user-events*)))
   (assert (gethash :clim-image-ping sdl2::*user-event-codes*))
