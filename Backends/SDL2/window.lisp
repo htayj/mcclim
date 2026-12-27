@@ -111,6 +111,8 @@
     (sdl2-ffi.functions:sdl-get-window-id window)))
 
 (define-sdl2-request destroy-window (mirror)
+  (unless (sdl2-resource-deallocated-p mirror)
+    (release-held-buttons mirror))
   (free-sdl2-resource mirror)
   nil)
 
@@ -163,6 +165,7 @@
 (define-sdl2-request hide-window (mirror)
   (with-existing-window (window mirror)
     (setf (sdl2-mirror-show-order mirror) nil)
+    (release-held-buttons mirror)
     (sdl2-ffi.functions:sdl-hide-window window)))
 
 (define-sdl2-request show-window (mirror)
@@ -175,6 +178,7 @@
 (define-sdl2-request minimize-window (mirror)
   (with-existing-window (window mirror)
     (forget-geometry mirror)
+    (release-held-buttons mirror)
     (sdl2-ffi.functions:sdl-minimize-window window)))
 
 (define-sdl2-request maximize-window (mirror)

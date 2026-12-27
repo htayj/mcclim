@@ -133,10 +133,11 @@
 (defun call-x11 (name &rest pointers)
   (alx:when-let ((function (cffi:foreign-symbol-pointer name)))
     (destructuring-bind (&optional (a (cffi:null-pointer)) (b (cffi:null-pointer))
-                           (c (cffi:null-pointer)) (d (cffi:null-pointer)))
+                           (c (cffi:null-pointer)) (d (cffi:null-pointer))
+                           (e (cffi:null-pointer)))
         pointers
       (cffi:foreign-funcall-pointer function () :pointer a :pointer b :pointer c :pointer d
-                                                :pointer))))
+                                                :pointer e :pointer))))
 
 (cffi:defcallback handle-connection-error :int ((display :pointer))
   (unless (and *x11-display* (cffi:pointer-eq display *x11-display*))
@@ -193,6 +194,63 @@
 
 (defconstant +sdl-syswm-x11+ 2)
 
+;;; SDL2 gets a click from the device, and once more when a window manager that held it back
+;;; lets it go. It knows the second one only while the button is down, so a short click comes
+;;; twice. The X server gives both the same time. SDL2 hides that time, but passes on every X
+;;; event just before the event that it makes of it.
+(defconstant +sdl-syswmevent+ #x201)
+(defconstant +sdl-mousebuttondown+ #x401)
+(defconstant +sdl-mousebuttonup+ #x402)
+(defconstant +x11-button-press+ 4)
+(defconstant +x11-button-release+ 5)
+(defconstant +x11-generic-event+ 35)
+
+(defvar *x11-button-time* nil)
+(defvar *last-button-events* '()
+  "For a press and for a release, the time, window and button of the last one.")
+
+(defun x11-button-time (x11-event)
+  "The time of a press or release, which XInput2 has in the data of a generic event. An event of
+SEND-BUTTON-RELEASE has the time 0."
+  (flet ((button-event-p (type)
+           (<= +x11-button-press+ type +x11-button-release+)))
+    (let ((type (cffi:mem-ref x11-event :int)))
+      (cond ((button-event-p type)
+             (cffi:mem-ref x11-event :unsigned-long 56))
+            ((and (= type +x11-generic-event+)
+                  (button-event-p (cffi:mem-ref x11-event :int 36)))
+             (let ((data (cffi:mem-ref x11-event :pointer 48)))
+               (unless (cffi:null-pointer-p data)
+                 (cffi:mem-ref data :unsigned-long 40))))))))
+
+(defun repeated-button-event-p (type window-id button)
+  (when (and *x11-button-time* (plusp *x11-button-time*))
+    (let ((event (list *x11-button-time* window-id button)))
+      (or (equal event (getf *last-button-events* type))
+          (progn (setf (getf *last-button-events* type) event)
+                 nil)))))
+
+(cffi:defcallback keep-event-p :int ((data :pointer) (event :pointer))
+  (declare (ignore data))
+  (let ((type (cffi:mem-ref event :uint32)))
+    (sdl2-bool
+     (cond ((= type +sdl-syswmevent+)
+            (let ((message (cffi:mem-ref event :pointer 8)))
+              (when (= +sdl-syswm-x11+ (cffi:mem-ref message :int 4))
+                (setf *x11-button-time* (x11-button-time (cffi:inc-pointer message 8)))))
+            nil)
+           ((or (= type +sdl-mousebuttondown+) (= type +sdl-mousebuttonup+))
+            (not (repeated-button-event-p type (cffi:mem-ref event :uint32 8)
+                                          (cffi:mem-ref event :uint8 16))))
+           (t t)))))
+
+(defun drop-repeated-button-events ()
+  (setf *x11-button-time* nil
+        *last-button-events* '())
+  (cffi:foreign-funcall "SDL_SetEventFilter" :pointer (cffi:callback keep-event-p)
+                                             :pointer (cffi:null-pointer) :void)
+  (cffi:foreign-funcall "SDL_EventState" :uint32 +sdl-syswmevent+ :int 1 :uint8))
+
 (defun find-x11-window (window)
   "The X display and the X window of an SDL2 window, or NIL."
   (cffi:with-foreign-object (info :uint8 256)
@@ -235,7 +293,8 @@
     (when (equal (sdl2-ffi.functions:sdl-get-current-video-driver) "x11")
       (sdl2-ffi.functions:sdl-set-hint "SDL_FRAMEBUFFER_ACCELERATION" "0")
       (load-x11)
-      (handle-request-errors))
+      (handle-request-errors)
+      (drop-repeated-button-events))
     (clim-sys:with-lock-held (*initialized-lock*)
       (setf *initialized-p* (clim-sys:current-process))
       (clim-sys:condition-notify *initialized-cv*))
