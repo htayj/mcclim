@@ -170,7 +170,7 @@ has it."
       (let ((ink (make-instance 'cursor-ink :cursor cursor)))
         (cond
           ((and (= x1 x2) (= y1 y2))
-           (apply #'draw-point* sheet x1 x2
+           (apply #'draw-point* sheet x1 y1
                   (append args (list :line-thickness 8 :ink ink))))
           ((or (= x1 x2) (= y1 y2))
            (apply #'draw-line* sheet x1 y1 x2 y2

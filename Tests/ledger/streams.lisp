@@ -115,6 +115,18 @@
         (is (equal (list +red+) (inks :on t)))
         (is (equal (list +blue+) (inks :on nil)))))))
 
+(test ledger.cursor-without-extent
+  "A cursor without an extent is a point at its position."
+  (with-ledger-frame (frame 'stream-options-frame)
+    (let* ((stream (find-pane-named frame 'plain))
+           (cursor (make-instance 'standard-text-cursor :sheet stream :visibility :on)))
+      (setf (cursor-position cursor) (values 30 50))
+      (with-bounding-rectangle* (x1 y1 x2 y2)
+          (with-output-to-output-record (stream)
+            (draw-design stream cursor))
+        (is (= 30 (/ (+ x1 x2) 2)))
+        (is (= 50 (/ (+ y1 y2) 2)))))))
+
 (test ledger.text-style-mapping-exists-p
   (let ((port (find-port :server-path '(:raster))))
     (flet ((exists (&rest style) (clim:text-style-mapping-exists-p port style)))

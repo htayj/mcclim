@@ -42,9 +42,10 @@
           (two text-field :id :two :focus-in-callback '(note-focus :in)
                           :focus-out-callback '(note-focus :out))
           (menu push-button :id :menu :label "Menu" :activate-callback 'open-menu)
+          (canvas :application :scroll-bars nil :display-function nil)
           (interactor :interactor))
-  (:layouts (default (vertically () one two menu (300 interactor))))
-  (:geometry :left 0 :top 0 :width 600 :height 450))
+  (:layouts (default (vertically () one two menu (60 canvas) (300 interactor))))
+  (:geometry :left 0 :top 0 :width 600 :height 510))
 
 (define-keyboard-away-command (com-echo :name t) ((text 'string))
   (gui-log:note "ECHO ~A" text))
@@ -64,6 +65,13 @@
 (define-keyboard-away-command (com-ask-elsewhere :name t) ()
   (ask *standard-input* t))
 
+(defun draw-unrecorded (frame)
+  (dolist (name '(canvas interactor))
+    (let ((pane (find-pane-named frame name)))
+      (with-output-recording-options (pane :record nil :draw t)
+        (draw-rectangle* pane 300 0 400 40 :ink +green+))
+      (medium-finish-output pane))))
+
 (defun follow-orders (frame)
   (loop with one = (find-pane-named frame 'one)
         for number from 1
@@ -73,6 +81,7 @@
            (sleep .05)
            (let ((order (string-trim '(#\Newline #\Space) (uiop:read-file-string file))))
              (cond ((string= order "grab") (grab-keyboard))
+                   ((string= order "draw") (draw-unrecorded frame))
                    ((string= order "compose")
                     (dispatch-event one (make-instance 'climi::window-ime-preedit-event
                                                        :sheet one :text "ni"
@@ -95,7 +104,7 @@
 
 (defmethod run-frame-top-level :before ((frame keyboard-away) &key)
   (enable-frame frame)
-  (dolist (name '(one two menu interactor))
+  (dolist (name '(one two menu canvas interactor))
     (let ((pane (find-pane-named frame name)))
       (note-place name pane 200 (if (eq name 'interactor) 150 10))))
   (clim-sys:make-process (lambda () (follow-orders frame))))
