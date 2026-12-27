@@ -190,7 +190,7 @@
           *x11-display* nil)
     ;; Otherwise every application keeps the monitor awake.
     (sdl2-ffi.functions:sdl-set-hint "SDL_VIDEO_ALLOW_SCREENSAVER" "1")
-    (sdl2-ffi.functions:sdl-init (autowrap:mask-apply 'sdl-init-flags '(:everything)))
+    (sdl2-ffi.functions:sdl-init (autowrap:mask-apply 'sdl-init-flags '(:video :events)))
     ;; Otherwise SDL2 drops a click that comes together with the focus.
     (sdl2-ffi.functions:sdl-set-hint "SDL_MOUSE_FOCUS_CLICKTHROUGH" "1")
     ;; Otherwise the first drawing replaces the X window by one for OpenGL, and

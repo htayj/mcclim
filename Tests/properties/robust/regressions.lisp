@@ -33,6 +33,10 @@
   robust.raster.window-equals-repaint
   :workbench (((:press (18 19 6) :left) nil)))
 
+(define-regression robust.raster.window-equals-repaint.arrow-and-then-thumb
+  robust.raster.window-equals-repaint
+  :workbench (((:press (10 102 5) :left) nil) ((:press (27 13 14) :left) nil)))
+
 ;;; Pins for the planted defects
 
 (define-regression robust.null.input-is-handled.idle-gadgets
