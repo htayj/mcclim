@@ -307,6 +307,9 @@ and raster images are for output.
 
 ## Fonts
 
+- A TrueType font that is named by its family and face can have any size. Sizes other than 8, 10, 12,
+  14, 18, 24, 48 and 72 were an error. `clime:font-face-scalable-p` works for these fonts; it had no
+  method.
 - TrueType files are opened when they are needed, so the first window opens sooner.
 - The width of a character is its advance. In italic styles it was too small before.
 - A character without a glyph is a question mark and a warning in PDF and PostScript, not an error.
