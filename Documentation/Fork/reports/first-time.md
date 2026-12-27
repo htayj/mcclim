@@ -197,10 +197,10 @@ and 1 ms after. Both versions compiled without warnings. We checked the
 50 functions' results, source files and top-level form numbers, then
 loaded the file again and checked for new objects in the same places.
 
-`scripts/test-light core` limits constructor installations for the five
-classes above to five. It failed with 62 when source files also needed
-compiling. With compiled files alone we measured 50. After the change we
-measured one, for the generic function records.
+The original test counted 62 installations when source files also needed
+compiling, 50 with compiled files alone. After the change we measured
+one, for the generic function records. The test now counts load actions
+separately from compilation, as described below.
 
 ### Compiling and loading an application
 
@@ -241,6 +241,41 @@ parser functions. The largest parts of defining frames were the classes
 (88 ms) and the methods that reinitialize panes and layouts (81 of 240 ms).
 These are compiler-thread times. The generated methods and functions do
 real work. We found no comparable repeated compilation to remove here.
+
+### Loading commands and default views
+
+The 40 remaining calls to `pcl-compile` in core files included 17 for
+default views, six for parser records and four for command tables. The
+view variables still use `defparameter` or `defvar` as before. Their
+shared function calls `make-instance` without inlining: otherwise SBCL
+can still install a constructor per class. The command table helper takes
+the original initargs in order, including the distinction between omitted
+and supplied arguments. The parser function and lexical defaults stay at
+the definition site; only constructing the parser record moved. Recompile
+command definitions to get the change.
+
+We repeated the five alternating pairs at `46dbd580`, restoring just the
+four source files for comparison. The command file was compiled against
+each version. Here are medians on the same machine within this series.
+
+| Load | CPU ms | MB | PCL calls | Constructor installations |
+|---|---:|---:|---:|---:|
+| ASDF including prerequisites | 1,771 → 1,792 | 334 → 319 | 122 → 96 | 65 → 39 |
+| Core files alone | 629 → 573 | 107 → 92 | 40 → 14 | 38 → 12 |
+| File defining 50 commands | 98.0 → 2.22 | 23.63 → 0.63 | 50 → 0 | 50 → 0 |
+
+The median of the paired CPU ratios was 99% for the whole load, 87%
+for the core files and 2.3% for the commands. The whole load showed no
+clear time saving. The command file took 94–111 ms before and 1.66–2.52
+after. We checked parser callbacks in order, argument descriptions, menu
+entries and key bindings, and that reloading replaced the parser records
+but kept the table.
+
+`scripts/test-light core` now counts optimized constructor installations
+in ASDF file load actions, excluding compilation and prerequisites. It
+limits Silex to 19, the core to 12 and the five presentation classes in
+the core to one. Before this change it saw 19, 38 and one. Afterward it
+saw 19, 12 and one with compiled files, 19, 11 and zero in a source build.
 
 ### Where the first five-pane window spends its time
 
@@ -313,6 +348,26 @@ Only three and four constructor compilations came through the dynamic
 class caches. We saw no compilation inside the traced calls to `slot-value`
 or its setter. We therefore looked for objects made infrequently during
 window setup, not a general change to slot access or instance creation.
+
+#### Constructors used to open a window
+
+An ordinary function now applies `make-instance` to the original class
+and initargs for the graft, pointer, window or mirror, medium, default
+frame manager, and a stream's history, cursor, recording context, context
+medium and input queue. Events, output records, regions and editing
+cursors still use their optimized constructors. The fresh opening in
+`scripts/test-light` caught nine installations on CLX and ten on SDL2
+before this change and none of those installations after it.
+
+In three alternating pairs at `b0d5001f`, counting the first paint **and**
+subsequent input setup gave consistent counts despite variation in when
+the last flush occurred. CLX went from 222 to 213 calls to `pcl-compile`
+and from 250 to 242 MB allocated. SDL2 went from 238 to 228 calls and
+from 264 to 254 MB. The second and third openings still compiled three
+and eleven times. On CLX a collection of about 285 ms moved from the
+first opening to the second; on SDL2 a smaller collection moved from
+the second to the third. We cannot infer a comparable saving in elapsed
+time from the first interval alone.
 
 ### Would one compiled file help?
 
