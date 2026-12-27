@@ -10,6 +10,11 @@ options=(--noinform --no-sysinit --no-userinit --non-interactive)
 server=(timeout --kill-after=10 90 xvfb-run --wait=0 -a -s '-noreset -nolisten tcp -screen 0 1280x900x24')
 export MCCLIM_TEST_CORE=$scratch/ready.core MCCLIM_TEST_REJECTED=$scratch/live.core
 unset MCCLIM_TEST_HOOK
+restarts=10
+if [[ ${1:-} == --quick ]]; then
+  restarts=3
+  shift
+fi
 
 save() {
   local -a display=() prepare=()
@@ -35,7 +40,7 @@ check() {
     --eval '(fork-scripts::end-run t)'
   echo "PASS: $state headless"
   for backend in clx-ttf sdl2; do
-    for pass in {1..10}; do
+    for ((pass=1; pass<=restarts; pass++)); do
       case $backend-$pass in
         sdl2-1) export MCCLIM_TEST_HOOK=early ;;
         sdl2-2) export MCCLIM_TEST_HOOK=late ;;
@@ -74,5 +79,5 @@ case ${1:-both} in
   both) check clean; check used ;;
   clean|used) check "$1" ;;
   freetype) check_freetype ;;
-  *) echo 'Usage: scripts/test-prepare-for-save [clean|used|freetype]' >&2; exit 2 ;;
+  *) echo 'Usage: scripts/test-prepare-for-save [--quick] [clean|used|freetype]' >&2; exit 2 ;;
 esac

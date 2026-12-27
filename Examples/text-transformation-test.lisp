@@ -337,7 +337,7 @@
   (multiple-value-bind (x0 y0) (stream-cursor-initial-position stream)
     (declare (ignore x0))
     (setf (stream-cursor-position stream) (values 840 y0))
-    (updating-output (stream :unique-id :text :cache-test (constantly t))
+    (updating-output (stream :unique-id :text :cache-value t)
       (with-output-as-gadget (stream)
         (declare (ignorable stream))
         (labelling (:label "Text" :background +white+)
