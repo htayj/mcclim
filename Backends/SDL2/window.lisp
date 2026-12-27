@@ -151,11 +151,19 @@ window belongs until then."
        (find-x11-window (sdl2-mirror-window mirror))
        t))
 
+(defconstant +sdl-window-hidden+ #x8)
+(defconstant +sdl-window-minimized+ #x40)
 (defconstant +sdl-window-maximized+ #x80)
 
+(defun window-flags (window)
+  (cffi:foreign-funcall "SDL_GetWindowFlags" :pointer (autowrap:ptr window) :uint32))
+
 (defun window-maximized-p (window)
-  (logtest +sdl-window-maximized+
-           (cffi:foreign-funcall "SDL_GetWindowFlags" :pointer (autowrap:ptr window) :uint32)))
+  (logtest +sdl-window-maximized+ (window-flags window)))
+
+(defun window-only-minimized-p (window)
+  (= +sdl-window-minimized+
+     (logand (window-flags window) (logior +sdl-window-minimized+ +sdl-window-hidden+))))
 
 ;;; Setting the position of a hidden window takes 10 ms with sdl2-compat, also if it is there
 ;;; already. SDL 3 only makes a note of the position. A hidden window that is not resizable moves
@@ -192,10 +200,14 @@ window belongs until then."
 (define-sdl2-request show-window (mirror)
   (with-existing-window (window mirror)
     (setf (sdl2-mirror-show-order mirror) (incf *show-order*))
-    (let ((unplaced-p (shiftf (sdl2-mirror-unplaced-p mirror) nil)))
-      (unless (eq (window-kind (sdl2-mirror-sheet mirror)) :menu)
-        (map-window window (unless unplaced-p (sdl2-mirror-position mirror)))))
-    (sdl2-ffi.functions:sdl-show-window window)))
+    (cond ((window-only-minimized-p window)
+           (setf (sdl2-mirror-restoring-p mirror) t)
+           (sdl2-ffi.functions:sdl-restore-window window))
+          (t
+           (let ((unplaced-p (shiftf (sdl2-mirror-unplaced-p mirror) nil)))
+             (unless (eq (window-kind (sdl2-mirror-sheet mirror)) :menu)
+               (map-window window (unless unplaced-p (sdl2-mirror-position mirror)))))
+           (sdl2-ffi.functions:sdl-show-window window)))))
 
 (define-sdl2-request minimize-window (mirror)
   (with-existing-window (window mirror)
@@ -326,6 +338,21 @@ window belongs until then."
 
 (defmethod handle-sdl2-window-event ((key (eql :size-changed)) sheet stamp d1 d2)
   (window-configuration sheet))
+
+;;; SDL2 sends :RESTORED also for a window that is no longer maximized.
+(defmethod handle-sdl2-window-event ((key (eql :minimized)) sheet stamp d1 d2)
+  (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+    (setf (sdl2-mirror-minimized-p mirror) t
+          (sdl2-mirror-restoring-p mirror) nil)
+    (make-instance 'window-manager-iconify-event :sheet sheet)))
+
+(defmethod handle-sdl2-window-event ((key (eql :restored)) sheet stamp d1 d2)
+  (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+    (when (shiftf (sdl2-mirror-minimized-p mirror) nil)
+      (make-instance (if (shiftf (sdl2-mirror-restoring-p mirror) nil)
+                         'window-map-event
+                         'window-manager-deiconify-event)
+                     :sheet sheet))))
 
 ;;; Keyboard focus
 
