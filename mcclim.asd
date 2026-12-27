@@ -309,7 +309,8 @@ interface management system."
                                            (:file "shown")
                                            (:file "thread-repaint")
                                            (:file "layouts")
-                                           (:file "redefinition")))
+                                           (:file "redefinition")
+                                           (:file "dialogs")))
                              (:module "backend"
                               :serial t
                               :components ((:file "subjects")
