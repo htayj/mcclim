@@ -355,8 +355,10 @@
        (loop repeat (length mistake)
              do (climi::stream-append-gesture pane (input-command-event pane :erase)))
        (input-type-text pane (format nil "~{~D~^ ~}" numbers))
-       (holds (equal (with-input-editing (pane)
-                       (input-accept-in-turn pane (make-list count :initial-element 'integer)))
+       (holds (equal (handler-case
+                         (with-input-editing (pane)
+                           (input-accept-in-turn pane (make-list count :initial-element 'integer)))
+                       (climi::sheet-is-mute-for-input () :still-waiting))
                      expected))
        (holds (null (handler-case (read-gesture :stream pane :timeout 0)
                       (climi::sheet-is-mute-for-input () nil))))))))
@@ -1069,8 +1071,10 @@ several pages long and shows its start."
                       (list :refused text))))
     (holds (equal (input-accept-suggestion-from-string text) expected))
     (holds (equal (input-accept-suggestion-from-pane text) expected)))
-  (holds (pathnamep (accept-from-string 'pathname
-                                        (format nil "/no-such-directory/~A" text)))))
+  (holds (pathnamep (handler-case
+                        (accept-from-string 'pathname
+                                            (format nil "/no-such-directory/~A" text))
+                      (simple-completion-error () :refused)))))
 
 (defproperty input.string-stream.keeps-what-follows
     ((first (gen-integer-in -99 99)) (second (gen-integer-in -99 99)))

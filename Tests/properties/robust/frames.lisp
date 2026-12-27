@@ -45,7 +45,11 @@
 
 (defstruct (robust-item (:conc-name robust-row-) (:copier nil)) (id 0) (value 0))
 
+(defun robust-check-row (row)
+  (holds (robust-item-p row) "~S was taken for a row" row))
+
 (define-presentation-method present (row (type robust-row) stream (view textual-view) &key)
+  (robust-check-row row)
   (format stream "row ~D" (robust-row-id row)))
 
 (define-presentation-method accept ((type robust-row) stream (view textual-view) &key)
@@ -90,6 +94,7 @@
 
 (define-robust-document-command (com-robust-increment :name "Increment")
     ((row 'robust-row :gesture :select))
+  (robust-check-row row)
   (setf (robust-row-value row) (mod (1+ (robust-row-value row)) 12)))
 
 (define-robust-document-command (com-robust-delete :name "Delete")
@@ -121,6 +126,10 @@
                                :width 280 :height 200))
   (:layouts (default output)))
 
+(defun robust-dialog-output ()
+  (holds (typep *application-frame* 'robust-dialogs) "the command runs in ~S" *application-frame*)
+  (find-pane-named *application-frame* 'output))
+
 (defun robust-set-answer (&rest values)
   (setf (robust-answer *application-frame*) values)
   (values))
@@ -133,7 +142,7 @@
 
 (define-robust-dialogs-command (com-robust-dialog :menu "Dialog") ()
   (let ((number 3) (name "name") (kind :small) (flag nil)
-        (stream (find-pane-named *application-frame* 'output)))
+        (stream (robust-dialog-output)))
     (accepting-values (stream :resynchronize-every-pass t)
       (setf number (accept 'integer :stream stream :prompt "Number" :default number))
       (terpri stream)
@@ -157,7 +166,7 @@
                                     ("More" :items (("Third" :value 3) ("Fourth" :value 4)))))))
 
 (define-robust-dialogs-command (com-robust-track :menu "Track") ()
-  (let ((stream (find-pane-named *application-frame* 'output)) (moves 0))
+  (let ((stream (robust-dialog-output)) (moves 0))
     (tracking-pointer (stream)
       (:pointer-motion (x y)
        (incf moves)
@@ -168,12 +177,12 @@
        (return-from com-robust-track nil)))))
 
 (define-robust-dialogs-command (com-robust-drag :menu "Drag") ()
-  (let ((stream (find-pane-named *application-frame* 'output)))
+  (let ((stream (robust-dialog-output)))
     (dragging-output (stream :finish-on-release t)
       (draw-rectangle* stream 5 5 25 25 :ink +red+))))
 
 (define-robust-dialogs-command (com-robust-pick :menu "Pick") ()
-  (robust-set-answer (accept 'string :stream (find-pane-named *application-frame* 'output)
+  (robust-set-answer (accept 'string :stream (robust-dialog-output)
                                      :prompt "Pick")))
 
 ;;; Nested menus, gadgets that resize panes, a text editor, formatted output and
