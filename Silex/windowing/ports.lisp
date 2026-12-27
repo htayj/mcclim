@@ -663,6 +663,9 @@
   (or (existing-graft port orientation units)
       (make-graft port :orientation orientation :units units :reuse t)))
 
+(defmethod port-modifier-state ((port basic-port))
+  +no-key+)
+
 (defmethod port-force-output ((port basic-port))
   (values))
 
