@@ -211,7 +211,10 @@ returned or error is signaled depending on the argument ERRORP.")
    (redisplay-needed  :accessor pane-redisplay-needed
                       :initarg :redisplay-needed :initform nil)
    (displayed-ahead :accessor pane-displayed-ahead-p :initform nil
-                    :documentation "Whether the next display is already in the output history."))
+                    :documentation "Whether the next display is already in the output history.")
+   (awaits-layout :accessor pane-awaits-layout-p :initform nil
+                  :documentation "Whether the pane is kept for a later layout of its frame.
+Output to it is recorded and not drawn."))
   (:default-initargs
    :foreground +black+
    :background *3d-normal-color*
@@ -221,6 +224,11 @@ returned or error is signaled depending on the argument ERRORP.")
 ;;; allow text-style being passed as a cons. -- jd 2022-09-16
 (defmethod initialize-instance :before ((obj basic-pane) &key text-style)
   (check-type text-style text-style))
+
+(defmethod sheet-medium-port ((pane basic-pane))
+  (or (call-next-method)
+      (and (pane-awaits-layout-p pane)
+           (port (pane-frame pane)))))
 
 (defmethod (setf pane-foreground) (ink (pane basic-pane))
   (unless (eql ink (pane-foreground pane))
