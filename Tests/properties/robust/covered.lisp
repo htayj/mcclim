@@ -314,3 +314,21 @@ because it may not come to its children again. Nothing can be known in the first
   (lambda (sheet child)
     (multiple-value-bind (x1 y1 x2 y2) (call-original sheet child)
       (values (1- x1) (1- y1) (1+ x2) (1+ y2)))))
+
+(define-planted-defect repaint.parents-are-taken-to-paint-their-children
+    (:suite :mcclim.properties.repaint :function climi::repaints-children-p)
+  (constantly t))
+
+(define-planted-defect repaint.failed-parents-leave-out-their-background
+    (:suite :mcclim.properties.repaint :function climi::uncovered-area)
+  (lambda (sheet area)
+    (let ((climi::*failed-repaints* '()))
+      (call-original sheet area))))
+
+(define-planted-defect repaint.moved-backgrounds-are-taken-for-covering
+    (:suite :mcclim.properties.repaint :function climi::paints-its-region-p)
+  (lambda (sheet)
+    (if (typep sheet 'climi::always-repaint-background-mixin)
+        (letf (((medium-transformation sheet) +identity-transformation+))
+          (call-original sheet))
+        (call-original sheet))))

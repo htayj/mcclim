@@ -13,13 +13,19 @@ called as before. A child counts only if all of this holds (`paints-its-region-p
 - it has our background step, so a sheet of the program that is no pane does not count;
 - it is enabled, has no mirror of its own, and did not fail in an earlier attempt of the repaint;
 - its background is a plain color at that moment, no pattern, no translucent and no dynamic ink;
+- its medium has the identity transformation, or its background would land beside its place;
 - its region is a rectangle that is only moved, not turned or scaled; only whole pixels count;
 - it is no stream that is painted later (`with-painting-later`);
 - no method of the program can leave out its background: no `:around` or `:before` method of
   `handle-repaint` and no method of `repaint-sheet` that is not ours. Primary and `:after` methods
   run after the background and do no harm.
 
-The last question is answered once for each class. The answer is kept with the lists of methods and the
+The parent must go on to its children: a pane with a method of its own on `repaint-sheet`, primary or
+`:around`, paints all of its background. So does one whose handler did not return in an earlier attempt of
+the same repaint. In the first attempt this cannot be known, and until the next one the place of the child
+shows what lies below.
+
+What the methods of a class do is asked once for each class. The answer is kept with the lists of methods and the
 class precedence list it depends on, and asked again when one of them is another.
 
 A sheet with more than 8 children paints its whole background.
@@ -83,6 +89,10 @@ Two ways to save it were not taken:
 
 - `repaint.covered-panes-equal-repaint`: the window is filled with garbage and repainted, and shows the same
   as before, also after random operations. A part that nobody paints would keep the garbage.
+- `repaint.covered-panes-look-as-if-all-were-painted`: the window is filled with garbage and repainted, once
+  with the rule and once with all backgrounds, and shows the same pixels.
+- `repaint.failed-panes-paint-their-background`: the same after 2 to 4 attempts with a handler that throws.
 - `repaint.covered-panes-paint-no-background`: fails without the change.
 - Planted defects: `repaint.backgrounds-below-children-are-painted`, `repaint.own-methods-are-taken-for-ours`,
-  `repaint.parts-of-pixels-are-covered`.
+  `repaint.parts-of-pixels-are-covered`, `repaint.parents-are-taken-to-paint-their-children`,
+  `repaint.failed-parents-leave-out-their-background`, `repaint.moved-backgrounds-are-taken-for-covering`.

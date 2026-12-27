@@ -319,10 +319,10 @@ A slanted edge gets the same pixels from every repaint only if it is drawn whole
     basic-pane output-recording-stream)
   "The classes with methods around a repaint that never leave out the background.")
 
-(defun class-repaints-background-p (class)
-  "Whether a repaint paints the background of each instance of CLASS. A method of a program
-that runs before ours or in place of it could leave it out."
-  (flet ((harmless-p (function method)
+(defun repaints-as-ours-p (function class)
+  "Whether no method of FUNCTION that a program defined for CLASS could leave out the
+background, or for REPAINT-SHEET the children."
+  (flet ((harmless-p (method)
            (let ((specializer (first (c2mop:method-specializers method))))
              (if (typep specializer 'class)
                  (or (member (class-name specializer) *repainting-classes*)
@@ -330,31 +330,40 @@ that runs before ours or in place of it could leave it out."
                      (and (eq function #'handle-repaint)
                           (member (method-qualifiers method) '(() (:after)) :test #'equal)))
                  (not (typep (c2mop:eql-specializer-object specializer) class))))))
-    (loop for function in (list #'handle-repaint #'repaint-sheet)
-          always (every (lambda (method) (harmless-p function method))
-                        (c2mop:generic-function-methods function)))))
+    (every #'harmless-p (c2mop:generic-function-methods function))))
 
-(defvar *classes-that-repaint-background*
+(defvar *classes-that-repaint*
   (trivial-garbage:make-weak-hash-table :weakness :key :test #'eq :synchronized t)
-  "For each class what CLASS-REPAINTS-BACKGROUND-P depends on, and its value.")
+  "For each class whether it repaints its children and whether it repaints its background as
+ours do, and what these answers depend on.")
 
-(defun repaints-background-p (sheet)
+(defun repaints-p (sheet)
+  "Whether a repaint of SHEET goes on to its children, and whether it paints the background.
+A method of a program that runs before ours or in place of it could leave them out."
   (let* ((class (class-of sheet))
-         (known (gethash class *classes-that-repaint-background*))
+         (known (gethash class *classes-that-repaint*))
          (now (list (c2mop:generic-function-methods #'handle-repaint)
                     (c2mop:generic-function-methods #'repaint-sheet)
                     (c2mop:class-precedence-list class))))
     (declare (dynamic-extent now))
-    (if (and known (every #'eq now (cdr known)))
-        (car known)
-        (let ((value (class-repaints-background-p class)))
-          (setf (gethash class *classes-that-repaint-background*)
-                (cons value (copy-list now)))
-          value))))
+    (unless (and known (every #'eq now (cddr known)))
+      (let ((children-p (repaints-as-ours-p #'repaint-sheet class)))
+        (setf known (list* children-p
+                           (and children-p (repaints-as-ours-p #'handle-repaint class))
+                           (copy-list now))
+              (gethash class *classes-that-repaint*) known)))
+    (values (first known) (second known))))
+
+(defun repaints-children-p (sheet)
+  (values (repaints-p sheet)))
+
+(defun repaints-background-p (sheet)
+  (nth-value 1 (repaints-p sheet)))
 
 (defgeneric paints-its-region-p (sheet)
   (:documentation "Whether a repaint of the parent of SHEET now covers the region of SHEET.")
-  (:method ((sheet basic-sheet))
+  (:method (sheet)
+    (declare (ignore sheet))
     nil)
   (:method ((sheet always-repaint-background-mixin))
     (and (sheet-enabled-p sheet)
@@ -363,6 +372,7 @@ that runs before ours or in place of it could leave it out."
          (not (member sheet *failed-repaints*))
          (rectanglep (sheet-region sheet))
          (typep (medium-background sheet) 'standard-color)
+         (identity-transformation-p (medium-transformation sheet))
          (repaints-background-p sheet))))
 
 (defparameter *most-covering-children* 8
@@ -384,6 +394,8 @@ covered."
   (let ((children (sheet-children sheet)))
     (when (and children
                (<= (length children) *most-covering-children*)
+               (not (member sheet *failed-repaints*))
+               (repaints-children-p sheet)
                (translation-transformation-p (sheet-native-transformation sheet)))
       (dolist (child children)
         (when (region-equal area +nowhere+)
