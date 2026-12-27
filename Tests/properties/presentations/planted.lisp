@@ -1,5 +1,11 @@
 (cl:in-package #:clim-properties)
 
+(define-planted-defect presentations.only-first-parent
+    (:suite :mcclim.properties.presentations :function presentation-type-direct-supertypes)
+  (lambda (type)
+    (let ((parents (call-original type)))
+      (when parents (list (elt parents 0))))))
+
 (define-planted-defect presentations.integer-ignores-high-bound
     (:suite :mcclim.properties.presentations :function climi::number-subtypep)
   (lambda (low high super-low super-high integerp)
