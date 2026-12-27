@@ -813,6 +813,40 @@ CPU for CLX, 666 or 756 for SDL2. Core sizes were 239, 233 and 233 MB
 for CLX, 264, 279 and 279 MB for SDL2. The amount of unused space in a
 saved core varies; this is not a measurement of retained objects.
 
+### Preparing the program with `:server-path` and `:frame-class`
+
+With a server path, `prepare-for-save` also runs a real command loop.
+Without `:frame-class` it uses four text panes and an interactor. A class
+name or a list of names selects the program's own frames instead. These
+must work without extra initargs. We enqueue an event on the adopted
+frame. The normal command loop redisplays the panes and starts reading
+input before dispatching it. The caller waits for that event or the end
+of the top level, calls `destroy-port` and joins the frame process. There
+is a 30 second limit on the event wait and on the join. There is no attempt
+to undo the program's own side effects. Do not save on error.
+
+We repeated the three-image comparison with the implemented interface at
+`16b669148`. Three restarts each, rotating the order, on another shared
+machine. Medians, with the same paint boundary as above. Preparation CPU
+includes the null sample in all three cases, one build per image.
+
+| Backend | Prepare | Build CPU ms | First wall ms | First CPU ms | PCL calls | Second CPU ms |
+|---|---|---:|---:|---:|---:|---:|
+| CLX-TTF | No arguments | 793 | 696 | 589 | 100 | 46 |
+| CLX-TTF | Server path | 1,550 | 150 | 117 | 10 | 60 |
+| CLX-TTF | Server path and class | 1,561 | 104 | 68 | 1 | 48 |
+| SDL2 | No arguments | 778 | 905 | 745 | 116 | 79 |
+| SDL2 | Server path | 1,359 | 203 | 160 | 10 | 76 |
+| SDL2 | Server path and class | 1,279 | 152 | 103 | 1 | 56 |
+
+The first paint with the program's class took 67–74 ms CPU on CLX and
+95–110 on SDL2. It allocated 8.6 and 12.2 MB. The first compilation was
+for `make-graft`. In separate traces two more compilations on each
+backend, for `handle-event` and `type-name`, fell after the last paint.
+One no-argument CLX trial counted only 77 calls before that boundary.
+Uncompressed cores were about 236 MB for CLX and 266 MB for SDL2 in all
+three cases. These tests used Xvfb, not a window manager or Wayland.
+
 ### What survives a save
 
 Do not ship an SDL2 image from before the restart fix. No open windows are
