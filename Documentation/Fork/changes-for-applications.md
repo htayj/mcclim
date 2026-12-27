@@ -179,6 +179,10 @@ and raster images are for output.
 
 ## Input and gestures
 
+- **`frame-find-innermost-applicable-presentation` now controls both highlighting and clicks.**
+  A method you supply runs once per handled pointer motion, so keep it quick. Its `:event` can be
+  a motion event, not just a button event. Check the type before reading the button. The default
+  method matches modifiers alone on motion and the full gesture on a button press.
 - **`pointer-position` counts in the sheet under the pointer,** and so does its setter. (G) Before, it
   counted from the corner of the screen. A backend implements `climb:pointer-screen-position`.
 - **`read-gesture` returns only characters, keys and presses of a pointer button.** (G)
