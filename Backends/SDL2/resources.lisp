@@ -190,14 +190,20 @@ whether the window exists."
                 (logtest +substructure-redirect-mask+ (cffi:mem-ref attributes :long 96))
                 t))))
 
-(defun map-unplaced-window (window)
-  "SDL2 chooses a place for a window without one, and moves the window there after it maps
-it, wherever the window manager has put it. It leaves a window alone that is mapped already.
-Without a window manager the window belongs where its sheet is."
+(defun map-window (window position)
+  "Map WINDOW at POSITION, a list, or where the window manager puts it if that is NIL. SDL2 maps
+a window first and moves it afterwards, but it leaves a window alone that is mapped already.
+Without a window manager a window without a position belongs where its sheet is."
   (multiple-value-bind (display x11-window) (find-x11-window window)
-    (when display
-      (unless (nth-value 1 (x11-window-state display (call-x11 "XDefaultRootWindow" display)))
-        (call-x11 "XMoveWindow" display x11-window))
+    (when (and display (not (x11-window-state display x11-window)))
+      (unless (or position
+                  (nth-value 1 (x11-window-state display
+                                                 (call-x11 "XDefaultRootWindow" display))))
+        (setf position '(0 0)))
+      (when position
+        (destructuring-bind (x y) position
+          (flet ((int (number) (cffi:make-pointer (ldb (byte 32 0) number))))
+            (call-x11 "XMoveWindow" display x11-window (int x) (int y)))))
       (call-x11 "XMapRaised" display x11-window)
       (loop repeat 200
             until (multiple-value-bind (mapped-p redirect-p exists-p)
