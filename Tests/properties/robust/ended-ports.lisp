@@ -54,6 +54,10 @@
 (define-ending-frame-command com-meet-lost-connection ()
   (error (ending-lost)))
 
+(define-ending-frame-command com-meet-lost-connection-again ()
+  (unwind-protect (error (ending-lost))
+    (error (ending-lost))))
+
 (defun ending-start (frame &rest options)
   "Run FRAME in a process that returns how its top level ended and the reports of a lost port."
   (let ((process (start-own-process
@@ -177,11 +181,12 @@
       (holds (equal (ending-join process) '(:returned 0)))
       (ending-check-gone frame manager))))
 
-(defproperty robust.ended-port.request-that-loses-it-is-reported-once ()
+(defproperty robust.ended-port.request-that-loses-it-is-reported-once
+    ((command (gen-member 'com-meet-lost-connection 'com-meet-lost-connection-again)))
     (:suite :mcclim.properties.robust :cost :heavy)
   (with-ending-port (port manager)
     (multiple-value-bind (frame process) (ending-make-frame manager :running)
-      (execute-frame-command frame '(com-meet-lost-connection))
+      (execute-frame-command frame (list command))
       (holds (equal (ending-join process) '(:returned 1)))
       (holds (not (climi::port-alive-p port)))
       ;; The process of the frame does not see the ports of this test.
@@ -331,7 +336,12 @@
     robust.ended-port.loss-while-a-frame-opens-is-reported-once)
 
 (define-regression robust.ended-port.request-that-loses-it-is-reported-once.pin
-    robust.ended-port.request-that-loses-it-is-reported-once)
+    robust.ended-port.request-that-loses-it-is-reported-once
+  com-meet-lost-connection)
+
+(define-regression robust.ended-port.request-that-loses-it-is-reported-once.in-the-cleanup
+    robust.ended-port.request-that-loses-it-is-reported-once
+  com-meet-lost-connection-again)
 
 (define-regression robust.ended-port.disowns-its-frames.running-frames-are-not-told
     robust.ended-port.disowns-its-frames

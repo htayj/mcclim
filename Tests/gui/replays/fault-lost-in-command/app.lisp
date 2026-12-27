@@ -50,9 +50,14 @@
 
 (defun rescue-frame ()
   (let ((run *running*))
-    (sleep 15)
+    (sleep 60)
     (when (eq run *running*)
       (sb-thread:interrupt-thread *main* (lambda () (throw 'left :rescued))))))
+
+(defun wait-for-driver ()
+  "The driver does not begin before the application is quiet, so no command may run until then."
+  (loop until (probe-file (concatenate 'string (uiop:getenv "GUI_OUTPUT") "/begun.txt"))
+        do (sleep .05)))
 
 (defun lose-connection (command expected)
   (setf *running* command
@@ -63,9 +68,12 @@
          (frame (make-application-frame 'drawing :pretty-name (string-capitalize command)
                                                  :frame-manager manager))
          (sheet (frame-top-level-sheet frame)))
-    (schedule-event sheet (make-instance 'climi::execute-command-event
-                                         :sheet sheet :frame frame :command (list command))
-                    1)
+    (clim-sys:make-process
+     (lambda ()
+       (wait-for-driver)
+       (schedule-event sheet (make-instance 'climi::execute-command-event
+                                            :sheet sheet :frame frame :command (list command))
+                       1)))
     (let ((left (catch 'left (run-frame-top-level frame) :ended)))
       (setf *running* nil)
       (note "~A LEFT ~A after ~A" command left (reverse *reports*))
