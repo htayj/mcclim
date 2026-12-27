@@ -416,6 +416,26 @@ into the object of the requested presentation type. Standard classes
 don't have default readable representation, so we need to specialize the
 parser to allow typing a book from keyboard (and to enable completions).
 
+@cindex @code{completing-from-suggestions}, new text
+To let the user type something new as well, give
+@code{completing-from-suggestions} the argument @code{:allow-any-input t}.
+Its first value is then the object of the suggestion, or @code{nil} if the
+text is none of the suggestions, and its third value is the text:
+
+@lisp
+(define-presentation-type account ())
+
+(define-presentation-method accept
+    ((type account) stream view &key default default-type)
+  (declare (ignore default default-type))
+  (multiple-value-bind (account success text)
+      (completing-from-suggestions (stream :allow-any-input t)
+        (suggest "food" :food)
+        (suggest "rent" :rent))
+    (declare (ignore success))
+    (or account text)))
+@end lisp
+
 @clim{} operates on @emph{CLIM stream panes}. That means in particular,
 that we can mix standard Common Lisp and @clim{}-specific operators. In
 this case we add the additional style to the book's title and author in
@@ -472,6 +492,31 @@ the screen with the pointer.
 Command: Read Book flatland
 Command: Stop Reading Book
 @end example
+
+@cindex aborting a command
+@kbd{Control-c} abandons the command that is being typed and shows a new
+prompt.
+
+If you press @kbd{Return} before all required arguments are there, @clim{}
+asks for the missing ones with a small dialog in the interactor.  The label
+of the field that you edit is green, and that of a field with a value
+that you have given is blue.  Click @samp{OK} to run the command, or
+@samp{Cancel} to abandon it.
+
+@cindex standard output of a command
+What a command writes to @code{*standard-output*} goes to the first
+application pane of the frame, and to the interactor if there is none.
+@code{*query-io*} is the interactor.  To write to another pane, find it by
+its name with @code{find-pane-named}, or define a method on
+@code{frame-standard-output} for your frame:
+
+@lisp
+(defmethod frame-standard-output ((frame study))
+  (find-pane-named frame 'int))
+@end lisp
+
+A pane with a display function is displayed again after each command, and
+what the command has written to it is lost.
 
 @cindex input cursor, colors of
 The input cursor is red while the pane has the keyboard focus, so that what
@@ -814,10 +859,11 @@ established with a macro @t{with-input-context}. For example:
 the command processor will then execute the command and redisplay the
 frame and start the next command loop iteration.
 
-It may happen, that the presentation translator will return @code{nil}
-instead of the new presentation, or signal a @code{serious-condition}.
-In that case, despite of evaluating the translator body, then input
-handler is not invoked. That's how presentation actions are implemented.
+A presentation action runs its body and does not end the input, so the
+command that is being read goes on.  A translator always ends it: what it
+returns is the object, also if that is @code{nil}.  Use the @code{:tester}
+to say when a translator does not apply.  An error in the body of a
+translator is signaled as in any other code.
 
 @node Exercises
 @subsection Exercises
@@ -1504,11 +1550,32 @@ is the menu item's name (it is case-insensitive). You can provide
 command-table.
 
 Note that both of the above functions @emph{do not} automatically
-update the menu bar. For that you need to replace the existing
-@t{frame-command-table} with the modified command table using
-@t{setf}. The typical way to do this is to use @t{let} to create a
-copy of @t{frame-command-table}, modify it and at the end call
-@t{setf} to replace the original.
+update the menu bar.  Set the command table of the frame again for that.
+It can be the same one:
+
+@lisp
+(define-ledger-command (com-add-show-all :name t) ()
+  (add-menu-item-to-command-table 'ledger "All" :command '(com-show-all)
+                                                :errorp nil)
+  (setf (frame-command-table *application-frame*)
+        (find-command-table 'ledger)))
+@end lisp
+
+@subsubheading Asking before the application ends
+
+@cindex quitting an application
+A command ends the application with @code{frame-exit}.  To ask first, use
+@code{notify-user}.  It opens a dialog with the message and a button for
+each exit box, and returns the name of the box whose button was pressed:
+
+@lisp
+(define-ledger-command (com-quit :name t :menu t) ()
+  (when (eq :exit (notify-user *application-frame* "Leave without saving?"
+                               :title "Quit"
+                               :exit-boxes '((:exit "Leave")
+                                             (:abort "Stay"))))
+    (frame-exit *application-frame*)))
+@end lisp
 
 @node Using completions
 @subsection Using completions

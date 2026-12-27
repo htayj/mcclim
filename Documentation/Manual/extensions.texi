@@ -361,26 +361,16 @@ arguments to @cl{make-text-style} to include strings (in additional to
 the portable keyword symbols), as permitted by the @clim{} spec, section
 11.1.
 
-Each backend defines its own specific syntax for these family and face
-names.
-
-The CLX backend maps the text style family to the X font's
-@emph{foundry} and @emph{family} values, separated by a dash.  The
-face is mapped to @emph{weight} and @emph{slant} in the same way.  For
-example, the following form creates a text style for
-@emph{-misc-fixed-bold-r-*-*-18-*-*-*-*-*-*-*}:
+The CLX and SDL2 backends and raster images draw with TrueType fonts.  The
+family and the face are the names that the font file itself gives:
 
 @lisp
-(make-text-style "misc-fixed" "bold-r" 18)
+(make-text-style "DejaVu Sans" "Bold Oblique" 54)
 @end lisp
 
-In the GTK backend, the text style family and face are used directly
-as the Pango font family and face name.  Please refer to Pango
-documentation for details on the syntax of face names.  Example:
-
-@lisp
-(make-text-style "Bitstream Vera Sans" "Bold Oblique" 54)
-@end lisp
+The form can be evaluated anywhere.  An error is signaled when a port is
+to draw with a font that it does not have.  The next section shows how to
+list those it has.
 
 @node Listing Fonts
 @subsection Listing Fonts
@@ -392,23 +382,23 @@ instances for them.
 Example:
 
 @lisp
-* (find "Bitstream Vera Sans Mono"
+* (find "DejaVu Sans Mono"
         (clim-extensions:port-all-font-families (clim:find-port))
         :key #'clim-extensions:font-family-name
         :test #'equal)
-#<CLIM-GTKAIRO::PANGO-FONT-FAMILY Bitstream Vera Sans Mono>
+#<MCCLIM-TRUETYPE:TRUETYPE-FONT-FAMILY DejaVu Sans Mono>
 
 * (clim-extensions:font-family-all-faces *)
-(#<CLIM-GTKAIRO::PANGO-FONT-FACE Bitstream Vera Sans Mono, Bold>
- #<CLIM-GTKAIRO::PANGO-FONT-FACE Bitstream Vera Sans Mono, Bold Oblique>
- #<CLIM-GTKAIRO::PANGO-FONT-FACE Bitstream Vera Sans Mono, Oblique>
- #<CLIM-GTKAIRO::PANGO-FONT-FACE Bitstream Vera Sans Mono, Roman>)
+(#<MCCLIM-TRUETYPE:TRUETYPE-FACE DejaVu Sans Mono, Bold, preloaded: no>
+ #<MCCLIM-TRUETYPE:TRUETYPE-FACE DejaVu Sans Mono, Bold Oblique, preloaded: no>
+ #<MCCLIM-TRUETYPE:TRUETYPE-FACE DejaVu Sans Mono, Oblique, preloaded: no>
+ #<MCCLIM-TRUETYPE:TRUETYPE-FACE DejaVu Sans Mono, Book, preloaded: no>)
 
 * (clim-extensions:font-face-scalable-p (car *))
 T
 
 * (clim-extensions:font-face-text-style (car **) 50)
-#<CLIM:STANDARD-TEXT-STYLE "Bitstream Vera Sans Mono" "Bold" 50>
+#<STANDARD-TEXT-STYLE "DejaVu Sans Mono" "Bold" 50>
 @end lisp
 
 @include class-clim-extensions-font-family.texi
