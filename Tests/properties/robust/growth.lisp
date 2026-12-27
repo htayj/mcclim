@@ -624,3 +624,8 @@
 
 (define-regression repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner.pin-1
   repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner 10 10 1)
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.dash-ends-at-a-corner
+  repaint.transformed-sheet-equals-transformed-medium
+  :rotation ((:draw-rectangle (:rect -2 26 22 8) nil (:rgb 0 0 0) (:line-style 1 :butt :miter 6)))
+  nil)
