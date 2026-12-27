@@ -17,9 +17,9 @@
   (margin 0)) ; and so much more
 
 (defparameter *measures*
-  (list (make-measure :name "processor" :title "Processor time" :unit "ms" :factor 1.3
-                      :margin 1)
-        (make-measure :name "elapsed" :title "Elapsed time" :unit "ms" :factor 1.5 :margin 2)
+  (list (make-measure :name "processor" :title "Processor time" :unit "ms" :factor 1.2
+                      :margin 0.5)
+        (make-measure :name "elapsed" :title "Elapsed time" :unit "ms" :factor 1.3 :margin 1)
         (make-measure :name "bytes" :title "Allocated" :unit "kB" :factor 1.05 :margin 16)
         (make-measure :name "requests" :title "X requests" :unit "" :factor 1.05 :margin 5)
         (make-measure :name "sent" :title "Sent to X" :unit "kB" :factor 1.05 :margin 1)

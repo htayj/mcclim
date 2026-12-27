@@ -3,7 +3,7 @@
     nix develop -c scripts/compare-speed master
 
 builds the merge base (or any commit or directory) and this checkout, measures 23 actions with
-each of them in turn, five rounds, and prints what needs more than before. Exit status 1: something
+each of them in turn, eight rounds, and prints what needs more than before. Exit status 1: something
 needs more. 2: nothing was compared. The CI job `speed` does the same for each push, puts the table
 into its summary and keeps the numbers of each round as an artifact. It blocks nothing yet.
 
@@ -42,13 +42,59 @@ disturbed round changes neither side. The same rule the other way round lists wh
 | Records visited | 1.05 | 20 | never |
 | Repaints, layouts | 1.05 | 1 | never |
 | Sent to X | 1.05 | 1 kB | never |
-| Allocated | 1.05 | 16 kB | by 2.2 % or 70 kB of 35 MB at most |
-| Processor time | 1.3 | 1 ms | see below |
-| Elapsed time | 1.5 | 2 ms | see below |
+| Allocated | 1.05 | 16 kB | to 1.022 times |
+| Processor time | 1.2 | 0.5 ms | to 1.08 times |
+| Elapsed time | 1.3 | 1 ms | to 1.06 times |
 
 The factor for the counts is not about noise: a change may need a few more. A slowdown that adds
-no request, record, repaint, layout or garbage is seen only by its time, so one below 30 % stays
+no request, record, repaint, layout or garbage is seen only by its time, so one below 20 % stays
 hidden. The figures of each round are in the artifact for a closer look.
 
 **An intended price** is shown too. The report says what it is; whether it is worth it is for the
 reader.
+
+## The noise on the machines of the CI
+
+A push to the branch `measure/slow-check` starts `.github/workflows/speed-noise.yml`: ten jobs that
+compare the commit with itself, and two that apply a patch from `Tests/speed/planted` first. Repeat
+it after changes to the actions or the limits.
+
+| Run | Rounds | Jobs | Worst processor time | Worst elapsed time | A job takes |
+|---|---|---|---|---|---|
+| 1, ad43d71a | 5 | 8 | 1.26 | 1.25 | 3 to 5 min |
+| 2, 114ef159 | 8 | 10 | 1.08 | 1.06 | 4 to 6 min |
+
+The numbers are the lowest round of one side over the median of the other one, in both directions,
+for the worst action. The jobs of both runs, with the planted ones, had six kinds of processor. All
+115 counts were the same in every job of a run. Neither run gave a false alarm.
+
+The runs themselves used wider limits, up to 1.3 and 1 ms for processor time. That was too wide:
+run 2 missed one of the two typing actions below. The limits in the table above were chosen after
+it. With them `compare.lisp` gives no false alarm on the recorded rounds of all 18 jobs. They have
+not been through a run of their own.
+
+## The planted slowdowns
+
+| Patch | What it does | Found by |
+|---|---|---|
+| `scrolling-repaints` | scrolling repaints instead of copying pixels | requests 329 to 540, records 26 to 458, bytes to X, allocation, time |
+| `cursors-move-lines` | takes back a faster comparison of two input cursors | time only: a key in 1000 lines 22 to 30 ms in the middle, 36 to 53 ms at the end; every count stays |
+
+`scripts/test-compare-speed` gives the comparison invented rounds and checks ten verdicts, among
+them one disturbed round and an action that fails.
+
+## What it does not see
+
+- Contention between processes, as there is only one.
+- SDL2 in the CI. `--backend sdl2` works and measured all 23 actions, but its noise is not known.
+- What only the X server does: only the elapsed time has it.
+- Actions that are not in the list.
+
+## Slow places found on the way
+
+Not changed here.
+
+- A table of 1000 rows visits 1.2 million records, so its cost grows faster than its rows.
+- 200 lines that are written one at a time to a pane that is shown make 863 repaints and 7969 requests.
+- A key in a text editor pane of 1000 lines sends 1012 requests: every line is drawn again.
+- On SDL2 opening and closing a window allocates 104 MB and takes 360 ms, on CLX 2.6 MB and 30 ms.
