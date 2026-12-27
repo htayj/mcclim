@@ -301,6 +301,8 @@ and raster images are for output.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
   half as thick again, which is their right thickness. SVG text has the size it is measured in.
+- **The cursor of `open-window-stream` is off** unless you pass `:initial-cursor-visibility :on`. The
+  option had no effect before, and the cursor was always on. (G)
 
 ## Fonts
 
