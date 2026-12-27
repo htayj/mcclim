@@ -60,8 +60,15 @@
       (draw-line* pane x1 y1 x2 y2)))
   (fault-point :repainted))
 
+(defvar *fault-canvas-events* 0
+  "The number of button events that the canvas got.")
+
 (defmethod handle-event ((pane fault-canvas) (event pointer-button-press-event))
+  (incf *fault-canvas-events*)
   (fault-point :event))
+
+(defmethod handle-event ((pane fault-canvas) (event pointer-button-release-event))
+  (incf *fault-canvas-events*))
 
 (defparameter *fault-nestings*
   '(:plain :text :presentation :table :item-list :graph :border :updating :buffered
@@ -245,6 +252,9 @@
           (accepting-values (stream :own-window t :label "Fault") (ask stream))
           (accepting-values (stream) (ask stream))))))
 
+(defvar *fault-chosen* nil
+  "What the menu returned.")
+
 (defun fault-menu ()
   (menu-choose '(1 2 3) :printer (lambda (item stream)
                                    (format stream "Item ~D" item)
@@ -282,7 +292,7 @@
     (ecase context
       (:dialog (fault-dialog nil))
       (:own-window (fault-dialog t))
-      (:menu (fault-menu))
+      (:menu (setf *fault-chosen* (fault-menu)))
       (:track (fault-track nil))
       (:track-windows (fault-track t))
       (:track-presentations (fault-track-presentations))
@@ -907,6 +917,86 @@ queue has no port, and only a scheduled event can reach it."
                    (:call ,#'enter-menu)
                    ,@(rest (assoc key *fault-closing-keys*))
                    (:call ,#'check-closed))
+                 :debugged 0))))
+
+(defun fault-observed-state (session)
+  "What a press on a pane of the frame can change."
+  (let ((port (robust-port session)))
+    (list :toggle (gadget-value (fault-pane session 'toggle))
+          :option (gadget-value (fault-pane session 'option))
+          :canvas *fault-canvas-events*
+          :changes (fault-changes (robust-frame session))
+          :focus (port-keyboard-input-focus port)
+          :windows (fault-mapped-windows session)
+          :grab (climi::port-grabbed-sheet port)
+          :pressed (climi::port-pressed-sheet port))))
+
+(defproperty robust.null.press-beside-menu-only-closes-it
+    ((menu (gen-member :choose :presentation))
+     (pane (gen-member 'toggle 'option 'canvas 'outline 'interactor 'menu-bar))
+     (button (gen-member :left :middle :right))
+     (active (gen-boolean)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (classify pane)
+  (let ((before nil) (*fault-canvas-events* 0))
+    (flet ((note (session)
+             (setf before (fault-observed-state session)))
+           (check-open (session)
+             (holds (set-difference (fault-mapped-windows session) (getf before :windows))
+                    "the menu does not open")
+             (when (eq menu :presentation)
+               (setf (getf before :focus) (fault-pane session 'document))))
+           (deactivate (session)
+             (unless active
+               (dolist (name '(toggle option))
+                 (deactivate-gadget (fault-pane session name)))))
+           (check-same (session)
+             (holds (null (fault-state-changes before (fault-observed-state session)))
+                    "the press changed ~S"
+                    (fault-state-changes before (fault-observed-state session))))
+           (check-toggled (session)
+             (holds (eq active (not (eq (getf before :toggle)
+                                        (gadget-value (fault-pane session 'toggle)))))
+                    "the next click on the toggle button is not like any other")))
+      (fault-run '(:robust-null) nil
+                 `((:call ,#'deactivate)
+                   (:call ,#'note)
+                   ,@(rest (assoc menu *fault-menus*))
+                   (:call ,#'check-open)
+                   (:pane ,pane) (:press ,button) (:release ,button)
+                   (:call ,#'check-same)
+                   (:pane toggle) (:press :left) (:release :left)
+                   (:call ,#'check-toggled))
+                 :debugged 0))))
+
+(defun fault-move-to-menu-item (session item)
+  (dolist (manager (climi::frame-managers (robust-port session)))
+    (dolist (frame (frame-manager-frames manager))
+      (when (typep frame 'climi::menu-frame)
+        (climi::map-over-sheets
+         (lambda (sheet)
+           (when (typep sheet 'climi::menu-pane)
+             (let ((record (fault-find-presentation
+                            sheet (lambda (record) (eql (presentation-object record) item)))))
+               (holds record "the menu does not show ~S" item)
+               (multiple-value-call #'fault-move-to session sheet (fault-center record))
+               (return-from fault-move-to-menu-item))))
+         (frame-top-level-sheet frame)))))
+  (holds nil "there is no menu"))
+
+(defproperty robust.null.menu-returns-the-chosen-item
+    ((item (gen-integer-in 1 3)) (again (gen-integer-in 1 3)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (let ((*fault-chosen* nil))
+    (flet ((choose (item)
+             `((:command com-fault-wait :menu)
+               (:call ,(lambda (session) (fault-move-to-menu-item session item)))
+               (:press :left) (:release :left)
+               (:call ,(lambda (session)
+                         (declare (ignore session))
+                         (holds (eql item *fault-chosen*)
+                                "~S was chosen instead of ~S" *fault-chosen* item))))))
+      (fault-run '(:robust-null) nil (append (choose item) (choose again))
                  :debugged 0))))
 
 (defproperty robust.null.release-ends-press ((gesture (gen-member :drag :option)))
