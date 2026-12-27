@@ -322,7 +322,7 @@ rebound according to DESTINATION."))
                                      :element-type (destination-element-type
                                                     destination)
                                      :direction :output
-                                     :if-exists :supersede)
+                                     :if-exists :rename-and-delete)
     (funcall continuation)))
 
 (defparameter *output-destination-types*
