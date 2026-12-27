@@ -193,3 +193,9 @@
     (if move-cursor
         (climi::format-insert-record record stream t)
         (call-original record stream move-cursor))))
+
+(define-planted-defect redisplay.line-break-forgets-the-line
+    (:suite :mcclim.properties.redisplay :function climi::keep-line-size)
+  (lambda (stream size)
+    (declare (ignore stream size))
+    0))
