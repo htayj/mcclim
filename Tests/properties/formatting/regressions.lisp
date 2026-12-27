@@ -60,6 +60,14 @@
   formatting.indenting.keeps-line-heights
   0 0 () ((:table 2)) ())
 
+(define-regression formatting.indenting.keeps-line-heights.large-letters-before
+  formatting.indenting.keeps-line-heights
+  0 nil ((:large)) () ())
+
+(define-regression formatting.indenting.keeps-line-heights.large-letters-inside
+  formatting.indenting.keeps-line-heights
+  0 0 () ((:large)) ())
+
 (define-regression formatting.indenting.leaves-earlier-output-alone.pin-1
   formatting.indenting.leaves-earlier-output-alone
   2 "a")
