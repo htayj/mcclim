@@ -271,3 +271,15 @@
 (define-regression layout.gadget.wheel-moves-an-option-by-one.distance-in-floats
     layout.gadget.wheel-moves-an-option-by-one
   3 1 (1.0 -1.0 0.0))
+
+(define-regression layout.setter.text-size-is-checked.no-lines
+  layout.setter.text-size-is-checked :nlines nil)
+
+(define-regression layout.setter.text-size-is-checked.negative-lines
+  layout.setter.text-size-is-checked :nlines -1)
+
+(define-regression layout.setter.text-size-is-checked.pair
+  layout.setter.text-size-is-checked :ncolumns (3 :line))
+
+(define-regression layout.setter.gadget-setting.usual-lines layout.setter.gadget-setting
+  :lines 0 0 (3 1) :column ((push-button :label "abc")) nil)

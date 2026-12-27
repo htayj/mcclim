@@ -284,6 +284,11 @@
                (incf current-y line-height)))
       (map-over-lines #'draw-line (editor-buffer sheet)))))
 
+(defgeneric usual-text-size (gadget)
+  (:documentation "The columns and lines of GADGET if it was given NIL for them.")
+  (:method ((gadget text-editing-gadget))
+    (values 20 1)))
+
 (defmethod compose-space ((sheet text-editing-gadget) &key width height)
   (declare (ignore width height))
   (multiple-value-bind (buffer-w buffer-h)
@@ -294,8 +299,9 @@
     (let* ((text-style (medium-text-style sheet))
            (ts-w (text-style-width text-style sheet))
            (ts-h (text-style-height text-style sheet))
-           (min-w (* ts-w (text-editor-ncolumns sheet)))
-           (min-h (* ts-h (text-editor-nlines sheet)))
+           (min-w (* ts-w (or (text-editor-ncolumns sheet) (usual-text-size sheet))))
+           (min-h (* ts-h (or (text-editor-nlines sheet)
+                              (nth-value 1 (usual-text-size sheet)))))
            (result-w (max min-w buffer-w))
            (result-h (max min-h buffer-h)))
       (make-space-requirement
@@ -355,6 +361,9 @@
                      :ncolumns 20
                      ;; :end-of-line-action :wrap*
    ))
+
+(defmethod usual-text-size ((gadget text-editor-pane))
+  (values 20 6))
 
 (defmethod make-pane-1 :around
     (realizer frame (class (eql :text-editor)) &rest initargs)

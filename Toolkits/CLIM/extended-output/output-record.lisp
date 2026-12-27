@@ -1017,19 +1017,15 @@ the associated sheet can be determined."
       (setf (graphics-state-ink record) ink)
       t)))
 
-(defun repaint-record (record stream)
-  "Paint the place of RECORD again if it is in the output history of STREAM."
-  (when (and (output-recording-stream-p stream)
-             (sheetp stream)
-             (sheet-grafted-p stream)
-             (loop for ancestor = record then (output-record-parent ancestor)
-                   while ancestor
-                     thereis (eq ancestor (stream-output-history stream))))
-    (dispatch-repaint stream (bounding-rectangle record))))
+(defun repaint-record (record)
+  "Paint the place of RECORD again if it is in the output history of a stream that is shown."
+  (let ((stream (find-output-record-sheet record)))
+    (when (and stream (sheetp stream) (sheet-grafted-p stream))
+      (dispatch-repaint stream (bounding-rectangle record)))))
 
 (defmethod (setf displayed-output-record-ink) (ink (record standard-displayed-output-record))
   (when (change-record-ink record ink)
-    (repaint-record record (slot-value record 'stream)))
+    (repaint-record record))
   ink)
 
 (defclass standard-graphics-displayed-output-record

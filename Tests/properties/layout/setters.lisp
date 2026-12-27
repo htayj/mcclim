@@ -279,10 +279,10 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
      (values #'(setf gadget-indicator-type) :indicator-type '(:one-of :some-of)
              '((toggle-button :label "abc" :value t))))
     (:columns
-     (values #'(setf silica:gadget-columns) :ncolumns '(5 9 20)
+     (values #'(setf silica:gadget-columns) :ncolumns '(5 9 20 nil)
              '((text-editor :value "abc" :nlines 2))))
     (:lines
-     (values #'(setf silica:gadget-lines) :nlines '(1 2 5)
+     (values #'(setf silica:gadget-lines) :nlines '(1 2 5 nil)
              '((text-editor :value "abc" :ncolumns 9))))))
 
 (defun gen-gadget-setting ()
@@ -315,6 +315,36 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
         (holds (null (drawn-in-setter-frame
                       (lambda ()
                         (funcall setter value (setter-pane frame 0))))))))))
+
+(defproperty layout.setter.text-size-is-checked
+    ((option (gen-member :ncolumns :nlines))
+     (value (gen-member nil 0 1 7 5/2 2.5 -1 :many "3" '(3 :line))))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The setter takes what the option takes, and changes nothing for anything else."
+  (with-setter-frame (frame :row '((text-editor :value "abc" :ncolumns 9 :nlines 2)
+                                   (push-button :label "abc")))
+    (let* ((pane (setter-pane frame 0))
+           (goodp (typep value '(or null (real 0))))
+           (geometry (setter-geometry frame))
+           (picture (setter-picture frame)))
+      (flet ((takes-p (function)
+               (handler-case (progn (funcall function) t)
+                 (type-error () nil)))
+             (size ()
+               (if (eq option :ncolumns)
+                   (silica:gadget-columns pane)
+                   (silica:gadget-lines pane))))
+        (let ((old (size)))
+          (holds (eq goodp (takes-p (lambda () (make-pane 'text-editor option value)))))
+          (holds (eq goodp (takes-p (lambda ()
+                                      (if (eq option :ncolumns)
+                                          (setf (silica:gadget-columns pane) value)
+                                          (setf (silica:gadget-lines pane) value))))))
+          (holds (eql (if goodp value old) (size)))
+          (unless goodp
+            (holds (equalp geometry (setter-geometry frame)))
+            (holds (nearly-equalp picture (setter-picture frame))))
+          (holds (typep (compose-space pane) 'space-requirement)))))))
 
 ;;; The text style of a stream pane counts for the later output of every thread, but not
 ;;; where a text style is bound.

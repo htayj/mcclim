@@ -90,7 +90,11 @@ code. The groups that were agreed on are added one by one:
   For a `:text-editor` the scroller around it follows; sizes that the program gave that scroller
   with `change-space-requirements` are lost. On Genera the setters only store the value; there
   was no answer for the indicator type.
-- `(setf displayed-output-record-ink)` paints the place of a record in the output history again.
+- Columns and lines are numbers from 0, or `nil` for the usual size: 20 columns, and 6 lines for
+  an editor, 1 for a field. Anything else is an error, as an option and in the setter, and
+  changes nothing.
+- `(setf displayed-output-record-ink)` paints the place of a record again, in the stream whose
+  output history has the record now.
   All parts of a line of text get the ink.
 - `(setf cursor-focus)` with true gives the keyboard to the stream of the cursor, and with `nil`
   takes it away, so that no pane has it. In Franz the cursor has a flag of its own instead, which

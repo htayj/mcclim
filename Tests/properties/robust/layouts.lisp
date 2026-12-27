@@ -564,12 +564,22 @@ is displayed again, and the commands that follow are run."
       (visit (stream-output-history stream)))
     (reverse records)))
 
+(defun move-output-records (from to)
+  (let ((records '()))
+    (map-over-output-records (lambda (record) (push record records))
+                             (stream-output-history from))
+    (dolist (record records)
+      (delete-output-record record (stream-output-history from))
+      (stream-add-output-record to record))))
+
 (defproperty layout.change.ink-of-a-shown-record
     ((outputs (list (gen-inked-output) :min-length 1 :max-length 4))
      (changes (list (tuple (gen-natural) (gen-member 0 1 2) (gen-boolean))
-                    :min-length 1 :max-length 3)))
+                    :min-length 1 :max-length 3))
+     (movedp (gen-boolean)))
     (:suite :mcclim.properties.layout :cost :heavy)
-  "The window looks as after a full repaint, and differs from before if the ink does."
+  "The window looks as after a full repaint, also if the records are now in the history of a
+stream other than the one that made them."
   (kept-call-with-frames
    1
    (lambda (frame)
@@ -579,6 +589,9 @@ is displayed again, and the commands that follow are run."
        (dolist (what outputs)
          (write-inked-output out what))
        (let ((records (inked-records out)))
+         (when movedp
+           (move-output-records out (kept-pane (kept-panes frame) 'rows))
+           (robust-repaint-differences window))
          (loop for (index ink-index other-process) in changes
                for record = (elt records (mod index (length records)))
                for ink = (elt (list +red+ +green+ +transparent-ink+) ink-index)
@@ -595,15 +608,30 @@ is displayed again, and the commands that follow are run."
                                             (robust-repaint-differences window))))))))
 
 (define-regression layout.change.ink-of-a-shown-record.pin-1
-  layout.change.ink-of-a-shown-record (:rectangle) ((0 0 nil)))
+  layout.change.ink-of-a-shown-record (:rectangle) ((0 0 nil)) nil)
 
 (define-regression layout.change.ink-of-a-shown-record.pin-2
-  layout.change.ink-of-a-shown-record (:line :two-inks) ((1 1 t) (1 2 nil)))
+  layout.change.ink-of-a-shown-record (:line :two-inks) ((1 1 t) (1 2 nil)) nil)
+
+(define-regression layout.change.ink-of-a-shown-record.moved
+  layout.change.ink-of-a-shown-record (:rectangle :word) ((0 0 nil) (1 1 nil)) t)
 
 (define-planted-defect layout.new-ink-is-not-painted
     (:suite :mcclim.properties.layout :function climi::repaint-record)
-  (lambda (record stream)
-    (declare (ignore record stream))))
+  (lambda (record)
+    (declare (ignore record))))
+
+(define-planted-defect layout.new-ink-is-painted-where-it-was-made
+    (:suite :mcclim.properties.layout :function climi::repaint-record)
+  (lambda (record)
+    (dispatch-repaint (slot-value record 'climi::stream) (bounding-rectangle record))))
+
+(define-planted-defect layout.text-sizes-are-not-checked
+    (:suite :mcclim.properties.layout
+     :method ((setf silica:gadget-lines) :around (t text-editor)))
+  (lambda (lines gadget)
+    (climi::call-changing-gadget gadget (silica:gadget-lines gadget) lines
+                                 (lambda () (setf (slot-value gadget 'climi::nlines) lines)))))
 
 (define-planted-defect layout.new-ink-misses-parts-of-a-line
     (:suite :mcclim.properties.layout

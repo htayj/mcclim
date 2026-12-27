@@ -364,16 +364,25 @@ and must never be nil.")
 
 ;;; 30.4.9 The abstract text-editor Gadget
 
+(deftype text-editor-size ()
+  "A number of columns or lines, or NIL for the usual one."
+  '(or null (real 0)))
+
 (defclass text-editor (text-field)
   ((ncolumns :reader text-editor-ncolumns
              :initarg :ncolumns
              :initform nil
-             :type (or null integer))
+             :type text-editor-size)
    (nlines :reader text-editor-nlines
            :initarg :nlines
            :initform nil
-           :type (or null integer)))
+           :type text-editor-size))
   (:documentation "The value is a string"))
+
+(defmethod shared-initialize :before ((gadget text-editor) slot-names &key ncolumns nlines)
+  (declare (ignore slot-names))
+  (check-type ncolumns text-editor-size)
+  (check-type nlines text-editor-size))
 
 (defmethod gadget-columns ((gadget text-editor))
   (text-editor-ncolumns gadget))
@@ -388,7 +397,9 @@ and must never be nil.")
   (setf (slot-value gadget 'nlines) lines))
 
 (defmethod (setf gadget-columns) :around (columns (gadget text-editor))
+  (check-type columns text-editor-size)
   (call-changing-gadget gadget (gadget-columns gadget) columns #'call-next-method))
 
 (defmethod (setf gadget-lines) :around (lines (gadget text-editor))
+  (check-type lines text-editor-size)
   (call-changing-gadget gadget (gadget-lines gadget) lines #'call-next-method))
