@@ -365,6 +365,73 @@
                                                                 t)))))))))))
            (clip rectangles)))))))
 
+;;; A picture that is always wrong equals its own repaint. The transformation of the sheet and
+;;; that of the medium take different ways to the same place.
+
+(defun growth-draw-operation (pane operation)
+  "Glyphs always follow the sheet, and the medium only if they are told to."
+  (if (eq (first operation) :draw-text)
+      (destructuring-bind (string x y ink text-style) (rest operation)
+        (draw-text* pane string x y :ink (realize ink) :text-style (realize text-style)
+                                    :transform-glyphs t))
+      (draw-op pane operation)))
+
+(defun growth-operations-pixels (kind operations clip sheetp)
+  "The window with OPERATIONS under the transformation KIND of the sheet or of its medium."
+  (let ((transformation (growth-transformation kind)))
+    (growth-call-with-pane
+     :plain
+     (lambda (session)
+       (let ((pane (growth-session-pane session)))
+         (setf (sheet-transformation pane) (if sheetp transformation +identity-transformation+)
+               (sheet-region pane) (if sheetp
+                                       (make-rectangle* -10 -10 75 75)
+                                       (make-rectangle* 0 0 200 200)))
+         (with-drawing-options (pane :transformation (if sheetp
+                                                         +identity-transformation+
+                                                         transformation))
+           (with-drawing-options (pane :clipping-region (if clip (realize clip) +everywhere+))
+             (dolist (operation operations)
+               (growth-draw-operation pane operation))))
+         (force-output pane)
+         (robust-window-pixels (growth-session-window session)))))))
+
+(defun growth-pixel-distance (a b)
+  (loop for position from 0 below 24 by 8
+        maximize (abs (- (ldb (byte 8 position) a) (ldb (byte 8 position) b)))))
+
+(defun growth-operations-differences (kind operations clip)
+  "Pixels inside the transformed sheet that differ by more than the rounding of a blend."
+  (let ((sheet (growth-operations-pixels kind operations clip t))
+        (medium (growth-operations-pixels kind operations clip nil))
+        (transformation (growth-transformation kind)))
+    (loop for y from 2 below 198
+          nconc (loop for x from 2 below 198
+                      for (u v) = (multiple-value-list
+                                   (untransform-position transformation (+ x 1/2) (+ y 1/2)))
+                      when (and (< -7 u 72) (< -7 v 72)
+                                (< 2 (growth-pixel-distance (aref sheet y x)
+                                                            (aref medium y x))))
+                        collect (list x y (aref sheet y x) (aref medium y x))))))
+
+(defun growth-stroke-p (operation)
+  (or (member (first operation) '(:draw-line :draw-point))
+      (and (not (eq (first operation) :draw-text)) (not (third operation)))))
+
+;;; The renderer scales the thickness of a line with the sheet and not with the medium, so lines
+;;; are left out of the scaled sheets.
+(defproperty repaint.transformed-sheet-equals-transformed-medium
+    ((kind (gen-member :move :fraction :scaling :flip :rotation))
+     (operations (list (gen-draw-op) :min-length 1 :max-length 3))
+     (clip (frequency (2 nil) (1 (gen-canvas-rectangle)))))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (classify kind)
+  (let ((differences (growth-operations-differences
+                      kind (if (eq kind :scaling) (remove-if #'growth-stroke-p operations) operations)
+                      clip)))
+    (holds (null differences) "~D pixels differ, the first ones ~S" (length differences)
+           (subseq differences 0 (min 4 (length differences))))))
+
 (defproperty repaint.scrolling-moves-pixels
     ((distances (list (gen-member 1 7 30 100 -1 -7 -30 -100) :min-length 1 :max-length 3)))
     (:suite :mcclim.properties.repaint :cost :heavy)
@@ -523,3 +590,16 @@
     (:suite :mcclim.properties.repaint :function climi::unmerged-intersection)
   (lambda (a b)
     (region-intersection a b)))
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.rectangle
+  repaint.transformed-sheet-equals-transformed-medium
+  :rotation ((:draw-rectangle (:rect 10 10 40 30) t (:rgb 0 0 1) (:line-style 1 :butt :miter nil)))
+  nil)
+
+(define-planted-defect repaint.slanted-sheets-outline-rectangles
+    (:suite :mcclim.properties.repaint
+     :method (medium-draw-rectangle* (mcclim-render::render-medium-mixin t t t t t)))
+  (lambda (medium x1 y1 x2 y2 filled)
+    (call-original medium x1 y1 x2 y2
+                   (and filled (rectilinear-transformation-p
+                                (climi::medium-native-transformation medium))))))
