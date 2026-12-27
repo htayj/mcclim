@@ -8,7 +8,21 @@
 (defclass clx-freetype-port (clim-clx:clx-render-port) ())
 (defclass clx-freetype-medium (clim-clx:clx-render-medium) ())
 
+(defvar *saved-freetype* nil)
+
+#+sbcl
+(progn
+  (defun mark-saved-freetype ()
+    (setf *saved-freetype* t))
+
+  (defun prepare-freetype-for-save ()
+    (pushnew 'mark-saved-freetype sb-ext:*init-hooks*))
+
+  (pushnew 'prepare-freetype-for-save sb-ext:*save-hooks*))
+
 (defmethod climb:find-port-type ((port (eql :clx-ff)))
+  (when *saved-freetype*
+    (error "The saved FreeType library handle is invalid. Use :clx-ttf or load FreeType after restart."))
   (values 'clx-freetype-port (nth-value 1 (climb:find-port-type :clx))))
 
 (defmethod clim:make-medium ((port clx-freetype-port) sheet)

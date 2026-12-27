@@ -55,8 +55,24 @@ check() {
   echo "PASS: $state refused a live SDL2 port"
 }
 
+check_freetype() {
+  export FONTCONFIG_FILE=$MCCLIM_FONTS_CONF
+  flock "$build_cache/$checkout_id.lock" sbcl "${options[@]}" \
+    --load "$MCCLIM_ROOT/scripts/setup.lisp" \
+    --eval '(asdf:load-system "mcclim-fonts/clx-freetype")' \
+    --eval '(fork-scripts:assert-loaded-from-checkout)' \
+    --eval '(assert (climb:find-port-type :clx-ff))' \
+    --eval '(sb-ext:save-lisp-and-die (uiop:getenv "MCCLIM_TEST_CORE"))'
+  run_to_end sbcl --core "$MCCLIM_TEST_CORE" "${options[@]}" \
+    --eval '(assert (handler-case (progn (climb:find-port-type :clx-ff) nil)
+                     (error (c) (search "saved FreeType" (princ-to-string c)))))' \
+    --eval '(fork-scripts::end-run t)'
+  echo 'PASS: refused a saved FreeType handle'
+}
+
 case ${1:-both} in
   both) check clean; check used ;;
   clean|used) check "$1" ;;
-  *) echo 'Usage: scripts/test-prepare-for-save [clean|used]' >&2; exit 2 ;;
+  freetype) check_freetype ;;
+  *) echo 'Usage: scripts/test-prepare-for-save [clean|used|freetype]' >&2; exit 2 ;;
 esac
