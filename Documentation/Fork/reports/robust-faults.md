@@ -148,6 +148,29 @@ The forms and answers are in `Tests/properties/robust/genera`, `fault-*` and
 out of a dialog, the state of the stream is the same as before. After a menu one more
 frame is listed, and no more after two further menus.
 
+### Disabling and restarting processes
+
+`disable-process`, `enable-process` and `restart-process` only signal an error in the fork. The
+specification has all three and does not allow that. Genera (CLIM 72.0) answers in `processes.lisp`
+and `processes.expected`:
+
+- Calls are not counted: a process that was disabled twice runs after it was enabled once.
+- `process-interrupt` of a disabled process runs its function only after the process is enabled.
+- `restart-process` unwinds a disabled process at once, and it stays disabled. The process of the
+  probe was not made to run again after a reset, so the new run was not seen.
+
+A design that is not built, because it changes `make-process` and `process-interrupt` for every
+process:
+
+- Each process has a gate. To disable it closes the gate and interrupts the process, which waits
+  there. So it stops where it can be interrupted, never inside `without-interrupts`. A process that
+  disables itself goes to the gate directly.
+- To enable it opens the gate, and functions of `process-interrupt` that came meanwhile run first.
+- To restart throws to the top of the process, and the function is called again after the unwinding
+  has ended. That is possible only for a process of `make-process` that has not ended.
+- A disabled process can be destroyed. A lock that it holds stays held, so to disable the event
+  process of a port may stop every frame on it.
+
 ## Not covered
 
 - Refused requests and refused grabs on a real X server. The headless port covers them.

@@ -69,10 +69,10 @@ true. REASON is a reason for waiting, usually a string. On systems
 that do not support multi-processing, process-wait will loop until
 predicate returns true."
   (declare (ignore reason))
-  (loop (when-let ((value (funcall predicate)))
-          (return value))
-     ;; (sleep 0.1)
-     (process-yield)))
+  (loop for value = (funcall predicate)
+        until value
+        do (process-yield)
+        finally (return value)))
 
 (defun process-wait-with-timeout (reason timeout predicate)
   "Causes the current process to wait until either predicate returns
