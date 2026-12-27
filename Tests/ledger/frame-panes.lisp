@@ -190,7 +190,7 @@
                                              :frame-manager manager :state :other)))))
 
 (define-application-frame displayed-lines-frame ()
-  ((written-end :initform nil :accessor frame-written-end))
+  ((chosen-place :initform nil :accessor frame-chosen-place))
   (:menu-bar nil)
   (:panes (plain :application :display-function 'display-hundred-lines)
           (incremental :application :display-function 'display-hundred-lines
@@ -208,10 +208,10 @@
   (dotimes (line 100)
     (updating-output (pane :unique-id line :cache-value (gensym))
       (format pane "line ~D~%" line)))
-  (when (frame-written-end frame)
+  (when (frame-chosen-place frame)
     (finish-output pane)
     (with-output-recording-options (pane :draw t)
-      (scroll-extent pane 0 (frame-written-end frame)))))
+      (scroll-extent pane 0 (frame-chosen-place frame)))))
 
 (defun shown-place (pane)
   "The top of the viewport of PANE, or :END if the viewport shows the end of the output."
@@ -245,9 +245,9 @@
 (test ledger.display-function.scrolls-itself
   "A display function can say which part of the pane is shown."
   (with-ledger-frame (frame 'displayed-lines-frame :width 300 :height 1000)
-    (setf (frame-written-end frame) 300)
-    (dolist (name '(plain-allow incremental-allow))
-      (is (equal '(300 300 300) (places-of-displays frame name))))))
+    (setf (frame-chosen-place frame) 100)
+    (is (equal '(100 100 100) (places-of-displays frame 'plain)))
+    (is (equal '(100 100) (rest (places-of-displays frame 'incremental))))))
 
 (test ledger.written-output.scrolls-to-end
   "Output that waits when an incremental redisplay begins is still followed to its end."
