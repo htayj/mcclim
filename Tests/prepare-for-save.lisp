@@ -75,6 +75,15 @@
   (:pane :application :display-function 'display-program)
   (:geometry :width 300 :height 200))
 
+(defun ignore-input (frame)
+  (loop until (climi::frame-ended-p frame) do (sleep 1/100)))
+
+(define-application-frame busy-window () ()
+  (:menu-bar nil)
+  (:pane :application)
+  (:geometry :width 300 :height 200)
+  (:top-level (ignore-input)))
+
 (defun expect-preparation-error (text &rest args)
   (let ((before (image-state))
         (condition (handler-case (progn (apply #'clime:prepare-for-save args) nil)
@@ -92,6 +101,8 @@
     (climb:with-port (port :null)
       (assert (member port climi::*all-ports*))
       (expect-preparation-error "open port" :server-path path))
+    (let ((climi::*preparation-timeout* 1))
+      (expect-preparation-error "Timed out" :server-path path :frame-class 'busy-window))
     (dolist (classes '(program-window (other-program-window program-window)))
       (setf *painted-classes* nil)
       (clime:prepare-for-save :server-path path :frame-class classes)
@@ -168,8 +179,14 @@
 (defun check-headless ()
   (assert (null climi::*all-ports*))
   (check-classes)
-  (dolist (path '((:clx-ttf) (:sdl2)))
-    (expect-preparation-error "display" :server-path path))
+  (sb-int:encapsulate 'climi::display-sample-frame 'headless
+    (lambda (&rest args)
+      (declare (ignore args))
+      (error "Started preparation before checking the server path.")))
+  (unwind-protect
+       (dolist (path '((:clx-ttf) (:sdl2)))
+         (expect-preparation-error "display" :server-path path))
+    (sb-int:unencapsulate 'climi::display-sample-frame 'headless))
   (assert (zerop (sdl2-ffi.functions:sdl-was-init 0)))
   (assert (zerop (hash-table-count sdl2::*user-events*)))
   (assert (gethash :clim-image-ping sdl2::*user-event-codes*))
