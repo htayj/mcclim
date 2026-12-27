@@ -467,26 +467,29 @@ to ANCESTOR, which is one of them."
 (declaim (type cons **geometry-changes**))
 
 (defun geometry-changes ()
-  (sb-thread:barrier (:memory))
-  (car **geometry-changes**))
+  (prog1 (car **geometry-changes**)
+    (sb-thread:barrier (:read))))
 
+;;; SHEET is a parameter of the method around these macros. If they bound it to another
+;;; variable, SLOT-VALUE would be slow.
 (defmacro drop-cached-geometry (sheet &rest slots)
-  (once-only (sheet)
-    `(progn
-       ,@(loop for slot in slots
-               collect '(sb-ext:atomic-incf (car **geometry-changes**))
-               collect `(setf (slot-value ,sheet ',slot) nil)))))
+  (check-type sheet symbol)
+  `(progn
+     ,@(loop for slot in slots
+             collect '(sb-ext:atomic-incf (car **geometry-changes**))
+             collect `(setf (slot-value ,sheet ',slot) nil))))
 
 (defmacro cache-geometry ((sheet slot) form)
   "Store the value of FORM in SLOT, unless a sheet changed meanwhile. Return the value."
+  (check-type sheet symbol)
   (with-gensyms (changes value)
-    (once-only (sheet)
-      `(let* ((,changes (geometry-changes))
-              (,value ,form))
-         (setf (slot-value ,sheet ',slot) ,value)
-         (unless (eql ,changes (geometry-changes))
-           (setf (slot-value ,sheet ',slot) nil))
-         ,value))))
+    `(let* ((,changes (geometry-changes))
+            (,value ,form))
+       (setf (slot-value ,sheet ',slot) ,value)
+       (sb-thread:barrier (:memory))
+       (unless (eql ,changes (geometry-changes))
+         (setf (slot-value ,sheet ',slot) nil))
+       ,value)))
 
 ;;; KLUDGE we don't cache native geometry for mirrors.
 ;;; c.f UPDATE-MIRROR-GEOMETRY.
