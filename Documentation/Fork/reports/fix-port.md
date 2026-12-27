@@ -1220,3 +1220,10 @@ inactive gadgets, and checks that a later click works as usual.
 `robust.null.menu-returns-the-chosen-item` chooses entries in the menu itself. The panes of a menu have
 the calling frame as their frame too, so a press is compared by window, not by frame. Together they have
 4 planted defects.
+
+Run with `next` at `8b2e4924`: `scripts/test` PASS with 87 warnings as in the baseline; the suites robust
+(250 checks), input (170) and presentations (132) pass; 55 of 55 planted defects of robust are caught by
+their pins, 52 by random trials (missed: `menu-bar-answers-open-menus`, `menu-bar-answers-other-frames`,
+`refused-text-becomes-a-value`). On CLX and SDL2 `press-beside-menu` passes with the change and fails
+without it, and 8 older replays with menus pass. That a window of another frame stays usable while a menu
+is open was read in the code, not run.
