@@ -470,7 +470,7 @@
 
 (define-regression layout.gadget.wheel-moves-a-slider-in-small-ranges.down-to-the-end
     layout.gadget.wheel-moves-a-slider-in-small-ranges
-  0.0 1.0 10 :single
+  -1 2.0 10 :single
   ((10 :single) (10 :single) (10 :single) (10 :single) (10 :single)
    (10 :single) (10 :single) (10 :single) (10 :single) (10 :single)))
 
