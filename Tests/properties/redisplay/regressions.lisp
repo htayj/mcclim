@@ -181,3 +181,7 @@
 (define-regression redisplay.ordinary-record-is-replayed.group-with-a-cache
     redisplay.ordinary-record-is-replayed
   :cached 0 5 5)
+
+(define-regression redisplay.decached-record-is-not-found.two-tests
+    redisplay.decached-record-is-not-found
+  eq eql 1)

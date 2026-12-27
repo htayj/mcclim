@@ -267,9 +267,7 @@
                                         (child updating-output-record)
                                         use-old-elements)
   (when use-old-elements
-    (delete-from-map cache
-                     (output-record-unique-id child)
-                     (tester-function cache)))
+    (delete-record-from-map cache child))
   nil)
 
 (defun output-record-cache-ok (record cache-value)

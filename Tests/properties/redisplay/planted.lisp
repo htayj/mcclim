@@ -167,3 +167,11 @@
     (:suite :mcclim.properties.redisplay
      :method (redisplay-output-record (output-record climi::updating-output-stream-mixin)))
   (constantly nil))
+
+;;; What the caches hold
+
+(define-planted-defect redisplay.decached-record-stays
+    (:suite :mcclim.properties.redisplay
+     :method (decache-child-output-record
+              (climi::updating-output-map-mixin updating-output-record t)))
+  (constantly nil))

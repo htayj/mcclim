@@ -1022,3 +1022,30 @@ BOUNDING-RECTANGLE returns the record itself."
       (holds (images-equal image (redisplay-image stream)))
       (holds (= ran (if (eq kind :cached) 1 0)))
       (holds (equal records (long-description (stream-output-history stream)))))))
+
+;;; What the caches hold
+
+(defproperty redisplay.decached-record-is-not-found
+    ((test (gen-member 'eq 'eql 'equal 'equalp)) (other-test (gen-member 'eq 'eql 'equal 'equalp))
+     (others (gen-integer-in 0 14)))
+    (:suite :mcclim.properties.redisplay)
+  "Records in one cache may compare their ids with different functions."
+  (with-redisplay-stream (stream)
+    (flet ((show (id test)
+             (updating-output (stream :unique-id id :id-test (fdefinition test))
+               (draw-rectangle* stream 0 0 5 5)))
+           (find-record (id test)
+             (find-child-output-record stream nil 'updating-output-record
+                                       :unique-id id :unique-id-test (fdefinition test))))
+      (let ((record (show :record test))
+            (records (loop for id below others collect (show id other-test))))
+        (holds (eq record (find-record :record test)))
+        (decache-child-output-record stream record t)
+        (holds (null (find-record :record test)))
+        (loop for other in records
+              for id from 0
+              do (holds (eq other (find-record id other-test))))
+        (let ((new (show :record test)))
+          (holds (not (eq new record)))
+          (decache-child-output-record stream record t)
+          (holds (eq new (find-record :record test))))))))
