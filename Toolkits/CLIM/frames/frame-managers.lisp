@@ -23,7 +23,7 @@
       (appendf (frame-managers port) (list fm))
       fm))
   (:method ((port basic-port))
-    (make-instance 'standard-frame-manager :port port)))
+    (make-instance-for-setup 'standard-frame-manager :port port)))
 
 (defun frame-manager-fits-p (manager port)
   "Whether MANAGER is on PORT, or on any port that was not destroyed or lost if PORT is NIL."
