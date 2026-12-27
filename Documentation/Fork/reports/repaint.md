@@ -77,6 +77,22 @@ bottom edge in the replay `fault-two-frames scrolled`, 70 pixels.
 Output that was recorded without being drawn used to appear when the pane was scrolled. Now it
 appears only in the part that is repainted.
 
+Median, ms, both rounds, master feb22579 against 9a9dc5e9. The window of the measurements above, in a
+scroller, written and scrolled by the process of the frame:
+
+| | CLX before | CLX after | SDL2 before | SDL2 after |
+|---|---|---|---|---|
+| Scroll by 30 pixels | 8.3, 9.9 | 1.3, 1.6 | 22, 23 | 14, 14 |
+| 10 more lines at the end | 27, 31 | 20, 23 | 171, 161 | 140, 146 |
+| Display | 73, 83 | 73, 78 | 281, 267 | 209, 211 |
+| One repaint of the window | 7.0, 8.4 | 6.9, 8.8 | 21, 18 | 21, 20 |
+
+20 rounds each; a scroll is the tenth part of 5 steps down and 5 up. Every step was a copy. On CLX a
+display does not gain, as its output is buffered. If another running process writes and scrolls, as
+the measurements of section 1 did, nothing is copied and nothing gained: scrolling took 8.6 and 11.8
+before, 8.8 and 7.8 after on CLX, 21 and 22 before and after on SDL2. The spread on CLX shows how
+much the other jobs on the machine disturbed; its load was between 4.7 and 6.6.
+
 ## Properties
 
 `repaint.grown-pane-equals-repaint`, suite `repaint`, in `Tests/properties/robust/growth.lisp`. A
