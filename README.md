@@ -11,18 +11,16 @@ programming capabilities that enable us to develop a user interface
 conveniently; including formatted output, graphics, windowing and commands that
 are invoked by typing text, keyboard shortcuts or clicking a mouse button.
 
-McCLIM works with Allegro CL, Clozure CL, CLISP, CMUCL, Embeddable CL, the
-Scieneer CL Common-lisp, SBCL and the LispWorks implementations.  Right now the
-only backend supported by McCLIM is CLX, which ties it to the Xserver on the
-host system. Any platform capable of running Xserver may run McCLIM
-applications.
+This is a fork of McCLIM. It is developed and tested on SBCL with two backends
+for windows, CLX for an X server and SDL2. PDF, PostScript, SVG and raster images
+are backends for output.
 
 ### Installing McCLIM
 
-McCLIM is available on [`Quicklisp`](https://www.quicklisp.org/beta/). Make sure
-you have installed a supported Common Lisp implementation and `Quicklisp` is
-configured correctly. Then, McCLIM can be installed by entering the following in
-your REPL:
+The McCLIM in [`Quicklisp`](https://www.quicklisp.org/beta/) is upstream and not
+this fork. Clone this repository into a directory where ASDF looks for systems,
+for example `~/quicklisp/local-projects/`. Quicklisp then takes the clone and
+installs the libraries that it needs:
 
 ```lisp
 (ql:quickload "mcclim")
@@ -75,7 +73,7 @@ and run the example browser application:
 
 ### Documentation
 
-This is a fork. If your program runs with upstream McCLIM, read
+If your program runs with upstream McCLIM, read
 [Changes for applications](Documentation/Fork/changes-for-applications.md) first: it
 lists what can break a program and what is new.
 
@@ -88,11 +86,11 @@ resources are listed on [CLiki](http://www.cliki.net/CLIM) and McCLIM
 
 ### Subdirectory Overview
 
- - `Apps` - sample applications. This includes:
-   - `Apps/Clouseau` - A powerful inspector for Lisp objects.
-   - `Apps/Listener` - Andy Hefner's Lisp Listener.
-   - `Apps/Debugger` - Peter Mechleborg's debugger (similar to Slime's).
-   - `Apps/Functional-Geometry` - Frank Buss and Rainer Joswig's functional
+ - `Applications` - sample applications. This includes:
+   - `Applications/Clouseau` - A powerful inspector for Lisp objects.
+   - `Applications/Listener` - Andy Hefner's Lisp Listener.
+   - `Applications/Debugger` - Peter Mechleborg's debugger (similar to Slime's).
+   - `Applications/Functional-Geometry` - Frank Buss and Rainer Joswig's functional
      geometry package for drawing "Escher" tiles.
  - `Documentation` - Contains available documentation such as Documentation for
    Libraries `Drei` and `ESA`, A Guided Tour of CLIM, Specification in LATEX
