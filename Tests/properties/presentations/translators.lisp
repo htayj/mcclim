@@ -431,6 +431,40 @@ LEVELS. Return the first table and the candidates."
         (classify :applies)
         (holds (presentations-expected-match-p descriptor type object context-type))))))
 
+(define-command-table presentations-menu :inherit-from nil)
+
+(define-presentation-translator menu-integer
+    (integer integer presentations-menu
+     :documentation ((object context-type stream) (prin1 context-type stream)))
+    (object) object)
+
+(defclass presentations-menu-frame (presentations-frame)
+  ((expected :initarg :expected :reader presentations-menu-expected)))
+
+(defmethod frame-manager ((frame presentations-menu-frame)) frame)
+
+(defmethod frame-manager-menu-choose ((frame presentations-menu-frame) items
+                                      &key printer &allow-other-keys)
+  (let ((item (first items))
+        (expected (prin1-to-string (presentations-menu-expected frame))))
+    (holds (equal (getf (rest item) :documentation) expected))
+    (holds (equal (with-output-to-string (stream) (funcall printer item stream)) expected))
+    (first item)))
+
+(defproperty presentations.translators.menu-context
+    ((type (gen-member 'integer 'rational 'number '(integer 0 9))))
+    (:suite :mcclim.properties.presentations)
+  (let* ((*application-frame* (make-instance 'presentations-menu-frame
+                                            :table (find-command-table 'presentations-menu)
+                                            :expected type))
+         (*pointer-documentation-output* nil)
+         (presentation (presentations-make-presentation 5 '(:ptype :integer))))
+    (holds (eql 5 (with-input-context (type :override t) (object)
+                      (with-input-context ('string) ()
+                          (call-presentation-menu presentation *input-context*
+                                                  *application-frame* nil nil nil))
+                    (integer object))))))
+
 ;;; Lookup through a frame
 
 (defproperty presentations.translators.applicable

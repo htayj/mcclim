@@ -58,6 +58,13 @@
     (declare (ignore high))
     (call-original low '* base stream)))
 
+(define-planted-defect presentations.menu-documents-the-stack
+    (:suite :mcclim.properties.presentations :function document-presentation-translator)
+  (lambda (translator presentation type &rest arguments)
+    (apply #'call-original translator presentation
+           (if (eq (climi::name translator) 'menu-integer) *input-context* type)
+           arguments)))
+
 (define-planted-defect presentations.redefined-translator-goes-last
     (:suite :mcclim.properties.presentations :function climi::add-translator)
   (lambda (table translator)

@@ -114,6 +114,9 @@
     presentations.subtypep.implies-typep
     (:ptyped (:ptype :real) 0.0d0) (:ptyped (:ptype-range :real nil -1) -2 -1))
 
+(define-regression presentations.translators.menu-context.outer
+    presentations.translators.menu-context (integer 0 9))
+
 (define-regression presentations.translators.applicable.low-order-priority-ignored
     presentations.translators.applicable
     ((:ptranslator (:ptype :t) (:ptype :integer) 0 :select t nil 0))
