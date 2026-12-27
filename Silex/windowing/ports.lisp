@@ -106,6 +106,11 @@
    (focused-sheet :initform nil :accessor port-focused-sheet
                   :reader port-keyboard-input-focus
                   :documentation "The sheet for the keyboard events, if any")
+   (keyboard-here-p :initform t :accessor port-keyboard-here-p
+                    :documentation "False from the time the window system reports that no window
+of this port has the keyboard until it reports the return.")
+   (keyboard-away-p :initform nil :accessor port-keyboard-away-p
+                    :documentation "True while the focused sheet knows that the keyboard is away.")
    (pointer :initform nil :initarg :pointer :accessor port-pointer
             :documentation "The pointer of the port")
    (cursors :initform (make-hash-table :synchronized t) :reader port-cursors)
@@ -291,19 +296,32 @@ these processes."
     (not (sheet-grafted-p window))))
 
 (defun focus-sheet (port new-sheet)
-  "Give the keyboard to NEW-SHEET, but not if its window has been closed."
-  (multiple-value-bind (changedp old-sheet)
+  "Give the keyboard to NEW-SHEET, but not if its window has been closed. While the keyboard is
+away, NEW-SHEET hears of it when the keyboard returns."
+  (multiple-value-bind (changedp old-sheet away-p)
       (with-port-locked (port)
         (let ((old-sheet (port-keyboard-input-focus port)))
           (unless (or (eq new-sheet old-sheet) (in-closed-window-p new-sheet))
             (setf (port-focused-sheet port) new-sheet)
-            (values t old-sheet))))
+            (values t old-sheet (port-keyboard-away-p port)))))
     (when changedp
       (when-let ((window (get-top-level-sheet new-sheet)))
         (unless (eq new-sheet window)
           (setf (focused-sheet window) new-sheet)))
-      (note-input-focus-changed old-sheet nil)
-      (note-input-focus-changed new-sheet t))))
+      (unless away-p
+        (note-input-focus-changed old-sheet nil)
+        (note-input-focus-changed new-sheet t)))))
+
+(defun note-keyboard-presence (port)
+  "Tell the focused sheet of PORT if the keyboard has gone away or returned since it last heard."
+  (multiple-value-bind (sheet away-p)
+      (with-port-locked (port)
+        (let ((away-p (not (port-keyboard-here-p port))))
+          (unless (eq away-p (port-keyboard-away-p port))
+            (setf (port-keyboard-away-p port) away-p)
+            (values (port-keyboard-input-focus port) away-p))))
+    (when sheet
+      (note-input-focus-changed sheet (not away-p)))))
 
 (defmethod (setf port-keyboard-input-focus)
     ((top-sheet top-level-sheet-mixin) (port basic-port))
@@ -569,6 +587,22 @@ these processes."
 (defmethod distribute-event ((port basic-port) event)
   (dispatch-event (event-sheet event) event))
 
+;;; The frames of a port may handle their events in any order, so the last report is noted here.
+(defmethod distribute-event :before ((port basic-port) (event window-manager-focus-event))
+  (setf (port-keyboard-here-p port) t))
+
+(defmethod distribute-event ((port basic-port) (event window-manager-unfocus-event))
+  (setf (port-keyboard-here-p port) nil)
+  (when-let* ((sheet (port-keyboard-input-focus port))
+              (window (get-top-level-sheet sheet)))
+    (dispatch-event-copy window event)))
+
+(defmethod distribute-event :before ((port basic-port) (event key-press-event))
+  (unless (port-keyboard-here-p port)
+    (setf (port-keyboard-here-p port) t)
+    (when-let ((window (get-top-level-sheet (event-sheet event))))
+      (dispatch-event-copy window event 'window-manager-focus-event))))
+
 (defmethod distribute-event ((port basic-port) (event keyboard-event))
   (if-let ((focused (port-keyboard-input-focus port)))
     (dispatch-event-copy focused event)
@@ -578,7 +612,13 @@ these processes."
 (defmethod handle-event ((sheet top-level-sheet-mixin)
                          (event window-manager-focus-event))
   (when-let ((port (port sheet)))
-    (setf (port-keyboard-input-focus port) sheet)))
+    (setf (port-keyboard-input-focus port) sheet)
+    (note-keyboard-presence port)))
+
+(defmethod handle-event ((sheet top-level-sheet-mixin)
+                         (event window-manager-unfocus-event))
+  (when-let ((port (port sheet)))
+    (note-keyboard-presence port)))
 
 ;;; In the most general case we can't tell whether all sheets are mirrored or
 ;;; not. So this default method for pointer-events operates under the
