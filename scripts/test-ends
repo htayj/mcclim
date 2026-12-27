@@ -28,11 +28,12 @@ cp "$root/Tests/parity/genera/run.lisp" "$tree/Tests/parity/genera"
 : > "$tree/scripts/warning-baseline.txt"
 
 echo '(asdf:defsystem "mcclim" :components ((:file "library")))' > "$tree/mcclim.asd"
-for system in mcclim-raster-image mcclim-svg mcclim-parity-genera silex drei-mcclim scigraph check-it; do
+for system in mcclim-raster-image mcclim-svg mcclim-parity-genera silex drei-mcclim scigraph clouseau check-it; do
   echo "(asdf:defsystem \"$system\")" > "$tree/$system.asd"
 done
 cat >> "$tree/mcclim.asd" <<'LISP'
 (asdf:defsystem "mcclim/test-util")
+(asdf:defsystem "mcclim/test-manual")
 (asdf:defsystem "mcclim/test" :components ((:file "stand-in")))
 (asdf:defsystem "mcclim/properties"
   :depends-on ("mcclim") :components ((:file "stand-in") (:file "replacement")))
@@ -40,6 +41,7 @@ LISP
 echo '(asdf:defsystem "silex/tests")' >> "$tree/silex.asd"
 echo '(asdf:defsystem "drei-mcclim/test")' >> "$tree/drei-mcclim.asd"
 echo '(asdf:defsystem "scigraph/test")' >> "$tree/scigraph.asd"
+echo '(asdf:defsystem "clouseau/test")' >> "$tree/clouseau.asd"
 echo '(asdf:defsystem "mcclim-parity-genera" :components ((:file "stand-in")))' \
   > "$tree/mcclim-parity-genera.asd"
 cat > "$tree/library.lisp" <<'LISP'
@@ -83,6 +85,7 @@ cat > "$tree/stand-in.lisp" <<'LISP'
                                        (lambda () (leave ,package)))))))
   (define-entries ("SILEX/TESTS" "RUN-TESTS") ("CLIM-TESTS" "RUN-TESTS")
     ("DREI-TESTS" "RUN-TESTS") ("SCIGRAPH.TEST" "RUN-TESTS")
+    ("CLOUSEAU.TEST" "RUN-TESTS") ("MANUAL-TESTS" "RUN-TESTS")
     ("CLIM-PROPERTIES" "MAIN") ("MCCLIM-PARITY-GENERA" "RUN-TESTS")))
 
 (setf (fdefinition (intern "BACKEND-LOAD-SYSTEMS" "CLIM-PROPERTIES")) (constantly t))
@@ -110,7 +113,10 @@ expect CLIM-TESTS failure 1 FAIL test
 for way in abort exit exit-abort; do
   expect CLIM-TESTS $way 1 "$stopped" test
 done
-expect SCIGRAPH.TEST abort 1 "$stopped" test
+for suite in SCIGRAPH.TEST CLOUSEAU.TEST MANUAL-TESTS; do
+  expect $suite failure 1 FAIL test
+  expect $suite abort 1 "$stopped" test
+done
 
 expect nowhere - 0 PASS properties
 expect CLIM-PROPERTIES failure 1 FAIL properties

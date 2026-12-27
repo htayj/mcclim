@@ -195,6 +195,17 @@ interface management system."
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
 
+(defsystem "mcclim/test-manual"
+  :depends-on ("mcclim"
+               "mcclim-raster-image"
+               "mcclim/prepare-image"
+               "clim-examples"
+               "clim-listener"
+               "clim-debugger"
+               "clouseau")
+  :components ((:module "Tests"
+                :components ((:file "manual")))))
+
 (defsystem "mcclim/test-util"
   :depends-on ("mcclim"
                "fiveam")
