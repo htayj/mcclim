@@ -17,8 +17,11 @@ frame that a command calls may also change the layout of its caller. Then neithe
 commands is abandoned: the called frame goes on, and the caller takes its new panes when its
 command has returned.
 
-**Error output.** Three things follow from the binding.
+**Error output.** Four things follow from the binding.
 
+- `frame-error-output` was the first application pane, also for a frame with its own method of
+  `frame-standard-output`. The warnings of the Listener went to its status line. Now the default
+  is `frame-standard-output`, as the specification says.
 - SBCL writes the message of the debugger, and with `--disable-debugger` the whole backtrace, to
   `*error-output*`. In a window nobody would see it, since the window waits for the debugger. So
   the debugger gets the stream from outside. A debugger that a command installs stays installed.
