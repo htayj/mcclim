@@ -268,10 +268,6 @@
     layout.run.frame-of-a-dead-process-runs-again
   :disabled)
 
-(define-regression layout.gadget.wheel-moves-an-option-by-one.distance-in-floats
-    layout.gadget.wheel-moves-an-option-by-one
-  3 1 (1.0 -1.0 0.0))
-
 (define-regression layout.setter.text-size-is-checked.no-lines
   layout.setter.text-size-is-checked :nlines nil)
 
@@ -309,3 +305,23 @@
 
 (define-regression layout.gadget.failing-client-leaves-no-old-look.radio-box
   layout.gadget.failing-client-leaves-no-old-look (radio-box :choices ("a" "bcd")) t)
+
+(define-regression layout.gadget.wheel-moves-an-option-by-whole-steps.ten-small-parts
+    layout.gadget.wheel-moves-an-option-by-whole-steps
+  3 1 ((1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single)))
+
+(define-regression layout.gadget.wheel-moves-an-option-by-whole-steps.direction-turns
+    layout.gadget.wheel-moves-an-option-by-whole-steps
+  3 1 ((9 :double) (-1 :double) (2 :double) (10 :single)))
+
+(define-regression layout.gadget.wheel-moves-a-slider-by-whole-steps.integer-stays-integer
+    layout.gadget.wheel-moves-a-slider-by-whole-steps
+  10 5 nil ((-10 :single)))
+
+(define-regression layout.gadget.wheel-moves-a-slider-by-whole-steps.quanta
+    layout.gadget.wheel-moves-a-slider-by-whole-steps
+  10 5 t ((-10 :single)))
+
+(define-regression layout.gadget.wheel-turns-pages-by-whole-steps.sideways-and-small
+    layout.gadget.wheel-turns-pages-by-whole-steps
+  ((0 :rational) (4 :single) (4 :single) (4 :single)))

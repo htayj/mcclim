@@ -167,9 +167,14 @@ and used to ensure that presentation-translators-caches are up to date.")
               (declare (ignore ,object-arg))
               ,@body)))
         (t
-         `(lambda (,(first args) &key ,@(rest args) &allow-other-keys)
-            (declare (ignorable ,(first args)))
-            ,@body))))
+         (flet ((keyword-argument (arg)
+                  (if (and (symbolp arg) (some #'lower-case-p (symbol-name arg)))
+                      `((,(make-keyword (string-upcase arg)) ,arg))
+                      arg)))
+           `(lambda (,(first args) &key ,@(mapcar #'keyword-argument (rest args))
+                     &allow-other-keys)
+              (declare (ignorable ,(first args)))
+              ,@body)))))
 
 (defun make-documentation-fun (doc-arg)
   (cond ((and doc-arg (symbolp doc-arg))
@@ -208,7 +213,7 @@ and used to ensure that presentation-translators-caches are up to date.")
           `(:pointer-documentation
             (function ,(make-documentation-fun pointer-documentation))))
       :menu ',menu
-      :priority ,priority
+      :priority (or ,priority 0)
       :translator-function (function ,(make-translator-fun arglist body)))))
 
 (defmacro define-presentation-translator
@@ -612,41 +617,29 @@ ignored, except those of OR and AND, which are types."
 (defun call-presentation-menu (presentation input-context frame window x y
                                &key (for-menu t) label
                                &aux (items nil) (processed nil))
-  (map-applicable-translators
-   #'(lambda (translator presentation context
-              &aux (key (cons translator presentation)))
-       (unless (member key processed :test #'equal)
-         (push key processed)
-         (push
-          `(,(make-presentation-translator-menu-item :translator translator
-                                                     :presentation presentation
-                                                     :context context)
-            :documentation ,(with-output-to-string (stream)
-                              (document-presentation-translator
-                               translator
-                               presentation
-                               input-context
-                               frame nil window x y
-                               :stream stream)))
-          items)))
-   presentation input-context frame window x y :for-menu for-menu)
-  (unless items
-    (return-from call-presentation-menu))
-  (setq items (nreverse items))
   (multiple-value-bind (item object event)
-      (menu-choose
-       items
-       :associated-window window
-       :printer #'(lambda (item stream)
-                    (let ((object (first item)))
-                      (document-presentation-translator
-                       (presentation-translator-menu-item-translator object)
-                       (presentation-translator-menu-item-presentation object)
-                       (presentation-translator-menu-item-context object)
-                       frame nil window x y
-                       :stream stream)))
-       :label label
-       :pointer-documentation *pointer-documentation-output*)
+      (labels ((document-item (item stream)
+                 (document-presentation-translator
+                  (presentation-translator-menu-item-translator item)
+                  (presentation-translator-menu-item-presentation item)
+                  (input-context-type (presentation-translator-menu-item-context item))
+                  frame nil window x y :stream stream))
+               (add-item (translator presentation context)
+                 (let ((key (cons translator presentation)))
+                   (unless (member key processed :test #'equal)
+                     (push key processed)
+                     (let* ((item (make-presentation-translator-menu-item
+                                   :translator translator :presentation presentation
+                                   :context context))
+                            (text (with-output-to-string (stream) (document-item item stream))))
+                       (push (list item :documentation text) items))))))
+        (map-applicable-translators #'add-item presentation input-context frame window x y
+                                    :for-menu for-menu)
+        (unless items
+          (return-from call-presentation-menu))
+        (menu-choose (nreverse items) :associated-window window
+                     :printer (lambda (item stream) (document-item (first item) stream))
+                     :label label :pointer-documentation *pointer-documentation-output*))
     (declare (ignore object))
     (when item
       (multiple-value-bind (object ptype options)
