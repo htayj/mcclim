@@ -522,6 +522,14 @@
   (when *color-hook*
     (funcall (shiftf *color-hook* nil))))
 
+(defun wait-for-medium-background (pane ink)
+  "Wait until another process has given INK to the medium of PANE. That process cannot always
+finish: this one can be repainting a stream, and then it holds the lock of the output history."
+  (loop repeat 2000
+        until (eq ink (medium-background pane))
+        do (sleep 1/100)
+        finally (holds (eq ink (medium-background pane)))))
+
 (defproperty layout.colors.the-last-setter-wins
     ((old (gen-strong-ink)) (new (gen-strong-ink)) (last (gen-strong-ink))
      (during (gen-member :setter :repaint)))
@@ -532,16 +540,17 @@
                              ((push-button :label "abc") nil nil nil))
                            (list nil old nil))
     (let ((pane (color-frame-pane frame 0))
-          (called-p nil))
+          (process nil))
       (let ((*color-hook* (lambda ()
-                            (setf called-p t)
-                            (call-in-own-process
-                             (lambda ()
-                               (setf (frame-background frame) last))))))
+                            (setf process (start-own-process
+                                           (lambda ()
+                                             (setf (frame-background frame) last))))
+                            (wait-for-medium-background pane last))))
         (ecase during
           (:setter (setf (frame-background frame) new))
           (:repaint (dispatch-repaint pane +everywhere+))))
-      (holds called-p)
+      (holds process)
+      (join-own-process process :timeout 60)
       (holds (eq last (frame-background frame)))
       (holds (eq last (pane-background pane)))
       (holds (eq last (medium-background pane))
