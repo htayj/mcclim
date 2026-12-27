@@ -250,15 +250,16 @@ one on top."
 
 (defparameter *sheets-shared-rounds* 3000)
 
-(defun sheets-use-shared-parent (parent child)
-  "Adopt and disown CHILD many times. Return the condition that ends this early."
-  (handler-case
-      (loop repeat *sheets-shared-rounds*
-            do (sheet-adopt-child parent child)
-               (bury-sheet child)
-               (raise-sheet child)
-               (sheet-disown-child parent child))
-    (error (condition) condition)))
+(defun sheets-start-sharing (parent)
+  "Start a process that adopts and disowns a child of PARENT many times."
+  (let ((child (make-instance 'sheets-affine)))
+    (start-own-process
+     (lambda ()
+       (loop repeat *sheets-shared-rounds*
+             do (sheet-adopt-child parent child)
+                (bury-sheet child)
+                (raise-sheet child)
+                (sheet-disown-child parent child))))))
 
 (defproperty sheets.genealogy.shared-parent ((processes (gen-integer-in 2 4)))
     (:suite :mcclim.properties.sheets :cost :stateful)
@@ -269,10 +270,8 @@ one on top."
       (dolist (other others)
         (sheet-adopt-child graft other))
       (dolist (thread (loop repeat processes
-                            collect (sb-thread:make-thread
-                                     #'sheets-use-shared-parent
-                                     :arguments (list graft (make-instance 'sheets-affine)))))
-        (holds (null (sb-thread:join-thread thread))))
+                            collect (sheets-start-sharing graft)))
+        (join-own-process thread))
       (holds (equal (sheet-children graft) (reverse others))))))
 
 (defun sheets-reorder-shared-parent (parent processes)
@@ -290,12 +289,10 @@ process has overtaken is refused."
       (dolist (other others)
         (sheet-adopt-child graft other))
       (let ((threads (loop repeat processes
-                           collect (sb-thread:make-thread
-                                    #'sheets-use-shared-parent
-                                    :arguments (list graft (make-instance 'sheets-affine))))))
+                           collect (sheets-start-sharing graft))))
         (sheets-reorder-shared-parent graft threads)
         (dolist (thread threads)
-          (holds (null (sb-thread:join-thread thread)))))
+          (join-own-process thread)))
       (holds (= (length (sheet-children graft)) (length others)))
       (holds (null (set-exclusive-or (sheet-children graft) others))))))
 

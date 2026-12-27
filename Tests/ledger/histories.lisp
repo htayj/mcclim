@@ -217,22 +217,18 @@
 (test ledger.histories.processes
   "Processes that use one history at the same time lose nothing and break nothing."
   (let ((all (make-instance 'climi::kill-ring-history :maximum-length nil))
-        (short (make-instance 'climi::kill-ring-history :maximum-length 5))
-        (failures '()))
+        (short (make-instance 'climi::kill-ring-history :maximum-length 5)))
     (flet ((work (character)
              (lambda ()
-               (handler-case
-                   (dotimes (index 2000)
-                     (climi::add-kill all (format nil "~A~D" character index) nil)
-                     (climi::add-kill short (string character) (and (oddp index) :back))
-                     (yank-next-from-history short)
-                     (when (zerop (mod index 50))
-                       (pop-history-element short)))
-                 (error (condition) (push condition failures))))))
+               (dotimes (index 2000)
+                 (climi::add-kill all (format nil "~A~D" character index) nil)
+                 (climi::add-kill short (string character) (and (oddp index) :back))
+                 (yank-next-from-history short)
+                 (when (zerop (mod index 50))
+                   (pop-history-element short))))))
       (within-seconds (30)
-        (mapc #'bt:join-thread
-              (list (bt:make-thread (work #\a)) (bt:make-thread (work #\b))))))
-    (is (null failures))
+        (mapc #'join-own-process
+              (list (start-own-process (work #\a)) (start-own-process (work #\b))))))
     (is (= 4000 (history-length all)))
     (is (<= (history-length short) 5))
     (is (every #'stringp (climi::history-elements short)))))

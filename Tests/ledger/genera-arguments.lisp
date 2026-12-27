@@ -105,10 +105,10 @@
   (when clim-sys:*multiprocessing-p*
     (let* ((count 0)
            (threads (loop repeat 4
-                          collect (bt:make-thread
+                          collect (start-own-process
                                    (lambda ()
                                      (loop repeat 20000 do (clim-sys:atomic-incf count)))))))
-      (mapc #'bt:join-thread threads)
+      (mapc #'join-own-process threads)
       (is (= 80000 count)))))
 
 (clim-sys:defresource genera-arguments-resource ()
