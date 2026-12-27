@@ -1278,6 +1278,78 @@ these names, and the list has the keypad, Print and Pause too.
   (175 checks), commands (62) and robust (250), all 53 planted defects of input by pins and at random, and
   7 older replays that use the keyboard on both backends.
 
+## Foreground, background and text style of a frame
+
+`:foreground`, `:background` and `:text-style` are options of `make-application-frame` now, as in
+Franz CLIM, with the readers and setters `frame-foreground`, `frame-background` and
+`frame-text-style`, exported from CLIM. A pane takes each of them from its own options, then from its
+frame, then from the default of its class. A setter shows at once, also in panes that the current layout
+does not show. Buttons, labels, scroll bars, the menu bar, the pointer documentation, menus and dialogs
+of the frame follow.
+
+- A `:default-initargs` of a class in a program counts as an option of the pane, as in Franz. The classes
+  of CLIM name their defaults with `pane-default-colors` and `pane-default-text-style` instead.
+- Foreground and background go together. A gadget that keeps its own background, such as the white text
+  field, keeps its foreground too. So does the highlight of a selected item.
+- If a program gives a pane only one of the two colours, the other is not adapted to it.
+- The medium gets the values when the pane is grafted and when a setter runs, not at each drawing.
+- Recorded output keeps the colours it was recorded with. A record without an ink of its own replays with
+  the foreground of the pane.
+- Several processes can set these options at once, also during a repaint: the last value wins, in the
+  frame and in the media of its panes.
+- All panes get their colours before the first of them is painted. A repaint holds the lock of the
+  window, and a method that waits for another process there would stop both.
+- A stream that records has one medium that paints and one for its record in each process. All of them
+  follow, also those of other processes and of panes that are not shown. A colour that a program has set
+  in the medium of the record stays.
+- Inks that a pane cannot be drawn with signal an error before anything changes: flipping inks,
+  `+foreground-ink+`, `+background-ink+`, whatever is no ink, and for the foreground also opacities and
+  regions. Patterns and translucent colours are possible. One exception was measured: a toggle button
+  cannot be drawn with a pattern as its foreground, neither its own nor that of the frame.
+- The setters of a pane, such as `(setf pane-background)`, do not refuse these inks.
+
+### Behaviour changes that applications will notice
+
+- The three names are new in the package CLIM. A program can still have accessors with these names on its
+  own frame class. They answer its own callers; the panes do not ask them. SBCL gives no warning for that.
+  It warns of a redefinition for a function or a generic function of that name, and for a method on
+  `standard-application-frame` itself; the package is not locked.
+- If a slot of a frame in a program has the initarg `:foreground`, `:background` or `:text-style`, the slot
+  and the panes both get the value. If the value is not an ink or not a text style, making the frame
+  signals an error now.
+- The slot and initarg `text-style` of the frame that `notify-user` makes is `message-text-style` now.
+
+### Differences
+
+- Menus and dialogs take the colours of the frame that calls them. In Franz they do not.
+- A pane does not take colours from the panes around it, only from its frame.
+
+### Edges
+
+Edges, scroll bars and the texts of inactive gadgets were drawn in fixed greys. When a pane takes its
+background from the frame, they are shades of that background now. A pane with a background of its own
+keeps the greys, and with the usual grey as the option of the frame the picture is the usual one.
+
+- An outlined pane draws its line in the foreground of the frame. Raised and lowered panes take the
+  background of the frame.
+- The highlight of an inactive text is left out where it would have the colour of the background.
+- The borders `:inset` of text in a stream keep the fixed greys.
+- The arrows of an option pane were one pixel aside where the layout made the pane 113.99999 wide and not
+  114. They no longer depend on what the rounding of floats leaves.
+
+### What was run
+
+- Properties in `Tests/properties/layout/colors.lisp`, with pins and planted defects: which source wins,
+  texts are visible on their ground, setters show at once, dialogs and recorded output, accessors and
+  initargs of a program, inactive texts, edges, the usual picture for the usual grey, several processes,
+  hidden panes of dialogs, media of other processes, and inks that are refused.
+- The replay `frame-colors` on CLX and SDL2.
+- 12 older replays on both backends, before the frame colours and after the edges: the pictures are the
+  same to the byte. They were not compared again after the changes for several processes and the media.
+- What it costs that the media follow the colours: 10,000 short texts, written lines and points each, 15
+  rounds in turns, processor time. The fastest rounds differ by -1.5, -0.1 and +0.6 percent; the old state
+  against itself by +0.5, +0.8 and -0.2 percent.
+
 ## Steps of the wheel
 
 CLX reports the wheel in whole steps. SDL2 reports distances as floats, and a touchpad sends many small
@@ -1294,13 +1366,16 @@ touchpad scrolls them smoothly.
 - With `:number-of-quanta` a step of the wheel goes to the next quantum. Before, the wheel ignored it.
 - A sideways turn over a scroll bar does not turn pages any more.
 
-`:decimal-places` is only for the display of the value, as before. A slider from 0 to 1 without quanta
-still goes from one end to the other with one step.
+- A slider without quanta moves by 1 only if its minimum, maximum and value are integers and its range is
+  above 1. Otherwise it moves by a tenth of the range, at most by 1. Before, one step took a slider from 0
+  to 1 from one end to the other. The last step ends exactly at the end.
+
+`:decimal-places` is only for the display of the value, as before.
 
 Franz CLIM ignores events of the wheel. Genera was not asked.
 
-The replay `slider-wheel` turns the wheel over an integer slider. Three properties turn it over an option
-pane, a slider and a scroll bar by random distances whose sum is known, with 3 planted defects.
+The replay `slider-wheel` turns the wheel over an integer slider. Four properties turn it over an option
+pane, sliders and a scroll bar by random distances whose sum is known, with 5 planted defects.
 
 ## A second press on a scroll bar
 

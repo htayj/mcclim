@@ -29,12 +29,12 @@
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title (sheet-pretty-name sheet))
            (flags '(:hidden :resizable))
+           (icon (find-icon-image port sheet))
            (mirror (sdl2-create-mirror
                     'sdl2-sw-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
-      (alx:when-let ((icon (sheet-icon sheet)))
-        (change-window-icon mirror (sdl2-ensure-image port (alx:ensure-car icon)
-                                                      :synchronize t)))
+      (when icon
+        (change-window-icon mirror icon))
       mirror)))
 
 ;;; This renderer isn't oriented around speed. It is defined to illustrate how

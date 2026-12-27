@@ -184,6 +184,8 @@ line `BACKEND-SUBJECT name run=N known-failures=N skipped=N` for each subject.
   lack is answered. The function returns `nil`, changes nothing and does not warn.
 - `:known-failures` belongs to the subject and pins one case. The other pins of that
   property do not run on that subject until the entry is removed.
+- `:skips '((property "reason"))` is for a defect that does not show every time. The
+  property is skipped with that reason, and the run counts it.
 - `define-backend-regression` pins a case on every subject that runs the property.
 - Plant a defect for one subject, with `:suite :mcclim.properties.backend.scripted`.
 
@@ -278,6 +280,15 @@ These follow from check-it's source; the plan's section 1.6 has the details.
 
 For stateful properties, generate a list of operations and make every subset of
 it valid, for example by taking indices modulo the number of live objects.
+
+## The library stays as it is
+
+The package `clim-properties` uses the packages of the library, so a helper with the name of
+an exported symbol replaces the definition of the library for the whole run. The build
+compares the library before and after it loads the files of the tests, and fails with the
+names of what was replaced: functions, macros, methods with the same specializers, classes,
+types and variables. New methods are allowed. To replace something for a single check, use
+`with-planted-defect` or bind it while the check runs.
 
 ## Budgets
 

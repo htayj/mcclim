@@ -17,7 +17,6 @@
                             push-button)
   ((pressedp :initform nil))
   (:default-initargs
-   :background *3d-normal-color*
    :align-x :center
    :align-y :center
    :x-spacing 4
@@ -115,8 +114,7 @@
                      :align-x :left
                      :align-y :center
                      :x-spacing 2
-                     :y-spacing 2
-                     :background *3d-normal-color*))
+                     :y-spacing 2))
 
 (defmethod (setf gadget-indicator-type) :around (type (pane toggle-button-pane))
   (check-type type (member :one-of :some-of))
@@ -142,14 +140,16 @@
   (:method ((gadget toggle-button-pane) (type (eql :one-of)) value x1 y1 x2 y2)
     (multiple-value-bind (cx cy) (values (/ (+ x1 x2) 2) (/ (+ y1 y2) 2))
       (let ((radius (/ (- y2 y1) 2)))
-        (draw-circle* gadget cx cy radius
-                      :start-angle (* 1/4 pi)
-                      :end-angle (* 5/4 pi)
-                      :ink *3d-dark-color*)
-        (draw-circle* gadget cx cy radius
-                      :start-angle (* 5/4 pi)
-                      :end-angle (* 9/4 pi)
-                      :ink *3d-light-color*)
+        (multiple-value-bind (dark normal light) (frame-shades gadget)
+          (declare (ignore normal))
+          (draw-circle* gadget cx cy radius
+                        :start-angle (* 1/4 pi)
+                        :end-angle (* 5/4 pi)
+                        :ink dark)
+          (draw-circle* gadget cx cy radius
+                        :start-angle (* 5/4 pi)
+                        :end-angle (* 9/4 pi)
+                        :ink light))
         (draw-circle* gadget cx cy (max 1 (- radius 2))
                       :ink (effective-gadget-input-area-color gadget))
         (when value
@@ -199,8 +199,7 @@
                             arm/disarm-repaint-mixin
                             menu-button)
   ()
-  (:default-initargs :background *3d-normal-color*
-                     :x-spacing 3
+  (:default-initargs :x-spacing 3
                      :y-spacing 2
                      :align-x :left
                      :align-y :center))
@@ -265,8 +264,19 @@
   ((event-state :initform nil)
    (drag-dy :initform nil))
   (:default-initargs :border-width 2
-                     :border-style :inset
-                     :background *3d-inner-color*))
+                     :border-style :inset))
+
+(defmethod pane-default-colors ((pane scroll-bar-pane))
+  (values +black+ *3d-inner-color*))
+
+(defun scroll-bar-shades (scroll-bar)
+  "Return the colors of the thumb and of its bed."
+  (multiple-value-bind (dark normal light inner shades-p) (frame-shades scroll-bar)
+    (declare (ignore dark light))
+    (values normal
+            (if (and shades-p (< (color-luminosity normal) 1/5))
+                (shade-color normal +white+ 2/15)
+                inner))))
 
 (defmethod compose-space ((sb scroll-bar-pane) &key width height)
   (declare (ignore width height))
@@ -373,43 +383,47 @@
 ;;;; Redisplay
 
 (defun %scroll-bar/update-display (scroll-bar)
-  (flet ((draw-sb-arrow (pg armedp)
-           (multiple-value-bind (ink style)
-               (if armedp
-                   (values *3d-inner-color* :inset)
-                   (values *3d-normal-color* :outset))
-             (draw-polygon scroll-bar pg :ink ink)
-             (draw-bordered-polygon scroll-bar pg :style style :border-width 2))))
-    (let ((value (gadget-value scroll-bar))
-          (trans (scroll-bar-transformation scroll-bar)))
-      (with-drawing-options (scroll-bar :transformation trans)
-        (with-slots (event-state) scroll-bar
-          ;; redraw up arrow
-          (with-bounding-rectangle* (x1 y1 x2 y2 :center-x cx)
-              (scroll-bar-up-region scroll-bar)
-            (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink *3d-inner-color*)
-            (let ((pg (list (make-point cx y1)
-                            (make-point x1 y2)
-                            (make-point x2 y2))))
-              (draw-sb-arrow pg (eq event-state :up-armed))))
-          ;; redraw dn arrow
-          (with-bounding-rectangle* (x1 y1 x2 y2 :center-x cx)
-              (scroll-bar-down-region scroll-bar)
-            (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink *3d-inner-color*)
-            (let ((pg (list (make-point cx y2)
-                            (make-point x1 y1)
-                            (make-point x2 y1))))
-              (draw-sb-arrow pg (eq event-state :dn-armed))))
-          ;; thumb
-          (with-bounding-rectangle* (bx1 by1 bx2 by2) (scroll-bar-thumb-bed-region scroll-bar)
-            (with-bounding-rectangle* (x1 y1 x2 y2) (scroll-bar-thumb-region scroll-bar value)
-              (draw-rectangle* scroll-bar bx1 by1 bx2 y1 :ink *3d-inner-color*)
-              (draw-rectangle* scroll-bar bx1 y2 bx2 by2 :ink *3d-inner-color*)
-              (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink *3d-normal-color*)
-              (draw-bordered-polygon scroll-bar
-                                     (polygon-points (make-rectangle* x1 y1 x2 y2))
-                                     :style :outset
-                                     :border-width 2))))))))
+  (multiple-value-bind (normal inner) (scroll-bar-shades scroll-bar)
+    (flet ((draw-sb-arrow (pg armedp)
+             (multiple-value-bind (ink style)
+                 (if armedp
+                     (values inner :inset)
+                     (values normal :outset))
+               (draw-polygon scroll-bar pg :ink ink)
+               (draw-bordered-polygon scroll-bar pg :style style :border-width 2))))
+      (let ((value (gadget-value scroll-bar))
+            (trans (scroll-bar-transformation scroll-bar)))
+        ;; The arrows and the bed leave a border.
+        (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region scroll-bar)
+          (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink inner))
+        (with-drawing-options (scroll-bar :transformation trans)
+          (with-slots (event-state) scroll-bar
+            ;; redraw up arrow
+            (with-bounding-rectangle* (x1 y1 x2 y2 :center-x cx)
+                (scroll-bar-up-region scroll-bar)
+              (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink inner)
+              (let ((pg (list (make-point cx y1)
+                              (make-point x1 y2)
+                              (make-point x2 y2))))
+                (draw-sb-arrow pg (eq event-state :up-armed))))
+            ;; redraw dn arrow
+            (with-bounding-rectangle* (x1 y1 x2 y2 :center-x cx)
+                (scroll-bar-down-region scroll-bar)
+              (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink inner)
+              (let ((pg (list (make-point cx y2)
+                              (make-point x1 y1)
+                              (make-point x2 y1))))
+                (draw-sb-arrow pg (eq event-state :dn-armed))))
+            ;; thumb
+            (with-bounding-rectangle* (bx1 by1 bx2 by2) (scroll-bar-thumb-bed-region scroll-bar)
+              (with-bounding-rectangle* (x1 y1 x2 y2) (scroll-bar-thumb-region scroll-bar value)
+                (draw-rectangle* scroll-bar bx1 by1 bx2 y1 :ink inner)
+                (draw-rectangle* scroll-bar bx1 y2 bx2 by2 :ink inner)
+                (draw-rectangle* scroll-bar x1 y1 x2 y2 :ink normal)
+                (draw-bordered-polygon scroll-bar
+                                       (polygon-points (make-rectangle* x1 y1 x2 y2))
+                                       :style :outset
+                                       :border-width 2)))))))))
 
 (defun scroll-bar/update-display (scroll-bar)
   (dispatch-repaint scroll-bar +everywhere+))
@@ -646,8 +660,24 @@
             (convert-position-to-value pane event))
       (dispatch-repaint pane (sheet-region pane)))))
 
+(defun slider-wheel-step (value min-value max-value)
+  "How far one step of the wheel moves a slider without quanta."
+  (let ((range (- max-value min-value)))
+    (if (and (integerp value) (integerp min-value) (integerp max-value) (> range 1))
+        1
+        (min 1 (/ range 10)))))
+
+(defun slider-value-in-range (value min-value max-value tolerance)
+  "VALUE, or the end of the range that it passes or misses by TOLERANCE, as a number of its type."
+  (flet ((end (limit)
+           (let ((converted (if (floatp value) (float limit value) limit)))
+             (if (= converted limit) converted limit))))
+    (cond ((<= value (+ min-value tolerance)) (end min-value))
+          ((>= value (- max-value tolerance)) (end max-value))
+          (t value))))
+
 (defun slider-value-after-steps (pane steps)
-  "The value STEPS above the present one. A step is 1, or the distance between two quanta."
+  "The value STEPS above the present one."
   (let ((value (gadget-value pane))
         (min-value (gadget-min-value pane))
         (max-value (gadget-max-value pane))
@@ -656,7 +686,8 @@
         (let ((quantum (round (* last-quantum (unlerp value min-value max-value)))))
           (lerp (/ (clamp (+ quantum steps) 0 last-quantum) last-quantum)
                 min-value max-value))
-        (clamp (+ value steps) min-value max-value))))
+        (let ((step (slider-wheel-step value min-value max-value)))
+          (slider-value-in-range (+ value (* step steps)) min-value max-value (/ step 1000))))))
 
 (defmethod handle-event ((pane slider-pane) (event pointer-scroll-event))
   (with-slots (armed) pane
@@ -680,7 +711,7 @@
   (let ((position (convert-value-to-position pane))
         (slider-button-half-short-dim (floor slider-button-short-dim 2))
         (background-color (pane-background pane))
-        (inner-color *3d-normal-color*))
+        (inner-color (nth-value 1 (frame-shades pane))))
     (flet ((draw-knob (x y)
              (if (gadget-active-p pane)
                  (progn
@@ -694,25 +725,25 @@
                                  :filled nil :ink +black+
                                  :start-angle (* 1.25 pi)
                                  :end-angle   (* 2.25 pi)))
-                 (progn
-                   (draw-circle* pane (1+ x) (1+ y) 8.0 :filled t :ink *3d-light-color*)
-                   (draw-circle* pane x y 8.0 :filled t :ink *3d-dark-color*))))
+                 (draw-engraved pane
+                                (lambda (distance ink)
+                                  (draw-circle* pane (+ x distance) (+ y distance) 8.0
+                                                :filled t :ink ink)))))
            (draw-value (x y)
              (let ((text (format-value (gadget-value pane)
                                        (slider-decimal-places pane))))
                (if (gadget-active-p pane)
                    (draw-text* pane text x y)
-                   (progn
-                     (draw-text* pane text (1+ x) (1+ y)
-                                 :ink *3d-light-color*)
-                     (draw-text* pane text x y
-                                 :ink *3d-dark-color*)))))
+                   (draw-engraved pane
+                                  (lambda (distance ink)
+                                    (draw-text* pane text (+ x distance) (+ y distance)
+                                                :ink ink))))))
            (draw-tick-marks (bounding-rect orientation)
              (when-let ((n-ticks (slider-number-of-tick-marks pane)))
                (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h)
                    bounding-rect
                  (with-drawing-options (pane :line-thickness 2
-                                             :ink *3d-dark-color*)
+                                             :ink (values (frame-shades pane)))
                    (loop
                      with tick-lerp = (/ (- n-ticks 1))
                      with offset = slider-button-half-short-dim
@@ -832,8 +863,7 @@
                           activate/deactivate-repaint-mixin
                           activate/deactivate-children-mixin
                           radio-box)
-  ()
-  (:default-initargs :background *3d-normal-color*))
+  ())
 
 (defmethod initialize-instance :after
     ((pane radio-box-pane)
@@ -867,8 +897,7 @@
                           activate/deactivate-repaint-mixin
                           activate/deactivate-children-mixin
                           check-box)
-  ()
-  (:default-initargs :background *3d-normal-color*))
+  ())
 
 (defmethod initialize-instance :after ((pane check-box-pane)
                                        &key choices current-selection orientation (active t) &allow-other-keys)
@@ -952,9 +981,13 @@ selection via the control modifier.")
                  :documentation "Number of items")
    (items-origin :initform 0 :accessor items-origin
                  :documentation "Index of the first item to be rendered. This changes in
-response to scroll wheel events."))
-  (:default-initargs :background +white+
-                     :foreground +black+))
+response to scroll wheel events.")))
+
+(defmethod pane-default-colors ((pane generic-list-pane))
+  (values +black+ +white+))
+
+(defmethod pane-frame-colors ((pane generic-list-pane))
+  (values nil nil))
 
 (defmethod initialize-instance :after ((gadget meta-list-pane) &rest rest)
   (declare (ignorable rest))
@@ -1069,6 +1102,7 @@ response to scroll wheel events."))
              (foreground-ink (pane-foreground pane))
              (background-ink (pane-background pane))
              (highlight-ink (list-pane-highlight-ink pane))
+             (selected-ink (distinct-ink background-ink highlight-ink))
              ;; Depending on the presence of a value in the VALUE slot
              ;; and whether PANE is in "exclusive mode" select a
              ;; function for computing the foreground and background
@@ -1084,14 +1118,14 @@ response to scroll wheel events."))
                                 (value (gadget-value pane)))
                             (lambda (elt-index)
                               (if (funcall test (elt values elt-index) value)
-                                  (values background-ink highlight-ink)
+                                  (values selected-ink highlight-ink)
                                   (values foreground-ink background-ink)))))
                          (t
                           (let ((test (list-pane-test pane))
                                 (value (gadget-value pane)))
                             (lambda (elt-index)
                               (if (member (elt values elt-index) value :test test)
-                                  (values background-ink highlight-ink)
+                                  (values selected-ink highlight-ink)
                                   (values foreground-ink background-ink))))))))
         (with-drawing-options (pane :text-style (pane-text-style pane))
           (loop with strings = (generic-list-pane-item-strings pane)
@@ -1431,7 +1465,7 @@ if INVOKE-CALLBACK is given."))
                (list x0 y0
                      (+ 1 x0 dx) (+ y0 (- dy))
                      (- x0 dx)   (+ y0 (- dy))))))
-    (draw-polygon* sheet shape :ink +black+)))
+    (draw-polygon* sheet shape :ink +foreground-ink+)))
 
 (defun generic-option-pane-compute-max-label-width (pane)
   (max
@@ -1466,7 +1500,8 @@ if INVOKE-CALLBACK is given."))
   (with-bounding-rectangle* (nil y0 x1 y1) pane
     (multiple-value-bind (widget-width widget-height)
         (generic-option-pane-widget-size pane)
-      (let ((center (floor (/ (- y1 y0) 2)))
+      ;; A layout can make the pane 113.99999 wide and not 114. The arrows stay where they are.
+      (let ((center (floor (+ (/ (- y1 y0) 2) 1/1000)))
             (height/2 (/ widget-height 2))
             (highlight-color (compose-over (compose-in +white+ (make-opacity 0.85))
                                            (pane-background pane)))
@@ -1478,7 +1513,7 @@ if INVOKE-CALLBACK is given."))
                                           (+ center height/2)
                                           highlight-color shadow-color)
         (let* ((x (+ (- x1 widget-width) (/ widget-width 2)))
-               (frob-x (+ (floor x) 0)))
+               (frob-x (floor (+ x 1/1000))))
           (draw-vertical-arrow pane frob-x (- center 6) :up)
           (draw-vertical-arrow pane frob-x (+ center 6) :down))))))
 
@@ -1696,17 +1731,13 @@ if INVOKE-CALLBACK is given."))
                         x y
                         :align-x :center
                         :align-y :baseline)
-            (progn
-              (draw-text* pane (slot-value pane 'current-label)
-                          (1+ x) (1+ y)
-                          :align-x :center
-                          :align-y :baseline
-                          :ink *3d-light-color*)
-              (draw-text* pane (slot-value pane 'current-label)
-                          x y
-                          :align-x :center
-                          :align-y :baseline
-                          :ink *3d-dark-color*))))
+            (draw-engraved pane
+                           (lambda (distance ink)
+                             (draw-text* pane (slot-value pane 'current-label)
+                                         (+ x distance) (+ y distance)
+                                         :align-x :center
+                                         :align-y :baseline
+                                         :ink ink)))))
       (generic-option-pane-draw-widget pane))))
 
 
@@ -1822,7 +1853,6 @@ if INVOKE-CALLBACK is given."))
                                basic-gadget)
   ((dragging-state :initform nil
                    :accessor dragging-state))
-  (:default-initargs :background *3d-inner-color*)
   (:documentation "The box-adjuster-gadget allows users to resize the panes
 in a layout by dragging the boundary between the panes.  To use it, insert
 it in a layout between two panes that are to be resizeable.  E.g.:
@@ -1830,6 +1860,9 @@ it in a layout between two panes that are to be resizeable.  E.g.:
     top-pane
     (make-pane 'clim-extensions:box-adjuster-gadget)
     bottom-pane)"))
+
+(defmethod pane-default-colors ((pane clim-extensions:box-adjuster-gadget))
+  (values +black+ *3d-inner-color*))
 
 (defmethod compose-space ((gadget clim-extensions:box-adjuster-gadget)
                           &key width height)
