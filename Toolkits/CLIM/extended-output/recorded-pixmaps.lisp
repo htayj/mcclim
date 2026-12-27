@@ -19,7 +19,7 @@
     (medium-sheet medium)))
 
 ;;; The medium of the stream while it records. It has no sheet.
-(defclass output-copying-context-medium (output-copying-medium-mixin recording-medium)
+(defclass output-copying-context-medium (output-copying-medium-mixin basic-medium)
   ((stream :initarg :stream :reader copying-medium-stream)))
 
 (defmethod make-context-medium ((stream output-copying-stream-mixin))

@@ -179,12 +179,6 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
     :initarg :text-buffer
     :accessor context-text-buffer)))
 
-(defclass recording-medium (basic-medium)
-  ((followed-text-style :accessor followed-text-style)
-   (text-style-bindings :initform 0 :accessor text-style-bindings))
-  (:documentation "The medium of a stream in one thread while the stream records. It takes over
-the text style of the stream when that changes, but not while a text style is bound."))
-
 (defun follow-text-style (medium stream)
   (when (zerop (text-style-bindings medium))
     (let ((style (stream-own-text-style stream)))
@@ -192,32 +186,12 @@ the text style of the stream when that changes, but not while a text style is bo
         (setf (medium-text-style medium) style))
       (setf (followed-text-style medium) style))))
 
-(defun call-with-options-on-recording-medium (continuation medium binds-text-style-p)
-  (if binds-text-style-p
-      (unwind-protect
-           (progn
-             (incf (text-style-bindings medium))
-             (funcall continuation))
-        (decf (text-style-bindings medium)))
-      ;; Drawing options put the text style back that they found.
-      (let ((followed (followed-text-style medium)))
-        (unwind-protect (funcall continuation)
-          (when (eq (medium-text-style medium) followed)
-            (setf (medium-text-style medium) (followed-text-style medium)))))))
-
-(defmethod invoke-with-drawing-options :around
-    ((medium recording-medium) continuation
-     &key text-style text-family text-face text-size &allow-other-keys)
-  (declare (ignore continuation))
-  (call-with-options-on-recording-medium
-   #'call-next-method medium (or text-style text-family text-face text-size)))
-
 ;;; We don't use ALLOCATE-MEDIUM, because we are not interested in the medium
 ;;; specialized by the backend. This faux medium is used only for recording.
 ;;; Some queries are an exceptions handled by the stream. -- jd 2024-11-13
 (defgeneric make-context-medium (stream)
   (:method (stream)
-    (make-instance 'recording-medium :port (port stream) :stream stream)))
+    (make-instance 'basic-medium :port (port stream) :stream stream)))
 
 (defmethod slot-unbound ((class standard-class)
                          (self tls-record-context)
@@ -251,16 +225,6 @@ add output recording facilities. It is not instantiable."))
           (unless (eq (followed-text-style medium) (stream-own-text-style stream))
             (follow-text-style medium stream))
           medium)
-        (call-next-method))))
-
-(defmethod invoke-with-drawing-options :around
-    ((stream standard-output-recording-stream) continuation
-     &key text-style text-family text-face text-size &allow-other-keys)
-  (declare (ignore continuation))
-  (let ((medium (sheet-medium stream)))
-    (if (typep medium 'recording-medium)
-        (call-with-options-on-recording-medium
-         #'call-next-method medium (or text-style text-family text-face text-size))
         (call-next-method))))
 
 ;;; TLS accessors
@@ -433,10 +397,9 @@ add output recording facilities. It is not instantiable."))
           (let ((medium (make-context-medium stream))
                 (outer-medium (sheet-medium stream)))
             (setf (graphics-state medium) outer-medium)
-            (if (typep outer-medium 'recording-medium)
-                (setf (followed-text-style medium) (followed-text-style outer-medium)
-                      (text-style-bindings medium) (text-style-bindings outer-medium))
-                (setf (followed-text-style medium) (stream-own-text-style stream)))
+            (setf (followed-text-style medium) (or (followed-text-style outer-medium)
+                                                   (stream-own-text-style stream))
+                  (text-style-bindings medium) (text-style-bindings outer-medium))
             (with-stream-context stream
                 ((draw-p draw)
                  (save-p save)
