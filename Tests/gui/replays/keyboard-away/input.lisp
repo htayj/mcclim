@@ -92,6 +92,13 @@
   (xd "type" "--delay" 14 text)
   (settle))
 
+(defun check-windows-apart ()
+  "Bringing a covered window to the front would lose drawings for another reason."
+  (let ((line (find "X=" (xd "getwindowgeometry" "--shell" *foreign-window*)
+                    :test #'uiop:string-prefix-p)))
+    (unless (< 640 (parse-integer line :start 2))
+      (error "The foreign window may cover the program: ~A" line))))
+
 (defun check-field ()
   (click-on "one")
   (changes)
@@ -221,6 +228,7 @@
         *keyboard-window* *win*
         *foreign-window* (window-named "^Foreign$"))
   (come-back)
+  (check-windows-apart)
   (check-field)
   (check-unrecorded-drawing)
   (check-composition)

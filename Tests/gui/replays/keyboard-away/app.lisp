@@ -13,7 +13,9 @@
                                      :width 200 :height 100
                                      :background (xlib:screen-white-pixel screen))))
     (setf (xlib:wm-name window) "Foreign"
-          (xlib:wm-hints window) (xlib:make-wm-hints :input :on))
+          (xlib:wm-hints window) (xlib:make-wm-hints :input :on)
+          (xlib:wm-normal-hints window)
+          (xlib:make-wm-size-hints :user-specified-position-p t :x 900 :y 600))
     window))
 
 (defun grab-keyboard ()
