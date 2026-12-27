@@ -28,8 +28,9 @@
       (setf (gethash clim-object clim->resource) object))))
 
 (defun deregister-resource (manager object)
-  (with-slots (clim->resource sdl2->resource) manager
+  (with-slots (clim->resource sdl2->resource sdl2->manager) manager
     (remhash (sdl2-resource-id object) sdl2->resource)
+    (remhash (sdl2-resource-id object) sdl2->manager)
     (remhash (sdl2-resource-clim-object object) clim->resource))
   nil)
 
@@ -59,8 +60,10 @@
   (log:info "Freeing resources of ~s." manager)
   (loop with clim->resource = (slot-value manager 'clim->resource)
         with sdl2->resource = (slot-value manager 'sdl2->resource)
+        with sdl2->manager = (slot-value manager 'sdl2->manager)
         for resource being each hash-value of clim->resource
         do (free-sdl2-resource resource)
+           (remhash (sdl2-resource-id resource) sdl2->manager)
         finally (clrhash clim->resource)
                 (clrhash sdl2->resource)))
 

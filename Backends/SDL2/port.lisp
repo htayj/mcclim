@@ -57,8 +57,8 @@
   ;; Close the SDL2 loop only after the last port is destroyed.
   (when (member port (sdl2-clients port))
     (clim-sys:with-lock-held ((main-thread-lock port))
-      (when (climi::port-alive-p port)
-        (clim-free-port port))
+      (unless (typep (climi::port-termination port) 'sdl2-connection-lost)
+        (sdl2-free-port port :synchronize t))
       (alx:removef (sdl2-clients port) port)
       (when (null (sdl2-clients port))
         (%quit-port port))))
@@ -85,23 +85,31 @@
   "What SDL2 takes as a timeout, a non-negative int."
   (alx:clamp (ceiling (* 1000 (- deadline (seconds-now)))) 0 (1- (expt 2 31))))
 
-(defmethod process-next-event ((port sdl2-port) &key wait-function timeout)
+(defmethod climi::port-processes ((port sdl2-port))
+  (alx:when-let ((process (main-thread port)))
+    (list* process (call-next-method))))
+
+(defun handle-next-sdl2-event (port &key wait-function timeout)
   (let ((*sdl2-port* port)
         (deadline (and timeout (+ (seconds-now) (rational timeout)))))
     (loop (multiple-value-bind (result reason)
               (%next-sdl2 wait-function (and deadline (milliseconds-until deadline)))
             (cond ((eventp result)
-                   (distribute-event (port (event-sheet result)) result)
-                   (return-from process-next-event
+                   (alx:when-let ((port (port (event-sheet result))))
+                     (distribute-event port result))
+                   (return-from handle-next-sdl2-event
                      (values t reason)))
                   ((or (eq reason :wait-function)
                        (and (eq reason :timeout)
                             (or (null deadline) (>= (seconds-now) deadline))))
-                   (return-from process-next-event
+                   (return-from handle-next-sdl2-event
                      (values result reason)))
                   ((member reason '(:clim-sdl2-exit-port :clim-sdl2-connection-lost))
-                   (return-from process-next-event
+                   (return-from handle-next-sdl2-event
                      (values result reason))))))))
+
+(defmethod process-next-event ((port sdl2-port) &key wait-function timeout)
+  (handle-next-sdl2-event port :wait-function wait-function :timeout timeout))
 
 ;;; SDL is started either in a thread-safe loop or in a single thread. In the
 ;;; latter case it is the user responsibility to call PROCESS-NEXT-EVENT
@@ -158,8 +166,9 @@
              (loop
                (when exit-port
                  (return-from %loop-port))
+               ;; All ports share this loop, and PORT may be destroyed before the others.
                (with-simple-restart (ignore "Ignore error and continue.")
-                 (process-next-event port)))))
+                 (handle-next-sdl2-event port)))))
       (log:info "SDL2 loop stopped.")
       (unless *process-exits-p*
         (%quit-sdl2))
