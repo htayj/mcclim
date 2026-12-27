@@ -208,3 +208,9 @@
 (define-regression formatting.character-width.is-the-advance.newline
   formatting.character-width.is-the-advance
   #\Newline (:text-style :fix :roman 14) (:text-style :fix :roman 14) nil)
+
+(define-regression formatting.table.text-goes-on-at-the-last-line.two-rows
+    formatting.table.text-goes-on-at-the-last-line
+  (:table (:options 5 5 nil)
+   (:row (:cell (:box 10 10) :left :top)) (:row (:cell (:box 20 30) :left :top)))
+  1)

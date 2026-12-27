@@ -131,3 +131,10 @@
   (lambda (text-style sheet character)
     (climi::with-metrics-medium (medium sheet)
       (climb:text-style-character-width text-style medium character))))
+
+(define-planted-defect formatting.table-is-a-word-of-its-line
+    (:suite :mcclim.properties.formatting :function climi::format-insert-table)
+  (lambda (record stream move-cursor)
+    (if move-cursor
+        (climi::format-insert-record record stream t)
+        (call-original record stream move-cursor))))

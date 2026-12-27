@@ -624,6 +624,124 @@ to the right and lower side."
                      (first-difference new expected)))))
         (destroy-redisplay-stream stream)))))
 
+;;; Output after a table
+
+(defvar *after-cached* t
+  "False to display without UPDATING-OUTPUT.")
+
+(defmacro after-cached ((stream id value) &body body)
+  `(flet ((display () ,@body))
+     (if *after-cached*
+         (updating-output (,stream :unique-id ,id :id-test #'equal
+                                   :cache-value ,value :cache-test #'equal)
+           (display))
+         (display))))
+
+(defun after-cell (stream value)
+  (formatting-cell (stream) (redisplay-write-text stream value)))
+
+(defun after-table (stream rows)
+  (formatting-table (stream)
+    (dolist (row rows)
+      (after-cached (stream (first row) row)
+        (formatting-row (stream)
+          (after-cell stream (third row))
+          (after-cell stream 1))))))
+
+(defun after-shape (stream shape rows)
+  (ecase shape
+    (:rows (after-table stream rows))
+    (:columns
+     (formatting-table (stream)
+       (dolist (row rows)
+         (after-cached (stream (first row) row)
+           (formatting-column (stream)
+             (after-cell stream (third row))
+             (after-cell stream 1))))))
+    (:cells
+     (formatting-table (stream)
+       (dolist (row rows)
+         (formatting-row (stream)
+           (after-cached (stream (first row) row) (after-cell stream (third row)))
+           (after-cell stream 1)))))
+    (:whole
+     (after-cached (stream :whole rows) (after-table stream rows)))
+    (:item-list
+     (formatting-item-list (stream :n-columns 2)
+       (dolist (row rows)
+         (after-cached (stream (first row) row) (after-cell stream (third row))))))
+    (:table-in-table
+     (formatting-table (stream)
+       (dolist (row rows)
+         (after-cached (stream (list :outer (first row)) rows)
+           (formatting-row (stream)
+             (after-cell stream (third row))
+             (formatting-cell (stream) (after-table stream (list row row))))))))
+    (:border
+     (surrounding-output-with-border (stream) (after-table stream rows)))
+    (:whole-border
+     (after-cached (stream :whole rows)
+       (surrounding-output-with-border (stream) (after-table stream rows))))
+    (:graph
+     (format-graph-from-roots
+      (list rows)
+      (lambda (node stream)
+        (let ((value (if (consp (first node)) 0 (third node))))
+          (after-cached (stream (first node) node) (redisplay-write-text stream value))))
+      (lambda (node) (when (consp (first node)) node))
+      :stream stream))))
+
+(defun after-following (stream following)
+  (ecase following
+    (:text (redisplay-write-text stream 1))
+    (:line (terpri stream) (redisplay-write-text stream 1))
+    (:cached-line
+     (after-cached (stream :following 1) (terpri stream) (redisplay-write-text stream 1)))))
+
+(defun after-display (stream shape following rows)
+  "Return the cursor after the shape and at the end."
+  (with-drawing-options (stream :text-style *redisplay-text-style*)
+    (redisplay-write-text stream 2)
+    (terpri stream)
+    (when rows
+      (after-shape stream shape rows))
+    (let ((after (redisplay-cursor stream)))
+      (after-following stream following)
+      (list after (redisplay-cursor stream)))))
+
+(defproperty redisplay.after-table.equals-plain-output
+    ((shape (gen-member :rows :columns :cells :whole :item-list :table-in-table :border
+                        :whole-border :graph))
+     (following (gen-member :text :line :cached-line))
+     (document (gen-redisplay-document :kinds '(:text)))
+     (script (gen-redisplay-script :kinds '(:text))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (classify shape)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(200 200)))
+          (rows (realize document))
+          (cursors '()))
+      (flet ((check (what)
+               (finish-output stream)
+               (let* ((*after-cached* nil)
+                      (plain (make-redisplay-stream port '(200 200)))
+                      (expected (after-display plain shape following rows)))
+                 (finish-output plain)
+                 (holds (equal cursors expected) "~A: ~S instead of ~S" what cursors expected)
+                 (holds (zerop (image-diff-count (redisplay-image stream)
+                                                 (redisplay-image plain)))
+                        "~A: another picture" what)
+                 (destroy-redisplay-stream plain))))
+        (let ((record (updating-output (stream :unique-id :document)
+                        (setf cursors (after-display stream shape following rows)))))
+          (check :first)
+          (dolist (step (realize script))
+            (dolist (edit step)
+              (setf rows (redisplay-edit-rows rows edit)))
+            (redisplay record stream)
+            (check step))))
+      (destroy-redisplay-stream stream))))
+
 ;;; How often a redisplay paints
 
 (defvar *redisplay-painted* '()
