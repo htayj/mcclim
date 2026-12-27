@@ -152,3 +152,8 @@
   redisplay.shows-what-a-repaint-shows
   ((:piece 0 :translucent 0 6 3) (:piece 1 :border 0 0 0))
   ((:piece-edit :highlight 2 0 0) (:piece-edit :swap 2 1 0)) 5 t)
+
+(define-regression redisplay.shows-what-a-repaint-shows.change-where-an-outline-was
+  redisplay.shows-what-a-repaint-shows
+  ((:piece 0 :solid 0 0 0) (:piece 1 :solid 1 4 4))
+  ((:piece-edit :highlight 0 0 0) (:piece-edit :place 0 40 40) (:piece-edit :value 1 1 0)) 5 t)
