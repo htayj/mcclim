@@ -937,6 +937,83 @@ system and SDL2, ran `prepare-for-save` and `prepare-classes`, then saved. After
 restart, constructing the sample frame twice made zero calls to `walk-classes`,
 including on the first construction.
 
+## What stays in the heap
+
+At `f8044462` we saved a fresh SBCL 2.6.8 image after loading just one
+light system, without calling `prepare-for-save`. We restarted it under
+Xvfb. These are **dynamic space in decimal MB after two full collections**,
+not core file size, process RSS, foreign memory or X server resources.
+The first row precedes loading the probe and defining the test frame.
+The remaining rows are successive checkpoints in one process per backend.
+
+| Checkpoint | CLX-TTF | SDL2 |
+|---|---:|---:|
+| Light system loaded | 61.91 | 68.36 |
+| With probe and frame definition | 62.47 | 68.78 |
+| First five-pane frame open | 67.05 | 75.32 |
+| One more opened and closed | 67.28 | 75.54 |
+| 100 more opened and closed in all | 67.33 | 75.58 |
+| 10,000 lines in a pane | 82.62 | 90.75 |
+| After `window-clear` | 67.76 | 76.01 |
+| After another 10,000 lines and clear | 67.76 | 76.01 |
+| 50-row table, after ten incremental redisplays | 68.81 | 77.05 |
+| After 1,000 redisplays | 68.57 | 76.80 |
+| After 5,000 | 68.81 | 77.06 |
+| After 10,000 | 68.58 | 76.81 |
+| After 15,000 | 68.81 | 77.06 |
+| After 20,000 | 68.62 | 76.83 |
+
+The first frame stayed open. It had four application panes and an
+interactor at 800 by 600. All frames ran their usual command loop. Each
+additional frame handled a queued event before we asked it to exit,
+joined its process and checked that it was disowned. Weak pointers to
+all 100 frames, their top sheets and one pane each were empty on both
+backends. One finished thread object remained on each. `search-roots`
+found it in SBCL's list of joinable threads, not a list of frames.
+Three Lisp threads were running, as for the first window. Open file
+descriptors stayed at nine on CLX and ten on SDL2, returning to six
+when we closed the first window and its port.
+
+On the frame thread we wrote numbered lines with output buffered and
+end-of-page action `:allow`. The history held 10,000 records, then zero
+after clearing. The second cycle left only 128 more bytes on CLX and 256
+on SDL2. We used a different pane for incremental redisplay. Each row had
+three text cells and a rectangle. A pass changed one string, rotating
+through the rows, and forced frame output. The row bodies ran 20,050
+times: 50 initially and once per pass. **The heap did not grow with the
+number of redisplays.** Cumulative allocation, including the probes, was
+17.80 GB on CLX and 17.90 GB on SDL2. That is about 890 and 895 KB per
+pass, mostly garbage rather than retained records.
+
+### What the object counts show
+
+We repeated the first part with 500 more frames, a fixed ring of weak
+pointers for the last 100, and 1,000 redisplays. For this check we walked
+the allocation bitmap across dynamic space. On this mark-region build of
+SBCL the ordinary heap walk missed some objects, including known live
+rows. We also counted the records directly through the output history.
+Object sizes below do not include unused space on partially filled pages.
+
+* Opening the first window added about 60,000 conses, 12,000 strings,
+  7,200 closures, 1,200 PCL caches and 2,400 fast method calls on each
+  backend. SDL2 also added 1.93 MB of 32-bit pixel arrays. One 800 by 600
+  image alone takes 1.92 MB. These costs did not repeat with each frame.
+* Between frames 100 and 500 the net size of objects grew by 112 bytes
+  on SDL2, but **26,016 bytes on CLX**. Of that, 19,104 bytes were 398
+  more `xlib:window` objects, including 200 in the last 200 frames.
+  A dead frame need not mean a dead window entry.
+* Each line had a text record, a drawing record, a cursor and an entry in
+  the spatial index. After clearing, no lines remained. The empty index
+  still had room for 10,444 keys and held 274,512 bytes of hash table
+  vectors, up from 224 bytes. We also found 130 more glyphs and 278 more
+  outline control points. A second batch left the same object counts and
+  sizes. This is capacity for reuse, not another copy of each batch.
+* At passes 100 and 1,000 the history contained 50 row records, 200 cell
+  records and 51 updating records. The only net increase in the heap
+  walk on either backend was a semaphore, its mutex and a wait queue
+  (128 bytes in all). The probe itself uses a semaphore to wait for the
+  frame thread.
+
 ## Opening a window that scrolls
 
 This is a separate test of opening and closing an **additional** window,
