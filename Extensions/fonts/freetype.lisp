@@ -16,7 +16,8 @@
     (setf *saved-freetype* t))
 
   (defun prepare-freetype-for-save ()
-    (pushnew 'mark-saved-freetype sb-ext:*init-hooks*))
+    (setf sb-ext:*init-hooks* (cons 'mark-saved-freetype
+                                   (remove 'mark-saved-freetype sb-ext:*init-hooks*))))
 
   (pushnew 'prepare-freetype-for-save sb-ext:*save-hooks*))
 

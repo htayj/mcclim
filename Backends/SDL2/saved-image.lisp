@@ -44,8 +44,10 @@
   ;; An application hook may open a window immediately. The port logs its
   ;; first request, so log4cl must also have replaced its saved console.
   (let ((hooks (remove 'restore-sdl2-state sb-ext:*init-hooks*)))
-    (when (member 'log4cl-impl::init-hook hooks)
-      (setf hooks (cons 'log4cl-impl::init-hook (remove 'log4cl-impl::init-hook hooks))))
-    (setf sb-ext:*init-hooks* (cons 'restore-sdl2-state hooks))))
+    (setf sb-ext:*init-hooks*
+          (if (member 'log4cl-impl::init-hook hooks)
+              (list* 'log4cl-impl::init-hook 'restore-sdl2-state
+                     (remove 'log4cl-impl::init-hook hooks))
+              (cons 'restore-sdl2-state hooks)))))
 
 (pushnew 'prepare-sdl2-for-save sb-ext:*save-hooks*)
