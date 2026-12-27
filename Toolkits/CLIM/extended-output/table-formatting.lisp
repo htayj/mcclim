@@ -412,9 +412,13 @@ and cell still has its own viewport starting at zero."
   (stream-close-text-output-record stream)
   (multiple-value-bind (x y) (stream-cursor-position stream)
     (lambda (stream)
-      (with-temporary-margins (stream :left `(:absolute ,x) :top `(:absolute ,y))
-        (setf (stream-cursor-position stream) (values x y))
-        (funcall body stream)))))
+      ;; Move the whole page so borders and text between rows wrap as before.
+      (with-bounding-rectangle* (:width width :height height) (stream-page-region stream)
+        (with-temporary-margins (stream :left `(:absolute ,x) :top `(:absolute ,y)
+                                        :right `(:absolute ,(+ x width))
+                                        :bottom `(:absolute ,(+ y height)))
+          (setf (stream-cursor-position stream) (values x y))
+          (funcall body stream))))))
 
 (define-formatting-macro (formatting-table standard-table-output-record :at-cursor t)
     ((move-cursor :default t :passp nil)
