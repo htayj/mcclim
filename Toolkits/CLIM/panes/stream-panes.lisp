@@ -141,6 +141,28 @@
 (defmethod scroll-quantum ((sheet clim-stream-pane))
   (stream-line-height sheet))
 
+(defun visible-cursor-regions (pane)
+  "The places in view where the history of PANE has a cursor that is on."
+  (let ((view (or (pane-viewport-region pane) (sheet-region pane)))
+        (regions '()))
+    (labels ((visit (record)
+               (if (typep record 'standard-displayed-output-record)
+                   (let ((ink (displayed-output-record-ink record)))
+                     (when (and (typep ink 'cursor-ink)
+                                (eq (cursor-visibility (cursor-ink-cursor ink)) :on))
+                       (push (bounding-rectangle record) regions)))
+                   (map-over-output-records-overlapping-region #'visit record view))))
+      (with-stream-history-locked (pane :visible-cursor-regions)
+        (visit (stream-output-history pane))))
+    regions))
+
+;;; What was drawn without being recorded is lost where the pane is repainted.
+(defmethod note-input-focus-changed :after ((pane clim-stream-pane) state)
+  (declare (ignore state))
+  (when (sheet-grafted-p pane)
+    (dolist (region (visible-cursor-regions pane))
+      (dispatch-repaint pane region))))
+
 (defmethod handle-event ((sheet clim-stream-pane)
                          (event window-manager-focus-event))
   (when-let ((port (port sheet)))

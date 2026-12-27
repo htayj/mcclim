@@ -100,7 +100,7 @@
                                        :title (or name title)
                                        :style style
                                        :message-text-style text-style)))
-    (run-frame-top-level frame)
+    (run-own-frame frame)
     (slot-value frame 'return-value)))
 
 (defmethod frame-manager-select-file

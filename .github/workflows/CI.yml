@@ -166,8 +166,6 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    # Until every failure with a window manager is known.
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -193,8 +191,6 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    # Until every failure with a window manager is known.
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
