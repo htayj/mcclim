@@ -1,0 +1,35 @@
+(in-package "CLIM-USER")
+
+(defun watch-root ()
+  (let* ((name (uiop:getenv "DISPLAY"))
+         (display (xlib:open-display "" :display (parse-integer name :start (1+ (position #\: name))
+                                                                     :junk-allowed t)))
+         (root (xlib:screen-root (xlib:display-default-screen display))))
+    (setf (xlib:window-event-mask root) '(:substructure-notify))
+    (xlib:display-finish-output display)
+    (clim-sys:make-process
+     (lambda ()
+       (loop
+         (xlib:event-case (display :force-output-p t :discard-p t)
+           (:create-notify (window x y)
+             (gui-log:note "X PLACE ~D ~D ~D" (xlib:window-id window) x y) t)
+           (:map-notify (window)
+             (gui-log:note "X MAP ~D" (xlib:window-id window)) t)
+           (:configure-notify (window x y)
+             (gui-log:note "X PLACE ~D ~D ~D" (xlib:window-id window) x y) t)))))))
+
+(watch-root)
+
+(define-application-frame placed () ()
+  (:pane :interactor) (:geometry :left 300 :top 250 :width 400 :height 200))
+(define-application-frame unplaced () ()
+  (:pane :interactor) (:geometry :width 400 :height 200))
+(define-application-frame fixed () ()
+  (:pane :interactor) (:geometry :left 300 :top 250 :width 400 :height 200) (:resize-frame nil))
+
+(dolist (name '(placed unplaced fixed))
+  (gui-log:note "OPEN ~A" name)
+  (let ((frame (make-application-frame name)))
+    (clim-sys:make-process (lambda () (sleep 3) (frame-exit frame)))
+    (run-frame-top-level frame)))
+(gui-log:note "STOPPED")

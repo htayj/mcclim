@@ -69,8 +69,6 @@ A slanted sheet has a transformation that is not rectilinear, such as a rotation
   each pixel. Their common outline is no longer computed.
 - On CLX the edges of nested clips are off by less than a pixel. The X server draws the masks
   with corners at whole pixels.
-- The dashes of a rectangle start at another corner if its medium mirrors than if its sheet does:
-  `repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner`, a known failure.
 - The renderer scales the thickness of a line with the sheet, CLX does not.
 - A pane that is disowned leaves its picture until its parent is repainted.
 

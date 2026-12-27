@@ -197,7 +197,11 @@
 (defproperty layout.batch.resize-frame ((tree (gen-layout-tree)) (changes (gen-layout-changes)))
     (:suite :mcclim.properties.layout :cost :heavy)
   (layout-with-frame (frame tree)
-    (holds (= 1 (layout-count-batched frame changes :resize-frame t)))))
+    (holds (= 1 (layout-count-batched frame changes :resize-frame t)))
+    (let ((leaves (length (layout-leaves (frame-panes frame)))))
+      (loop for (index leaf) in changes
+            do (setf tree (layout-replace-leaf tree (mod index leaves) leaf))))
+    (holds (equal (layout-fresh-geometry tree) (layout-frame-geometry frame)))))
 
 (defproperty layout.batch.keep-frame-size
     ((tree (gen-layout-tree :kinds '(:leaf :box :wrapper))) (changes (gen-layout-changes)))
