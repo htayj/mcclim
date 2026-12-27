@@ -286,6 +286,7 @@ and raster images are for output.
 - Fonts follow the resolution of the screen, or 96 dots per inch. It was fixed at 72.
 - Windows send map and unmap events, and `bury-frame` works on X11.
 - Any process can make requests. An error in one is signaled in the process that made it.
+- A failed request to the X server goes to the log. It ended the whole program before.
 - Menus are not managed by the window manager, as on CLX. The class of a window is the name of its
   frame, so rules of a window manager for the old name no longer match.
 - A window whose frame gives no place is put where the window manager wants it.
