@@ -5,6 +5,7 @@
 (define-application-frame ending-frame ()
   ((port-to-end :initform nil :accessor ending-port-to-end)
    (seconds :initform nil :accessor ending-seconds)
+   (lost-when-opened :initform nil :accessor ending-lost-when-opened)
    (started :initform (sb-thread:make-semaphore) :reader ending-started)
    (gate :initform (sb-thread:make-semaphore) :reader ending-gate))
   (:menu-bar nil)
@@ -45,6 +46,10 @@
 
 (defun ending-lost ()
   (make-condition 'ending-connection-lost))
+
+(defmethod enable-frame :after ((frame ending-frame))
+  (when (shiftf (ending-lost-when-opened frame) nil)
+    (error (ending-lost))))
 
 (define-ending-frame-command com-meet-lost-connection ()
   (error (ending-lost)))
@@ -196,6 +201,17 @@
       (ending-check-gone frame manager)
       (ending-check-runs-again frame))))
 
+(defproperty robust.ended-port.loss-while-a-frame-opens-is-reported-once ()
+    (:suite :mcclim.properties.robust :cost :heavy)
+  (with-ending-port (port manager)
+    (let ((frame (ending-make-frame manager :disabled)))
+      (setf (ending-lost-when-opened frame) t)
+      (holds (equal (ending-join (ending-start frame)) '(:returned 1)))
+      (climi::forget-port port)
+      (holds (not (climi::port-alive-p port)))
+      (ending-check-gone frame manager)
+      (ending-check-runs-again frame))))
+
 (defproperty robust.ended-port.does-not-wait-for-ever ()
     (:suite :mcclim.properties.robust :cost :heavy)
   (with-ending-port (port manager)
@@ -310,6 +326,9 @@
 (define-regression robust.ended-port.request-beside-a-frame-loses-it-quietly.pin
     robust.ended-port.request-beside-a-frame-loses-it-quietly
   :enabled)
+
+(define-regression robust.ended-port.loss-while-a-frame-opens-is-reported-once.pin
+    robust.ended-port.loss-while-a-frame-opens-is-reported-once)
 
 (define-regression robust.ended-port.request-that-loses-it-is-reported-once.pin
     robust.ended-port.request-that-loses-it-is-reported-once)

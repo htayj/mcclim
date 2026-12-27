@@ -18,7 +18,8 @@ frame of the port now ends `:disowned`, without a frame manager. It can run agai
 - `destroy-frame` does nothing for a frame without a frame manager. Code that destroys the port first
   and the frame afterwards works.
 - When the connection is lost, a running frame signals `climi::frame-port-terminated` once, as before.
-  This now also holds when a command or a display function is the first to meet the lost connection.
+  This now also holds when a command, a display function or the opening of the window is the
+  first to meet the lost connection.
   Before, the application got the error of the backend there, on CLX `xlib:closed-display`.
   Idle frames are now disowned too.
 - A window of `open-window-stream` is closed with its port, and its event process ends.
@@ -49,8 +50,3 @@ The properties are in `Tests/properties/robust/ended-ports.lisp` and use the nul
 `port-ended` runs on CLX and SDL2: idle and running frames, a command that does not return, a port
 destroyed by its event process, and frames that run again on a new port. On SDL2 a second port goes
 on after the first is destroyed. On CLX the replay also ends an X server of its own.
-
-## What is not covered
-
-When the connection is lost while a frame is still opening its window, the application gets the error
-of the backend, as before.

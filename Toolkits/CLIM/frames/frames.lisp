@@ -839,6 +839,35 @@ and leave FRAME and the frames that called it."))
     (when (sheet-ancestor-p sheet window)
       sheet)))
 
+(defun leave-frame-without-port (frame condition)
+  "Leave FRAME if CONDITION comes from a request that failed because its port was destroyed or lost."
+  (when-let* ((manager (frame-manager frame))
+              (port (port manager)))
+    (let ((lost (port-connection-lost-p port condition)))
+      (when lost
+        (port-terminated port condition))
+      (cond ((not (port-destroyed-p port))
+             (when lost
+               (frame-terminated frame condition)))
+            ((or lost
+                 (and (typep condition 'port-is-terminated)
+                      (eq (port-is-terminated-port condition) port)))
+             (signal 'frame-exit :frame frame))))))
+
+(defun call-until-port-ends (frame function)
+  "Call FUNCTION, which opens and runs FRAME, until it returns, FRAME exits or its port has ended."
+  (block nil
+    (handler-bind ((frame-exit (lambda (condition)
+                                 (when (eq (frame-exit-frame condition) frame)
+                                   (return)))))
+      ;; A handler does not see the others of its own HANDLER-BIND, and this one signals FRAME-EXIT.
+      (handler-bind ((error (lambda (condition)
+                              (leave-frame-without-port frame condition))))
+        (funcall function)))))
+
+(defmacro until-port-ends ((frame) &body body)
+  `(call-until-port-ends ,frame (lambda () ,@body)))
+
 (defun run-taken-frame (frame port continuation)
   "Open FRAME, call CONTINUATION until the top level returns, and close FRAME."
   (let ((*application-frame* frame)
@@ -860,7 +889,7 @@ and leave FRAME and the frames that called it."))
        frame
        (lambda ()
          (unwind-protect
-              (progn
+              (until-port-ends (frame)
                 (when (eq original-state :disowned)
                   (adopt-frame (or (frame-manager frame)
                                    (find-frame-manager :port port))
@@ -896,8 +925,9 @@ and leave FRAME and the frames that called it."))
                                           (orf focus-before before))))))
                                 (return-from run-frame-loop
                                   (funcall continuation))))))))
-           (when focus-before
-             (stream-set-input-focus focus-before))
+           (when-let ((port (and focus-before (port focus-before))))
+             (when-port-alive (port)
+               (stream-set-input-focus focus-before)))
            (setf (frame-process frame) nil)
            (if (or (eq original-state :disowned)
                    (eq (frame-ending-p frame) :destroy))
@@ -907,29 +937,9 @@ and leave FRAME and the frames that called it."))
                             (member original-state '(:enabled :shrunk)))
                  (disable-frame frame)))))))))
 
-(defun call-until-port-ends (frame function)
-  "Call FUNCTION. Leave FRAME when a request fails because its port was destroyed or lost."
-  (let ((port (and (frame-manager frame) (port (frame-manager frame)))))
-    (handler-bind ((error (lambda (condition)
-                            (when port
-                              (let ((lost (port-connection-lost-p port condition)))
-                                (when lost
-                                  (port-terminated port condition))
-                                (cond ((not (port-destroyed-p port))
-                                       (when lost
-                                         (frame-terminated frame condition)))
-                                      ((or lost
-                                           (and (typep condition 'port-is-terminated)
-                                                (eq (port-is-terminated-port condition) port)))
-                                       (signal 'frame-exit :frame frame))))))))
-      (funcall function))))
-
 (defmethod run-frame-top-level :around ((frame application-frame) &key port)
   (when (take-frame frame)
-    (unwind-protect (run-taken-frame frame port
-                                     (lambda ()
-                                       (call-until-port-ends
-                                        frame (lambda () (call-next-method)))))
+    (unwind-protect (run-taken-frame frame port (lambda () (call-next-method)))
       (setf (frame-runner frame) nil))))
 
 (defparameter +default-prompt-style+ (make-text-style nil :bold nil))
