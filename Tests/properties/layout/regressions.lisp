@@ -258,13 +258,19 @@
     layout.colors.setters-show-at-once
   (((application-pane :display-function display-color-text) nil nil nil)
    ((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil))
-  (nil nil nil) (#.+white+ #.+black+ (:fix :bold 14)) t)
+  (nil nil nil) (#.+white+ #.+black+ (:fix :bold 14)) t nil)
 
 (define-regression layout.colors.setters-show-at-once.present-panes
     layout.colors.setters-show-at-once
   (((application-pane :display-function display-color-text) nil nil nil)
    ((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil))
-  (nil nil nil) (#.+white+ #.+black+ nil) nil)
+  (nil nil nil) (#.+white+ #.+black+ nil) nil nil)
+
+(define-regression layout.colors.setters-show-at-once.reinitialized
+    layout.colors.setters-show-at-once
+  (((application-pane :display-function display-color-text) nil nil nil)
+   ((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil))
+  (nil nil nil) (#.+white+ #.+black+ nil) nil t)
 
 (define-regression layout.colors.dialogs-take-them-from-the-calling-frame.pin
     layout.colors.dialogs-take-them-from-the-calling-frame
@@ -283,3 +289,11 @@
 (define-regression layout.colors.panes-without-a-frame-answer.pin
     layout.colors.panes-without-a-frame-answer
   climi::push-button-pane)
+
+(define-regression layout.colors.accessors-of-a-program-are-its-own.pin
+    layout.colors.accessors-of-a-program-are-its-own
+  #.+red+ (:fix :bold 14))
+
+(define-regression layout.colors.initargs-of-a-program-reach-the-panes-too.pin
+    layout.colors.initargs-of-a-program-reach-the-panes-too
+  #.+red+ #.+black+)

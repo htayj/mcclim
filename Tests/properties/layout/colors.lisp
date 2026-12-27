@@ -213,11 +213,17 @@
     ((panes (tuple (gen-color-pane) (gen-color-pane) (gen-color-pane)))
      (old (gen-color-options))
      (new (gen-color-options))
-     (absent (gen-boolean)))
+     (absent (gen-boolean))
+     (reinitialize (gen-boolean)))
     (:suite :mcclim.properties.layout :cost :heavy)
   (with-color-frame (wanted panes new :current-layout 'all)
     (with-color-frame (frame panes old :current-layout (if absent 'one 'all))
-      (let ((drawn (color-drawing (lambda () (set-frame-options frame new)))))
+      (let ((drawn (color-drawing (lambda ()
+                                    (if reinitialize
+                                        (reinitialize-instance
+                                         frame :foreground (first new) :background (second new)
+                                               :text-style (third new))
+                                        (set-frame-options frame new))))))
         (map-over-sheets
          (lambda (sheet)
            (when (typep sheet 'climi::basic-pane)
@@ -309,3 +315,60 @@
                            when (and (eq sheet stream) (eq kind :text))
                              collect ink)))
           (holds (equalp wanted drawn) "The lines are ~S and not ~S" drawn wanted))))))
+
+;;; Programs that use the names of the options for something of their own.
+
+(define-application-frame own-accessors-frame ()
+  ((foreground :initform +red+ :accessor frame-foreground)
+   (background :initform +green+ :accessor frame-background)
+   (text-style :initform '(:fix :bold 14) :accessor frame-text-style))
+  (:menu-bar nil)
+  (:panes (button (make-pane 'push-button :label "abc")))
+  (:layouts (default button)))
+
+(define-application-frame own-initargs-frame ()
+  ((ink :initarg :foreground :reader own-ink)
+   (ground :initarg :background :reader own-ground)
+   (style :initarg :text-style :reader own-style))
+  (:menu-bar nil)
+  (:panes (button (make-pane 'push-button :label "abc")))
+  (:layouts (default button)))
+
+(defun call-with-own-frame (function class &rest initargs)
+  (let ((frame (apply #'make-application-frame class
+                      :frame-manager (find-frame-manager
+                                      :port (find-port :server-path '(:null)))
+                      initargs)))
+    (unwind-protect (funcall function frame (find-pane-named frame 'button))
+      (destroy-frame frame))))
+
+(defproperty layout.colors.accessors-of-a-program-are-its-own
+    ((ink (gen-member +red+ +blue+ +white+)) (style (gen-member '(:fix :bold 14) '(:serif nil 5))))
+    (:suite :mcclim.properties.layout)
+  (call-with-own-frame
+   (lambda (frame pane)
+     (let ((before (list (pane-foreground pane) (pane-background pane) (pane-text-style pane))))
+       (setf (frame-foreground frame) ink
+             (frame-background frame) ink
+             (frame-text-style frame) style)
+       (holds (equal (list ink ink style)
+                     (list (frame-foreground frame) (frame-background frame)
+                           (frame-text-style frame))))
+       (holds (equal (list +black+ climi::*3d-normal-color*) (subseq before 0 2)))
+       (holds (equal before
+                     (list (pane-foreground pane) (pane-background pane)
+                           (pane-text-style pane))))))
+   'own-accessors-frame))
+
+(defproperty layout.colors.initargs-of-a-program-reach-the-panes-too
+    ((ink (gen-member +red+ +blue+ +white+)) (ground (gen-member +black+ +green+)))
+    (:suite :mcclim.properties.layout)
+  (let ((style (make-text-style :fix :bold 14)))
+    (call-with-own-frame
+     (lambda (frame pane)
+       (holds (equal (list ink ground style)
+                     (list (own-ink frame) (own-ground frame) (own-style frame))))
+       (holds (equal (list ink ground style)
+                     (list (pane-foreground pane) (pane-background pane)
+                           (pane-text-style pane)))))
+     'own-initargs-frame :foreground ink :background ground :text-style style)))

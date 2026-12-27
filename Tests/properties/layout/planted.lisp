@@ -208,3 +208,13 @@
     (if (pane-frame pane)
         (call-original pane)
         (values nil nil))))
+
+(define-planted-defect layout.panes-ask-the-accessors-of-the-program
+    (:suite :mcclim.properties.layout
+     :method (climi::frame-drawing-colors (climi::standard-application-frame)))
+  (lambda (frame)
+    (let ((foreground (frame-foreground frame))
+          (background (frame-background frame)))
+      (if (or foreground background)
+          (values foreground background)
+          (call-original frame)))))

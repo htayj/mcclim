@@ -1277,3 +1277,36 @@ these names, and the list has the keypad, Print and Pause too.
 - With `next` at `4ef4be04`: `scripts/test` PASS with 87 warnings as in the baseline, the suites input
   (175 checks), commands (62) and robust (250), all 53 planted defects of input by pins and at random, and
   7 older replays that use the keyboard on both backends.
+
+## Foreground, background and text style of a frame
+
+`:foreground`, `:background` and `:text-style` are options of `make-application-frame` now, as in
+Franz CLIM, with the readers and setters `frame-foreground`, `frame-background` and
+`frame-text-style`, exported from CLIM. A pane takes each of them from its own options, then from its
+frame, then from the default of its class. A setter shows at once, also in panes that the current layout
+does not show. Buttons, labels, scroll bars, the menu bar, the pointer documentation, menus and dialogs
+of the frame follow.
+
+- A `:default-initargs` of a class in a program counts as an option of the pane, as in Franz. The classes
+  of CLIM name their defaults with `pane-default-colors` and `pane-default-text-style` instead.
+- Foreground and background go together. A gadget that keeps its own background, such as the white text
+  field, keeps its foreground too. So does the highlight of a selected item.
+- If a program gives a pane only one of the two colours, the other is not adapted to it.
+- The medium gets the values when the pane is grafted and when a setter runs, not at each drawing.
+- Recorded output keeps the colours it was recorded with. A record without an ink of its own replays with
+  the foreground of the pane.
+
+### Behaviour changes that applications will notice
+
+- The three names are new in the package CLIM. A program can still have accessors with these names on its
+  own frame class. They answer its own callers; the panes do not ask them. SBCL gives no warning for that.
+  It warns of a redefinition for a function or a generic function of that name, and for a method on
+  `standard-application-frame` itself; the package is not locked.
+- If a slot of a frame in a program has the initarg `:foreground`, `:background` or `:text-style`, the slot
+  and the panes both get the value.
+- The slot and initarg `text-style` of the frame that `notify-user` makes is `message-text-style` now.
+
+### Differences
+
+- Menus and dialogs take the colours of the frame that calls them. In Franz they do not.
+- A pane does not take colours from the panes around it, only from its frame.
