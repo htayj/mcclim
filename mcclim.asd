@@ -86,6 +86,11 @@ interface management system."
 (defmethod perform :after ((op load-op) (c (eql (find-system :mcclim))))
   (pushnew :clim *features*)) ; The fact that CLIM itself is available is true when all is loaded.
 
+(defsystem "mcclim/prepare-image"
+  :description "Exercise common CLIM operations before saving an image."
+  :depends-on ("mcclim")
+  :components ((:file "Auxiliary/prepare-image")))
+
 (defsystem "mcclim/test"
   :depends-on ("mcclim"
                "mcclim-svg"
@@ -183,6 +188,7 @@ interface management system."
 (defsystem "mcclim/properties"
   :depends-on ("mcclim"
                "mcclim-raster-image"
+               "mcclim-svg"
                "mcclim/test-util"
                "alexandria"
                "fiveam"
@@ -309,7 +315,17 @@ interface management system."
                                            (:file "shown")
                                            (:file "thread-repaint")
                                            (:file "layouts")
-                                           (:file "redefinition"))))))
+                                           (:file "redefinition")))
+                             (:module "backend"
+                              :serial t
+                              :components ((:file "subjects")
+                                           (:file "scripted")
+                                           (:file "backends")
+                                           (:file "port")
+                                           (:file "graft")
+                                           (:file "refusals")
+                                           (:file "planted")
+                                           (:file "regressions"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-properties '#:run-properties)))
 

@@ -2,6 +2,7 @@
 @chapter Extensions
 
 @menu
+* Preparing a saved image::
 * Frame redefinition semantics::
 * Frame and sheet icons::
 * Frame and sheet names::
@@ -16,6 +17,31 @@
 * Additional arguments to drawing functions::
 * Gestures and Gesture Names extensions::
 @end menu
+
+@node Preparing a saved image
+@section Preparing a saved image
+
+SBCL builds some method dispatch code and constructors on first use.
+To do part of that work before saving an application, load the application
+and its backends, then evaluate these forms in order:
+
+@lisp
+(asdf:load-system "mcclim/prepare-image")
+(clim-extensions:prepare-for-save)
+@end lisp
+
+Use this for saved images only, before starting other work.  Then save
+as usual.  The function displays a table and several gadgets on a private
+null port and closes it.  It needs no display server.  It does not open
+your application, load its fonts or exercise native windows.  In a Lisp
+that you do not save, the cost of preparation can exceed the time saved
+when opening frames.  Loading @code{mcclim} alone does not run it.
+
+Close native ports before saving.  The SDL2 backend checks for open SDL2
+ports and restores its event registrations on restart, independently of
+preparation.  Use event names rather than saving numeric SDL event codes.
+The optional CLX FreeType backend cannot be saved; use the ordinary CLX
+TrueType backend instead.
 
 @node Frame redefinition semantics
 @section Frame redefinition semantics

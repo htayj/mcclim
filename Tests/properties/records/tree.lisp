@@ -64,6 +64,268 @@
     (:suite :mcclim.properties.records :cost :stateful :max-size 30)
   (records-check-every-step operations #'records-check-extents))
 
+;;; A tree of many records looks for its edges in the nodes of the spatial tree
+
+(defun records-column-p (value)
+  (and (= (length value) 6)
+       (every #'integerp value)
+       (notany #'minusp (cddr value))))
+
+(define-generator gen-records-columns () (lambda (value) (every #'records-column-p value))
+  (list (tuple (gen-records-coordinate) (gen-integer-in -200 200)
+               (gen-integer-in 0 12) (gen-integer-in 0 12)
+               (gen-integer-in 1 12) (gen-integer-in 0 16))))
+
+(defun records-add-columns (columns root stream)
+  "Each column is the first rectangle, the number of its copies and the step down."
+  (loop for (x y width height copies step) in columns
+        do (loop for copy below copies
+                 for top = (+ y (* copy step))
+                 do (records-apply (list :add 0 x top width height) root stream nil))))
+
+(defproperty records.large-tree-extent
+    ((columns (gen-records-columns))
+     (operations (gen-records-operations :smallest 0))
+     (deletions (list (gen-integer-in 0 200))))
+    (:suite :mcclim.properties.records :cost :stateful :max-size 60)
+  (with-records-stream (stream)
+    (let ((root (records-make-compound :tree)))
+      (records-add-columns columns root stream)
+      (records-check-extents root)
+      (dolist (operation operations)
+        (classify (first operation))
+        (records-apply operation root stream nil)
+        (records-check-extents root))
+      (dolist (index deletions)
+        (records-apply (list :delete index) root stream nil)
+        (records-check-extents root)))))
+
+(defproperty records.recompute-tells-the-tree
+    ((operations (gen-records-dense-operations))
+     (dx (gen-records-coordinate)) (dy (gen-records-coordinate))
+     (deletions (list (gen-records-index))))
+    (:suite :mcclim.properties.records :cost :stateful :max-size 30)
+  (with-records-stream (stream)
+    (let ((root (records-build operations stream :tree)))
+      (dolist (node (records-nodes root))
+        (unless (records-compound-p node)
+          (records-shift-model node dx dy)
+          (setf (climi::rectangle-edges* (records-node-record node))
+                (values-list (records-node-rectangle node)))))
+      (tree-recompute-extent (records-node-record root))
+      (records-check-extents root)
+      (dolist (index deletions)
+        (records-apply (list :delete index) root stream :tree)
+        (records-check-extents root)))))
+
+;;; A clipped record shrinks after its parent was told of the whole child
+
+(defun records-clip-p (value)
+  (and (= (length value) 5)
+       (every #'integerp value)
+       (notany #'minusp (cddr value))))
+
+(define-generator gen-records-clips () (lambda (value) (every #'records-clip-p value))
+  (list (tuple (gen-records-coordinate) (gen-records-coordinate)
+               (gen-integer-in 1 12) (gen-integer-in 1 12) (gen-integer-in 0 12))))
+
+(defun records-add-clipped (stream parent x y width height margin)
+  "Clip a rectangle that is larger than the clipping region by MARGIN on each side."
+  (let ((clipped (make-instance 'climi::clipping-output-record
+                                :clipping-region (make-rectangle* x y (+ x width) (+ y height)))))
+    (add-output-record clipped parent)
+    (add-output-record (records-make-leaf stream (- x margin) (- y margin)
+                                          (+ x width margin) (+ y height margin))
+                       clipped)
+    clipped))
+
+(defproperty records.clipped-children-count-as-clipped
+    ((clips (gen-records-clips)) (deletions (list (gen-records-index))))
+    (:suite :mcclim.properties.records :cost :stateful :max-size 60)
+  (with-records-stream (stream)
+    (let* ((tree (make-instance 'standard-tree-output-record))
+           (left (loop for clip in clips
+                       collect (cons (apply #'records-add-clipped stream tree clip)
+                                     (destructuring-bind (x y width height margin) clip
+                                       (declare (ignore margin))
+                                       (list x y (+ x width) (+ y height)))))))
+      (dolist (index deletions)
+        (when left
+          (let ((deleted (records-pick index left)))
+            (delete-output-record (car deleted) tree)
+            (setf left (remove deleted left)))
+          (let ((edges (mapcar #'cdr left)))
+            (holds (records-same-edges-p
+                    (records-edges tree)
+                    (if edges
+                        (list (reduce #'min edges :key #'first) (reduce #'min edges :key #'second)
+                              (reduce #'max edges :key #'third) (reduce #'max edges :key #'fourth))
+                        '(0 0 0 0))))))))))
+
+;;; Only a change of the own extent reaches the ancestors
+
+(defclass records-listening-record (standard-tree-output-record)
+  ((changes :initform '() :accessor records-changes)))
+
+(defmethod recompute-extent-for-changed-child :before
+    ((record records-listening-record) child x1 y1 x2 y2)
+  (push (records-same-edges-p (records-edges child) (list x1 y1 x2 y2))
+        (records-changes record)))
+
+(defproperty records.deletion-tells-changes-only
+    ((columns (gen-records-columns))
+     (deletions (list (gen-integer-in 0 200) :min-length 1)))
+    (:suite :mcclim.properties.records :cost :stateful :max-size 60)
+  (with-records-stream (stream)
+    (let ((root (records-make-compound :tree))
+          (ancestor (make-instance 'records-listening-record)))
+      (records-add-columns columns root stream)
+      (add-output-record (records-node-record root) ancestor)
+      (dolist (index deletions)
+        (let ((before (records-edges (records-node-record root))))
+          (setf (records-changes ancestor) '())
+          (records-apply (list :delete index) root stream nil)
+          (let ((changedp (not (records-same-edges-p
+                                before (records-edges (records-node-record root))))))
+            (classify (if changedp :changed :same))
+            (holds (equal (records-changes ancestor) (and changedp '(nil))))))))))
+
+;;; Every way to make or change a record tells the parent how large it is
+
+(defparameter *records-strings* #("a" "bcd" "a longer line of text" ""))
+
+(defun records-way-p (value)
+  (and (consp value)
+       (member (first value) '(:string :add-string :newline :cursor :rectangle :group :move
+                               :table :items :graph :redisplay :delete))
+       (every #'integerp (rest value))))
+
+(defun gen-records-size ()
+  (gen-integer-in 1 12))
+
+(define-generator gen-records-ways () (lambda (value) (every #'records-way-p value))
+  (list (frequency
+         (3 (tuple :string (gen-integer-in 0 3)))
+         (2 (tuple :add-string (gen-integer-in 0 3)))
+         (1 (tuple :newline))
+         (1 (tuple :cursor (gen-integer-in 0 60) (gen-integer-in 0 60)))
+         (3 (tuple :rectangle (gen-records-coordinate) (gen-records-coordinate)
+                   (gen-records-size) (gen-records-size)))
+         (2 (tuple :group (gen-records-coordinate) (gen-records-coordinate)
+                   (gen-records-size) (gen-records-size)))
+         (4 (tuple :move (gen-records-index) (gen-records-coordinate) (gen-records-coordinate)))
+         (2 (tuple :table (gen-records-size) (gen-records-size)))
+         (2 (tuple :items (gen-records-size) (gen-records-size)))
+         (2 (tuple :graph (gen-records-size) (gen-records-size)))
+         (4 (tuple :redisplay (gen-records-size) (gen-records-size)))
+         (3 (tuple :delete (gen-records-index))))))
+
+(defun records-below (record)
+  "All records in RECORD, without RECORD."
+  (loop for child in (records-inserted-children record)
+        collect child
+        append (records-below child)))
+
+(defun records-draw-block (stream size)
+  (multiple-value-bind (x y) (stream-cursor-position stream)
+    (draw-rectangle* stream x y (+ x (* 3 size)) (+ y size))
+    (setf (stream-cursor-position stream) (values x (+ y size)))))
+
+(defun records-draw-document (stream sizes)
+  (dotimes (part 3)
+    (let ((size (elt sizes (mod part 2))))
+      (updating-output (stream :unique-id part :cache-value size)
+        (records-draw-block stream size)))))
+
+(defun records-ways-runner (stream)
+  "A function that does one step on STREAM."
+  (let ((sizes nil) (document nil) (history (stream-output-history stream)))
+    (lambda (way)
+      (destructuring-bind (kind &optional (a 0) (b 0) width height) way
+        (ecase kind
+          (:string (write-string (aref *records-strings* a) stream))
+          (:add-string
+           (let ((string (aref *records-strings* a))
+                 (style (medium-merged-text-style (sheet-medium stream))))
+             (stream-add-string-output stream string 0 (length string) style
+                                       (stream-string-width stream string)
+                                       (text-style-height style stream)
+                                       (text-style-ascent style stream))))
+          (:newline (terpri stream))
+          (:cursor (setf (stream-cursor-position stream) (values a b)))
+          (:rectangle (draw-rectangle* stream a b (+ a width) (+ b height)))
+          (:group (with-new-output-record (stream)
+                    (draw-rectangle* stream a b (+ a width) (+ b height))
+                    (draw-rectangle* stream b a (+ b width) (+ a height))))
+          (:move
+           (let ((records (records-below history)))
+             (when records
+               (climi::move-output-record (records-pick a records) b width))))
+          (:table
+           (formatting-table (stream)
+             (dolist (row (list a b))
+               (formatting-row (stream)
+                 (formatting-cell (stream :min-width 9) (records-draw-block stream row))
+                 (formatting-cell (stream) (write-string "bcd" stream))))))
+          (:items
+           (formatting-item-list (stream)
+             (dolist (size (list a b a))
+               (formatting-cell (stream) (records-draw-block stream size)))))
+          (:graph
+           (format-graph-from-roots (list a)
+                                    (lambda (size stream) (records-draw-block stream size))
+                                    (lambda (size) (when (eql size a) (list (+ 20 b) (+ 30 b))))
+                                    :stream stream))
+          (:redisplay
+           (setf sizes (list a b))
+           (if (and document (climi::output-record-ancestor-p history document))
+               (redisplay document stream)
+               (setf document (updating-output (stream :unique-id :document)
+                                (records-draw-document stream sizes)))))
+          (:delete
+           (let ((children (records-inserted-children history)))
+             (when children
+               (delete-output-record (records-pick a children) history)))))))))
+
+(defun records-full-walk (record)
+  (let ((edges (remove-if #'records-empty-edges-p
+                          (mapcar #'records-edges (records-inserted-children record)))))
+    (if edges
+        (list (reduce #'min edges :key #'first) (reduce #'min edges :key #'second)
+              (reduce #'max edges :key #'third) (reduce #'max edges :key #'fourth))
+        '(0 0 0 0))))
+
+(defun records-check-parents (record)
+  "Each parent below RECORD knows how large its children are."
+  (when (typep record 'standard-tree-output-record)
+    (dolist (child (records-inserted-children record))
+      (let ((known (climi::%output-record-entry-to-spatial-tree-rectangle
+                    (climi::%entry-in-children-cache record child))))
+        (destructuring-bind (x1 y1 x2 y2) (records-edges child)
+          (holds (and (every #'<= (rectangles:lows known) (list x1 y1))
+                      (every #'>= (rectangles:highs known) (list x2 y2)))
+                 "~S is larger than its parent knows" child)))))
+  (when (or (typep record 'standard-tree-output-record)
+            (member (class-name (class-of record))
+                    '(standard-sequence-output-record standard-updating-output-record)))
+    (holds (records-same-edges-p (records-edges record) (records-full-walk record))
+           "the extent of ~S" record))
+  (mapc #'records-check-parents (records-inserted-children record)))
+
+(defproperty records.every-way-tells-the-parent
+    ((ways (gen-records-ways)))
+    (:suite :mcclim.properties.records :cost :stateful :max-size 30)
+  (with-raster-image (stream)
+    (with-output-recording-options (stream :record t)
+      (let ((run (records-ways-runner stream))
+            (history (stream-output-history stream)))
+        (dolist (way ways)
+          (classify (first way))
+          (funcall run way)
+          (when (eq (first way) :rectangle)
+            (holds (plusp (output-record-count history)) "nothing is recorded"))
+          (records-check-parents history))))))
+
 ;;; Extent computed from scratch
 
 (defun records-check-recomputed-extent (node)

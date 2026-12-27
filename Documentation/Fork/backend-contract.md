@@ -96,7 +96,7 @@ them: SDL2 has a `distribute-event :before` method for enter events and its own
 
 | Function | Values and meaning | Need | From |
 |---|---|---|---|
-| `make-graft (port &key orientation units)` | a `graft` (a sheet). An `:around` method pushes it on `port-grafts`. The default graft has the region 0 0 100 100 and no size [run, on Null] | must | the caller of `find-graft` |
+| `make-graft (port &key orientation units)` | a new `graft` (a sheet). The `:around` method on `basic-port` pushes it on `port-grafts` under the port lock. Only `find-graft` passes `:reuse`, to return a matching graft if another caller published it first. The `:around` method accepts this keyword; the backend method need not accept or inspect it. A direct call always makes a new graft. The default graft has the region 0 0 100 100 and no size [run, on Null] | must | the caller of `find-graft` |
 | `graft-width`, `graft-height (graft &key units)` | the size in `:device`, `:inches`, `:millimeters`; 1 for `:screen-sized` | must | any |
 | region of the graft | 0 0 width height in device units, given as `:region` | must | |
 | `graft-orientation`, `graft-units` | readers of the initargs. Only `:default` and `:device` are honoured by the window backends | may | any |
@@ -701,12 +701,13 @@ Each property gets a planted defect, as the conventions ask. They are planted in
 
 Each step is half a day for one worker and ends with the suite green, or with
 failures pinned as known, on the subjects it names. Steps 1 to 11 change no library
-code.
+code. What is built so far, and what it found, is in `reports/backend-suite.md`; how to
+write a property or a subject is in `Tests/properties/README.md`.
 
-1. **Skeleton.** `Tests/properties/backend/`, `define-backend-subject`, the choice by
+1. **Skeleton** (built). `Tests/properties/backend/`, `define-backend-subject`, the choice by
    `MCCLIM_BACKEND`, skips that are printed and counted. Subjects `scripted` and
    `null`. Port and graft properties, the first refusals.
-2. **Display.** `scripts/conformance`; subjects `clx`, `clx-fb`, `sdl2`, `raster`,
+2. **Display** (built). `scripts/conformance`; subjects `clx`, `clx-fb`, `sdl2`, `raster`,
    `ps`, `pdf`, `svg` with their lists of lacks taken from section 4. Port and graft
    properties on all nine.
 3. **Text.** The text properties on all nine.

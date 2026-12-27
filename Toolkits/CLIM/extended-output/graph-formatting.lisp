@@ -55,7 +55,7 @@
 (defgeneric (setf graph-node-parents) (new-value graph-node-record))
 (defgeneric graph-node-children (graph-node-record))
 (defgeneric (setf graph-node-children) (new-value graph-node-record))
-(defgeneric graph-node-object (graph-node-record))
+(define-accessor graph-node-object (object graph-node-record))
 
 ;;;; Machinery for graph types
 
@@ -237,7 +237,7 @@
    (edges-to   :initform (make-hash-table))
    (object
     :initarg :object
-    :reader graph-node-object)
+    :accessor graph-node-object)
    ;; internal slots for the graph layout algorithm
    (minor-size
     :initform nil
