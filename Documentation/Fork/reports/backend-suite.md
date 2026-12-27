@@ -171,7 +171,7 @@ tests had relied on flat text: a property wrote more lines than its pane can sho
 moved the pointer from one mark to empty ground where now the next mark is, and
 `ledger.input-cursor` expected the cursor beside a tall object at the top of the line. On CLX
 it has always stood at the top of the object, 24 and not 5, because the origin of the object is
-on the baseline. The test expects that now.
+on the baseline. The test expects that now. Genera was not asked.
 
 ## Open
 

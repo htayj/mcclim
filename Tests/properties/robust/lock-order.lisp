@@ -8,6 +8,9 @@
              (format stream "the holder of the lock of an output history locks the mirror of ~A"
                      (lock-order-broken-sheet condition)))))
 
+(defmethod law-failure-p ((condition lock-order-broken))
+  t)
+
 ;;; This holds in every suite, also where no second process runs that could wait.
 (defmethod climi::mirrored-sheet-lock :around ((sheet mirrored-sheet-mixin))
   (let ((lock (call-next-method)))

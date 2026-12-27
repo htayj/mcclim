@@ -50,6 +50,13 @@
                        (sb-thread:thread-name (threads-worker-thread worker))
                        (threads-worker-backtrace worker))))))
 
+(defmethod law-failure-p ((condition threads-failed))
+  (some (lambda (worker) (law-failure-p (threads-worker-condition worker)))
+        (threads-failed-workers condition)))
+
+(defmethod law-failure-p ((condition threads-stuck))
+  t)
+
 (define-condition threads-endless (threads-stuck sb-ext:timeout) ()
   (:documentation "Some thread was still running, so the machine may be to blame."))
 
