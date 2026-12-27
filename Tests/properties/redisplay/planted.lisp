@@ -186,3 +186,10 @@
     (:suite :mcclim.properties.redisplay
      :method (clear-output-record :after (stream-output-history-mixin)))
   (constantly nil))
+
+(define-planted-defect redisplay.table-is-a-word-of-its-line
+    (:suite :mcclim.properties.redisplay :function climi::format-insert-table)
+  (lambda (record stream move-cursor)
+    (if move-cursor
+        (climi::format-insert-record record stream t)
+        (call-original record stream move-cursor))))
