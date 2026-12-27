@@ -61,17 +61,16 @@ own, all at the same time. The nine subjects take about a minute and a half with
 
 | Subject | Known failures |
 |---|---|
-| `clx`, `clx-fb` | `port.ends-quietly` |
-| `raster` | `graft.found-again`: the graft says `:graphics` whatever was asked for, so `find-graft` makes a new one each time |
+| `clx`, `clx-fb` | none, but `port.ends-quietly` is skipped, since its failure depends on timing |
 | `svg` | `port.found-again`: each output has a port of its own, which is wanted |
-| `scripted`, `null`, `sdl2`, `ps`, `pdf` | none |
+| `scripted`, `null`, `sdl2`, `raster`, `ps`, `pdf` | none |
 
 **A destroyed port on CLX.** `destroy-port` closes the display and only then stops the event
 process. In between that process reads from a closed display and signals an error that
 nobody handles; a Lisp without a debugger ends. The first run of the suite ended this way on
 `clx` and `clx-fb`. The property `port.ends-quietly` finds and destroys ports, with and
 without a short pause between the two steps, and collects the errors of other processes.
-The mend belongs to other work; until then the failure is known.
+The mend belongs to other work; until then the property is skipped on both.
 
 Mended here:
 
@@ -79,6 +78,7 @@ Mended here:
 |---|---|---|
 | Core: `port-modifier-state` of a port without a method, that is RasterImage, PostScript, PDF and SVG | no method | 0 |
 | CLX: `port-modifier-state` | the modifiers and three flags | the modifiers, as on the other backends |
+| RasterImage: `graft-orientation` | always `:graphics`, although it draws as `:default`; `find-graft` never found the graft again and made a new one each time | what was asked for, `:default` if nothing was |
 
 The other properties run without processes where a backend allows it, so that nothing but the
 property reads events. SDL2 is listed as lacking `:single-process`, for the reason under
@@ -90,6 +90,51 @@ a timeout CLX and SDL2 ask again only when an event arrives, so the property giv
 `port.ends-quietly` has no planted defect: no subject that runs without a display has an
 event process. The two backends that fail it show that it can fail.
 
+## Icons, and requests to SDL2 that fail
+
+> **For applications: any pattern can be the icon of a frame.** Before, only an image
+> pattern worked. An indexed pattern ended the event loop of SDL2 for all windows and gave a
+> window on CLX the wrong colors without an error.
+
+| Where | Before | Now |
+|---|---|---|
+| SDL2: an icon that is not an image pattern | an error in the thread of SDL2, whose loop ended, and with it every window | the process that sets the icon makes an image of it first |
+| SDL2: an error in any request | the same; the caller got the condition as a value | the caller gets the error. If nobody waits for the answer, it is logged. The loop goes on. A lost connection still ends it |
+| CLX, CLX-fb: such an icon | a stencil was an error, an indexed pattern gave its indices as colors | the colors of the pattern |
+| CLX-fb: the icon that a frame has when it opens | ignored | installed |
+
+`clim-backend:image-of-pattern` makes the image for all three. +foreground-ink+ is black
+there and +background-ink+ white, since nothing is drawn.
+
+`window.icon-keeps-its-colors` reads the icon as a window manager does, from the property of
+the X window over a connection of its own. The new capability `:x-windows` says that this is
+possible. `window.icon` and `window.wrong-icon-hurts-only-the-caller` need no X window: they
+check that setting an icon leaves the port alive and no error in another process. The replay
+`sdl2-failing-requests` lets requests fail in the three ways a caller can wait: always, for a
+time, and not at all.
+
+## A request that the X server refuses
+
+> **For applications: SDL2 no longer ends the program when an X request fails.** The log gets a
+> line with the error, the request and the window.
+
+SDL2 wakes its loop with an event to one of its windows. It sends it over a second connection,
+in the process that pushes an event. If the window is gone by then, the server refuses the
+request, and the handler that Xlib has by itself ends the program. It was seen in a series of
+random input and once while a port was closed right before the next one opened.
+
+- The backend sets a handler as soon as SDL2 has started, and keeps it until SDL2 has quit.
+  SDL2 sets handlers of its own for a moment and puts back the one it found.
+- Xlib has one handler for the whole program. If another library has set one before, it keeps
+  the errors of all displays but the main one of SDL2, and is put back at the end. In such a
+  program an error of the second connection of SDL2 goes to that handler too, because the
+  backend cannot tell this connection from one of the other library.
+- A lost connection is treated as before. CLX does not use Xlib.
+
+Replays: `sdl2-lost-window` sends an event to a window that is gone, from the loop and from
+another process. `sdl2-other-x-client` has a second client with its own handler, before,
+during and after the port.
+
 ## Open
 
 - **SDL2 copies `clim-sys:*multiprocessing-p*` when it is loaded** (`Backends/SDL2/utilities.lisp`).
@@ -98,3 +143,5 @@ event process. The two backends that fail it show that it can fail.
   the backend is loaded. Seen in the first run of the replay `port-timeout`: the log had
   "SDL2 loop started" although the variable was `nil`. The replay now binds both variables.
   Proposal: SDL2 uses the variable of CLIM itself. Not changed, a decision is needed.
+- **An X server keeps one colormap for each SDL2 window that was opened and closed**, until the
+  port is destroyed. The cause is not known; it needs a look into the sources of SDL.

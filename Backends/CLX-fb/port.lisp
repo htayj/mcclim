@@ -41,6 +41,8 @@
     (setf (xlib:wm-hints window) (xlib:make-wm-hints :input :on))
     (setf (xlib:wm-name window) pname)
     (setf (xlib:wm-icon-name window) pname)
+    (when-let ((icon (clime:sheet-icon sheet)))
+      (clim-clx::%mirror-install-icons window icon))
     (xlib:set-wm-class
      window
      (string-downcase uname)

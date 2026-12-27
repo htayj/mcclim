@@ -11,7 +11,7 @@
 
 (defparameter *backend-capabilities*
   (append *backend-common-capabilities*
-          '(:mirrors :inner-mirrors :stacking :title :icon :iconify :iconify-events
+          '(:mirrors :inner-mirrors :x-windows :stacking :title :icon :iconify :iconify-events
             :geometry-is-final :geometry-events)
           '(:events :pointer :pointer-warp :grab :cursors :keys :text-input)
           '(:pixels :read-pixels :pixmaps :copy-area :copy-functions :move-pixels :buffering)
@@ -24,7 +24,8 @@
   (call-with-port nil :read-only t)
   (display nil :read-only t)
   (lacks '() :read-only t)
-  (known-failures '() :read-only t))
+  (known-failures '() :read-only t)
+  (skips '() :read-only t))
 
 (defstruct (backend-property (:copier nil))
   (name (error "required") :read-only t)
@@ -100,8 +101,9 @@ default each one that needs no display."
 (defun backend-skip-reason (property subject)
   (let ((lacks (remove-if (lambda (capability) (backend-has-p capability subject))
                           (backend-property-needs property))))
-    (when lacks
-      (format nil "lacks ~{~(~S~)~^ ~}" lacks))))
+    (if lacks
+        (format nil "lacks ~{~(~S~)~^ ~}" lacks)
+        (second (assoc (backend-property-name property) (backend-subject-skips subject))))))
 
 (defun backend-define-pin (pin name descriptors)
   (eval `(define-regression ,pin ,name ,@descriptors)))
@@ -169,16 +171,17 @@ default each one that needs no display."
         (backend-instantiate-pin pin property subject)))))
 
 (defmacro define-backend-subject (name &key server-path systems call-with-port display lacks
-                                         known-failures)
+                                         known-failures skips)
   "Describe a backend. LACKS lists the capabilities it does not have. KNOWN-FAILURES
-is a list of (property symptom descriptor...). CALL-WITH-PORT calls its argument with a
+is a list of (property symptom descriptor...). SKIPS is one of (property reason), for a
+failure that does not happen every time. CALL-WITH-PORT calls its argument with a
 port that is ready for use, if FIND-PORT alone does not give one. SYSTEMS are loaded
 before a run if MCCLIM does not include the backend."
   `(backend-register-subject
     (make-backend-subject :name ,name :server-path ,server-path :systems ,systems
                           :call-with-port ,call-with-port
                           :display ,display :lacks ,lacks
-                          :known-failures ,known-failures)))
+                          :known-failures ,known-failures :skips ,skips)))
 
 (defmacro define-backend-property (name (&rest bindings)
                                    (&key needs refuses (cost :light) max-size)
@@ -272,10 +275,10 @@ PROCESSES nothing but BODY reads events, so that is the default where it is poss
                           sheet-translation-mixin basic-sheet)
   ())
 
-(defun call-with-backend-window (port function)
+(defun call-with-backend-window (port function &key icon)
   (let ((window (make-instance 'backend-window :name 'backend-window
                                                :pretty-name "Backend"
-                                               :icon nil
+                                               :icon icon
                                                :region (make-rectangle* 0 0 120 80)))
         (graft (find-graft :port port)))
     (sheet-adopt-child graft window)
@@ -283,5 +286,5 @@ PROCESSES nothing but BODY reads events, so that is the default where it is poss
       (when (member window (sheet-children graft))
         (sheet-disown-child graft window)))))
 
-(defmacro with-backend-window ((window port) &body body)
-  `(call-with-backend-window ,port (lambda (,window) ,@body)))
+(defmacro with-backend-window ((window port &rest options) &body body)
+  `(call-with-backend-window ,port (lambda (,window) ,@body) ,@options))

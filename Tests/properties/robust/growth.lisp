@@ -488,6 +488,52 @@
 
 (define-planted-defect repaint.thin-requests-are-left-out
     (:suite :mcclim.properties.repaint :function climi::left-over-p)
-  (lambda (sheet shown &rest regions)
-    (declare (ignore regions))
-    (call-original sheet shown)))
+  (lambda (sheet shown visible region)
+    (declare (ignore visible region))
+    (call-original sheet shown +everywhere+ +everywhere+)))
+
+(defvar *repainted-sheets*)
+
+(defclass repaint-noting-pane (growth-pane) ())
+
+(defmethod handle-repaint :before ((pane repaint-noting-pane) region)
+  (declare (ignore region))
+  (when (boundp '*repainted-sheets*)
+    (push pane *repainted-sheets*)))
+
+(defproperty repaint.neighbour-of-a-rounded-edge-stays
+    ((place (gen-integer-in 0 240)) (size (gen-integer-in 3 240))
+     (direction (gen-member :vertical :horizontal)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "A pane that is repainted leaves the one before it alone. Both have edges at thirds, in floats."
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let* ((frame (growth-session-frame session))
+            (start (/ (float place 1.0) 3))
+            (length (/ (float size 1.0) 3))
+            (end (/ (float (+ place size) 1.0) 3)))
+       (flet ((adopt (start length)
+                (let ((pane (with-look-and-feel-realization ((frame-manager frame) frame)
+                              (make-pane 'repaint-noting-pane))))
+                  (sheet-adopt-child (growth-session-board session) pane)
+                  (if (eq direction :vertical)
+                      (move-and-resize-sheet pane 80 start 30 length)
+                      (move-and-resize-sheet pane start 80 length 30))
+                  pane)))
+         (let ((first (adopt start length))
+               (second (adopt end 30.0))
+               (*repainted-sheets* '()))
+           (dispatch-repaint second +everywhere+)
+           (holds (member second *repainted-sheets*))
+           (holds (not (member first *repainted-sheets*)))))))))
+
+(define-regression repaint.neighbour-of-a-rounded-edge-stays.below
+  repaint.neighbour-of-a-rounded-edge-stays 184 193 :vertical)
+
+(define-regression repaint.neighbour-of-a-rounded-edge-stays.beside
+  repaint.neighbour-of-a-rounded-edge-stays 188 6 :horizontal)
+
+(define-planted-defect repaint.neighbour-of-a-rounded-edge-is-repainted
+    (:suite :mcclim.properties.repaint :function climi::left-over-p)
+  (constantly nil))

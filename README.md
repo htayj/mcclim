@@ -75,6 +75,10 @@ and run the example browser application:
 
 ### Documentation
 
+This is a fork. If your program runs with upstream McCLIM, read
+[Changes for applications](Documentation/Fork/changes-for-applications.md) first: it
+lists what can break a program and what is new.
+
 You can access the McCLIM manual draft in
 [HTML](https://common-lisp.net/project/mcclim/static/manual/mcclim.html) and
 [PDF](https://common-lisp.net/project/mcclim/static/documents/mcclim.pdf)

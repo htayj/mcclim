@@ -151,6 +151,16 @@
     (funcall function)
     (dispatch-repaint gadget (climi::sheet-visible-region gadget))))
 
+(define-planted-defect layout.missing-label-is-called-nil
+    (:suite :mcclim.properties.layout :function climi::label-text)
+  #'string)
+
+(define-planted-defect layout.slider-asks-for-too-little-space
+    (:suite :mcclim.properties.layout :method (compose-space (climi::slider-pane)))
+  (lambda (pane &key &allow-other-keys)
+    (declare (ignore pane))
+    (make-space-requirement :width 20 :height 20)))
+
 (define-planted-defect layout.new-text-gadgets-call-back
     (:suite :mcclim.properties.layout
      :method (initialize-instance :after (climi::text-editing-gadget)))
@@ -185,6 +195,126 @@
   (lambda (process)
     (and process t)))
 
+(define-planted-defect layout.white-fields-take-the-foreground-of-the-frame
+    (:suite :mcclim.properties.layout :function climi::pane-colors)
+  (lambda (pane)
+    (multiple-value-bind (foreground background) (call-original pane)
+      (values (or (climi::frame-drawing-colors (pane-frame pane)) foreground) background))))
+
+(define-planted-defect layout.default-colors-before-the-frame
+    (:suite :mcclim.properties.layout :function climi::pane-colors)
+  (lambda (pane)
+    (climi::pane-default-colors pane)))
+
+(define-planted-defect layout.selected-items-in-the-highlight-ink
+    (:suite :mcclim.properties.layout :function climi::distinct-ink)
+  (lambda (ink ground)
+    (declare (ignore ground))
+    ink))
+
+(define-planted-defect layout.frame-options-miss-absent-panes
+    (:suite :mcclim.properties.layout :function climi::frame-drawing-panes)
+  (lambda (frame)
+    (remove-if-not #'sheet-grafted-p (call-original frame))))
+
+(define-planted-defect layout.frame-options-wait-for-a-repaint
+    (:suite :mcclim.properties.layout :function climi::frame-drawing-panes)
+  (lambda (frame)
+    (declare (ignore frame))
+    '()))
+
+(define-planted-defect layout.dialogs-ignore-the-calling-frame
+    (:suite :mcclim.properties.layout
+     :method (climi::frame-drawing-colors (climi::standard-application-frame)))
+  (lambda (frame)
+    (values (frame-foreground frame) (frame-background frame))))
+
+(define-planted-defect layout.new-output-keeps-the-color-of-its-time
+    (:suite :mcclim.properties.layout
+     :method (climi::adopt-colors (clim-stream-pane t t)))
+  (lambda (pane foreground background)
+    (call-original pane foreground background)
+    (setf (medium-ink pane) foreground)))
+
+(define-planted-defect layout.panes-without-a-frame-have-no-colors
+    (:suite :mcclim.properties.layout :function climi::pane-colors)
+  (lambda (pane)
+    (if (pane-frame pane)
+        (call-original pane)
+        (values nil nil))))
+
+(define-planted-defect layout.panes-ask-the-accessors-of-the-program
+    (:suite :mcclim.properties.layout
+     :method (climi::frame-drawing-colors (climi::standard-application-frame)))
+  (lambda (frame)
+    (let ((foreground (frame-foreground frame))
+          (background (frame-background frame)))
+      (if (or foreground background)
+          (values foreground background)
+          (call-original frame)))))
+
+(define-planted-defect layout.edges-stay-grey
+    (:suite :mcclim.properties.layout :function climi::frame-shades)
+  (lambda (sheet)
+    (declare (ignore sheet))
+    (values climi::*3d-dark-color* climi::*3d-normal-color* climi::*3d-light-color*
+            climi::*3d-inner-color* nil)))
+
+(define-planted-defect layout.inactive-texts-in-the-background
+    (:suite :mcclim.properties.layout :function climi::draw-engraved)
+  (lambda (pane function)
+    (funcall function 0 (pane-background pane))))
+
+(define-planted-defect layout.usual-grey-gets-shades
+    (:suite :mcclim.properties.layout :function climi::draw-engraved)
+  (lambda (pane function)
+    (if (nth-value 1 (climi::pane-frame-colors pane))
+        (funcall function 0 (pane-foreground pane))
+        (call-original pane function))))
+
+(define-planted-defect layout.raised-panes-take-the-color-of-texts
+    (:suite :mcclim.properties.layout
+     :method (climi::pane-frame-colors (climi::raised-pane)))
+  (lambda (pane)
+    (let ((foreground (climi::frame-drawing-colors (pane-frame pane))))
+      (values foreground foreground))))
+
+(define-planted-defect layout.shades-by-the-look-of-the-color
+    (:suite :mcclim.properties.layout :function climi::frame-shades)
+  (lambda (sheet)
+    (let ((background (nth-value 1 (climi::pane-frame-colors sheet))))
+      (if (and background (eq background (pane-background sheet)))
+          (values +black+ background +white+ +black+ t)
+          (call-original sheet)))))
+
+(define-planted-defect layout.two-setters-at-once
+    (:suite :mcclim.properties.layout :function climi::update-pane-colors)
+  (lambda (pane &key again)
+    (let ((colors (multiple-value-list (climi::pane-colors pane))))
+      (when (or again (not (equal colors (climi::pane-adopted-colors pane))))
+        (climi::adopt-colors pane (first colors) (second colors))
+        (setf (climi::pane-adopted-colors pane) colors)))))
+
+(define-planted-defect layout.repaint-brings-old-colors-back
+    (:suite :mcclim.properties.layout :function climi::update-pane-colors)
+  (lambda (pane &key again)
+    (declare (ignore again))
+    (call-original pane)))
+
+(define-planted-defect layout.hidden-panes-of-dialogs-are-forgotten
+    (:suite :mcclim.properties.layout :function climi::frame-drawing-panes)
+  (lambda (frame)
+    (remove-if (lambda (pane)
+                 (and (not (eq frame (pane-frame pane)))
+                      (not (sheet-grafted-p pane))))
+               (call-original frame))))
+
+(define-planted-defect layout.unsuitable-inks-are-stored
+    (:suite :mcclim.properties.layout :function climi::check-frame-ink)
+  (lambda (ink ground-p)
+    (declare (ignore ink ground-p))
+    nil))
+
 (define-planted-defect layout.wheel-forgets-parts-of-a-step
     (:suite :mcclim.properties.layout :function climi::whole-wheel-steps)
   (lambda (pane event)
@@ -206,6 +336,38 @@
     (alexandria:clamp (+ (gadget-value pane) steps)
                       (gadget-min-value pane) (gadget-max-value pane))))
 
-(define-planted-defect layout.neighbour-of-a-rounded-edge-is-repainted
-    (:suite :mcclim.properties.layout :function climi::left-over-p)
-  (constantly nil))
+(define-planted-defect layout.panes-change-color-one-by-one
+    (:suite :mcclim.properties.layout :function climi::call-with-pane-drawing-change)
+  (lambda (function panes)
+    (multiple-value-prog1 (funcall function)
+      (dolist (pane (funcall panes))
+        (when (and (climi::update-pane-colors pane) (sheet-grafted-p pane))
+          (dispatch-repaint pane +everywhere+))
+        (when (climi::update-pane-text-style pane)
+          (climi::forget-text-measures pane)
+          (climi::note-pane-contents-changed pane))))))
+
+(define-planted-defect layout.media-keep-old-colors
+    (:suite :mcclim.properties.layout :function climi::follow-colors)
+  (lambda (medium stream)
+    (setf (climi::followed-colors medium) (climi::stream-own-colors stream))))
+
+(define-planted-defect layout.media-lose-the-colors-of-the-program
+    (:suite :mcclim.properties.layout :function climi::follow-colors)
+  (lambda (medium stream)
+    (let ((colors (climi::stream-own-colors stream)))
+      (setf (medium-foreground medium) (first colors)
+            (medium-background medium) (second colors)
+            (climi::followed-colors medium) colors))))
+
+(define-planted-defect layout.wheel-jumps-through-small-ranges
+    (:suite :mcclim.properties.layout :function climi::slider-wheel-step)
+  (lambda (value min-value max-value)
+    (declare (ignore value min-value max-value))
+    1))
+
+(define-planted-defect layout.wheel-stops-beside-the-end
+    (:suite :mcclim.properties.layout :function climi::slider-value-in-range)
+  (lambda (value min-value max-value tolerance)
+    (declare (ignore tolerance))
+    (alexandria:clamp value min-value max-value)))

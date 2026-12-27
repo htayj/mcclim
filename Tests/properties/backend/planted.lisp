@@ -125,3 +125,28 @@
   (lambda (port pointer sheet &key multiple-window)
     (declare (ignore pointer sheet multiple-window))
     (warn "No grabs on ~A." port)))
+
+(define-planted-defect backend.image-has-the-indices-as-colors
+    (:suite :mcclim.properties.backend :function climb:image-of-pattern)
+  (lambda (pattern)
+    (if (typep pattern 'climi::indexed-pattern)
+        (make-instance 'clime:image-pattern :array (clime:pattern-array pattern))
+        (call-original pattern))))
+
+(define-planted-defect backend.only-an-image-is-an-icon
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:set-mirror-icon (sheets-port mirrored-sheet-mixin t)))
+  (lambda (port sheet icon)
+    (check-type icon (or null clime:image-pattern))
+    (call-original port sheet icon)))
+
+(define-planted-defect backend.wrong-icon-ends-another-process
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:set-mirror-icon (sheets-port mirrored-sheet-mixin t)))
+  (lambda (port sheet icon)
+    (unless (typep icon '(or null cons clime:pattern))
+      (join-own-process
+       (start-own-process
+        (lambda () (invoke-debugger (make-condition 'simple-error :format-control "No icon"))))
+       :timeout 5))
+    (call-original port sheet icon)))

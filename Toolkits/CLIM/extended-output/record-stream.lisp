@@ -186,6 +186,16 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
         (setf (medium-text-style medium) style))
       (setf (followed-text-style medium) style))))
 
+(defun follow-colors (medium stream)
+  "Give MEDIUM the foreground and background of STREAM, except one that a program has set."
+  (destructuring-bind (&optional old-foreground old-background) (followed-colors medium)
+    (let ((colors (stream-own-colors stream)))
+      (when (eq (medium-foreground medium) old-foreground)
+        (setf (medium-foreground medium) (first colors)))
+      (when (eq (medium-background medium) old-background)
+        (setf (medium-background medium) (second colors)))
+      (setf (followed-colors medium) colors))))
+
 ;;; We don't use ALLOCATE-MEDIUM, because we are not interested in the medium
 ;;; specialized by the backend. This faux medium is used only for recording.
 ;;; Some queries are an exceptions handled by the stream. -- jd 2024-11-13
@@ -211,6 +221,8 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
    (output-history :reader stream-output-history :initarg :output-record)
    ;; The style where none is bound. MEDIUM-TEXT-STYLE of the stream can be a bound one.
    (own-text-style :accessor stream-own-text-style)
+   (own-colors :accessor stream-own-colors :initform '()
+               :documentation "Foreground and background, a new list for each change.")
    (needs-layout-p :accessor needs-layout-p :initform nil)
    (needs-scroll-p :accessor needs-scroll-p :initform nil)
    ;; Different abstractions like to rhyme with each other. -- jd 2024-11-13
@@ -224,6 +236,8 @@ add output recording facilities. It is not instantiable."))
         (let ((medium (context-medium context)))
           (unless (eq (followed-text-style medium) (stream-own-text-style stream))
             (follow-text-style medium stream))
+          (unless (eq (followed-colors medium) (stream-own-colors stream))
+            (follow-colors medium stream))
           medium)
         (call-next-method))))
 
