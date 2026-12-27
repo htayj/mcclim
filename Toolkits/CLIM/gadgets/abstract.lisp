@@ -177,6 +177,10 @@ and must never be nil.")
   (:default-initargs
    :value nil))
 
+(defun box-buttons (pane)
+  "The buttons of PANE in the order of its choices."
+  (reverse (remove-if-not (lambda (child) (typep child 'toggle-button)) (sheet-children pane))))
+
 ;; RADIO-BOX-CURRENT-SELECTION is just a synonym for GADGET-VALUE:
 
 (defmethod radio-box-current-selection ((radio-box radio-box))
@@ -186,9 +190,7 @@ and must never be nil.")
   (setf (gadget-value radio-box) new-value))
 
 (defmethod radio-box-selections ((pane radio-box))
-  (loop for child in (sheet-children pane)
-        when (typep child 'toggle-button)
-          collect child))
+  (box-buttons pane))
 
 (defmethod value-changed-callback :before (value-gadget (client radio-box) gadget-id value)
   (declare (ignorable value-gadget gadget-id value))
@@ -220,24 +222,23 @@ and must never be nil.")
   (setf (gadget-value check-box) new-value))
 
 (defmethod check-box-selections ((pane check-box))
-  (loop for child in (sheet-children pane)
-        when (typep child 'toggle-button)
-          collect child))
+  (box-buttons pane))
 
 (defmethod value-changed-callback :before (value-gadget (client check-box) gadget-id value)
   (declare (ignorable gadget-id))
-  (if value
-      (setf (gadget-value client :invoke-callback t)
-            (adjoin value-gadget (gadget-value client)))
-      (setf (gadget-value client :invoke-callback t)
-            (remove value-gadget (gadget-value client)))))
+  ;; The box itself has turned the button on or off if its value says so already.
+  (unless (eq (and value t) (and (member value-gadget (gadget-value client)) t))
+    (setf (gadget-value client :invoke-callback t)
+          (if value
+              (adjoin value-gadget (gadget-value client))
+              (remove value-gadget (gadget-value client))))))
 
 (defmethod (setf gadget-value) :after (buttons (check-box check-box) &key invoke-callback)
   ;; this is silly, but works ...
   (dolist (c (sheet-children check-box))
-    (unless (eq (not (null (member c buttons)))
-                (not (null (gadget-value c))))
-      (setf (gadget-value c :invoke-callback invoke-callback) (member c buttons)) )))
+    (let ((onp (and (member c buttons) t)))
+      (unless (eq onp (and (gadget-value c) t))
+        (setf (gadget-value c :invoke-callback invoke-callback) onp)))))
 
 (defmacro with-radio-box ((&rest options
                            &key (type :one-of)

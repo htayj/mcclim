@@ -337,16 +337,14 @@
       (let ((ts (scroll-bar-thumb-size sb))
             (minimum-thumb-size *minimum-thumb-size*))
         ;; This is the right spot to handle ts = :none or perhaps NIL
-        (multiple-value-bind (range) (gadget-range sb)
-          ;; handle range + ts = 0
-          (let ((ts-in-pixels (round (* (- y3 y1) (/ ts (max 1 (+ range ts)))))))
-            ;; Thumb shouldn't be larger than the thumb bed, but it shouldn't be
-            ;; smaller than some minimal size.
-            (clampf ts-in-pixels minimum-thumb-size (- y3 y1))
-            (values
-             y1
-             (- y3 ts-in-pixels)
-             y3)))))))
+        (let ((ts-in-pixels (round (* (- y3 y1) (/ ts (scroll-bar-extent sb))))))
+          ;; Thumb shouldn't be larger than the thumb bed, but it shouldn't be
+          ;; smaller than some minimal size.
+          (clampf ts-in-pixels minimum-thumb-size (- y3 y1))
+          (values
+           y1
+           (- y3 ts-in-pixels)
+           y3))))))
 
 (defun scroll-bar/map-coordinate-to-value (sb y)
   (multiple-value-bind (y1 y2 y3) (scroll-bar/thumb-bed* sb)
@@ -429,14 +427,6 @@
   (dispatch-repaint scroll-bar +everywhere+))
 
 ;;;; SETF :after methods
-
-(defmethod (setf gadget-min-value) :after (new-value (pane scroll-bar-pane))
-  (declare (ignore new-value))
-  (scroll-bar/update-display pane))
-
-(defmethod (setf gadget-max-value) :after (new-value (pane scroll-bar-pane))
-  (declare (ignore new-value))
-  (scroll-bar/update-display pane))
 
 (defmethod (setf scroll-bar-thumb-size) :after (new-value (pane scroll-bar-pane))
   (declare (ignore new-value))
