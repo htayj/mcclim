@@ -11,7 +11,7 @@
 
 (defparameter *backend-capabilities*
   (append *backend-common-capabilities*
-          '(:mirrors :inner-mirrors :stacking :title :icon :iconify :iconify-events
+          '(:mirrors :inner-mirrors :x-windows :stacking :title :icon :iconify :iconify-events
             :geometry-is-final :geometry-events)
           '(:events :pointer :pointer-warp :grab :cursors :keys :text-input)
           '(:pixels :read-pixels :pixmaps :copy-area :copy-functions :move-pixels :buffering)

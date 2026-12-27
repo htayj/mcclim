@@ -90,6 +90,29 @@ a timeout CLX and SDL2 ask again only when an event arrives, so the property giv
 `port.ends-quietly` has no planted defect: no subject that runs without a display has an
 event process. The two backends that fail it show that it can fail.
 
+## Icons, and requests to SDL2 that fail
+
+> **For applications: any pattern can be the icon of a frame.** Before, only an image
+> pattern worked. An indexed pattern ended the event loop of SDL2 for all windows and gave a
+> window on CLX the wrong colors without an error.
+
+| Where | Before | Now |
+|---|---|---|
+| SDL2: an icon that is not an image pattern | an error in the thread of SDL2, whose loop ended, and with it every window | the process that sets the icon makes an image of it first |
+| SDL2: an error in any request | the same; the caller got the condition as a value | the caller gets the error. If nobody waits for the answer, it is logged. The loop goes on. A lost connection still ends it |
+| CLX, CLX-fb: such an icon | a stencil was an error, an indexed pattern gave its indices as colors | the colors of the pattern |
+| CLX-fb: the icon that a frame has when it opens | ignored | installed |
+
+`clim-backend:image-of-pattern` makes the image for all three. +foreground-ink+ is black
+there and +background-ink+ white, since nothing is drawn.
+
+`window.icon-keeps-its-colors` reads the icon as a window manager does, from the property of
+the X window over a connection of its own. The new capability `:x-windows` says that this is
+possible. `window.icon` and `window.wrong-icon-hurts-only-the-caller` need no X window: they
+check that setting an icon leaves the port alive and no error in another process. The replay
+`sdl2-failing-requests` lets requests fail in the three ways a caller can wait: always, for a
+time, and not at all.
+
 ## Open
 
 - **SDL2 copies `clim-sys:*multiprocessing-p*` when it is loaded** (`Backends/SDL2/utilities.lisp`).
@@ -98,3 +121,5 @@ event process. The two backends that fail it show that it can fail.
   the backend is loaded. Seen in the first run of the replay `port-timeout`: the log had
   "SDL2 loop started" although the variable was `nil`. The replay now binds both variables.
   Proposal: SDL2 uses the variable of CLIM itself. Not changed, a decision is needed.
+- **An X server keeps one colormap for each SDL2 window that was opened and closed**, until the
+  port is destroyed. The cause is not known; it needs a look into the sources of SDL.

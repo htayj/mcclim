@@ -4,7 +4,7 @@
 
 (define-backend-subject :null
   :server-path '(:null)
-  :lacks '(:inner-mirrors :stacking :title :icon :iconify :iconify-events :geometry-events
+  :lacks '(:inner-mirrors :x-windows :stacking :title :icon :iconify :iconify-events :geometry-events
            :events :pointer :pointer-warp :grab :cursors :keys :text-input
            :pixels :read-pixels :copy-area :copy-functions :move-pixels :buffering
            :external-clipboard :connection-loss :pages :event-loop-thread))

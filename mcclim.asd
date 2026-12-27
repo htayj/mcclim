@@ -319,6 +319,7 @@ interface management system."
                                            (:file "port")
                                            (:file "graft")
                                            (:file "refusals")
+                                           (:file "windows")
                                            (:file "planted")
                                            (:file "regressions"))))))
   :perform (test-op (operation component)
