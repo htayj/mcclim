@@ -849,12 +849,13 @@ that many were made."
 
 (defproperty sheets.queues.timer-deadline
     ((concurrent (gen-boolean)) (listen (gen-boolean))
-     (first (gen-member :timer :timeout :tie :wait-function)))
+     (first (gen-member :timer :timeout :tie :wait-function :empty)))
     (:suite :mcclim.properties.sheets)
   (let* ((clim-sys:*multiprocessing-p* concurrent)
          (sheet (make-instance 'sheets-leaf))
          (queue (sheet-event-queue sheet))
-         (timer (schedule-timer-event sheet :due (if (eq first :tie) 0 60)))
+         (timer (unless (eq first :empty)
+                  (schedule-timer-event sheet :due (if (eq first :tie) 0 60))))
          (timeout (if (eq first :timer) 120 0))
          (waits 0))
     (flet ((wait-function ()
@@ -868,9 +869,9 @@ that many were made."
                    sheet :timeout timeout :wait-function #'wait-function)
         (holds (plusp waits))
         (case first
-          ((:timeout :wait-function)
+          ((:empty :timeout :wait-function)
            (holds (null result))
-           (holds (eq reason first)))
+           (holds (eq reason (if (eq first :empty) :timeout first))))
           (otherwise
            (holds (eq result (if listen t timer)))
            (when listen (holds (eq (event-read-no-hang sheet) timer)))
