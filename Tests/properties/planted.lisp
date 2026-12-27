@@ -274,13 +274,29 @@ as lists of a property and its descriptors."
                        unless (run-pinned property descriptors)
                          collect (cons property descriptors))))
 
+(defgeneric law-failure-p (condition)
+  (:documentation "Whether CONDITION says that a law does not hold, in contrast to an error on the
+way to it, which can come from the stand-in itself.")
+  (:method (condition)
+    (declare (ignore condition))
+    nil)
+  (:method ((condition property-violation))
+    t))
+
 (defun catching-pin (pins)
-  "The first of PINS that fails and its condition. A timeout does not count,
-because it depends on the machine."
-  (loop for pin in pins
+  "The first of PINS that a law fails for, or else the first that ends with an error, and its
+condition. A timeout does not count, because it depends on the machine."
+  (loop with error-pin = nil
+        with error = nil
+        for pin in pins
         for condition = (run-pinned (first pin) (rest pin))
         when (and condition (not (typep condition 'sb-ext:timeout)))
-          return (values pin condition)))
+          do (when (law-failure-p condition)
+               (return (values pin condition)))
+             (unless error
+               (setf error-pin pin
+                     error condition))
+        finally (return (values error-pin error))))
 
 (defun first-tried (property properties)
   "PROPERTIES, with PROPERTY at the front if it is one of them."
@@ -328,8 +344,8 @@ well and are reported, but whether they catch it depends on the seed."
                                      (describe-condition condition))))
       (when pin
         (with-descriptor-syntax
-          (format t "~&PLANTED-CAUGHT ~(~A~) by ~(~A~)~{ ~S~}~%  condition: ~A~%"
-                  name (property-name (first pin)) (rest pin)
+          (format t "~&PLANTED-CAUGHT~:[-BY-ERROR~;~] ~(~A~) by ~(~A~)~{ ~S~}~%  condition: ~A~%"
+                  (law-failure-p condition) name (property-name (first pin)) (rest pin)
                   (describe-condition condition))))
       (cond ((null failure)
              (format t "~&PLANTED-MISSED ~(~A~) by the random trials of seed ~D~%"

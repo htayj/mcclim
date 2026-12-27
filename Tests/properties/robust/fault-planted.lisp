@@ -3,10 +3,11 @@
 (define-planted-defect robust.grab-outlives-errors
     (:suite :mcclim.properties.robust :function climi::invoke-with-pointer-grabbed)
   (lambda (function port sheet &key pointer multiple-window)
-    (climi::port-grab-pointer port (or pointer (port-pointer port)) sheet
-                              :multiple-window multiple-window)
-    (multiple-value-prog1 (funcall function)
-      (climi::port-ungrab-pointer port (or pointer (port-pointer port)) sheet))))
+    (let* ((port (or port (port sheet)))
+           (pointer (or pointer (port-pointer port))))
+      (climi::port-grab-pointer port pointer sheet :multiple-window multiple-window)
+      (multiple-value-prog1 (funcall function)
+        (climi::port-ungrab-pointer port pointer sheet)))))
 
 (define-planted-defect robust.refused-grab-is-noted
     (:suite :mcclim.properties.robust

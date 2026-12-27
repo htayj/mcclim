@@ -134,7 +134,8 @@ already fail without a defect are left out. For each defect it prints:
 
 | Line | Meaning | Exit |
 |---|---|---|
-| `PLANTED-CAUGHT` | a pinned case fails | zero |
+| `PLANTED-CAUGHT` | a law fails for a pinned case | zero |
+| `PLANTED-CAUGHT-BY-ERROR` | no law fails, but a pinned case ends with an error; read the stand-in and see that the error is the doing of the defect | zero |
 | `PLANTED-UNPINNED` | only random trials fail; paste the `pin` line it prints into `regressions.lisp` | nonzero |
 | `PLANTED-SURVIVED` | nothing fails | nonzero |
 | `PLANTED-STALE` | the stand-in does not take the arguments of what it replaces, or calls the original with wrong ones, or a pinned case ends with an error about arguments or a declared type of values; it catches nothing | nonzero |
