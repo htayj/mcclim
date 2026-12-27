@@ -36,10 +36,28 @@
 (defmethod repaint-sheet ((pane covered-absent-pane) region)
   (declare (ignore region)))
 
+(defclass covered-skipping-pane (covered-pane) ())
+(defclass covered-skipping-around-pane (covered-pane) ())
+(defclass covered-failing-pane (covered-pane) ())
+
+(defmethod repaint-sheet ((pane covered-skipping-pane) region)
+  (handle-repaint pane (region-intersection region (sheet-region pane))))
+
+(defmethod repaint-sheet :around ((pane covered-skipping-around-pane) region)
+  (handle-repaint pane (region-intersection region (sheet-region pane))))
+
+(defvar *covered-failing* nil "Whether a repaint of a COVERED-FAILING-PANE does not return.")
+
+(defmethod handle-repaint ((pane covered-failing-pane) region)
+  (declare (ignore region))
+  (when *covered-failing*
+    (throw 'covered-failing nil)))
+
 (defparameter *covered-kinds*
   '((:plain covered-pane t) (:drawing covered-drawing-pane t) (:decorated covered-decorated-pane t)
     (:bare covered-bare-pane nil) (:late covered-late-pane nil) (:absent covered-absent-pane nil)
-    (:never covered-never-pane nil))
+    (:never covered-never-pane nil) (:skipping covered-skipping-pane nil)
+    (:skipping-around covered-skipping-around-pane nil) (:failing covered-failing-pane t))
   "For each kind of pane its class, and whether it paints all of its region.")
 
 (macrolet ((define-notes (&rest operators)
@@ -87,6 +105,14 @@
                          boards window)))
          (disown-frame manager frame))))))
 
+(defun covered-add-child (parent class place)
+  (let ((child (with-look-and-feel-realization ((frame-manager (pane-frame parent))
+                                                (pane-frame parent))
+                 (make-pane class :background +green+))))
+    (sheet-adopt-child parent child)
+    (apply #'move-and-resize-sheet child place)
+    child))
+
 (defun covered-perform (pane window operation)
   (destructuring-bind (operator . arguments) operation
     (classify operator)
@@ -96,11 +122,19 @@
       (:toggle (setf (sheet-enabled-p pane) (not (sheet-enabled-p pane))))
       (:background (setf (climi::pane-background pane) (first arguments)))
       (:sibling
-       (let ((sibling (with-look-and-feel-realization ((frame-manager (pane-frame pane))
-                                                       (pane-frame pane))
-                        (make-pane 'covered-drawing-pane :background +green+))))
-         (sheet-adopt-child (sheet-parent pane) sibling)
-         (apply #'move-and-resize-sheet sibling arguments)))
+       (covered-add-child (sheet-parent pane) 'covered-drawing-pane arguments))
+      (:child
+       (covered-add-child pane 'covered-drawing-pane arguments))
+      (:stream-child
+       (let ((child (covered-add-child pane 'application-pane (rest arguments))))
+         (format (if (first arguments)
+                     (make-instance 'climi::standard-encapsulating-stream :stream child)
+                     child)
+                 "abc~%def")
+         (finish-output child)))
+      (:medium
+       (setf (medium-transformation (sheet-medium pane))
+             (apply #'make-translation-transformation arguments)))
       (:expose
        (destructuring-bind (x y width height) arguments
          (let ((sheet (sheets-window-sheet window)))
@@ -124,6 +158,10 @@
    (2 (tuple :toggle))
    (1 (tuple :background (gen-member +yellow+ +transparent-ink+ (make-opacity 1/2))))
    (2 (tuple :sibling (gen-covered-place) (gen-covered-place)
+             (gen-covered-size) (gen-covered-size)))
+   (2 (tuple :child (gen-covered-place) (gen-covered-place)
+             (gen-covered-size) (gen-covered-size)))
+   (1 (tuple :stream-child (gen-boolean) (gen-covered-place) (gen-covered-place)
              (gen-covered-size) (gen-covered-size)))
    (1 (tuple :expose (gen-integer-in 0 100) (gen-integer-in 0 80)
              (gen-integer-in 1 60) (gen-integer-in 1 60)))))
@@ -161,6 +199,76 @@
          (holds (equal *covered-drawings* wanted)
                 "of ~D boards around a pane of kind ~S with a gap of ~D, ~D paint" depth
                 kind gap (length *covered-drawings*)))))))
+
+(defun covered-picture (window everywhere-p &optional attempts)
+  "What WINDOW shows when it is filled with garbage and repainted, after ATTEMPTS attempts or
+after all of them. If EVERYWHERE-P, each pane paints its background also below its children."
+  (let* ((image (robust-window-image window))
+         (sheet (sheets-window-sheet window))
+         (*covered-failing* t)
+         (climi::*most-covering-children* (if everywhere-p -1 climi::*most-covering-children*)))
+    (robust-fill-image image 0 0 (image-width image) (image-height image))
+    (loop for attempt from 1
+          for event = (make-instance 'window-repaint-event
+                                     :sheet sheet
+                                     :region (make-rectangle* 0 0 (image-width image)
+                                                              (image-height image)))
+            then (event-read-no-hang sheet)
+          while event
+          when (or (null attempts) (<= attempt attempts))
+            do (catch 'covered-failing (handle-event (event-sheet event) event)))
+    (robust-window-pixels window)))
+
+(defproperty repaint.covered-panes-look-as-if-all-were-painted
+    ((kind (apply #'gen-member (mapcar #'first *covered-kinds*)))
+     (depth (gen-integer-in 1 3))
+     (operations (list (frequency
+                        (6 (gen-covered-operation))
+                        (1 (tuple :medium (gen-member 0 15 -7.5) (gen-member 0 10 3.25))))
+                       :max-length 6)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (classify kind)
+  (covered-call-with-panes
+   kind depth
+   (lambda (pane boards window)
+     (declare (ignore boards))
+     (dolist (operation operations)
+       (covered-perform pane window operation))
+     (holds (equalp (covered-picture window nil) (covered-picture window t))
+            "Another picture than with all backgrounds painted"))))
+
+(defproperty repaint.failed-panes-paint-their-background
+    ((attempts (gen-integer-in 2 4)) (depth (gen-integer-in 1 3)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "A pane whose handler did not return paints all of its background in the next attempt,
+because it may not come to its children again. Nothing can be known in the first attempt."
+  (covered-call-with-panes
+   :failing depth
+   (lambda (pane boards window)
+     (declare (ignore boards))
+     (covered-add-child pane 'covered-pane '(10 10 60 50))
+     (holds (equalp (covered-picture window nil attempts) (covered-picture window t attempts))
+            "Another picture after ~D attempts" attempts))))
+
+(define-regression repaint.covered-panes-look-as-if-all-were-painted.parent-paints-no-children
+    repaint.covered-panes-look-as-if-all-were-painted
+  :skipping 2 ((:child 10 10 60 50)))
+
+(define-regression repaint.covered-panes-look-as-if-all-were-painted.around-paints-no-children
+    repaint.covered-panes-look-as-if-all-were-painted
+  :skipping-around 2 ((:child 10 10 60 50)))
+
+(define-regression repaint.covered-panes-look-as-if-all-were-painted.medium-has-a-transformation
+    repaint.covered-panes-look-as-if-all-were-painted
+  :plain 2 ((:place 10 10 60 50) (:medium 15 10)))
+
+(define-regression repaint.covered-panes-look-as-if-all-were-painted.stream-in-an-encapsulation
+    repaint.covered-panes-look-as-if-all-were-painted
+  :plain 2 ((:stream-child t 10 10 60 50)))
+
+(define-regression repaint.failed-panes-paint-their-background.first-failure
+    repaint.failed-panes-paint-their-background
+  2 1)
 
 (define-regression repaint.covered-panes-paint-no-background.drawing
     repaint.covered-panes-paint-no-background
