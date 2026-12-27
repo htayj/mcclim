@@ -12,6 +12,18 @@
   (lambda (sheet x1 y1 x2 y2)
     (map-sheet-rectangle*-to-parent sheet x1 y1 x2 y2)))
 
+(define-planted-defect sheets.pulse-does-not-repeat
+    (:suite :mcclim.properties.sheets :method (handle-event :before (t climi::pulse-event)))
+  (lambda (sheet event) (declare (ignore sheet event))))
+
+(define-planted-defect sheets.timeout-before-timer
+    (:suite :mcclim.properties.sheets
+     :method (event-read-with-timeout (standard-sheet-input-mixin)))
+  (lambda (sheet &key timeout wait-function)
+    (if (and timeout (plusp timeout))
+        (progn (when wait-function (funcall wait-function)) (values nil :timeout))
+        (call-original sheet :timeout timeout :wait-function wait-function))))
+
 (define-planted-defect sheets.disown-keeps-parent
     (:suite :mcclim.properties.sheets
      :method (sheet-disown-child :after (t sheet-parent-mixin)))

@@ -135,6 +135,11 @@
 (define-regression sheets.hygiene.focus.pin-1 sheets.hygiene.focus 0)
 (define-regression sheets.hygiene.top-level-focus.pin-1 sheets.hygiene.top-level-focus 0)
 
+(define-regression sheets.events.delegated-timers.chain sheets.events.delegated-timers 2 2 nil)
+(define-regression sheets.events.delegated-timers.direct sheets.events.delegated-timers 0 1 t)
+(define-regression sheets.queues.timer-deadline.read sheets.queues.timer-deadline nil nil :timer)
+(define-regression sheets.queues.timer-deadline.listen sheets.queues.timer-deadline nil t :timer)
+(define-regression sheets.queues.timer-deadline.tie sheets.queues.timer-deadline t nil :tie)
 (define-regression sheets.queues.listen.pin-1 sheets.queues.listen nil)
 (define-regression sheets.queues.read-after-degraft.pin-1 sheets.queues.read-after-degraft
   :read-no-hang nil)
