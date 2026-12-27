@@ -22,6 +22,12 @@
     (declare (ignore gadget))
     (push state *kept-focus-calls*)))
 
+(defclass refusing-pane (climi::basic-pane) ())
+
+(defmethod compose-space ((pane refusing-pane) &key width height)
+  (declare (ignore width height))
+  (error "This pane has no size"))
+
 (define-application-frame kept-frame ()
   ((script :initform '() :accessor kept-script))
   (:menu-bar nil)
@@ -37,7 +43,9 @@
           (editor (make-pane 'text-editor :value "first" :ncolumns 20 :nlines 3)))
   (:layouts (all (vertically () talk out once rows field editor))
             (turned (vertically () field rows (horizontally () out talk)))
-            (few (vertically () talk editor))))
+            (few (vertically () talk editor))
+            (broken (vertically () editor out (error "This layout cannot be made")))
+            (refused (vertically () editor out (make-pane 'refusing-pane)))))
 
 (defparameter *kept-layouts*
   '((all talk out once rows field editor) (turned field rows out talk) (few talk editor)))
@@ -76,6 +84,16 @@
   (let ((*application-frame* frame))
     (setf (frame-current-layout frame) layout)
     (redisplay-frame-panes frame)))
+
+(defun kept-fail-to-change-layout (frame layout)
+  "Try to show LAYOUT, which is an error, and check that FRAME shows what it showed."
+  (let ((before (frame-current-layout frame))
+        (window (multiple-value-list (bounding-rectangle-size (frame-top-level-sheet frame)))))
+    (holds (handler-case (progn (kept-change-layout frame layout) nil)
+             (error () t)))
+    (holds (eq before (frame-current-layout frame)))
+    (holds (equalp window (multiple-value-list
+                           (bounding-rectangle-size (frame-top-level-sheet frame)))))))
 
 (defun kept-scroll-position (pane)
   (multiple-value-list (bounding-rectangle-position (pane-viewport-region pane))))
@@ -120,6 +138,7 @@
   (frequency
    (4 (tuple :layout (gen-member 'all 'turned 'few)))
    (2 (tuple :layout-and-scroll (gen-member 'all 'turned) (gen-member -30 7 30)))
+   (2 (tuple :failing-layout (gen-member 'broken 'refused 'unknown)))
    (4 (tuple :write (gen-kept-output)))
    (2 (tuple :value (gen-member 'field 'editor) (gen-member "" "second" "third value")))
    (1 (tuple :widen (gen-member 'out 'editor) (gen-member 90 250)))))
@@ -128,6 +147,7 @@
   (destructuring-bind (kind argument &optional value) operation
     (ecase kind
       (:layout (kept-change-layout frame argument))
+      (:failing-layout (kept-fail-to-change-layout frame argument))
       (:layout-and-scroll (kept-change-layout frame argument)
        (let ((out (kept-pane panes 'out)))
          (scroll-extent out 0 (max 0 (+ value (second (kept-scroll-position out)))))))
@@ -159,7 +179,7 @@ not, also after output to a pane that is not in the layout."
        (dolist (operation operations)
          (classify (first operation))
          (kept-perform operation frame panes)
-         (unless (member (first operation) '(:layout :layout-and-scroll))
+         (unless (member (first operation) '(:layout :layout-and-scroll :failing-layout))
            (kept-perform operation other others))
          (kept-compare panes others)
          (loop for (name . pane) in panes
@@ -338,6 +358,57 @@ the layout."
                                                     (and (sheet-grafted-p pane) t)))))))))
        (run-frame-top-level frame)
        (holds (= steps (length layouts)))))))
+
+(defproperty layout.change.failed-change-changes-nothing
+    ((name (gen-member 'field 'editor 'talk)) (width (gen-member 90 250))
+     (layouts (list (gen-member 'broken 'refused 'unknown) :min-length 1 :max-length 3)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "In a running frame the sizes that the program set, the keyboard and the panes stay, no pane
+is displayed again, and the commands that follow are run."
+  (kept-call-with-frames
+   1
+   (lambda (frame)
+     (let ((steps 0))
+       (setf (kept-script frame)
+             (list (lambda (frame)
+                     (let* ((panes (kept-panes frame)) (out (kept-pane panes 'out)))
+                       (setf (port-keyboard-input-focus (port frame)) (kept-pane panes name))
+                       (change-space-requirements out :width width)
+                       (let ((displays *kept-displays*))
+                         (dolist (layout layouts)
+                           (kept-fail-to-change-layout frame layout)
+                           (redisplay-frame-panes frame)
+                           (incf steps))
+                         (holds (= displays *kept-displays*)))
+                       (holds (equal panes (kept-panes frame)))
+                       (holds (eql width (climi::pane-user-width out)))
+                       (holds (eq (kept-pane panes name)
+                                  (port-keyboard-input-focus (port frame))))))
+                   (lambda (frame)
+                     (holds (eq 'all (frame-current-layout frame)))
+                     (incf steps))))
+       (run-frame-top-level frame)
+       (holds (= steps (1+ (length layouts))))))))
+
+(define-regression layout.change.failed-change-changes-nothing.pin-1
+  layout.change.failed-change-changes-nothing field 250 (broken refused unknown))
+
+(define-regression layout.change.panes-are-kept.failing-layouts
+  layout.change.panes-are-kept
+  ((:write :lines) (:failing-layout refused) (:layout few) (:write :table)
+   (:failing-layout broken) (:layout turned)))
+
+(define-planted-defect layout.failed-change-leaves-no-panes
+    (:suite :mcclim.properties.layout :function climi::call-with-way-back)
+  (lambda (frame layout function undo)
+    (declare (ignore frame layout undo))
+    (funcall function)))
+
+(define-planted-defect layout.failed-change-resets-sizes
+    (:suite :mcclim.properties.layout :function climi::pane-settings-keeper)
+  (lambda (frame)
+    (declare (ignore frame))
+    (constantly nil)))
 
 (define-regression layout.change.another-process-may-change-it.pin-1
   layout.change.another-process-may-change-it (turned few all))

@@ -22,13 +22,16 @@
     (:no-value :text-field)
     (:form (make-pane 'text-field :value "first"))))
 
+(defvar *redefined-options* '((:menu-bar nil))
+  "More options of the definition.")
+
 (defun redefined-form (output field error)
   (let ((panes (append '((talk :interactor :width 200 :height 60))
                        (when output `((out ,@(rest (assoc output *redefined-outputs*)))))
                        (when field `((field ,@(rest (assoc field *redefined-fields*))))))))
     `(define-application-frame redefined-frame ()
        ()
-       (:menu-bar nil)
+       ,@*redefined-options*
        (:pointer-documentation nil)
        (:reinitialize-frames t)
        (:panes ,@panes
@@ -270,6 +273,51 @@ after an error it can be left to the command level, and it runs the commands tha
   layout.redefinition.panes-that-fit-are-kept
   ((:wider :other-value :layout nil) (:wider :coloured nil nil)))
 
+(defproperty layout.redefinition.options-follow-the-definition
+    ((menu-bar (gen-member nil t)) (name (gen-member "One" "Other"))
+     (error (gen-member nil :pane :option :layout)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The frame takes the menu bar, the title and the layout of a new definition, and after an
+error in that it has its own ones."
+  (redefine-frame :first :first)
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let ((frame (make-application-frame 'redefined-frame :pretty-name "First"
+                                          :frame-manager (find-frame-manager :port port))))
+       (flet ((options ()
+                (list (and (slot-value frame 'climi::menu-bar) t)
+                      (frame-pretty-name frame)
+                      (frame-current-layout frame))))
+         (enable-frame frame)
+         (unwind-protect
+              (progn
+                (let ((*application-frame* frame))
+                  (setf (frame-current-layout frame) 'few))
+                (let ((failedp (handler-case
+                                   (let ((*redefined-options* `((:menu-bar ,menu-bar)
+                                                                (:pretty-name ,name)
+                                                                (:current-layout all))))
+                                     (redefine-frame :first :first error)
+                                     nil)
+                                 (error () t))))
+                  (holds (eq failedp (and error t)))
+                  (holds (equal (if failedp '(nil "First" few) (list menu-bar name 'all))
+                                (options)))
+                  (holds (sheet-grafted-p (redefined-pane frame 'talk)))
+                  (holds (eq (not failedp)
+                             (sheet-grafted-p (redefined-pane frame 'out))))))
+           (layout-disown frame)))))))
+
+(define-regression layout.redefinition.options-follow-the-definition.error-in-the-layout
+  layout.redefinition.options-follow-the-definition t "One" :layout)
+
+(define-regression layout.redefinition.options-follow-the-definition.error-in-a-pane
+  layout.redefinition.options-follow-the-definition t "Other" :pane)
+
+(define-regression layout.redefinition.options-follow-the-definition.no-error
+  layout.redefinition.options-follow-the-definition t "One" nil)
+
 (define-planted-defect layout.redefinition-makes-new-panes
     (:suite :mcclim.properties.layout :function climi::plan-named-pane)
   (lambda (new old pane)
@@ -300,4 +348,10 @@ after an error it can be left to the command level, and it runs the commands tha
     (:suite :mcclim.properties.layout :function climi::lay-out-again)
   (lambda (frame &optional functions)
     (mapc #'funcall functions)
-    (call-original frame)))
+    (call-original frame '())))
+
+(define-planted-defect layout.redefinition-keeps-options-after-an-error
+    (:suite :mcclim.properties.layout :function climi::frame-options-keeper)
+  (lambda (frame initargs)
+    (declare (ignore frame initargs))
+    (constantly nil)))
