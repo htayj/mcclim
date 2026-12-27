@@ -129,6 +129,9 @@
     (check "the port is forgotten" (null climi::*all-ports*))))
 
 (defun destroy-the-only-port ()
+  ;; A frame that ended before its command ran has left its signal.
+  (setf *gate* (sb-thread:make-semaphore)
+        *started* (sb-thread:make-semaphore))
   (let* ((port (find-port))
          (busy (make-frame port))
          (worker (start busy)))
