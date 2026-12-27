@@ -307,17 +307,17 @@ may bound no area, in which case the region need not hold it."
              (destructuring-bind (u v other-width other-height) b
                (and (<= x u) (<= y v) (<= (+ u other-width) (+ x width))
                     (<= (+ v other-height) (+ y height))))))
-         (overlaps-p (a b)
+         (touches-p (a b)
            (destructuring-bind (x y width height) a
              (destructuring-bind (u v other-width other-height) b
-               (and (< x (+ u other-width)) (< u (+ x width))
-                    (< y (+ v other-height)) (< v (+ y height)))))))
+               (and (<= x (+ u other-width)) (<= u (+ x width))
+                    (<= y (+ v other-height)) (<= v (+ y height)))))))
     (let ((complement (region-complement (geometry-box-region outside)))
           (region (geometry-box-region box)))
-      (classify (if (overlaps-p outside box) :overlapping :apart))
-      (holds (eq (not (overlaps-p outside box))
+      (classify (if (touches-p outside box) :touching :apart))
+      (holds (eq (not (touches-p outside box))
                  (and (region-contains-region-p complement region) t)))
-      (holds (eq (and (covers-p inside box) (not (overlaps-p outside box)))
+      (holds (eq (and (covers-p inside box) (not (touches-p outside box)))
                  (and (region-contains-region-p
                        (climi::unmerged-intersection (geometry-box-region inside) complement)
                        region)
