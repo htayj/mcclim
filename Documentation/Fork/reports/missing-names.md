@@ -83,6 +83,9 @@ code. The groups that were agreed on are added one by one:
 **F2, setters for what could only be read:**
 
 - `(setf gadget-active-p)` calls `activate-gadget` or `deactivate-gadget`.
+- A gadget that becomes inactive while a button is pressed on it, or its thumb is dragged, ends
+  that without the callback of a release. If a method of the client on `note-gadget-activated` or
+  `note-gadget-deactivated` signals an error, the gadget is painted all the same.
 - `(setf gadget-orientation)`, `(setf gadget-indicator-type)`, `(setf silica:gadget-alignment)`,
   `(setf silica:gadget-columns)` and `(setf silica:gadget-lines)` paint a gadget that is on the
   screen again. It gets the space that it now asks for, except after a new alignment, which needs

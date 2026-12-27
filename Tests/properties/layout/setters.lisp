@@ -346,6 +346,118 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
             (holds (nearly-equalp picture (setter-picture frame))))
           (holds (typep (compose-space pane) 'space-requirement)))))))
 
+;;; Deactivation
+
+(defvar *gadget-calls* '())
+
+(defun note-gadget-call (gadget &rest arguments)
+  (declare (ignore gadget))
+  (push arguments *gadget-calls*))
+
+(defun gen-pressed-gadget ()
+  (gen-member '(push-button :label "abc" :activate-callback note-gadget-call)
+              '(toggle-button :label "abc" :value nil :value-changed-callback note-gadget-call)
+              '(slider :value 50 :min-value 0 :max-value 100 :orientation :horizontal
+                       :value-changed-callback note-gadget-call :drag-callback note-gadget-call)
+              '(scroll-bar :value 50 :min-value 0 :max-value 100 :thumb-size 20
+                           :orientation :vertical :height 200
+                           :value-changed-callback note-gadget-call
+                           :drag-callback note-gadget-call)
+              '(clim-extensions:box-adjuster-gadget)))
+
+(defun send-pointer-event (pane class x y)
+  (multiple-value-bind (x y) (transform-position (sheet-native-transformation pane) x y)
+    (handle-event pane
+                  (if (subtypep class 'pointer-button-event)
+                      (make-instance class :sheet pane :pointer (port-pointer (port pane))
+                                           :button +pointer-left-button+
+                                           :x x :y y :modifier-state 0)
+                      (make-instance class :sheet pane :pointer (port-pointer (port pane))
+                                           :button-state 0 :x x :y y :modifier-state 0)))))
+
+(defproperty layout.gadget.deactivation-ends-a-press
+    ((gadget (gen-pressed-gadget)) (dragged (gen-integer-in 0 9))
+     (released-while-inactive (gen-boolean)) (setter (gen-boolean)) (leaves (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "What the pointer does after an activation has nothing to do with the press before. A toggle
+button changes at each release above it, so the pointer leaves it first."
+  (with-setter-frame (frame :row `((push-button :label "a") ,gadget (push-button :label "b")))
+    (let* ((pane (setter-pane frame 1)) (*gadget-calls* '())
+           (leaves (or leaves (typep pane 'toggle-button))))
+      (multiple-value-bind (x y) (bounding-rectangle-center* pane)
+        (flet ((send (class distance &optional (pane pane))
+                 (send-pointer-event pane class (+ x distance) (+ y distance))))
+          (send 'pointer-enter-event 0)
+          (send 'pointer-button-press-event 0)
+          (unless (zerop dragged)
+            (send 'pointer-motion-event dragged))
+          (setf *gadget-calls* '())
+          (if setter
+              (setf (gadget-active-p pane) nil)
+              (deactivate-gadget pane))
+          (when released-while-inactive
+            (send 'pointer-button-release-event dragged))
+          (activate-gadget pane)
+          (let ((value (when (typep pane 'value-gadget) (gadget-value pane)))
+                (geometry (setter-geometry frame)))
+            (send 'pointer-enter-event 0)
+            (send 'pointer-motion-event 5)
+            (when leaves
+              (send 'pointer-exit-event 0))
+            (send 'pointer-button-release-event 5)
+            (holds (null *gadget-calls*))
+            (holds (equalp geometry (setter-geometry frame)))
+            (when value
+              (holds (eql value (gadget-value pane))))
+            (with-setter-frame (fresh :row `((push-button :label "a")
+                                             ,(if (typep pane 'value-gadget)
+                                                  (descriptor-with gadget :value value)
+                                                  gadget)
+                                             (push-button :label "b")))
+              (when (zerop dragged)
+                (holds (nearly-equalp (setter-geometry fresh) geometry)))
+              (unless leaves
+                (send 'pointer-enter-event 0 (setter-pane fresh 1)))
+              (flet ((picture (frame)
+                       (remove 1 (setter-picture frame) :key #'first :test-not #'eql)))
+                (holds (nearly-equalp (picture fresh) (picture frame)))))))))))
+
+(defclass failing-client () ())
+
+(define-condition client-failure (error) ())
+
+(defmethod note-gadget-activated ((client failing-client) gadget)
+  (declare (ignore gadget))
+  (error 'client-failure))
+
+(defmethod note-gadget-deactivated ((client failing-client) gadget)
+  (declare (ignore gadget))
+  (error 'client-failure))
+
+(defproperty layout.gadget.failing-client-leaves-no-old-look
+    ((gadget (gen-member '(push-button :label "abc") '(toggle-button :label "abc")
+                         '(slider :value 3 :min-value 0 :max-value 9 :show-value-p t)
+                         '(list-pane :items ("ab" "cdefg") :value "ab")
+                         '(radio-box :choices ("a" "bcd"))))
+     (active (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "An error of the client reaches the caller, and the gadget looks as it is."
+  (with-setter-frame (frame :row (list gadget))
+    (let ((pane (setter-pane frame 0)))
+      (when active
+        (deactivate-gadget pane))
+      (setf (slot-value pane 'climi::client) (make-instance 'failing-client))
+      (let ((drawing (drawn-in-setter-frame
+                      (lambda ()
+                        (holds (handler-case (progn (setf (gadget-active-p pane) active) nil)
+                                 (client-failure () t)))))))
+        (holds (eq active (gadget-active-p pane)))
+        (when (typep pane 'radio-box)
+          (dolist (child (sheet-children pane))
+            (holds (eq active (gadget-active-p child)))))
+        (holds drawing "Nothing was painted")
+        (holds (subsetp (setter-picture frame) drawing :test #'nearly-equalp))))))
+
 ;;; The text style of a stream pane counts for the later output of every thread, but not
 ;;; where a text style is bound.
 

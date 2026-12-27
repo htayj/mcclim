@@ -127,6 +127,30 @@
       (setf (medium-text-style medium) style
             (climi::followed-text-style medium) style))))
 
+(define-planted-defect layout.inactive-button-stays-pressed
+    (:suite :mcclim.properties.layout
+     :method (climi::end-gadget-press (climi::push-button-pane)))
+  (lambda (pane &key release-p)
+    (when release-p
+      (call-original pane :release-p t))))
+
+(define-planted-defect layout.inactive-thumb-stays-dragged
+    (:suite :mcclim.properties.layout :method (climi::end-gadget-press (climi::scroll-bar-pane)))
+  (lambda (pane &key release-p)
+    (declare (ignore pane release-p))))
+
+(define-planted-defect layout.deactivation-calls-as-a-release
+    (:suite :mcclim.properties.layout :method (climi::end-gadget-press (climi::scroll-bar-pane)))
+  (lambda (pane &key release-p)
+    (declare (ignore release-p))
+    (call-original pane :release-p t)))
+
+(define-planted-defect layout.failing-client-prevents-the-repaint
+    (:suite :mcclim.properties.layout :function climi::call-and-repaint-gadget)
+  (lambda (gadget function)
+    (funcall function)
+    (dispatch-repaint gadget (climi::sheet-visible-region gadget))))
+
 (define-planted-defect layout.new-text-gadgets-call-back
     (:suite :mcclim.properties.layout
      :method (initialize-instance :after (climi::text-editing-gadget)))

@@ -283,3 +283,29 @@
 
 (define-regression layout.setter.gadget-setting.usual-lines layout.setter.gadget-setting
   :lines 0 0 (3 1) :column ((push-button :label "abc")) nil)
+
+(define-regression layout.gadget.deactivation-ends-a-press.button
+  layout.gadget.deactivation-ends-a-press
+  (push-button :label "abc" :activate-callback note-gadget-call) 0 t t nil)
+
+(define-regression layout.gadget.deactivation-ends-a-press.thumb
+  layout.gadget.deactivation-ends-a-press
+  (scroll-bar :value 50 :min-value 0 :max-value 100 :thumb-size 20 :orientation :vertical
+              :height 200 :value-changed-callback note-gadget-call
+              :drag-callback note-gadget-call)
+  3 nil nil t)
+
+(define-regression layout.gadget.deactivation-ends-a-press.slider
+  layout.gadget.deactivation-ends-a-press
+  (slider :value 50 :min-value 0 :max-value 100 :orientation :horizontal
+          :value-changed-callback note-gadget-call :drag-callback note-gadget-call)
+  3 t nil nil)
+
+(define-regression layout.gadget.deactivation-ends-a-press.box-adjuster
+  layout.gadget.deactivation-ends-a-press (clim-extensions:box-adjuster-gadget) 0 nil t t)
+
+(define-regression layout.gadget.failing-client-leaves-no-old-look.button
+  layout.gadget.failing-client-leaves-no-old-look (push-button :label "abc") nil)
+
+(define-regression layout.gadget.failing-client-leaves-no-old-look.radio-box
+  layout.gadget.failing-client-leaves-no-old-look (radio-box :choices ("a" "bcd")) t)

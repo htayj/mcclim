@@ -58,13 +58,16 @@
     (setf pressedp t)
     (dispatch-repaint pane +everywhere+)))
 
-(defmethod handle-event ((pane push-button-pane) (event pointer-button-release-event))
+(defmethod end-gadget-press ((pane push-button-pane) &key release-p)
   (with-slots (armed pressedp) pane
     (when pressedp
       (setf pressedp nil)
-      (when armed
+      (when (and armed release-p)
         (activate-callback pane (gadget-client pane) (gadget-id pane)))
       (dispatch-repaint pane +everywhere+))))
+
+(defmethod handle-event ((pane push-button-pane) (event pointer-button-release-event))
+  (end-gadget-press pane :release-p t))
 
 (defmethod handle-repaint ((pane push-button-pane) region)
   (declare (ignore region))
@@ -427,6 +430,13 @@
 
 ;;;; event handler
 
+(defmethod end-gadget-press ((sb scroll-bar-pane) &key release-p)
+  (with-slots (event-state) sb
+    (when event-state
+      (when (and (eq (shiftf event-state nil) :dragging) release-p)
+        (setf (gadget-value sb :invoke-callback t) (gadget-value sb)))
+      (scroll-bar/update-display sb))))
+
 (defmethod handle-event ((sb scroll-bar-pane) (event pointer-button-press-event))
   (multiple-value-bind (x y) (transform-position (scroll-bar-transformation sb)
                                                  (pointer-event-x event) (pointer-event-y event))
@@ -582,6 +592,14 @@
   (with-slots (armed) pane
     (when armed
       (setf armed ':button-press))))
+
+(defmethod end-gadget-press ((pane slider-pane) &key release-p)
+  (with-slots (armed) pane
+    (when (eq armed ':button-press)
+      (setf armed t)
+      (when release-p
+        (setf (gadget-value pane :invoke-callback t) (gadget-value pane)))
+      (dispatch-repaint pane (sheet-region pane)))))
 
 (defmethod handle-event ((pane slider-pane) (event pointer-motion-event))
   (with-slots (armed) pane
@@ -1811,9 +1829,13 @@ it in a layout between two panes that are to be resizeable.  E.g.:
                                  :clients-size clients-size
                                  :total-size   total-size))))))))
 
+(defmethod end-gadget-press ((gadget box-adjuster-gadget) &key release-p)
+  (declare (ignore release-p))
+  (setf (dragging-state gadget) nil))
+
 (defmethod handle-event ((gadget box-adjuster-gadget)
                          (event pointer-button-release-event))
-  (setf (dragging-state gadget) nil))
+  (end-gadget-press gadget :release-p t))
 
 (defmethod handle-event ((gadget box-adjuster-gadget)
                          (event pointer-motion-event))
