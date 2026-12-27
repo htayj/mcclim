@@ -231,7 +231,8 @@ method that FORM, which is at PATH in its file, defines."
        (definitions (add-mentions
                      (loop for file being the hash-keys of table using (hash-value value)
                            nconc (measured-definitions file (car value) (cdr value)))))
-       (never (sort (remove :never definitions :test-not #'eq :key #'m-state) #'likelier-p))
+       (never (sort (copy-list (remove :never definitions :test-not #'eq :key #'m-state))
+                    #'likelier-p))
        (list (merge-pathnames "never-entered.tsv" *directory*)))
   (print-table definitions)
   (write-list never list)
