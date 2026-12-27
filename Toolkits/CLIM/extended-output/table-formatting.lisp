@@ -121,6 +121,7 @@
                             &key (record-type ',standard-output-record-class)
                                  ,@keyword-arguments/defaults
                             &allow-other-keys)
+         (require-recording-stream ,stream-var)
          ((lambda (,record-var) ,@body)
           (with-keywords-removed (args (:record-type ,@remove-keyword-arguments))
             (apply #'invoke-with-output-to-output-record ,stream-var
