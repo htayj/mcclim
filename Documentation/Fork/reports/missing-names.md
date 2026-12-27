@@ -117,7 +117,8 @@ code. The groups that were agreed on are added one by one:
   keeps its size, unless the frame has `:resize-frame t`. A size that the application gave stays.
   The same label again does nothing. Before, the new label was only stored; on Genera it still is.
 - A label of `nil` is no label, as in Franz. Before, buttons, `labelling` and a title pane wrote
-  "NIL".
+  "NIL". The same holds for the title of a tab page, which `find-tab-page-named` does not find
+  as "NIL" any more.
 
 **C2, methods that an application can define, in `CLIM`:**
 
