@@ -142,6 +142,15 @@
   (setf (sdl2-mirror-position mirror) nil
         (sdl2-mirror-size mirror) nil))
 
+(defun placed-when-shown-p (mirror)
+  "True for a hidden window that SHOW-WINDOW moves to its place. SDL2 must not hear of the place
+before, since it would move the window again after it is shown. SDL2 does not know where the
+window belongs until then."
+  (and (null (sdl2-mirror-show-order mirror))
+       (not (eq (window-kind (sdl2-mirror-sheet mirror)) :menu))
+       (find-x11-window (sdl2-mirror-window mirror))
+       t))
+
 (defconstant +sdl-window-maximized+ #x80)
 
 (defun window-maximized-p (window)
@@ -160,7 +169,8 @@
              (setf (sdl2-mirror-position mirror) position
                    (sdl2-mirror-size mirror) size
                    (sdl2-mirror-unplaced-p mirror) nil)
-             (set-window-position window position)
+             (unless (placed-when-shown-p mirror)
+               (set-window-position window position))
              (set-window-size window size))
             ((not (equal size (sdl2-mirror-size mirror)))
              (setf (sdl2-mirror-size mirror) size)
@@ -182,8 +192,9 @@
 (define-sdl2-request show-window (mirror)
   (with-existing-window (window mirror)
     (setf (sdl2-mirror-show-order mirror) (incf *show-order*))
-    (when (shiftf (sdl2-mirror-unplaced-p mirror) nil)
-      (map-unplaced-window window))
+    (let ((unplaced-p (shiftf (sdl2-mirror-unplaced-p mirror) nil)))
+      (unless (eq (window-kind (sdl2-mirror-sheet mirror)) :menu)
+        (map-window window (unless unplaced-p (sdl2-mirror-position mirror)))))
     (sdl2-ffi.functions:sdl-show-window window)))
 
 (define-sdl2-request minimize-window (mirror)
@@ -290,6 +301,8 @@
   (alx:when-let* ((mirror (sheet-direct-mirror sheet))
                   (existsp (not (sdl2-resource-deallocated-p mirror))))
     (multiple-value-bind (x y w h) (get-window-dimensions mirror)
+      (when (and (sdl2-mirror-position mirror) (placed-when-shown-p mirror))
+        (setf (values x y) (values-list (sdl2-mirror-position mirror))))
       (forget-other-geometry mirror :position (list x y) :size (list w h))
       (log:info "Window is at [~a ~a] with size [~a ~a]" x y w h)
       (make-instance 'window-configuration-event
