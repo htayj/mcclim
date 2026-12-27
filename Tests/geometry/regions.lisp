@@ -70,6 +70,27 @@
                     (subtypep t 'coordinate))
                (subtypep 'coordinate 'real))))
 
+(test regions.coordinate-coercion
+  (declare (notinline coordinate))
+  (dolist (n '(-17 5/7 3.25 1.5d0))
+    (let ((value (coordinate n)))
+      (is (typep value 'coordinate))
+      (is (= n value)))))
+
+(test regions.space-requirement-bounds
+  (let* ((dimensions '(:width 12 :min-width 3 :max-width 20
+                       :height 7 :min-height 2 :max-height 9))
+         (current (apply #'make-space-requirement dimensions))
+         (legacy (apply #'climi::make-legacy-space-requirement dimensions)))
+    (dolist (requirement (list current legacy))
+      (is (equal '(12 3 20 7 2 9) (multiple-value-list (space-requirement-components requirement))))
+      (is (equal '(0 0 12 7) (multiple-value-list (bounding-rectangle* requirement))))
+      (is (equal '(0 0 12 7)
+                 (multiple-value-list (bounding-rectangle*
+                                       (climi::space-requirement-measure requirement))))))
+    (let ((padded (climi::make-space-requirements '(12 7) '(1 2 3 4) '(5 6 7 8))))
+      (is (equal '(5 6 21 19) (multiple-value-list (bounding-rectangle* padded)))))))
+
 (test regions.point
   (is (subtypep 'standard-point 'point))
 
@@ -180,6 +201,47 @@
     ;; As constructors suggest, this fails due to the fp arithmetic.
     (is (region-equal +nowhere+ (region-difference polygon-1 polygon-1)))
     (is (region-equal +nowhere+ (region-difference polygon-2 polygon-2)))))
+
+(defun mapped-vertices (mapper region)
+  (let ((result nil))
+    (funcall mapper (lambda (&rest coordinates) (push coordinates result)) region)
+    (nreverse result)))
+
+(defun vertex-positions (points)
+  (map 'list (lambda (point) (multiple-value-list (point-position point))) points))
+
+(test regions.polygon-traversal
+  (let ((line (make-line* 3 -4 5 6)))
+    (is-false (polyline-closed line))
+    (dolist (region (list line (make-rectangle* 3 -4 5 6)
+                          (make-polygon* '(1 2 8 9 3 5))
+                          (make-polyline* '(1 2 8 9 3 5) :closed t)))
+      (let* ((vertices (vertex-positions (polygon-points region)))
+             (ends (if (or (polygonp region) (polyline-closed region))
+                       (append (rest vertices) (list (first vertices)))
+                       (rest vertices)))
+             (segments (mapcar #'append vertices ends)))
+        (is (equal vertices (mapped-vertices #'map-over-polygon-coordinates region)))
+        (is (equal segments (mapped-vertices #'map-over-polygon-segments region)))
+        (is (= 2 (bezigon-order region)))
+        (is (equal vertices (vertex-positions (bezigon-points region))))
+        (is (equal segments (mapped-vertices #'map-over-bezigon-segments region))))))
+  (let ((empty (make-line* 1 2 1 2)))
+    (is (region-equal +nowhere+ empty))
+    (is-false (mapped-vertices #'map-over-polygon-coordinates empty))
+    (is-false (mapped-vertices #'map-over-polygon-segments empty))))
+
+(defclass protocol-rectangle (rectangle) ())
+
+(defmethod rectangle-edges* ((rectangle protocol-rectangle))
+  (values -2 3 5 9))
+
+(test regions.rectangle-protocol-membership
+  (let ((rectangle (make-instance 'protocol-rectangle)))
+    (dolist (x '(-3 -2 1 5 6))
+      (dolist (y '(2 3 6 9 10))
+        (is (eql (and (<= -2 x 5) (<= 3 y 9))
+                 (not (null (region-contains-position-p rectangle x y)))))))))
 
 (test regions.polyline
   (is (subtypep 'polyline 'path))

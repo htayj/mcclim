@@ -3,6 +3,66 @@
 (def-suite* :mcclim.drawing
   :in :mcclim)
 
+(test medium.port-and-style
+  (let* ((port (make-instance 'basic-port))
+         (sheet (make-instance 'graft :port port))
+         (medium (make-medium port sheet))
+         (original (make-text-style :serif :roman 12)))
+    (is (eq port (port medium)))
+    (is (eq sheet (medium-sheet medium)))
+    (is (eq sheet (graft medium)))
+    (is-false (graft (make-medium port nil)))
+    (is (eq original (text-style-mapping port original)))
+    (setf (medium-text-style medium) original)
+    (with-text-style (medium '(nil :bold 15))
+      (is (equal '(:serif :bold 15)
+                 (multiple-value-list (text-style-components (medium-text-style medium))))))
+    (is (eq original (medium-text-style medium)))))
+
+(defclass polygon-only-medium (basic-medium)
+  ((polygons :initform nil :accessor drawn-polygons)))
+
+(defmethod medium-draw-polygon* ((medium polygon-only-medium) coordinates closed filled)
+  (push (list (coerce coordinates 'list) closed filled (medium-ink medium))
+        (drawn-polygons medium)))
+
+(test medium.polygon-fallbacks
+  (let ((medium (make-instance 'polygon-only-medium :background +green+ :ink +red+)))
+    (with-translation (medium 2 3)
+      (medium-draw-line* medium 1 5 7 9)
+      (medium-draw-rectangle* medium 1 5 7 9 nil)
+      (medium-clear-area medium 1 5 7 9))
+    (is (equal (list (list '(3 8 9 8 9 12 3 12) t t +green+)
+                     (list '(3 8 9 8 9 12 3 12) t nil +red+)
+                     (list '(3 8 9 12) nil nil +red+))
+               (drawn-polygons medium)))
+    (is (eq +red+ (medium-ink medium)))
+    (is (identity-transformation-p (medium-transformation medium)))))
+
+(test medium.round-fallbacks
+  (let ((medium (make-instance 'polygon-only-medium)))
+    (flet ((radius ()
+             (destructuring-bind (coordinates closed filled ink) (pop (drawn-polygons medium))
+               (declare (ignore closed ink))
+               (is-true filled)
+               (loop for (x y) on coordinates by #'cddr
+                     maximize (sqrt (+ (expt (- x 3) 2) (expt (- y 7) 2)))))))
+      (medium-draw-ellipse* medium 3 7 5 0 0 5 0 (* 2 pi) t)
+      (is (< (abs (- 5 (radius))) 1d-6))
+      (draw-point* medium 3 7 :line-thickness 2)
+      (let ((small (radius)))
+        (is (plusp small))
+        (draw-point* medium 3 7 :line-thickness 4)
+        (is (< (abs (- (* 2 small) (radius))) 1d-6))))))
+
+(test medium.draw-flipping-ink
+  (let* ((sheet (make-instance 'basic-sheet :region (make-rectangle* 0 0 8 5)))
+         (medium (make-instance 'polygon-only-medium :sheet sheet :ink +red+)))
+    (draw-design medium +flipping-ink+)
+    (is (equal (list (list '(0 0 8 0 8 5 0 5) t t +flipping-ink+))
+               (drawn-polygons medium)))
+    (is (eq +red+ (medium-ink medium)))))
+
 (test make-text-style.cache
   "Test caching behavior of `make-text-style'."
 

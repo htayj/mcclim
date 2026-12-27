@@ -3,6 +3,27 @@
 (def-suite* :mcclim.utils
   :in :mcclim)
 
+(test resources.map-in-use-and-free
+  (let ((climi::*resource-table* (make-hash-table :test #'eq)))
+    (clim-sys:defresource map-test-object () :constructor (list nil))
+    (let ((first (clim-sys:allocate-resource 'map-test-object))
+          (second (clim-sys:allocate-resource 'map-test-object)))
+      (clim-sys:deallocate-resource 'map-test-object first)
+      (let ((seen nil))
+        (clim-sys:map-resource
+         (lambda (object in-use-p name)
+           (is (eq name 'map-test-object))
+           (push (cons object in-use-p) seen))
+         'map-test-object)
+        (is (= 2 (length seen)))
+        (is (member first seen :key #'car))
+        (is-false (cdr (assoc first seen)))
+        (is-true (cdr (assoc second seen))))
+      (clim-sys:deallocate-resource 'map-test-object second)
+      (clim-sys:clear-resource 'map-test-object)
+      (clim-sys:map-resource (lambda (&rest args) (fail "Unexpected entry: ~S" args))
+                             'map-test-object))))
+
 
 ;;; Line splitting utility
 ;;; ============================================================================
