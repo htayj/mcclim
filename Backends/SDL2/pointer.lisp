@@ -9,7 +9,7 @@
 (defmethod port-pointer ((port sdl2-port))
   (or (call-next-method)
       (setf (port-pointer port)
-            (make-instance 'sdl2-pointer :port port))))
+            (climi::make-instance-for-setup 'sdl2-pointer :port port))))
 
 ;;; FIXME: The specification requires us to return only a single button. For now
 ;;; pick a canonical order after the clx backend: R, M, L, W-UP, W-DN.

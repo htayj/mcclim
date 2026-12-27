@@ -197,10 +197,177 @@ and 1 ms after. Both versions compiled without warnings. We checked the
 50 functions' results, source files and top-level form numbers, then
 loaded the file again and checked for new objects in the same places.
 
-`scripts/test-light core` limits constructor installations for the five
-classes above to five. It failed with 62 when source files also needed
-compiling. With compiled files alone we measured 50. After the change we
-measured one, for the generic function records.
+The original test counted 62 installations when source files also needed
+compiling, 50 with compiled files alone. After the change we measured
+one, for the generic function records. The test now counts load actions
+separately from compilation, as described below.
+
+### Compiling and loading an application
+
+At `33c0f14b` we compiled five separate files after loading `clim-core`.
+We then loaded each compiled file in a fresh Lisp with the core already
+loaded. Each interval is for the application file alone. The first command
+trial built some prerequisites before starting its timer. Three trials
+per file and operation, SBCL 2.6.8 on a shared machine. The numbers are
+median process CPU ms including GC, and MB allocated, not retained space.
+The last column counts calls to `pcl-compile` per definition during
+compilation and during loading, not ordinary source compilation.
+
+| File | Compile ms | MB | Load ms | MB | PCL per definition, compile / load |
+|---|---:|---:|---:|---:|---:|
+| 50 presentation types with `present` and `accept` | 767 | 176.6 | 33.9 | 6.0 | 0.02 / 0 |
+| 50 commands | 284 | 61.0 | 76.3 | 23.0 | 0 / 1 |
+| 10 five-pane frames | 198 | 61.4 | 2.92 | 0.78 | 0 / 0 |
+| 50 command tables | 45 | 10.4 | 0.55 | 0.21 | 0 / 0 |
+| 50 keyboard gestures | 4.75 | 1.63 | 0.26 | 0.08 | 0 / 0 |
+
+Each type inherited from `integer`, printed the object and accepted an
+integer token in a textual view. Compiling the methods issued style
+warnings about the specializer types not being available yet. The single
+PCL compilation was for `make-specializer-form-using-class`. We checked
+printing and accepting all 50 types after loading. Each command took one
+positional integer and one keyword integer with a default, and had a menu
+entry and a distinct keystroke. Its command table was made before timing.
+The frames had four application panes with a line of text and one
+interactor. The command tables inherited from the global table. The last
+file defined Control and Meta key combinations.
+
+Another probe timed SBCL's top-level source processing on the other
+machine. Of 775 ms in the type definitions, 355 went into `present`, 196
+into `accept`, and 224 into the types themselves, including 70 for the
+methods that translate a type specifier to its supertype. Of 326 ms in
+the command definitions, 132 went into the functions and 100 into their
+parser functions. The largest parts of defining frames were the classes
+(88 ms) and the methods that reinitialize panes and layouts (81 of 240 ms).
+These are compiler-thread times. The generated methods and functions do
+real work. We found no comparable repeated compilation to remove here.
+
+### Loading commands and default views
+
+The 40 remaining calls to `pcl-compile` in core files included 17 for
+default views, six for parser records and four for command tables. The
+view variables still use `defparameter` or `defvar` as before. Their
+shared function calls `make-instance` without inlining: otherwise SBCL
+can still install a constructor per class. The command table helper takes
+the original initargs in order, including the distinction between omitted
+and supplied arguments. The parser function and lexical defaults stay at
+the definition site; only constructing the parser record moved. Recompile
+command definitions to get the change.
+
+We repeated the five alternating pairs at `46dbd580`, restoring just the
+four source files for comparison. The command file was compiled against
+each version. Here are medians on the same machine within this series.
+
+| Load | CPU ms | MB | PCL calls | Constructor installations |
+|---|---:|---:|---:|---:|
+| ASDF including prerequisites | 1,771 → 1,792 | 334 → 319 | 122 → 96 | 65 → 39 |
+| Core files alone | 629 → 573 | 107 → 92 | 40 → 14 | 38 → 12 |
+| File defining 50 commands | 98.0 → 2.22 | 23.63 → 0.63 | 50 → 0 | 50 → 0 |
+
+The median of the paired CPU ratios was 99% for the whole load, 87%
+for the core files and 2.3% for the commands. The whole load showed no
+clear time saving. The command file took 94–111 ms before and 1.66–2.52
+after. We checked parser callbacks in order, argument descriptions, menu
+entries and key bindings, and that reloading replaced the parser records
+but kept the table.
+
+`scripts/test-light core` now counts optimized constructor installations
+in ASDF file load actions, excluding compilation and prerequisites. It
+limits Silex to 19, the core to 12 and the five presentation classes in
+the core to one. Before this change it saw 19, 38 and one. Afterward it
+saw 19, 12 and one with compiled files, 19, 11 and zero in a source build.
+
+### Where the first five-pane window spends its time
+
+On `33c0f14b`, loading the ten frame definitions compiled no CLOS code.
+Making the first frame compiled none either. The work began when we ran
+its top level. In three fresh Lisps per light backend, about **80% of
+first-paint CPU on CLX and 78% on SDL2** went into `pcl-compile`. We timed
+the compiler on the calling thread and the opening on the process. We
+counted calls on all threads. Allocation is for the whole process.
+
+Here are medians on a shared machine, not the desktop. We started the
+clock at `run-frame-top-level`, checked that all four display functions
+had written their lines and that the window was visible, and used the
+last repaint or flush before 170 ms of quiet. The first window stayed
+open. The second was another instance of the same class, the third an
+instance of another class with the same panes and layout. We let input
+setup settle between openings, outside the paint clock.
+
+| Backend | Frame | Wall ms | CPU ms | MB | PCL calls | PCL CPU ms |
+|---|---|---:|---:|---:|---:|---:|
+| CLX-TTF | First | 869 | 932 | 219 | 196 | 753 |
+| CLX-TTF | Same class | 44 | 54 | 6.3 | 3 | 10 |
+| CLX-TTF | Other class | 86 | 88 | 17.7 | 11 | 42 |
+| SDL2 | First | 1,088 | 1,204 | 263 | 236 | 940 |
+| SDL2 | Same class | 91 | 69 | 10.7 | 3 | 11 |
+| SDL2 | Other class | 119 | 99 | 21.7 | 11 | 42 |
+
+Paint is not readiness for input. In two CLX trials another 26 compiles
+finished after the first paint interval. In other runs some of this
+work came before a later flush and the first interval counted 220
+compiles. Opening the other class straight after the first paint on a
+second machine counted 22 calls on CLX and 11 on SDL2. Nine for
+`redisplay-frame-pane` stood out on both, no matter which order we used.
+
+#### Can we save the compiler's work in a file?
+
+We traced the keys in two more fresh processes per backend. The first
+196 and 236 calls matched the counts by operation and generic function
+at the paint boundary above. Every one had a distinct key or constructor
+identity in its own cache.
+
+| SBCL 2.6.8 cache | CLX | SDL2 |
+|---|---:|---:|
+| Function generators with only interned symbols and literal data in the key | 58 | 74 |
+| Generators with a fresh restart location for keyword checks | 47 | 45 |
+| Other generators with uninterned symbols or objects | 14 | 21 |
+| Dispatch function constructors | 25 | 34 |
+| Instance constructors and allocators | 52 | 62 |
+
+`precompile-random-code-segments` is a local macro in SBCL's
+`src/pcl/precom2.lisp`. Neither it nor the three precompilers it calls
+were present in our running Lisp. `precompile-ctors` installs constructors
+in the current process, not in an application FASL. All the new dispatch
+constructor entries were already marked `PCL`, not selected by a dump for
+another system. The generator table is global. Its precompiler is for a
+single-threaded system build. The 58 and 74 simple keys matched between
+runs, with 55 common to both backends. That does not establish that the
+generated functions can be saved and safely installed in another Lisp.
+We did not change SBCL's caches.
+
+The nine `redisplay-frame-pane` keys look alike except for fresh symbols
+and restart locations. `wrap-with-applicable-keyword-check` generates
+these even when callers supply literal `:force-p`. `compose-space` had
+nine such keys on CLX and seven on SDL2. Collapsing primary methods would
+not remove the generic function's keyword checks. Accepting unknown keys
+would change error handling; calling a private function instead could skip
+application methods. Neither is a transparent optimization.
+
+Only three and four constructor compilations came through the dynamic
+class caches. We saw no compilation inside the traced calls to `slot-value`
+or its setter. We therefore looked for objects made infrequently during
+window setup, not a general change to slot access or instance creation.
+
+#### Constructors used to open a window
+
+An ordinary function now applies `make-instance` to the original class
+and initargs for the graft, pointer, window or mirror, medium, default
+frame manager, and a stream's history, cursor, recording context, context
+medium and input queue. Events, output records, regions and editing
+cursors still use their optimized constructors. The fresh opening in
+`scripts/test-light` caught nine installations on CLX and ten on SDL2
+before this change and none of those installations after it.
+
+In three alternating pairs at `b0d5001f`, counting the first paint **and**
+subsequent input setup gave consistent counts despite variation in when
+the last flush occurred. CLX went from 222 to 213 calls to `pcl-compile`
+and from 250 to 242 MB allocated. SDL2 went from 238 to 228 calls and
+from 264 to 254 MB. The second and third openings still compiled three
+and eleven times. On CLX a collection of about 285 ms moved from the
+first opening to the second; on SDL2 a smaller collection moved from
+the second to the third. We cannot infer a comparable saving in elapsed
+time from the first interval alone.
 
 ### Would one compiled file help?
 

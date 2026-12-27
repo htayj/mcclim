@@ -116,12 +116,10 @@
        ,@body)))
 
 (defun make-sdl2-mirror (class &key window-id window sheet position size unplaced-p)
-  (make-instance class :resource-id window-id
-                       :clim-object sheet
-                       :window window
-                       :position position
-                       :size size
-                       :unplaced-p unplaced-p))
+  (climi::make-instance-for-setup class :resource-id window-id
+                                        :clim-object sheet :window window
+                                        :position position :size size
+                                        :unplaced-p unplaced-p))
 
 (defun sheet-frame (sheet)
   (when (typep sheet 'climi::top-level-sheet-pane)

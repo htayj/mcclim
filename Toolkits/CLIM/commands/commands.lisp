@@ -207,6 +207,10 @@
 (defparameter *command-parser-table* (make-hash-table)
   "Mapping from command names to argument parsing functions.")
 
+(defun make-command-parsers (parser required keyword)
+  (make-instance 'command-parsers
+                 :the-parser parser :required-args required :keyword-args keyword))
+
 (defun parse-command (command-name arg-parser del-parser stream)
   (if-let ((parser (gethash command-name *command-parser-table*)))
     (funcall (the-parser parser) arg-parser del-parser stream)
@@ -260,10 +264,7 @@
            ,@(when command-table
                (make-command-translators command-name command-table required-args))
            (setf (gethash ',command-name *command-parser-table*)
-                 (make-instance 'command-parsers
-                  :the-parser    (function ,parser-name)
-                  :required-args (quote ,required-args)
-                  :keyword-args  (quote ,keyword-args)))
+                 (make-command-parsers #',parser-name ',required-args ',keyword-args))
            ',command-name)))))
 
 ;;; The default for :provide-output-destination-keyword is nil until we fix
