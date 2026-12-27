@@ -65,7 +65,9 @@
 
 (defmethod* (setf stream-cursor-position) (x y (stream standard-extended-output-stream))
   (stream-close-text-output-record stream)
-  (setf (cursor-position (stream-text-cursor stream)) (values x y)))
+  (let ((cursor (stream-text-cursor stream)))
+    (empty-stream-cursor stream cursor)
+    (setf (cursor-position cursor) (values x y))))
 
 (defmethod stream-baseline ((sheet standard-extended-output-stream))
   (let ((cursor (stream-text-cursor sheet)))
@@ -106,6 +108,26 @@
   (declare (ignore stream))
   (setf (cursor-offset cursor) (values 0 0)
         (cursor-extent cursor) (values 0 0)))
+
+(defun line-size (stream)
+  "The size across the line of what the current line of STREAM holds so far."
+  (multiple-value-bind (width height) (cursor-size (stream-text-cursor stream))
+    (ecase (stream-page-direction stream)
+      ((:top-to-bottom :bottom-to-top) height)
+      ((:left-to-right :right-to-left) width))))
+
+(defun keep-line-size (stream size)
+  "Let the next line break of STREAM pass SIZE at least. The baseline stays."
+  (let ((cursor (stream-text-cursor stream))
+        (missing (- size (line-size stream))))
+    (when (plusp missing)
+      (multiple-value-bind (ex ey) (cursor-extent cursor)
+        (setf (cursor-extent cursor)
+              (ecase (stream-page-direction stream)
+                (:top-to-bottom (values ex (+ ey missing)))
+                (:bottom-to-top (values ex (- ey missing)))
+                (:left-to-right (values (+ ex missing) ey))
+                (:right-to-left (values (- ex missing) ey))))))))
 
 (defmethod note-sheet-grafted :after ((stream standard-extended-output-stream))
   (reset-stream-cursor stream (stream-text-cursor stream)))

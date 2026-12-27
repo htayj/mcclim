@@ -693,6 +693,18 @@ the same text record."
        (after-cached (stream (first row) row)
          (redisplay-write-text stream (third row))
          (terpri stream))))
+    (:words
+     (dolist (row rows)
+       (after-cached (stream (first row) row)
+         (if (evenp (third row))
+             (surrounding-output-with-border (stream :padding 6)
+               (redisplay-write-text stream (third row)))
+             (redisplay-write-text stream (third row))))))
+    (:graphics
+     (dolist (row rows)
+       (after-cached (stream (first row) row)
+         (with-room-for-graphics (stream)
+           (draw-rectangle* stream 0 0 10 (* 10 (1+ (third row))))))))
     (:graph
      (format-graph-from-roots
       (list rows)
@@ -722,7 +734,7 @@ the same text record."
 
 (defproperty redisplay.after-table.equals-plain-output
     ((shape (gen-member :rows :columns :cells :whole :item-list :table-in-table :border
-                        :whole-border :graph :lines))
+                        :whole-border :graph :lines :words :graphics))
      (following (gen-member :text :line :cached-line))
      (document (gen-redisplay-document :kinds '(:text)))
      (script (gen-redisplay-script :kinds '(:text))))

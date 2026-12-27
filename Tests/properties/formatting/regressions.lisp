@@ -226,3 +226,7 @@
   (:table (:options 5 5 nil)
    (:row (:cell (:box 10 10) :left :top)) (:row (:cell (:box 20 30) :left :top)))
   1)
+
+(define-regression formatting.indenting.keeps-line-heights.text-ends-at-the-margin
+  formatting.indenting.keeps-line-heights
+  2 16 ((:large) (:text "a")) nil ((:large)))

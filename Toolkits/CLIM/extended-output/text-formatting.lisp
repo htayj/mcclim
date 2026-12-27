@@ -101,15 +101,21 @@
                (parse-space stream indent :horizontal)))
       (with-temporary-margins (stream :left left-margin :move-cursor move-cursor)
         (flet ((fix-cursor-position (from-value to-value)
+                 "Whether the cursor was at FROM-VALUE and has moved."
                  ;; We purposefully bypass the protocol to adjust
                  ;; cursor-position. Roundabout way with accessors is
                  ;; possible but obfuscates the intent. -- jd 2019-03-07
                  (when (= (stream-cursor-position stream) from-value)
-                   (setf (slot-value (stream-text-cursor stream) 'x) to-value))))
-          (fix-cursor-position line-beginning (second left-margin))
-          (unwind-protect (multiple-value-prog1 (funcall continuation stream)
-                            (stream-split-text-output-record stream))
-            (fix-cursor-position (second left-margin) line-beginning)))))))
+                   (setf (slot-value (stream-text-cursor stream) 'x) to-value)
+                   t))
+               (line () (nth-value 1 (stream-cursor-position stream))))
+          (let ((first-line (line))
+                (empty-p (fix-cursor-position line-beginning (second left-margin))))
+            (unwind-protect (multiple-value-prog1 (funcall continuation stream)
+                              (stream-split-text-output-record stream))
+              ;; Text from before may end at the margin of a line that is not empty.
+              (when (or empty-p (/= first-line (line)))
+                (fix-cursor-position (second left-margin) line-beginning)))))))))
 
 (defmacro indenting-output ((stream indentation &rest args &key move-cursor) &body body)
   (declare (ignore move-cursor))
