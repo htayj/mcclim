@@ -227,6 +227,7 @@ interface management system."
                               :serial t
                               :components ((:file "strokes")
                                            (:file "text")
+                                           (:file "images")
                                            (:file "planted")
                                            (:file "regressions")))
                              (:module "redisplay"
