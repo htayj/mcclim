@@ -66,11 +66,12 @@ Never entered by tier: 266, 49, 24, 99, 311.
 - The replays use the SDL2 port with software drawing, so what the plain SDL2 port has instead,
   such as its `realize-mirror`, is in the list.
 
-Files that no run loads: the tests that PDF, PostScript and RasterImage bring along, those of
-SVG, `medium-gl`, `medium-hw` and `plain-sheet` of SDL2, `bidi` and `standard-keysym-rules` of
-CLX, `generate-metrics` of PostScript, `Silex/geometry/region-bounding-rectangles`,
-`Silex/windowing/pixmap`, `Toolkits/CLIM/utilities`, and `Silex/system/singleprocessing`, which
-is for a Lisp without processes. The first four of these are tests that exist and that no script runs.
+Files that no run loads: the tests that PDF, PostScript and RasterImage bring along, the
+examples of SVG, `medium-gl`, `medium-hw` and `plain-sheet` of SDL2, `bidi` and
+`standard-keysym-rules` of CLX, `generate-metrics` of PostScript,
+`Silex/geometry/region-bounding-rectangles`, `Silex/windowing/pixmap`,
+`Toolkits/CLIM/utilities`, and `Silex/system/singleprocessing`, which is for a Lisp without
+processes. The first three are tests that exist and that no script ran.
 
 ## Proposal: twenty to test first
 
