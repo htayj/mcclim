@@ -1227,3 +1227,43 @@ their pins, 52 by random trials (missed: `menu-bar-answers-open-menus`, `menu-ba
 `refused-text-becomes-a-value`). On CLX and SDL2 `press-beside-menu` passes with the change and fails
 without it, and 8 older replays with menus pass. That a window of another frame stays usable while a menu
 is open was read in the code, not run.
+
+## Names of keys
+
+`Silex/windowing/standard-keys.lisp` lists the names of keys that all backends must use. Neither CLX nor
+SDL2 kept to it, so a gesture on such a key worked on one backend and not on the other. Both now send
+these names, and the list has the keypad, Print and Pause too.
+
+### Behaviour changes that applications will notice
+
+`keyboard-event-key-name` gives other names:
+
+| Key | CLX, before | SDL2, before | Both, now |
+|---|---|---|---|
+| Page Up, Page Down | `:prior`, `:next` | `:page-up`, `:page-down` | `:page-up`, `:page-down` |
+| Shift, Control, Alt, Super alone | `:shift-left`, `:control-left`, `:alt-left`, `:super-left` | `:lshift`, `:lctrl`, `:lalt`, `\|Left GUI\|` | `:lshift`, `:lctrl`, `:lalt`, `:lsuper`; `r` for the right ones |
+| Shift+Tab | `:iso-left-tab` without a modifier | `:tab` with Shift | `:tab` with Shift |
+| Escape | `:escape` | `:esc` | `:escape` |
+| F1 to F12, Menu, Print, Pause | `:f1`, `:menu`, `:print`, `:pause` | `F1`, `\|Menu\|`, `\|PrintScreen\|`, `\|Pause\|` in the current package | as CLX before |
+| Keypad 7 with Num Lock | `:kp-home`, no character | `\|Keypad 7\|`, no character | `:kp-7` and `#\7` |
+| Keypad 7 without Num Lock | `:kp-home` | `\|Keypad 7\|` | `:kp-home` |
+| Keypad 9 and 3 without Num Lock | `:kp-prior`, `:kp-next` | `\|Keypad 9\|`, `\|Keypad 3\|` | `:kp-page-up`, `:kp-page-down` |
+| Keypad Enter | `:kp-enter`, no character | `\|Keypad Enter\|`, no character | `:kp-enter` and `#\Return` |
+| Keypad + - * / = | `:kp-add` and so on, no character | `\|Keypad +\|` and so on, no character | `:kp-add` and so on, with the character |
+| Delete | `:delete` and `#\Rubout` | `:delete`, no character | `:delete` and `#\Rubout` |
+| Keys without a standard name | `nil` | a symbol in the current package | a keyword |
+
+- Gestures and keystrokes of command tables may use the old names of CLX, `:esc` and `:rubout`. A gesture
+  gives back the standard name. Two keystrokes that differ only so are the same one in a command table.
+- With Shift the keypad does the opposite of what Num Lock says, as in other X programs.
+- Without Num Lock a key of the keypad also matches gestures on the key that does the same: `:kp-home`
+  matches `:home`. `:home` does not match a gesture on `:kp-home`.
+- A program that compares `keyboard-event-key-name` itself with an old name has to change. In this tree
+  there was none; ESA already compared with `:lshift` and the like, which CLX never sent.
+
+### Differences that stay
+
+- On SDL2 a character without Control or Meta arrives as text input, not as a key event.
+- Letters are named `:|a|` on CLX and `:a` on SDL2. Gestures compare them without case.
+- Escape has the character `#\Escape` on SDL2 and none on CLX. Gestures match both.
+- The right Super key is also Hyper on SDL2.

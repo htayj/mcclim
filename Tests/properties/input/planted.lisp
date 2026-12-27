@@ -305,3 +305,19 @@
     (:suite :mcclim.properties.input :function climi::insert-gadget-text)
   (lambda (gadget items)
     (climi::smooth-insert-input (climi::edit-cursor gadget) (remove #\Newline items))))
+
+(define-planted-defect input.other-key-names-are-unknown
+    (:suite :mcclim.properties.input :function climi::standard-key-name)
+  (lambda (name)
+    name))
+
+(define-planted-defect input.keystrokes-are-compared-by-their-text
+    (:suite :mcclim.properties.input :function climi::same-keystroke-p)
+  (lambda (keystroke other)
+    (equal keystroke other)))
+
+(define-planted-defect input.keypad-keys-stand-alone
+    (:suite :mcclim.properties.input :function climi::keypad-key-plain-name)
+  (lambda (name)
+    (declare (ignore name))
+    nil))

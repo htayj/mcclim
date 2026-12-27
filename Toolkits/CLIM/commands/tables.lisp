@@ -336,7 +336,7 @@ designator) inherits menu items."
                    (and keystroke (find-keystroke-item keystroke
                                                        command-table
                                                        :errorp nil
-                                                       :test #'equal))))
+                                                       :test #'same-keystroke-p))))
       (error 'command-already-present :command-table-name command-table))
     (when menu-name
       (remove-menu-item-from-command-table command-table menu-name :errorp nil))
@@ -466,7 +466,7 @@ menu item to see if it is `:menu'."
                                      keystroke
                                      command-table
                                      :errorp nil
-                                     :test #'equal))))
+                                     :test #'same-keystroke-p))))
     (when (and errorp (or old-item-1 old-item-2))
       (error 'command-already-present :command-table-name
              (command-table-designator-as-name command-table)))
@@ -565,7 +565,7 @@ menu item to see if it is `:menu'."
     (with-slots (menu) command-table
       (if-let ((item (find gesture menu
                            :key #'command-menu-item-keystroke
-                           :test #'equal)))
+                           :test #'same-keystroke-p)))
         (if (null (command-menu-item-name item))
             (setf menu (delete item menu))
             (setf (command-menu-item-keystroke item) nil))
