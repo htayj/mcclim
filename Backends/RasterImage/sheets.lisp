@@ -17,9 +17,6 @@
   ((width  :initarg :width :reader raster-image-graft-width)
    (height :initarg :height :reader raster-image-graft-height)))
 
-(defmethod graft-orientation ((graft raster-image-graft))
-  :graphics)
-
 (defmethod graft-width ((graft raster-image-graft) &key (units :device))
   (* (raster-image-graft-width graft) (unit-factor units graft)))
 

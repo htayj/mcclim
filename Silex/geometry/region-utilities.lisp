@@ -659,88 +659,57 @@ less than or equal to 2pi. Note that 4pi would be normalized to 0, not
 
 ;;; By "overcut" we mean a scalar computed from the intersection point
 ;;; between a polygon segment and an unbounded line.
-(defun map-over-overcuts-line/polygon (fun x1 y1 x2 y2 points
-                                       &aux
-                                         (n (length points))
-                                         (fun (alexandria:ensure-function fun)))
-  ;; FUN is called for some intersection points between a line going
-  ;; through the segment (x1 y1 x2 y2) and the polygon. Each of these
-  ;; points may be potentially a vertex of a segment which is the
-  ;; intersection of the polygon and the line. Function argument is a
-  ;; parameter indicating where on the segment S the intersection
-  ;; point is positioned (where 0d0 is [x1,y1] and 1d0 is [x2,y2]). If
-  ;; parameter is not (<= 0d0 param 1d0) position falls outside the
-  ;; segment (but is still on the line). -- jd 2019-10-10
-  (flet ((call-fun (point)
-           (multiple-value-bind (px py)
-               (point-position point)
-             (funcall fun (position->line-fktn x1 y1 x2 y2 px py)))))
-    (declare (inline call-fun))
-    (dotimes (i n)
-      (let ((pv  (elt points (mod (- i 1) n)))  ; the point before
-            (po  (elt points (mod i n)))        ; the "current" point
-            (pn  (elt points (mod (+ i 1) n)))  ; the point after
-            (pnn (elt points (mod (+ i 2) n)))) ; the point after**2
-        (cond
-          ;; The line goes directly through PO
-          ((multiple-value-bind (px py) (point-position po)
-             (line-contains-point-p x1 y1 x2 y2 px py))
-           (multiple-value-bind (pnx pny) (point-position pn)
-             (multiple-value-bind (pvx pvy) (point-position pv)
-               (let ((sign-1 (line-equation x1 y1 x2 y2 pnx pny))
-                     (sign-2 (line-equation x1 y1 x2 y2 pvx pvy)))
-                 (cond ((or (and (> sign-1 0) (< sign-2 0))
-                            (and (< sign-1 0) (> sign-2 0)))
-                        ;; clear cases: the line croses the polygon's border
-                        (call-fun po))
-                       ((= sign-1 0)
-                        ;; more difficult:
-                        ;; The line is coincident with the edge po/pn
-                        (multiple-value-bind (px py) (point-position pnn)
-                          (let ((sign-1 (line-equation x1 y1 x2 y2 px py)))
-                            (cond ((or (and (> sign-1 0) (< sign-2 0))
-                                       (and (< sign-1 0) (> sign-2 0)))
-                                   ;; The line goes through the polygons border,
-                                   ;; by edge po/pn
-                                   (call-fun po))
-                                  (t
-                                   ;; otherwise the line touches the polygon at
-                                   ;; the edge po/pn, return both
-                                   ;; points
-                                   (call-fun po)
-                                   (call-fun pn))))))
-                       (t
-                        ;; all other cases: Line either touches polygon in
-                        ;; a point or in an edge [handled above]. --GB
-                        nil))))))
-          ;; The line goes directly through PN (handled later)
-          ((multiple-value-bind (px py) (point-position pn)
-             (line-contains-point-p x1 y1 x2 y2 px py))
-           nil)
-          ;; The line doesn't go throuh PO nor PN points. It may cross
-          ;; a segment PO-PN or fall outside.
-          (t
-           (multiple-value-bind (x3 y3) (point-position po)
-             (multiple-value-bind (x4 y4) (point-position pn)
-               (let* ((dx12 (- x2 x1))
-                      (dy12 (- y2 y1))
-                      (dx34 (- x4 x3))
-                      (dy34 (- y4 y3))
-                      (quot (- (* dx34 dy12) (* dx12 dy34))))
-                 ;; two straights (lines) given as
-                 ;; g : s -> (x1 + s*dx12, y1 + s*dy12)
-                 ;; h : t -> (x3 + t*dx34, y3 + t*dy34)
-                 ;; -> NIL | (s ; t)
-                 (unless (coordinate= quot 0)
-                   (let ((k (- (/ (+ (* dx34 (- y1 y3)) (* dy34 x3) (- (* dy34 x1))) quot)))
-                         (m (- (/ (+ (* dx12 (- y1 y3)) (* dy12 x3) (- (* dy12 x1))) quot))))
-                     (when (<= 0 m 1) ; possible numerical instability
-                       (funcall fun k)))))))))))))
+(defun map-over-overcuts-line/polygon (fun x1 y1 x2 y2 points)
+  "Call FUN in order on the ends of intervals covered by the polygon on the
+unbounded line. Parameters 0 and 1 are the ends of the original segment."
+  (when (and (= x1 x2) (= y1 y2))
+    (return-from map-over-overcuts-line/polygon))
+  ;; A float and a nearby ratio can subtract to zero. Use their exact values
+  ;; for both the side of each corner and the position of the crossing.
+  (let ((x1 (rational x1)) (y1 (rational y1))
+        (x2 (rational x2)) (y2 (rational y2))
+        first-d first-k last-d last-k events)
+    (flet ((edge (d0 k0 d1 k1)
+             ;; Count changes between positive and nonpositive. A closed walk
+             ;; changes sides an even number of times. A touch counts twice or
+             ;; not at all. Include coincident edges separately, even in a notch.
+             (cond ((not (eq (plusp d0) (plusp d1)))
+                    (let ((k (+ k0 (* (/ d0 (- d0 d1)) (- k1 k0)))))
+                      (push (cons k :cross) events)))
+                   ((and (zerop d0) (zerop d1))
+                    (push (cons (min k0 k1) :start) events)
+                    (push (cons (max k0 k1) :end) events)))))
+      (map nil (lambda (point)
+                 (multiple-value-bind (x y) (point-position point)
+                   (let* ((x (rational x)) (y (rational y))
+                          (d (line-equation x1 y1 x2 y2 x y))
+                          ;; K is affine in one coordinate, so interpolating it
+                          ;; along the edge gives the parameter at the crossing.
+                          (k (position->line-fktn x1 y1 x2 y2 x y)))
+                     (if first-d
+                         (edge last-d last-k d k)
+                         (setf first-d d first-k k))
+                     (setf last-d d last-k k))))
+           points)
+      (when first-d (edge last-d last-k first-d first-k)))
+    ;; Apply all changes at one position together: isolated points disappear
+    ;; and a run of adjacent boundary edges gives one continuous interval.
+    (let ((inside nil) (boundary 0))
+      (setf events (sort events #'< :key #'car))
+      (loop while events
+            do (let ((k (caar events)) (covered (or inside (plusp boundary))))
+                 (loop while (and events (= k (caar events)))
+                       do (ecase (cdr (pop events))
+                            (:cross (setf inside (not inside)))
+                            (:start (incf boundary))
+                            (:end (decf boundary))))
+                 (unless (eq covered (or inside (plusp boundary)))
+                   (funcall fun k)))))))
 
 (defun overcuts-line/polygon (x1 y1 x2 y2 points)
   (let ((res nil))
     (map-over-overcuts-line/polygon (lambda (k) (push k res)) x1 y1 x2 y2 points)
-    (sort res #'<)))
+    (nreverse res)))
 
 (defun intersection-segment/polygon (x1 y1 x2 y2 polygon)
   (let ((ks (overcuts-line/polygon x1 y1 x2 y2 (polygon-points polygon))))

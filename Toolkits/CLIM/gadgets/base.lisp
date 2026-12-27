@@ -184,12 +184,14 @@ RELEASE-P is true, call the callback that a release of the button would call.")
    (disarmed-callback :initarg :disarmed-callback :reader gadget-disarmed-callback)
    (active-p          :initarg :active            :reader gadget-active-p)
    (armed             :initform nil               :reader gadget-armed-p))
-  (:default-initargs :text-style (make-text-style :sans-serif nil nil)
-                     :id (gensym "GADGET")
+  (:default-initargs :id (gensym "GADGET")
                      :client *application-frame*
                      :armed-callback nil
                      :disarmed-callback nil
                      :active t))
+
+(defmethod pane-default-text-style ((pane basic-gadget))
+  (make-text-style :sans-serif nil nil))
 
 (defmethod (setf gadget-active-p) (value (gadget basic-gadget))
   (unless (eq (and value t) (and (slot-value gadget 'active-p) t))

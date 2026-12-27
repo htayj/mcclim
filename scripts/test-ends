@@ -8,8 +8,9 @@ Usage: scripts/test-ends
 Checks that scripts/test, scripts/properties and scripts/parity-genera fail when the
 tested code leaves the Lisp in the middle of a run with exit status 0: by the outermost
 ABORT restart, or by an exit. The scripts run on systems without content.
+Checks that scripts/properties fails when its system replaces a definition of the library.
 Checks also that scripts/gui-replay-all names the cases that are not for a backend, and
-fails for a backend that does not exist.
+fails for a backend that does not exist, and that its shares together run every case once.
 USAGE
   exit 0
 fi
@@ -21,24 +22,41 @@ trap 'rm -rf "$own"' EXIT
 export MCCLIM_BUILD_DIR="$own/cache"
 mkdir -p "$own/tree/scripts" "$own/tree/Tests/parity/genera"
 tree=$(cd "$own/tree" && pwd -P)
-cp "$root"/scripts/{test,properties,parity-genera,gui-replay-all,environment.sh,scratch.sh,setup.lisp} \
+cp "$root"/scripts/{test,properties,parity-genera,gui-replay-all,environment.sh,scratch.sh,setup.lisp,library-guard.lisp} \
    "$root"/scripts/run-{tests,properties}.lisp "$tree/scripts"
 cp "$root/Tests/parity/genera/run.lisp" "$tree/Tests/parity/genera"
 : > "$tree/scripts/warning-baseline.txt"
 
-for system in mcclim mcclim-raster-image mcclim-svg mcclim-parity-genera silex drei-mcclim scigraph check-it; do
+echo '(asdf:defsystem "mcclim" :components ((:file "library")))' > "$tree/mcclim.asd"
+for system in mcclim-raster-image mcclim-svg mcclim-parity-genera silex drei-mcclim scigraph check-it; do
   echo "(asdf:defsystem \"$system\")" > "$tree/$system.asd"
 done
 cat >> "$tree/mcclim.asd" <<'LISP'
 (asdf:defsystem "mcclim/test-util")
 (asdf:defsystem "mcclim/test" :components ((:file "stand-in")))
-(asdf:defsystem "mcclim/properties" :components ((:file "stand-in")))
+(asdf:defsystem "mcclim/properties"
+  :depends-on ("mcclim") :components ((:file "stand-in") (:file "replacement")))
 LISP
 echo '(asdf:defsystem "silex/tests")' >> "$tree/silex.asd"
 echo '(asdf:defsystem "drei-mcclim/test")' >> "$tree/drei-mcclim.asd"
 echo '(asdf:defsystem "scigraph/test")' >> "$tree/scigraph.asd"
 echo '(asdf:defsystem "mcclim-parity-genera" :components ((:file "stand-in")))' \
   > "$tree/mcclim-parity-genera.asd"
+cat > "$tree/library.lisp" <<'LISP'
+(defpackage "LIBRARY" (:use "COMMON-LISP"))
+(in-package "LIBRARY")
+(defun a-function () 1)
+(defun (setf a-function) (new) new)
+(defmacro a-macro () 1)
+(defgeneric a-generic (x) (:method ((x integer)) x))
+(defclass a-class () ((slot :accessor a-slot)))
+(defstruct a-structure slot)
+(define-condition a-condition () ())
+(deftype a-type () 'integer)
+(defvar *a-variable* 1)
+(defvar *another-variable* 1)
+LISP
+: > "$tree/replacement.lisp"
 cat > "$tree/stand-in.lisp" <<'LISP'
 (defpackage "FIVEAM" (:use "COMMON-LISP"))
 (defpackage "STAND-IN" (:use "COMMON-LISP"))
@@ -104,6 +122,29 @@ for options in --planted "--planted --share 1/4" "--replay sample:1:1:1"; do
   expect CLIM-PROPERTIES exit 1 "$stopped" properties $options
 done
 
+expect_replaced() {
+  echo "(in-package \"LIBRARY\") $2" > "$tree/replacement.lisp"
+  expect nowhere "$2" 1 "$1" properties
+}
+expect_replaced 'LIBRARY::A-FUNCTION (function)' '(defun a-function () 2)'
+expect_replaced '(SETF LIBRARY::A-FUNCTION) (function)' '(defun (setf a-function) (new) (1+ new))'
+expect_replaced 'LIBRARY::A-MACRO (function)' '(defmacro a-macro () 2)'
+expect_replaced 'LIBRARY::A-GENERIC (function)' '(defun a-generic (x) x)'
+expect_replaced 'LIBRARY::A-GENERIC (function)' '(defmethod a-generic ((x integer)) 2)'
+expect_replaced 'LIBRARY::A-CLASS (class)' '(defclass a-class () ())'
+expect_replaced 'LIBRARY::A-CONDITION (condition)' '(define-condition a-condition () ((slot)))'
+expect_replaced 'LIBRARY::A-TYPE (type)' "(deftype a-type () 'string)"
+expect_replaced 'LIBRARY::*A-VARIABLE* (variable)' '(defvar *a-variable* 2)'
+cat > "$tree/replacement.lisp" <<'LISP'
+(in-package "LIBRARY")
+(defmethod a-generic ((x string)) x)
+(defmethod a-generic :around ((x integer)) (call-next-method))
+(defclass a-new-class (a-class) ())
+(defun *another-variable* () 1)
+(setf *another-variable* 2)
+LISP
+expect nowhere "additions only" 0 PASS properties
+
 expect nowhere - 0 "" parity-genera
 expect MCCLIM-PARITY-GENERA abort 1 "$stopped" parity-genera
 
@@ -115,6 +156,51 @@ printf 'clx\nsdl\n' > "$tree/cases/wrong/backends"
 : > "$tree/cases/empty/backends"
 expect nowhere - 0 $'everywhere: passed\nnot for clx: only-sdl2\nPASS: 1 runs' gui-replay-all
 expect nowhere - 0 'PASS: 2 runs' gui-replay-all --backend sdl2
+expect nowhere - 0 $'everywhere: passed\nPASS: 1 runs' gui-replay-all --backend sdl2 --share 1/2
+expect nowhere - 0 $'only-sdl2: passed\nPASS: 1 runs' gui-replay-all --backend sdl2 --share 2/2
+echo 'fail | everywhere | RAN' > "$tree/scripts/sdl2-known-failures.txt"
+expect nowhere - 0 'PASS: 1 runs' gui-replay-all --backend sdl2 --share 2/2
+echo 'fail | nowhere | RAN' > "$tree/scripts/sdl2-known-failures.txt"
+expect nowhere - 1 'no such run' gui-replay-all --backend sdl2 --share 2/2
+rm "$tree/scripts/sdl2-known-failures.txt"
+for share in 0/3 4/3 3 1/0; do
+  expect nowhere - 1 '--share needs' gui-replay-all --share $share
+done
+
+mkdir -p "$own/real/Tests/gui"
+cp -r "$tree/scripts" "$own/real"
+ln -s "$root/Tests/gui/replays" "$own/real/Tests/gui/replays"
+runs_of() { "$own/real/scripts/gui-replay-all" "$@" | sed -n 's/^=== \(.*[^ ]\) *$/\1/p' | grep -vx 'Exit status of each run'; }
+count_runs() {
+  local case count=0
+  for case in "$root"/Tests/gui/replays/*/; do
+    if [ -f "$case/backends" ] && ! grep -qw "$1" "$case/backends"; then continue; fi
+    if [ -f "$case/runs" ]; then
+      count=$((count + $(grep -c '[^[:space:]]' "$case/runs")))
+    else
+      count=$((count + 1))
+    fi
+  done
+  echo $count
+}
+for backend in clx sdl2; do
+  runs_of --backend $backend > "$own/$backend-whole" &
+  for share in 1 2 3; do runs_of --backend $backend --share $share/3 > "$own/$backend-$share" & done
+done
+wait
+for backend in clx sdl2; do
+  sort "$own/$backend-whole" > "$own/whole"
+  sort "$own/$backend"-[123] > "$own/shared"
+  checks=$((checks + 1))
+  if [ "$(wc -l < "$own/whole")" -eq "$(count_runs $backend)" ] && [ -z "$(uniq -d "$own/whole")" ] && cmp -s "$own/whole" "$own/shared"; then
+    echo "ok   three shares are the $(wc -l < "$own/whole") runs for $backend"
+  else
+    echo "FAIL three shares are not the $(count_runs $backend) runs for $backend:"
+    diff "$own/whole" "$own/shared" || true
+    failures=$((failures + 1))
+  fi
+done
+
 echo 'fail | everywhere | RAN' > "$tree/scripts/clx-openbox-known-failures.txt"
 expect nowhere - 0 'PASS: 1 runs' gui-replay-all
 expect nowhere - 1 'passed, but listed as a failure' gui-replay-all --wm openbox
