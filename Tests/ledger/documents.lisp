@@ -437,6 +437,28 @@ distance of at most 2, so that smooth and sharp edges agree."
 (defun move-design (x y design)
   (transform-region (make-translation-transformation x y) design))
 
+(defun check-corner-drawings (drawings)
+  (let ((reference (raster-picture
+                    (lambda (stream)
+                      (draw-rectangle* stream 20 15 140 75 :ink +red+)
+                      (draw-rectangle* stream 20 75 60 195 :ink +green+)
+                      (draw-rectangle* stream 60 75 140 195 :ink +blue+)))))
+    (loop for (name draw) in drawings
+          for count = (count-unlike-pixels reference (raster-picture draw))
+          do (is (zerop count) "~A on raster: ~D pixels differ from rectangles" name count))
+    (check-drawings drawings :allowed 0)))
+
+(test ledger.documents.nested-pattern
+  (let* ((scale (make-scaling-transformation 2 3))
+         (pattern (corner-pattern))
+         (masked (compose-in pattern (make-rectangle* 0 0 60 60)))
+         (ink (transform-region scale (move-design 10 5 masked))))
+    (check-corner-drawings
+     (list (list "pattern" (lambda (stream)
+                             (draw-design stream (transform-region scale (move-design 10 5 pattern)))))
+           (list "masked pattern as ink" (lambda (stream)
+                                           (draw-rectangle* stream 0 0 200 200 :ink ink)))))))
+
 (define-drawings ledger.documents.ink (stream)
   ("pattern" (draw-rectangle* stream 0 0 200 200 :ink (corner-pattern)))
   ("moved and rotated pattern"
