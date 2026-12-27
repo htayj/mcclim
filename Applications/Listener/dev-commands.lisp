@@ -231,22 +231,27 @@
     ()
   (window-clear *standard-output*))
 
+(defun program-and-arguments (program arguments)
+  "A string goes to the shell, a list does not."
+  (if (zerop (length (first arguments)))
+      program
+      (cons program arguments)))
+
 ;; McCLIM fixme: Shouldn't we be able to activate before the (args) prompt
 ;; since defaults are defined?
 ;; FIXME: Disabled input, as it usually seems to hang.
 (define-command (com-run :name "Run" :command-table application-commands :menu t)
   ((program 'string :prompt "Command")
    (args '(sequence string) :default '("") :prompt "Arguments"))
-  (let ((output-stream *standard-output*))
+  (let ((output-stream *standard-output*)
+        (command (program-and-arguments program args)))
     (with-text-family (output-stream :fix)
-      (if (zerop (length (car args)))
-	  (progn (heading "Runnig \"~A\"~%" program)
-		 (uiop:run-program program :force-shell nil :output output-stream :input nil
-					   :ignore-error-status t :error-output output-stream))
-	  (progn (heading "Running \"~A ~{~A ~}\"~%" program args)
-		 (uiop:run-program `(,program ,@args) :force-shell nil :output output-stream
-						      :input nil :ignore-error-status t
-						      :error-output output-stream))))))
+      (heading "Running \"~{~A~^ ~}\"~%" (alexandria:ensure-list command))
+      (handler-case (uiop:run-program command :force-shell nil :output output-stream :input nil
+                                              :ignore-error-status t
+                                              :error-output output-stream)
+        (error (condition)
+          (note "~A cannot be run: ~A~%" program condition))))))
 
 ;; I could replace this command with a keyword to COM-RUN..
 (define-command (com-background-run :name "Background Run"
@@ -254,10 +259,9 @@
 				    :command-table application-commands)
     ((program 'string :prompt "Command")
      (args '(sequence string) :default '("") :prompt "Args"))
-  (bt:make-thread #'(lambda ()
-                      (if (zerop (length (car args)))
-                          (uiop:run-program program)
-                          (uiop:run-program `(,program ,@args))))))
+  (handler-case (uiop:launch-program (program-and-arguments program args))
+    (error (condition)
+      (note "~A cannot be run: ~A~%" program condition))))
 
 (define-command (com-reload-mime-database :name "Reload Mime Database"
                                           :menu t
@@ -380,26 +384,40 @@
     (format t "~&Function ~W is not defined.~%" fsym)))
 
 
+(defmacro with-existing-file ((pathname &key type) &body body)
+  "Without a file PATHNAME, one with TYPE will do."
+  `(if (and (not (wild-pathname-p ,pathname))
+            (or (probe-file ,pathname)
+                ,@(when type
+                    `((probe-file (merge-pathnames ,pathname (make-pathname :type ,type)))))))
+       (progn ,@body)
+       (note "There is no file ~A.~%" ,pathname)))
+
 (define-command (com-load-file :name "Load File"
                                :command-table lisp-commands
                                :menu t
 			       :provide-output-destination-keyword t)
   ((pathname 'pathname :prompt "pathname"))
-  (load pathname))
+  (with-existing-file (pathname :type "lisp")
+    (load pathname)))
 
 (define-command (com-compile-file :name "Compile File"
                                   :command-table lisp-commands
                                   :menu t
 				  :provide-output-destination-keyword t)
   ((pathname 'pathname :prompt "pathname"))
-  (compile-file pathname))
+  (with-existing-file (pathname :type "lisp")
+    (compile-file pathname)))
 
 (define-command (com-compile-and-load :name "Compile and load"
                                       :command-table lisp-commands
                                       :menu t
 				      :provide-output-destination-keyword t)
   ((pathname 'pathname :prompt "pathname"))
-  (load (compile-file pathname)))
+  (with-existing-file (pathname :type "lisp")
+    (let ((compiled (compile-file pathname)))
+      (when compiled
+        (load compiled)))))
 
 (define-command (com-room :name "Room"
                           :command-table lisp-commands
@@ -494,6 +512,18 @@
 	;; format-graph-from-roots doesn't do this by default...
 	(when (typep stream 'pane)
 	  (change-space-requirements stream))))))
+
+(defun class-with-undefined-superclass-p (class)
+  (or (typep class 'c2mop:forward-referenced-class)
+      (some #'class-with-undefined-superclass-p (c2mop:class-direct-superclasses class))))
+
+(defun class-precedence (class)
+  "The classes that CLASS inherits from as far as they are known."
+  (if (class-with-undefined-superclass-p class)
+      (remove-duplicates
+       (cons class (loop for superclass in (c2mop:class-direct-superclasses class)
+                         append (class-precedence superclass))))
+      (c2mop:class-precedence-list (c2mop:ensure-finalized class))))
 
 (defun frob-to-class (spec)
   (if (typep spec 'class)
@@ -646,16 +676,20 @@
          (instance-slots (remove-if (lambda (x) (not (eq :instance (c2mop:slot-definition-allocation x)))) slots))
          (other-slots (set-difference slots instance-slots))
          (allocation-types (remove-duplicates (mapcar #'c2mop:slot-definition-allocation other-slots))))
-    (when other-slots
-      (underlining (t) (format t "~&Instance Slots~%")))
-    (present-slot-list instance-slots class)
-    (dolist (alloc allocation-types)
-      (underlining (t)
-        (format t "~&Allocation: ~A~%" (friendly-slot-allocation-type alloc)))
-      (present-slot-list (remove-if (lambda (x)
-                                      (not (eq alloc (c2mop:slot-definition-allocation x))))
-                                    other-slots)
-                         class))))
+    (flet ((present-titled (title slots)
+             (fresh-line)
+             (underlining (t) (princ title))
+             (terpri)
+             (present-slot-list slots class)
+             (fresh-line)))
+      (cond ((null other-slots)
+             (present-slot-list instance-slots class))
+            (instance-slots
+             (present-titled "Instance Slots" instance-slots)))
+      (dolist (alloc allocation-types)
+        (present-titled (format nil "Allocation: ~A" (friendly-slot-allocation-type alloc))
+                        (remove alloc other-slots
+                                :key #'c2mop:slot-definition-allocation :test-not #'eq))))))
 
 (define-command (com-show-class-slots :name "Show Class Slots"
                                       :command-table show-commands
@@ -665,6 +699,7 @@
   (let* ((class (find-class class-name nil))
          (finalized-p (and class
                            (typep class 'standard-class)
+                           (not (class-with-undefined-superclass-p class))
                            (progn
                              (c2mop:finalize-inheritance class)
                              (c2mop:class-finalized-p class))))
@@ -675,7 +710,7 @@
      ((not (typep class 'standard-class))
       (note "Class ~A is not a STANDARD-CLASS.~%" class-name))
      ((not finalized-p)
-      (note "Class ~A is not finalized." class-name))
+      (note "Class ~A has a superclass that is not defined.~%" class-name))
      ((null slots)
       (note "~%This class has no slots.~%~%"))
      (t (invoke-as-heading
@@ -714,8 +749,7 @@ if you are interested in fixing this."))
    (mapcan
     (lambda (class)
       (copy-list (x-specializer-direct-generic-functions class)))
-    (remove-ignorable-classes (c2mop:class-precedence-list
-                               (c2mop:ensure-finalized class))))))
+    (remove-ignorable-classes (class-precedence class)))))
 
 (defun slot-name-sortp (a b)
   (flet ((slot-name-symbol (x)
@@ -781,33 +815,33 @@ if you are interested in fixing this."))
   (let ((cpls (mapcar #'(lambda (type)
 			  (if (eq type :wild)
 			      nil
-			      (c2mop:class-precedence-list type)))
-		      arg-types)))
-    (flet ((sorter (meth1 meth2)
+			      (class-precedence type)))
+		      arg-types))
+        (lengths (make-hash-table :test #'eq)))
+    (labels ((superclass-count (class)
+               (or (gethash class lengths)
+                   (setf (gethash class lengths) (length (class-precedence class)))))
+             (sorter (meth1 meth2)
 	     (loop
 		for spec1 in (c2mop:method-specializers meth1)
 		for spec2 in (c2mop:method-specializers meth2)
 		for arg-type in arg-types
 		for cpl in cpls
-		for spec1-cpl = (unless (typep spec1 'c2mop:eql-specializer)
-				  (c2mop:class-precedence-list spec1))
-		for spec2-cpl = (unless (typep spec1 'c2mop:eql-specializer)
-				  (c2mop:class-precedence-list spec2))
 		do (cond ((eq spec1 spec2)) ;Keep going
 			 ((eq arg-type :wild)
 			  (cond ((typep spec1 'c2mop:eql-specializer)
 				 (unless (typep spec2
 						'c2mop:eql-specializer)
 				   (return-from sorter t)))
-				((typep spec1 'c2mop:eql-specializer)
+				((typep spec2 'c2mop:eql-specializer)
 				 (return-from sorter nil))
 				((subtypep spec1 spec2)
 				 (return-from sorter t))
 				((subtypep spec2 spec1)
 				 (return-from sorter nil))
 				;; Types are not related
-				(t (let ((cpl-len1 (length spec1-cpl))
-					 (cpl-len2 (length spec2-cpl)))
+				(t (let ((cpl-len1 (superclass-count spec1))
+					 (cpl-len2 (superclass-count spec2)))
 				     (cond ((> cpl-len1 cpl-len2)
 					    (return-from sorter t))
 					   ((< cpl-len1 cpl-len2)
@@ -1070,7 +1104,7 @@ if you are interested in fixing this."))
       (if (stringp (car (last (pathname-directory pathname))))
           (car (last (pathname-directory pathname)))
           (directory-namestring pathname))
-      (native-namestring (file-namestring pathname))))
+      (native-namestring (pathname (file-namestring pathname)))))
 
 (defun pathname-status (pathname reader)
   "What READER returns for the status of the file, or -1 if it has none."
@@ -1115,7 +1149,63 @@ if you are interested in fixing this."))
                    (and hide-garbage (garbage-name-p name))))
              seq :key #'actual-name))
 
+(defun list-matching-files (pathname all-subdirectories)
+  (let ((query (make-pathname :name (or (pathname-name pathname) :wild)
+                              :type (or (pathname-type pathname) :wild)
+                              :directory :wild
+                              :version (or (pathname-version pathname) :wild)))
+        (paths (if (wild-pathname-p pathname :directory)
+                   (directory pathname)
+                   (cl-fad:list-directory (cl-fad:pathname-directory-pathname pathname)))))
+    (loop for path in paths
+          when (or (pathname-match-p path query)
+                   (and all-subdirectories (cl-fad:directory-pathname-p path)))
+            collect (truename path))))
+
 ;; Change to using an :ICONIC view for pathnames?
+(defun show-directory (pathname &key sort-by show-hidden hide-garbage show-all style
+                                  group-directories full-names all-subdirectories)
+  (let* ((base-pathname (cl-fad:pathname-directory-pathname pathname))
+         (parent (unless (wild-pathname-p base-pathname)
+                   (parent-directory base-pathname)))
+         (relative-to (if full-names nil base-pathname)))
+    (with-text-family (t :sans-serif)
+      (invoke-as-heading
+       (lambda ()
+         (format t (if (wild-pathname-p pathname) "Files matching " "Contents of "))
+         (present pathname 'pathname)))
+
+      (when parent
+        (with-output-as-presentation (t parent 'clim:pathname :single-box t)
+          ;; Workaround new mcclim-images draw-icon silliness using
+          ;; table formatter
+          (formatting-table (t)
+            (formatting-row ()
+              (formatting-cell ()
+                (draw-icon t (standard-icon "up-folder.xpm")
+                           :extra-spacing 3)
+                (format t "Parent Directory")))))
+        ;; Note that the above leaves the cursor positioned at the end
+        ;; of the "Parent Directory" line.
+        (terpri))
+
+      (dolist (group (split-sort-pathnames (list-matching-files pathname all-subdirectories)
+                                           group-directories sort-by))
+        (unless show-all
+          (setf group (filter-garbage-pathnames group show-hidden hide-garbage)))
+        (ecase style
+          (:items
+           (abbreviating-format-items
+            group
+            :row-wise nil :x-spacing "  " :y-spacing 1
+            :printer (lambda (x stream)
+                       (pretty-pretty-pathname x stream relative-to))))
+          (:list
+           (dolist (x group)
+             (pretty-pretty-pathname x *standard-output* relative-to)
+             (terpri)))))
+      (fresh-line))))
+
 (define-command (com-show-directory :name "Show Directory"
 				    :command-table filesystem-commands
                                     :menu t
@@ -1130,63 +1220,19 @@ if you are interested in fixing this."))
      (group-directories 'boolean :default t :prompt "group directories?")
      (full-names 'boolean :default nil :prompt "show full name?")
      (list-all-direct-subdirectories 'boolean :default nil :prompt "list all direct subdirectories?"))
+  (let ((found (if (wild-pathname-p pathname)
+                   (merge-pathnames pathname)
+                   (probe-file pathname))))
+    (if found
+        (show-directory found :sort-by sort-by :show-hidden show-hidden
+                              :hide-garbage hide-garbage :show-all show-all :style style
+                              :group-directories group-directories :full-names full-names
+                              :all-subdirectories list-all-direct-subdirectories)
+        (note "There is no file ~A.~%" pathname))))
 
-  (let* ((pathname (probe-file pathname))
-         (base-pathname (cl-fad:pathname-directory-pathname pathname))
-         (query-pathname (make-pathname :name (or (pathname-name pathname) :wild)
-                                        :type (or (pathname-type pathname) :wild)
-                                        :directory :wild
-                                        :version (or (pathname-version pathname) :wild)))
-         (dir (uiop:while-collecting (files)
-		(mapc (lambda (path)
-			(when (or (pathname-match-p path query-pathname)
-				  (and list-all-direct-subdirectories
-				       (cl-fad:directory-pathname-p path)))
-			  ;; files is a collector defined above
-			  (files (truename path))))
-		      (cl-fad:list-directory base-pathname)))))
-    (with-text-family (t :sans-serif)
-      (invoke-as-heading
-       (lambda ()
-         (cond
-           ((wild-pathname-p pathname)
-            (format t "Files matching ")
-            (present query-pathname 'pathname))
-           (t
-            (format t "Contents of ")
-            (present pathname 'pathname)))))
-
-      (when (parent-directory pathname)
-        (with-output-as-presentation (t (parent-directory pathname)
-                                        'clim:pathname :single-box t)
-          ;; Workaround new mcclim-images draw-icon silliness using
-          ;; table formatter
-          (formatting-table (t)
-            (formatting-row ()
-              (formatting-cell ()
-                (draw-icon t (standard-icon "up-folder.xpm")
-                           :extra-spacing 3)
-                (format t "Parent Directory")))))
-        ;; Note that the above leaves the cursor positioned at the end
-        ;; of the "Parent Directory" line.
-        (terpri))
-
-      (dolist (group (split-sort-pathnames dir group-directories sort-by))
-        (unless show-all
-          (setf group (filter-garbage-pathnames group show-hidden hide-garbage)))
-        (ecase style
-          (:items
-           (abbreviating-format-items
-            group
-            :row-wise nil :x-spacing "  " :y-spacing 1
-            :printer (lambda (x stream)
-                       (pretty-pretty-pathname x stream (if full-names
-                                                            nil
-                                                            base-pathname)))))
-          (:list (dolist (ent group)
-                   (let ((ent (merge-pathnames ent pathname)))
-                     (pretty-pretty-pathname ent *standard-output* full-names))))))
-      (fresh-line))))
+(defun enter-directory (pathname)
+  (uiop:chdir pathname)
+  (setf *default-pathname-defaults* pathname))
 
 (define-command (com-change-directory :name "Change Directory"
                                       :menu t
@@ -1195,11 +1241,9 @@ if you are interested in fixing this."))
   (let ((pathname (merge-pathnames
                    ;; helpfully fix things if trailing slash wasn't entered
                    (cl-fad:pathname-as-directory pathname))))
-    (if (not (probe-file pathname))
-        (note "~A does not exist.~%" pathname)
-        (progn
-	  (uiop:chdir pathname)
-	  (setf *default-pathname-defaults* pathname)))))
+    (if (not (uiop:directory-exists-p pathname))
+        (note "~A is not a directory.~%" pathname)
+        (enter-directory pathname))))
 
 (define-command (com-up-directory :name "Up Directory"
                                   :menu t
@@ -1207,8 +1251,7 @@ if you are interested in fixing this."))
   ()
   (let ((parent (parent-directory *default-pathname-defaults*)))
     (when parent
-      (uiop:chdir parent)
-      (setf *default-pathname-defaults* parent)
+      (enter-directory parent)
       (italic (t)
         (format t "~&The current directory is now ")
         (present (truename parent))
@@ -1329,10 +1372,10 @@ if you are interested in fixing this."))
                                     :command-table directory-stack-commands)
   ((pathname 'pathname :prompt "directory"))
   (let ((pathname (merge-pathnames (cl-fad:pathname-as-directory pathname))))
-    (if (not (probe-file pathname))
-        (note "~A does not exist.~%" pathname)
+    (if (not (uiop:directory-exists-p pathname))
+        (note "~A is not a directory.~%" pathname)
         (progn (push *default-pathname-defaults* *directory-stack*)
-               (com-change-directory pathname))))
+               (enter-directory pathname))))
   (compute-dirstack-command-eligibility *application-frame*))
 
 (defun comment-on-dir-stack ()
@@ -1365,9 +1408,13 @@ if you are interested in fixing this."))
                                     :command-table directory-stack-commands)
   ()
   (with-directory-stack ()
-    (psetf (first *directory-stack*) *default-pathname-defaults*
-           *default-pathname-defaults* (first *directory-stack*))
-    (comment-on-dir-stack)))
+    (let ((pathname (first *directory-stack*)))
+      (cond ((uiop:directory-exists-p pathname)
+             (setf (first *directory-stack*) *default-pathname-defaults*)
+             (enter-directory pathname)
+             (comment-on-dir-stack))
+            (t
+             (note "~A is not a directory.~%" pathname))))))
 
 (define-command (com-display-directory-stack :name "Display Directory Stack"
                                              :menu t
@@ -1383,12 +1430,22 @@ if you are interested in fixing this."))
   (directory-stack com-display-directory-stack filesystem-commands :gesture :select)
     (object))
 
+(defun edit (object)
+  "Call the editor in its own process, where nothing but the terminal can show an error."
+  (if #+sbcl sb-ext:*ed-functions* #-sbcl t
+      (clim-sys:make-process
+       (lambda ()
+         (handler-case (ed object)
+           (error (condition) (warn "~A cannot be edited: ~A" object condition))))
+       :name "Edit")
+      (note "This Lisp has no editor. SB-EXT:*ED-FUNCTIONS* is empty.~%")))
+
 (define-command (com-edit-file :name "Edit File"
                                :menu t
 			       :command-table filesystem-commands
 			       :provide-output-destination-keyword nil)
   ((pathname 'pathname  :prompt "pathname"))
-  (clim-sys:make-process (lambda () (ed pathname))))
+  (edit pathname))
 
 (define-presentation-to-command-translator edit-file
   (clim:pathname com-edit-file filesystem-commands :gesture :select
@@ -1410,7 +1467,8 @@ if you are interested in fixing this."))
                                :menu t
 			       :provide-output-destination-keyword t)
   ((object 'pathname :prompt "pathname"))
-  (show-file object))
+  (with-existing-file (object)
+    (show-file object)))
 
 (define-presentation-to-command-translator show-file
   (clim:pathname com-show-file filesystem-commands :gesture :select
@@ -1432,20 +1490,17 @@ if you are interested in fixing this."))
                                    :menu t
                                    :provide-output-destination-keyword t)
     ((image-pathname 'pathname
-      :default (user-homedir-pathname) :insert-default t))
+      :default *default-pathname-defaults* :insert-default t))
   (if (probe-file image-pathname)
-      (let* ((type (funcall (case (readtable-case *readtable*)
-                              (:upcase #'string-upcase)
-                              (:downcase #'string-downcase)
-                              (t #'identity))
-                            (pathname-type image-pathname)))
+      (let* ((type (string-upcase (pathname-type image-pathname)))
              (format (find-symbol type (find-package :keyword))))
         (handler-case (let ((pattern (make-pattern-from-bitmap-file image-pathname :format format)))
                         (with-room-for-graphics ()
                           (draw-pattern* *standard-output* pattern 0 0)))
-          (unsupported-bitmap-format ()
-            (format t "Image format ~A not recognized" type))))
-      (format t "No such file: ~A" image-pathname)))
+          (error ()
+            (note "~A cannot be read as an image~@[ of the format ~A~].~%"
+                  image-pathname (pathname-type image-pathname)))))
+      (note "There is no file ~A.~%" image-pathname)))
 
 (define-presentation-to-command-translator display-image
     (pathname com-display-image filesystem-commands
@@ -1467,7 +1522,7 @@ if you are interested in fixing this."))
                                      :menu t
 				     :provide-output-destination-keyword nil)
   ((function-name 'function-name :prompt "function name"))
-  (clim-sys:make-process (lambda () (ed function-name))))
+  (edit function-name))
 
 (define-presentation-to-command-translator edit-definition
   (function-name com-edit-definition lisp-commands :gesture :select

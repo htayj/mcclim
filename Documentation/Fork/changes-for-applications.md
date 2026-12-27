@@ -344,6 +344,9 @@ and raster images are for output.
 - Menus are not managed by the window manager, as on CLX. The class of a window is the name of its
   frame, so rules of a window manager for the old name no longer match.
 - A window whose frame gives no place is put where the window manager wants it.
+- A window appears straight in the place its frame gives. It appeared at 0 0 before and then moved.
+  Under a window manager the place is that of the whole window with its title bar, as on CLX, no
+  longer that of its contents.
 - A program ends while frames still run in other processes. It could hang before.
 - A request after the last port is gone signals `mcclim-sdl2::sdl2-loop-ended`. It was a plain error.
 

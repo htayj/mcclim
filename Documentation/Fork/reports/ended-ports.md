@@ -37,6 +37,10 @@ frame of the port now ends `:disowned`, without a frame manager. It can run agai
   closed display and signalled an error that nobody handled. Without a debugger the Lisp ended.
 - In SDL2 all ports share one process, whose loop belonged to the port that started it. Windows of a
   destroyed port stayed in the table that leads from a window to its port.
+- On CLX the connection was closed under a process that waited for a reply. It got a type error from
+  the closed stream. Now the socket is shut down first, so that the process finds the end of the
+  connection, and the stream is closed after that.
+- A lost port could be reported twice, when the cleanup of its frame needed the connection again.
 - A request to SDL2 waited for an answer also when the loop had ended. When a program ends, the
   loop is stopped first, and then the Lisp terminates the other processes. A frame in one of them
   destroys its window during that, and waited there for ever.

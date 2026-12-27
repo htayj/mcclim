@@ -3,6 +3,7 @@
 
 @menu
 * Preparing a saved image::
+* A program that starts fast::
 * Frame redefinition semantics::
 * Classes and several processes::
 * Frame and sheet icons::
@@ -34,17 +35,57 @@ light system too:
 @end lisp
 
 Use this for saved images only, before starting other work.  Then save
-as usual.  The function displays a table and several gadgets on a private
-null port and closes it.  It needs no display server.  It does not open
-your application, load its fonts or exercise native windows.  In a Lisp
-that you do not save, the cost of preparation can exceed the time saved
+as usual.  With no arguments the function displays a table and several
+gadgets on a private null port and closes it.  It needs no display
+server.  It does not open your application, load its fonts or exercise
+native windows.  In a Lisp that you do not save, the cost of
+preparation can exceed the time saved
 when opening frames.  Loading @code{mcclim} alone does not run it.
 
 Close native ports before saving.  The SDL2 backend checks for open SDL2
 ports and restores its event registrations on restart, independently of
 preparation.  Use event names rather than saving numeric SDL event codes.
 The optional CLX FreeType backend cannot be saved; use the ordinary CLX
-TrueType backend instead.
+TrueType backend instead.  To exercise the window system too,
+see @ref{A program that starts fast}.
+
+@node A program that starts fast
+@section A program that starts fast
+
+Build the image once, rather than loading the program afresh each time
+it starts.  For example, suppose @file{editor.lisp} defines the frame
+@code{clim-user::editor} and a function @code{clim-user::start-editor}
+that opens it.  In a fresh SBCL with a display available and @mcclim{}
+on ASDF's search path, run:
+
+@lisp
+(require :asdf)
+(asdf:load-system "mcclim/light-clx")
+(load (compile-file "editor.lisp"))
+(asdf:load-system "mcclim/prepare-image")
+(clim-extensions:prepare-for-save
+ :server-path '(:clx-ttf) :frame-class 'clim-user::editor)
+(sb-ext:save-lisp-and-die "editor" :executable t
+                          :toplevel #'clim-user::start-editor)
+@end lisp
+
+For SDL2 use @code{"mcclim/light-sdl2"} and @code{(:sdl2)}.  With a
+server path, preparation opens a real window and runs its command loop
+before closing the port.  Start with no open ports.  The frame must work
+with default initargs and handle events.  Its display and startup code
+runs now, so use only frames whose side effects you want in the image.
+Pass a list of class names to exercise several frames.  Omit
+@code{:frame-class} to use a sample with text panes and an interactor,
+or omit both arguments for a build without a display.  If a frame
+cannot handle an event within 30 seconds, preparation signals an error.
+Do not save after a failed preparation.
+
+In a five-pane example, first paint after restart took 12% of the CPU
+time on CLX and 14% on SDL2 when we prepared the program's own class
+instead of just using the null port.  With the sample window the ratios
+were 20% and 21%.  These measurements exclude starting SBCL and depend
+on the program.  Check the saved program in a fresh process before
+distributing it.
 
 @node Frame redefinition semantics
 @section Frame redefinition semantics
