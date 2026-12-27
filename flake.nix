@@ -74,6 +74,16 @@
           ++ pkgs.lib.optional (builtins.elem pkgs.stdenv.hostPlatform.system malletSystems) (mallet pkgs);
           LANG = "C.UTF-8";
         };
+        manual = pkgs.mkShellNoCC {
+          packages = [
+            pkgs.gnumake
+            pkgs.texinfo
+            (pkgs.texliveBasic.withPackages (tex: [
+              tex.epsf
+              tex.texinfo
+            ]))
+          ];
+        };
         default = pkgs.mkShell {
           packages = [
             pkgs.pkg-config
