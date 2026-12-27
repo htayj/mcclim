@@ -160,3 +160,12 @@
     (:suite :mcclim.properties.layout :function climi::process-running-p)
   (lambda (process)
     (and process t)))
+
+(define-planted-defect layout.wheel-turns-options-around
+    (:suite :mcclim.properties.layout
+     :method (handle-event (climi::generic-option-pane climi::pointer-scroll-event)))
+  (lambda (pane event)
+    (call-original pane (make-instance 'climi::pointer-scroll-event
+                                       :sheet pane :pointer nil :x 5 :y 5
+                                       :button +pointer-wheel-up+ :modifier-state 0
+                                       :delta-x 0 :delta-y (- (climi::pointer-event-delta-y event))))))
