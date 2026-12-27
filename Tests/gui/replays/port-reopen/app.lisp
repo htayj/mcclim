@@ -2,7 +2,7 @@
 
 (if (string= (uiop:getenv "GUI_BACKEND") "sdl2")
     (load (merge-pathnames "subsystems.lisp" *load-truename*))
-    (destroy-port (find-port)))
+    (load (merge-pathnames "late-drawables.lisp" *load-truename*)))
 
 (define-application-frame reopened () ()
   (:menu-bar nil)
