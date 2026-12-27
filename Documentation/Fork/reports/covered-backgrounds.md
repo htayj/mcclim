@@ -63,7 +63,8 @@ On SDL2 the program fills itself. The middle of 5 rounds is 2 to 14 percent less
 
 ## Tests
 
-- `repaint.covered-panes-equal-repaint`: the window shows the same pixels as with all backgrounds painted.
+- `repaint.covered-panes-equal-repaint`: the window is filled with garbage and repainted, and shows the same
+  as before, also after random operations. A part that nobody paints would keep the garbage.
 - `repaint.covered-panes-paint-no-background`: fails without the change.
 - Planted defects: `repaint.backgrounds-below-children-are-painted`, `repaint.own-methods-are-taken-for-ours`,
   `repaint.parts-of-pixels-are-covered`.
