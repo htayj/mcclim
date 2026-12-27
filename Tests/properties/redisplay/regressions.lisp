@@ -225,3 +225,11 @@
 (define-regression redisplay.after-high-line.equals-plain-output.graphics
     redisplay.after-high-line.equals-plain-output
   :graphics (:document (:row 0 :text 2)) (:script ((:set 0 1)) ((:set 0 3))))
+
+(define-regression redisplay.line.parts-stand-on-its-baseline.behind-a-box
+    redisplay.line.parts-stand-on-its-baseline
+  ((:box 40 nil)) ((:text 10 :presentation) (:text 10 :updating) (:border 10 :both)))
+
+(define-regression redisplay.line.kept-body-moves-with-its-baseline.as-on-genera
+    redisplay.line.kept-body-moves-with-its-baseline
+  10 40 2 10)

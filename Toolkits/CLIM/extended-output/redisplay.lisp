@@ -163,13 +163,13 @@
         (delete-output-record sub-record record)
         (push sub-record *discarded-output-records*)))
     (setf (output-record-complete-p record) nil
-          (output-record-start-line-size record) (line-size stream))
+          (output-record-start-line record) (line-state stream))
     (tracking-cursor (stream cursor record)
       (with-stream-draw-record (stream record)
         (with-new-output-record (stream 'standard-sequence-output-record r)
           (setf (new-record record) r)
           (funcall (output-record-displayer record) stream)))))
-  (setf (output-record-end-line-size record) (line-size stream)
+  (setf (output-record-end-line record) (line-state stream)
         (output-record-complete-p record) t))
 
 (defmethod compute-difference-set ((record standard-updating-output-record)
@@ -394,26 +394,83 @@ other lines start at the margin, so it can not move as a whole."
     (and (< 1/100 (abs (- (stream-cursor-position stream) start-x)))
          (< 1/100 (abs (- (nth-value 1 (output-record-end-cursor-position record)) start-y))))))
 
-(defun line-size-changed-p (record stream)
-  "Whether the line on which RECORD starts was or is higher than text, and is not as before."
-  (let ((old (output-record-start-line-size record))
-        (new (line-size stream)))
-    (and (< 1/100 (abs (- new old)))
-         (< (text-style-height (medium-merged-text-style stream) stream) (max old new)))))
+(defun line-break-p (record)
+  (< 1/100 (abs (- (nth-value 1 (output-record-end-cursor-position record))
+                   (nth-value 1 (output-record-start-cursor-position record))))))
+
+(defun first-line-metrics (record stream)
+  "The ascent and the descent of the first line of RECORD, or NIL if they are not known."
+  (let* ((text-style (medium-merged-text-style stream))
+         (ascent (text-style-ascent text-style stream))
+         (descent (text-style-descent text-style stream)))
+    (labels ((visit (child)
+               (typecase child
+                 (updating-output-record
+                  (return-from first-line-metrics nil))
+                 (standard-text-displayed-output-record
+                  (map-over-text-chunks
+                   (lambda (chunk start end index)
+                     (declare (ignore start end index))
+                     (multiple-value-bind (width height after below) (text-metrics stream chunk)
+                       (declare (ignore width after))
+                       (maxf ascent (- height below))
+                       (maxf descent below)))
+                   child)
+                  (cond ((text-output-record-wrapped-p child)
+                         (return-from first-line-metrics nil))
+                        ((text-output-record-closed child)
+                         (return-from first-line-metrics (values ascent descent)))))
+                 (displayed-output-record
+                  (return-from first-line-metrics nil))
+                 (t
+                  (map-over-output-records #'visit child)))))
+      (map-over-output-records #'visit record))
+    (values ascent descent)))
+
+(defun first-line-shift (record stream)
+  "How far RECORD moves down because its first line has another baseline than before, or NIL if
+its lines do not move by the same distance."
+  (let ((old (output-record-start-line record))
+        (new (line-state stream)))
+    (cond
+      ((every (lambda (a b) (<= (abs (- a b)) 1/100)) old new)
+       0)
+      ((not (eq (stream-page-direction stream) :top-to-bottom))
+       nil)
+      (t
+       (multiple-value-bind (ascent descent) (first-line-metrics record stream)
+         (when ascent
+           (flet ((line (state)
+                    (destructuring-bind (offset-x offset-y extent-x extent-y size) state
+                      (declare (ignore offset-x extent-x))
+                      (let ((baseline (max offset-y ascent)) (below (max extent-y descent)))
+                        (values baseline (max size (+ baseline below)) below size)))))
+             (multiple-value-bind (old-baseline old-height) (line old)
+               (multiple-value-bind (baseline height below size) (line new)
+                 (let ((shift (- baseline old-baseline)))
+                   (cond
+                     ((not (line-break-p record))
+                      (setf (output-record-start-line record) new
+                            (output-record-end-line record) (list 0 baseline 0 below size))
+                      shift)
+                     ((<= (abs (- height old-height shift)) 1/100)
+                      (setf (output-record-start-line record) new)
+                      shift))))))))))))
 
 (defun restore-end-cursor (record stream)
   (setf (stream-cursor-position stream) (output-record-end-cursor-position record))
-  (keep-line-size stream (output-record-end-line-size record)))
+  (restore-line-state stream (output-record-end-line record)))
 
 (defun update-output-record (record stream cache-value all-new)
-  (let ((fixed-position (output-record-fixed-position record)))
+  (let ((fixed-position (output-record-fixed-position record))
+        (shift 0))
     ;; INV when there is a sub-record then it is not the first invocation. During
     ;; REDISPLAY a body that runs continues at the cursor, as in CLIM on Genera.
     (when (and fixed-position (sub-record record)
                (not (stream-redisplaying-p stream)))
       (setf (stream-cursor-position stream)
             (output-record-start-cursor-position record))
-      (keep-line-size stream (output-record-start-line-size record)))
+      (restore-line-state stream (output-record-start-line record)))
     (cond
       ((or all-new
            (not (output-record-complete-p record))
@@ -423,7 +480,7 @@ other lines start at the margin, so it can not move as a whole."
                          (output-record-cache-value record)))
            (and (not fixed-position)
                 (or (first-line-moves-sideways-p record stream)
-                    (line-size-changed-p record stream))))
+                    (null (setf shift (first-line-shift record stream))))))
        (let ((*current-updating-output* record))
          (setf (output-record-cache-value record) cache-value)
          (compute-new-output-records/update-parent record stream)
@@ -443,10 +500,15 @@ other lines start at the margin, so it can not move as a whole."
         (multiple-value-bind (sx sy) (output-record-start-cursor-position record))
         (let* ((dx (- cx sx))
                (dy (- cy sy)))
-          (set-updating-output-status record (if (= dx dy 0) :select :modify))
+          (set-updating-output-status record (if (= dx dy shift 0) :select :modify))
           ;; The distance is that of the start. The origin of a row of a table is at its
           ;; cells, which the table has put somewhere else.
-          (compute-new-output-records/update-parent record stream dx dy)
+          (let ((lines-p (line-break-p record)))
+            (compute-new-output-records/update-parent record stream dx (+ dy shift))
+            (unless (= shift 0)
+              (setf (output-record-start-position-y record) cy)
+              (unless lines-p
+                (setf (output-record-end-position-y record) cy))))
           (restore-end-cursor record stream)))))))
 
 ;;; The Franz user guide says that updating-output does &allow-other-keys, and
@@ -683,7 +745,7 @@ somewhere else gets a new outline there."
       (empty-stream-cursor stream stream-cursor)
       (setf (cursor-position stream-cursor)
             (redisplay-start-position record x y parent-x parent-y))
-      (keep-line-size stream (output-record-start-line-size record))
+      (restore-line-state stream (output-record-start-line record))
       (when (stream-redisplaying-p stream)
         (compute-new-output-records/invoke-displayer record stream)
         (set-updating-output-status record :update)

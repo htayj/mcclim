@@ -194,8 +194,13 @@
         (climi::format-insert-record record stream t)
         (call-original record stream move-cursor))))
 
-(define-planted-defect redisplay.line-break-forgets-the-line
-    (:suite :mcclim.properties.redisplay :function climi::keep-line-size)
-  (lambda (stream size)
-    (declare (ignore stream size))
-    0))
+(define-planted-defect redisplay.text-begins-a-baseline-of-its-own
+    (:suite :mcclim.properties.redisplay
+     :method (climi::stream-open-text-output-record (standard-output-recording-stream t)))
+  (lambda (stream text-style)
+    (climi::empty-stream-cursor stream (stream-text-cursor stream))
+    (call-original stream text-style)))
+
+(define-planted-defect redisplay.kept-body-ignores-its-baseline
+    (:suite :mcclim.properties.redisplay :function climi::first-line-shift)
+  (constantly 0))

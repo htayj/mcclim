@@ -778,6 +778,96 @@ the same text record."
   (classify shape)
   (check-after-display shape :cached-line document script))
 
+;;; Text stands on the baseline of its line, whatever begins there. A line begins with its
+;;; highest part here: text that is on the page already does not move for higher parts.
+
+(defun draw-line-part (stream part)
+  (destructuring-bind (kind size around) part
+    (flet ((draw (stream)
+             (ecase kind
+               (:text (with-text-size (stream size) (write-string "ag" stream)))
+               (:border (surrounding-output-with-border (stream)
+                          (with-text-size (stream size) (write-string "ag" stream))))
+               (:box (with-room-for-graphics (stream)
+                       (draw-rectangle* stream 0 0 8 size :ink +blue+))))))
+      (ecase (and *after-cached* around)
+        ((nil) (draw stream))
+        (:presentation (with-output-as-presentation (stream part 'expression) (draw stream)))
+        (:updating (updating-output (stream) (draw stream)))
+        (:both (updating-output (stream)
+                 (with-output-as-presentation (stream part 'expression) (draw stream))))))))
+
+(defun draw-line-parts (stream lines)
+  "Return the cursor after each part."
+  (with-drawing-options (stream :text-style *redisplay-text-style*)
+    (loop for (first . parts) in lines
+          append (loop for part in (cons first parts)
+                       do (draw-line-part stream part)
+                       collect (redisplay-cursor stream))
+          do (terpri stream))))
+
+(define-generator gen-line-part () (lambda (part) (and (consp part) (symbolp (first part))))
+  (tuple (gen-member :text :border :box) (gen-integer-in 8 16)
+         (gen-member nil :presentation :updating :both)))
+
+(define-generator gen-high-line-part () (lambda (part) (and (consp part) (symbolp (first part))))
+  (tuple (gen-member :text :border :box) (gen-integer-in 34 48)
+         (gen-member nil :presentation :updating :both)))
+
+(defproperty redisplay.line.parts-stand-on-its-baseline
+    ((highest (list (gen-high-line-part) :min-length 1 :max-length 3))
+     (parts (list (gen-line-part) :max-length 4)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((lines (loop for part in highest collect (cons part parts)))
+          (stream (make-redisplay-stream port '(300 260)))
+          (plain (make-redisplay-stream port '(300 260))))
+      (let ((cursors (draw-line-parts stream lines))
+            (expected (let ((*after-cached* nil)) (draw-line-parts plain lines))))
+        (finish-output stream)
+        (finish-output plain)
+        (holds (equal cursors expected) "~S instead of ~S" cursors expected)
+        (holds (zerop (image-diff-count (redisplay-image stream) (redisplay-image plain)))))
+      (destroy-redisplay-stream stream)
+      (destroy-redisplay-stream plain))))
+
+(defproperty redisplay.line.kept-body-moves-with-its-baseline
+    ((before (gen-integer-in 4 48)) (after (gen-integer-in 4 48))
+     (lines (gen-integer-in 1 3)) (size (gen-integer-in 8 20)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(200 200)))
+          (fresh (make-redisplay-stream port '(200 200)))
+          (runs 0))
+      (flet ((display (stream height)
+               (with-drawing-options (stream :text-style *redisplay-text-style*)
+                 (setf (stream-cursor-position stream) (values 20 30))
+                 (updating-output (stream :unique-id :box :cache-value height)
+                   (with-room-for-graphics (stream)
+                     (draw-rectangle* stream 0 0 30 height)))
+                 (updating-output (stream :unique-id :body :cache-value 1)
+                   (incf runs)
+                   (with-text-size (stream size)
+                     (write-string "one" stream)
+                     (loop repeat (1- lines)
+                           do (terpri stream)
+                              (write-string "two" stream))))
+                 (write-string "end" stream))))
+        (let* ((height before)
+               (record (updating-output (stream :unique-id :all) (display stream height))))
+          (dolist (next (list after before))
+            (setf height next)
+            (redisplay record stream)
+            (holds (= 1 runs) "The body ran ~D times." runs)
+            (window-clear fresh)
+            (updating-output (fresh :unique-id :all) (display fresh height))
+            (finish-output fresh)
+            (setf runs 1)
+            (holds (zerop (image-diff-count (redisplay-image stream) (redisplay-image fresh)))
+                   "Another picture with ~D" height))))
+      (destroy-redisplay-stream stream)
+      (destroy-redisplay-stream fresh))))
+
 ;;; How often a redisplay paints
 
 (defvar *redisplay-painted* '()

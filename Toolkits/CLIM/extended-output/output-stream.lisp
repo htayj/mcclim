@@ -111,14 +111,23 @@
         (cursor-extent cursor) (values 0 0)
         (cursor-line-size cursor) 0))
 
-(defun line-size (stream)
-  "The size across the line of what the current line of STREAM holds so far."
+(defun line-state (stream)
+  "What the current line of STREAM holds so far: the offset and the extent of the cursor, and what
+the next line break passes at least."
   (let ((cursor (stream-text-cursor stream)))
-    (multiple-value-bind (width height) (cursor-size cursor)
-      (max (cursor-line-size cursor)
-           (ecase (stream-page-direction stream)
-             ((:top-to-bottom :bottom-to-top) height)
-             ((:left-to-right :right-to-left) width))))))
+    (multiple-value-bind (offset-x offset-y) (cursor-offset cursor)
+      (multiple-value-bind (extent-x extent-y) (cursor-extent cursor)
+        (let ((size (cursor-line-size cursor)))
+          (if (= 0 offset-x offset-y extent-x extent-y size)
+              '(0 0 0 0 0)
+              (list offset-x offset-y extent-x extent-y size)))))))
+
+(defun restore-line-state (stream state)
+  (destructuring-bind (offset-x offset-y extent-x extent-y size) state
+    (let ((cursor (stream-text-cursor stream)))
+      (setf (cursor-offset cursor) (values offset-x offset-y)
+            (cursor-extent cursor) (values extent-x extent-y)
+            (cursor-line-size cursor) size))))
 
 (defun line-used-p (stream)
   "Whether the current line has text from before the current indentation, which may end exactly
