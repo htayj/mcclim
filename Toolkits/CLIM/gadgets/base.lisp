@@ -134,6 +134,13 @@
 (defgeneric arm-gadget (gadget))
 (defgeneric disarm-gadget (gadget))
 
+(defgeneric end-gadget-press (gadget &key release-p)
+  (:documentation "End the press or drag of GADGET that is going on, if any, and show it. Only if
+RELEASE-P is true, call the callback that a release of the button would call.")
+  (:method (gadget &key release-p)
+    (declare (ignore gadget release-p))
+    nil))
+
 ;;;
 ;;; gadget subclasses
 ;;;
