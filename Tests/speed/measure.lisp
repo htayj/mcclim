@@ -235,6 +235,7 @@
 (defun main ()
   (setf (sb-ext:bytes-consed-between-gcs) (* 200 1024 1024))
   (setf clim-sys:*multiprocessing-p* nil)
+  (setf mcclim-truetype::*dpi* 96)
   (let ((backend (alexandria:make-keyword (string-upcase (uiop:getenv "MCCLIM_SPEED_BACKEND")))))
     (when (eq backend :sdl2)
       (set (uiop:find-symbol* "*MULTIPROCESSING-P*" "MCCLIM-SDL2") nil))
