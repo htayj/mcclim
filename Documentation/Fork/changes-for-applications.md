@@ -229,6 +229,10 @@ and raster images are for output.
   `with-translation` or `with-scaling` write at the cursor. Do: use `draw-text*`, or move the cursor.
 - **What the body of `with-drawing-options` sets on the medium is undone at its end.** Do: set it
   outside if it shall last.
+- **`draw-design` applies `:transformation` after the design's own transformation.** (S)
+  Moving a design right by 3 and drawing it at twice the scale now moves it right by 6, not 3.
+  The drawing option also transforms `:clipping-region`; the design's own transformation does not.
+  Do: remove any adjustment that compensated for the old order.
 - **`draw-oval*` draws a shorter oval.** (G, F) The radii are half of the whole width and height; the
   round ends came on top before. Do: do not make up for the ends any more.
 - **Graphs without separations are laid out with 20 and 10 units.** (G) They depended on the text

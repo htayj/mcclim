@@ -403,9 +403,12 @@ sheet."
                options))))
 
 ;;;
-(defmethod draw-design (medium (design transformed-design) &rest args)
-  (with-drawing-options (medium :transformation (transformed-design-transformation design))
-    (apply #'draw-design medium (transformed-design-design design) args)))
+(defmethod draw-design (medium (design transformed-design)
+                        &rest args &key transformation clipping-region &allow-other-keys)
+  (with-drawing-options (medium :transformation transformation :clipping-region clipping-region)
+    (apply #'draw-design medium (transformed-design-design design)
+           :transformation (transformed-design-transformation design)
+           (alexandria:remove-from-plist args :transformation :clipping-region))))
 
 (defmethod draw-design (medium (pattern pattern)
                         &key clipping-region transformation &allow-other-keys)

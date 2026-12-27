@@ -30,9 +30,11 @@
       (is (eql face (text-style-face style))))))
 
 (defclass polygon-only-medium (basic-medium)
-  ((polygons :initform nil :accessor drawn-polygons)))
+  ((polygons :initform nil :accessor drawn-polygons)
+   (clip :accessor last-polygon-clip)))
 
 (defmethod medium-draw-polygon* ((medium polygon-only-medium) coordinates closed filled)
+  (setf (last-polygon-clip medium) (medium-clipping-region medium))
   (push (list (coerce coordinates 'list) closed filled (medium-ink medium))
         (drawn-polygons medium)))
 
@@ -64,6 +66,19 @@
         (is (plusp small))
         (draw-point* medium 3 7 :line-thickness 4)
         (is (< (abs (- (* 2 small) (radius))) 1d-6))))))
+
+(test medium.draw-transformed-design
+  (let* ((medium (make-instance 'polygon-only-medium))
+         (rectangle (make-rectangle* 0 0 2 1))
+         (moved (make-instance 'transformed-design
+                               :design rectangle :transformation (make-translation-transformation 3 1))))
+    (draw-design medium moved :transformation (make-scaling-transformation 2 3)
+                              :clipping-region (make-rectangle* 3 1 4 2)
+                              :filled nil :ink +blue+)
+    (is (equal (list (list '(6 3 10 3 10 6 6 6) t nil +blue+)) (drawn-polygons medium)))
+    (is (region-equal (make-rectangle* 6 3 8 6) (last-polygon-clip medium)))
+    (is (eq +everywhere+ (medium-clipping-region medium)))
+    (is (identity-transformation-p (medium-transformation medium)))))
 
 (test medium.draw-flipping-ink
   (let* ((sheet (make-instance 'basic-sheet :region (make-rectangle* 0 0 8 5)))
