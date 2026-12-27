@@ -177,10 +177,10 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
             for old in descriptors
             for new in new-descriptors
             for painted = (find name drawing :key #'first)
+            for own-picture = (remove name picture :key #'first :test-not #'eql)
             unless (equal old new)
-              do (holds (not (null painted)) "Pane ~D was not painted" name)
-                 (holds (subsetp (remove name picture :key #'first :test-not #'eql)
-                                 drawing :test #'nearly-equalp)
+              do (holds (if own-picture painted drawing) "Pane ~D was not painted" name)
+                 (holds (subsetp own-picture drawing :test #'nearly-equalp)
                         "Pane ~D was painted with an old value or place" name)))))
 
 (defun gen-setter-label ()

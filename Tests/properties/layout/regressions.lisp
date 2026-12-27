@@ -525,3 +525,7 @@
    (slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc")
    (list-pane :items ("ab" "cdefg" "h") :value "h"))
   ((:fix :roman 5) (:fix :roman 9)) 14 nil)
+
+(define-regression layout.setter.gadget-setting.box-below-its-buttons
+    layout.setter.gadget-setting
+  :orientation 2 1 (0 0) :row nil nil)
