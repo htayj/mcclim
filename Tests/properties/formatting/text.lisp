@@ -588,6 +588,25 @@ CHARACTER-STYLE."
                            (formatting-measures stream string whole-style whole-style))))
           (holds (= position (stream-cursor-position stream))))))))
 
+(defproperty formatting.character-width.is-the-advance
+    ((character (gen-member #\W #\M #\i #\j #\f #\Space #\Newline)) (current (gen-text-style))
+     (argument (gen-text-style)) (face-only (gen-boolean)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (with-text-style (stream (realize current))
+      (let* ((whole-style (merge-text-styles (realize argument)
+                                             (climi::medium-merged-text-style stream)))
+             (style (if face-only (make-text-style nil :bold nil) whole-style)))
+        (flet ((advance (sheet text style)
+                 (nth-value 2 (text-size sheet text :text-style style))))
+          (holds (= (climb:text-style-character-width style stream character)
+                    (advance stream (string character) style)))
+          (holds (= (text-style-width whole-style stream) (advance stream "M" whole-style)))
+          (unless (eql character #\Newline)
+            (climi::with-metrics-medium (medium stream)
+              (holds (= (climb:text-style-character-width whole-style medium character)
+                        (advance medium (string character) whole-style))))))))))
+
 (defproperty formatting.page.text-starts-at-the-margins
     ((width (gen-integer-in 1 60)) (height (gen-integer-in 1 60))
      (margins (tuple (gen-integer-in 0 20) (gen-integer-in 0 20)

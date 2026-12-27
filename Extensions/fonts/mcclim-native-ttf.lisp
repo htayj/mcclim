@@ -744,7 +744,7 @@ a font implementing the protocol defined below."))
                                    (merge-text-styles text-style
                                                       (medium-default-text-style medium))))
          (info (font-glyph-info font (char-code char) :left-to-right)))
-    (abs (- (glyph-info-advance-dx info) (glyph-info-origin-x info)))))
+    (abs (glyph-info-advance-dx info))))
 
 (defmethod text-bounding-rectangle* ((medium ttf-medium-mixin) string
                                      &key text-style (start 0) end)

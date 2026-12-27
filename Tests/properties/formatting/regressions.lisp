@@ -196,3 +196,15 @@
 (define-regression formatting.text-size.recording-changes-nothing.italic-in-bold-in-italic
   formatting.text-size.recording-changes-nothing
   "" (:text-style :fix :italic 8) (:text-style :fix :bold 8) (:text-style :serif :italic 8))
+
+(define-regression formatting.character-width.is-the-advance.narrow
+  formatting.character-width.is-the-advance
+  #\j (:text-style :fix :roman 14) (:text-style :serif :italic 24) nil)
+
+(define-regression formatting.character-width.is-the-advance.incomplete-style
+  formatting.character-width.is-the-advance
+  #\M (:text-style :fix :roman 30) (:text-style :serif :roman 10) t)
+
+(define-regression formatting.character-width.is-the-advance.newline
+  formatting.character-width.is-the-advance
+  #\Newline (:text-style :fix :roman 14) (:text-style :fix :roman 14) nil)
