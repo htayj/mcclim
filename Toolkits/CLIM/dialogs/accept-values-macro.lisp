@@ -165,7 +165,8 @@
     (declare (ignore view))
     (unless (accept-values-own-window-p frame)
       (when-let ((label (slot-value frame 'label)))
-        (format stream "~&~a~%" label)))))
+        (with-end-of-line-action (stream :wrap*)
+          (format stream "~&~a~%" label))))))
 
 (defgeneric display-av-queries (frame stream view)
   (:method ((frame accept-values) stream view)
