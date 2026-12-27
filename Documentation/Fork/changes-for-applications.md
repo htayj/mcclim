@@ -337,6 +337,8 @@ and raster images are for output.
 
 ## Input and gestures
 
+- `immediate-sheet-input-mixin` has an event queue. Dispatch still handles events at once. (S)
+- Without multiprocessing, `event-read-with-timeout` delivers a timer due before the time limit.
 - Counts such as Meta-5 repeat motion and deletion. (G)
 - The input cursor is as high as its line.
 - A cursor whose `cursor-visibility` is `:off` is not drawn. It was dark grey before, for example in

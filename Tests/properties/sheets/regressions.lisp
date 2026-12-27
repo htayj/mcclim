@@ -144,6 +144,8 @@
 (define-regression sheets.queues.timer-deadline.read sheets.queues.timer-deadline nil nil :timer)
 (define-regression sheets.queues.timer-deadline.listen sheets.queues.timer-deadline nil t :timer)
 (define-regression sheets.queues.timer-deadline.tie sheets.queues.timer-deadline t nil :tie)
+(define-regression sheets.queues.timer-deadline.empty sheets.queues.timer-deadline nil nil :empty)
+(define-regression sheets.queues.timer-deadline.wait sheets.queues.timer-deadline t t :wait-function)
 (define-regression sheets.queues.listen.pin-1 sheets.queues.listen nil)
 (define-regression sheets.queues.read-after-degraft.pin-1 sheets.queues.read-after-degraft
   :read-no-hang nil)
