@@ -240,9 +240,7 @@ by WRITE-BITMAP-FILE. BODY should return a pathname written."
   (not (null (gethash format *bitmap-file-writers*))))
 
 (define-condition unsupported-bitmap-format (simple-error) ()
-  (:report (lambda (condition stream)
-             (declare (ignore condition))
-             (format stream "Unsupported bitmap format")))
+  (:default-initargs :format-control "Unsupported bitmap format")
   (:documentation "This condition is signaled when trying to read or write a
 bitmap file whose format is not supported." ))
 
@@ -257,7 +255,8 @@ non-NIL returns INDEXED-PATTERN and design-inks for it.")
     (funcall (or (gethash type *bitmap-file-readers*)
                  (and (eq type :x11) (gethash :bitmap *bitmap-file-readers*))
                  (gethash :fallback *bitmap-file-readers*)
-                 (error 'unsupported-bitmap-format))
+                 (error 'unsupported-bitmap-format
+                        :format-control "Load mcclim-bitmaps to read image files."))
              (truename pathname))))
 
 (defun write-bitmap-file (image pathname &key (format :bitmap))
@@ -266,7 +265,8 @@ naming any defined bitmap file format defined by
 CLIM-EXTENSIONS:DEFINE-BITMAP-FILE-WRITER. Returns a written file pathname."
   (funcall (or (gethash format *bitmap-file-writers*)
                (gethash :fallback *bitmap-file-writers*)
-               (error 'unsupported-bitmap-format))
+               (error 'unsupported-bitmap-format
+                      :format-control "Load mcclim-bitmaps to write image files."))
            image pathname))
 
 (defun make-pattern-from-bitmap-file
@@ -369,3 +369,16 @@ are passed to READ-BITMAP-FILE. Returns a pattern representing this file."
                   for y from y0 do
         (setf (aref array j i) (%pattern-rgba-value design x y))))
     (make-instance '%rgba-pattern :array array)))
+
+(defun image-of-pattern (pattern)
+  "An image pattern with the colors of PATTERN, for a backend that hands it to a window
+system. Nothing is drawn there, so the foreground is black and the background white."
+  (etypecase pattern
+    (image-pattern pattern)
+    (pattern
+     (let ((*foreground-ink* +black+)
+           (*background-ink* +white+))
+       (with-bounding-rectangle* (x y :width width :height height) pattern
+         (make-instance 'image-pattern
+                        :array (pattern-array
+                                (%collapse-pattern pattern x y width height))))))))

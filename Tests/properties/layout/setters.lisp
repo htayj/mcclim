@@ -8,21 +8,53 @@
 
 (defun note-setter-drawing (medium &rest operation)
   (when *setter-drawing*
-    (push (list* (sheet-pretty-name (medium-sheet medium))
+    (push (list* (setter-sheet-name (medium-sheet medium))
                  (if (eq (medium-ink medium) +foreground-ink+)
                      (medium-foreground medium)
                      (medium-ink medium))
                  (medium-text-style medium) operation)
           (rest *setter-drawing*))))
 
-(defun sheet-pretty-name (sheet)
+(defvar *drawn-edges* nil
+  "A list whose rest collects what each drawing covers as (LEFT TOP RIGHT BOTTOM), or NIL.")
+
+(defun note-drawn-edges (left top right bottom)
+  (when *drawn-edges*
+    (push (list left top right bottom) (rest *drawn-edges*))))
+
+(defun setter-sheet-name (sheet)
   (if (panep sheet) (pane-name sheet) (type-of sheet)))
 
 (defmethod medium-draw-text* :before
     ((medium clim-null:null-medium) string x y start end align-x align-y
      toward-x toward-y transform-glyphs)
-  (declare (ignore align-x align-y toward-x toward-y transform-glyphs))
-  (note-setter-drawing medium :text (subseq (string string) start end) x y))
+  (declare (ignore toward-x toward-y transform-glyphs))
+  (note-setter-drawing medium :text (subseq (string string) start end) x y)
+  (when *drawn-edges*
+    (multiple-value-bind (width height cursor-dx cursor-dy ascent)
+        (text-size medium string :start start :end end)
+      (declare (ignore cursor-dx cursor-dy))
+      (let ((left (ecase align-x
+                    ((:left :baseline) x) (:center (- x (/ width 2))) (:right (- x width))))
+            (top (ecase align-y
+                   (:top y) (:center (- y (/ height 2))) (:bottom (- y height))
+                   (:baseline (- y ascent)))))
+        (note-drawn-edges left top (+ left width) (+ top height))))))
+
+(defmethod medium-draw-polygon* :before
+    ((medium clim-null:null-medium) coord-seq closed filled)
+  (declare (ignore closed filled))
+  (loop for (x y) on (coerce coord-seq 'list) by #'cddr
+        do (note-drawn-edges x y x y)))
+
+(defmethod medium-draw-ellipse* :before
+    ((medium clim-null:null-medium) center-x center-y radius-1-dx radius-1-dy
+     radius-2-dx radius-2-dy start-angle end-angle filled)
+  (declare (ignore start-angle end-angle filled))
+  (let ((width (max (abs radius-1-dx) (abs radius-2-dx)))
+        (height (max (abs radius-1-dy) (abs radius-2-dy))))
+    (note-drawn-edges (- center-x width) (- center-y height)
+                      (+ center-x width) (+ center-y height))))
 
 (defmethod medium-draw-rectangle* :before
     ((medium clim-null:null-medium) left top right bottom filled)
@@ -457,6 +489,47 @@ button changes at each release above it, so the pointer leaves it first."
             (holds (eq active (gadget-active-p child)))))
         (holds drawing "Nothing was painted")
         (holds (subsetp (setter-picture frame) drawing :test #'nearly-equalp))))))
+
+;;; Labels that are not there
+
+(defproperty layout.gadget.missing-label-is-empty
+    ((class (gen-member 'push-button 'toggle-button 'climi::menu-button-pane
+                        'climi::label-pane 'title-pane))
+     (others (list (gen-setter-pane) :max-length 2)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (flet ((look (label)
+           (with-setter-frame (frame :row (cons (list class (if (eq class 'title-pane)
+                                                                :title-string
+                                                                :label)
+                                                      label)
+                                                others))
+             (list (setter-geometry frame) (setter-picture frame)
+                   (when (eq class 'title-pane)
+                     (drawn-in-setter-frame
+                      (lambda ()
+                        (climi::display-title frame (setter-pane frame 0)))))))))
+    (holds (nearly-equalp (look "") (look nil)))))
+
+(defproperty layout.gadget.slider-stays-in-its-space
+    ((orientation (gen-member :vertical :horizontal))
+     (min-label (gen-member nil "a" "abcd")) (max-label (gen-member nil "a" "abcd"))
+     (tick-marks (gen-member nil 2 5)) (show-value-p (gen-boolean))
+     (value (gen-integer-in 0 100)) (active (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (with-setter-frame (frame :row `((slider :min-value 0 :max-value 100 :value ,value
+                                           :active ,active
+                                           :orientation ,orientation
+                                           :min-label ,min-label :max-label ,max-label
+                                           :number-of-tick-marks ,tick-marks
+                                           :show-value-p ,show-value-p)))
+    (let* ((pane (setter-pane frame 0))
+           (*drawn-edges* (list :edges)))
+      (dispatch-repaint pane +everywhere+)
+      (holds (rest *drawn-edges*) "Nothing was drawn")
+      (multiple-value-bind (width height) (bounding-rectangle-size pane)
+        (loop for (left top right bottom) in (rest *drawn-edges*)
+              do (holds (<= 0 left right width))
+                 (holds (<= 0 top bottom height)))))))
 
 ;;; The text style of a stream pane counts for the later output of every thread, but not
 ;;; where a text style is bound.

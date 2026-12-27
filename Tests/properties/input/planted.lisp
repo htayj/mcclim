@@ -321,3 +321,10 @@
   (lambda (name)
     (declare (ignore name))
     nil))
+
+(define-planted-defect input.every-key-draws-all-lines
+    (:suite :mcclim.properties.input
+     :method (climi::output-record-complete-p (standard-updating-output-record)))
+  (lambda (record)
+    (declare (ignore record))
+    nil))

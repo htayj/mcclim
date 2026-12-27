@@ -38,12 +38,12 @@
   (with-bounding-rectangle* (x y :width w :height h) sheet
     (let* ((title (sheet-pretty-name sheet))
            (flags '(:hidden :resizable))
+           (icon (find-icon-image port sheet))
            (mirror (sdl2-create-mirror
                     'sdl2-mirror sheet title x y w h flags :synchronize t)))
       (register-resource port mirror)
-      (alx:when-let ((icon (sheet-icon sheet)))
-        (change-window-icon mirror (sdl2-ensure-image port (alx:ensure-car icon)
-                                                      :synchronize t)))
+      (when icon
+        (change-window-icon mirror icon))
       mirror)))
 
 #+ (or) ;; SDL2 port does not implement mirrored sub-windows.
@@ -81,9 +81,8 @@
 (defmethod set-mirror-icon
     ((port sdl2-port) (sheet top-level-sheet-mixin) icon)
   (alx:when-let ((mirror (sheet-direct-mirror sheet)))
-    (alx:if-let ((icon (sheet-icon sheet)))
-      (change-window-icon mirror (sdl2-ensure-image port (alx:ensure-car icon)
-                                                    :synchronize t))
+    (alx:if-let ((icon (find-icon-image port sheet)))
+      (change-window-icon mirror icon)
       (log:warn "Unsupported operation: remove a window icon."))))
 
 (defmethod shrink-mirror ((port sdl2-port) (sheet top-level-sheet-mixin))
@@ -112,6 +111,8 @@
     (sdl2-ffi.functions:sdl-get-window-id window)))
 
 (define-sdl2-request destroy-window (mirror)
+  (unless (sdl2-resource-deallocated-p mirror)
+    (release-held-buttons mirror))
   (free-sdl2-resource mirror)
   nil)
 
@@ -141,6 +142,12 @@
   (setf (sdl2-mirror-position mirror) nil
         (sdl2-mirror-size mirror) nil))
 
+(defconstant +sdl-window-maximized+ #x80)
+
+(defun window-maximized-p (window)
+  (logtest +sdl-window-maximized+
+           (cffi:foreign-funcall "SDL_GetWindowFlags" :pointer (autowrap:ptr window) :uint32)))
+
 ;;; Setting the position of a hidden window takes 10 ms with sdl2-compat, also if it is there
 ;;; already. SDL 3 only makes a note of the position. A hidden window that is not resizable moves
 ;;; when its size is set, so the size has to follow each new position. Otherwise a menu is
@@ -151,28 +158,38 @@
           (size (list (ceiling w) (ceiling h))))
       (cond ((not (equal position (sdl2-mirror-position mirror)))
              (setf (sdl2-mirror-position mirror) position
-                   (sdl2-mirror-size mirror) size)
+                   (sdl2-mirror-size mirror) size
+                   (sdl2-mirror-unplaced-p mirror) nil)
              (set-window-position window position)
              (set-window-size window size))
             ((not (equal size (sdl2-mirror-size mirror)))
              (setf (sdl2-mirror-size mirror) size)
-             (set-window-size window size))))))
+             (set-window-size window size)))
+      ;; SDL2 ignores a new geometry for a maximized window, as all windows are with i3, and
+      ;; sends no event. The sheet has the geometry that it asked for until it hears of another.
+      (when (window-maximized-p window)
+        (alx:when-let ((event (window-configuration (sdl2-mirror-sheet mirror))))
+          (distribute-event *sdl2-port* event))))))
 
 (defvar *show-order* 0)
 
 (define-sdl2-request hide-window (mirror)
   (with-existing-window (window mirror)
     (setf (sdl2-mirror-show-order mirror) nil)
+    (release-held-buttons mirror)
     (sdl2-ffi.functions:sdl-hide-window window)))
 
 (define-sdl2-request show-window (mirror)
   (with-existing-window (window mirror)
     (setf (sdl2-mirror-show-order mirror) (incf *show-order*))
+    (when (shiftf (sdl2-mirror-unplaced-p mirror) nil)
+      (map-unplaced-window window))
     (sdl2-ffi.functions:sdl-show-window window)))
 
 (define-sdl2-request minimize-window (mirror)
   (with-existing-window (window mirror)
     (forget-geometry mirror)
+    (release-held-buttons mirror)
     (sdl2-ffi.functions:sdl-minimize-window window)))
 
 (define-sdl2-request maximize-window (mirror)
@@ -266,48 +283,36 @@
   (log:info "Window exposed")
   (make-instance 'window-repaint-event :sheet sheet :region +everywhere+))
 
+;;; SDL2 reports the place and the size with an event each, but an event queue keeps only the
+;;; last WINDOW-CONFIGURATION-EVENT of a sheet. So each of them has the whole geometry.
+(defun window-configuration (sheet)
+  "The event for the present place and size of the window of SHEET, or NIL without one."
+  (alx:when-let* ((mirror (sheet-direct-mirror sheet))
+                  (existsp (not (sdl2-resource-deallocated-p mirror))))
+    (multiple-value-bind (x y w h) (get-window-dimensions mirror)
+      (forget-other-geometry mirror :position (list x y) :size (list w h))
+      (log:info "Window is at [~a ~a] with size [~a ~a]" x y w h)
+      (make-instance 'window-configuration-event
+                     :sheet sheet
+                     :region (make-bounding-rectangle x y (+ x w) (+ y h))))))
+
 ;;; SDL2 sends no :MOVED or :SIZE-CHANGED event when the window is created, so
 ;;; the geometry is reported when the window is shown.
 (defmethod handle-sdl2-window-event ((key (eql :shown)) sheet stamp d1 d2)
   (log:info "Window shown")
-  (alx:when-let ((mirror (sheet-mirror sheet)))
-    (multiple-value-bind (x y w h) (get-window-dimensions mirror)
-      (forget-other-geometry mirror :position (list x y) :size (list w h))
-      (log:info "Window is shown at [~a ~a] with size [~a ~a]" x y w h)
-      (distribute-event *sdl2-port*
-                        (make-instance 'window-configuration-event
-                                       :sheet sheet
-                                       :region (make-bounding-rectangle
-                                                x y (+ x w) (+ y h))))))
+  (alx:when-let ((event (window-configuration sheet)))
+    (distribute-event *sdl2-port* event))
   (make-instance 'window-map-event :sheet sheet))
 
 (defmethod handle-sdl2-window-event ((key (eql :hidden)) sheet stamp d1 d2)
   (log:info "Window hidden")
   (make-instance 'window-unmap-event :sheet sheet))
 
-;;; FIXME we access the internal interface sheet-mirror-geometry - we should
-;;; either query the window position with sdl2 interfaces, export the
-;;; interface, or move updating the mirror geometry to the backend. Because it
-;;; is not an obvious decision I'm leaving this until we resolve the issue.
-
 (defmethod handle-sdl2-window-event ((key (eql :moved)) sheet stamp d1 d2)
-  (log:info "Window position changed to ~s ~s" d1 d2)
-  (alx:when-let ((mirror (sheet-mirror sheet)))
-    (forget-other-geometry mirror :position (list d1 d2)))
-  (with-bounding-rectangle* (:width w :height h)
-      (climi::sheet-mirror-geometry sheet)
-    (make-instance 'window-configuration-event
-                   :sheet sheet
-                   :region (make-bounding-rectangle d1 d2 (+ d1 w) (+ d2 h)))))
+  (window-configuration sheet))
 
 (defmethod handle-sdl2-window-event ((key (eql :size-changed)) sheet stamp d1 d2)
-  (log:info "Window size changed to ~s ~s" d1 d2)
-  (alx:when-let ((mirror (sheet-mirror sheet)))
-    (forget-other-geometry mirror :size (list d1 d2)))
-  (with-bounding-rectangle* (x y) (climi::sheet-mirror-geometry sheet)
-    (make-instance 'window-configuration-event
-                   :sheet sheet
-                   :region (make-bounding-rectangle x y (+ x d1) (+ y d2)))))
+  (window-configuration sheet))
 
 ;;; Keyboard focus
 

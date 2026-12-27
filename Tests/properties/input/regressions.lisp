@@ -435,3 +435,11 @@ b" 1)
 (define-regression input.gestures.keypad-keys-do-what-the-others-do.keypad-keys-stand-alone
     input.gestures.keypad-keys-do-what-the-others-do
   (:kp-home :home) 0)
+
+(define-regression input.editor.a-key-draws-the-lines-that-it-changes.one-of-many
+    input.editor.a-key-draws-the-lines-that-it-changes
+  12 7 :character)
+
+(define-regression input.editor.a-key-draws-the-lines-that-it-changes.motion
+    input.editor.a-key-draws-the-lines-that-it-changes
+  12 7 :motion)

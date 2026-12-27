@@ -153,6 +153,35 @@
   (:near-number 0 :integer) (:near-number 1 :ratio)
   (:near-number 30 :integer) (:near-number 1 :single) nil)
 
+(define-regression geometry.composition.line-along-corners.touch
+  geometry.composition.line-along-corners (:below :on :below) 0 nil t nil)
+
+(define-regression geometry.composition.line-along-corners.coincident
+  geometry.composition.line-along-corners (:on :on :on :on) 1 t nil t)
+
+(define-regression geometry.composition.line-along-corners.indentation
+  geometry.composition.line-along-corners (:above :on :on :above) -1 nil nil t)
+
+(define-regression geometry.composition.line-along-corners.changes-side
+  geometry.composition.line-along-corners (:above :on :on :on :below :above) 0 t t nil)
+
+(define-regression geometry.composition.line-along-corners.rounded
+  geometry.composition.line-along-corners (:below :single :double :double :above :below) 0 nil nil nil)
+
+(define-regression geometry.composition.lines-with-ends-side-by-side.three-crossings
+    geometry.composition.lines-with-ends-side-by-side
+  (:near-number 1 :single) (:near-number 100 :ratio)
+  (:near-number 20 :integer) (:near-number 1 :integer)
+  (:near-number 1 :integer) (:near-number 1 :integer)
+  (:near-number 0 :integer) (:near-number 1 :integer))
+
+(define-regression geometry.composition.lines-with-ends-side-by-side.equal-ends
+    geometry.composition.lines-with-ends-side-by-side
+  (:near-number 1 :integer) (:near-number 1 :integer)
+  (:near-number 1 :integer) (:near-number 1 :integer)
+  (:near-number 1 :integer) (:near-number 1 :integer)
+  (:near-number 0 :integer) (:near-number 1 :integer))
+
 (define-regression geometry.composition.lines-with-ends-side-by-side.no-difference
     geometry.composition.lines-with-ends-side-by-side
   (:near-number 1 :ratio) (:near-number 1 :ratio)

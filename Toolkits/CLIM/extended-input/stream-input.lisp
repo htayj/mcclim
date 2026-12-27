@@ -67,6 +67,24 @@
           do (queue-read-no-hang buffer)
           finally (return gesture))))
 
+;;; READ-GESTURE does not return a motion or a release, TRACKING-POINTER and EVENT-READ do.
+;;; A translator may wait for one, then *POINTER-BUTTON-PRESS-HANDLER* gets it.
+(defun unread-pointer-event-p (gesture)
+  (typep gesture '(or pointer-motion-event pointer-button-release-event)))
+
+(defun awaited-pointer-event-p (gesture)
+  (and *pointer-button-press-handler*
+       (gesture-type-awaited-p (event-type gesture))))
+
+;;; This is no part of STREAM-GESTURE-AVAILABLE-P, because an input wait test looks there
+;;; for the motion that it highlights a presentation for.
+(defun skip-unread-pointer-events (stream)
+  (loop for gesture = (stream-gesture-available-p stream)
+        while (and (unread-pointer-event-p gesture)
+                   (not (awaited-pointer-event-p gesture)))
+        do (queue-read-no-hang (stream-input-buffer stream))
+        finally (return gesture)))
+
 ;;; Default input-stream-kernel methods.
 
 ;;; The input buffer is expected to be filled from HANDLE-EVENT methods. All
@@ -74,7 +92,7 @@
 (defmethod stream-input-wait ((stream input-stream-kernel) &key timeout input-wait-test)
   (let ((wait-fun (and input-wait-test (curry input-wait-test stream))))
     (with-timeout-decay-loop (timeout timeout)
-      (when (stream-gesture-available-p stream)
+      (when (skip-unread-pointer-events stream)
         (return-from stream-input-wait t))
       (multiple-value-bind (available reason)
           (event-listen-or-wait stream :timeout timeout
@@ -88,7 +106,7 @@
             (values nil :input-wait-test)))))))
 
 (defmethod stream-listen ((stream input-stream-kernel))
-  (stream-input-wait stream))
+  (values (stream-input-wait stream :timeout 0)))
 
 (defmethod stream-process-gesture ((stream input-stream-kernel) gesture type)
   (declare (ignore stream))
@@ -101,8 +119,10 @@
                                   (pointer-button-press-handler
                                    *pointer-button-press-handler*))
   (when peek-p
-    (return-from stream-read-gesture
-      (stream-gesture-available-p stream)))
+    (let* ((*pointer-button-press-handler* pointer-button-press-handler)
+           (gesture (skip-unread-pointer-events stream)))
+      (return-from stream-read-gesture
+        (and (not (unread-pointer-event-p gesture)) gesture))))
   (let ((*input-wait-test* input-wait-test)
         (*input-wait-handler* input-wait-handler)
         (*pointer-button-press-handler* pointer-button-press-handler)
@@ -111,15 +131,15 @@
              ;; In spite of its name the handler also gets motions and releases,
              ;; but only when a translator waits for them.
              (when (and pointer-button-press-handler
-                        (typecase raw-gesture
-                          ((or pointer-button-press-event pointer-scroll-event)
-                           t)
-                          ((or pointer-motion-event pointer-button-release-event)
-                           (gesture-type-awaited-p (event-type raw-gesture)))))
+                        (typep raw-gesture '(or pointer-button-press-event
+                                             pointer-scroll-event
+                                             pointer-motion-event
+                                             pointer-button-release-event)))
                (funcall pointer-button-press-handler stream raw-gesture))
-             (when-let ((gesture (stream-process-gesture stream raw-gesture t)))
-               (return-from stream-read-gesture gesture))))
-      (loop
+             (unless (unread-pointer-event-p raw-gesture)
+               (when-let ((gesture (stream-process-gesture stream raw-gesture t)))
+                 (return-from stream-read-gesture gesture)))))
+      (with-timeout-decay-loop (timeout timeout)
         (multiple-value-bind (available reason)
             (stream-input-wait stream :timeout timeout
                                       :input-wait-test input-wait-test)
@@ -139,7 +159,11 @@
               ;;   (:eof (return-from stream-read-gesture (values nil :eof))
               (case reason
                 (:input-wait-test
-                 (maybe-funcall input-wait-handler stream))
+                 (maybe-funcall input-wait-handler stream)
+                 (when (and timeout (zerop timeout)
+                            (not (skip-unread-pointer-events stream))
+                            (not (event-listen stream)))
+                   (return-from stream-read-gesture (values nil :timeout))))
                 (:timeout
                  (return-from stream-read-gesture (values nil :timeout)))
                 (otherwise

@@ -2,5 +2,6 @@
 # KIND | RUN | TEXT IN THE OUTPUT OF THE RUN
 # fail: must fail with this text. may-fail: a race, may also pass.
 
-# It takes the frame that openbox puts around the window for another window.
-fail | bury-window | The host is not on top
+# RENDER-IMAGE-TESTS asks for a window higher than the screen, and openbox opens a smaller one.
+# The test makes it smaller still, and then the panes have no room.
+fail | app-resize | The assertion (AND (PLUSP NUMBER) (ZEROP FAILURES)) failed

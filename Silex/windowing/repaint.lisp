@@ -89,10 +89,41 @@ edge would have another rounding: then it is all of REGION, or +NOWHERE+ if it i
         (t
          +nowhere+)))
 
+(defun less-than-a-shade-p (region native)
+  "Whether REGION is less than one of 256 shades of a pixel wide, and whether it is as low,
+when NATIVE takes it to the window."
+  (flet ((thin (size)
+           (and (< size 1) (< size 1/256))))
+    (declare (inline thin))
+    (if (typep region 'bounding-rectangle)
+        (with-bounding-rectangle* (x1 y1 x2 y2) region
+          (let ((width (- x2 x1)) (height (- y2 y1)))
+            (if (translation-transformation-p native)
+                (values (thin width) (thin height))
+                (multiple-value-bind (mxx mxy myx myy) (get-transformation native)
+                  (values (thin (+ (abs (* mxx width)) (abs (* mxy height))))
+                          (thin (+ (abs (* myx width)) (abs (* myy height)))))))))
+        (values nil nil))))
+
+(defun left-over-p (sheet shown visible region)
+  "Whether SHOWN, what VISIBLE and REGION of SHEET have in common, is less than a shade of a
+pixel wide or high, but neither of them is."
+  (let ((native (sheet-native-transformation sheet)))
+    (multiple-value-bind (narrow low) (less-than-a-shade-p shown native)
+      (when (or narrow low)
+        (multiple-value-bind (visible-narrow visible-low) (less-than-a-shade-p visible native)
+          (multiple-value-bind (region-narrow region-low) (less-than-a-shade-p region native)
+            (or (and narrow (not visible-narrow) (not region-narrow))
+                (and low (not visible-low) (not region-low)))))))))
+
 (defun sheet-repaint-region (sheet region)
-  (region-to-draw sheet region (if (sheet-slanted-p sheet)
-                                   (sheet-region sheet)
-                                   (sheet-visible-region sheet))))
+  "The part of REGION to repaint. The common edge of two sheets may be rounded to two floats.
+What is left between them is not worth a repaint of the neighbour."
+  (let* ((visible (if (sheet-slanted-p sheet) (sheet-region sheet) (sheet-visible-region sheet)))
+         (shown (region-to-draw sheet region visible)))
+    (if (left-over-p sheet shown visible region)
+        +nowhere+
+        shown)))
 
 (defvar *failed-repaints* '()
   "The sheets whose handlers did not return in earlier attempts.")

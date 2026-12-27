@@ -1,0 +1,377 @@
+# Changes for applications
+
+You have a program that runs with upstream McCLIM and want to run it with this fork. This text says
+what the program can notice. It compares with upstream at `c6dc3cef`.
+
+- **Part 1** has the changes that can break a working program. Read this part.
+- **Part 2** has changes that you may see, but that seldom need work.
+- **Part 3** lists new functions and options.
+
+The letters say which side a change follows: **G** CLIM 2 on Genera, **S** the CLIM 2 specification,
+**F** Franz CLIM 2, **own** a choice of this fork. If they disagree, Genera comes first. Entries
+without a letter correct a plain fault.
+
+The fork is developed and tested on SBCL only, with the backends CLX and SDL2. PDF, PostScript, SVG
+and raster images are for output.
+
+# Part 1: what can break a program
+
+## Loading and compiling
+
+- **CLX no longer loads `mcclim-bidi:directions`.** The backend did not use it. If your program
+  calls it, add `mcclim-bidi` to its ASDF dependencies. If it uses `cl-unicode` or `cl-ppcre`
+  directly, declare those dependencies too.
+- **`CLIM` exports about 200 more names.** (G, F)
+  - Before: your package could use `CLIM` and define `viewport`, `palette`, `activity`, `windowp`,
+    `draw-triangle`, `menu-bar`, `present-method` or `history-length` itself.
+  - Now: it is the symbol of CLIM. Your definition replaces that of CLIM, which can break CLIM, or it
+    is an error.
+  - Do: shadow the name in your `defpackage`, or use another name. No exported name is gone.
+- **`streamp` of `CLIM` and `CLIM-LISP` is not `cl:streamp`.** (S) A package that uses `CLIM` and
+  `COMMON-LISP` together had to choose between two symbols for a few names before, such as
+  `interactive-stream-p`. Now `streamp` is one more. Do: add it to your `:shadowing-import-from`, or
+  use `CLIM-LISP` in place of `COMMON-LISP`.
+- **Other arguments.** Change the calls:
+
+  | Name | Now | Side |
+  |---|---|---|
+  | `read-bitmap-file` | `(type pathname ...)`, the type is first | S |
+  | `climb:with-pointer-grabbed` | `((sheet ...) ...)`, without the port | G |
+  | `highlight-presentation` | `(record type stream state)`, the type is new | G |
+  | `with-graft-locked` | `((graft) ...)` | S |
+  | `clim-sys:atomic-incf`, `clim-sys:atomic-decf` | macros that take a place; no `funcall` | G |
+  | `compute-difference-set` | returns five values, not a list | S |
+
+- **`accepting-values` warns if its stream is not a variable.** (own) It takes a stream that exists and
+  does not make one. The compiler reported only an undefined variable. Do: name a stream you have,
+  such as `*query-io*`, or give `t`.
+- **Your methods need more arguments,** or they do not load:
+
+  | Method on | Must accept | Side |
+  |---|---|---|
+  | `note-sheet-region-changed`, `note-sheet-transformation-changed` | `&key &allow-other-keys` | G |
+  | `text-style-mapping` and its setter | `&optional character-set window` | G |
+  | `menu-choose-from-drawer` | `:leave-menu-visible`, `:menu-type` | G |
+  | `note-output-record-child-changed`, `propagate-output-record-changes` | the five lists as optional arguments, no `:difference-set` | G |
+
+- **Presentation methods have the names of Genera.** (G) The internal functions with `%` in their
+  names are gone. Do: use `define-presentation-method`, or `present-method` and the like.
+
+## Redisplay and output records
+
+- **`:cache-test` without `:cache-value` in `updating-output`.** (G, S)
+  - Before: the old output could stay for ever.
+  - Now: the body runs each time.
+  - Do: add a `:cache-value`, or the program draws more than it needs to.
+- **A record that you change in place, below a cache value that stays the same.** (G, F, S)
+  - Before: the next `redisplay` showed the change by accident.
+  - Now: it does not.
+  - Do: give the body a new `:cache-value`, or report the change with
+    `note-output-record-child-changed`, or repaint with `dispatch-repaint`.
+- **A redisplay without `:incremental-redisplay` scrolls the pane back.** (G, F)
+  - Before: a pane whose display function only draws, or writes its text in tables and borders, could
+    stay where the reader had scrolled it to.
+  - Now: it goes to its top, after each command. A pane that writes lines of text goes to their end,
+    as before, or to its top with `:end-of-page-action :allow`.
+  - Do: give `:incremental-redisplay t` to keep the place of the reader. If the picture does not
+    change with each command, `:display-time t` displays it once, and `:display-time nil` leaves the
+    drawing to your commands. `:end-of-page-action :allow` alone does not keep the place.
+- **An incremental redisplay leaves the pane where the reader has scrolled it to.** (G, F) It went to
+  the end of the text. With `:force-p t` the pane begins again at the end, or with
+  `:end-of-page-action :allow` at the top. Do: call `scroll-extent` after the redisplay if new lines
+  at the end shall be seen.
+- **`replay` does not record what it draws.** (S, F) Do: add the record to the history yourself if
+  you used `replay` to copy it.
+- **A record whose edges you set yourself.** Before, the parent found the new size by a walk over all
+  its children. Now it may miss it. Do: call `recompute-extent-for-changed-child` or
+  `tree-recompute-extent` afterwards. `(setf output-record-position)` and adding or deleting a
+  record need nothing.
+- **`cache-output-record` signals a continuable error** if the cache has another record with that
+  `:unique-id`. (G)
+
+## Commands and dialogs
+
+- **Cancel in `accepting-values` invokes the `abort` restart.** (G)
+  - Before: `accepting-values` returned to its caller.
+  - Now: the command that opened the dialog is left. The code after `accepting-values` does not run.
+  - Do: put `accepting-values` into `with-simple-restart` with `abort` if you need to go on.
+- **A click can run another translator.** (G, F)
+  - Before: the innermost input context came first, and the identity translator had the priority 100.
+  - Now: the smallest presentation under the pointer comes first, then the highest priority, then the
+    inner context, then the translator that was defined first. The identity translator has the
+    priority 0.
+  - Do: check the `:priority` of your translators. One with a priority above 0 now wins over the
+    identity.
+- **More translators run.** (G) A translator with `:gesture t` applies to each pointer button. One
+  whose gesture is a pointer motion or a button release runs at all; it never did.
+- **An error in a translator or in a drag is signaled.** (G, F) It was printed and forgotten. Do:
+  handle it in the translator.
+- **`find-pane-named` signals an error if there is no such pane.** (G) Do: give `nil` as the third
+  argument to get `nil`. Callbacks that run while the panes are made meet this.
+- **`accept-from-string` refuses more.** (G)
+  - Before: `1 x` was read as 1 for an `integer`.
+  - Now: text after the object is a `parse-error`.
+  - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`; it was an
+    error.
+- **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
+  in the stream. (G) Do: read that character before you read on with other functions.
+- **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
+  `sequence`; keywords have the type `symbol`. Translators from `sequence` no longer apply to them.
+  Do: give `present` the type.
+- **`(or float integer)` reads `2` as 2.0.** (G) Do: put `integer` first.
+- **`find-keystroke-item` and `find-menu-item` signal `command-not-present`** if there is no such item.
+  (G) It was `command-not-accessible`. Do: handle the new one, or `command-table-error` for both.
+- **`menu-choose-from-drawer` hides its menu** when it returns. (G) Do: `:leave-menu-visible t`.
+- **`frame-exit` and `destroy-frame` end the frame in its own process.** (own) Before, a call from
+  another process did nothing, or took the window away while the loop went on. Now
+  `destroy-frame` returns first, and the frame goes when its top level has ended.
+- **`*error-output*` in a command is `frame-error-output`.** (G, F)
+  - Before: warnings and other output to `*error-output*` went to the terminal.
+  - Now: they go to the window. A pane that is displayed again after each command loses them at once.
+    The message of the debugger still goes to the terminal.
+  - Do: for the old way, define a method of `frame-error-output` that returns the stream of the
+    terminal.
+- **A command goes on after it has changed the layout of another frame.** It was abandoned there.
+- **A second call of `run-frame-top-level`** while the frame runs returns `nil` at once. (own)
+- **`run-frame-top-level` runs a frame that is enabled already.** (G, F)
+  - Before: it returned at once and the window stayed.
+  - Now: it runs the command loop, and closes the window when that ends.
+  - Do: if you only want to show a window, call `enable-frame` and not `run-frame-top-level`.
+
+## Panes, layout and gadgets
+
+- **A pane with a `:width` or a `:height` alone keeps that size.** (S, G, F)
+  - Before: it grew and shrank with the window.
+  - Do: add `:max-width +fill+` or `:min-width 0`, the same for the height, or write `(+fill+ pane)`.
+- **A stream pane without scroll bars does not grow with its output.** (G, F)
+  - Before: the pane got larger.
+  - Now: what does not fit is cut off.
+  - Do: `:height :compute` for text, a number, or scroll bars. With `:width :compute` add
+    `:end-of-line-action :allow`.
+- **Named panes stay when the layout changes.** (F, S)
+  - Before: each change of `frame-current-layout` made new, empty panes.
+  - Now: the same panes come back, with their output, scroll position and values.
+  - Do: call `window-clear` if you want an empty one.
+- **`:foreground`, `:background` and `:text-style` are options of a frame.** (S, F)
+  - Before: if your frame class had a slot with one of these initargs, only the slot got the value.
+  - Now: the panes of the frame get it too. A value that is no ink, or no text style, is an error when
+    the frame is made, and so are `+flipping-ink+`, `+foreground-ink+` and `+background-ink+`.
+  - Do: give your slot another initarg if it is for something else.
+- **A display function can run before the window opens,** for a pane with `:compute`. (G, F) Do: make
+  its data in `initialize-instance` and not in a method on `note-frame-enabled`.
+- **`adopt-frame` on a frame that has a frame manager, `enable-frame` on a disowned frame, and a
+  second `sheet-adopt-child` by the same parent** are errors. (G, F)
+- **`window-viewport` and `clime:window-inside-edges`** give the part of the pane that is visible. (G, F)
+  Before, `window-viewport` always started at 0,0.
+- **Command buttons in dialogs are cached.** (S) If the prompt of a button changes, give it a
+  `:cache-value`.
+
+## Input and gestures
+
+- **`pointer-position` counts in the sheet under the pointer,** and so does its setter. (G) Before, it
+  counted from the corner of the screen. A backend implements `climb:pointer-screen-position`.
+- **`read-gesture` returns only characters, keys and presses of a pointer button.** (G)
+  - Before: it also returned each motion of the pointer and the release after a click.
+  - Now: it skips them, and the `:timeout` goes on meanwhile.
+  - Do: use `tracking-pointer` or `event-read` for motions and releases.
+- **Keys have the same names on CLX and SDL2.** (own)
+
+  | Key | Before, CLX and SDL2 | Now |
+  |---|---|---|
+  | Page Up, Page Down | `:prior`, `:next` and `:page-up`, `:page-down` | `:page-up`, `:page-down` |
+  | Escape | `:escape` and `:esc` | `:escape` |
+  | Shift, Control, Alt alone | `:shift-left` and so on, `:lshift` and so on | `:lshift`, `:lctrl`, `:lalt`; `r` for the right |
+  | Shift+Tab | `:iso-left-tab` and `:tab` | `:tab` with Shift |
+
+  Do: change code that compares `keyboard-event-key-name`. Gestures and keystrokes may keep the old
+  names.
+- **Control-V scrolls in the input editor and in text gadgets.** (G) Control-Y pastes. Meta-T,
+  Meta-U, Meta-L, Meta-C, Meta-( and digits with Control or Meta are taken too, while an editor
+  reads. Do: choose other keystrokes for your commands.
+- **Drawing on a sheet that is not grafted signals `climi::sheet-is-not-grafted`,** not a
+  `simple-error`. (own) Do: handle `error`.
+
+## Drawing and text
+
+- **`make-rgb-color` makes a new color each time.** (G)
+  - Before: `(eq (make-rgb-color 1 0 0) +red+)` was true.
+  - Now: it is false, also in `case`, `member` and `assoc`.
+  - Do: compare with `clime:design-equalp`. Give `:cache-test #'clime:design-equalp` if a color is
+    the cache value of `updating-output`.
+- **Stream text ignores the transformation.** (G, F) `write-string` and `format` inside
+  `with-translation` or `with-scaling` write at the cursor. Do: use `draw-text*`, or move the cursor.
+- **What the body of `with-drawing-options` sets on the medium is undone at its end.** Do: set it
+  outside if it shall last.
+- **`draw-oval*` draws a shorter oval.** (G, F) The radii are half of the whole width and height; the
+  round ends came on top before. Do: do not make up for the ends any more.
+- **Graphs without separations are laid out with 20 and 10 units.** (G) They depended on the text
+  style before. Do: give `:generation-separation` and `:within-generation-separation`.
+- **Table cells are aligned at the top.** (G, F) It was the baseline. Do: `:align-y :baseline`.
+- **Crossing lines do not intersect as regions.** (G) `region-intersection` gives `+nowhere+`, not a
+  point.
+- **`medium-clear-area` follows the transformation of the medium.** Do: do not transform the corners
+  yourself.
+- **A raster image begins at 0,0 and has the `:width` and `:height` that you give.** Output at negative
+  coordinates made it larger before. Do: move such output, or it is cut off.
+
+## SDL2
+
+- **Only video and events are started.** (own) Before, audio and joysticks were started too. Do: call
+  `SDL_InitSubSystem` for what you need, and `SDL_QuitSubSystem` before the last port is destroyed.
+
+## CLX
+
+- See "Keys have the same names" above. Nothing else in the backend needs a change.
+
+## Threads
+
+- **One process at a time lays out a frame.** (own)
+  - Before: two processes could do it at once and mix up the sizes.
+  - Now: if another process is at it, `change-space-requirements` returns at once, and the new size
+    comes later.
+  - Do: change the space in the process of the frame, or use an `:after` method on
+    `note-sheet-region-changed`.
+- **A command sent to a dialog from another process waits** for the process of the dialog. (own) It
+  ran in the process of the sender before.
+
+## Saved images
+
+- **Close all SDL2 ports before you save,** or `save-lisp-and-die` stops with an error. (own)
+- **An image with the FreeType fonts of CLX loaded cannot open a FreeType port** after its start.
+  (own) Do: use `:clx-ttf`, or load `mcclim-fonts/clx-freetype` after the start.
+
+# Part 2: what you may see
+
+## Redisplay and output records
+
+- A redisplay paints once, and only around what changed. A `replay-output-record` method of your own
+  for all displayed records makes it paint the whole record.
+- After a redisplay was left early, the bodies that did not finish run again.
+- `redisplay` of a record that `updating-output` has not made replays it. (S) It was an error.
+- After `clear-output-record`, output with the same `:unique-id` is made new.
+- The body inside one with `:all-new t` is kept if its `:cache-value` is the same, as before. (G; S and
+  F let it run) Do: give it a new `:cache-value`.
+- A pane shows its output before the frame waits, also without `finish-output`. Use
+  `with-output-buffered` to hold it back.
+- What a display function draws without recording stays on an incremental pane until that place is
+  painted. (G)
+
+## Commands and dialogs
+
+- Prompts are longer, because types name their range or choices. Lists print as `a, b`; keywords print
+  without the colon; `nil` prints as `None`. (G)
+- An emptied field keeps its value; an emptied string field is `""`. (G)
+- A command from `execute-command-in-frame` asks for the arguments that are missing, and a disabled one
+  is executed at once and does not wait for the next command. (G)
+- `destroy-frame` does nothing for a frame without a frame manager. It was an error.
+- The menu bar does nothing while a dialog in its own window is open. (F)
+- `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
+  Genera the menu stays)
+- An empty line takes the default for most types. (G)
+- Only `COM-` is removed when a command gets its name from a symbol. `cmd-show` is "Cmd Show". (S, G)
+- An error in a display function offers a restart that returns to the command loop. (G, F)
+- Input histories and the kill ring keep 40 elements. (G)
+
+## Gadgets
+
+- A new label shows at once, and the gadget gets the space for it.
+- The default button of a dialog has a heavy border. (S)
+- If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
+- A text field keeps the newlines of its value and shows them as blanks. (G, F)
+- A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
+  to the next quantum; without, it is 1, or a tenth of the range if that is less.
+- Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
+
+## Input and gestures
+
+- Counts such as Meta-5 repeat motion and deletion. (G)
+- The input cursor is as high as its line.
+- A pointer gesture of the type `:pointer-button` also matches a click and a hold.
+- During a drag the pointer has the cursor `:move`.
+
+## Drawing and text
+
+- Filled rectangles cover exactly the pixels whose center is inside. One that is thinner than a pixel
+  can vanish: draw a line. (S)
+- A `region-union` of areas is painted as one shape and is one output record. Translucent overlaps are
+  no longer darker. (S)
+- A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
+- `text-size` gives the width by which the cursor moves. (G, S)
+- `filling-output` fills to 80 characters by default and does not split long words. (G)
+- `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
+- PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
+  half as thick again, which is their right thickness. SVG text has the size it is measured in.
+- **`cursor-visibility` is `:off` in a window of `open-window-stream`** unless you pass
+  `:initial-cursor-visibility`, which had no effect before. McCLIM draws only the cursors of input
+  lines and text fields, so you see no difference. (G)
+
+## Fonts
+
+- TrueType files are opened when they are needed, so the first window opens sooner.
+- The width of a character is its advance. In italic styles it was too small before.
+- A character without a glyph is a question mark and a warning in PDF and PostScript, not an error.
+
+## SDL2
+
+- The screensaver can start. `SDL_VIDEO_ALLOW_SCREENSAVER=0` in the environment prevents it.
+- Fonts follow the resolution of the screen, or 96 dots per inch. It was fixed at 72.
+- Windows send map and unmap events, and `bury-frame` works on X11.
+- Any process can make requests. An error in one is signaled in the process that made it.
+- A failed request to the X server goes to the log. It ended the whole program before.
+- Menus are not managed by the window manager, as on CLX. The class of a window is the name of its
+  frame, so rules of a window manager for the old name no longer match.
+- A window whose frame gives no place is put where the window manager wants it.
+
+## CLX
+
+- When the connection is lost, the frame gets an error and can end. It waited for ever before.
+- Pixmaps of patterns that are collected are freed.
+- Clipping to a rectangle covers the same pixels as filling it.
+- A program can give its window any size, also under a window manager that keeps to limits.
+
+## Threads
+
+- Frames may be started and ended in several processes at once.
+- A new text style, foreground or output history of a stream counts for all processes.
+
+# Part 3: new functions and options
+
+All are in `CLIM` unless a package is named.
+
+- **Setters that show at once:** `(setf gadget-label)`, `(setf pane-foreground)`,
+  `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
+  `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
+  `(setf clim-silica:gadget-columns)`, `(setf clim-silica:gadget-lines)`. (own; Genera stores the value)
+- **Colors and text style of a frame:** the options `:foreground`, `:background` and `:text-style` of
+  `make-application-frame`, and `frame-foreground`, `frame-background` and `frame-text-style` with
+  setters that show at once. Menus and dialogs of the frame follow. (S, F)
+- **Setters that store:** `(setf pane-name)`, `(setf frame-name)`, `(setf graph-node-object)`,
+  `(setf cell-min-width)`.
+- **Callbacks:** a callback can be a list of a function and more arguments; `command-callback` runs a
+  function as a command of the frame. (F)
+- **Gadgets:** `gadget-current-selection`, `bulletin-board`, `:show-as-default`, `iconic-view`. (F, S)
+- **Focus:** `:focus-in-callback` and `:focus-out-callback` of text fields and editors,
+  `note-sheet-gain-focus`, `note-sheet-lose-focus`. (F)
+- **Package `CLIM-SILICA`,** nickname `SILICA`: 42 names for ported code, such as
+  `silica:standard-sheet`, `silica:pane-contents` and `silica:viewport-contents-extent`. (G, F)
+- **Progress:** `noting-progress`, `note-progress`, `dolist-noting-progress`. (G)
+- **Activities:** `activity`, `activity-frame`, `start-application-frame`. (G)
+- **Palettes:** `make-palette`, `frame-palette`, `add-color-to-palette`, `find-named-color`,
+  `make-dynamic-color`. (G)
+- **Histories:** `*kill-ring*`, `make-presentation-type-history`, `yank-from-history`. (G)
+- **Drawing:** `draw-bezier-curve*`, `draw-regular-polygon*`, `draw-triangle*`, `draw-pixmap`. (G)
+  Borders take `:line-dashes` and `:border-color`; item lists take `:equalize-column-widths`.
+- **Frames:** `iconify-frame`, `deiconify-frame`, `relayout-frame`, `frame-manager-select-file`. (G)
+- **Dialogs and input:** `with-accept-help`, `suggest`, `display-invalid-queries`,
+  `hierarchical-menu-choose`, `catch-abort-gestures`, `:auto-activate` for `expression`, `form` and
+  `command-or-form`. (G, S, F)
+- **Pointer documentation:** `frame-pointer-button-documentation`,
+  `frame-modifier-key-documentation`, `frame-menu-translator-documentation`. (F)
+- **Colors:** `clime:design-equalp` compares two designs by what they contain. (own)
+- **Classes in several processes:** `clime:prepare-classes` prepares classes of your own that are not
+  based on those of CLIM, before several processes use them. (own)
+- **Light systems:** `mcclim/light-clx` and `mcclim/light-sdl2` load one display backend with fonts
+  and icons. You can load `mcclim` afterwards for the full set of extensions.
+- **Saved images:** load your program first. `mcclim/prepare-image` no longer brings in the full
+  `mcclim` system. Load `mcclim/prepare-image` and call `clime:prepare-for-save` before you save; the
+  first window then opens sooner. (own)

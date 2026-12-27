@@ -34,7 +34,7 @@
   (lambda (port &key wait-function timeout)
     (let ((values (multiple-value-list
                    (call-original port :wait-function wait-function :timeout timeout))))
-      (if (or timeout (first values))
+      (if (first values)
           (values-list values)
           (values nil :timeout)))))
 
@@ -125,3 +125,91 @@
   (lambda (port pointer sheet &key multiple-window)
     (declare (ignore pointer sheet multiple-window))
     (warn "No grabs on ~A." port)))
+
+(define-planted-defect backend.image-has-the-indices-as-colors
+    (:suite :mcclim.properties.backend :function climb:image-of-pattern)
+  (lambda (pattern)
+    (if (typep pattern 'climi::indexed-pattern)
+        (make-instance 'clime:image-pattern :array (clime:pattern-array pattern))
+        (call-original pattern))))
+
+(define-planted-defect backend.only-an-image-is-an-icon
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:set-mirror-icon (sheets-port mirrored-sheet-mixin t)))
+  (lambda (port sheet icon)
+    (check-type icon (or null clime:image-pattern))
+    (call-original port sheet icon)))
+
+(define-planted-defect backend.wrong-icon-ends-another-process
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:set-mirror-icon (sheets-port mirrored-sheet-mixin t)))
+  (lambda (port sheet icon)
+    (unless (typep icon '(or null cons clime:pattern))
+      (join-own-process
+       (start-own-process
+        (lambda () (invoke-debugger (make-condition 'simple-error :format-control "No icon"))))
+       :timeout 5))
+    (call-original port sheet icon)))
+
+(define-planted-defect backend.text-ends-before-its-width
+    (:suite :mcclim.properties.backend.scripted :method (text-size (sheets-medium t)))
+  (lambda (medium string &rest arguments)
+    (multiple-value-bind (width height x y baseline)
+        (apply #'call-original medium string arguments)
+      (values width height (floor x 2) y baseline))))
+
+(define-planted-defect backend.lines-lose-height
+    (:suite :mcclim.properties.backend.scripted
+     :method (text-size :around (climi::multiline-medium-mixin t)))
+  (lambda (medium string &rest arguments)
+    (multiple-value-bind (width height x y baseline)
+        (apply #'call-original medium string arguments)
+      (values width (if (find #\Newline (string string)) (1- height) height) x y baseline))))
+
+(define-planted-defect backend.start-of-text-is-ignored
+    (:suite :mcclim.properties.backend.scripted :method (text-size (sheets-medium t)))
+  (lambda (medium string &key text-style start end)
+    (declare (ignore start))
+    (call-original medium string :text-style text-style :start 0 :end end)))
+
+(define-planted-defect backend.fixed-width-varies
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:text-style-character-width (t sheets-medium t)))
+  (lambda (text-style medium character)
+    (if (eql character #\i) 4 (call-original text-style medium character))))
+
+(define-planted-defect backend.ink-ends-at-the-start
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:text-bounding-rectangle* (clim-null:null-medium t)))
+  (lambda (medium string &rest arguments)
+    (multiple-value-bind (left top right bottom)
+        (apply #'call-original medium string arguments)
+      (values left top right bottom 0 0))))
+
+(define-planted-defect backend.ink-is-upside-down
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:text-bounding-rectangle* (clim-null:null-medium t)))
+  (lambda (medium string &rest arguments)
+    (multiple-value-bind (left top right bottom x y)
+        (apply #'call-original medium string arguments)
+      (values left bottom right top x y))))
+
+(define-planted-defect backend.ink-of-lines-is-too-close
+    (:suite :mcclim.properties.backend.scripted :function climi::line-advance)
+  (lambda (medium text-style)
+    (multiple-value-bind (dx dy) (call-original medium text-style)
+      (values dx (1- dy)))))
+
+(define-planted-defect backend.ink-of-a-character-is-an-error
+    (:suite :mcclim.properties.backend.scripted
+     :method (climb:text-bounding-rectangle* :around (climi::multiline-medium-mixin t)))
+  (lambda (medium string &rest arguments)
+    (check-type string string)
+    (apply #'call-original medium string arguments)))
+
+(define-planted-defect backend.size-without-a-font
+    (:suite :mcclim.properties.backend.raster
+     :method (text-style-mapping :around (port text-style)))
+  (lambda (port text-style &rest arguments)
+    (unless (eql 17 (text-style-size text-style))
+      (apply #'call-original port text-style arguments))))

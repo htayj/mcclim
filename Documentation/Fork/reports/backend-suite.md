@@ -51,9 +51,126 @@ does not have, in `null`.
 The first five rows and SVG are held by the backend suite, SDL2 by the replay
 `port-timeout`.
 
-SVG is a subject of the suite from here on. It has two known failures: `find-port` with
-the same path gives a new port each time, because the path gets an id of its own, and
-`port-modifier-state` has no method.
+SVG is a subject of the suite from here on.
+
+## Step 2: every backend
+
+`scripts/conformance SUBJECT...` builds once and runs each subject with an X server of its
+own, all at the same time. The nine subjects take about a minute and a half with the build.
+`raster`, `ps`, `pdf` and `svg` need no display, so the ordinary property run has them too.
+
+| Subject | Known failures |
+|---|---|
+| `clx`, `clx-fb` | none, but `port.ends-quietly` is skipped, since its failure depends on timing |
+| `svg` | `port.found-again`: each output has a port of its own, which is wanted |
+| `scripted`, `null`, `sdl2`, `raster`, `ps`, `pdf` | none |
+
+**A destroyed port on CLX.** `destroy-port` closes the display and only then stops the event
+process. In between that process reads from a closed display and signals an error that
+nobody handles; a Lisp without a debugger ends. The first run of the suite ended this way on
+`clx` and `clx-fb`. The property `port.ends-quietly` finds and destroys ports, with and
+without a short pause between the two steps, and collects the errors of other processes.
+The mend belongs to other work; until then the property is skipped on both.
+
+Mended here:
+
+| Where | Before | Now |
+|---|---|---|
+| Core: `port-modifier-state` of a port without a method, that is RasterImage, PostScript, PDF and SVG | no method | 0 |
+| CLX: `port-modifier-state` | the modifiers and three flags | the modifiers, as on the other backends |
+| RasterImage: `graft-orientation` | always `:graphics`, although it draws as `:default`; `find-graft` never found the graft again and made a new one each time | what was asked for, `:default` if nothing was |
+
+The other properties run without processes where a backend allows it, so that nothing but the
+property reads events. SDL2 is listed as lacking `:single-process`, for the reason under
+Open; the replay `port-timeout` holds its timeout instead.
+
+A wait function that becomes true is asked for at the latest when the timeout ends. Without
+a timeout CLX and SDL2 ask again only when an event arrives, so the property gives one.
+
+`port.ends-quietly` has no planted defect: no subject that runs without a display has an
+event process. The two backends that fail it show that it can fail.
+
+## Icons, and requests to SDL2 that fail
+
+> **For applications: any pattern can be the icon of a frame.** Before, only an image
+> pattern worked. An indexed pattern ended the event loop of SDL2 for all windows and gave a
+> window on CLX the wrong colors without an error.
+
+| Where | Before | Now |
+|---|---|---|
+| SDL2: an icon that is not an image pattern | an error in the thread of SDL2, whose loop ended, and with it every window | the process that sets the icon makes an image of it first |
+| SDL2: an error in any request | the same; the caller got the condition as a value | the caller gets the error. If nobody waits for the answer, it is logged. The loop goes on. A lost connection still ends it |
+| CLX, CLX-fb: such an icon | a stencil was an error, an indexed pattern gave its indices as colors | the colors of the pattern |
+| CLX-fb: the icon that a frame has when it opens | ignored | installed |
+
+`clim-backend:image-of-pattern` makes the image for all three. +foreground-ink+ is black
+there and +background-ink+ white, since nothing is drawn.
+
+`window.icon-keeps-its-colors` reads the icon as a window manager does, from the property of
+the X window over a connection of its own. The new capability `:x-windows` says that this is
+possible. `window.icon` and `window.wrong-icon-hurts-only-the-caller` need no X window: they
+check that setting an icon leaves the port alive and no error in another process. The replay
+`sdl2-failing-requests` lets requests fail in the three ways a caller can wait: always, for a
+time, and not at all.
+
+## A request that the X server refuses
+
+> **For applications: SDL2 no longer ends the program when an X request fails.** The log gets a
+> line with the error, the request and the window.
+
+SDL2 wakes its loop with an event to one of its windows. It sends it over a second connection,
+in the process that pushes an event. If the window is gone by then, the server refuses the
+request, and the handler that Xlib has by itself ends the program. It was seen in a series of
+random input and once while a port was closed right before the next one opened.
+
+- The backend sets a handler as soon as SDL2 has started, and keeps it until SDL2 has quit.
+  SDL2 sets handlers of its own for a moment and puts back the one it found.
+- Xlib has one handler for the whole program. If another library has set one before, it keeps
+  the errors of all displays but the main one of SDL2, and is put back at the end. In such a
+  program an error of the second connection of SDL2 goes to that handler too, because the
+  backend cannot tell this connection from one of the other library.
+- A lost connection is treated as before. CLX does not use Xlib.
+
+Replays: `sdl2-lost-window` sends an event to a window that is gone, from the loop and from
+another process. `sdl2-other-x-client` has a second client with its own handler, before,
+during and after the port.
+
+## Step 3: text
+
+> **For applications: text of several lines moves on PostScript and PDF if it is aligned at its
+> center or bottom.** It now stands where `:align-y` says. On the other backends nothing moves.
+
+`text.*` has nine properties: the size of a line, several lines, a part of a string, a
+character for a string, fixed width, the ink and its end, the ink of several lines, and a font
+for every style. They use a medium that has no window. The capabilities `:text-widths` and
+`:fonts` are new; Null lacks both, the scripted subject lacks `:fonts`.
+
+| Where | Before | Now |
+|---|---|---|
+| Core: `text-bounding-rectangle*` of several lines | each line moved on by the height of its ink, and the end was that of the last line alone | the lines are as far apart as they are drawn, and the end agrees with `text-size` |
+| Core: `text-bounding-rectangle*` of a character | an error | as for a string of one character |
+| Null: the ink of a text | top and bottom exchanged, so it had no height | from the ascent to the descent |
+
+What moves, for lines "acne" in the default style; y grows downward:
+
+| Backend | Lines | Bottom of the ink before, now | `:center` moves up by | `:bottom` moves up by |
+|---|---|---|---|---|
+| PostScript | 2 | 7.95, 13.16 | 2.60 | 5.21 |
+| PostScript | 3 | 15.69, 26.11 | 5.21 | 10.42 |
+| PostScript | 4 | 23.44, 39.06 | 7.81 | 15.62 |
+| CLX | 2, 3, 4 | 29, 53, 77 both times | 0 | 0 |
+| RasterImage | 2, 3, 4 | 16, 29, 42 both times | 0 | 0 |
+
+The TrueType backends give the height of the line as that of the ink, so only the end was
+wrong there. `:top`, `:baseline` and text of one line move nowhere. PDF measures text with the
+same code as PostScript.
+
+Text on Null has a height now, as on every other backend, and the layout of lines uses it. Three
+tests had relied on flat text: a property wrote more lines than its pane can show, another
+moved the pointer from one mark to empty ground where now the next mark is, and
+`ledger.input-cursor` expected the cursor beside a tall object at the top of the line. On CLX
+it has always stood at the top of the object, 24 and not 5, because the origin of the object is
+on the baseline. The test expects that now.
 
 ## Open
 
@@ -63,3 +180,5 @@ the same path gives a new port each time, because the path gets an id of its own
   the backend is loaded. Seen in the first run of the replay `port-timeout`: the log had
   "SDL2 loop started" although the variable was `nil`. The replay now binds both variables.
   Proposal: SDL2 uses the variable of CLIM itself. Not changed, a decision is needed.
+- **An X server keeps one colormap for each SDL2 window that was opened and closed**, until the
+  port is destroyed. The cause is not known; it needs a look into the sources of SDL.

@@ -63,7 +63,10 @@
                 while (null port-class))
           (try-port (first server-path) server-path))
       (when (null port-class)
-        (error "No CLIM backends have been loaded! (~s)." server-path))
+        (case (first server-path)
+          (:pdf (error "Load clim-pdf to write PDF files."))
+          (:ps (error "Load clim-postscript to write PostScript files."))
+          (otherwise (error "No CLIM backends have been loaded! (~s)." server-path))))
       (with-lock-held (*all-ports-lock*)
         (if-let ((port (search-port)))
           (values port t)
@@ -662,6 +665,9 @@
     (setq port (find-port :server-path server-path)))
   (or (existing-graft port orientation units)
       (make-graft port :orientation orientation :units units :reuse t)))
+
+(defmethod port-modifier-state ((port basic-port))
+  +no-key+)
 
 (defmethod port-force-output ((port basic-port))
   (values))

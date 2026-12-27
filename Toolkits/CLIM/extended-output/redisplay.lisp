@@ -189,9 +189,7 @@
         (:delete
          ;; RECORD-1 that is in the :DELETE was removed along with
          ;; RECORDs old children. We don't want to erase it twice.
-         (delete-from-map (parent-cache record-1)
-                          (output-record-unique-id record-1)
-                          (output-record-id-test record-1)))))
+         (delete-record-from-map (parent-cache record-1) record-1))))
     (if (null check-overlapping)
         (values (erases) nil (draws)      nil nil)
         (values      nil nil (draws) (erases) nil))))
@@ -269,9 +267,7 @@
                                         (child updating-output-record)
                                         use-old-elements)
   (when use-old-elements
-    (delete-from-map cache
-                     (output-record-unique-id child)
-                     (tester-function cache)))
+    (delete-record-from-map cache child))
   nil)
 
 (defun output-record-cache-ok (record cache-value)
@@ -311,6 +307,17 @@
         (call-next-method))
     (force-output stream)))
 
+(defun removed-from-history-p (record stream)
+  "Whether RECORD was in the output of STREAM and is gone, by itself or with a record around
+it. The bodies that run inside another one take their records out and put them back."
+  (and (null *current-updating-output*)
+       (not (output-record-ancestor-p (stream-output-history stream) record))))
+
+(defmethod clear-output-record :after ((record stream-output-history-mixin))
+  (when-let ((stream (output-history-stream record)))
+    (when (eq record (stream-output-history stream))
+      (clear-map stream))))
+
 (defmethod invoke-updating-output ((stream updating-output-stream-mixin)
                                    continuation
                                    record-type
@@ -322,6 +329,8 @@
             (null unique-id))
     (setq unique-id (generate-unique-id parent-cache)))
   (let ((record (get-from-map parent-cache unique-id id-test)))
+    (when (and record (removed-from-history-p record stream))
+      (setf record nil))
     (if (null record)
         (with-new-output-record
             (stream record-type *current-updating-output*
@@ -387,6 +396,7 @@
     (cond
       ((or all-new
            (not (output-record-complete-p record))
+           (eq cache-value 'no-cache-value)
            (not (funcall (output-record-cache-test record)
                          cache-value
                          (output-record-cache-value record))))
@@ -420,14 +430,9 @@
 ;;; The Franz user guide says that updating-output does &allow-other-keys, and
 ;;; some code I've encountered does mention other magical arguments, so we'll
 ;;; do the same. -- moore
-(defun force-update-cache-test (a b)
-  (declare (ignore a b))
-  nil)
-
 (defmacro updating-output
     ((stream &key (unique-id '*no-unique-id*) (id-test '#'eql)
-                  (cache-value ''no-cache-value cache-value-supplied-p)
-                  (cache-test '#'eql cache-test-supplied-p)
+                  (cache-value ''no-cache-value) (cache-test '#'eql)
                   (fixed-position nil fixed-position-p)
                   (all-new nil all-new-p)
                   (parent-cache nil parent-cache-p)
@@ -436,8 +441,6 @@
      &body body)
   (when (eq stream t)
     (setq stream '*standard-output*))
-  (unless (or cache-value-supplied-p cache-test-supplied-p)
-    (setq cache-test '(function force-update-cache-test)))
   (let ((func (gensym "UPDATING-OUTPUT-CONTINUATION")))
     `(flet ((,func (,stream)
               (declare (ignorable ,stream))
@@ -631,6 +634,22 @@ somewhere else gets a new outline there."
 (defun redisplay (record stream &key (check-overlapping t))
   (redisplay-output-record record stream check-overlapping))
 
+(defmethod redisplay-output-record :around ((record updating-output-record)
+                                            (stream updating-output-stream-mixin)
+                                            &optional check-overlapping
+                                                      x y parent-x parent-y)
+  "What REDISPLAY writes does not scroll STREAM. Output that waited before it still does."
+  (declare (ignore check-overlapping x y parent-x parent-y))
+  (if (stream-redisplaying-p stream)
+      (call-next-method)
+      (let ((scroll-p (or (needs-scroll-p stream)
+                          (stream-current-text-output-record stream))))
+        (multiple-value-prog1 (let ((*stream-keeping-place* stream))
+                                (call-next-method))
+          (when scroll-p
+            (setf (needs-scroll-p stream) t)
+            (force-output stream))))))
+
 (defmethod redisplay-output-record ((record updating-output-record)
                                     (stream updating-output-stream-mixin)
                                     &optional (check-overlapping t)
@@ -656,6 +675,13 @@ somewhere else gets a new outline there."
              (output-record-parent record) record :change
              nil (old-bounds record) stream
              erases moves draws erase-overlapping move-overlapping))))))
+  (force-output stream))
+
+(defmethod redisplay-output-record ((record output-record)
+                                    (stream updating-output-stream-mixin)
+                                    &optional check-overlapping x y parent-x parent-y)
+  (declare (ignore check-overlapping x y parent-x parent-y))
+  (replay record stream)
   (force-output stream))
 
 ;;; X and Y are relative to the parent of the record. PARENT-X and PARENT-Y stand in

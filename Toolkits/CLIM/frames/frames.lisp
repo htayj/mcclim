@@ -136,8 +136,10 @@
     :accessor frame-resize-frame)
    (output-pane
     :initform nil
-    :accessor frame-standard-output
-    :accessor frame-error-output)
+    :accessor frame-standard-output)
+   (error-pane
+    :initform nil
+    :writer (setf frame-error-output))
    (input-pane
     :initform nil
     :accessor frame-standard-input)
@@ -181,6 +183,26 @@ disowns the frame if the value is :DESTROY.")
     :initarg :palette
     :initform nil
     :documentation "A palette, or NIL for the palette of the frame manager.")
+   ;; The panes ask the internal readers, so that a program can have an accessor with the
+   ;; name of an exported one for a purpose of its own.
+   (drawing-foreground
+    :initarg :foreground
+    :initform nil
+    :reader frame-foreground
+    :reader %frame-foreground
+    :documentation "The foreground of the panes that have no color of their own, or NIL.")
+   (drawing-background
+    :initarg :background
+    :initform nil
+    :reader frame-background
+    :reader %frame-background
+    :documentation "The background of the panes that have no color of their own, or NIL.")
+   (drawing-text-style
+    :initarg :text-style
+    :initform nil
+    :reader frame-text-style
+    :reader %frame-text-style
+    :documentation "The text style of the panes that have none of their own, or NIL.")
    (client-settings
     :accessor client-settings
     :initform nil)
@@ -256,6 +278,57 @@ disowns the frame if the value is :DESTROY.")
   (or (frame-calling-frame frame)
       (frame-manager frame)))
 
+(defmethod frame-drawing-colors ((frame standard-application-frame))
+  (let ((foreground (%frame-foreground frame))
+        (background (%frame-background frame)))
+    (if (or foreground background)
+        (values foreground background)
+        (frame-drawing-colors (frame-calling-frame frame)))))
+
+(defmethod frame-drawing-text-style ((frame standard-application-frame))
+  (let ((text-style (%frame-text-style frame))
+        (calling-style (frame-drawing-text-style (frame-calling-frame frame))))
+    (cond ((null text-style) calling-style)
+          ((null calling-style) (parse-text-style text-style))
+          (t (merge-text-styles text-style calling-style)))))
+
+;;; A pane cannot be drawn with every ink, and then every repaint would signal an error. So
+;;; the frame refuses these inks before it changes anything.
+(defun check-frame-ink (ink ground-p)
+  (unless (or (null ink)
+              (and (designp ink)
+                   (not (flipping-ink-p ink))
+                   (not (member ink (list +foreground-ink+ +background-ink+)))
+                   (or ground-p
+                       (not (typep ink '(or opacity region))))))
+    (error "~S cannot be the ~:[foreground~;background~] of the panes of a frame." ink ground-p)))
+
+(defmethod shared-initialize :before
+    ((frame standard-application-frame) slot-names &key foreground background)
+  (declare (ignore slot-names))
+  (check-frame-ink foreground nil)
+  (check-frame-ink background t))
+
+(defun change-frame-drawing (frame slot value)
+  (changing-space-requirements ()
+    (call-with-pane-drawing-change
+     (lambda () (setf (slot-value frame slot) value))
+     (lambda () (frame-drawing-panes frame))))
+  value)
+
+(defmethod (setf frame-foreground) (ink (frame standard-application-frame))
+  (check-frame-ink ink nil)
+  (change-frame-drawing frame 'drawing-foreground ink))
+
+(defmethod (setf frame-background) (ink (frame standard-application-frame))
+  (check-frame-ink ink t)
+  (change-frame-drawing frame 'drawing-background ink))
+
+(defmethod (setf frame-text-style) (text-style (frame standard-application-frame))
+  (when text-style
+    (parse-text-style text-style))
+  (change-frame-drawing frame 'drawing-text-style text-style))
+
 (defmethod frame-query-io ((frame standard-application-frame))
   (or (frame-standard-input frame)
       (frame-standard-output frame)))
@@ -318,7 +391,11 @@ disowns the frame if the value is :DESTROY.")
       (let ((process (frame-process frame)))
         (or (null process) (eq process (current-process))))
     (let ((*take-back-frame-options* (frame-options-keeper frame initargs)))
-      (call-next-method))))
+      (call-with-pane-drawing-change
+       #'call-next-method
+       (lambda ()
+         (when (intersection initargs '(:foreground :background :text-style))
+           (frame-drawing-panes frame)))))))
 
 (defmethod (setf frame-pretty-name) :after (new-value frame)
   (note-frame-pretty-name-changed (frame-manager frame) frame new-value))
@@ -499,6 +576,10 @@ it."
     (let ((sheet (frame-top-level-sheet frame)))
       (event-unread sheet (make-instance 'frame-ended-event :sheet sheet)))))
 
+(defmethod frame-error-output ((frame application-frame))
+  (or (slot-value frame 'error-pane)
+      (frame-standard-output frame)))
+
 (defmethod frame-exit ((frame standard-application-frame))
   (signal 'frame-exit :frame frame)
   (cond ((frame-process frame)
@@ -548,15 +629,17 @@ and leave FRAME and the frames that called it."))
         (window-clear pane))
       (funcall cont)))
   (:method ((pane clim-stream-pane) cont clearp)
-    (with-output-buffered (pane)
-      (with-painting-later (pane)
-        (with-output-recording-options (pane :record t :draw nil)
-          (changing-space-requirements ()
-            (when clearp
-              (stream-clear-output-history pane)
-              (reset-stream-cursor pane (stream-text-cursor pane)))
-            (funcall cont))))
-      (seos-paint-now pane))))
+    (let ((*error-output* (error-output-beside pane)))
+      (with-output-buffered (pane)
+        (with-painting-later (pane)
+          (with-output-recording-options (pane :record t :draw nil)
+            (changing-space-requirements ()
+              (when clearp
+                (stream-clear-output-history pane)
+                (reset-stream-cursor pane (stream-text-cursor pane))
+                (scroll-to-origin pane))
+              (funcall cont))))
+        (seos-paint-now pane)))))
 
 (defmethod redisplay-frame-pane :around
     ((frame application-frame) pane &key force-p)
@@ -764,9 +847,10 @@ and leave FRAME and the frames that called it."))
                            (handler-bind
                                ((frame-layout-changed
                                   (lambda (condition)
-                                    (declare (ignore condition))
-                                    (setf focused (frame-focused-sheet frame))
-                                    (return-from run-frame-iter)))
+                                    (when (and (eq (frame-layout-changed-frame condition) frame)
+                                               (eq *top-level-frame* frame))
+                                      (setf focused (frame-focused-sheet frame))
+                                      (return-from run-frame-iter))))
                                 (frame-exit
                                   (lambda (condition)
                                     (when (eq (frame-exit-frame condition) frame)
@@ -862,15 +946,36 @@ and leave FRAME and the frames that called it."))
                   (setf (cursor-position cursor) (values prev-cx prev-cy))))))
           t)))))
 
+(defun invoke-with-debugger-outside (continuation)
+  "Call CONTINUATION. If *ERROR-OUTPUT* is a window then, the debugger does not write to it."
+  (let ((outer-hook sb-ext:*invoke-debugger-hook*))
+    (flet ((debug-outside (condition hook)
+             (declare (ignore hook))
+             (let ((sb-ext:*invoke-debugger-hook* outer-hook)
+                   (*error-output* (if (extended-output-stream-p *error-output*)
+                                       *outer-error-output*
+                                       *error-output*)))
+               (invoke-debugger condition))))
+      ;; A command may install another debugger, which stays.
+      (let ((installed #'debug-outside))
+        (unwind-protect
+             (let ((sb-ext:*invoke-debugger-hook* #'debug-outside))
+               (unwind-protect (funcall continuation)
+                 (setf installed sb-ext:*invoke-debugger-hook*)))
+          (unless (eq installed #'debug-outside)
+            (setf sb-ext:*invoke-debugger-hook* installed)))))))
+
 (defun invoke-with-frame-streams (frame continuation)
   "Call CONTINUATION with the standard streams of FRAME."
-  (let ((*standard-input*  (or (frame-standard-input frame)  *standard-input*))
-        (*standard-output* (or (frame-standard-output frame) *standard-output*))
-        (*query-io* (or (frame-query-io frame) *query-io*))
-        ;; during development, don't alter *error-output*
-        ;; (*error-output* (frame-error-output frame))
-        (*pointer-documentation-output* (frame-pointer-documentation-output frame)))
-    (funcall continuation)))
+  (let* ((*outer-error-output* (if (extended-output-stream-p *error-output*)
+                                   (or *outer-error-output* *error-output*)
+                                   *error-output*))
+         (*standard-input*  (or (frame-standard-input frame)  *standard-input*))
+         (*standard-output* (or (frame-standard-output frame) *standard-output*))
+         (*query-io* (or (frame-query-io frame) *query-io*))
+         (*error-output* (or (frame-error-output frame) *error-output*))
+         (*pointer-documentation-output* (frame-pointer-documentation-output frame)))
+    (invoke-with-debugger-outside continuation)))
 
 (defmethod default-frame-top-level
     ((frame application-frame)
@@ -910,12 +1015,28 @@ and leave FRAME and the frames that called it."))
                  (default-frame-top-level/process-command
                   frame frame-query-io :prompt prompt))))))))
 
+(define-condition frame-command-queued (condition)
+  ((frame :initarg :frame :reader frame-command-queued-frame))
+  (:documentation "A command is in the queue of the frame, which waits for one but does not
+accept this one as input."))
+
 (defmethod read-frame-command :around
     ((frame application-frame) &key (stream *standard-input*))
-  (declare (ignore stream))
-  (or (queue-read-no-hang (frame-command-queue frame))
-      (letf (((frame-reading-command-p frame) t))
-        (call-next-method))))
+  (loop
+    (let ((command (queue-read-no-hang (frame-command-queue frame))))
+      (cond ((null command)
+             (block reading
+               (handler-bind ((frame-command-queued
+                                (lambda (condition)
+                                  (when (eq (frame-command-queued-frame condition) frame)
+                                    (return-from reading)))))
+                 (letf (((frame-reading-command-p frame) t))
+                   (return (call-next-method))))))
+            ((partial-command-p command)
+             (letf (((frame-reading-command-p frame) t))
+               (return (ensure-complete-command command (frame-command-table frame) stream))))
+            (t
+             (return command))))))
 
 (defmethod read-frame-command ((frame application-frame)
                                &key (stream *standard-input*))
@@ -983,7 +1104,14 @@ and leave FRAME and the frames that called it."))
     ;; In both cases executing the command is not immedietely possible, so we
     ;; enqueue the command for EXECUTE-FRAME-COMMAND to pick it up during the
     ;; next iteration. -- jd 2020-12-09
-    (queue-append (frame-command-queue frame) command)))
+    (queue-append (frame-command-queue frame) command)
+    ;; A disabled command does not match, but a frame that waits for a command
+    ;; executes it at once.
+    (when (and (eq frame *application-frame*)
+               (some (lambda (context)
+                       (presentation-subtypep ptype (input-context-type context)))
+                     *input-context*))
+      (signal 'frame-command-queued :frame frame))))
 
 (defmethod execute-frame-command ((frame standard-application-frame) command)
   (check-type command cons)
@@ -1112,7 +1240,7 @@ and leave FRAME and the frames that called it."))
   (cond ((frame-process frame)
          (setf (frame-ending-p frame) :destroy)
          (wake-ended-frame frame))
-        (t
+        ((frame-manager frame)
          (disown-frame (frame-manager frame) frame))))
 
 (defmethod raise-frame ((frame application-frame))
@@ -1134,6 +1262,7 @@ and leave FRAME and the frames that called it."))
                                &allow-other-keys)
   (declare (ignore save-under pretty-name left top right bottom width height))
   (check-type state (member nil :enabled :disabled :shrunk :disowned))
+  (prepare-classes)
   (with-keywords-removed (options (:frame-manager :enable :state
                                    :save-under :frame-class))
     (let ((frame (apply #'make-instance frame-class :name frame-name options)))

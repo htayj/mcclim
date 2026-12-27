@@ -47,6 +47,14 @@
     (declare (ignore transformation))
     angle))
 
+(define-planted-defect geometry.rounded-corners-lie-on-the-line
+    (:suite :mcclim.properties.geometry :function climi::overcuts-line/polygon)
+  (lambda (x1 y1 x2 y2 points)
+    (call-original (float x1 1f0) (float y1 1f0) (float x2 1f0) (float y2 1f0)
+                   (loop for point in points
+                         collect (make-point (float (point-x point) 1f0)
+                                             (float (point-y point) 1f0))))))
+
 (define-planted-defect geometry.almost-level-edges-divide-by-zero
     (:suite :mcclim.properties.geometry :function climi::restrict-line-on-y-interval*)
   (lambda (x1 y1 x2 y2 top bottom)

@@ -101,6 +101,8 @@
              :documentation "The place last asked for, NIL if the window may be elsewhere.")
    (size :initarg :size :initform nil :accessor sdl2-mirror-size
          :documentation "The size last asked for, NIL if the window may have another.")
+   (unplaced-p :initarg :unplaced-p :initform nil :accessor sdl2-mirror-unplaced-p
+               :documentation "True until the window is shown or gets a place.")
    (show-order :initform nil :accessor sdl2-mirror-show-order
                :documentation "NIL when hidden, higher when shown later.")))
 
@@ -110,24 +112,119 @@
      (let ((,window (sdl2-mirror-window ,mirror)))
        ,@body)))
 
-(defun make-sdl2-mirror (class &key window-id window sheet position size)
+(defun make-sdl2-mirror (class &key window-id window sheet position size unplaced-p)
   (make-instance class :resource-id window-id
                        :clim-object sheet
                        :window window
                        :position position
-                       :size size))
+                       :size size
+                       :unplaced-p unplaced-p))
+
+(defun sheet-frame (sheet)
+  (when (typep sheet 'climi::top-level-sheet-pane)
+    (pane-frame sheet)))
+
+(defun window-kind (sheet)
+  "What SHEET is for the window manager: a value of FIND-FRAME-TYPE or :MENU."
+  (let ((frame (sheet-frame sheet)))
+    (cond ((typep sheet 'unmanaged-sheet-mixin) :menu)
+          ((null frame) nil)
+          ((clime:find-frame-type frame))
+          ((climi::frame-calling-frame frame) :dialog))))
+
+(defun frame-placed-p (frame)
+  (with-slots (climi::geometry-left climi::geometry-top
+               climi::geometry-right climi::geometry-bottom)
+      frame
+    (and (or climi::geometry-left climi::geometry-right)
+         (or climi::geometry-top climi::geometry-bottom))))
+
+(defconstant +window-position-undefined+ #x1fff0000)
+
+(defun create-window-of-kind (kind title x y width height flags)
+  (flet ((set-hints (override type)
+           (sdl2-ffi.functions:sdl-set-hint "SDL_X11_FORCE_OVERRIDE_REDIRECT" override)
+           (sdl2-ffi.functions:sdl-set-hint "SDL_X11_WINDOW_TYPE" type)))
+    (set-hints (if (member kind '(:menu :override-redirect)) "1" "")
+               (case kind
+                 (:menu "_NET_WM_WINDOW_TYPE_POPUP_MENU")
+                 (:dialog "_NET_WM_WINDOW_TYPE_DIALOG")
+                 (:dock "_NET_WM_WINDOW_TYPE_DOCK")
+                 (t "")))
+    (unwind-protect
+         (sdl2-ffi.functions:sdl-create-window title x y width height flags)
+      (set-hints "" ""))))
+
+(defun describe-x11-window (window sheet)
+  "Tell the window manager the class of WINDOW and the window it belongs to."
+  (multiple-value-bind (display x11-window) (find-x11-window window)
+    (when display
+      (let ((name (clime:sheet-name sheet)))
+        (cffi:with-foreign-strings ((instance (string-downcase name))
+                                    (class (string-capitalize name)))
+          (cffi:with-foreign-object (hint :pointer 2)
+            (setf (cffi:mem-aref hint :pointer 0) instance
+                  (cffi:mem-aref hint :pointer 1) class)
+            (call-x11 "XSetClassHint" display x11-window hint))))
+      (alx:when-let* ((frame (sheet-frame sheet))
+                      (calling-frame (climi::frame-calling-frame frame))
+                      (top-level-sheet (frame-top-level-sheet calling-frame))
+                      (mirror (sheet-direct-mirror top-level-sheet)))
+        (when (typep mirror 'sdl2-mirror)
+          (with-existing-window (calling-window mirror)
+            (call-x11 "XSetTransientForHint" display x11-window
+                      (nth-value 1 (find-x11-window calling-window)))))))))
+
+(defconstant +substructure-redirect-mask+ (ash 1 20))
+
+(defun x11-window-state (display x11-window)
+  "Whether X11-WINDOW is mapped, whether a client decides about the places of its children, and
+whether the window exists."
+  (cffi:with-foreign-object (attributes :uint8 256)
+    ;; The answer is a number of 32 bits, 0 for a window that is gone.
+    (if (zerop (ldb (byte 32 0)
+                    (cffi:pointer-address
+                     (call-x11 "XGetWindowAttributes" display x11-window attributes))))
+        (values nil nil nil)
+        (values (plusp (cffi:mem-ref attributes :int 92))
+                (logtest +substructure-redirect-mask+ (cffi:mem-ref attributes :long 96))
+                t))))
+
+(defun map-unplaced-window (window)
+  "SDL2 chooses a place for a window without one, and moves the window there after it maps
+it, wherever the window manager has put it. It leaves a window alone that is mapped already.
+Without a window manager the window belongs where its sheet is."
+  (multiple-value-bind (display x11-window) (find-x11-window window)
+    (when display
+      (unless (nth-value 1 (x11-window-state display (call-x11 "XDefaultRootWindow" display)))
+        (call-x11 "XMoveWindow" display x11-window))
+      (call-x11 "XMapRaised" display x11-window)
+      (loop repeat 200
+            until (multiple-value-bind (mapped-p redirect-p exists-p)
+                      (x11-window-state display x11-window)
+                    (declare (ignore redirect-p))
+                    (or mapped-p (not exists-p)))
+            do (sleep 1/1000)))))
 
 (define-sdl2-request sdl2-create-mirror (class sheet title x y width height flags)
   ;; SDL2 hint for having long IME preedit text before a commit.
   (sdl2-ffi.functions:sdl-set-hint "SDL_IME_SUPPORT_EXTENDED_TEXT" "1")
   (setf x (floor x) y (floor y) width (ceiling width) height (ceiling height))
   (let* ((flags (autowrap:mask-apply 'sdl-window-flags flags))
-         (window (sdl2-ffi.functions:sdl-create-window
-                  title x y width height flags))
+         (kind (window-kind sheet))
+         (frame (sheet-frame sheet))
+         (unplaced-p (and frame (not (frame-placed-p frame))))
+         (window (if unplaced-p
+                     (create-window-of-kind kind title +window-position-undefined+
+                                            +window-position-undefined+ width height flags)
+                     (create-window-of-kind kind title x y width height flags)))
          (id (sdl2-ffi.functions:sdl-get-window-id window)))
     (watch-connection window)
+    (unless (eq kind :menu)
+      (describe-x11-window window sheet))
     (make-sdl2-mirror class :window-id id :window window :sheet sheet
-                            :position (list x y) :size (list width height))))
+                            :position (list x y) :size (list width height)
+                            :unplaced-p unplaced-p)))
 
 (defmethod free-sdl2-resource ((object sdl2-mirror))
   (let ((window (sdl2-mirror-window object)))
@@ -150,14 +247,11 @@
 (defun make-sdl2-image (&key design surface carray)
   (make-instance 'sdl2-image :clim-object design :surface surface :carray carray))
 
-;;; FIXME McCLIM should and will have more image formats ranging from
-;;; black/white to full RGBA (like here). When we get to it then tthis
-;;; function will need to account for other pattern types too.
-(define-sdl2-request sdl2-create-rgb-surface-from-image (design)
-  (check-type design image-pattern)
-  (let* ((array (pattern-array design))
-         (width (pattern-width design))
-         (height (pattern-height design))
+;;; The resource is found by DESIGN and shows IMAGE, an image pattern.
+(define-sdl2-request sdl2-create-rgb-surface-from-image (design image)
+  (let* ((array (pattern-array image))
+         (width (pattern-width image))
+         (height (pattern-height image))
          (depth 32)                     ; ^ pattern-depth
          (pitch (* 4 width))
          (array-type `(:array :uint32 ,height ,width)))
@@ -167,9 +261,14 @@
                      #x00ff0000 #x0000ff00 #x000000ff #xff000000)))
       (make-sdl2-image :design design :surface surface :carray c-array))))
 
-(define-sdl2-request sdl2-ensure-image (port design)
+(define-sdl2-request sdl2-ensure-image (port design image)
   (ensure-resource (port design)
-    (sdl2-create-rgb-surface-from-image design)))
+    (sdl2-create-rgb-surface-from-image design image)))
+
+(defun find-icon-image (port sheet)
+  "The SDL2 image for the icon of SHEET or NIL. The icon is a pattern or a list of them."
+  (alx:when-let ((design (alx:ensure-car (sheet-icon sheet))))
+    (sdl2-ensure-image port design (image-of-pattern design) :synchronize t)))
 
 (defmethod free-sdl2-resource ((object sdl2-image))
   (let ((surface (sdl2-image-surface object))
@@ -193,7 +292,7 @@
 ;;; SDL2 (unlike CLIM) allows specifying "hot-x" and "hot-y" as a tip of the
 ;;; pointer. Perhaps this is a good opportunity for adding an extension.
 (define-sdl2-request sdl2-create-color-cursor (design)
-  (let* ((image (sdl2-create-rgb-surface-from-image design))
+  (let* ((image (sdl2-create-rgb-surface-from-image design design))
          (surface (sdl2-image-surface image)) ;                      x y
          (cursor (sdl2-ffi.functions:sdl-create-color-cursor surface 0 0)))
     (make-sdl2-cursor :object (list :cursor design) :image image :cursor cursor)))

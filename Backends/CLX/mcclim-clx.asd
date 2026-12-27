@@ -3,7 +3,6 @@
 (defsystem "mcclim-clx"
   :depends-on ("alexandria"
                "babel"
-               "cl-unicode"
                "zpb-ttf"
                "trivial-garbage"
                "clx"
@@ -24,11 +23,10 @@
              (:file "mirror" :depends-on ("basic"))
              (:file "window" :depends-on ("basic" "mirror"))))
    (:module "output" :pathname "" :components
-            ((:file "bidi" :depends-on ())
-             (:file "fonts" :depends-on ("bidi" "medium"))
+            ((:file "fonts" :depends-on ("medium"))
              (:file "drawing")
              (:file "medium" :depends-on ("drawing"))
-             (:file "fonts-truetype" :depends-on ("bidi"))
+             (:file "fonts-truetype")
              (:file "medium-xrender" :depends-on ("medium"))
              (:file "pixmap" :depends-on ("medium"))))
    (:file "input")))

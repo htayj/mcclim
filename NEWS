@@ -7,6 +7,11 @@
 
 * Changes in mcclim-1.x.x-dev "???" relative to 1.0.0 "Koliada"
 
+** Changes for applications
+What a program that comes from upstream McCLIM can notice, with what to do about
+it, and the new functions and options are in
+[[file:Documentation/Fork/changes-for-applications.md]].
+
 ** Core infrastructure changes
 *** Reorganize directories
 Directories in the project have been reorganized:
@@ -15,6 +20,8 @@ Directories in the project have been reorganized:
 - Auxiliary :: contains experimental code, tools, icons, deprecated systems etc
 
 ** Backend changes
+*** Load "mcclim-bidi" explicitly to use MCCLIM-BIDI:DIRECTIONS; CLX no longer loads it.
+*** "mcclim/light-clx" and "mcclim/light-sdl2" load one display backend without the output extensions.
 ** Extension changes
 *** mcclim-bezier is now deprecated
 "mcclim-bezier" is an old extension and is now obsolete because we have a better

@@ -404,6 +404,54 @@ may bound no area, in which case the region need not hold it."
                             (region-difference a other)))
         (holds (regionp region))))))
 
+;;; A polygon with one corner at each integer X along its upper edge. The
+;;; lower edge is always below the test line. Interpolation of the heights
+;;; gives membership along the line without finding any crossings.
+
+(defun geometry-roof-height (kind level)
+  (ecase kind
+    (:above (+ level 1))
+    (:below (- level 1))
+    (:on level)
+    (:single (float level 1f0))
+    (:double (float level 1d0))))
+
+(defproperty geometry.composition.line-along-corners
+    ((corners (list (gen-member :above :below :on :single :double)
+                    :min-length 2 :max-length 9))
+     (slope (gen-member 0 1 -1)) (swap (gen-boolean))
+     (clockwise (gen-boolean)) (backwards (gen-boolean)))
+    (:suite :mcclim.properties.geometry)
+  (flet ((level (x) (+ 1/3 (* x slope)))
+         (point (x y) (if swap (make-point y x) (make-point x y))))
+    (let* ((n (length corners))
+           (roof (loop for kind in corners for x from 1
+                       collect (geometry-roof-height kind (level x))))
+           (offsets (loop for y in roof for x from 1 collect (- (rational y) (level x))))
+           (points (list* (point n (- (level n) 2)) (point 1 (- (level 1) 2))
+                          (loop for y in roof for x from 1 collect (point x y))))
+           ;; Retain consecutive collinear corners, even across the closing edge.
+           (points (append (nthcdr 3 points) (subseq points 0 3)))
+           (polygon (make-instance 'climi::standard-polygon
+                                   :points (if clockwise points (reverse points))))
+           (start (point 0 (level 0))) (end (point (1+ n) (level (1+ n))))
+           (line (if backwards (make-line end start) (make-line start end)))
+           (inside (region-intersection line polygon))
+           (outside (region-difference line polygon)))
+      (flet ((check (x expected)
+               (multiple-value-bind (px py) (point-position (point x (level x)))
+                 (holds (eq expected (geometry-member-p inside px py))
+                        "intersection at ~S, heights ~S" x offsets)
+                 (holds (eq (not expected) (geometry-member-p outside px py))
+                        "difference at ~S, heights ~S" x offsets))))
+        (check 1/2 nil)
+        (check (+ n 1/2) nil)
+        (loop for (a b) on offsets for x from 1 while b
+              do (dolist (fraction '(1/4 1/2 3/4))
+                   (let ((height (+ a (* fraction (- b a)))))
+                     (unless (and (zerop height) (/= a b))
+                       (check (+ x fraction) (not (minusp height)))))))))))
+
 (defproperty geometry.composition.almost-level-edges
     ((a (tuple (gen-integer-in -8 8) (gen-integer-in -30 30)
                (gen-integer-in 1 12) (gen-integer-in 1 30) (gen-integer-in 0 15)))
