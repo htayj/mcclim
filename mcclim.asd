@@ -252,7 +252,8 @@ interface management system."
                                            (:file "options")
                                            (:file "designs")
                                            (:file "planted")
-                                           (:file "regressions")))
+                                           (:file "regressions")
+                                           (:file "device-fonts")))
                              (:module "records"
                               :serial t
                               :components ((:file "model")
@@ -305,7 +306,8 @@ interface management system."
                                            (:file "tables")
                                            (:file "parsing")
                                            (:file "planted")
-                                           (:file "regressions")))
+                                           (:file "regressions")
+                                           (:file "destinations")))
                              (:module "sheets"
                               :serial t
                               :components ((:file "test-port")

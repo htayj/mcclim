@@ -317,6 +317,8 @@ and raster images are for output.
 - Only `COM-` is removed when a command gets its name from a symbol. `cmd-show` is "Cmd Show". (S, G)
 - An error in a display function offers a restart that returns to the command loop. (G, F)
 - Input histories and the kill ring keep 40 elements. (G)
+- A command that fails while its output goes to a file leaves the file as it was. The file was gone
+  before.
 - `accepting-values` with `:own-window t` opens its window as large as the dialog and over the middle
   of its frame, and the window grows if the dialog does. It was 480 by 360 unless you gave a size.
   Your `:width`, `:height`, `:x-position` and `:y-position` stay. The body runs before the window
