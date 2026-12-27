@@ -120,7 +120,8 @@
    (:module "dialogs"
     :depends-on ("panes" "frames" "input-editor" "commands" "presentations" "gadgets")
     :serial t
-    :components ((:file "accept-values-mixin")
+    :components ((:file "exit-gestures")
+                 (:file "accept-values-mixin")
                  (:file "accept-values-macro")
                  (:file "accept-values-pane")
                  (:file "dialog-views")
