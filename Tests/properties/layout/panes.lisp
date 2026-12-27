@@ -319,10 +319,12 @@
                          (apply #'make-pane type options)))))
   (:layouts (default wrapped)))
 
+(defun layout-call-with-wrapped (function &rest options)
+  (layout-call-with-frame (make-application-frame 'layout-wrapped-frame :options options)
+                          function))
+
 (defmacro layout-with-wrapped ((frame &rest options) &body body)
-  `(layout-call-with-frame
-    (make-application-frame 'layout-wrapped-frame :options (list ,@options))
-    (lambda (,frame) ,@body)))
+  `(layout-call-with-wrapped (lambda (,frame) ,@body) ,@options))
 
 (defun layout-wrapped-pane (frame type)
   (climi::map-over-sheets (lambda (sheet)

@@ -1165,3 +1165,36 @@ Run on `feb22579` with the change:
   their pins, 48 by random trials; `menu-bar-answers-open-menus`, `menu-bar-answers-other-frames` and
   `refused-text-becomes-a-value` were missed at random.
 - 16 older replays that use menus, keys and text fields, on CLX and SDL2: all pass.
+
+## A gadget that calls back while it is made
+
+A pane of type `:accept-values` with `:display-time :command-loop` failed when it was displayed again:
+"The assertion (ZEROP (OUTPUT-RECORD-COUNT RECORD)) failed". Text fields and text editors called their
+value-changed callback for the initial value. In a dialog this callback changes the query and
+redisplays its record, here while the body of that record was still running. The body then found a
+child in its record. Neither the identifiers nor the number of rows matter: one string field was
+enough, displayed twice, with a symbol or a list as identifier. Integer fields use no such gadget and
+worked. A field without a default took the same way, because its body stores the first value itself.
+
+- A new text field or editor sets its value without the callback. CLIM 72.0 on Genera calls none when
+  a text field, text editor, toggle button or slider is made, and for a new value only with
+  `:invoke-callback t`. The specification calls `:value` the initial value.
+- While the body of a field runs, a changed value is only stored in its query. So a callback of an
+  application that sets a value there does no harm either.
+
+Of the 8 places in the tree that make a text gadget with such a callback, only
+`Examples/text-size-test.lisp` relied on the call. It now gives its state the text itself. A program
+outside the tree that does the same no longer gets the call.
+
+`layout.gadget.creation-calls-no-callback` covers ten gadgets with an initial value.
+`layout.dialog.fields-are-displayed-again` displays fields of 6 types with 4 types of identifiers, with
+and without a default and with a changing number of rows, and `layout.dialog.fields-keep-their-records`
+checks that equal identifiers find the same record. Three planted defects belong to them. The replay
+`fields-shown-again` does the same on both backends.
+
+Run on the branch with `next` at `4ec08740`: `scripts/test` PASS with 87 warnings as in the baseline; the
+suites layout (132 checks), input (170), redisplay (66) and robust (244) pass; 21 of 21 planted defects of
+layout are caught by their pins and by random trials. On CLX and SDL2 the replays `fields-shown-again`,
+`app-text-field`, `app-emptied-field`, `app-dialog-cancel`, `text-field-newline` and `app-editor-overlap`
+pass. `fields-shown-again` fails on `feb22579` with the assertion above, on both backends.
+`Examples/text-size-test.lisp` was started once by hand on both and shows its text.

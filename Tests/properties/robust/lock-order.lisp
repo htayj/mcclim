@@ -116,6 +116,53 @@ lock before the other one asks for it."
                                                       (invoke-restart 'abort))))))))
      (growth-check session))))
 
+(defproperty repaint.scrolling-moves-pixels-after-a-deferred-repaint
+    ((distance (gen-lock-distance)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (lock-call-with-scrolled-pane
+   (lambda (session pane)
+     (lock-call-nested pane 1 (lambda () (growth-scroll pane distance)))
+     (let ((moves (growth-move-count session)))
+       (growth-scroll pane 10)
+       (holds (= (1+ moves) (growth-move-count session)) "all was repainted")
+       (growth-check session)))))
+
+(defproperty repaint.sheet-may-go-before-its-deferred-repaint
+    ((change (gen-member :disown-pane :disable-window :disown-frame :destroy-port))
+     (distance (gen-lock-distance)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "A display function scrolls, and then what it scrolled is no longer shown."
+  (classify change)
+  (lock-call-with-scrolled-pane
+   (lambda (session pane)
+     (let* ((frame (growth-session-frame session))
+            (manager (frame-manager frame))
+            (top (frame-top-level-sheet frame))
+            (parent (sheet-parent pane)))
+       (lock-call-nested
+        pane 1
+        (lambda ()
+          (growth-scroll pane distance)
+          (ecase change
+            (:disown-pane (sheet-disown-child parent pane))
+            (:disable-window (setf (sheet-enabled-p top) nil))
+            (:disown-frame (disown-frame manager frame))
+            (:destroy-port (destroy-port (port frame))))))
+       (case change
+         (:disown-pane
+          (growth-check session)
+          (sheet-adopt-child parent pane)
+          (growth-scroll pane 10)
+          (growth-check session))
+         (:disown-frame
+          (adopt-frame manager frame)))))))
+
+(define-regression repaint.sheet-may-go-before-its-deferred-repaint.pin-1
+  repaint.sheet-may-go-before-its-deferred-repaint :disown-pane -100)
+
+(define-regression repaint.scrolling-moves-pixels-after-a-deferred-repaint.pin-1
+  repaint.scrolling-moves-pixels-after-a-deferred-repaint 30)
+
 (define-regression threads.repaint.scrolling-in-updating-output.display-first
   threads.repaint.scrolling-in-updating-output :display 30)
 
@@ -138,8 +185,13 @@ lock before the other one asks for it."
   (lambda (continuation)
     (if climi::*deferred-repaints*
         (funcall continuation)
-        (let ((repaints (list '())))
+        (let ((repaints (list '() '())))
           (multiple-value-prog1 (let ((climi::*deferred-repaints* repaints))
                                   (funcall continuation))
             (loop for (sheet . region) in (reverse (first repaints))
                   do (dispatch-repaint sheet region)))))))
+
+(define-planted-defect repaint.deferred-repaint-is-never-noted-as-shown
+    (:suite :mcclim.properties.repaint :function climi::note-sheet-repainted-whole)
+  (lambda (sheet)
+    (setf (climi::sheet-shown-whole-p sheet) (not climi::*deferred-repaints*))))

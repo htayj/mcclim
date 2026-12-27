@@ -286,6 +286,7 @@ interface management system."
                                            (:file "panes")
                                            (:file "frames")
                                            (:file "setters")
+                                           (:file "gadgets")
                                            (:file "planted")
                                            (:file "regressions")))
                              (:module "robust"
@@ -304,6 +305,7 @@ interface management system."
                                            (:file "thread-planted")
                                            (:file "thread-regressions")
                                            (:file "lock-order")
+                                           (:file "shown")
                                            (:file "thread-repaint"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-properties '#:run-properties)))

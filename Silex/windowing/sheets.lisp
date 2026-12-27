@@ -83,7 +83,7 @@
                   :initform nil
                   :accessor sheet-shown-whole-p
                   :documentation "Whether a change of the geometry has repainted the
-whole sheet since it was grafted.")))
+whole sheet since it was grafted and since the sheets in it and beside it changed.")))
 
 (defmethod sheet-parent ((sheet basic-sheet))
   nil)
@@ -114,12 +114,24 @@ whole sheet since it was grafted.")))
   (invalidate-cached-transformations sheet)
   (invalidate-cached-regions sheet))
 
+(defun note-children-not-shown (sheet)
+  "The children of SHEET changed and nothing was painted. A child that came, went or changed
+its place among the others may have covered any part of them."
+  (loop for ancestor = sheet then (sheet-parent ancestor)
+        while (typep ancestor 'basic-sheet)
+        do (setf (sheet-shown-whole-p ancestor) nil))
+  (dolist (child (sheet-children sheet))
+    (map-over-sheets (lambda (sheet)
+                       (setf (sheet-shown-whole-p sheet) nil))
+                     child)))
+
 (defmethod sheet-adopt-child :after ((sheet basic-sheet) (child sheet))
   (%invalidate-cached-geometry child)
   (note-sheet-adopted child)
   (when (sheet-grafted-p sheet)
     (%graft-sheet-tree (port sheet) child)
-    (map-over-sheets #'note-sheet-grafted child)))
+    (map-over-sheets #'note-sheet-grafted child)
+    (note-children-not-shown sheet)))
 
 (defmethod sheet-disown-child :around
     ((sheet basic-sheet) (child sheet) &key (errorp t))
@@ -135,7 +147,8 @@ whole sheet since it was grafted.")))
   (note-sheet-disowned child)
   (when (sheet-grafted-p sheet)
     (map-over-sheets (curry #'note-sheet-degrafted-internal (port sheet)) child)
-    (map-over-sheets #'note-sheet-degrafted child)))
+    (map-over-sheets #'note-sheet-degrafted child)
+    (note-children-not-shown sheet)))
 
 (defmethod sheet-siblings ((sheet basic-sheet))
   (if-let ((parent (sheet-parent sheet)))
@@ -191,6 +204,10 @@ to ANCESTOR, which is one of them."
            (raise-mirror port mirrored)))
        child)))
   sheet)
+
+(defmethod reorder-sheets :after ((sheet basic-sheet) new-ordering)
+  (declare (ignore new-ordering))
+  (note-children-not-shown sheet))
 
 (defmethod sheet-viewable-p ((sheet basic-sheet))
   (when-let ((parent (sheet-parent sheet)))
@@ -587,14 +604,16 @@ infinite recursion on (setf sheet-*).")
 
 (defmethod raise-sheet ((sheet sheet-parent-mixin))
   (when-let ((parent (sheet-parent sheet)))
-    (raise-sheet-internal sheet parent))
+    (raise-sheet-internal sheet parent)
+    (note-children-not-shown parent))
   (when (sheet-direct-mirror sheet)
     (when-let ((port (port sheet)))
       (raise-mirror port sheet))))
 
 (defmethod bury-sheet ((sheet sheet-parent-mixin))
   (when-let ((parent (sheet-parent sheet)))
-    (bury-sheet-internal sheet parent))
+    (bury-sheet-internal sheet parent)
+    (note-children-not-shown parent))
   (when (sheet-direct-mirror sheet)
     (when-let ((port (port sheet)))
       (bury-mirror port sheet))))

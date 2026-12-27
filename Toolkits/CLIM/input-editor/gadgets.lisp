@@ -119,7 +119,7 @@
   (fix-cursors gadget))
 
 (defmethod initialize-instance :after ((gadget text-editing-gadget) &key value)
-  (setf (gadget-value gadget :invoke-callback t) value))
+  (setf (gadget-value gadget) value))
 
 (defmethod (setf editable-p) :around (new-value (object text-editing-gadget))
   (let ((old-value (editable-p object)))

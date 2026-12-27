@@ -93,6 +93,15 @@ the measurements of section 1 did, nothing is copied and nothing gained: scrolli
 before, 8.8 and 7.8 after on CLX, 21 and 22 before and after on SDL2. The spread on CLX shows how
 much the other jobs on the machine disturbed; its load was between 4.7 and 6.6.
 
+A sheet can change without being painted: a child is adopted, disowned, raised, buried or reordered.
+The first version still took the sheets around it for shown, so a scroll copied old pixels. A pane
+that was taken out of its scroller, put back and scrolled was wrong in 190 of 200 rows. Now such a
+change withdraws "shown" from the parent, from all that contain it and from all in it
+(`note-children-not-shown`). `repaint.scrolling-shows-sheets-that-were-not-painted` does these
+things at random, also with sheets that are switched off, moved or put into another layout, and
+scrolls. With copying switched off the same 90 trials pass too, so the property asks for nothing that
+a repaint does not give. Only 16 scrolls of those trials copied, as a cover or a child prevents it.
+
 ## 3. The order of the locks
 
 The rule: **the lock of a mirror is taken before the lock of an output history.** Each repaint does
@@ -110,6 +119,9 @@ Now a process that holds the lock of a history only notes what it has to repaint
 (`with-deferred-repaints`). It repaints when it has released the outermost one, however the display
 ends: also by a throw or a restart. The pane has its new place at once. Such a scroll repaints the
 viewport and copies nothing.
+
+After the noted repaint the pane counts as shown again, so the next scroll copies. The cost was not visible in `format` and `draw-point*`; the locking alone takes 20
+to 27 ns more, 6 times for a short line and twice for a point, so at most 0.02 % and 0.2 %.
 
 In the property suites the reader `mirrored-sheet-lock` signals an error if a process that holds the
 lock of a history is about to lock a mirror it has not locked yet. That needs no second process, so

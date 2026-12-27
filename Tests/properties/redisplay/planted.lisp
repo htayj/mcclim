@@ -107,6 +107,13 @@
     (:suite :mcclim.properties.redisplay :function climi::left-outlines)
   (constantly '()))
 
+(define-planted-defect redisplay.outline-stays-behind
+    (:suite :mcclim.properties.redisplay :function climi::left-outlines)
+  (lambda (old-highlighted highlighted)
+    (loop for (record outline place) in old-highlighted
+          unless (climi::same-place-p place (third (assoc record highlighted)))
+            collect outline)))
+
 (define-planted-defect redisplay.other-dirt-is-dropped
     (:suite :mcclim.properties.redisplay :function climi::paint-redisplayed-region)
   (lambda (stream region)

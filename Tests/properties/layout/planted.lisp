@@ -126,3 +126,20 @@
     (let ((style (climi::stream-own-text-style stream)))
       (setf (medium-text-style medium) style
             (climi::followed-text-style medium) style))))
+
+(define-planted-defect layout.new-text-gadgets-call-back
+    (:suite :mcclim.properties.layout
+     :method (initialize-instance :after (climi::text-editing-gadget)))
+  (lambda (gadget &key value &allow-other-keys)
+    (setf (gadget-value gadget :invoke-callback t) value)))
+
+(define-planted-defect layout.fields-are-redisplayed-inside-their-body
+    (:suite :mcclim.properties.layout :function climi::av-change-query)
+  (lambda (query value)
+    (let ((climi::*displayed-query* nil))
+      (call-original query value))))
+
+(define-planted-defect layout.identifiers-are-compared-by-identity
+    (:suite :mcclim.properties.layout :function climi::get-from-map)
+  (lambda (map value test)
+    (call-original map value (if (eq test #'equal) #'eql test))))

@@ -191,6 +191,33 @@ Another one scrolls the pane meanwhile."
               (robust-check-differences window (robust-repaint-differences window)))
          (disown-frame manager frame))))))
 
+(defproperty threads.repaint.place-is-computed-while-scrolling
+    ((distance (gen-writer-distance)))
+    (:suite :mcclim.properties.threads :cost :heavy)
+  "One process stops between reading the place of a sheet and storing the one in the window."
+  (lock-call-with-scrolled-pane
+   (lambda (session pane)
+     (let ((frame (growth-session-frame session))
+           (meeting (make-writer-meeting)))
+       (climi::invalidate-cached-transformations (sheet-parent pane))
+       (sb-int:encapsulate 'compose-transformations 'writer-stop
+                           (lambda (function &rest arguments)
+                             (writer-stop meeting)
+                             (apply function arguments)))
+       (unwind-protect
+            (threads-run
+             (lambda ()
+               (let ((*application-frame* frame))
+                 (setf (writer-meeting-thread meeting) sb-thread:*current-thread*)
+                 (sheet-native-transformation pane)))
+             (lambda ()
+               (let ((*application-frame* frame))
+                 (sb-thread:wait-on-semaphore (writer-meeting-reached meeting) :timeout 5)
+                 (growth-scroll pane distance)
+                 (sb-thread:signal-semaphore (writer-meeting-done meeting)))))
+         (sb-int:unencapsulate 'compose-transformations 'writer-stop))
+       (growth-check session)))))
+
 (define-regression threads.repaint.writer-is-stopped-before-painting.drawing
   threads.repaint.writer-is-stopped-before-painting (:draw 100) 30)
 

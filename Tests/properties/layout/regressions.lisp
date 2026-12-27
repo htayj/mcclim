@@ -191,3 +191,19 @@
 
 (define-regression layout.setter.stream-text-style.pin-4 layout.setter.stream-text-style
   ((:style 10 ((:record nil ((:set :frame 12) (:write :frame))) (:write :frame))) (:write :frame)))
+
+(define-regression layout.gadget.creation-calls-no-callback.pin-1
+    layout.gadget.creation-calls-no-callback
+  (:text-field :value "one") nil)
+
+(define-regression layout.dialog.fields-are-displayed-again.pin-1
+    layout.dialog.fields-are-displayed-again
+  :list :string t 1 ((:plain 1)))
+
+(define-regression layout.dialog.fields-are-displayed-again.pin-2
+    layout.dialog.fields-are-displayed-again
+  :list :string nil 1 ((:plain 1)))
+
+(define-regression layout.dialog.fields-keep-their-records.pin-1
+    layout.dialog.fields-keep-their-records
+  :list 1)
