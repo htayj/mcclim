@@ -945,3 +945,27 @@ BOUNDING-RECTANGLE returns the record itself."
                  (dispatch-repaint stream +everywhere+)
                  (holds (images-equal (redisplay-image stream) shown)))))
         (destroy-redisplay-stream stream)))))
+
+;;; When a body runs
+
+(defmacro with-redisplay-stream ((stream &optional (port (gensym "PORT"))) &body body)
+  `(climi::with-port (,port :raster :width 1 :height 1)
+     (let ((,stream (make-redisplay-stream ,port '(64 64))))
+       (unwind-protect (progn ,@body)
+         (destroy-redisplay-stream ,stream)))))
+
+(defproperty redisplay.body-without-a-cache-value-runs
+    ((widths (list (gen-integer-in 1 60) :min-length 2 :max-length 5))
+     (test (gen-member :eql :always)))
+    (:suite :mcclim.properties.redisplay)
+  "A cache without a cache value is never valid, whatever the test says."
+  (with-redisplay-stream (stream)
+    (let* ((width (first widths))
+           (test (ecase test (:eql #'eql) (:always (constantly t))))
+           (record (updating-output (stream)
+                     (updating-output (stream :unique-id :row :cache-test test)
+                       (draw-rectangle* stream 0 0 width 5)))))
+      (dolist (next (rest widths))
+        (setf width next)
+        (redisplay record stream)
+        (holds (= next (bounding-rectangle-width record)))))))

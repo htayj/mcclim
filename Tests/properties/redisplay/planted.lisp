@@ -143,3 +143,12 @@
       (if (typep grown '(or climi::everywhere-region climi::nowhere-region))
           grown
           (bounding-rectangle grown)))))
+
+;;; When a body runs
+
+(define-planted-defect redisplay.missing-cache-value-is-compared
+    (:suite :mcclim.properties.redisplay :function climi::update-output-record)
+  (lambda (record stream cache-value all-new)
+    (call-original record stream
+                   (if (eq cache-value 'climi::no-cache-value) :missing cache-value)
+                   all-new)))

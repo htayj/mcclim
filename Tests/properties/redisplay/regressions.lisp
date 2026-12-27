@@ -157,3 +157,11 @@
   redisplay.shows-what-a-repaint-shows
   ((:piece 0 :solid 0 0 0) (:piece 1 :solid 1 4 4))
   ((:piece-edit :highlight 0 0 0) (:piece-edit :place 0 40 40) (:piece-edit :value 1 1 0)) 5 t)
+
+(define-regression redisplay.body-without-a-cache-value-runs.pin-1
+    redisplay.body-without-a-cache-value-runs
+  (5 12) :eql)
+
+(define-regression redisplay.body-without-a-cache-value-runs.pin-2
+    redisplay.body-without-a-cache-value-runs
+  (5 12) :always)

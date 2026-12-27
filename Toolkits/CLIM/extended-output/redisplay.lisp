@@ -387,6 +387,7 @@
     (cond
       ((or all-new
            (not (output-record-complete-p record))
+           (eq cache-value 'no-cache-value)
            (not (funcall (output-record-cache-test record)
                          cache-value
                          (output-record-cache-value record))))
@@ -420,14 +421,9 @@
 ;;; The Franz user guide says that updating-output does &allow-other-keys, and
 ;;; some code I've encountered does mention other magical arguments, so we'll
 ;;; do the same. -- moore
-(defun force-update-cache-test (a b)
-  (declare (ignore a b))
-  nil)
-
 (defmacro updating-output
     ((stream &key (unique-id '*no-unique-id*) (id-test '#'eql)
-                  (cache-value ''no-cache-value cache-value-supplied-p)
-                  (cache-test '#'eql cache-test-supplied-p)
+                  (cache-value ''no-cache-value) (cache-test '#'eql)
                   (fixed-position nil fixed-position-p)
                   (all-new nil all-new-p)
                   (parent-cache nil parent-cache-p)
@@ -436,8 +432,6 @@
      &body body)
   (when (eq stream t)
     (setq stream '*standard-output*))
-  (unless (or cache-value-supplied-p cache-test-supplied-p)
-    (setq cache-test '(function force-update-cache-test)))
   (let ((func (gensym "UPDATING-OUTPUT-CONTINUATION")))
     `(flet ((,func (,stream)
               (declare (ignorable ,stream))
