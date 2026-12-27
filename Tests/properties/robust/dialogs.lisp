@@ -1,0 +1,212 @@
+;;; Dialogs inside a pane
+
+(in-package #:clim-properties)
+
+(define-application-frame inline-dialog-frame () ()
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (out :application :width 300 :height 240 :scroll-bars nil))
+  (:layouts (default out)))
+
+(defun call-with-inline-dialog-pane (function)
+  "Call FUNCTION with the pane and the window of a new frame."
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((frame (make-application-frame 'inline-dialog-frame
+                                           :frame-manager (find-frame-manager :port port)))
+            (*application-frame* frame))
+       (unwind-protect
+            (progn
+              (enable-frame frame)
+              (funcall function (find-pane-named frame 'out)
+                       (sheet-mirror (frame-top-level-sheet frame))))
+         (layout-disown frame))))))
+
+(defun queue-in-pane (pane function)
+  (queue-event pane (make-instance 'climi::lambda-event :sheet pane :thunk function)))
+
+(defmacro ending-dialog (&body body)
+  "The list of the values of BODY, or how it was left."
+  `(handler-case (sb-ext:with-timeout 20
+                   (restart-case (multiple-value-list (progn ,@body))
+                     (abort () :aborted)))
+     (sb-ext:timeout () :timeout)
+     (client-failure () :error)))
+
+(defun history-shape (record)
+  (cons (type-of record)
+        (if (typep record 'climi::compound-output-record)
+            (let ((children '()))
+              (map-over-output-records (lambda (child) (push (history-shape child) children))
+                                       record)
+              (reverse children))
+            (mapcar #'round (multiple-value-list (bounding-rectangle* record))))))
+
+;;; A dialog leaves nothing behind
+
+(defun run-inline-dialog (pane view end)
+  "Run a dialog in PANE that ends in the way END."
+  (let ((passes 0))
+    (case end
+      (:exit (queue-in-pane pane #'climi::av-macro-submit))
+      (:cancel (queue-in-pane pane #'climi::av-macro-cancel)))
+    (ending-dialog
+      (accepting-values (pane :view view :label (when (eq end :cancel) "Label"))
+        (incf passes)
+        (write-string "Heading" pane)
+        (terpri pane)
+        (accept 'integer :stream pane :prompt "Number" :default 1)
+        (write-string "tail" pane)
+        (when (or (eq end :error-at-once)
+                  (and (eq end :error-later) (= passes 2)))
+          (error 'client-failure))))))
+
+(defproperty robust.raster.dialog-leaves-the-pane-as-it-was
+    ((before (gen-member "" "a line~%" "part" "a line~%and part"))
+     (below (gen-boolean)) (gadgets (gen-boolean))
+     (ends (list (gen-member :exit :cancel :error-at-once :error-later)
+                 :min-length 1 :max-length 2)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "The pane looks and goes on as if there had been no dialog."
+  (flet ((look (ends)
+           (call-with-inline-dialog-pane
+            (lambda (pane window)
+              (when below
+                (draw-rectangle* pane 10 40 90 60 :ink +blue+)
+                (draw-rectangle* pane 10 180 90 200 :ink +red+))
+              (format pane before)
+              (finish-output pane)
+              (climi::stream-close-text-output-record pane)
+              (let ((shape (history-shape (stream-output-history pane)))
+                    (position (multiple-value-list (stream-cursor-position pane))))
+                (dolist (end ends)
+                  (holds (eq (run-inline-dialog-outcome end)
+                             (let ((outcome (run-inline-dialog
+                                             pane (if gadgets
+                                                      +gadget-dialog-view+
+                                                      +textual-dialog-view+)
+                                             end)))
+                               (if (listp outcome) :returned outcome))))
+                  (holds (equal shape (history-shape (stream-output-history pane))))
+                  (holds (equalp position
+                                 (multiple-value-list (stream-cursor-position pane))))))
+              (write-string "after" pane)
+              (terpri pane)
+              (finish-output pane)
+              (robust-check-differences window (robust-repaint-differences window))
+              (list (multiple-value-list (stream-cursor-position pane))
+                    (history-shape (stream-output-history pane))
+                    (robust-window-pixels window))))))
+    (holds (equalp (look '()) (look ends)))))
+
+(defun run-inline-dialog-outcome (end)
+  (ecase end
+    (:exit :returned)
+    (:cancel :aborted)
+    ((:error-at-once :error-later) :error)))
+
+;;; Actions that come while a field is edited are done in their order
+
+(define-generator gen-dialog-action () (constantly t)
+  (frequency
+   (2 (tuple :change (gen-member 'a 'b) (gen-integer-in 3 9)))
+   (3 (tuple (gen-member :delete :select :invoke) (gen-member 'a 'b)))))
+
+(defun without-opening-changed-fields (actions)
+  "ACTIONS, but no field is opened after a change: its text is still that of the old value."
+  (loop with changed = '()
+        for action in actions
+        for (kind field) = action
+        do (case kind
+             (:change (pushnew field changed))
+             (:delete (setf changed (remove field changed))))
+        unless (and (eq kind :invoke) (member field changed))
+          collect action))
+
+(defun expected-dialog-values (actions)
+  (let ((values (list 'a 1 'b 2)))
+    (loop for (kind field value) in actions
+          do (case kind
+               (:change (setf (getf values field) value))
+               (:delete (setf (getf values field) (if (eq field 'a) 1 2)))))
+    (list (getf values 'a) (getf values 'b))))
+
+(defun run-dialog-actions (pane view actions end)
+  (let ((dialog nil))
+    (flet ((query (field)
+             (climi::find-av-query field dialog)))
+      (loop for (kind field value) in actions
+            do (let ((kind kind) (field field) (value value))
+                 (queue-in-pane pane
+                                (lambda ()
+                                  (ecase kind
+                                    (:change (climi::av-change-query (query field) value))
+                                    (:delete (climi::av-delete-query (query field)))
+                                    (:select (climi::av-select-query (query field)))
+                                    (:invoke (climi::av-invoke-query (query field))))))))
+      (queue-in-pane pane
+                     (lambda ()
+                       (climi::av-execute-action dialog
+                                                 (ecase end
+                                                   (:exit #'climi::av-macro-submit)
+                                                   (:cancel #'climi::av-macro-cancel))
+                                                 t)))
+      (ending-dialog
+        (accepting-values (pane :view view)
+          (setf dialog pane)
+          (values (nth-value 0 (accept 'integer :stream pane :prompt "A" :default 1
+                                                :query-identifier 'a))
+                  (nth-value 0 (accept 'integer :stream pane :prompt "B" :default 2
+                                                :query-identifier 'b))))))))
+
+(defproperty robust.raster.dialog-actions-come-in-order
+    ((actions (map #'without-opening-changed-fields
+                   (list (gen-dialog-action) :max-length 5)))
+     (end (gen-member :exit :cancel)) (gadgets (gen-boolean)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "Every change before Exit arrives, and nothing of a dialog reaches the next one."
+  (call-with-inline-dialog-pane
+   (lambda (pane window)
+     (declare (ignore window))
+     (let ((view (if gadgets +gadget-dialog-view+ +textual-dialog-view+)))
+       (holds (equal (if (eq end :exit) (expected-dialog-values actions) :aborted)
+                     (run-dialog-actions pane view actions end)))
+       (holds (equal '(1 2) (run-dialog-actions pane view '() :exit)))))))
+
+(define-regression robust.raster.dialog-leaves-the-pane-as-it-was.exit
+  robust.raster.dialog-leaves-the-pane-as-it-was "" nil nil (:exit))
+
+(define-regression robust.raster.dialog-leaves-the-pane-as-it-was.part-of-a-line
+  robust.raster.dialog-leaves-the-pane-as-it-was "a line~%and part" t nil (:exit :cancel))
+
+(define-regression robust.raster.dialog-leaves-the-pane-as-it-was.error-at-once
+  robust.raster.dialog-leaves-the-pane-as-it-was "part" t nil (:error-at-once))
+
+(define-regression robust.raster.dialog-actions-come-in-order.change
+  robust.raster.dialog-actions-come-in-order ((:invoke a) (:change b 9)) :exit nil)
+
+(define-regression robust.raster.dialog-actions-come-in-order.waiting-field-changes
+  robust.raster.dialog-actions-come-in-order ((:invoke a) (:invoke b) (:change b 9)) :exit nil)
+
+(define-regression robust.raster.dialog-actions-come-in-order.same-field
+  robust.raster.dialog-actions-come-in-order
+  ((:invoke a) (:change a 5) (:change b 6) (:invoke a)) :exit nil)
+
+(define-planted-defect robust.last-dialog-action-replaces-the-others
+    (:suite :mcclim.properties.robust :function climi::do-queued-av-actions)
+  (lambda ()
+    (setf climi::*av-queued-actions* (last climi::*av-queued-actions*))
+    (call-original)))
+
+(define-planted-defect robust.failed-first-pass-leaves-the-cursor
+    (:suite :mcclim.properties.robust :function climi::erase-inline-dialog)
+  (lambda (dialog stream position)
+    (when (climi::av-record dialog)
+      (call-original dialog stream position))))
+
+(define-planted-defect robust.end-of-a-dialog-is-recorded
+    (:suite :mcclim.properties.robust :function climi::accept-values-pane-displayer)
+  (lambda (frame stream &rest options)
+    (apply #'call-original frame stream options)
+    (terpri stream)))

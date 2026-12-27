@@ -111,7 +111,8 @@
           (updating-output (stream)
             (funcall displayer frame stream)
             (display-command-buttons av))))
-  (fresh-line stream))
+  (with-output-recording-options (stream :record nil)
+    (fresh-line stream)))
 
 (defclass accept-values-query ()
   ((query-identifier :reader query-identifier :initarg :query-identifier)
@@ -402,11 +403,13 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
 ;;;
 ;;; To address these situations we define the macro WITH-AV-FOCUS-MANAGER that
 ;;; should wrap all dialogs. When a new dialog is to be opened, then the query
-;;; focus manager schedules it to be started after the old one finishes.
+;;; focus manager schedules it to be started after the old one finishes. What waits is
+;;; done in the order in which it came. A dialog that would be opened is left out if
+;;; something else came after it, because that would have closed it.
 
 (defvar *av-dialog-query* nil)
 (defvar *av-active-query* nil)
-(defvar *av-queued-query* nil) ;; (cons object continuation)
+(defvar *av-queued-actions* '()) ; lists (object continuation opens-dialog-p), first to last
 
 (defvar *av-resynchronize-p*)
 (defvar *av-forced-resync-p*)
@@ -418,9 +421,16 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
          (*changed-space-requirements* (cons nil nil)))
      ,@body))
 
-(defmacro with-av-focus-manager ((query exit-fn modifyp resyncp) &body body)
+(defun do-queued-av-actions ()
+  (loop while *av-queued-actions*
+        do (destructuring-bind (query continuation opens-dialog-p) (pop *av-queued-actions*)
+             (unless (and opens-dialog-p *av-queued-actions*)
+               (setf *av-active-query* query)
+               (funcall continuation)))))
+
+(defmacro with-av-focus-manager ((query exit-fn modifyp resyncp &key opens-dialog-p) &body body)
   (check-type query symbol)
-  (with-gensyms (active-query queued-query stream event cont)
+  (with-gensyms (active-query stream event cont)
     `(if-let ((,active-query *av-active-query*))
        (let ((,event *av-query-event*))
          (flet ((,cont ()
@@ -428,8 +438,9 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
                     (orf *av-resynchronize-p* ,modifyp)
                     (orf *av-forced-resync-p* ,resyncp)
                     ,@body)))
-           ;; Last in, only out (LIOO:).
-           (setf *av-queued-query* (cons ,query (function ,cont)))
+           (setf *av-queued-actions*
+                 (append *av-queued-actions*
+                         (list (list ,query (function ,cont) ,opens-dialog-p))))
            ,@(when exit-fn
                `((when (typep ,active-query 'accept-values-query)
                    (,exit-fn ,active-query))))))
@@ -437,15 +448,12 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
        ;; requirements to contain the pristine viewport. -- jd 2026-03-20
        (changing-no-space-requirements ()
          (let ((*av-active-query* ,query)
+               (*av-queued-actions* '())
                (*av-updated-queries* '())
                (*av-resynchronize-p* ,modifyp)
                (*av-forced-resync-p* ,resyncp))
            ,@body
-           (loop for ,queued-query = *av-queued-query*
-                 while ,queued-query do
-                   (setf *av-queued-query* nil)
-                   (setf *av-active-query* (car ,queued-query))
-                   (funcall (cdr ,queued-query)))
+           (do-queued-av-actions)
            (let ((,stream (typecase ,query
                             (accept-values-query (query-stream ,query))
                             (accept-values-mixin ,query)
@@ -464,7 +472,7 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
 (defun av-invoke-query (query)
   (when (eql query *av-dialog-query*)
     (return-from av-invoke-query))
-  (with-av-focus-manager (query av-accept-query t nil)
+  (with-av-focus-manager (query av-accept-query t nil :opens-dialog-p t)
     (let* ((*av-dialog-query* query)
            (av (query-stream query))
            (old-query (selected-query av)))

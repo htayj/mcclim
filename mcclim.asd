@@ -145,6 +145,7 @@ interface management system."
                                            (:file "stream-options")
                                            (:file "gadgets")
                                            (:file "commands")
+                                           (:file "command-loop")
                                            (:file "menus")
                                            (:file "events")
                                            (:file "stream-pointer")
@@ -318,7 +319,8 @@ interface management system."
                                            (:file "shown")
                                            (:file "thread-repaint")
                                            (:file "layouts")
-                                           (:file "redefinition")))
+                                           (:file "redefinition")
+                                           (:file "dialogs")))
                              (:module "backend"
                               :serial t
                               :components ((:file "subjects")
