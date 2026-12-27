@@ -49,6 +49,19 @@
   (declare (ignore errorp))
   (apply #'find-named-color name (frame-palette frame) args))
 
+(defgeneric color-stream-p (stream)
+  (:documentation "Does STREAM show colors?")
+  (:method (stream)
+    (declare (ignore stream))
+    nil)
+  (:method ((stream standard-encapsulating-stream))
+    (color-stream-p (encapsulating-stream-stream stream)))
+  (:method ((stream extended-output-stream))
+    (let ((frame (and (typep stream 'pane) (pane-frame stream)))
+          (port (port stream)))
+      (cond (frame (palette-color-p (frame-palette frame)))
+            (port (palette-color-p (port-default-palette port)))))))
+
 (defun repaint-frame (frame)
   "Paint the window of FRAME again, and the sheets in it that have a mirror of their own."
   (when-let ((top-level-sheet (frame-top-level-sheet frame)))

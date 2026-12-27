@@ -479,6 +479,9 @@
 (def-stream-method stream-output-history
     ((stream standard-encapsulating-stream)))
 
+(def-stream-method (setf stream-output-history)
+    (history (stream standard-encapsulating-stream)))
+
 (def-stream-method stream-current-output-record
     ((stream standard-encapsulating-stream)))
 

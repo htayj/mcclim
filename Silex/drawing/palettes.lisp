@@ -54,6 +54,12 @@
     (alexandria:removef (palette-colors palette) color :test #'design-equalp))
   nil)
 
+(defun add-colors-to-palette (palette &rest colors)
+  (apply #'add-color-to-palette palette colors))
+
+(defun remove-colors-from-palette (palette &rest colors)
+  (apply #'remove-color-from-palette palette colors))
+
 (defgeneric find-named-color (name palette &key errorp)
   (:method (name (palette palette) &key (errorp t))
     (let* ((name (string name))

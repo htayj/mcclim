@@ -16,11 +16,11 @@ top-left. Useful when we iterate over the same array and mutate its state."
                 for ,dest-i fixnum from ,x1d below ,x2
                 do (progn ,@body)))
       `(loop
-          for ,src-j fixnum from (+ ,y1s (- ,y2 ,y1d)) downto ,y1s
-          for ,dest-j fixnum from ,y2 downto ,y1d
+          for ,src-j fixnum from (+ ,y1s (- ,y2 ,y1d 1)) downto ,y1s
+          for ,dest-j fixnum from (1- ,y2) downto ,y1d
           do (loop
-                for ,src-i fixnum from (+ ,x1s (- ,x2 ,x1d)) above ,x1s
-                for ,dest-i fixnum from ,x2 above ,x1d
+                for ,src-i fixnum from (+ ,x1s (- ,x2 ,x1d 1)) downto ,x1s
+                for ,dest-i fixnum from (1- ,x2) downto ,x1d
                 do (progn ,@body)))))
 
 (defmacro do-regions* (((src-j src-i x1 y1 x2 y2)) &body body)
