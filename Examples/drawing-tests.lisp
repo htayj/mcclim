@@ -326,6 +326,7 @@
                                                        :calling-frame *application-frame*)))
           (setf (gethash current-selection frames) app-frame)
           (run-frame-top-level app-frame)
+          (destroy-frame app-frame)
           (remhash current-selection frames))))))
 
 (defun %update-application-frame-backend (pane item)

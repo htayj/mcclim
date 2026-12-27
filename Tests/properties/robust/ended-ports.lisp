@@ -378,6 +378,21 @@ or :UNNOTICED if the loss went through the top level."
     (declare (ignore frame))
     (funcall function)))
 
+(define-planted-defect robust.disowning-needs-the-graft
+    (:suite :mcclim.properties.robust
+     :method (disown-frame (climi::standard-frame-manager climi::standard-application-frame)))
+  (lambda (manager frame)
+    (unless (sheet-parent (frame-top-level-sheet frame))
+      (error "The top level sheet has no parent."))
+    (call-original manager frame)))
+
+(define-planted-defect robust.disabling-needs-the-port
+    (:suite :mcclim.properties.robust :method (disable-frame (application-frame)))
+  (lambda (frame)
+    (unless (climi::frame-port-alive-p frame)
+      (error "The port of ~A is dead." frame))
+    (call-original frame)))
+
 (define-regression robust.ended-port.request-after-its-end-leaves-the-frame.pin
     robust.ended-port.request-after-its-end-leaves-the-frame)
 
