@@ -105,6 +105,17 @@
     (is (eq (pattern-array pattern) (pattern-array moved)))
     (is (eq moved (effective-transformed-design moved)))))
 
+(test design.successive-transforms
+  (let* ((masked (compose-in (four-cells) (make-rectangle* 0 0 2 2)))
+         (move (make-translation-transformation 3 1))
+         (scale (make-scaling-transformation 2 3))
+         (moved (transform-region scale (transform-region move masked))))
+    (is (eq masked (transformed-design-design moved)))
+    (is (transformation-equal (compose-transformations scale move)
+                              (transformed-design-transformation moved)))
+    (is (equal '("rrgg" "rrgg" "rrgg" "bbyy" "bbyy" "bbyy")
+               (drawn-cells moved 4 6 :x 6 :y 3)))))
+
 (test design-ink.transformed-pattern.scaled
   "Each cell covers exactly its pixels, and nothing outside of the pattern."
   (flet ((scaled (sx sy)
