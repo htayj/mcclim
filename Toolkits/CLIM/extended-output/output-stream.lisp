@@ -120,6 +120,13 @@
              ((:top-to-bottom :bottom-to-top) height)
              ((:left-to-right :right-to-left) width))))))
 
+(defun line-used-p (stream)
+  "Whether the current line has text from before the current indentation, which may end exactly
+where the indentation begins."
+  (let* ((cursor (stream-text-cursor stream))
+         (used-line (cursor-used-line cursor)))
+    (and used-line (= used-line (nth-value 1 (cursor-position cursor))))))
+
 (defun keep-line-size (stream size)
   "Let the next line break of STREAM pass SIZE at least."
   (maxf (cursor-line-size (stream-text-cursor stream)) size))
@@ -289,6 +296,7 @@
 
 (defmethod stream-start-line-p ((stream standard-extended-output-stream))
   (and (zerop (stream-text-offset stream (stream-text-cursor stream)))
+       (not (line-used-p stream))
        (let ((record (stream-current-text-output-record stream)))
          (or (null record)
              (emptyp (slot-value record 'records))))))

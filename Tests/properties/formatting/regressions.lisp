@@ -230,3 +230,11 @@
 (define-regression formatting.indenting.keeps-line-heights.text-ends-at-the-margin
   formatting.indenting.keeps-line-heights
   2 16 ((:large) (:text "a")) nil ((:large)))
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-at-the-margin
+  formatting.indenting.keeps-line-heights
+  18 nil ((:large) (:text "a")) ((:large)) ())
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-in-two-indentations
+  formatting.indenting.keeps-line-heights
+  18 16 ((:large) (:text "a")) ((:large)) ((:large)))

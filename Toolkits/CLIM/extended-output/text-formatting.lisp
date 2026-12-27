@@ -109,12 +109,14 @@
                    (setf (slot-value (stream-text-cursor stream) 'x) to-value)
                    t))
                (line () (nth-value 1 (stream-cursor-position stream))))
-          (let ((first-line (line))
-                (empty-p (fix-cursor-position line-beginning (second left-margin))))
+          (letf (((cursor-used-line (stream-text-cursor stream))
+                  (if (and (not (line-used-p stream))
+                           (fix-cursor-position line-beginning (second left-margin)))
+                      nil
+                      (line))))
             (unwind-protect (multiple-value-prog1 (funcall continuation stream)
                               (stream-split-text-output-record stream))
-              ;; Text from before may end at the margin of a line that is not empty.
-              (when (or empty-p (/= first-line (line)))
+              (unless (line-used-p stream)
                 (fix-cursor-position (second left-margin) line-beginning)))))))))
 
 (defmacro indenting-output ((stream indentation &rest args &key move-cursor) &body body)

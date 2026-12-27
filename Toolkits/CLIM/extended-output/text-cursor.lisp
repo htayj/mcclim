@@ -21,6 +21,8 @@
    (ey :initarg :y-extent :accessor cursor-extent-y)
    (line-size :initform 0 :accessor cursor-line-size
               :documentation "What the next line break passes at least.")
+   (used-line :initform nil :accessor cursor-used-line
+              :documentation "The place of a line that has text from before the current indentation.")
    ;; XXX what does "cursor is active" mean?
    ;; It means that the sheet (stream) updates the cursor, though currently the
    ;; cursor appears to be always updated after stream text operations. -- moore

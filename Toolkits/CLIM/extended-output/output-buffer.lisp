@@ -135,7 +135,8 @@
         (letf (((cursor-position cursor) (stream-cursor-initial-position sheet))
                ((cursor-offset cursor) (values 0 0))
                ((cursor-extent cursor) (values 0 0))
-               ((cursor-line-size cursor) 0))
+               ((cursor-line-size cursor) 0)
+               ((cursor-used-line cursor) nil))
           (multiple-value-prog1 (funcall cont sheet)
             (stream-close-text-output-record sheet)))))))
 

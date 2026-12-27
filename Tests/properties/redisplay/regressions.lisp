@@ -218,10 +218,10 @@
   :lines :cached-line (:document (:row 0 :text 0) (:row 1 :text 1))
   (:script ((:insert 0 (:row 5 :text 3)))))
 
-(define-regression redisplay.after-table.equals-plain-output.word-in-a-border
-    redisplay.after-table.equals-plain-output
-  :words :cached-line (:document (:row 0 :text 0)) (:script ((:set 0 2)) ((:set 0 1)) ((:set 0 0))))
+(define-regression redisplay.after-high-line.equals-plain-output.word-in-a-border
+    redisplay.after-high-line.equals-plain-output
+  :words (:document (:row 0 :text 0)) (:script ((:set 0 2)) ((:set 0 1)) ((:set 0 0))))
 
-(define-regression redisplay.after-table.equals-plain-output.graphics
-    redisplay.after-table.equals-plain-output
-  :graphics :cached-line (:document (:row 0 :text 2)) (:script ((:set 0 1)) ((:set 0 3))))
+(define-regression redisplay.after-high-line.equals-plain-output.graphics
+    redisplay.after-high-line.equals-plain-output
+  :graphics (:document (:row 0 :text 2)) (:script ((:set 0 1)) ((:set 0 3))))
