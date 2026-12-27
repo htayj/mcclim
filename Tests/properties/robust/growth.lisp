@@ -395,8 +395,16 @@
     (:suite :mcclim.properties.repaint :function climi::region-of-rectangles)
   #'identity)
 
+(define-regression repaint.grown-pane-equals-repaint.pin-1
+  repaint.grown-pane-equals-repaint :plain ((:transform :rotation) (:adopt 38 13)))
+
 (define-regression repaint.filled-areas-are-filled.pin-1
   repaint.filled-areas-are-filled :rotation 60 50)
+
+(define-planted-defect repaint.background-follows-the-repaint
+    (:suite :mcclim.properties.repaint :function climi::background-area)
+  (lambda (sheet region)
+    (region-intersection region (climi::sheet-visible-region sheet))))
 
 (define-planted-defect repaint.slanted-rectangles-are-outlines
     (:suite :mcclim.properties.repaint
