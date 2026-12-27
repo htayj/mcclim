@@ -1,5 +1,13 @@
 (in-package "GUI-DRIVER")
 
+;;; The X server rounds the corners of a clipping mask to whole pixels, once for each region of
+;;; a slanted sheet and once for their common outline under a slanted medium. The last shape and
+;;; the picture of all shapes have such clips.
+(defun allowed-difference (index drawn)
+  (max 3 (ceiling drawn (if (and (string= (uiop:getenv "GUI_BACKEND") "clx") (<= 16 index))
+                            20
+                            100))))
+
 (defun exercise ()
   (wait-for-log "READY")
   (settle)
@@ -23,7 +31,7 @@
             for count = (diff (first pictures) (second pictures))
             for drawn = (diff "empty" (first pictures))
             do (assert (plusp drawn) () "~A ~D: nothing is drawn" name index)
-               (when (< (max 3 (ceiling drawn 100)) count)
+               (when (< (allowed-difference index drawn) count)
                  (push (list name index count drawn) wrong))))
     (assert (null wrong) () "Pixels that differ between sheet and medium: ~S" (reverse wrong)))
   (click 250 20))
