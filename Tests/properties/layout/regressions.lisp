@@ -379,6 +379,10 @@
     layout.colors.the-last-setter-wins
   #.+white+ #.+red+ #.+black+ :repaint)
 
+(define-regression layout.colors.the-last-setter-wins.update
+    layout.colors.the-last-setter-wins
+  #.+white+ #.+red+ #.+black+ :update)
+
 (define-regression layout.colors.hidden-panes-of-dialogs-follow.pin
     layout.colors.hidden-panes-of-dialogs-follow
   (nil nil nil) (#.+white+ #.+black+ (:fix :bold 14)) nil)
