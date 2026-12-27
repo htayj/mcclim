@@ -676,16 +676,20 @@
          (instance-slots (remove-if (lambda (x) (not (eq :instance (c2mop:slot-definition-allocation x)))) slots))
          (other-slots (set-difference slots instance-slots))
          (allocation-types (remove-duplicates (mapcar #'c2mop:slot-definition-allocation other-slots))))
-    (when other-slots
-      (underlining (t) (format t "~&Instance Slots~%")))
-    (present-slot-list instance-slots class)
-    (dolist (alloc allocation-types)
-      (underlining (t)
-        (format t "~&Allocation: ~A~%" (friendly-slot-allocation-type alloc)))
-      (present-slot-list (remove-if (lambda (x)
-                                      (not (eq alloc (c2mop:slot-definition-allocation x))))
-                                    other-slots)
-                         class))))
+    (flet ((present-titled (title slots)
+             (fresh-line)
+             (underlining (t) (princ title))
+             (terpri)
+             (present-slot-list slots class)
+             (fresh-line)))
+      (cond ((null other-slots)
+             (present-slot-list instance-slots class))
+            (instance-slots
+             (present-titled "Instance Slots" instance-slots)))
+      (dolist (alloc allocation-types)
+        (present-titled (format nil "Allocation: ~A" (friendly-slot-allocation-type alloc))
+                        (remove alloc other-slots
+                                :key #'c2mop:slot-definition-allocation :test-not #'eq))))))
 
 (define-command (com-show-class-slots :name "Show Class Slots"
                                       :command-table show-commands
@@ -812,32 +816,32 @@ if you are interested in fixing this."))
 			  (if (eq type :wild)
 			      nil
 			      (class-precedence type)))
-		      arg-types)))
-    (flet ((sorter (meth1 meth2)
+		      arg-types))
+        (lengths (make-hash-table :test #'eq)))
+    (labels ((superclass-count (class)
+               (or (gethash class lengths)
+                   (setf (gethash class lengths) (length (class-precedence class)))))
+             (sorter (meth1 meth2)
 	     (loop
 		for spec1 in (c2mop:method-specializers meth1)
 		for spec2 in (c2mop:method-specializers meth2)
 		for arg-type in arg-types
 		for cpl in cpls
-		for spec1-cpl = (unless (typep spec1 'c2mop:eql-specializer)
-				  (class-precedence spec1))
-		for spec2-cpl = (unless (typep spec2 'c2mop:eql-specializer)
-				  (class-precedence spec2))
 		do (cond ((eq spec1 spec2)) ;Keep going
 			 ((eq arg-type :wild)
 			  (cond ((typep spec1 'c2mop:eql-specializer)
 				 (unless (typep spec2
 						'c2mop:eql-specializer)
 				   (return-from sorter t)))
-				((typep spec1 'c2mop:eql-specializer)
+				((typep spec2 'c2mop:eql-specializer)
 				 (return-from sorter nil))
 				((subtypep spec1 spec2)
 				 (return-from sorter t))
 				((subtypep spec2 spec1)
 				 (return-from sorter nil))
 				;; Types are not related
-				(t (let ((cpl-len1 (length spec1-cpl))
-					 (cpl-len2 (length spec2-cpl)))
+				(t (let ((cpl-len1 (superclass-count spec1))
+					 (cpl-len2 (superclass-count spec2)))
 				     (cond ((> cpl-len1 cpl-len2)
 					    (return-from sorter t))
 					   ((< cpl-len1 cpl-len2)

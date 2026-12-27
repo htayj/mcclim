@@ -19,7 +19,8 @@
                 (merge-pathnames "good.png" *directory*))
 
 (defclass waiting (class-not-defined) ())
-(defclass known () ((one :initarg :one :reader known-one)))
+(defclass known () ((one :initarg :one :reader known-one)
+                    (shared :initform 6 :allocation :class)))
 (defmethod known-two ((thing known)) 2)
 (defmethod known-two ((thing waiting)) 3)
 (defmethod known-two ((thing (eql 4))) 4)

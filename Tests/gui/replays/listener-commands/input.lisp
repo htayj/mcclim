@@ -56,7 +56,9 @@
        :says (list (format nil "T~%")))
   (try ",Pop Directory" :says '("stack is now empty"))
   (try ",Show Class Slots waiting" :says '("superclass that is not defined"))
-  (try ",Show Class Slots known" :says '(":ONE"))
+  (try ",Show Class Slots known"
+       :says (list ":ONE" "SHARED" (format nil "Instance Slots~%") (format nil "Allocation: CLASS~%")))
+  (snap "slots")
   (try ",Show Class Generic Functions waiting" :says '("KNOWN-TWO"))
   (try ",Show Generic Function known-two :Methods yes" :says '("(EQL 4)" "WAITING"))
   (try ",Show Generic Function print-object :Methods yes" :says '("Primary methods"))
