@@ -146,20 +146,23 @@
            (gen-invoke-trampoline
             ',invoke-name (list stream) args body))))))
 
-;;; Tables and item lists have their upper left corner at the cursor.
+;;; Tables and item lists have their upper left corner at the cursor. It goes on after the last
+;;; cell, on a line that ends where the table ends.
 (defun format-insert-table (record stream move-cursor)
-  (cond ((null move-cursor)
-         (stream-close-text-output-record stream)
-         (setf (output-record-position record) (stream-cursor-position stream)))
-        ((eq (stream-page-direction stream) :top-to-bottom)
-         (multiple-value-bind (width height after below) (text-metrics stream " ")
-           (declare (ignore width after))
-           (let ((line-baseline (- height below))
-                 (baseline (output-record-offset-y record)))
-             (setf (output-record-position record)
-                   (values (bounding-rectangle-min-x record)
-                           (- baseline (max line-baseline baseline))))))))
-  (format-insert-record record stream move-cursor))
+  (stream-close-text-output-record stream)
+  (setf (output-record-position record) (stream-cursor-position stream))
+  (format-insert-record record stream nil)
+  (when (and move-cursor (not (null-bounding-rectangle-p record)))
+    (move-cursor-to-last-line record stream)))
+
+(defun line-of-text-height (stream)
+  (- (stream-line-height stream) (stream-vertical-spacing stream)))
+
+(defun move-cursor-to-last-line (record stream)
+  (setf (stream-cursor-position stream)
+        (values (bounding-rectangle-max-x record)
+                (- (bounding-rectangle-max-y record) (line-of-text-height stream)))
+        (needs-scroll-p stream) t))
 
 (defun format-insert-record (record stream move-cursor)
   (if (null move-cursor)
