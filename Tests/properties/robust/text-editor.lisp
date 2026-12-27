@@ -69,6 +69,7 @@
       (:drag
        (destructuring-bind (x1 y1 x2 y2) arguments
          (handle-event pane (editor-pointer-event pane 'pointer-button-press-event x1 y1))
+         (handle-event pane (editor-pointer-event pane 'pointer-motion-event x1 y1))
          (handle-event pane (editor-pointer-event pane 'pointer-motion-event x2 y2))
          (classify (if (gadget-current-selection pane) :selection :no-selection))
          (handle-event pane (editor-pointer-event pane 'pointer-button-release-event x2 y2))))
