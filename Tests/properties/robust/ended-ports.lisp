@@ -11,7 +11,8 @@
   (:menu-bar nil)
   (:panes (out :application :scroll-bars nil :width 100 :height 50)
           (in :interactor :scroll-bars nil :width 100 :height 50))
-  (:layouts (default (vertically () out in))))
+  (:layouts (default (vertically () out in))
+            (other (vertically () in out))))
 
 (defun ending-now ()
   (/ (get-internal-real-time) internal-time-units-per-second))
@@ -53,6 +54,10 @@
 
 (define-ending-frame-command com-meet-lost-connection ()
   (error (ending-lost)))
+
+(define-ending-frame-command com-meet-lost-connection-again ()
+  (unwind-protect (error (ending-lost))
+    (error (ending-lost))))
 
 (defun ending-start (frame &rest options)
   "Run FRAME in a process that returns how its top level ended and the reports of a lost port,
@@ -181,11 +186,12 @@ or :UNNOTICED if the loss went through the top level."
       (holds (equal (ending-join process) '(:returned 0)))
       (ending-check-gone frame manager))))
 
-(defproperty robust.ended-port.request-that-loses-it-is-reported-once ()
+(defproperty robust.ended-port.request-that-loses-it-is-reported-once
+    ((command (gen-member 'com-meet-lost-connection 'com-meet-lost-connection-again)))
     (:suite :mcclim.properties.robust :cost :heavy)
   (with-ending-port (port manager)
     (multiple-value-bind (frame process) (ending-make-frame manager :running)
-      (execute-frame-command frame '(com-meet-lost-connection))
+      (execute-frame-command frame (list command))
       (holds (equal (ending-join process) '(:returned 1)))
       (holds (not (climi::port-alive-p port)))
       ;; The process of the frame does not see the ports of this test.
@@ -228,6 +234,52 @@ or :UNNOTICED if the loss went through the top level."
         (holds (< 1 (- (ending-now) start) 8)))
       (holds (not (climi::port-alive-p port)))
       (holds (frame-manager frame) "the sheets were taken from a command that runs")
+      (sb-thread:signal-semaphore (ending-gate frame))
+      (holds (equal (ending-join process) '(:returned 0)))
+      (ending-check-gone frame manager)
+      (ending-check-runs-again frame))))
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defparameter *ending-operations*
+    '(destroy-frame frame-exit shrink-frame disable-frame raise-frame bury-frame layout-frame
+      disown-frame frame-current-layout)))
+
+(defun ending-operate (operation frame manager)
+  "Return the condition when OPERATION does not return."
+  (handler-case (progn
+                  (case operation
+                    (disown-frame (disown-frame manager frame))
+                    (frame-current-layout (setf (frame-current-layout frame) 'other))
+                    (t (funcall operation frame)))
+                  nil)
+    (climi::port-is-terminated () nil)
+    (error (condition) condition)))
+
+(defproperty robust.ended-port.leaves-frames-that-can-be-used
+    ((way (gen-member :destroy :lose))
+     (state (gen-member :disabled :enabled :shrunk))
+     (operations (list (apply #'gen-member *ending-operations*) :min-length 1 :max-length 3)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "What a program may still call on a frame after the end of its port."
+  (with-ending-port (port manager)
+    (let ((frame (ending-make-frame manager state)))
+      (ending-end port way)
+      (loop for operation in operations
+            do (classify operation)
+               (holds (null (ending-operate operation frame manager)))
+               (ending-check-gone frame manager))
+      (ending-check-runs-again frame))))
+
+(defproperty robust.ended-port.leaves-running-frames-that-can-be-used
+    ((operation (apply #'gen-member *ending-operations*)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "The same while a command keeps the panes of the frame."
+  (with-ending-port (port manager)
+    (multiple-value-bind (frame process) (ending-make-frame manager :running)
+      (ending-make-busy frame)
+      (let ((climi::*port-release-seconds* 1/10))
+        (destroy-port port))
+      (holds (null (ending-operate operation frame manager)))
       (sb-thread:signal-semaphore (ending-gate frame))
       (holds (equal (ending-join process) '(:returned 0)))
       (ending-check-gone frame manager)
@@ -337,7 +389,12 @@ or :UNNOTICED if the loss went through the top level."
     robust.ended-port.loss-while-a-frame-opens-is-reported-once)
 
 (define-regression robust.ended-port.request-that-loses-it-is-reported-once.pin
-    robust.ended-port.request-that-loses-it-is-reported-once)
+    robust.ended-port.request-that-loses-it-is-reported-once
+  com-meet-lost-connection)
+
+(define-regression robust.ended-port.request-that-loses-it-is-reported-once.in-the-cleanup
+    robust.ended-port.request-that-loses-it-is-reported-once
+  com-meet-lost-connection-again)
 
 (define-regression robust.ended-port.disowns-its-frames.running-frames-are-not-told
     robust.ended-port.disowns-its-frames
@@ -350,6 +407,23 @@ or :UNNOTICED if the loss went through the top level."
 (define-regression robust.ended-port.disowns-its-frames.lost-while-running
     robust.ended-port.disowns-its-frames
   :lose (:running))
+
+(macrolet ((pin-operations ()
+             `(progn
+                ,@(loop for operation in *ending-operations*
+                        collect `(define-regression
+                                     ,(intern (format nil "~A.~A"
+                                                      'robust.ended-port.leaves-frames-that-can-be-used
+                                                      operation))
+                                     robust.ended-port.leaves-frames-that-can-be-used
+                                   :destroy :enabled (,operation))
+                        collect `(define-regression
+                                     ,(intern (format nil "~A.~A"
+                                                      'robust.ended-port.leaves-running-frames-that-can-be-used
+                                                      operation))
+                                     robust.ended-port.leaves-running-frames-that-can-be-used
+                                   ,operation)))))
+  (pin-operations))
 
 (define-regression robust.ended-port.takes-no-new-frames.ended-ports-take-frames
     robust.ended-port.takes-no-new-frames
