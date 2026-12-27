@@ -264,8 +264,12 @@
 
 (defmethod gadget-active-p ((gadget menu-button-leaf-pane))
   (if-let ((command-name (slot-value gadget 'command-name)))
-    (and (command-enabled command-name (pane-frame gadget))
-         (call-next-method))
+    (let* ((frame (pane-frame gadget))
+           (table (frame-table-under-dialog frame)))
+      (and (if table
+               (command-enabled command-name frame table)
+               (command-enabled command-name frame))
+           (call-next-method)))
     (call-next-method)))
 
 (defmethod pane-popup-panes ((pane menu-button-submenu-pane))
