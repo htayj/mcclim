@@ -275,8 +275,7 @@ and the top level sheet of FRAME if that is the owner of the queue.")
   (loop for (nil . pane) in (frame-panes-for-layout frame)
         for parent = (sheet-parent pane)
         when parent
-          do (sheet-disown-child parent pane))
-  (setf (frame-panes-for-layout frame) nil))
+          do (sheet-disown-child parent pane)))
 
 (defun adopt-frame-panes (fm frame layout)
   (declare (ignore layout))
@@ -319,12 +318,27 @@ and the top level sheet of FRAME if that is the owner of the queue.")
             (move-sheet tpl-sheet x y))
           (%layout-sheet tpl-sheet w h))))))
 
+(defun map-over-named-panes (function frame)
+  "Call FUNCTION on every pane inside the named panes of FRAME, whatever its layout."
+  (loop for (nil . pane) in (frame-panes-for-layout frame)
+        do (map-over-sheets (lambda (sheet)
+                              (when (typep sheet 'basic-pane)
+                                (funcall function sheet)))
+                            pane)))
+
 (defmethod generate-panes
     ((fm standard-frame-manager) (frame standard-application-frame))
+  (map-over-named-panes (lambda (pane)
+                          (setf (pane-awaits-layout-p pane) t))
+                        frame)
   (disown-frame-panes fm frame)
+  (map-over-named-panes #'note-pane-in-new-layout frame)
   (funcall (frame-panes-constructor frame) fm frame)
   (funcall (frame-layout-constructor frame) fm frame)
   (adopt-frame-panes fm frame (frame-current-layout frame))
+  (map-over-named-panes (lambda (pane)
+                          (setf (pane-awaits-layout-p pane) (not (sheet-grafted-p pane))))
+                        frame)
   ;; Update frame-current-panes and the special pane slots.
   (update-frame-pane-lists frame))
 

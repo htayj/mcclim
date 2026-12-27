@@ -1,0 +1,86 @@
+;;; A frame whose panes stay the same ones when its layout changes.
+
+(in-package "CLIM-USER")
+
+(defmacro button (id function)
+  `(make-pane 'push-button :id ,id :label ,(string-capitalize id) :activate-callback ,function))
+
+(defun to-layout (layout)
+  (lambda (gadget)
+    (setf (frame-current-layout (pane-frame gadget)) layout)))
+
+(define-application-frame kept-panes ()
+  ((out :accessor out-pane)
+   (field :accessor field-pane)
+   (logged :initform nil :accessor logged-layout))
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (talk :interactor :height 100 :width 500)
+          (out :application :height 150 :width 500 :display-time nil)
+          (field (make-pane 'text-field :id :field))
+          (buttons (horizontally ()
+                     (button :all (to-layout 'all))
+                     (button :few (to-layout 'few))
+                     (button :turned (to-layout 'turned))
+                     (button :write 'write-lines)
+                     (button :down 'scroll-down)
+                     (button :paint 'paint-again)
+                     (button :tell 'tell)
+                     (button :quit (lambda (gadget) (frame-exit (pane-frame gadget)))))))
+  (:layouts (all (vertically () talk out field buttons))
+            (few (vertically () talk buttons))
+            (turned (vertically () buttons field out talk)))
+  (:geometry :left 0 :top 0 :width 600 :height 400))
+
+(defun log-places (frame)
+  (map-over-sheets
+   (lambda (sheet)
+     (when (typep sheet '(or text-field push-button))
+       (multiple-value-bind (x y)
+           (transform-position (sheet-native-transformation sheet)
+                               (/ (bounding-rectangle-width sheet) 2)
+                               (/ (bounding-rectangle-height sheet) 2))
+         (gui-log:note "PLACE ~(~A~) ~D ~D" (gadget-id sheet) (round x) (round y)))))
+   (frame-top-level-sheet frame)))
+
+(defmethod read-frame-command :before ((frame kept-panes) &key &allow-other-keys)
+  (let ((layout (frame-current-layout frame)))
+    (unless (eq layout (logged-layout frame))
+      (unless (logged-layout frame)
+        (setf (out-pane frame) (get-frame-pane frame 'out)
+              (field-pane frame) (find-pane-named frame 'field)))
+      (setf (logged-layout frame) layout)
+      (log-places frame)
+      (gui-log:note "LAYOUT ~(~A~)" layout))))
+
+(defvar *line* 0)
+
+(defun write-lines (gadget)
+  (let ((out (out-pane (pane-frame gadget))))
+    (loop repeat 20
+          do (with-drawing-options (out :ink (if (evenp *line*) +blue+ +black+))
+               (format out "line ~D~%" (incf *line*))))
+    (force-output out)
+    (gui-log:note "WRITTEN ~D" *line*)))
+
+(defun scroll-down (gadget)
+  (let ((out (out-pane (pane-frame gadget))))
+    (scroll-extent out 0 (+ 20 (bounding-rectangle-min-y (pane-viewport-region out))))
+    (gui-log:note "SCROLLED")))
+
+(defun paint-again (gadget)
+  (repaint-sheet (frame-top-level-sheet (pane-frame gadget)) +everywhere+)
+  (gui-log:note "PAINTED"))
+
+(defun tell (gadget)
+  (let* ((frame (pane-frame gadget)) (out (out-pane frame)) (lines 0))
+    (labels ((visit (record)
+               (if (typep record 'displayed-output-record)
+                   (incf lines)
+                   (map-over-output-records #'visit record))))
+      (visit (stream-output-history out)))
+    (gui-log:note "TELL ~S ~D ~D" (gadget-value (field-pane frame)) lines
+                  (round (bounding-rectangle-min-y (pane-viewport-region out))))))
+
+(run-frame-top-level (make-application-frame 'kept-panes :frame-manager (find-frame-manager)))
+(gui-log:note "CLOSED")

@@ -681,6 +681,14 @@ and leave FRAME and the frames that called it."))
     (unless (process-running-p (frame-runner frame))
       (setf (frame-runner frame) (current-process)))))
 
+(defun frame-focused-sheet (frame)
+  "The sheet with the keyboard, if it is in the window of FRAME."
+  (when-let* ((window (frame-top-level-sheet frame))
+              (port (port window))
+              (sheet (port-keyboard-input-focus port)))
+    (when (sheet-ancestor-p sheet window)
+      sheet)))
+
 (defun run-taken-frame (frame port continuation)
   "Open FRAME, call CONTINUATION until the top level returns, and close FRAME."
   (let ((*application-frame* frame)
@@ -689,7 +697,8 @@ and leave FRAME and the frames that called it."))
         (*input-wait-test* #'input-context-wait-test)
         (*input-wait-handler* #'input-context-wait-handler)
         (*pointer-button-press-handler* #'input-context-button-press-handler)
-        (original-state (frame-state frame)))
+        (original-state (frame-state frame))
+        (focus-before nil))
     (declare (special *input-context* *input-wait-test* *input-wait-handler*
                       *pointer-button-press-handler*))
     (letf (((frame-process frame) (current-process))
@@ -707,6 +716,7 @@ and leave FRAME and the frames that called it."))
                             (eq (frame-state frame) :shrunk))
                   (open-frame frame))
                 (loop named run-frame-loop
+                      with focused = nil
                       for query-io = (frame-query-io frame)
                       for *default-frame-manager* = (frame-manager frame)
                       until (frame-ended-p frame)
@@ -715,6 +725,7 @@ and leave FRAME and the frames that called it."))
                                ((frame-layout-changed
                                   (lambda (condition)
                                     (declare (ignore condition))
+                                    (setf focused (frame-focused-sheet frame))
                                     (return-from run-frame-iter)))
                                 (frame-exit
                                   (lambda (condition)
@@ -723,11 +734,16 @@ and leave FRAME and the frames that called it."))
                              (invoke-with-top-level-restart
                               frame
                               (lambda ()
+                                (when-let ((sheet (or (shiftf focused nil) query-io)))
+                                  (let ((present (frame-focused-sheet frame)))
+                                    (unless (eq sheet present)
+                                      (let ((before (stream-set-input-focus sheet)))
+                                        (unless present
+                                          (orf focus-before before))))))
                                 (return-from run-frame-loop
-                                  (if query-io
-                                      (with-input-focus (query-io)
-                                        (funcall continuation))
-                                      (funcall continuation)))))))))
+                                  (funcall continuation))))))))
+           (when focus-before
+             (stream-set-input-focus focus-before))
            (setf (frame-process frame) nil)
            (if (or (eq original-state :disowned)
                    (eq (frame-ending-p frame) :destroy))

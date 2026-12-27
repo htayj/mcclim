@@ -44,7 +44,7 @@ process has degrafted SHEET."
     (continuation (sheet sheet-with-medium-mixin))
   (if-let ((sheet-medium (sheet-medium sheet)))
     (funcall continuation sheet-medium)
-    (if-let ((port (port sheet)))
+    (if-let ((port (sheet-medium-port sheet)))
       (let ((new-medium (allocate-medium port sheet)))
         (unwind-protect
              (progn

@@ -147,6 +147,8 @@ that name is defined with DEFINE-PANE-TYPE.")
              (frame-top-level-sheet frame)
            (changing-space-requirements ()
              (with-look-and-feel-realization (fm frame)
+               (disown-frame-panes fm frame)
+               (setf (frame-panes-for-layout frame) nil)
                (generate-panes fm frame))
              (layout-frame frame width height)))
          ;; This is to ensure that we start a new iteration of the top-level

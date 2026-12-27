@@ -113,6 +113,9 @@
     :initform 0
     :reader   pane-y-spacing
     :type     (or null spacing-value))
+   (first-size-options
+    :accessor pane-first-size-options
+    :documentation "The values that the slots in *SIZE-OPTION-SLOTS* had when the pane was made.")
    (align-x
     :initarg :align-x
     :reader pane-align-x
@@ -143,6 +146,25 @@
         (t
          (setf (slot-value instance 'x-spacing) spacing
                (slot-value instance 'y-spacing) spacing))))
+
+(defparameter *size-option-slots*
+  '(user-width user-min-width user-max-width user-height user-min-height user-max-height))
+
+(defmethod initialize-instance :after ((pane space-requirement-options-mixin) &key)
+  (setf (pane-first-size-options pane)
+        (mapcar (curry #'slot-value pane) *size-option-slots*)))
+
+(defgeneric note-pane-in-new-layout (pane)
+  (:documentation "Called when the layout of the frame changes and before PANE, which was made for
+an earlier layout, gets its place in the new one.")
+  (:method (pane)
+    (declare (ignore pane))
+    nil))
+
+(defmethod note-pane-in-new-layout :after ((pane space-requirement-options-mixin))
+  (loop for slot in *size-option-slots*
+        for value in (pane-first-size-options pane)
+        do (setf (slot-value pane slot) value)))
 
 (defclass standard-space-requirement-options-mixin (space-requirement-options-mixin)
   ())
@@ -252,6 +274,9 @@
     :accessor pane-space-requirement
     :initform nil
     :documentation "The cache of the space requirements of the pane. NIL means: need to recompute.") ))
+
+(defmethod note-pane-in-new-layout :after ((pane layout-protocol-mixin))
+  (setf (pane-space-requirement pane) nil))
 
 (defvar *sheet-in-layout* nil
   "The top-level sheet for whose panes the current process computes the size or the place.")
