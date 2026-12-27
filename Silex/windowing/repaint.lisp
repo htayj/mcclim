@@ -183,7 +183,8 @@ A pixel at a slanted edge would be painted over only in part."
 ;;; A process that holds the lock of an output history must not wait for the lock of a
 ;;; mirror: a repaint locks the mirror first and the histories in the window afterwards.
 (defvar *deferred-repaints* nil
-  "NIL, or a list of one list of (sheet . region) to repaint when the locks are released.")
+  "NIL, or a list of what to do when the locks are released: a list of (sheet . region) to
+repaint and a list of the sheets that are shown whole after it.")
 
 (defun defer-repaint (sheet region)
   (let ((entry (assoc sheet (first *deferred-repaints*))))
@@ -191,14 +192,23 @@ A pixel at a slanted edge would be painted over only in part."
         (region-union-f (cdr entry) region)
         (push (cons sheet region) (first *deferred-repaints*)))))
 
+(defun note-sheet-repainted-whole (sheet)
+  (setf (sheet-shown-whole-p sheet) (not *deferred-repaints*))
+  (when *deferred-repaints*
+    (pushnew sheet (second *deferred-repaints*))))
+
 (defun invoke-with-deferred-repaints (continuation)
   (if *deferred-repaints*
       (funcall continuation)
-      (let ((repaints (list '())))
+      (let ((repaints (list '() '())))
+        (declare (dynamic-extent repaints))
         (unwind-protect (let ((*deferred-repaints* repaints))
                           (funcall continuation))
-          (loop for (sheet . region) in (reverse (first repaints))
-                do (dispatch-repaint sheet region))))))
+          (when (first repaints)
+            (loop for (sheet . region) in (reverse (first repaints))
+                  do (dispatch-repaint sheet region))
+            (mapc #'note-sheet-repainted-whole
+                  (remove-if-not #'sheet-viewable-p (second repaints))))))))
 
 (defmacro with-deferred-repaints (() &body body)
   "Evaluate BODY. What it repaints at once otherwise is repainted after it, however it ends."
@@ -364,7 +374,7 @@ SHEET-MIRROR-REPAINTS before the move."
                                   (transform-region old-transformation old-region))
                                  (rounded-bounding-rectangle
                                   (transform-region new-transformation new-region))))
-              (setf (sheet-shown-whole-p sheet) (not *deferred-repaints*))))))))
+              (note-sheet-repainted-whole sheet)))))))
 
 (defmethod (setf sheet-region) :around (new-region (sheet basic-sheet))
   (let ((old-region (sheet-region sheet)))
