@@ -684,10 +684,11 @@ the associated sheet can be determined."
   (unless (typep record 'compound-output-record)
     (return-from tree-recompute-extent-aux))
   (unless (zerop (output-record-count record))
-    (map-over-output-records (lambda (child)
-                               (tree-recompute-extent-aux child)
-                               (note-child-edges-set record child))
-                             record)
+    (flet ((recompute-child (child)
+             (tree-recompute-extent-aux child)
+             (note-child-edges-set record child)))
+      (declare (dynamic-extent #'recompute-child))
+      (map-over-output-records #'recompute-child record))
     (multiple-value-bind (x1 y1 x2 y2) (%tree-recompute-extent* record)
       (set-output-record-origin record x1 y1)
       (setf (rectangle-edges* record) (values x1 y1 x2 y2)))))
@@ -840,6 +841,24 @@ the associated sheet can be determined."
     (setf (tree-output-record-entry-cached-rectangle entry) nil)
     (spatial-trees:insert entry rtree)))
 
+;;; All children moved by the same distance, so the tree keeps its shape.
+(defun refresh-moved-entries (record &aux (tree (%tree-record-children record)))
+  (labels ((refresh-entry (leaf-entry)
+             (let ((entry (spatial-trees-impl::leaf-node-entry-datum leaf-entry)))
+               (setf (tree-output-record-entry-cached-rectangle entry) nil
+                     (spatial-trees-impl::leaf-node-entry-rectangle leaf-entry)
+                     (%output-record-entry-to-spatial-tree-rectangle entry))))
+           (visit (node)
+             (let ((children (spatial-trees-protocol:children node)))
+               (mapc (if (typep node 'spatial-trees-protocol:spatial-tree-leaf-node)
+                         #'refresh-entry
+                         #'visit)
+                     children)
+               (when (and children (slot-boundp node 'spatial-trees-impl::mbr))
+                 (setf (slot-value node 'spatial-trees-impl::mbr)
+                       (spatial-trees-impl::minimum-bound-of children tree))))))
+    (visit (spatial-trees-protocol:root-node tree))))
+
 ;;; An entry is never smaller than its record, but it can be larger: the extent of a
 ;;; clipped record shrinks after its parent was told. So the entries only say where to look.
 (defun outermost-edge (tree index)
@@ -909,8 +928,7 @@ the associated sheet can be determined."
 (defmethod* (setf output-record-position) :after
   (nx ny (record standard-tree-output-record))
   (declare (ignore nx ny))
-  (dolist (child (output-record-children record))
-    (%refresh-entry-in-children-cache record child)))
+  (refresh-moved-entries record))
 
 (defmethod clear-output-record ((record standard-tree-output-record))
   (map nil (lambda (child)
@@ -2565,6 +2583,13 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
     (when deleted
       (decf (element-count map)))))
 
+(defun delete-record-from-map (map record)
+  "Remove RECORD from MAP, unless another record has taken the place of its unique id."
+  (let ((id (output-record-unique-id record))
+        (test (output-record-id-test record)))
+    (when (eq record (get-from-map map id test))
+      (delete-from-map map id test))))
+
 
 
 ;;; Updating output record.
@@ -2718,9 +2743,7 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
   (declare (ignore record errorp))
   (let ((pcache (parent-cache child)))
     (unless (eql pcache *current-updating-output*)
-      (delete-from-map pcache
-                       (output-record-unique-id child)
-                       (output-record-id-test child)))))
+      (delete-record-from-map pcache child))))
 
 (defmethod clear-output-record :after ((obj standard-updating-output-record))
   (clear-map obj))

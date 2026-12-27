@@ -6,6 +6,9 @@
 (define-backend-regression backend.port.modifier-state.pin-1
   backend.port.modifier-state 1)
 
+(define-backend-regression backend.port.ends-quietly.several
+  backend.port.ends-quietly 5 20)
+
 (define-backend-regression backend.port.timeout.zero backend.port.timeout 0)
 (define-backend-regression backend.port.timeout.short backend.port.timeout 30)
 
@@ -16,7 +19,7 @@
 (define-backend-regression backend.port.wait-function-comes-first.zero-timeout
   backend.port.wait-function-comes-first 0)
 
-(define-backend-regression backend.port.wait-function-ends-the-wait.second-answer
+(define-backend-regression backend.port.wait-function-ends-the-wait.at-the-timeout
   backend.port.wait-function-ends-the-wait 1)
 
 (define-backend-regression backend.graft.found-again.twice
@@ -51,3 +54,18 @@
 (define-backend-regression backend.refusal.grab.multiple-window backend.refusal.grab t)
 (define-backend-regression backend.refusal.grab-is-silent.pin-1
   backend.refusal.grab-is-silent nil)
+
+(define-backend-regression backend.window.icon.indexed-later backend.window.icon :none :indexed)
+(define-backend-regression backend.window.icon.indexed-first backend.window.icon :indexed :image)
+(define-backend-regression backend.window.icon.stencil backend.window.icon :none :stencil)
+(define-backend-regression backend.window.wrong-icon-hurts-only-the-caller.color
+  backend.window.wrong-icon-hurts-only-the-caller :color)
+(define-backend-regression backend.window.icon-keeps-its-colors.indexed
+  backend.window.icon-keeps-its-colors :indexed :stencil)
+(define-backend-regression backend.window.icon-keeps-its-colors.stencil
+  backend.window.icon-keeps-its-colors :stencil :tile)
+(define-backend-regression backend.window.icon-keeps-its-colors.image
+  backend.window.icon-keeps-its-colors :image :several)
+(define-regression backend.image-of-a-pattern.indexed backend.image-of-a-pattern :indexed)
+(define-regression backend.image-of-a-pattern.stencil backend.image-of-a-pattern :stencil)
+(define-regression backend.image-of-a-pattern.tile backend.image-of-a-pattern :tile)

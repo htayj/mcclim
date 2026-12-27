@@ -1,0 +1,27 @@
+(in-package "GUI-DRIVER")
+
+(defun window-size ()
+  (loop with line = (third (xd "getwindowgeometry" *win*))
+        for number in (uiop:split-string (subseq line (+ 2 (position #\: line))) :separator "x")
+        collect (parse-integer number)))
+
+(defun size-after (command)
+  "The size of the window after COMMAND, which is also what the frame thinks."
+  (enter command)
+  (let ((prefix (format nil "SIZE ~A " command)))
+    (wait-for-log prefix)
+    (let* ((log (app-log))
+           (size (read-from-string log t nil :start (+ (search prefix log) (length prefix)))))
+      (format t "~&~A: frame ~S, window ~S~%" command size (window-size))
+      (assert (equal size (window-size)))
+      size)))
+
+(defun exercise ()
+  (loop for (command width height) in '(("Opened" 360 240) ("Space" 420 260)
+                                        ("Larger" 450 280) ("Smaller" 200 100))
+        for (w h) = (size-after command)
+        do (unless (equal (window-manager) "i3")
+             (assert (and (<= width w (+ width 4)) (<= height h (+ height 4))) ()
+                     "~A: ~D x ~D instead of ~D x ~D" command w h width height)))
+  (enter "Quit")
+  (wait-for-log "STOPPED"))

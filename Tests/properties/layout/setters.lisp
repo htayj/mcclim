@@ -8,7 +8,7 @@
 
 (defun note-setter-drawing (medium &rest operation)
   (when *setter-drawing*
-    (push (list* (sheet-pretty-name (medium-sheet medium))
+    (push (list* (setter-sheet-name (medium-sheet medium))
                  (if (eq (medium-ink medium) +foreground-ink+)
                      (medium-foreground medium)
                      (medium-ink medium))
@@ -22,7 +22,7 @@
   (when *drawn-edges*
     (push (list left top right bottom) (rest *drawn-edges*))))
 
-(defun sheet-pretty-name (sheet)
+(defun setter-sheet-name (sheet)
   (if (panep sheet) (pane-name sheet) (type-of sheet)))
 
 (defmethod medium-draw-text* :before

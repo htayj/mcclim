@@ -26,6 +26,9 @@ process. Between the two the frame needs real input:
 | `subset` | Return | `(:RED :BLUE)`, type `(SUBSET-COMPLETION (:RED :GREEN :BLUE))` |
 | `subset-nil`, `sequence-nil` | Return | `NIL` |
 | `sequence-bare` | Return | none, `accept` goes on waiting |
+| `gesture` | pointer to (200, 130), to (240, 150), to (900, 700) | nothing returned; the default handler is `NIL` |
+| | click at (200, 130) | one `POINTER-BUTTON-PRESS-EVENT`, nothing for the release |
+| | `x`, `q` | the characters |
 | `wrapped` | click at (300, 400), a number, Return | see below |
 | `highlight` | pointer to (130, 95), on the presentation | `:HIGHLIGHT` |
 | | pointer to (900, 700), outside of the frame | `:UNHIGHLIGHT` |

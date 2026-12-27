@@ -53,22 +53,53 @@
   (when (eq (pane-display-time pane) t)
     (setf (pane-needs-redisplay pane) t)))
 
-(defmethod (setf pane-foreground) :after (ink (pane clim-stream-pane))
-  (when-let ((medium (%sheet-medium pane)))
-    (setf (medium-foreground medium) ink)))
+(defmethod initialize-instance :after ((pane clim-stream-pane) &key)
+  (let ((style (pane-text-style pane)))
+    (multiple-value-call #'set-stream-colors pane (pane-colors pane))
+    (setf (slot-value pane 'text-style) style
+          (stream-own-text-style pane) style)))
 
-(defmethod (setf pane-background) :after (ink (pane clim-stream-pane))
+(defun set-stream-colors (pane foreground background &rest source)
+  "Let the media that record the output of PANE follow these colors. Return them as a list."
+  (declare (ignore source))
+  (let ((colors (stream-own-colors pane)))
+    (cond ((and colors
+                (eq foreground (first colors))
+                (eq background (second colors)))
+           colors)
+          (t
+           (setf (slot-value pane 'foreground) foreground
+                 (slot-value pane 'background) background
+                 (stream-own-colors pane) (list foreground background))))))
+
+(defmethod pane-default-colors ((pane clim-stream-pane))
+  (values +black+ +white+))
+
+(defmethod make-context-medium ((pane clim-stream-pane))
+  (let ((medium (call-next-method)))
+    (let ((colors (multiple-value-call #'set-stream-colors pane (pane-colors pane))))
+      (setf (medium-foreground medium) (first colors)
+            (medium-background medium) (second colors)
+            (followed-colors medium) colors))
+    medium))
+
+(defmethod adopt-colors ((pane clim-stream-pane) foreground background)
+  (set-stream-colors pane foreground background)
   (when-let ((medium (%sheet-medium pane)))
-    (setf (medium-background medium) ink)))
+    (setf (medium-foreground medium) foreground
+          (medium-background medium) background)))
+
+(defvar *stream-text-style-lock* (make-lock "text styles of stream panes"))
 
 (defmethod adopt-text-style ((pane clim-stream-pane) text-style)
-  (let ((old-style (stream-own-text-style pane))
-        (medium (%sheet-medium pane)))
-    (setf (stream-own-text-style pane) text-style)
-    (when (eq old-style (graphics-state-text-style pane))
-      (setf (graphics-state-text-style pane) text-style))
-    (when (and medium (eq old-style (medium-text-style medium)))
-      (setf (medium-text-style medium) text-style))))
+  (with-lock-held (*stream-text-style-lock*)
+    (let ((old-style (stream-own-text-style pane))
+          (medium (%sheet-medium pane)))
+      (setf (stream-own-text-style pane) text-style)
+      (when (eq old-style (graphics-state-text-style pane))
+        (setf (graphics-state-text-style pane) text-style))
+      (when (and medium (eq old-style (medium-text-style medium)))
+        (setf (medium-text-style medium) text-style)))))
 
 (defmethod (setf stream-output-history) :around (history (pane clim-stream-pane))
   (let ((old-history (stream-output-history pane)))
@@ -325,12 +356,14 @@
           :accessor title-string))
   (:default-initargs :display-time t
                      :title-string "Default Title"
-                     :text-style (make-text-style :serif :bold :very-large)
                      :display-function 'display-title
                      :width :compute
                      :max-width +fill+
                      :height :compute
                      :end-of-line-action :allow))
+
+(defmethod pane-default-text-style ((pane title-pane))
+  (make-text-style :serif :bold :very-large))
 
 (defmethod display-title (frame (pane title-pane))
   (declare (ignore frame))
@@ -358,11 +391,15 @@
    :min-height '(2 :line)
    :max-height '(2 :line)
    :text-margins '(:top 0 :bottom 0)
-   :text-style (make-text-style :sans-serif :roman :normal)
-   :foreground *default-pointer-documentation-foreground*
-   :background *default-pointer-documentation-background*
    :end-of-line-action :allow
    :end-of-page-action :allow))
+
+(defmethod pane-default-colors ((pane pointer-documentation-pane))
+  (values *default-pointer-documentation-foreground*
+          *default-pointer-documentation-background*))
+
+(defmethod pane-default-text-style ((pane pointer-documentation-pane))
+  (make-text-style :sans-serif :roman :normal))
 
 
 ;;; Constructors

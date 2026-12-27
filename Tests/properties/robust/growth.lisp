@@ -417,3 +417,123 @@
 (define-regression repaint.grown-pane-equals-repaint.pin-2
   repaint.grown-pane-equals-repaint
   :plain ((:transform :scaling) (:resize 102 21) (:transform :rotation)))
+
+(defun thin-region (kind direction place)
+  "A region along the line at PLACE, thinner than any shade of a pixel."
+  (let ((line (if (eq direction :horizontal)
+                  (make-line* 10 place 90 place)
+                  (make-line* place 10 place 90))))
+    (ecase kind
+      (:line line)
+      (:bounds (bounding-rectangle line))
+      (:thousandth
+       (let ((start (- place 1/2000)) (end (+ place 1/2000)))
+         (if (eq direction :horizontal)
+             (make-rectangle* 10 start 90 end)
+             (make-rectangle* start 10 end 90)))))))
+
+(defproperty repaint.thin-requests-are-painted
+    ((request (gen-member '(:pane :line) '(:pane :bounds) '(:pane :thousandth)
+                          '(:parent :line) '(:parent :thousandth)))
+     (direction (gen-member :horizontal :vertical))
+     (place (gen-integer-in 5 90)) (small-units (gen-boolean)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "Only what rounding leaves of a wider request may be left out."
+  (classify request)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (destructuring-bind (target kind) request
+       (let* ((pane (growth-session-pane session))
+              (window (growth-session-window session))
+              (image (robust-window-image window))
+              (scale (if small-units 1/1000 1))
+              (region (transform-region (make-scaling-transformation (/ scale) (/ scale))
+                                        (thin-region kind direction (+ place 1/2)))))
+         (setf (sheet-transformation pane)
+               (compose-transformations (make-translation-transformation 20 20)
+                                        (make-scaling-transformation scale scale))
+               (sheet-region pane)
+               (make-rectangle* 0 0 (/ 100 scale) (/ 100 scale)))
+         (robust-fill-image image 0 0 (image-width image) (image-height image))
+         (holds (robust-differences
+                 window
+                 (lambda ()
+                   (if (eq target :pane)
+                       (dispatch-repaint pane region)
+                       (dispatch-repaint (growth-session-board session)
+                                         (transform-region (sheet-transformation pane)
+                                                           region)))))))))))
+
+(define-regression repaint.thin-requests-are-painted.horizontal-line
+  repaint.thin-requests-are-painted (:parent :line) :horizontal 20 nil)
+
+(define-regression repaint.thin-requests-are-painted.vertical-line
+  repaint.thin-requests-are-painted (:parent :line) :vertical 20 nil)
+
+(define-regression repaint.thin-requests-are-painted.small-units
+  repaint.thin-requests-are-painted (:parent :line) :horizontal 20 t)
+
+(define-regression repaint.thin-requests-are-painted.no-height
+  repaint.thin-requests-are-painted (:pane :bounds) :horizontal 20 nil)
+
+(define-regression repaint.thin-requests-are-painted.no-width-in-small-units
+  repaint.thin-requests-are-painted (:pane :bounds) :vertical 20 t)
+
+(define-regression repaint.thin-requests-are-painted.thousandth
+  repaint.thin-requests-are-painted (:parent :thousandth) :vertical 20 t)
+
+(define-regression repaint.thin-requests-are-painted.pin-1
+  repaint.thin-requests-are-painted (:parent :thousandth) :horizontal 5 t)
+
+(define-planted-defect repaint.thin-requests-are-left-out
+    (:suite :mcclim.properties.repaint :function climi::left-over-p)
+  (lambda (sheet shown visible region)
+    (declare (ignore visible region))
+    (call-original sheet shown +everywhere+ +everywhere+)))
+
+(defvar *repainted-sheets*)
+
+(defclass repaint-noting-pane (growth-pane) ())
+
+(defmethod handle-repaint :before ((pane repaint-noting-pane) region)
+  (declare (ignore region))
+  (when (boundp '*repainted-sheets*)
+    (push pane *repainted-sheets*)))
+
+(defproperty repaint.neighbour-of-a-rounded-edge-stays
+    ((place (gen-integer-in 0 240)) (size (gen-integer-in 3 240))
+     (direction (gen-member :vertical :horizontal)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "A pane that is repainted leaves the one before it alone. Both have edges at thirds, in floats."
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let* ((frame (growth-session-frame session))
+            (start (/ (float place 1.0) 3))
+            (length (/ (float size 1.0) 3))
+            (end (/ (float (+ place size) 1.0) 3)))
+       (flet ((adopt (start length)
+                (let ((pane (with-look-and-feel-realization ((frame-manager frame) frame)
+                              (make-pane 'repaint-noting-pane))))
+                  (sheet-adopt-child (growth-session-board session) pane)
+                  (if (eq direction :vertical)
+                      (move-and-resize-sheet pane 80 start 30 length)
+                      (move-and-resize-sheet pane start 80 length 30))
+                  pane)))
+         (let ((first (adopt start length))
+               (second (adopt end 30.0))
+               (*repainted-sheets* '()))
+           (dispatch-repaint second +everywhere+)
+           (holds (member second *repainted-sheets*))
+           (holds (not (member first *repainted-sheets*)))))))))
+
+(define-regression repaint.neighbour-of-a-rounded-edge-stays.below
+  repaint.neighbour-of-a-rounded-edge-stays 184 193 :vertical)
+
+(define-regression repaint.neighbour-of-a-rounded-edge-stays.beside
+  repaint.neighbour-of-a-rounded-edge-stays 188 6 :horizontal)
+
+(define-planted-defect repaint.neighbour-of-a-rounded-edge-is-repainted
+    (:suite :mcclim.properties.repaint :function climi::left-over-p)
+  (constantly nil))

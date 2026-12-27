@@ -2,7 +2,9 @@
 
 (defun exercise ()
   (enter "Opened")
-  (wait-for-log "GEOMETRY opened: 0 positions, 1 sizes, window 0 0 300 200")
+  ;; A window manager chooses the place, since the frame does not.
+  (wait-for-log (format nil "GEOMETRY opened: 0 positions, 1 sizes, window~:[ 0 0 300 200~;~]"
+                        (window-manager)))
   (enter "Twice")
   (wait-for-log "GEOMETRY twice: 1 positions, 1 sizes, window 40 50 320 210")
   (enter "Move")

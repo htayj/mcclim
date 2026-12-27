@@ -54,11 +54,11 @@
   (let* ((graft (find-graft))
          (port (port graft))
          (sheet (make-instance 'probe :region (make-rectangle* 0 0 400 400)))
-         (icon (funcall (sdl2-symbol "SDL2-ENSURE-IMAGE") port
-                        (make-instance 'image-pattern
-                                       :array (make-array '(16 16)
-                                                          :element-type '(unsigned-byte 32)
-                                                          :initial-element #xff336699))
+         (pattern (make-instance 'image-pattern
+                                 :array (make-array '(16 16)
+                                                    :element-type '(unsigned-byte 32)
+                                                    :initial-element #xff336699)))
+         (icon (funcall (sdl2-symbol "SDL2-ENSURE-IMAGE") port pattern pattern
                         :synchronize t)))
     (sheet-adopt-child graft sheet)
     (gui-log:note "CLOSED-WINDOW open")

@@ -369,3 +369,16 @@ are passed to READ-BITMAP-FILE. Returns a pattern representing this file."
                   for y from y0 do
         (setf (aref array j i) (%pattern-rgba-value design x y))))
     (make-instance '%rgba-pattern :array array)))
+
+(defun image-of-pattern (pattern)
+  "An image pattern with the colors of PATTERN, for a backend that hands it to a window
+system. Nothing is drawn there, so the foreground is black and the background white."
+  (etypecase pattern
+    (image-pattern pattern)
+    (pattern
+     (let ((*foreground-ink* +black+)
+           (*background-ink* +white+))
+       (with-bounding-rectangle* (x y :width width :height height) pattern
+         (make-instance 'image-pattern
+                        :array (pattern-array
+                                (%collapse-pattern pattern x y width height))))))))

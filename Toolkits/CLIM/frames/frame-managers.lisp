@@ -329,6 +329,36 @@ and the top level sheet of FRAME if that is the owner of the queue.")
                                 (funcall function sheet)))
                             pane)))
 
+(defun frame-drawing-panes (frame)
+  "The panes that can take their colors and text style from FRAME: those of its layouts, whether
+present or not, and those of the menus and dialogs that are open for it."
+  (let ((panes '()))
+    (labels ((collect (sheet)
+               (when (typep sheet 'basic-pane)
+                 (pushnew sheet panes :test #'eq)
+                 (dolist (popup (pane-popup-panes sheet))
+                   (map-over-sheets #'collect popup)))))
+      (map-over-named-panes #'collect frame)
+      (when-let ((manager (frame-manager frame)))
+        (map-over-frames
+         (lambda (other)
+           (when (frame-called-from-p other frame)
+             (map-over-named-panes #'collect other))
+           (when-let ((sheet (frame-top-level-sheet other)))
+             (map-over-sheets
+              (lambda (sheet)
+                (when (and (typep sheet 'basic-pane)
+                           (frame-called-from-p (pane-frame sheet) frame))
+                  (collect sheet)))
+              sheet)))
+         :frame-manager manager)))
+    (nreverse panes)))
+
+(defun frame-called-from-p (frame caller)
+  (loop for waiting = frame then (frame-calling-frame waiting)
+        while (typep waiting 'standard-application-frame)
+          thereis (eq waiting caller)))
+
 (defmethod generate-panes
     ((fm standard-frame-manager) (frame standard-application-frame))
   (map-over-named-panes (lambda (pane)

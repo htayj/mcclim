@@ -1849,9 +1849,12 @@
    #:command-callback
    #:destroy-activity
    #:display-invalid-queries
+   #:frame-background
+   #:frame-foreground
    #:frame-menu-translator-documentation
    #:frame-modifier-key-documentation
    #:frame-pointer-button-documentation
+   #:frame-text-style
    #:gadget-current-selection
    #:gesture-name-button-and-modifiers
    #:gesture-name-keysym-and-modifiers
@@ -2249,6 +2252,7 @@
    ;; ports and frame managers
    #:note-input-focus-changed
    #:find-frame-type
+   #:prepare-classes
    #:note-frame-pretty-name-changed
    #:note-frame-icon-changed
    #:note-frame-command-table-changed
@@ -2353,6 +2357,7 @@
    #:set-mirror-name
    #:set-mirror-icon
    #:set-mirror-geometry
+   #:image-of-pattern
    #:put-mirror-geometry
    #:move-mirror-pixels
    ;; ~

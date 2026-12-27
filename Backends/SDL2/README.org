@@ -50,6 +50,22 @@ frames (defines a single mirror with a few basic drawing operations (and text).
 (start :clx-ttf)   ; this also works, so it is generally a testing sheet
 #+END_SRC
 
+* Saved SBCL images
+
+Load ~mcclim-sdl2~ before saving, but close all its ports first.  The save
+hook rejects an active SDL2 port.  On restart, before application init hooks,
+the backend replaces the foreign counter used by ~sdl2:push-user-event~ and
+registers all saved event names again, including application registrations.
+Pending events, native handles and threads are not restored.  Use names, not
+saved numeric event codes.  The restart hook needs the SDL2 library but no
+display.  Opening the first port starts video as usual.
+
+This works independently of ~mcclim/prepare-image~.  An older image without
+the restart hook is unsafe even if no port was open when it was saved.  Build
+a new image instead of opening a port in that image.  Run
+~scripts/test-prepare-for-save~ after an update to cl-sdl2: the restart hook
+uses its internal event tables and counter.
+
 * Introduction
 
 SDL2 is a fine choice for an interactive and portable backend. The abstraction

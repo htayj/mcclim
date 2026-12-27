@@ -1,0 +1,15 @@
+(load (merge-pathnames "../../scripts/setup.lisp" *load-truename*))
+(in-package "FORK-SCRIPTS")
+
+(handler-bind ((warning #'muffle-warning))
+  (asdf:load-system "mcclim")
+  (when (equal (uiop:getenv "MCCLIM_SPEED_BACKEND") "sdl2")
+    (asdf:load-system "mcclim-sdl2")))
+(assert-loaded-from-checkout)
+
+(unless (uiop:getenvp "MCCLIM_SPEED_BUILD")
+  (with-compilation-unit ()
+    (dolist (name '("measure.lisp" "actions.lisp"))
+      (load (merge-pathnames name *load-truename*))))
+  (uiop:symbol-call "CLIM-SPEED" "MAIN"))
+(end-run t)

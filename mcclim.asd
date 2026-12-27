@@ -63,7 +63,8 @@
 CLIM (Common Lisp Interface Manager) is an advanced graphical user
 interface management system."
   :depends-on ("mcclim/looks" "mcclim/extensions")
-  :components ((:file "Auxiliary/default-icons"))
+  :components ((:file "Auxiliary/default-icons")
+               (:file "Auxiliary/prepared-classes" :depends-on ("Auxiliary/default-icons")))
   :in-order-to ((test-op (test-op "mcclim/test"))))
 
 ;;; A system that loads the appropriate backend for the current platform.
@@ -86,6 +87,11 @@ interface management system."
 (defmethod perform :after ((op load-op) (c (eql (find-system :mcclim))))
   (pushnew :clim *features*)) ; The fact that CLIM itself is available is true when all is loaded.
 
+(defsystem "mcclim/prepare-image"
+  :description "Exercise common CLIM operations before saving an image."
+  :depends-on ("mcclim")
+  :components ((:file "Auxiliary/prepare-image")))
+
 (defsystem "mcclim/test"
   :depends-on ("mcclim"
                "mcclim-svg"
@@ -105,6 +111,7 @@ interface management system."
                              (:file "text-styles")
                              (:file "setf-star")
                              (:file "dynamic-vars")
+                             (:file "classes")
                              (:module "geometry"
                               :depends-on ("package")
                               :serial t
@@ -138,6 +145,7 @@ interface management system."
                                            (:file "stream-options")
                                            (:file "gadgets")
                                            (:file "commands")
+                                           (:file "command-loop")
                                            (:file "menus")
                                            (:file "events")
                                            (:file "stream-pointer")
@@ -183,6 +191,7 @@ interface management system."
 (defsystem "mcclim/properties"
   :depends-on ("mcclim"
                "mcclim-raster-image"
+               "mcclim-svg"
                "mcclim/test-util"
                "alexandria"
                "fiveam"
@@ -287,6 +296,7 @@ interface management system."
                                            (:file "panes")
                                            (:file "frames")
                                            (:file "setters")
+                                           (:file "colors")
                                            (:file "gadgets")
                                            (:file "planted")
                                            (:file "regressions")))
@@ -315,9 +325,11 @@ interface management system."
                               :serial t
                               :components ((:file "subjects")
                                            (:file "scripted")
+                                           (:file "backends")
                                            (:file "port")
                                            (:file "graft")
                                            (:file "refusals")
+                                           (:file "windows")
                                            (:file "planted")
                                            (:file "regressions"))))))
   :perform (test-op (operation component)

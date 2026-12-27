@@ -163,6 +163,19 @@ sets the edges of nested records, and now tells the tree that holds them.
 
 Sequence records walk their children as before.
 
+### Note for applications
+
+A program that sets the edges of a record itself, for example with a method of its own that stores
+new edges after the record was added, must tell the parent. If the record is larger than the parent
+was told, the parent may leave it out when it looks for its extent. Before, the next walk over all
+children found it. After the change call
+
+    (recompute-extent-for-changed-child parent record old-x1 old-y1 old-x2 old-y2)
+
+with the edges the record had before, or `(tree-recompute-extent ancestor)` after changes to many
+records. Both are functions of the specification. `(setf output-record-position)`,
+`add-output-record`, `delete-output-record` and `clear-output-record` call the first one themselves.
+
 Medians in ms, two rounds each, Xvfb without a window manager, load 3.4 to 7.6. The state before
 is `195d5274`.
 
@@ -184,6 +197,29 @@ is `195d5274`.
 The properties are in `Tests/properties/records/tree.lisp`: after every step the extent is that of
 all records together, in trees of up to some 200 records too, and an ancestor hears of a deletion
 only when the extent changed. Clipped records have a property of their own.
+
+### Moving a tree record
+
+When a tree record moves, its children move along. Each child was deleted from the spatial tree and
+inserted again. As all move by the same distance, the tree can keep its shape: now one pass gives the
+entries and the nodes above them their new rectangles (`refresh-moved-entries`).
+
+CPU time in ms for one move with all children, nine rounds that alternate between the two versions in
+one process, on a shared machine:
+
+| children | before, lowest / median | now, lowest / median |
+|---|---|---|
+| 100 | 1.6 / 1.8 | 0.21 / 0.22 |
+| 1000 | 30 / 33 | 2.7 / 3.6 |
+| 10000 | 298 / 328 | 22 / 33 |
+
+In a tree record of 10000 children the position query, the query for a small region, the replay of a
+small region and adding and deleting in the middle take as long as with 1000. Sequence records are
+linear in all of these and stay so.
+
+`records.every-way-tells-the-parent` writes text, draws, moves, deletes, formats tables, item lists
+and graphs and redisplays on one stream. After each step no parent takes a child for smaller than it
+is, and the extents are those of a full walk. Gadgets in a stream are not in it.
 
 ## Properties
 
@@ -219,3 +255,10 @@ two scrollers run at once.
   one column too many were written, at the edge of the image outside the array. `blend-image`, which
   `copy-area` uses, also ran in the wrong direction and smeared the picture. Both affected the
   software renderer. Property `render.copy-within-an-image`.
+- In floats the common edge of two sheets can come out as two numbers, one from the sheet and one
+  from its neighbour. A repaint of one painted the other once more in the crumb between them, less
+  than a hundred-thousandth of a pixel high. What is left over below one of 256 shades of a pixel is
+  not repainted now, but a request that is as thin itself is: `repaint.thin-requests-are-painted`.
+
+Known: bounds without height or width paint nothing when they are asked for at the parent of the
+pane, because they contain no point. At the pane itself they work, and a line works at both.
