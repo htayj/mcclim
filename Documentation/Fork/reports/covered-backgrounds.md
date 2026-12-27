@@ -34,8 +34,7 @@ Pixels of background painted, `:clx-ttf` at 96 dpi. The count is exact.
 | 200 lines, one at a time | 14,848,124 | 3,301,132 (22 %) |
 | Window of gadgets | 2,837,713 | 580,124 (20 %) |
 
-In the first window 2.2 million of the remaining pixels are painted by viewports. The likely cause is
-a stream pane that is painted later and so does not count as covering; this was not looked at closer.
+In the first window 2.2 million of the remaining pixels are painted by viewports; see the next section.
 
 On CLX the X server fills, so the program sends less but is not measurably faster:
 
@@ -60,6 +59,25 @@ There the program waits for answers of the server. 18 seconds for 200 lines are 
 
 On SDL2 the program fills itself. The middle of 5 rounds is 2 to 14 percent less processor time (200 lines:
 351 to 303 ms), but the rounds overlap, so this is no proof.
+
+## Moves in a display function on CLX: left as they are
+
+12 moves of the stream pane while the first window opens copied no pixels on CLX. 2 of them go by 15.8
+pixels, which cannot be copied on any backend. SDL2 copies the other 10. CLX refuses them because
+`redisplay-frame-pane` runs the display function with a buffer, and `move-mirror-pixels` returns false for a
+buffered window. Lines that a command writes are not buffered, and are copied.
+
+A refused move costs little: the stream is painted later, so it only becomes dirty and draws its text
+once at the end. What is painted is the background of the viewport, one rectangle for each move. This was
+read from the code and the count of pixels; a version without it was not measured.
+
+Two ways to save it were not taken:
+
+- Copying inside the buffer. The buffer starts as a copy of the window, and holds garbage where another
+  window covers it. A move could bring that into view, and the X server reports such parts only for a copy
+  from the window.
+- Counting a stream that is painted later as covering its viewport. If its display function never comes to
+  the flush, nobody paints that part.
 
 ## Tests
 
