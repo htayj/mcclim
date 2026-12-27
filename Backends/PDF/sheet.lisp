@@ -13,11 +13,6 @@
 
 (in-package #:clim-pdf)
 
-(defmacro with-output-to-pdf-stream
-    ((stream-var file-stream &rest options) &body body)
-  `(with-output-to-drawing-stream (,stream-var :pdf ,file-stream ,@options)
-     ,@body))
-
 (defmethod invoke-with-output-to-drawing-stream
     (continuation (port (eql :pdf)) file-stream &rest args
      &key (device-type :a4) (orientation :portrait) &allow-other-keys)

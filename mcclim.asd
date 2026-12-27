@@ -88,7 +88,7 @@ interface management system."
   (pushnew :clim *features*)) ; The fact that CLIM itself is available is true when all is loaded.
 
 (defsystem "mcclim/light"
-  :depends-on ("clim-core")
+  :depends-on ("clim-core" "clim-pdf/stream" "clim-postscript/stream")
   :components ((:file "Auxiliary/light-icons")
                (:file "Auxiliary/light-start")))
 
