@@ -707,7 +707,7 @@ write a property or a subject is in `Tests/properties/README.md`.
 1. **Skeleton** (built). `Tests/properties/backend/`, `define-backend-subject`, the choice by
    `MCCLIM_BACKEND`, skips that are printed and counted. Subjects `scripted` and
    `null`. Port and graft properties, the first refusals.
-2. **Display.** `scripts/conformance`; subjects `clx`, `clx-fb`, `sdl2`, `raster`,
+2. **Display** (built). `scripts/conformance`; subjects `clx`, `clx-fb`, `sdl2`, `raster`,
    `ps`, `pdf`, `svg` with their lists of lacks taken from section 4. Port and graft
    properties on all nine.
 3. **Text.** The text properties on all nine.

@@ -40,23 +40,3 @@
            :cursors :text-input
            :pixels :read-pixels :copy-area :copy-functions :move-pixels :buffering
            :external-clipboard :connection-loss :pages :event-loop-thread))
-
-;;; The other subjects
-
-(define-backend-subject :null
-  :server-path '(:null)
-  :lacks '(:inner-mirrors :stacking :title :icon :iconify :iconify-events :geometry-events
-           :events :pointer :pointer-warp :grab :cursors :keys :text-input
-           :pixels :read-pixels :copy-area :copy-functions :move-pixels :buffering
-           :external-clipboard :connection-loss :pages :event-loop-thread))
-
-(define-backend-subject :svg
-  :server-path '(:svg)
-  :call-with-port (lambda (function)
-                    (climb:with-output-to-drawing-stream (stream :svg nil :width 100 :height 80)
-                      (funcall function (port stream))))
-  :lacks (set-difference *backend-capabilities* *backend-common-capabilities*)
-  :known-failures
-  '((backend.port.found-again "each server path gets an id, so no port is found again"
-     (:find :find))
-    (backend.port.modifier-state "port-modifier-state has no method" 0)))

@@ -315,6 +315,7 @@ interface management system."
                               :serial t
                               :components ((:file "subjects")
                                            (:file "scripted")
+                                           (:file "backends")
                                            (:file "port")
                                            (:file "graft")
                                            (:file "refusals")
