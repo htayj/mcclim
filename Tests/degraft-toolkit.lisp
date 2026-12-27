@@ -106,6 +106,52 @@
 (defmacro within-seconds ((seconds) &body body)
   `(call-within-seconds ,seconds (lambda () ,@body)))
 
+(defclass keyboard-test-port (clim-null:null-port) ())
+
+(defmethod port-keyboard-input-focus ((port keyboard-test-port))
+  (climi::port-focused-sheet port))
+
+(defun handle-focus-and-collect-keys (window)
+  (loop for event = (event-read-no-hang window) while event
+        when (typep event 'key-press-event) collect (event-sheet event)
+        else when (typep event '(or climb:window-manager-focus-event
+                                    climb:window-manager-unfocus-event))
+               do (handle-event (event-sheet event) event)))
+
+(test keyboard-between-frames
+  "The port receives focus and keys in order, but each frame reads its own queue."
+  (let* ((port (make-instance 'keyboard-test-port :server-path '(:null)))
+         (manager (find-frame-manager :port port)))
+    (unwind-protect
+         (let* ((a (make-application-frame 'degraft-frame :frame-manager manager :enable t))
+                (b (make-application-frame 'degraft-frame :frame-manager manager :enable t))
+                (first (frame-top-level-sheet a))
+                (second (frame-top-level-sheet b))
+                (here (find-pane-named a 'near))
+                (there (find-pane-named b 'far)))
+           (flet ((send (class window &rest args)
+                    (distribute-event port (apply #'make-instance class :sheet window args))))
+             (setf (port-keyboard-input-focus port) there
+                   (port-keyboard-input-focus port) here)
+             (send 'climb:window-manager-focus-event first)
+             (send 'climb:window-manager-focus-event second)
+             (send 'key-press-event second :key-character #\x)
+             (is (equal (list there) (handle-focus-and-collect-keys second)))
+             (is (null (handle-focus-and-collect-keys first)))
+             (is (eq there (port-keyboard-input-focus port)))
+             (setf (port-keyboard-input-focus port) there)
+             (send 'climb:window-manager-unfocus-event second)
+             (handle-focus-and-collect-keys second)
+             (send 'key-press-event first :key-character #\y)
+             (is (equal (list here) (handle-focus-and-collect-keys first)))
+             (is (null (handle-focus-and-collect-keys second)))
+             (is (eq here (port-keyboard-input-focus port)))
+             (send 'climb:window-manager-focus-event second)
+             (destroy-frame b)
+             (handle-focus-and-collect-keys second)
+             (is (not (eq there (port-keyboard-input-focus port))))))
+      (destroy-port port))))
+
 ;;; Text gadgets
 
 (test degraft-toolkit.text-field.grafted
