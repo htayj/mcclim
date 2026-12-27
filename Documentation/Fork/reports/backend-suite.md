@@ -113,6 +113,28 @@ check that setting an icon leaves the port alive and no error in another process
 `sdl2-failing-requests` lets requests fail in the three ways a caller can wait: always, for a
 time, and not at all.
 
+## A request that the X server refuses
+
+> **For applications: SDL2 no longer ends the program when an X request fails.** The log gets a
+> line with the error, the request and the window.
+
+SDL2 wakes its loop with an event to one of its windows. It sends it over a second connection,
+in the process that pushes an event. If the window is gone by then, the server refuses the
+request, and the handler that Xlib has by itself ends the program. It was seen in a series of
+random input and once while a port was closed right before the next one opened.
+
+- The backend sets a handler as soon as SDL2 has started, and keeps it until SDL2 has quit.
+  SDL2 sets handlers of its own for a moment and puts back the one it found.
+- Xlib has one handler for the whole program. If another library has set one before, it keeps
+  the errors of all displays but the main one of SDL2, and is put back at the end. In such a
+  program an error of the second connection of SDL2 goes to that handler too, because the
+  backend cannot tell this connection from one of the other library.
+- A lost connection is treated as before. CLX does not use Xlib.
+
+Replays: `sdl2-lost-window` sends an event to a window that is gone, from the loop and from
+another process. `sdl2-other-x-client` has a second client with its own handler, before,
+during and after the port.
+
 ## Open
 
 - **SDL2 copies `clim-sys:*multiprocessing-p*` when it is loaded** (`Backends/SDL2/utilities.lisp`).
