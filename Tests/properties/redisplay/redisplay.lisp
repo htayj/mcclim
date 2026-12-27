@@ -699,12 +699,14 @@ the same text record."
          (if (evenp (third row))
              (surrounding-output-with-border (stream :padding 6)
                (redisplay-write-text stream (third row)))
-             (redisplay-write-text stream (third row))))))
+             (redisplay-write-text stream (third row))))
+       (after-cached (stream (list :break (first row)) 0) (terpri stream))))
     (:graphics
      (dolist (row rows)
        (after-cached (stream (first row) row)
          (with-room-for-graphics (stream)
-           (draw-rectangle* stream 0 0 10 (* 10 (1+ (third row))))))))
+           (draw-rectangle* stream 0 0 10 (* 10 (1+ (third row))))))
+       (after-cached (stream (list :break (first row)) 0) (terpri stream))))
     (:graph
      (format-graph-from-roots
       (list rows)

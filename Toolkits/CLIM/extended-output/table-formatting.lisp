@@ -162,7 +162,9 @@
   (setf (stream-cursor-position stream)
         (values (bounding-rectangle-max-x record)
                 (- (bounding-rectangle-max-y record) (line-of-text-height stream)))
-        (needs-scroll-p stream) t))
+        (needs-scroll-p stream) t)
+  ;; The text that follows may have a smaller text style.
+  (keep-line-size stream (line-of-text-height stream)))
 
 (defun format-insert-record (record stream move-cursor)
   (if (null move-cursor)
