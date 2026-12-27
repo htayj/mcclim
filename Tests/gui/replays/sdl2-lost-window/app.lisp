@@ -15,7 +15,8 @@
   (cffi:with-foreign-object (event :uint8 192)
     (dotimes (index 192)
       (setf (cffi:mem-aref event :uint8 index) 0))
-    (setf (cffi:mem-ref event :int) 33) ; ClientMessage
+    (setf (cffi:mem-ref event :int) 33  ; ClientMessage
+          (cffi:mem-ref event :int 48) 32) ; bits of an item, or the server refuses the event itself
     (cffi:foreign-funcall "XSendEvent" :pointer display :pointer x11-window :int 0 :long 0
                                        :pointer event :int))
   (call-x11 "XSync" display)
