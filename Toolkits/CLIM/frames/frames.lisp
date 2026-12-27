@@ -139,8 +139,10 @@
     :accessor frame-resize-frame)
    (output-pane
     :initform nil
-    :accessor frame-standard-output
-    :accessor frame-error-output)
+    :accessor frame-standard-output)
+   (error-pane
+    :initform nil
+    :writer (setf frame-error-output))
    (input-pane
     :initform nil
     :accessor frame-standard-input)
@@ -577,6 +579,10 @@ it."
     (let ((sheet (frame-top-level-sheet frame)))
       (event-unread sheet (make-instance 'frame-ended-event :sheet sheet)))))
 
+(defmethod frame-error-output ((frame application-frame))
+  (or (slot-value frame 'error-pane)
+      (frame-standard-output frame)))
+
 (defmethod frame-exit ((frame standard-application-frame))
   (signal 'frame-exit :frame frame)
   (cond ((frame-process frame)
@@ -603,7 +609,10 @@ and leave FRAME and the frames that called it."))
           while (and waiting (eq (frame-process waiting) (current-process)))
           do (orf (frame-ending-p waiting) t)
              (setf outermost waiting))
-    (restart-case (error 'frame-port-terminated :frame frame :cause cause)
+    (restart-case
+        ;; Handlers can write about an error before the debugger does, as that of LOAD.
+        (let ((*error-output* (error-output-outside)))
+          (error 'frame-port-terminated :frame frame :cause cause))
       (abort ()
         :report (lambda (stream)
                   (format stream "Exit ~A" (frame-pretty-name outermost)))))
@@ -633,7 +642,8 @@ and leave FRAME and the frames that called it."))
             (changing-space-requirements ()
               (when clearp
                 (stream-clear-output-history pane)
-                (reset-stream-cursor pane (stream-text-cursor pane)))
+                (reset-stream-cursor pane (stream-text-cursor pane))
+                (scroll-to-origin pane))
               (funcall cont))))
         (seos-paint-now pane)))))
 
@@ -948,9 +958,7 @@ and leave FRAME and the frames that called it."))
     (flet ((debug-outside (condition hook)
              (declare (ignore hook))
              (let ((sb-ext:*invoke-debugger-hook* outer-hook)
-                   (*error-output* (if (extended-output-stream-p *error-output*)
-                                       *outer-error-output*
-                                       *error-output*)))
+                   (*error-output* (error-output-outside)))
                (invoke-debugger condition))))
       ;; A command may install another debugger, which stays.
       (let ((installed #'debug-outside))
@@ -963,9 +971,7 @@ and leave FRAME and the frames that called it."))
 
 (defun invoke-with-frame-streams (frame continuation)
   "Call CONTINUATION with the standard streams of FRAME."
-  (let* ((*outer-error-output* (if (extended-output-stream-p *error-output*)
-                                   (or *outer-error-output* *error-output*)
-                                   *error-output*))
+  (let* ((*outer-error-output* (error-output-outside))
          (*standard-input*  (or (frame-standard-input frame)  *standard-input*))
          (*standard-output* (or (frame-standard-output frame) *standard-output*))
          (*query-io* (or (frame-query-io frame) *query-io*))

@@ -11,7 +11,7 @@
              (error "Application ~D was not checked" number))
            (setf *win* (first (visible-windows)))
            (snap (format nil "application-~D" number))
-           (resize 333 222 0))
+           (close-window))
   (format t "~&~{~A~%~}" (checks))
   (wait-for-log "ALL CLOSED")
   (assert (notany (lambda (line) (uiop:string-prefix-p "BAD " line)) (checks))))

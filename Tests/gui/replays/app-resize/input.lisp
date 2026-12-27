@@ -34,7 +34,7 @@
   (destructuring-bind (width height margins) (last-layout)
     (let ((large (check-size name margins (+ width 160) (+ height 120)))
           (small (check-size name margins (- width 40) (- height 60))))
-      (resize 333 222 0)
+      (close-window)
       (and large small))))
 
 (defun exercise ()

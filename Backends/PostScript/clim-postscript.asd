@@ -4,8 +4,12 @@
 
 (in-package #:asdf-user)
 
+(defsystem "clim-postscript/stream"
+  :depends-on ("clim-core")
+  :components ((:file "stream-macro")))
+
 (defsystem "clim-postscript"
-  :depends-on ("clim-core"
+  :depends-on ("clim-postscript/stream"
                "clim-postscript-font")
   :serial t
   :components ((:file "package")

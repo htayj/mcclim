@@ -18,6 +18,9 @@ and raster images are for output.
 
 ## Loading and compiling
 
+- **CLX no longer loads `mcclim-bidi:directions`.** The backend did not use it. If your program
+  calls it, add `mcclim-bidi` to its ASDF dependencies. If it uses `cl-unicode` or `cl-ppcre`
+  directly, declare those dependencies too.
 - **`CLIM` exports about 200 more names.** (G, F)
   - Before: your package could use `CLIM` and define `viewport`, `palette`, `activity`, `windowp`,
     `draw-triangle`, `menu-bar`, `present-method` or `history-length` itself.
@@ -39,6 +42,9 @@ and raster images are for output.
   | `clim-sys:atomic-incf`, `clim-sys:atomic-decf` | macros that take a place; no `funcall` | G |
   | `compute-difference-set` | returns five values, not a list | S |
 
+- **`accepting-values` warns if its stream is not a variable.** (own) It takes a stream that exists and
+  does not make one. The compiler reported only an undefined variable. Do: name a stream you have,
+  such as `*query-io*`, or give `t`.
 - **Your methods need more arguments,** or they do not load:
 
   | Method on | Must accept | Side |
@@ -62,6 +68,18 @@ and raster images are for output.
   - Now: it does not.
   - Do: give the body a new `:cache-value`, or report the change with
     `note-output-record-child-changed`, or repaint with `dispatch-repaint`.
+- **A redisplay without `:incremental-redisplay` scrolls the pane back.** (G, F)
+  - Before: a pane whose display function only draws, or writes its text in tables and borders, could
+    stay where the reader had scrolled it to.
+  - Now: it goes to its top, after each command. A pane that writes lines of text goes to their end,
+    as before, or to its top with `:end-of-page-action :allow`.
+  - Do: give `:incremental-redisplay t` to keep the place of the reader. If the picture does not
+    change with each command, `:display-time t` displays it once, and `:display-time nil` leaves the
+    drawing to your commands. `:end-of-page-action :allow` alone does not keep the place.
+- **An incremental redisplay leaves the pane where the reader has scrolled it to.** (G, F) It went to
+  the end of the text. With `:force-p t` the pane begins again at the end, or with
+  `:end-of-page-action :allow` at the top. Do: call `scroll-extent` after the redisplay if new lines
+  at the end shall be seen.
 - **`replay` does not record what it draws.** (S, F) Do: add the record to the history yourself if
   you used `replay` to copy it.
 - **A record whose edges you set yourself.** Before, the parent found the new size by a walk over all
@@ -109,7 +127,7 @@ and raster images are for output.
   `destroy-frame` returns first, and the frame goes when its top level has ended.
 - **`*error-output*` in a command is `frame-error-output`.** (G, F)
   - Before: warnings and other output to `*error-output*` went to the terminal.
-  - Now: they go to the window. A pane that is displayed again after each command loses them at once.
+  - Now: they go to the window, to `frame-standard-output` by default. A pane that is displayed again after each command loses them at once.
     The message of the debugger still goes to the terminal.
   - Do: for the old way, define a method of `frame-error-output` that returns the stream of the
     terminal.
@@ -257,6 +275,7 @@ and raster images are for output.
 ## Gadgets
 
 - A new label shows at once, and the gadget gets the space for it.
+- A label of `nil` is no label, and a tab page with the title `nil` has none. (F) Both showed `NIL`.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
 - A text field keeps the newlines of its value and shows them as blanks. (G, F)
@@ -268,6 +287,8 @@ and raster images are for output.
 
 - Counts such as Meta-5 repeat motion and deletion. (G)
 - The input cursor is as high as its line.
+- A cursor whose `cursor-visibility` is `:off` is not drawn. It was dark grey before, for example in
+  the fields of a dialog that you are not typing in. (G, S)
 - A pointer gesture of the type `:pointer-button` also matches a click and a hold.
 - During a drag the pointer has the cursor `:move`.
 
@@ -275,6 +296,8 @@ and raster images are for output.
 
 - Filled rectangles cover exactly the pixels whose center is inside. One that is thinner than a pixel
   can vanish: draw a line. (S)
+- Any pattern can be the icon of a frame, on SDL2 and CLX. An indexed pattern ended every SDL2 window
+  and had wrong colors on CLX, where a stencil was an error.
 - A `region-union` of areas is painted as one shape and is one output record. Translucent overlaps are
   no longer darker. (S)
 - A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
@@ -283,9 +306,15 @@ and raster images are for output.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
   half as thick again, which is their right thickness. SVG text has the size it is measured in.
+- **`cursor-visibility` is `:off` in a window of `open-window-stream`** unless you pass
+  `:initial-cursor-visibility`, which had no effect before. McCLIM draws only the cursors of input
+  lines and text fields, so you see no difference. (G)
 
 ## Fonts
 
+- A TrueType font that is named by its family and face can have any size. Sizes other than 8, 10, 12,
+  14, 18, 24, 48 and 72 were an error. `clime:font-face-scalable-p` works for these fonts; it had no
+  method.
 - TrueType files are opened when they are needed, so the first window opens sooner.
 - The width of a character is its advance. In italic styles it was too small before.
 - A character without a glyph is a question mark and a warning in PDF and PostScript, not an error.
@@ -349,5 +378,8 @@ All are in `CLIM` unless a package is named.
 - **Colors:** `clime:design-equalp` compares two designs by what they contain. (own)
 - **Classes in several processes:** `clime:prepare-classes` prepares classes of your own that are not
   based on those of CLIM, before several processes use them. (own)
-- **Saved images:** load `mcclim/prepare-image` and call `clime:prepare-for-save` before you save; the
+- **Light systems:** `mcclim/light-clx` and `mcclim/light-sdl2` load one display backend with fonts
+  and icons. You can load `mcclim` afterwards for the full set of extensions.
+- **Saved images:** load your program first. `mcclim/prepare-image` no longer brings in the full
+  `mcclim` system. Load `mcclim/prepare-image` and call `clime:prepare-for-save` before you save; the
   first window then opens sooner. (own)

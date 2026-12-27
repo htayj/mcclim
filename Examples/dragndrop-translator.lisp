@@ -50,7 +50,8 @@
   (:menu-bar nil)
   (:panes
    (interactor :interactor)
-   (scribble :application :width 200 :display-function 'display-shapes))
+   (scribble :application :width 200 :display-function 'display-shapes
+                          :incremental-redisplay t))
   (:layouts
    (default
      (vertically ()

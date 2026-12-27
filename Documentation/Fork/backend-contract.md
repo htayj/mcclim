@@ -228,7 +228,8 @@ before its window exists (`Documentation/Fork/reports/measure-before-open.md`).
 | `make-device-font-text-style (port name)` | | may |
 
 A string with newlines is measured line by line by `multiline-medium-mixin`, if the
-medium has it.
+medium has it. The lines are as far apart as `medium-draw-text*` draws them. `string` can be a
+character for `text-size` and `text-bounding-rectangle*`.
 
 ### 2.8 Pixmaps
 

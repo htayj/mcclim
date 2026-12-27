@@ -87,9 +87,24 @@ interface management system."
 (defmethod perform :after ((op load-op) (c (eql (find-system :mcclim))))
   (pushnew :clim *features*)) ; The fact that CLIM itself is available is true when all is loaded.
 
+(defsystem "mcclim/light"
+  :depends-on ("clim-core" "clim-pdf/stream" "clim-postscript/stream")
+  :components ((:file "Auxiliary/light-icons")
+               (:file "Auxiliary/light-start")))
+
+(defsystem "mcclim/light-clx"
+  :description "CLX with TrueType fonts and default icons, without the output extensions."
+  :depends-on ("mcclim-clx" "mcclim/light")
+  :perform (load-op (op c) (uiop:symbol-call :clim-internals :finish-light-start :clx-ttf)))
+
+(defsystem "mcclim/light-sdl2"
+  :description "SDL2 with TrueType fonts and default icons, without the output extensions."
+  :depends-on ("mcclim-sdl2" "mcclim/light")
+  :perform (load-op (op c) (uiop:symbol-call :clim-internals :finish-light-start :sdl2)))
+
 (defsystem "mcclim/prepare-image"
   :description "Exercise common CLIM operations before saving an image."
-  :depends-on ("mcclim")
+  :depends-on ("mcclim-null")
   :components ((:file "Auxiliary/prepare-image")))
 
 (defsystem "mcclim/test"
@@ -155,6 +170,7 @@ interface management system."
                                            (:file "lambda-lists")
                                            (:file "item-lists")
                                            (:file "frame-panes")
+                                           (:file "fonts")
                                            (:file "redisplay")
                                            (:file "output-records")
                                            (:file "compose")
@@ -311,6 +327,7 @@ interface management system."
                                            (:file "fault-planted")
                                            (:file "fault-regressions")
                                            (:file "growth")
+                                           (:file "text-editor")
                                            (:file "command-loop")
                                            (:file "threads")
                                            (:file "thread-planted")
@@ -330,6 +347,7 @@ interface management system."
                                            (:file "graft")
                                            (:file "refusals")
                                            (:file "windows")
+                                           (:file "text")
                                            (:file "planted")
                                            (:file "regressions"))))))
   :perform (test-op (operation component)

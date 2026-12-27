@@ -17,11 +17,18 @@ frame that a command calls may also change the layout of its caller. Then neithe
 commands is abandoned: the called frame goes on, and the caller takes its new panes when its
 command has returned.
 
-**Error output.** Three things follow from the binding.
+**Error output.** Five things follow from the binding.
 
+- `frame-error-output` was the first application pane, also for a frame with its own method of
+  `frame-standard-output`. The warnings of the Listener went to its status line. Now the default
+  is `frame-standard-output`, as the specification says.
 - SBCL writes the message of the debugger, and with `--disable-debugger` the whole backtrace, to
   `*error-output*`. In a window nobody would see it, since the window waits for the debugger. So
   the debugger gets the stream from outside. A debugger that a command installs stays installed.
+- A handler can write about an error before the debugger. That of `load` in SBCL does, so a
+  program that is started by `load` wrote into its pane when the connection to the X server was
+  lost. That failed, and the program landed in the debugger with `closed-display` instead of
+  ending. A frame reports a lost port with the stream from outside now.
 - While the pane itself is displayed or painted, `*error-output*` is the stream from outside.
   A warning in a repaint would otherwise write into the pane, which has to be painted for that.
 - `stream-line-column` divided by the width of a character. On the null backend that is 0, and

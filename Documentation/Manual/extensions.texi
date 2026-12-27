@@ -24,7 +24,9 @@
 
 SBCL builds some method dispatch code and constructors on first use.
 To do part of that work before saving an application, load the application
-and its backends, then evaluate these forms in order:
+and its backends first, then evaluate these forms in order.  The preparation
+system does not load the full @code{mcclim} system.  You can use it with a
+light system too:
 
 @lisp
 (asdf:load-system "mcclim/prepare-image")
@@ -197,10 +199,10 @@ alignment.
 
 @subsection Page abstraction
 
-@anchor{Function clime:page-initial-position}
-@anchor{Function clime:page-final-position}
-@deffn {Function} {@symbol{page-initial-position,clime}} stream
-@deffnx {Function} {@symbol{page-final-position,clime}} stream
+@anchor{Function clime:stream-cursor-initial-position}
+@anchor{Function clime:stream-cursor-final-position}
+@deffn {Function} {@symbol{stream-cursor-initial-position,clime}} stream
+@deffnx {Function} {@symbol{stream-cursor-final-position,clime}} stream
 Both functions return two values, x and y coordinates of the respective
 position.  Initial position is where the cursor is placed on a fresh
 page, and the final position is where the cursor is placed right before
@@ -235,7 +237,7 @@ of @var{body}, the cursor position is restored to its previous value.
 Programmers using @code{clime:with-temporary-margins} should begin
 @var{body} with a call to the function
 @code{clim:stream-set-cursor-position} which will set the cursor to
-@code{clime:page-initial-position}.
+@code{clime:stream-cursor-initial-position}.
 @end deffn
 
 @subsection FILLING-OUTPUT extension
@@ -359,26 +361,16 @@ arguments to @cl{make-text-style} to include strings (in additional to
 the portable keyword symbols), as permitted by the @clim{} spec, section
 11.1.
 
-Each backend defines its own specific syntax for these family and face
-names.
-
-The CLX backend maps the text style family to the X font's
-@emph{foundry} and @emph{family} values, separated by a dash.  The
-face is mapped to @emph{weight} and @emph{slant} in the same way.  For
-example, the following form creates a text style for
-@emph{-misc-fixed-bold-r-*-*-18-*-*-*-*-*-*-*}:
+The CLX and SDL2 backends and raster images draw with TrueType fonts.  The
+family and the face are the names that the font file itself gives:
 
 @lisp
-(make-text-style "misc-fixed" "bold-r" 18)
+(make-text-style "DejaVu Sans" "Bold Oblique" 54)
 @end lisp
 
-In the GTK backend, the text style family and face are used directly
-as the Pango font family and face name.  Please refer to Pango
-documentation for details on the syntax of face names.  Example:
-
-@lisp
-(make-text-style "Bitstream Vera Sans" "Bold Oblique" 54)
-@end lisp
+The form can be evaluated anywhere.  An error is signaled when a port is
+to draw with a font that it does not have.  The next section shows how to
+list those it has.
 
 @node Listing Fonts
 @subsection Listing Fonts
@@ -390,23 +382,23 @@ instances for them.
 Example:
 
 @lisp
-* (find "Bitstream Vera Sans Mono"
+* (find "DejaVu Sans Mono"
         (clim-extensions:port-all-font-families (clim:find-port))
         :key #'clim-extensions:font-family-name
         :test #'equal)
-#<CLIM-GTKAIRO::PANGO-FONT-FAMILY Bitstream Vera Sans Mono>
+#<MCCLIM-TRUETYPE:TRUETYPE-FONT-FAMILY DejaVu Sans Mono>
 
 * (clim-extensions:font-family-all-faces *)
-(#<CLIM-GTKAIRO::PANGO-FONT-FACE Bitstream Vera Sans Mono, Bold>
- #<CLIM-GTKAIRO::PANGO-FONT-FACE Bitstream Vera Sans Mono, Bold Oblique>
- #<CLIM-GTKAIRO::PANGO-FONT-FACE Bitstream Vera Sans Mono, Oblique>
- #<CLIM-GTKAIRO::PANGO-FONT-FACE Bitstream Vera Sans Mono, Roman>)
+(#<MCCLIM-TRUETYPE:TRUETYPE-FACE DejaVu Sans Mono, Bold, preloaded: no>
+ #<MCCLIM-TRUETYPE:TRUETYPE-FACE DejaVu Sans Mono, Bold Oblique, preloaded: no>
+ #<MCCLIM-TRUETYPE:TRUETYPE-FACE DejaVu Sans Mono, Oblique, preloaded: no>
+ #<MCCLIM-TRUETYPE:TRUETYPE-FACE DejaVu Sans Mono, Book, preloaded: no>)
 
 * (clim-extensions:font-face-scalable-p (car *))
 T
 
 * (clim-extensions:font-face-text-style (car **) 50)
-#<CLIM:STANDARD-TEXT-STYLE "Bitstream Vera Sans Mono" "Bold" 50>
+#<STANDARD-TEXT-STYLE "DejaVu Sans Mono" "Bold" 50>
 @end lisp
 
 @include class-clim-extensions-font-family.texi
@@ -431,27 +423,26 @@ display images in the screen. An image is a rectangular object and is
 represented as a rectangular pattern and follows pattern
 protocol. Pixel values are represented as 32-bit RGBA numbers.
 
-collapse-pattern
-make-pattern-from-bitmap-file
+@code{make-pattern-from-bitmap-file} reads a file and returns a pattern.
+@code{read-bitmap-file} returns the array of the pixels and the inks
+instead.  To write an image, draw it with
+@code{clime:with-output-to-drawing-stream} to the backend
+@code{:raster}, @pxref{Drawing backends}.  This example writes an image
+and reads it again:
 
-define-bitmap-file-reader
-define-bitmap-file-writer
-bitmap-format-supported-p
-bitmap-output-supported-p
-read-bitmap-file
-write-bitmap-file
+@lisp
+(asdf:load-system "mcclim-raster-image")
 
-Images are read with @code{read-bitmap-file}.
-Images are wrote with @code{write-bitmap-file}.
+(clime:with-output-to-drawing-stream
+    (stream :raster "/tmp/image.png" :width 60 :height 40)
+  (draw-circle* stream 30 20 15 :ink +red+))
 
-Images are created with @code{make-image}.
-Images are cloned with @code{clone-image}.
-Images are copied with @code{copy-image}.
-Images are blended with @code{blend-image}.
-Images are filled with @code{fill-image}.
+(defvar *image*
+  (make-pattern-from-bitmap-file "/tmp/image.png" :format :png))
+@end lisp
 
-Operations having source and destination image as arguments may use
-the same image without copying it.
+A reader for another format is defined with
+@code{clime:define-bitmap-file-reader}.
 
 To draw an image use @code{draw-pattern*} or @code{draw-design}. Image
 may be also used as an ink in other drawing functions.
@@ -481,7 +472,7 @@ output protocols so it is suitable as a stream or medium argument to any @clim{}
 output utility, such as @code{draw-line*} or @code{write-string}.
 
 The value of @code{backend} must be a server path that is a suitable argument to
-the function @code{find-port}, for example @code{:ps} or @code{niL}.
+the function @code{find-port}, for example @code{:ps} or @code{nil}.
 
 The value of @code{options} depends on the actual backend and allows to specify
 the backend-specific options (for example @code{:width} and @code{:height}).
@@ -579,8 +570,8 @@ This backend accepts the following @code{options}:
 @end itemize
 
 @code{format} is a symbol that names the type of the image. Valid values are
-@code{:png}, @code{:jpg}, @code{:jpeg}, @code{tiff}, @code{tif}, @code{gif},
-@code{pbm}, @code{pgm}, and @code{ppm}. Its default value is @code{:png}.
+@code{:png}, @code{:jpg}, @code{:jpeg}, @code{:tiff}, @code{:tif}, @code{:gif},
+@code{:pbm}, @code{:pgm}, and @code{:ppm}. Its default value is @code{:png}.
 
 @subsection Adding new backends
 
@@ -608,7 +599,7 @@ This gesture type is the same but the set of allowed buttons is extended
 with: @code{(member :wheel-up :wheel-down :wheel-left :wheel-right)}.
 When the user scrolls the pointer then the backend will send events
 matching types: @code{:pointer-scroll}, @code{:pointer-button-press} and
-@code{:ponter-button-release}.
+@code{:pointer-button-release}.
 
 @item @code{:pointer-motion}
 
@@ -660,10 +651,10 @@ programs.
   (define-gesture-name move-west  :indirect arrow-left)
   (define-gesture-name move-east  :indirect arrow-right))
 
-(define-gesture movement-group :indirect move-north :unique t)
-(define-gesture movement-group :indirect move-south :unique nil)
-(define-gesture movement-group :indirect move-west  :unique nil)
-(define-gesture movement-group :indirect move-east  :unique nil)
+(define-gesture-name movement-group :indirect move-north :unique t)
+(define-gesture-name movement-group :indirect move-south :unique nil)
+(define-gesture-name movement-group :indirect move-west  :unique nil)
+(define-gesture-name movement-group :indirect move-east  :unique nil)
 @end lisp
 
 @end itemize
