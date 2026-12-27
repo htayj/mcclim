@@ -36,6 +36,12 @@ notes for applications are in `../../reports/missing-names.md`.
   as on Genera, `:off` unless `:initial-cursor-visibility` says otherwise, but the cursor of a stream
   is never drawn, also when it is `:on`; only those of input lines and text fields are. Measured with
   `Tests/properties/robust/genera/window-cursor.lisp`.
+- **A kept body runs again if its first line starts at another column.** On Genera a body of
+  `updating-output` with the same `:cache-value` does not run again here; it moves as a whole. Behind text
+  that grew by 40, its first line goes from x 28 to 68, and its second from the margin at x 0 to 40.
+  A new display has the second line at the margin, and here a redisplay gives the picture of a new
+  display. So a body with a line break runs once more in this case.
+  Measured with `Tests/properties/formatting/genera/moved-lines.lisp`.
 
 ## As on Genera, unlike the specification and Franz
 
