@@ -55,18 +55,22 @@
   (error (ending-lost)))
 
 (defun ending-start (frame &rest options)
-  "Run FRAME in a process that returns how its top level ended and the reports of a lost port."
+  "Run FRAME in a process that returns how its top level ended and the reports of a lost port,
+or :UNNOTICED if the loss went through the top level."
   (let ((process (start-own-process
                   (lambda ()
                     (let ((clim-sys:*multiprocessing-p* t)
                           (climi::*default-frame-manager* nil)
                           (reports 0))
-                      (handler-bind ((climi::frame-port-terminated
-                                       (lambda (condition)
-                                         (incf reports)
-                                         (invoke-restart (find-restart 'abort condition)))))
-                        (apply #'run-frame-top-level frame options))
-                      (list :returned reports))))))
+                      (handler-case
+                          (handler-bind ((climi::frame-port-terminated
+                                           (lambda (condition)
+                                             (incf reports)
+                                             (invoke-restart
+                                              (find-restart 'abort condition)))))
+                            (apply #'run-frame-top-level frame options)
+                            (list :returned reports))
+                        (ending-connection-lost () :unnoticed)))))))
     (loop repeat 2000
           while (sb-thread:thread-alive-p process)
           until (and (climi::frame-process frame) (eq (frame-state frame) :enabled))
@@ -194,9 +198,11 @@
     (:suite :mcclim.properties.robust)
   (with-ending-port (port manager)
     (let ((frame (ending-make-frame manager state)))
-      (holds (null (multiple-value-list
-                    (climi::when-port-alive (port)
-                      (error (ending-lost))))))
+      (holds (null (handler-case
+                       (multiple-value-list
+                        (climi::when-port-alive (port)
+                          (error (ending-lost))))
+                     (ending-connection-lost () :unnoticed))))
       (holds (not (climi::port-alive-p port)))
       (ending-check-gone frame manager)
       (ending-check-runs-again frame))))
