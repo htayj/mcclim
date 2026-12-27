@@ -266,7 +266,10 @@ may be inked, and TIPS pairs of a vertex and the tip of its miter."
     (declare (ignore joint))
     (let* ((points (drawing-arc-points descriptor))
            (classifier (drawing-stroke-classifier
-                        (geometry-edges points nil) thickness (if (eq cap :butt) :butt :round)
+                        (geometry-edges points nil) thickness
+                        (cond ((eq cap :butt) :butt)
+                              ((and dashes (eq cap :square)) :square)
+                              (t :round))
                         :discs (if (eq cap :square)
                                    points
                                    (butlast (rest points)))
