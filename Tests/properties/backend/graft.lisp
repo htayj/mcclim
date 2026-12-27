@@ -32,7 +32,8 @@
   (with-backend-port (port)
     (loop repeat (1+ times)
           for graft = (find-graft :port port)
-          do (holds (equal (multiple-value-list (bounding-rectangle* (sheet-region graft)))
+          do (holds (every #'=
+                           (multiple-value-list (bounding-rectangle* (sheet-region graft)))
                            (list 0 0
                                  (backend-graft-size graft :horizontal :device)
                                  (backend-graft-size graft :vertical :device)))))))
@@ -51,4 +52,4 @@
     ((direction (gen-member :horizontal :vertical)))
     (:needs (:graft))
   (with-backend-port (port)
-    (holds (eql 1 (backend-graft-size (find-graft :port port) direction :screen-sized)))))
+    (holds (= 1 (backend-graft-size (find-graft :port port) direction :screen-sized)))))

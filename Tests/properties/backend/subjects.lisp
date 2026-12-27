@@ -20,7 +20,7 @@
 (defstruct (backend-subject (:copier nil))
   (name (error "required") :read-only t)
   (server-path (error "required") :read-only t)
-  (systems '() :read-only t)
+  (call-with-port nil :read-only t)
   (display nil :read-only t)
   (lacks '() :read-only t)
   (known-failures '() :read-only t))
@@ -161,11 +161,14 @@ default each one that needs no display."
                  (not (backend-skip-reason property subject)))
         (backend-instantiate-pin pin property subject)))))
 
-(defmacro define-backend-subject (name &key server-path systems display lacks known-failures)
+(defmacro define-backend-subject (name &key server-path call-with-port display lacks
+                                         known-failures)
   "Describe a backend. LACKS lists the capabilities it does not have. KNOWN-FAILURES
-is a list of (property symptom descriptor...)."
+is a list of (property symptom descriptor...). CALL-WITH-PORT calls its argument with a
+port that is ready for use, if FIND-PORT alone does not give one."
   `(backend-register-subject
-    (make-backend-subject :name ,name :server-path ,server-path :systems ,systems
+    (make-backend-subject :name ,name :server-path ,server-path
+                          :call-with-port ,call-with-port
                           :display ,display :lacks ,lacks
                           :known-failures ,known-failures)))
 
@@ -243,10 +246,15 @@ is skipped. With REFUSES it runs only for the subjects that lack that capability
 (defun backend-find-port ()
   (find-port :server-path (backend-subject-server-path *backend-subject*)))
 
+(defun call-with-backend-port (function)
+  (let ((call-with-port (backend-subject-call-with-port *backend-subject*)))
+    (if call-with-port
+        (funcall call-with-port function)
+        (funcall function (backend-find-port)))))
+
 (defmacro with-backend-port ((port &rest options) &body body)
   `(with-backend-ports ,options
-     (let ((,port (backend-find-port)))
-       ,@body)))
+     (call-with-backend-port (lambda (,port) ,@body))))
 
 (defclass backend-window (mirrored-sheet-mixin climi::top-level-sheet-mixin
                           sheet-multiple-child-mixin sheet-parent-mixin
