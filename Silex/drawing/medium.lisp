@@ -136,6 +136,9 @@ not the accessor of the medium."
    (followed-text-style
     :initform nil
     :accessor followed-text-style)
+   (followed-colors
+    :initform '()
+    :accessor followed-colors)
    (text-style-bindings
     :initform 0
     :type fixnum

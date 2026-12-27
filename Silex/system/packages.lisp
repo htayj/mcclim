@@ -1849,9 +1849,12 @@
    #:command-callback
    #:destroy-activity
    #:display-invalid-queries
+   #:frame-background
+   #:frame-foreground
    #:frame-menu-translator-documentation
    #:frame-modifier-key-documentation
    #:frame-pointer-button-documentation
+   #:frame-text-style
    #:gadget-current-selection
    #:gesture-name-button-and-modifiers
    #:gesture-name-keysym-and-modifiers

@@ -37,15 +37,16 @@
    (exit-boxes :initarg :exit-boxes)
    (title :initarg :title)
    (style :initarg :style)
-   (text-style :initarg :text-style)
+   (message-text-style :initarg :message-text-style)
    (return-value :initarg nil :initform :abort))
   (:pane (generate-notify-user-dialog *application-frame*)))
 
 (defun generate-notify-user-dialog (frame)
-  (with-slots (message-string exit-boxes text-style) frame
+  (with-slots (message-string exit-boxes message-text-style) frame
   (vertically ()
     (spacing (:thickness 6)
-      (make-pane 'label-pane :label (or message-string "I'm speechless.") :text-style text-style))
+      (make-pane 'label-pane :label (or message-string "I'm speechless.")
+                             :text-style message-text-style))
     (spacing (:thickness 4)
       (make-pane 'hbox-pane :contents (cons '+fill+ (generate-exit-box-buttons exit-boxes)))))))
 
@@ -98,7 +99,7 @@
                                        :exit-boxes exit-boxes
                                        :title (or name title)
                                        :style style
-                                       :text-style text-style)))
+                                       :message-text-style text-style)))
     (run-frame-top-level frame)
     (slot-value frame 'return-value)))
 
