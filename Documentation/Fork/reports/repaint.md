@@ -163,6 +163,19 @@ sets the edges of nested records, and now tells the tree that holds them.
 
 Sequence records walk their children as before.
 
+### Note for applications
+
+A program that sets the edges of a record itself, for example with a method of its own that stores
+new edges after the record was added, must tell the parent. If the record is larger than the parent
+was told, the parent may leave it out when it looks for its extent. Before, the next walk over all
+children found it. After the change call
+
+    (recompute-extent-for-changed-child parent record old-x1 old-y1 old-x2 old-y2)
+
+with the edges the record had before, or `(tree-recompute-extent ancestor)` after changes to many
+records. Both are functions of the specification. `(setf output-record-position)`,
+`add-output-record`, `delete-output-record` and `clear-output-record` call the first one themselves.
+
 Medians in ms, two rounds each, Xvfb without a window manager, load 3.4 to 7.6. The state before
 is `195d5274`.
 
