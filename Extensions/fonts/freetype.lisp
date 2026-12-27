@@ -353,7 +353,7 @@ or NIL if the current transformation is the identity transformation."
   (let ((string (ensure-string-value string)))
     (when (alexandria:emptyp string)
       (return-from clim:medium-draw-text*))
-    (clim-clx::with-clx-graphics (mirror gc tr) medium
+    (clim-clx::with-clx-graphics (mirror gc tr) (medium)
       (unless (eq align-y :baseline)
         (let* ((font (clim:text-style-mapping (clim:port medium) (clim:medium-merged-text-style medium)))
                (ascent (mcclim-truetype:font-ascent font))

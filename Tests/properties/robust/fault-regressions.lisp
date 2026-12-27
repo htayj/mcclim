@@ -342,3 +342,19 @@
   robust.null.closed-menu-leaves-nothing :presentation :escape)
 (define-regression robust.null.closed-menu-leaves-nothing.menu-bar
   robust.null.closed-menu-leaves-nothing :menu-bar :escape)
+
+(define-regression robust.null.press-beside-menu-only-closes-it.pin-1
+    robust.null.press-beside-menu-only-closes-it
+  :choose toggle :left t)
+
+(define-regression robust.null.press-beside-menu-only-closes-it.pin-2
+    robust.null.press-beside-menu-only-closes-it
+  :choose canvas :left t)
+
+(define-regression robust.null.press-beside-menu-only-closes-it.pin-3
+    robust.null.press-beside-menu-only-closes-it
+  :choose toggle :left nil)
+
+(define-regression robust.null.menu-returns-the-chosen-item.pin-1
+    robust.null.menu-returns-the-chosen-item
+  2 1)

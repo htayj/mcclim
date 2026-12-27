@@ -38,10 +38,11 @@
 (defun medium-target-picture (medium)
   (clx-drawable-picture medium))
 
-(defun medium-stencil-picture (medium x1 y1 x2 y2)
+(defun medium-stencil-picture (medium width height x1 y1 x2 y2)
+  "A stencil of WIDTH and HEIGHT that is clear from X1 and Y1 to X2 and Y2."
   (let* ((mirror (medium-drawable medium))
-         (width  (ceiling x2))
-         (height (ceiling y2))
+         (width  (ceiling width))
+         (height (ceiling height))
          (pixmap (ensure-help-buffer mirror :stencil
                    (create-pixmap mirror width height 8))))
     (resize-pixmap pixmap width height)
@@ -372,20 +373,46 @@
            (funcall cont source target))
       (mapc #'funcall ^cleanup))))
 
-(defmethod invoke-with-clx-graphics (cont (medium clx-render-medium))
+(defparameter *longest-miter* 11
+  "The length of the longest miter that the X server draws, for a line of thickness 1.")
+
+(defun shape-pixels (medium corners filled)
+  "The part of the device region of MEDIUM that a shape can reach: its first column and row
+and those after its last. See INVOKE-WITH-CLX-GRAPHICS."
+  (with-bounding-rectangle* (left top right bottom) (medium-device-region medium)
+    (if (or (null corners) (alexandria:emptyp corners))
+        (values left top right bottom)
+        (let ((transformation (medium-device-transformation medium))
+              (margin (if filled
+                          1
+                          (1+ (* *longest-miter* 1/2
+                                 (max 1 (line-style-effective-thickness
+                                         (medium-line-style medium) medium))))))
+              x1 y1 x2 y2)
+          (do-sequence ((x y) corners)
+            (with-transformed-position (transformation x y)
+              (setf x1 (if x1 (min x1 x) x) y1 (if y1 (min y1 y) y)
+                    x2 (if x2 (max x2 x) x) y2 (if y2 (max y2 y) y))))
+          (values (max left (floor (- x1 margin))) (max top (floor (- y1 margin)))
+                  (min right (ceiling (+ x2 margin))) (min bottom (ceiling (+ y2 margin))))))))
+
+(defmethod invoke-with-clx-graphics
+    (cont (medium clx-render-medium) &optional corners filled)
   (when (legacy-ink-p (medium-ink medium))
     (return-from invoke-with-clx-graphics
       (call-next-method)))
-  (with-render-context (source target) medium
-    (with-bounding-rectangle* (x1 y1 x2 y2) (medium-device-region medium)
-      (let ((stencil (medium-stencil-picture medium x1 y1 x2 y2)))
-        (let* ((mi (clx-drawable stencil))
-               (gc (ensure-clx-drawable-object (mi :gcontext)))
-               (tr (medium-device-transformation medium)))
-          (update-line-style gc medium (medium-line-style medium))
-          (funcall cont mi gc tr)
-          (clx-fill-composite :over source stencil target
-                              +identity-transformation+ x1 y1 x2 y2))))))
+  (multiple-value-bind (x1 y1 x2 y2) (shape-pixels medium corners filled)
+    (when (and (< x1 x2) (< y1 y2))
+      (with-render-context (source target) medium
+        (with-bounding-rectangle* (:x2 width :y2 height) (medium-device-region medium)
+          (let* ((stencil (medium-stencil-picture medium width height x1 y1 x2 y2))
+                 (mi (clx-drawable stencil))
+                 (gc (ensure-clx-drawable-object (mi :gcontext)))
+                 (tr (medium-device-transformation medium)))
+            (update-line-style gc medium (medium-line-style medium))
+            (funcall cont mi gc tr)
+            (clx-fill-composite :over source stencil target
+                                +identity-transformation+ x1 y1 x2 y2)))))))
 
 #+ (or)
 ;;; These methods work althought drawing is noticeably slow. The culpirt is
@@ -450,7 +477,7 @@
            (y0 (round-coordinate (- y ymin)))
            (sw (round-coordinate (bounding-rectangle-max-x rect3)))
            (sh (round-coordinate (bounding-rectangle-max-y rect3)))
-           (stencil (medium-stencil-picture medium 0 0 sw sh))
+           (stencil (medium-stencil-picture medium sw sh 0 0 sw sh))
            (brush (medium-stencil-brush medium)))
       (xlib:render-composite-glyphs stencil glyph-set brush x0 y0 glyph-ids :end length)
       (transform-picture transf stencil)

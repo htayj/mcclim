@@ -169,6 +169,68 @@
                    :ink (realize color))))
        (drawing-check-uniform image (realize color))))))
 
+;;; Transparent output
+
+(defclass drawing-counting-medium (climi::basic-medium)
+  ((count :initform 0 :accessor drawing-medium-count)))
+
+(macrolet ((define-counted (&rest names)
+             `(progn
+                ,@(loop for (name count) in names
+                        for parameters = (loop repeat count collect (gensym))
+                        collect `(defmethod ,name ((medium drawing-counting-medium) ,@parameters)
+                                   (declare (ignore ,@parameters))
+                                   (incf (drawing-medium-count medium)))))))
+  (define-counted (medium-draw-point* 2) (medium-draw-points* 1) (medium-draw-line* 4)
+    (medium-draw-lines* 1) (medium-draw-polygon* 3) (climi::medium-draw-bezigon* 3)
+    (medium-draw-rectangle* 5) (medium-draw-rectangles* 2) (medium-draw-ellipse* 9)))
+
+(defparameter *drawing-medium-operations*
+  '((medium-draw-point* 3 4) (medium-draw-points* (3 4 5 6)) (medium-draw-line* 1 2 8 9)
+    (medium-draw-lines* (1 2 8 9)) (medium-draw-polygon* (1 2 8 9 3 7) t t)
+    (climi::medium-draw-bezigon* (1 2 3 3 5 5 8 9) nil nil)
+    (medium-draw-rectangle* 1 2 8 9 t) (medium-draw-rectangles* (1 2 8 9) nil)
+    (medium-draw-ellipse* 9 9 4 0 0 4 0 6 t)))
+
+(defproperty drawing.design.only-transparent-ink-is-not-drawn
+    ((operation (apply #'gen-member *drawing-medium-operations*))
+     (kind (gen-member :transparent :zero-opacity :color :translucent :flipping :pattern)))
+    (:suite :mcclim.properties.drawing)
+  (let ((medium (make-instance 'drawing-counting-medium)))
+    (setf (medium-ink medium)
+          (ecase kind
+            (:transparent +transparent-ink+)
+            (:zero-opacity (make-opacity 0))
+            (:color +red+)
+            (:translucent (compose-in +red+ (make-opacity 1/9)))
+            (:flipping +flipping-ink+)
+            (:pattern (make-pattern #2A((0 0)) (list +transparent-ink+)))))
+    (apply (first operation) medium (rest operation))
+    (holds (= (drawing-medium-count medium)
+              (if (member kind '(:transparent :zero-opacity)) 0 1)))))
+
+(defproperty drawing.design.transparent-output-has-a-record
+    ((rectangle (gen-canvas-rectangle)) (text (gen-boolean)) (filled (gen-boolean))
+     (line-style (gen-line-style)))
+    (:suite :mcclim.properties.drawing)
+  (destructuring-bind (x y width height) (rest rectangle)
+    (flet ((drawn (ink)
+             (let* ((extent nil)
+                    (image (with-raster-image (stream)
+                             (setf extent
+                                   (multiple-value-list
+                                    (bounding-rectangle*
+                                     (with-new-output-record (stream)
+                                       (if text
+                                           (draw-text* stream "Wj" x y :ink ink)
+                                           (draw-rectangle* stream x y (+ x width) (+ y height)
+                                                            :filled filled :ink ink
+                                                            :line-style (realize line-style))))))))))
+               (values image extent))))
+      (multiple-value-bind (image extent) (drawn +transparent-ink+)
+        (drawing-check-uniform image +white+)
+        (holds (equalp extent (nth-value 1 (drawn +black+))))))))
+
 (defproperty drawing.design.unbounded-designs-fill-the-clip
     ((kind (gen-member :color :everywhere)) (color (gen-ink)) (clip (gen-canvas-rectangle)))
     (:suite :mcclim.properties.drawing :cost :heavy)

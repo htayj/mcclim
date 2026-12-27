@@ -55,7 +55,7 @@ repaints only the rest, if
   and after. Scaled and rotated panes are repainted whole;
 - it was repainted whole since it was grafted, and no sheet of the window covers it;
 - `move-keeps-pixels-p` is true. That holds for the stream panes that also grow without a full
-  repaint, as long as no other running process has written to them, and for borders around them;
+  repaint, unless they mute repaints and so draw by themselves, and for borders around them;
 - no repaint of the window ran between the change of the transformation and the copy;
 - the port can copy. CLX and the software renderer can. SDL2 with OpenGL cannot, and CLX does not
   while output is buffered, as the buffer has no pixels of covered parts.
@@ -77,6 +77,18 @@ bottom edge in the replay `fault-two-frames scrolled`, 70 pixels.
 Output that was recorded without being drawn used to appear when the pane was scrolled. Now it
 appears only in the part that is repainted.
 
+Another process may write to the pane meanwhile. Recorded output is only drawn by repaints, and a
+repaint now locks the window before it computes where the pane is (`repaint-from-mirror-now`). A
+scroll holds the same lock from the copy to the repaint of the rest, and does not copy if a repaint
+ran since the pane got its new place. A copy counts as such a repaint. Output that is drawn without
+being recorded takes no part in this: if a process draws it while another one scrolls, it can land at
+the old place. The next repaint removes it in any case.
+
+The place of a sheet in its window is cached. A process that was computing it while another one moved
+the sheet stored the old place, and every later repaint used that: 11974 wrong pixels in the test,
+also without copying. Now each change of the geometry counts, and a value is dropped if the count
+changed while it was computed (`cache-geometry`).
+
 Median, ms, both rounds, master feb22579 against 9a9dc5e9. The window of the measurements above, in a
 scroller, written and scrolled by the process of the frame:
 
@@ -88,10 +100,21 @@ scroller, written and scrolled by the process of the frame:
 | One repaint of the window | 7.0, 8.4 | 6.9, 8.8 | 21, 18 | 21, 20 |
 
 20 rounds each; a scroll is the tenth part of 5 steps down and 5 up. Every step was a copy. On CLX a
-display does not gain, as its output is buffered. If another running process writes and scrolls, as
-the measurements of section 1 did, nothing is copied and nothing gained: scrolling took 8.6 and 11.8
-before, 8.8 and 7.8 after on CLX, 21 and 22 before and after on SDL2. The spread on CLX shows how
-much the other jobs on the machine disturbed; its load was between 4.7 and 6.6.
+display does not gain, as its output is buffered. The load was between 4.7 and 6.6.
+
+In that version nothing was copied if a second running process wrote and scrolled. Since background
+writers are allowed it copies there too. Median, ms, both rounds, 8b2e4924 against c16ebabd, where
+8b2e4924 already has the faster copy into the window of SDL2; written and scrolled by a second process:
+
+| | CLX before | CLX after | SDL2 before | SDL2 after |
+|---|---|---|---|---|
+| Scroll by 30 pixels | 7.3, 8.3 | 1.2, 1.4 | 13, 16 | 4.2, 6.0 |
+| 10 more lines at the end | 23, 29 | 22, 23 | 69, 75 | 45, 45 |
+| Display | 35, 40 | 35, 38 | 92, 101 | 82, 84 |
+| One repaint of the window | 6.9, 7.1 | 6.3, 6.9 | 10, 11 | 9.2, 10 |
+
+The process of the frame scrolls as fast as before: 1.2 and 1.4 against 1.2 and 1.3 on CLX, 4.3 and 5.0
+against 4.3 and 4.5 on SDL2. The load was between 5.5 and 9.4.
 
 A sheet can change without being painted: a child is adopted, disowned, raised, buried or reordered.
 The first version still took the sheets around it for shown, so a scroll copied old pixels. A pane
@@ -100,7 +123,8 @@ change withdraws "shown" from the parent, from all that contain it and from all 
 (`note-children-not-shown`). `repaint.scrolling-shows-sheets-that-were-not-painted` does these
 things at random, also with sheets that are switched off, moved or put into another layout, and
 scrolls. With copying switched off the same 90 trials pass too, so the property asks for nothing that
-a repaint does not give. Only 16 scrolls of those trials copied, as a cover or a child prevents it.
+a repaint does not give. In every second trial nothing covers the pane, so that 92 scrolls copied.
+With the covers in every trial it had been 16.
 
 ## 3. The order of the locks
 
@@ -138,8 +162,13 @@ planted defects, each with a pin.
 The operations also scroll a bordered pane and handle an exposure after a scroll that came later.
 `repaint.scrolling-moves-pixels` checks that scrolling does copy. The replay `scroll-covered`
 scrolls below another window on CLX and SDL2; without the handling of `:graphics-exposure` 6605
-pixels are wrong on CLX. No test covers a process that writes while another one scrolls, nor the
-overflow of the request numbers.
+pixels are wrong on CLX. No test covers the overflow of the request numbers.
+
+`Tests/properties/robust/thread-repaint.lisp` uses real threads. One process is stopped on purpose
+where it could do harm, and another one works meanwhile: a writer that knows where to paint, a scroll
+that has moved the pane and not copied yet, a display function in the command loop, and a process that
+has read the place of a sheet and not stored the result. One more property lets up to two writers and
+two scrollers run at once.
 
 ## Found on the way
 

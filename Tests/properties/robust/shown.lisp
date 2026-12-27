@@ -114,10 +114,13 @@
    (4 (tuple :scroll (gen-member nil) (gen-shown-distance)))))
 
 (defproperty repaint.scrolling-shows-sheets-that-were-not-painted
-    ((operations (list (gen-shown-operation) :min-length 1 :max-length 12))
+    ((kind (gen-member :bare :covered))
+     (operations (list (gen-shown-operation) :min-length 1 :max-length 12))
      (distance (gen-shown-distance)))
     (:suite :mcclim.properties.repaint :cost :heavy)
-  "Sheets come, go and change their places. After a scroll the viewport equals a full repaint."
+  "Sheets come, go and change their places. After a scroll the viewport equals a full repaint.
+In a :BARE trial nothing covers the pane, so that more of the scrolls copy."
+  (classify kind)
   (robust-call-with-port
    '(:robust-raster)
    (lambda (port)
@@ -132,9 +135,13 @@
                     (shown-session-window session)
                     (sheet-mirror (frame-top-level-sheet frame)))
               (shown-make-sheets session)
+              (when (eq kind :bare)
+                (shown-perform session '(:swap :cover))
+                (shown-perform session '(:swap :child)))
               (shown-scroll session 150)
               (dolist (operation operations)
-                (shown-perform session operation))
+                (unless (and (eq kind :bare) (member (second operation) '(:cover :child)))
+                  (shown-perform session operation)))
               (shown-put session :scroller)
               (shown-put session :pane)
               (dolist (name '(:scroller :pane))
@@ -144,18 +151,19 @@
          (disown-frame manager frame))))))
 
 (define-regression repaint.scrolling-shows-sheets-that-were-not-painted.pane
-  repaint.scrolling-shows-sheets-that-were-not-painted
+  repaint.scrolling-shows-sheets-that-were-not-painted :covered
   ((:swap :child) (:scroll nil 30) (:swap :pane)) 30)
 
 (define-regression repaint.scrolling-shows-sheets-that-were-not-painted.child
-  repaint.scrolling-shows-sheets-that-were-not-painted ((:scroll nil 30) (:swap :child)) 30)
+  repaint.scrolling-shows-sheets-that-were-not-painted :covered
+  ((:scroll nil 30) (:swap :child)) 30)
 
 (define-regression repaint.scrolling-shows-sheets-that-were-not-painted.cover
-  repaint.scrolling-shows-sheets-that-were-not-painted
+  repaint.scrolling-shows-sheets-that-were-not-painted :covered
   ((:swap :child) (:scroll nil 30) (:swap :cover)) 30)
 
 (define-regression repaint.scrolling-shows-sheets-that-were-not-painted.buried
-  repaint.scrolling-shows-sheets-that-were-not-painted
+  repaint.scrolling-shows-sheets-that-were-not-painted :covered
   ((:swap :child) (:scroll nil 30) (:bury :cover)) 30)
 
 (define-planted-defect repaint.changed-children-are-taken-for-shown

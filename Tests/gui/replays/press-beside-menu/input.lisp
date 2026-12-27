@@ -1,0 +1,42 @@
+(in-package "GUI-DRIVER")
+
+(defun place (name)
+  (let ((label (format nil "PLACE-~A " name)))
+    (wait-for-log label)
+    (read-from-string (app-log) t nil :start (+ (length label) (search label (app-log))))))
+
+(defun count-in-log (text)
+  (loop with log = (app-log)
+        for start = 0 then (1+ found)
+        for found = (search text log :start2 start)
+        while found
+        count t))
+
+(defun check-press-closes (name number)
+  "Open the menu, press the button over the gadget NAME and type a letter."
+  (xd "windowfocus" *win*)
+  (apply #'click (place 'ask))
+  (unless (wait-until (lambda () (= (length (visible-windows)) 2)))
+    (error "The menu does not open"))
+  (settle)
+  (destructuring-bind (x y) (place name)
+    (click x (if (eq name 'scroll-bar) (+ y 40) y)))
+  (unless (wait-until (lambda () (equal (visible-windows) (list *win*))))
+    (error "A press on ~A does not close the menu" name))
+  (settle)
+  (assert (= number (count-in-log "RETURNED (NIL), focus on FIELD")))
+  (assert (zerop (count-in-log "PUSHED")) () "The press on ~A pushes the button" name)
+  (xd "windowfocus" *win*)
+  (settle)
+  (key "a")
+  (wait-for-log (format nil "FIELD ~S as before" (make-string number :initial-element #\a))))
+
+(defun exercise ()
+  (settle)
+  (apply #'click (place 'field))
+  (loop for name in '(editor button inactive scroll-bar canvas)
+        for number from 1
+        do (check-press-closes name number))
+  (snap "closed")
+  (apply #'click (place 'button))
+  (wait-for-log "PUSHED"))

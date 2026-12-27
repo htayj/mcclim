@@ -40,20 +40,33 @@
 ;;; This renderer isn't oriented around speed. It is defined to illustrate how
 ;;; the software renderer may be used in early stages of a backend development.
 
+(defun copy-pixels (pixels pointer pitch width height x1 y1 x2 y2)
+  "Copy the rectangle of PIXELS to the same place at POINTER, where HEIGHT rows of WIDTH
+pixels begin PITCH bytes apart. The rectangle has to be inside both."
+  (declare (type mcclim-render::argb-pixel-array pixels)
+           (type (signed-byte 32) pitch width height x1 y1 x2 y2)
+           (optimize speed))
+  (unless (and (<= 0 x1 x2 width) (<= x2 (array-dimension pixels 1))
+               (<= 0 y1 y2 height) (<= y2 (array-dimension pixels 0))
+               (<= (* 4 width) pitch))
+    (error "The rectangle (~D ~D ~D ~D) is not inside ~D x ~D pixels with rows of ~D bytes ~
+            and an image of ~D x ~D."
+           x1 y1 x2 y2 width height pitch
+           (array-dimension pixels 1) (array-dimension pixels 0)))
+  (loop with columns of-type fixnum = (array-dimension pixels 1)
+        for y of-type fixnum from y1 below y2
+        do (loop for from of-type fixnum from (+ (* y columns) x1) below (+ (* y columns) x2)
+                 for to of-type fixnum from (+ (* y pitch) (* 4 x1)) by 4
+                 do (setf (cffi:mem-ref pointer :uint32 to)
+                          (row-major-aref pixels from)))))
+
 (defun update-surface-from-pattern (surface pattern x1 y1 x2 y2)
-  (declare (optimize speed))
   (sdl2-ffi.functions:sdl-lock-surface surface)
   (unwind-protect
-       (let ((width (sdl2:surface-width surface))
-             ;;(height (sdl2:surface-height surface))
-             (pointer (plus-c:c-ref surface sdl2-ffi:sdl-surface :pixels))
-             (array (pattern-array pattern))
-             (elt-size 4))
-         (loop for y from y1 below y2 do
-           (loop for x from x1 below x2 do
-             (let ((offset (* elt-size (+ (* y width) x))))
-               (setf (cffi:mem-ref pointer :uint32 offset)
-                     (aref array y x))))))
+       (copy-pixels (pattern-array pattern)
+                    (sdl2:surface-pixels surface) (sdl2:surface-pitch surface)
+                    (sdl2:surface-width surface) (sdl2:surface-height surface)
+                    x1 y1 x2 y2)
     (sdl2-ffi.functions:sdl-unlock-surface surface)))
 
 (defun update-surface (mirror)
