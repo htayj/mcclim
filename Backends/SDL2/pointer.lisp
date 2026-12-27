@@ -157,8 +157,6 @@
 ;;; https://wiki.libsdl.org/SDL2/SDL_MouseMotionEvent
 ;;; https://wiki.libsdl.org/SDL2/SDL_TouchFingerEvent
 
-(defconstant +x11-button-release+ 5)
-
 (defun send-button-release (window button)
   "Send WINDOW the event of the X server for the release of BUTTON of SDL2."
   (multiple-value-bind (display x11-window) (find-x11-window window)
