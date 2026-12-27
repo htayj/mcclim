@@ -701,9 +701,10 @@ Each property gets a planted defect, as the conventions ask. They are planted in
 
 Each step is half a day for one worker and ends with the suite green, or with
 failures pinned as known, on the subjects it names. Steps 1 to 11 change no library
-code.
+code. What is built so far, and what it found, is in `reports/backend-suite.md`; how to
+write a property or a subject is in `Tests/properties/README.md`.
 
-1. **Skeleton.** `Tests/properties/backend/`, `define-backend-subject`, the choice by
+1. **Skeleton** (built). `Tests/properties/backend/`, `define-backend-subject`, the choice by
    `MCCLIM_BACKEND`, skips that are printed and counted. Subjects `scripted` and
    `null`. Port and graft properties, the first refusals.
 2. **Display.** `scripts/conformance`; subjects `clx`, `clx-fb`, `sdl2`, `raster`,

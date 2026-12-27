@@ -196,8 +196,8 @@
                                        standard-sequence-output-record)
   ((align-x    :initarg :align-x    :reader cell-align-x)
    (align-y    :initarg :align-y    :reader cell-align-y)
-   (min-width  :initarg :min-width  :reader cell-min-width)
-   (min-height :initarg :min-height :reader cell-min-height))
+   (min-width  :initarg :min-width  :accessor cell-min-width)
+   (min-height :initarg :min-height :accessor cell-min-height))
   (:default-initargs
    :align-x :left :align-y :top :min-width 0 :min-height 0))
 
