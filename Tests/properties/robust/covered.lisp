@@ -145,7 +145,7 @@
 
 (defproperty repaint.covered-panes-paint-no-background
     ((kind (apply #'gen-member (mapcar #'first *covered-kinds*)))
-     (depth (gen-integer-in 1 4)) (gap (gen-member 0 0 5)))
+     (depth (gen-integer-in 1 4)) (gap (gen-member 0 0 1/100000 5)))
     (:suite :mcclim.properties.repaint :cost :heavy)
   (classify kind)
   (covered-call-with-panes
@@ -155,7 +155,7 @@
        (move-and-resize-sheet pane 0 0 (- width gap) height))
      (let ((*covered-drawings* '()))
        (robust-repaint-differences window)
-       (let ((wanted (if (and (zerop gap) (third (assoc kind *covered-kinds*)))
+       (let ((wanted (if (and (< gap 1/1000) (third (assoc kind *covered-kinds*)))
                          '()
                          (list (first boards)))))
          (holds (equal *covered-drawings* wanted)
@@ -169,6 +169,10 @@
 (define-regression repaint.covered-panes-paint-no-background.gap
     repaint.covered-panes-paint-no-background
   :plain 4 5)
+
+(define-regression repaint.covered-panes-paint-no-background.rounding-error
+    repaint.covered-panes-paint-no-background
+  :plain 2 1/100000)
 
 (define-regression repaint.covered-panes-equal-repaint.own-methods-around
     repaint.covered-panes-equal-repaint

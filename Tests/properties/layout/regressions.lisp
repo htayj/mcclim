@@ -489,3 +489,11 @@
    ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil (:fix :roman 5))
    ((option-pane :items ("ab" "cdefg" "h") :value "h") nil nil nil))
   (nil nil nil) (nil nil (:fix :roman 14)) t nil)
+
+(define-regression layout.setter.text-style.list-beside-a-rounded-width
+    layout.setter.text-style
+  :row (toggle-button :label "abc" :value t)
+  ((toggle-button :label "abc" :value t)
+   (slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc")
+   (list-pane :items ("ab" "cdefg" "h") :value "h"))
+  ((:fix :roman 5) (:fix :roman 9)) 14 nil)

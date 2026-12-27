@@ -356,12 +356,14 @@ that runs before ours or in place of it could leave it out."
   "The number of children above which a sheet paints its background also below them.")
 
 (defun whole-pixels-of-child* (sheet child)
-  "The edges of the whole pixels that CHILD covers, in the coordinates of SHEET."
-  (multiple-value-bind (left top) (transform-position (sheet-native-transformation sheet) 0 0)
-    (multiple-value-bind (dx dy) (transform-position (sheet-native-transformation child) 0 0)
-      (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region child)
-        (values (- (ceiling (+ x1 dx)) left) (- (ceiling (+ y1 dy)) top)
-                (- (floor (+ x2 dx)) left) (- (floor (+ y2 dy)) top))))))
+  "The edges of the whole pixels that CHILD covers, in the coordinates of SHEET. An edge
+that misses the next pixel by a rounding error is taken to be there."
+  (let ((tolerance 1/1000))
+    (multiple-value-bind (left top) (transform-position (sheet-native-transformation sheet) 0 0)
+      (multiple-value-bind (dx dy) (transform-position (sheet-native-transformation child) 0 0)
+        (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region child)
+          (values (- (ceiling (- (+ x1 dx) tolerance)) left) (- (ceiling (- (+ y1 dy) tolerance)) top)
+                  (- (floor (+ x2 dx tolerance)) left) (- (floor (+ y2 dy tolerance)) top)))))))
 
 (defun uncovered-area (sheet area)
   "The part of AREA that no child of SHEET is going to paint. Only whole pixels count as
