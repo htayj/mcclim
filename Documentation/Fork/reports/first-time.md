@@ -135,6 +135,66 @@ what was current. Concatenation also does not avoid any of the top-level work
 and the bundle has to be rebuilt on changes. We would keep normal ASDF
 loading for development.
 
+### A smaller load for everyday development
+
+We compared three alternatives in a private copy of `294337eb`:
+
+* **Full** loads `mcclim`, then `mcclim-sdl2` if requested.
+* **Without bidi** omits just the CLX `bidi.lisp` file and the dependency
+  on `cl-unicode`. We found no callers of its direction analysis in the
+  tree. With CLX this also avoids `cl-ppcre`. SDL2 still needs it through
+  its bindings and `cl-autowrap`.
+* **Light** starts from just `mcclim-clx` without bidi or `mcclim-sdl2`
+  alone. Both variants install the two default icons, prepare classes and
+  add `:clim` to `*features*`. Requests for a missing bitmap reader or
+  writer, PDF or PostScript output report which system to load. They do
+  not load code behind the caller's back.
+
+This was a timing experiment, not a change to the installed systems. We
+used an otherwise quiet machine, SBCL 2.6.8 with a 1,250 MiB dynamic space,
+a private Xvfb, CLX-TTF and software SDL2. After warming the build cache,
+we ran three rounds, rotating which variant went first. All 18 fresh Lisps
+loaded compiled files without compiling source files. Load starts before
+loading the GUI harness and ASDF, not before starting SBCL. First includes
+making the frame and running it through the last repaint or flush before
+170 ms of quiet. It excludes the quiet wait. As above, we exclude defining
+the sample application and installing the probes. This sample defines
+only the small frame with one pane and a line of text.
+
+Wall ms, median (minimum–maximum). The last column adds the two intervals
+within each run before taking the median.
+
+| Backend | Load choice | Load | First | Load and first |
+|---|---|---:|---:|---:|
+| CLX | Full | 2118 (2117–2186) | 286 (283–300) | 2403 (2401–2486) |
+| CLX | Without bidi | 1933 (1932–1968) | 282 (281–287) | 2215 (2213–2255) |
+| CLX | Light | 1343 (1341–1349) | 308 (302–325) | 1651 (1643–1675) |
+| SDL2 | Full | 2393 (2357–2402) | 334 (323–349) | 2727 (2680–2751) |
+| SDL2 | Without bidi | 2307 (2290–2354) | 347 (323–350) | 2640 (2630–2701) |
+| SDL2 | Light | 1651 (1643–1686) | 296 (292–312) | 1955 (1943–1982) |
+
+Light saved **752 ms (31%) on CLX and 772 ms (28%) on SDL2** by difference
+of median totals. The CLX window itself cost 22 ms more, far less than the
+load saved. Omitting bidi alone saved 188 and 87 ms; the SDL2 ranges for
+that comparison overlap. ASDF reported 43 instead of 85 systems on CLX
+and 61 instead of 99 on SDL2. SVG was not in either full load.
+
+The default icons are 64 by 64 and 16 by 16. We decoded the two PNGs once
+and compiled the resulting arrays of 32-bit pixels as literals. The icon
+FASL was 19,770 bytes. On both backends the arrays matched the ordinary
+PNG reader pixel for pixel. In a separate check we loaded `mcclim-bitmaps`,
+`clim-postscript` and `clim-pdf` explicitly after the corresponding errors,
+wrote a PNG, a PostScript file and a PDF, then loaded the full system. This
+checked file signatures and sizes, not the rendering of the documents.
+
+An explicit choice also avoids running ASDF in a repaint or while several
+threads first request a format. The bitmap reader and writer tables are
+populated by loading code. The stream macros are not the only way to reach
+PDF and PostScript: there are drawing streams, ports and registered output
+destinations. A delivered application without ASDF or source files must
+load what it needs before saving. `mcclim/prepare-image` already depends
+on the full system. We did not test delivering a light image.
+
 ## First use, before the changes
 
 SBCL 2.6.8, CLX on a private Xvfb, no window manager, the system already loaded.
