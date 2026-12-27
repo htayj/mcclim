@@ -83,7 +83,9 @@
                "fiveam")
 
   :components ((:module     "test"
-                :components ((:file       "package")))
+                :serial     t
+                :components ((:file       "package")
+                             (:file       "exports")))
 
                (:module     "objects"
                 :pathname   "test/objects"

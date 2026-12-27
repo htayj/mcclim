@@ -126,6 +126,7 @@
      (make-pane :application-pane
                 :end-of-line-action :allow
                 :end-of-page-action :allow
+                :display-time t
                 :background +gray90+
                 :name :border-examples
                 :display-function

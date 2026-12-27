@@ -11,7 +11,8 @@
 (define-application-frame tooltip-probe ()
   ((shown :initform nil :accessor shown))
   (:menu-bar nil)
-  (:panes (canvas :application :scroll-bars :both :display-function 'display-canvas)
+  (:panes (canvas :application :scroll-bars :both :display-function 'display-canvas
+                               :incremental-redisplay t)
           (scroll (make-pane 'push-button :label "Scroll" :activate-callback 'scroll-canvas))
           (quit (make-pane 'push-button :label "Quit" :activate-callback 'leave)))
   (:layouts (default (vertically ()

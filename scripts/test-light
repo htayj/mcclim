@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
+trap 'rm -rf "$scratch"' EXIT
+checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
+use_build_directory "$build_cache/$checkout_id"
+export MCCLIM_LIGHT_DIR=$scratch
+options=(--noinform --no-sysinit --no-userinit --non-interactive)
+server=(timeout --kill-after=10 120 xvfb-run --wait=0 -a -s '-noreset -nolisten tcp -screen 0 1280x900x24'
+        bash -c 'until [ -S "/tmp/.X11-unix/X${DISPLAY#*:}" ]; do sleep 0.02; done; exec "$@"' bash)
+
+check() {
+  local backend=$1
+  export MCCLIM_LIGHT_BACKEND=$backend
+  rm -f "$scratch/light.core"
+  flock "$build_cache/$checkout_id.lock" "${server[@]}" sbcl "${options[@]}" \
+    --load "$MCCLIM_ROOT/scripts/setup.lisp" \
+    --eval "(asdf:load-system \"mcclim/light-$backend\")" \
+    --eval '(fork-scripts:assert-loaded-from-checkout)' \
+    --load "$MCCLIM_ROOT/Tests/light.lisp" \
+    --eval '(clim-user::check-light)' \
+    --eval '(asdf:load-system "mcclim/prepare-image")' \
+    --eval '(clim-extensions:prepare-for-save)' \
+    --eval '(clim-user::check-small-load)' \
+    --eval '(sb-ext:save-lisp-and-die (clim-user::light-file "light.core"))'
+  test -s "$scratch/light.core"
+  run_to_end flock "$build_cache/$checkout_id.lock" "${server[@]}" sbcl --core "$scratch/light.core" "${options[@]}" \
+    --eval '(clim-user::check-light)' \
+    --eval '(clim-user::check-full-load)' --eval '(fork-scripts::end-run t)'
+  echo "PASS: light $backend, saved image and full load"
+}
+
+check_bidi() {
+  run_to_end flock "$build_cache/$checkout_id.lock" sbcl "${options[@]}" \
+    --load "$MCCLIM_ROOT/scripts/setup.lisp" --eval '(asdf:load-system "mcclim")' \
+    --eval '(fork-scripts:assert-loaded-from-checkout)' \
+    --eval '(assert (not (find-package :mcclim-bidi)))' \
+    --eval '(assert (not (find-package :cl-unicode)))' \
+    --eval '(asdf:load-system "mcclim-bidi")' \
+    --eval '(assert (equal (mcclim-bidi:directions "abc" nil) (list (cons :ltr "abc"))))' \
+    --eval '(fork-scripts::end-run t)'
+  echo 'PASS: optional bidirectional analysis'
+}
+
+check_core() {
+  run_to_end flock "$build_cache/$checkout_id.lock" sbcl "${options[@]}" \
+    --load "$MCCLIM_ROOT/scripts/setup.lisp" \
+    --load "$MCCLIM_ROOT/Tests/load-constructors.lisp" \
+    --eval '(fork-scripts::end-run t)'
+  echo 'PASS: core load constructors'
+}
+
+case ${1:-all} in
+  all) check_bidi; check_core; check clx; check sdl2 ;;
+  bidi) check_bidi ;;
+  core) check_core ;;
+  clx|sdl2) check "$1" ;;
+  *) echo 'Usage: scripts/test-light [bidi|core|clx|sdl2]' >&2; exit 2 ;;
+esac

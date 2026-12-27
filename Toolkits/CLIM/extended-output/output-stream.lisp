@@ -126,8 +126,9 @@
   (let ((lscroll (eq (stream-end-of-line-action stream) :scroll))
         (pscroll (member (stream-end-of-page-action stream) '(:scroll :wrap :wrap*)))
         (cursor (stream-text-cursor stream)))
-    (when (and (null lscroll)
-               (null pscroll))
+    (when (or (eq stream *stream-keeping-place*)
+              (and (null lscroll)
+                   (null pscroll)))
       (return-from seos-update-scroll))
     ;; KLUDGE ensure that SCROLL-EXTENT performs the action.
     (with-output-recording-options (stream :draw t)

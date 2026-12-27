@@ -26,4 +26,4 @@
     (expect-value "onetwox"))
   (when (search "EXTENT WRONG" (app-log))
     (error "The extent of the text is wrong"))
-  (resize 333 222 0))
+  (close-window))

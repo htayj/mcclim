@@ -36,15 +36,6 @@
       (read-sequence font font-stream)
       (write-string font (medium-drawable stream)))))
 
-(defmacro with-output-to-postscript-stream
-    ((stream-var file-stream &rest options
-      &key device-type multi-page scale-to-fit orientation header-comments
-      &allow-other-keys)
-     &body body)
-  (declare (ignore device-type multi-page scale-to-fit orientation header-comments))
-  `(with-output-to-drawing-stream (,stream-var :ps ,file-stream ,@options)
-     ,@body))
-
 (defmethod invoke-with-output-to-drawing-stream
     (continuation (port (eql :ps)) file-stream &rest args
      &key (device-type :a4) (orientation :portrait) &allow-other-keys)

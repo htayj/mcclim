@@ -30,8 +30,9 @@
 
 (define-descriptor :text-style (family face size)
   :valid (and (member family '(:fix :serif :sans-serif))
-              (member face '(:roman :bold :italic))
-              (typep size '(integer 1)))
+              (member face '(:roman :bold :italic (:bold :italic)) :test #'equal)
+              (typep size '(or (integer 1)
+                            (member :normal :tiny :very-small :small :large :very-large :huge))))
   :realize (make-text-style family face size))
 
 (define-generator gen-ink () (lambda (value) (member value *palette* :test #'equal))

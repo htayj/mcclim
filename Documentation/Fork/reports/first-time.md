@@ -58,6 +58,265 @@ The backend needs only video and events. Applications using SDL audio or
 other devices must initialize those subsystems themselves. See
 [Starting SDL2](sdl-init.md).
 
+## Loading compiled code in a fresh Lisp
+
+A compiled file still has to run its top-level forms. For instance, loading
+EXIF builds tag tables. The entries are objects. In one profile, 87% of the
+CPU time in `zpb-exif` outside GC went to SBCL compiling CLOS code, not
+reading the file or decoding an image. No application had asked for an image.
+`mcclim` loads the bitmap readers, which depend on Opticl, which depends on
+`pngload`, which depends on `zpb-exif`. JPEG is a separate, much smaller
+part of that load.
+
+We followed the two loads used above: `mcclim` and, for SDL2, then
+`mcclim-sdl2`. On `081ede75` with SBCL 2.6.8 there were 647 compiled files
+(33.2 MB) in the first part and another 135 (5.3 MB) in the second. These
+counts exclude ASDF itself. We used fresh processes and already compiled
+files. These profiles are **CPU shares** on shared machines, not new timings
+of the desktop comparison. The denominator in the first column includes
+loading ASDF and setting up the checkout. The last column covers only the
+additional load, not the complete SDL2 startup.
+
+| Work | `mcclim` | Additional SDL2 |
+|---|---:|---:|
+| SBCL compiling CLOS code inside compiled files | 21.7% | 15.3% |
+| Installing ordinary methods, including their generic function lookup | 15.5% | 8.2% |
+| Other generic function definition and lookup | 2.3% | 2.2% |
+| Class definition | 2.7% | 2.3% |
+| Updating classes and the rest of the class preparation walk | 2.5% | 2.3% |
+| Presentation types and methods, command table operations | 0.5% | — |
+| Loading the SDL foreign library | — | 2.1% |
+| Other code called by top-level forms | 9.4% | 13.8% |
+| Remaining work inside the compiled file loader | 11.6% | 19.7% |
+| GC throughout the load | 4.7% | 7.6% |
+| Setup and work outside those files, including ASDF | 29.2% | 26.6% |
+
+We timed nested calls and subtracted the children and GC. Compiling a
+constructor for a command, for example, is charged to CLOS compilation,
+not command table operations. Hooks on named registration functions only
+see calls made after their definitions are loaded. We recognized presentation
+methods by the generic function named in the expansion. The probes counted
+181 of these methods and 37 type registrations. They are not a count of
+all source macros. Timed calls to `pcl-compile` outside system files, such
+as ASDF's own first dispatches, are in the last row. The instrumented run
+took about 6% more CPU than the mean of the two uninstrumented runs on
+either side. GC can move between files or between the two loads.
+
+The largest single system in the first load was `clim-core/frames` (13%).
+Among its files, `global-commands.lisp` alone accounted for about 2%, mostly
+compilation. Other large files were `exif.lisp` in `zpb-exif` (5%),
+`api.lisp` in `cl-ppcre` (4%) and `pdf.lisp` in `cl-pdf` (2%). Babel's
+encoding files together cost about 5%. CLX uses Babel for window titles
+and the clipboard. `cl-unicode` loads tables of character properties;
+`hash-tables.lisp` was about 1%. `mcclim-fonts/truetype` and `zpb-ttf`
+together were about 1%, including setting up paths, not opening a catalog
+of font files. Of the additional SDL2 load, the binding's `autowrap.lisp`
+was about 16%. CFFI was already present from loading the PNG reader. These
+file figures include the work in the table, not extra costs to add to it.
+
+### What a fresh load of `clim-core` does
+
+We measured `asdf:load-system` of just `clim-core` at `8b68c06e`, with ASDF
+already loaded and all source files compiled. These are process CPU times
+on a shared machine, not the wall times on the quiet desktop below. Two
+fresh Lisps took 1,650 and 1,659 ms. The 86 `clim-core` files themselves
+took 654 and 717 ms, Silex 239 and 223 ms, other prerequisites 93 and 96 ms.
+The rest was outside the file loads, including ASDF's work. On another
+machine the core files took 36–39% of total CPU in five fresh Lisps.
+
+We timed the load functions in SBCL 2.6.8 and the registration functions
+in McCLIM. The instrumented load took 1,703 ms, including 727 ms in the
+core files. Here is that 727 ms by outer operation. A method includes
+ensuring its generic function, for example. GC is separate. Counts are
+calls, not a count of literal forms in the source.
+
+| Work in the core files | Calls | CPU ms |
+|---|---:|---:|
+| Install optimized constructors outside other operations | 83 | 234 |
+| Load ordinary methods | 1,943 | 163 |
+| Load classes | 260 | 53 |
+| Prepare classes | 1 | 44 |
+| Load generic functions | 674 | 16 |
+| Load methods on presentation protocols | 179 | 14 |
+| Set up command tables and entries | 19 | 11 |
+| Other calls to ensure generic functions | 307 | 7 |
+| Record presentation types | 37 | 7 |
+| Add gesture names, including normalization | 163 | 0.4 |
+| Add translators after constructing them | 38 | 0.3 |
+| Other top-level work | | 35 |
+| Remaining file loading and measurement overhead | | 92 |
+| GC | | 50 |
+
+The same load made 661 calls to `make-hash-table` in the core files,
+including those inside CLOS, for about 1 ms. We saw no calls through
+`cl:eval` or `cl:compile` there. SBCL uses its own compiler entry point
+for CLOS. Of 89 calls to `pcl-compile`, 87 compiled constructors (232 ms).
+Four of the 87 were inside other operations in the table. A second probe
+found just two dispatch compilations, 912 cache misses, 7,834 updates of
+discriminating functions and 40 effective method cache flushes. Only one
+constructor was installed twice, for `standard-command-table`.
+
+The expensive generic function was `initialize-instance`. Its 63 method
+definitions cost 64 ms, 59 of them in `ensure-generic-function`. The nine
+dialog views have particularly long keyword lists. By comparison, 59
+`handle-event` definitions took 3 ms. None of the `initialize-instance`
+definitions recompiled dispatch code. The counts do not suggest moving
+method definitions past calls or changing the keywords accepted by views.
+
+### Sharing constructors for presentation definitions
+
+SBCL includes constant initarg values in the key for a `make-instance`
+constructor. Putting the call in a macro expansion meant compiling a new
+constructor for every translator name. We saw 24 distinct constructors for
+ordinary translators, eight for actions, four for drag and drop, two for
+command translators and twelve for presentation generic function records.
+Adding the translators to their tables took only 0.3 ms altogether.
+
+The macros now pass the values to ordinary functions. They still create
+new objects and register them at the same point. A redefinition replaces
+the translator but keeps its place. Recompile a program's translator
+definitions to get the new expansions.
+
+We compared `97afa999` with a copy in which we restored the two previous
+presentation files. Each copy had its own build cache. After warming both,
+we ran five pairs of fresh Lisps, alternating the order. No trial compiled
+source files. These are process CPU ms including GC, median (minimum–maximum),
+on a shared machine. The core files are part of the first row. The last row
+is a separate compiled file loaded after the core, not part of the first row.
+
+| Load | Before | After | Median allocation, MB |
+|---|---:|---:|---:|
+| ASDF load of `clim-core` including prerequisites | 2,033 (1,996–2,146) | 1,823 (1,810–1,933) | 382 → 334 |
+| Core files | 781 (773–828) | 618 (604–684) | 154.5 → 106.8 |
+| File defining 50 integer translators | 249.5 (245–265) | 1.06 (0.71–1.21) | 49.7 → 0.29 |
+
+The median of the paired CPU ratios was 90% for the whole load and 78%
+for the core files. In the latter, calls to `pcl-compile` fell from 89 to
+40. The user file went from 50 to zero. Excluding GC it took 178 ms before
+and 1 ms after. Both versions compiled without warnings. We checked the
+50 functions' results, source files and top-level form numbers, then
+loaded the file again and checked for new objects in the same places.
+
+`scripts/test-light core` limits constructor installations for the five
+classes above to five. It failed with 62 when source files also needed
+compiling. With compiled files alone we measured 50. After the change we
+measured one, for the generic function records.
+
+### Would one compiled file help?
+
+We recorded the ordered file names from ASDF and replayed them with `load`,
+then loaded the same bytes concatenated in order into one SBCL FASL. Across
+three fresh Lisps per case, including setup, median CPU relative to ASDF was:
+
+| Load | ASDF | Separate files | One file |
+|---|---:|---:|---:|
+| `mcclim` | 100% | 89% | 82% |
+| With SDL2 | 100% | 85% | 84% |
+
+The ranges overlapped. The bundle was made in advance. Neither shortcut is a
+replacement for ASDF. The first bare load failed looking for a font because
+`cl-dejavu` looks up registered ASDF components. We included registering that
+system in both shortcuts. The replay could then display text, but did not
+run the `mcclim` action that adds `:clim` to `*features*`. ASDF reported four
+systems loaded instead of 99 with SDL2. A later `load-system` would not know
+what was current. Concatenation also does not avoid any of the top-level work
+and the bundle has to be rebuilt on changes. We would keep normal ASDF
+loading for development.
+
+### A smaller load for everyday development
+
+We compared three alternatives in a private copy of `294337eb`:
+
+* **Full** loads `mcclim`, then `mcclim-sdl2` if requested.
+* **Without bidi** omits just the CLX `bidi.lisp` file and the dependency
+  on `cl-unicode`. We found no callers of its direction analysis in the
+  tree. With CLX this also avoids `cl-ppcre`. SDL2 still needs it through
+  its bindings and `cl-autowrap`.
+* **Light** starts from just `mcclim-clx` without bidi or `mcclim-sdl2`
+  alone. Both variants install the two default icons, prepare classes and
+  add `:clim` to `*features*`. Requests for a missing bitmap reader or
+  writer, PDF or PostScript output report which system to load. They do
+  not load code behind the caller's back.
+
+These timings are of the prototype, not the installed systems. We
+used an otherwise quiet machine, SBCL 2.6.8 with a 1,250 MiB dynamic space,
+a private Xvfb, CLX-TTF and software SDL2. After warming the build cache,
+we ran three rounds, rotating which variant went first. All 18 fresh Lisps
+loaded compiled files without compiling source files. Load starts before
+loading the GUI harness and ASDF, not before starting SBCL. First includes
+making the frame and running it through the last repaint or flush before
+170 ms of quiet. It excludes the quiet wait. As above, we exclude defining
+the sample application and installing the probes. This sample defines
+only the small frame with one pane and a line of text.
+
+Wall ms, median (minimum–maximum). The last column adds the two intervals
+within each run before taking the median.
+
+| Backend | Load choice | Load | First | Load and first |
+|---|---|---:|---:|---:|
+| CLX | Full | 2118 (2117–2186) | 286 (283–300) | 2403 (2401–2486) |
+| CLX | Without bidi | 1933 (1932–1968) | 282 (281–287) | 2215 (2213–2255) |
+| CLX | Light | 1343 (1341–1349) | 308 (302–325) | 1651 (1643–1675) |
+| SDL2 | Full | 2393 (2357–2402) | 334 (323–349) | 2727 (2680–2751) |
+| SDL2 | Without bidi | 2307 (2290–2354) | 347 (323–350) | 2640 (2630–2701) |
+| SDL2 | Light | 1651 (1643–1686) | 296 (292–312) | 1955 (1943–1982) |
+
+Light saved **752 ms (31%) on CLX and 772 ms (28%) on SDL2** by difference
+of median totals. The CLX window itself cost 22 ms more, far less than the
+load saved. Omitting bidi alone saved 188 and 87 ms; the SDL2 ranges for
+that comparison overlap. ASDF reported 43 instead of 85 systems on CLX
+and 61 instead of 99 on SDL2. SVG was not in either full load.
+
+The default icons are 64 by 64 and 16 by 16. We decoded the two PNGs once
+and compiled the resulting arrays of 32-bit pixels as literals. The icon
+FASL was 19,770 bytes. On both backends the arrays matched the ordinary
+PNG reader pixel for pixel. In a separate check we loaded `mcclim-bitmaps`,
+`clim-postscript` and `clim-pdf` explicitly after the corresponding errors,
+wrote a PNG, a PostScript file and a PDF, then loaded the full system. This
+checked file signatures and sizes, not the rendering of the documents.
+
+An explicit choice also avoids running ASDF in a repaint or while several
+threads first request a format. The bitmap reader and writer tables are
+populated by loading code. The stream macros are not the only way to reach
+PDF and PostScript: there are drawing streams, ports and registered output
+destinations. A delivered application without ASDF or source files must
+load what it needs before saving. The prototype did not test delivering
+a light image. The separate restart check below covers that case.
+
+### What the light systems install
+
+`mcclim/light-clx` and `mcclim/light-sdl2` are opt-in. `mcclim` still loads
+the output backends and readers eagerly. Neither CLX nor the full system
+loads the unused direction analysis. Load `mcclim-bidi` for
+`mcclim-bidi:directions`. The Listener declares its own dependency on
+`cl-ppcre` for parsing MIME types.
+
+Run `scripts/generate-icons` after changing either default PNG. The light
+systems use the resulting `Auxiliary/light-icons.lisp`, not a PNG reader.
+The PDF and PostScript stream macros expand to the usual drawing protocol.
+This lets an application compile before loading either backend. A request
+without the backend names the system to load, as do missing image readers
+and writers. No new code is loaded by the request itself.
+
+Before the change, `scripts/test-light bidi` failed because loading
+`mcclim` created the `MCCLIM-BIDI` package. `scripts/test-light clx` stopped
+at `Component "mcclim/light-clx" not found`. The check starts a fresh Lisp
+for each light system and checks the excluded systems, TrueType support,
+`:clim`, the prepared pane class and selection of the display backend.
+It opens a visible window with text and checks the four diagnostics. Then
+it prepares and saves that Lisp and repeats the checks after restart. It
+loads `mcclim` in the restarted Lisp, compares both icon arrays with the
+PNG reader and writes PNG, PDF and PostScript through the already compiled
+functions. It checks file signatures and sizes, not the pictures in the
+files. It does not test an installation without source files.
+
+On `86c1e79f` the optional bidi check and both light runs passed. An earlier
+version defined the print macros twice on the way from light to full. Moving
+the macros to `clim-pdf/stream` and `clim-postscript/stream` removed both
+redefinition warnings. The original full-image check on `2ce3b451` passed
+12 restarts, headless checks, live-port refusals and the FreeType diagnostic.
+`scripts/test-ends` passed all 49 checks there.
+
 ## First use, before the changes
 
 SBCL 2.6.8, CLX on a private Xvfb, no window manager, the system already loaded.
@@ -286,7 +545,8 @@ loading the backends.
 
 ## Before saving an image
 
-`mcclim/prepare-image` is a separate system. Loading `mcclim` does not load or run it.
+`mcclim/prepare-image` depends on the core and Null backend, not the full
+`mcclim` system. Loading `mcclim` does not load or run it.
 `clim-extensions:prepare-for-save` opens a sample frame twice on a private null port,
 including a table and gadgets. A second instance exercises constructor and dispatch
 paths that the first does not. No display server, SBCL internals or cache files are
@@ -603,3 +863,29 @@ threshold in CI. The full arrays and dirty bounds agreed after each of
 816 fills. The render suite passed 77/77 at seed 6540. Both the offset pin
 and trial 3 caught a missing last column in the planted check (`--share
 15/25`). We did not repeat the full unit or GUI suites for this change.
+
+### Reusing the image on first exposure: considered, not built
+
+On `c7febb97` the first SDL2 exposure of the 20-line window caused 24
+calls to `handle-repaint` without changing a single RGB pixel. Could the
+backend just present the window surface again? On Xvfb that gave the same
+picture, until we deliberately cleared the native surface before handling
+the exposure. The mirror still reported no pending changes, but all 480,000
+pixels were wrong. `SDL_UpdateWindowSurface` alone showed a blank window.
+Copying the full Lisp image to the surface again before presenting it
+restored the original picture, with and without an SDL event thread.
+
+SDL invalidates the surface on resize and may change its pixel buffer on
+presentation. The backend also clears the surface when showing a window.
+In the threaded run the exposure arrived while the application was still
+painting. To omit a repaint we would need to know that the current mirror
+image had been painted in full, without failure, at the current size. An
+empty list of dirty rectangles does not establish that. This experiment
+says nothing about GL buffers, restoring a minimized window or later
+exposures.
+
+In nine interleaved trials, copying the image instead of repainting reduced
+median open and close CPU time from 103 to 94 ms without an event thread
+and from 96 to 87 ms with one. The ranges overlapped in both cases. We
+kept the repaint rather than add state to track image validity for that
+saving. Avoiding covered backgrounds would reduce the cost of both paints.

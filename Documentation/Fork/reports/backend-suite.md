@@ -61,16 +61,17 @@ own, all at the same time. The nine subjects take about a minute and a half with
 
 | Subject | Known failures |
 |---|---|
-| `clx`, `clx-fb` | none, but `port.ends-quietly` is skipped, since its failure depends on timing |
+| `clx`, `clx-fb` | none |
 | `svg` | `port.found-again`: each output has a port of its own, which is wanted |
 | `scripted`, `null`, `sdl2`, `raster`, `ps`, `pdf` | none |
 
-**A destroyed port on CLX.** `destroy-port` closes the display and only then stops the event
-process. In between that process reads from a closed display and signals an error that
-nobody handles; a Lisp without a debugger ends. The first run of the suite ended this way on
+**A destroyed port on CLX.** `destroy-port` closed the display and only then stopped the event
+process. In between that process read from a closed display and signalled an error that
+nobody handled; a Lisp without a debugger ended. The first run of the suite ended this way on
 `clx` and `clx-fb`. The property `port.ends-quietly` finds and destroys ports, with and
 without a short pause between the two steps, and collects the errors of other processes.
-The mend belongs to other work; until then the property is skipped on both.
+This is mended: the core now waits for the end of the event process before the backend closes
+the display, see [ended-ports.md](ended-ports.md). The property runs on both.
 
 Mended here:
 
@@ -88,7 +89,7 @@ A wait function that becomes true is asked for at the latest when the timeout en
 a timeout CLX and SDL2 ask again only when an event arrives, so the property gives one.
 
 `port.ends-quietly` has no planted defect: no subject that runs without a display has an
-event process. The two backends that fail it show that it can fail.
+event process. `clx` and `clx-fb` failed it before the mend, which shows that it can fail.
 
 ## Icons, and requests to SDL2 that fail
 
@@ -134,6 +135,43 @@ random input and once while a port was closed right before the next one opened.
 Replays: `sdl2-lost-window` sends an event to a window that is gone, from the loop and from
 another process. `sdl2-other-x-client` has a second client with its own handler, before,
 during and after the port.
+
+## Step 3: text
+
+> **For applications: text of several lines moves on PostScript and PDF if it is aligned at its
+> center or bottom.** It now stands where `:align-y` says. On the other backends nothing moves.
+
+`text.*` has nine properties: the size of a line, several lines, a part of a string, a
+character for a string, fixed width, the ink and its end, the ink of several lines, and a font
+for every style. They use a medium that has no window. The capabilities `:text-widths` and
+`:fonts` are new; Null lacks both, the scripted subject lacks `:fonts`.
+
+| Where | Before | Now |
+|---|---|---|
+| Core: `text-bounding-rectangle*` of several lines | each line moved on by the height of its ink, and the end was that of the last line alone | the lines are as far apart as they are drawn, and the end agrees with `text-size` |
+| Core: `text-bounding-rectangle*` of a character | an error | as for a string of one character |
+| Null: the ink of a text | top and bottom exchanged, so it had no height | from the ascent to the descent |
+
+What moves, for lines "acne" in the default style; y grows downward:
+
+| Backend | Lines | Bottom of the ink before, now | `:center` moves up by | `:bottom` moves up by |
+|---|---|---|---|---|
+| PostScript | 2 | 7.95, 13.16 | 2.60 | 5.21 |
+| PostScript | 3 | 15.69, 26.11 | 5.21 | 10.42 |
+| PostScript | 4 | 23.44, 39.06 | 7.81 | 15.62 |
+| CLX | 2, 3, 4 | 29, 53, 77 both times | 0 | 0 |
+| RasterImage | 2, 3, 4 | 16, 29, 42 both times | 0 | 0 |
+
+The TrueType backends give the height of the line as that of the ink, so only the end was
+wrong there. `:top`, `:baseline` and text of one line move nowhere. PDF measures text with the
+same code as PostScript.
+
+Text on Null has a height now, as on every other backend, and the layout of lines uses it. Three
+tests had relied on flat text: a property wrote more lines than its pane can show, another
+moved the pointer from one mark to empty ground where now the next mark is, and
+`ledger.input-cursor` expected the cursor beside a tall object at the top of the line. On CLX
+it has always stood at the top of the object, 24 and not 5, because the origin of the object is
+on the baseline. The test expects that now.
 
 ## Open
 

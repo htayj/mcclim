@@ -4,28 +4,22 @@
 
 (define-backend-subject :null
   :server-path '(:null)
-  :lacks '(:inner-mirrors :x-windows :stacking :title :icon :iconify :iconify-events :geometry-events
+  :lacks '(:text-widths :fonts :inner-mirrors :x-windows :stacking :title :icon :iconify :iconify-events :geometry-events
            :events :pointer :pointer-warp :grab :cursors :keys :text-input
            :pixels :read-pixels :copy-area :copy-functions :move-pixels :buffering
            :external-clipboard :connection-loss :pages :event-loop-thread))
 
 ;;; Backends with windows
 
-(defparameter *backend-skips-of-clx*
-  '((backend.port.ends-quietly
-     "destroy-port closes the display before it stops the event process")))
-
 (define-backend-subject :clx
   :server-path '(:clx-ttf)
   :display t
-  :lacks '(:inner-mirrors :geometry-is-final :text-input :pages)
-  :skips *backend-skips-of-clx*)
+  :lacks '(:inner-mirrors :geometry-is-final :text-input :pages))
 
 (define-backend-subject :clx-fb
   :server-path '(:clx-fb)
   :display t
-  :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages)
-  :skips *backend-skips-of-clx*)
+  :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages))
 
 (define-backend-subject :sdl2
   :server-path '(:sdl2)
@@ -38,7 +32,13 @@
 ;;; output to a drawing stream.
 
 (defparameter *backend-lacks-of-files*
-  (set-difference *backend-capabilities* *backend-common-capabilities*))
+  (set-difference *backend-capabilities*
+                  (append '(:text-widths :fonts) *backend-common-capabilities*)))
+
+(defun backend-call-with-medium-of-stream (function stream)
+  "Call FUNCTION with the medium that draws on STREAM. While STREAM records, it has another."
+  (with-output-recording-options (stream :record nil :draw t)
+    (funcall function (sheet-medium stream))))
 
 (define-backend-subject :raster
   :server-path '(:raster :width 1 :height 1)
@@ -56,6 +56,10 @@
   :call-with-port (lambda (function)
                     (climb:with-output-to-drawing-stream (stream :ps (make-broadcast-stream))
                       (funcall function (port stream))))
+  :call-with-medium (lambda (function)
+                      (climb:with-output-to-drawing-stream
+                          (stream :ps (make-broadcast-stream))
+                        (backend-call-with-medium-of-stream function stream)))
   :lacks (remove :pages *backend-lacks-of-files*))
 
 (define-backend-subject :pdf
@@ -65,6 +69,10 @@
                     (uiop:with-temporary-file (:pathname file :type "pdf")
                       (climb:with-output-to-drawing-stream (stream :pdf file)
                         (funcall function (port stream)))))
+  :call-with-medium (lambda (function)
+                      (uiop:with-temporary-file (:pathname file :type "pdf")
+                        (climb:with-output-to-drawing-stream (stream :pdf file)
+                          (backend-call-with-medium-of-stream function stream))))
   :lacks (remove :pages *backend-lacks-of-files*))
 
 (define-backend-subject :svg
