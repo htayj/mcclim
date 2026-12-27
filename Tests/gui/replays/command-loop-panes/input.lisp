@@ -16,7 +16,14 @@
   (xd "windowfocus" *win*)
   (let ((sound (differences "sound")))
     (assert (every #'zerop sound) ()
-            "A redisplay shows something else than a full repaint: ~S" sound))
+            "A redisplay shows something else than a full repaint: ~S" sound)
+    ;; On CLX nothing is copied during a redisplay, because the output is buffered.
+    (when (string= (uiop:getenv "GUI_BACKEND") "sdl2")
+      (assert (find-if (lambda (line)
+                         (and (search "The log begins" line)
+                              (not (uiop:string-suffix-p line "copies 0"))))
+                       (uiop:split-string (app-log) :separator '(#\Newline)))
+              () "No redisplay copied pixels")))
   (let ((trusting (differences "trusts-own-panes")))
     (assert (notevery #'zerop trusting) ()
             "The replay does not notice that a pane with its own drawing is not repainted: ~S"

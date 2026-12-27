@@ -52,7 +52,12 @@ between the two, and shows its progress before the rows whose indices are in LOO
              (draw-ellipse* pane 30 (+ y 8) 20 0 0 12
                             :ink (compose-in +blue+ (make-opacity 1/2)))))
   (when (loop-jump frame)
-    (scroll-extent pane 0 (loop-jump frame)))
+    (let ((x (bounding-rectangle-min-x (pane-viewport-region pane))))
+      (with-output-recording-options (pane :draw t)
+        (scroll-extent pane x (loop-jump frame)))
+      (classify (if (plusp (bounding-rectangle-min-y (pane-viewport-region pane)))
+                    :display-scrolls
+                    :display-stays))))
   (draw-text* pane (format nil "note ~D" (loop-note frame)) 40 12))
 
 (defun loop-display-more (frame pane)
@@ -169,7 +174,8 @@ between the two, and shows its progress before the rows whose indices are in LOO
 
 (defproperty repaint.a-command-paints-a-pane-once
     ((incremental (gen-boolean)) (rows (list (gen-integer-in 0 6) :max-length 12))
-     (jump (gen-member nil 0 30 100)) (progress (list (gen-integer-in 0 12) :max-length 3)))
+     (jump (gen-member nil 0 30 100))
+     (progress (list (gen-integer-in 0 12) :max-length 3)))
     (:suite :mcclim.properties.repaint :cost :heavy)
   "Neither clearing nor a new size nor scrolling in the display function is seen by itself.
 Each FINISH-OUTPUT of the display function of a normal pane paints once more. The display
@@ -272,8 +278,10 @@ function of an incremental pane runs in an UPDATING-OUTPUT, so nothing is shown 
 (define-planted-defect repaint.new-background-is-not-shown
     (:suite :mcclim.properties.repaint :method ((setf pane-background) (t climi::basic-pane)))
   (lambda (ink pane)
-    (setf (slot-value pane 'climi::pane-background) ink
-          (medium-background pane) ink)))
+    (setf (slot-value pane 'climi::pane-background) ink)
+    (when (sheet-grafted-p pane)
+      (setf (medium-background pane) ink))
+    ink))
 
 (define-regression repaint.a-command-paints-a-pane-once.plain
   repaint.a-command-paints-a-pane-once nil (1 2) nil ())

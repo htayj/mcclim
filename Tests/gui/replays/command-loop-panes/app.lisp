@@ -38,7 +38,10 @@
                            :cache-test #'equal)
       (format pane "~D ~A~%" row (name frame))))
   (when (jump frame)
-    (scroll-extent pane 0 (jump frame)))
+    (with-output-recording-options (pane :draw t)
+      (scroll-extent pane 0 (jump frame)))
+    (gui-log:note "~A scrolled to ~D" (pane-name pane)
+                  (round (bounding-rectangle-min-y (pane-viewport-region pane)))))
   (updating-output (pane :unique-id :last :cache-value (rows frame))
     (format pane "~D rows" (rows frame))))
 
@@ -53,6 +56,15 @@
   (declare (ignore region))
   (when (eq (pane-name pane) 'log)
     (incf *paints*)))
+
+(defvar *copies* 0 "Of pixels of the window, since the last step.")
+
+(defmethod climb:move-mirror-pixels :around ((port climi::basic-port) sheet x1 y1 x2 y2 dx dy)
+  (declare (ignore sheet x1 y1 x2 y2 dx dy))
+  (let ((copied (call-next-method)))
+    (when copied
+      (incf *copies*))
+    copied))
 
 (defun display-fields (frame pane)
   (dotimes (row (min 4 (rows frame)))
@@ -84,11 +96,16 @@
                  (:name (setf (name frame) value))
                  (:jump (setf (jump frame) value))
                  (:force))
-               (setf *paints* 0)
+               ;; This redisplays all panes of the frame too.
                (climi::accept-values-resynchronize (find-pane-named frame 'fields))
+               (setf *paints* 0 *copies* 0)
                (redisplay-frame-panes frame :force-p (eq kind :force))
                (setf (jump frame) nil)
                (finish-output (find-pane-named frame 'lines))
+               (gui-log:note "The log begins at ~D and was painted ~D times, copies ~D"
+                             (round (bounding-rectangle-min-y
+                                     (pane-viewport-region (find-pane-named frame 'log))))
+                             *paints* *copies*)
                (gui-log:note "~(~A~)-~D changed" state step)
                (assert (= *paints* 1) () "The log was painted ~D times" *paints*)
                (wait-for-key frame)

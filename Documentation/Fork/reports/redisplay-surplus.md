@@ -368,3 +368,23 @@ for 20.
 | 20 rows, normal | Lines, one row | 1514819 to 752640 | 13 to 8 | 1513849 to 752640 | 46 to 20 |
 
 After each case the window equals a full repaint, on both backends.
+
+### Together with the copy on scroll
+
+A command that adds lines at the end of a pane scrolls it. The scroll makes the pane dirty where
+it cannot copy, and the pane is painted once, at the end. In the replay `command-loop-panes` a
+command adds six lines. On SDL2 each redisplay copies pixels six times and paints the pane once.
+On CLX it paints the pane once and copies nothing, because the output is buffered during a
+redisplay. After each step the window equals a full repaint.
+
+### Genera
+
+`Tests/properties/robust/genera/unrecorded.lisp` draws without recording in a display function.
+On an incremental pane it stays after a redisplay, and is gone after a forced one. On a pane that
+is cleared it does not show, not even right after the display function. It is the same here.
+
+### Found on the way
+
+An `:accept-values` pane with `:display-time :command-loop` fails an assertion when it is
+redisplayed, `(zerop (output-record-count record))` for the record of a field. It did so before
+this step.
