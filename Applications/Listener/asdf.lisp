@@ -56,6 +56,8 @@
   (case op
     (asdf:compile-op "compiled")
     (asdf:load-op    "loaded")
+    (asdf:prepare-op "prepared")
+    (asdf:define-op  "defined")
     (:unloaded       "unloaded")
     (otherwise   (prin1-to-string op))))
 
@@ -63,7 +65,7 @@
   (let (history)
     (maphash (lambda (operation time)
                (declare (ignore time))
-               (push operation history))
+               (push (if (symbolp operation) operation (type-of operation)) history))
              (slot-value system 'asdf::operation-times))
     (nreverse history)))
 
@@ -108,7 +110,8 @@
                        :stream stream
                        :view (make-instance 'asdf-attribute-view
                                             :note-unloaded t
-                                            :ignore '(asdf:compile-op asdf:load-op))))
+                                            :ignore '(asdf:compile-op asdf:load-op
+                                                      asdf:prepare-op asdf:define-op))))
    :presentation-type 'asdf-system))
 
 (define-command (com-show-available-systems :name "Show System Files"
@@ -118,6 +121,16 @@
   (format-items (asdf-registry-system-files)
                 :presentation-type 'asdf-system-definition))
 
+(defun operate-on-system (operation designator)
+  "Do not take a file name for a system: the file has to define it first."
+  (when (pathnamep designator)
+    (asdf:load-asd designator)
+    (setf designator (pathname-name designator)))
+  (let ((system (asdf:find-system designator nil)))
+    (if system
+        (asdf:operate operation system)
+        (note "There is no system ~A.~%" designator))))
+
 (define-command (com-operate-on-system :name "Operate On System"
                                        :command-table asdf-commands
                                        :menu t)
@@ -125,14 +138,13 @@
      (operation '(member asdf::compile-op asdf::load-op)
                 :default 'asdf::load-op
                 :prompt "operation"))
-  (asdf:oos operation system))
+  (operate-on-system operation system))
 
 (define-command (com-load-system :name "Load System"
                                  :command-table asdf-commands
                                  :menu t)
     ((system '(type-or-string asdf-system) :prompt "system"))
-  (asdf:oos 'asdf:compile-op system)
-  (asdf:oos 'asdf:load-op system))
+  (operate-on-system 'asdf:load-op system))
 
 (defmethod mime-type-to-command ((mime-type text/x-lisp-system) pathname)
   (values `(com-load-system ,pathname)

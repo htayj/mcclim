@@ -384,6 +384,9 @@ user to correct the line."
         (holds (equal (commands-line-result `(command :command-table ,table) text)
                       (if enabled command :rejected)))))))
 
+(define-regression commands.enabled.parser.disowned-after-its-port
+  commands.enabled.parser nil :red)
+
 (defproperty commands.parser.unknown-name
     ((text (gen-member "Absent" "Do Think" "Do Thing" "Undo Thing 3")))
     (:suite :mcclim.properties.commands :cost :heavy)
