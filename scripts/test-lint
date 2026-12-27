@@ -6,8 +6,8 @@ if [ "${1:-}" = -h ] || [ "${1:-}" = --help ]; then
 Usage: scripts/test-lint
 
 Checks that scripts/lint fails: on one planted finding for each rule that .mallet.lisp
-enforces, on code that Mallet cannot check, on an entry of the list of known findings
-that is too high or too low, and when Mallet does not run.
+enforces, on code that Mallet cannot check, on a bare process in a property, on an entry
+of the list of known findings that is too high or too low, and when Mallet does not run.
 USAGE
   exit 0
 fi
@@ -80,6 +80,11 @@ plant missing-final-newline Applications/Scigraph/planted.lisp "$head(defun f (x
 
 allow no-ignore-errors Tests/planted.lisp "$head$ignoring"
 allow missing-else Applications/Scigraph/planted.lisp "$head$one_armed"
+
+mkdir "$own/Tests/properties"
+printf "$head(defun f (x)\n  (sb-thread:make-thread x))\n" > "$own/Tests/properties/planted.lisp"
+expect "process that catches no error" 1 START-OWN-PROCESS
+rm "$own/Tests/properties/planted.lisp"
 
 printf "$head(defun f (x)\n  #<unreadable> x)\n" > "$own/$lisp"
 expect "skipped form" 1 "did not check this code"

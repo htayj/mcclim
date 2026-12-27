@@ -606,7 +606,7 @@ can be anywhere.")
                     (:bottom (+ y baseline (- text-height)))))))       ; change
       (multiple-value-bind (x y)
           (transform-position merged-transform x y)
-        (xlib:draw-glyphs mi gc (truncate (+ x 0.5)) (truncate (+ y 0.5)) string
+        (xlib:draw-glyphs mi gc (round-coordinate x) (round-coordinate y) string
                           :start start :end end :translate #'translate :size 16)))))
 
 

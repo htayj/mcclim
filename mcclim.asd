@@ -177,6 +177,7 @@ interface management system."
   :components ((:module "Tests/util"
                 :serial t
                 :components ((:file "package")
+                             (:file "processes")
                              (:file "test-page")))))
 
 (defsystem "mcclim/properties"
