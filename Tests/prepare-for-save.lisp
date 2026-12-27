@@ -89,7 +89,7 @@
         (default *default-server-path*)
         (manager *default-frame-manager*))
     (clime:prepare-for-save :server-path path)
-    (with-port (port :null)
+    (climb:with-port (port :null)
       (assert (member port climi::*all-ports*))
       (expect-preparation-error "open port" :server-path path))
     (dolist (classes '(program-window (other-program-window program-window)))
