@@ -5,16 +5,3 @@
 # It resizes a window to a size that openbox does not allow: below the smallest size that the
 # application gives, or larger than the screen.
 fail | app-resize | The assertion (AND (= NEW-WIDTH WIDTH) (= NEW-HEIGHT HEIGHT)) failed
-
-# It takes the frame that openbox puts around the window for another window.
-fail | bury-window | The host is not on top
-
-# It clicks in the first window after that has closed.
-fail | character-widths | The application did not log "FINISHED"
-
-# It waits for any gesture, and READ-GESTURE returns the pointer entering the window.
-may-fail | app-indentation | The window of the application disappeared
-
-# After hiding and showing a frame twice without a pause only one unmap and one map event
-# arrive. The cause is not known yet.
-may-fail | frame-disable-enable | Expected 4 map and unmap events, got 2

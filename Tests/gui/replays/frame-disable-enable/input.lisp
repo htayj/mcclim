@@ -13,7 +13,11 @@
     (sleep 2)
     (let ((events (- (event-count) before)))
       (format t "~&~D disable and enable: ~D map and unmap events~%" count events)
-      (unless (= events (* 2 count))
+      ;; A window manager maps the window a little later. A window that is hidden again before
+      ;; that is not unmapped a second time.
+      (unless (if (window-manager)
+                  (and (evenp events) (<= 2 events (* 2 count)))
+                  (= events (* 2 count)))
         (error "Expected ~D map and unmap events, got ~D" (* 2 count) events))
       (unless (equal (visible-windows) (list *win*))
         (error "The window is not visible")))))
