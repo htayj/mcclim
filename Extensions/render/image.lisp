@@ -142,7 +142,8 @@
                    (set-value dst-i dst-j))))
           (if strips
               (dolist (strip strips)
-                (multiple-value-call #'paint (clip-to-rectangle x1 y1 x2 y2 strip)))
+                (multiple-value-bind (a b c d) (clip-to-rectangle x1 y1 x2 y2 strip)
+                  (paint a b c d)))
               (paint x1 y1 x2 y2)))))))
 
 (defun clear-image (image-array design x1 y1 x2 y2 clipping-region)
