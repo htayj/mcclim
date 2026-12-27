@@ -35,6 +35,19 @@
    "This class implements a pane that supports the CLIM graphics,
     extended input and output, and output recording protocols."))
 
+(defmethod (setf pane-foreground) :after (ink (pane clim-stream-pane))
+  (when-let ((medium (%sheet-medium pane)))
+    (setf (medium-foreground medium) ink)))
+
+(defmethod adopt-text-style ((pane clim-stream-pane) text-style)
+  (let ((old-style (stream-own-text-style pane))
+        (medium (%sheet-medium pane)))
+    (setf (stream-own-text-style pane) text-style)
+    (when (eq old-style (graphics-state-text-style pane))
+      (setf (graphics-state-text-style pane) text-style))
+    (when (and medium (eq old-style (medium-text-style medium)))
+      (setf (medium-text-style medium) text-style))))
+
 (defmethod (setf stream-output-history) :around (history (pane clim-stream-pane))
   (let ((old-history (stream-output-history pane)))
     (multiple-value-prog1 (call-next-method)

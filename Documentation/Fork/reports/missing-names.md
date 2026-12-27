@@ -12,6 +12,10 @@ code. The groups that were agreed on are added one by one:
   style or output history it also gets the space that its contents ask for, within the window as
   it is. The same value again does nothing. They may be called from another thread. On Genera the
   setters only store the value. A text style can be a list such as `(:fix :roman 10)`.
+- On a stream pane a new foreground shows on the earlier output too. A new text style counts for
+  the later output of every thread; earlier output keeps its style, and so does output inside
+  `with-text-style`. A new output history gets the later output of every thread; a presentation
+  or other record that is open at that moment is still finished as it is.
 - `silica:gadget-editable-p` reads and sets whether the user can change the text of a text field
   or text editor. The cursor now comes and goes at once; before, it stayed until the next paint.
 - The package `CLIM-SILICA`, nickname `SILICA`, is there for ported code. It has only names that

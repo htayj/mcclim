@@ -113,3 +113,16 @@
 (define-planted-defect layout.old-text-measures-are-kept
     (:suite :mcclim.properties.layout :function climi::forget-text-measures)
   (constantly nil))
+
+(define-planted-defect layout.stream-text-style-stays-in-its-thread
+    (:suite :mcclim.properties.layout
+     :method (climi::adopt-text-style (climi::clim-stream-pane t)))
+  (lambda (pane text-style)
+    (setf (medium-text-style pane) text-style)))
+
+(define-planted-defect layout.stream-text-style-replaces-a-bound-one
+    (:suite :mcclim.properties.layout :function climi::follow-text-style)
+  (lambda (medium stream)
+    (let ((style (climi::stream-own-text-style stream)))
+      (setf (medium-text-style medium) style
+            (climi::followed-text-style medium) style))))

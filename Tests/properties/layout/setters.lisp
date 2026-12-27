@@ -254,3 +254,92 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
   (check-pane-setter #'(setf silica:gadget-editable-p) :editable-p :row
                      (cons (descriptor-with first :editable-p old) others)
                      (list (not old)) 0 other-process))
+
+;;; The text style of a stream pane counts for the later output of every thread, but not
+;;; where a text style is bound.
+
+(define-application-frame stream-setter-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (output :application :scroll-bars nil :width 300 :height 200
+                               :text-style (make-text-style :fix :roman 8)))
+  (:layouts (default output)))
+
+(defun gen-stream-steps ()
+  (generator (list (gen-stream-step 2) :max-length 6)))
+
+(defun gen-stream-step (depth)
+  (let ((size (gen-member 8 10 12))
+        (thread (gen-member :frame :frame :new)))
+    (if (zerop depth)
+        (generator (or (tuple (gen-member :set) thread size)
+                       (tuple (gen-member :write) thread)))
+        (generator (or (tuple (gen-member :set) thread size)
+                       (tuple (gen-member :write) thread)
+                       (tuple (gen-member :style) size
+                              (list (gen-stream-step (1- depth)) :max-length 4))
+                       (tuple (gen-member :ink :record) (gen-member nil)
+                              (list (gen-stream-step (1- depth)) :max-length 4)))))))
+
+(defun fixed-style (size)
+  (make-text-style :fix :roman size))
+
+(defun call-in-setter-thread (thread function)
+  (ecase thread
+    (:frame (funcall function))
+    (:new (sb-thread:join-thread (sb-thread:make-thread function)))))
+
+(defun run-stream-steps (stream steps)
+  "Run STEPS on STREAM and return the text sizes that the lines should have."
+  (let ((own-size 8)
+        (sizes '()))
+    (labels ((run (steps bound-size)
+               (loop for (operation argument value) in steps
+                     do (run-step operation argument value bound-size)))
+             (run-step (operation argument value bound-size)
+               (ecase operation
+                 (:set
+                  (call-in-setter-thread
+                   argument (lambda () (setf (pane-text-style stream) (fixed-style value))))
+                  (setf own-size value))
+                 (:write
+                  (call-in-setter-thread
+                   argument (lambda () (write-line "word" stream) (finish-output stream)))
+                  (push (if (eq argument :frame) (or bound-size own-size) own-size) sizes))
+                 (:style
+                  (with-text-style (stream (fixed-style argument))
+                    (run value argument)))
+                 (:ink
+                  (with-drawing-options (stream :ink +blue+)
+                    (run value bound-size)))
+                 (:record
+                  (with-output-recording-options (stream :record t)
+                    (run value bound-size))))))
+      (run steps nil))
+    (reverse sizes)))
+
+(defun recorded-text-sizes (stream)
+  (let ((sizes '()))
+    (labels ((visit (record)
+               (if (typep record 'text-displayed-output-record)
+                   (loop for chunk across (climi::text-output-record-chunks record)
+                         do (push (text-style-size
+                                   (climi::graphics-state-text-style chunk))
+                                  sizes))
+                   (map-over-output-records #'visit record))))
+      (visit (stream-output-history stream)))
+    (reverse sizes)))
+
+(defproperty layout.setter.stream-text-style ((steps (gen-stream-steps)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let* ((port (find-port :server-path '(:null)))
+         (frame (make-application-frame 'stream-setter-frame
+                                        :frame-manager (find-frame-manager :port port)))
+         (*application-frame* frame))
+    (unwind-protect
+         (progn
+           (enable-frame frame)
+           (let* ((stream (find-pane-named frame 'output))
+                  (expected (run-stream-steps stream steps)))
+             (holds (equal expected (recorded-text-sizes stream)))))
+      (destroy-frame frame))))

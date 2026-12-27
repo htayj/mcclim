@@ -179,3 +179,15 @@
 
 (define-regression layout.setter.editable.pin-1 layout.setter.editable
   (text-field :value "abc") () t nil)
+
+(define-regression layout.setter.stream-text-style.pin-1 layout.setter.stream-text-style
+  ((:write :frame) (:set :new 12) (:write :frame) (:write :new)))
+
+(define-regression layout.setter.stream-text-style.pin-2 layout.setter.stream-text-style
+  ((:style 8 ((:set :new 12) (:write :frame) (:write :new))) (:write :frame)))
+
+(define-regression layout.setter.stream-text-style.pin-3 layout.setter.stream-text-style
+  ((:ink nil ((:set :new 12) (:write :frame))) (:write :frame)))
+
+(define-regression layout.setter.stream-text-style.pin-4 layout.setter.stream-text-style
+  ((:style 10 ((:record nil ((:set :frame 12) (:write :frame))) (:write :frame))) (:write :frame)))
