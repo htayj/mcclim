@@ -1,0 +1,10 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (xd "windowfocus" *win*)
+  (dolist (joint '("none" "bevel" "miter"))
+    (wait-for-log (format nil "JOINT ~A" joint))
+    (snap joint)
+    (key "space"))
+  (assert (zerop (diff "none" "bevel")) () "The joint :NONE is not drawn like :BEVEL")
+  (assert (< 50 (diff "none" "miter")) () "The polygon does not show its joints"))
