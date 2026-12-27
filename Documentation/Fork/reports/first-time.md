@@ -1042,6 +1042,23 @@ to try a released id **before** event decoding also showed why removing
 an id unconditionally would be wrong: the old event then named the new
 window or pixmap.
 
+The `port-reopen` replay failed before the change with `Late events put
+(XLIB:WINDOW XLIB:DRAWABLE XLIB:DRAWABLE) back into the resource map`.
+The CLX handler now checks events without a sheet. It forgets an unmarked
+window on a server destroy notification or a plain drawable on a copy
+notification, only if the map still holds that very object. Creation marks
+our windows under the same display lock, before attaching a sheet. This
+neither sends another request nor changes how live windows are painted.
+
+At `9ba14d649`, the replay passed on both backends and on CLX with
+Openbox. It checks reuse before and after decoding, and a notification
+before the new window gets its sheet. The 500 frames, 500 menus and 500
+patterns left **no** window or drawable entries after closing the last
+frame, down from 2,501. The allocator could reuse the old id after the
+events. The backend suite at seed 6550 passed 245 checks, skipped 73 and
+failed none. Lint passed with 564 known findings in 1,227 files. We forced
+id reuse rather than running until the counter wrapped naturally.
+
 ### How much a cached row costs
 
 We compared three cases in the same five-pane frame: no change, a change
@@ -1067,6 +1084,18 @@ cost about 2.8 MB, closing text records another 2.8 MB, comparing places
 and drawing order 1.35 MB, laying out the table 0.59 MB and inserting it
 0.58 MB. Repainting cost about 0.12 MB, much as for 50 rows. Neither
 unchanged case repainted the pane.
+
+Only one text record actually opened and closed for 500 unchanged rows:
+it held the entire table. Placing the table on the line moved it from
+(0, 0) to (5, 5). The next pass moved every kept row back by (−5, −5).
+At `9ba14d649`, including the change to table placement in `92c65d5b`,
+no text record opened for unchanged rows. The table now moves by (5, 5)
+in `format-insert-table` itself. A pass no longer moves the whole table by
+(0, 0) first, but still moves every row twice in opposite directions.
+The two moves each cost about 2.8 MB for 500 rows. In 50 and seven passes
+respectively, unchanged 50- and 500-row tables allocated 0.77 and 7.74 MB
+per pass on CLX, 0.77 and 7.70 MB on SDL2. With the third row changed the
+figures were 0.92 and 7.84 MB on CLX, 0.93 and 7.87 MB on SDL2.
 
 ## Opening a window that scrolls
 
