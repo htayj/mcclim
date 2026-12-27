@@ -236,7 +236,23 @@
 ;;;  30.4.4 The concrete scroll-bar Gadget
 ;;;
 
+;;; A mouse sends whole steps of its wheel, a touchpad many small parts of one.
+
+(defclass wheel-steps-mixin ()
+  ((wheel-rest :initform 0 :accessor wheel-rest
+               :documentation "The part of a step that the wheel has gone so far.")))
+
+(defun whole-wheel-steps (pane event)
+  "Return how many whole steps down the wheel has gone with EVENT, negative for up."
+  (let ((distance (rationalize (pointer-event-delta-y event)))
+        (rest (wheel-rest pane)))
+    (multiple-value-bind (steps rest)
+        (truncate (if (minusp (* rest distance)) distance (+ rest distance)))
+      (setf (wheel-rest pane) rest)
+      steps)))
+
 (defclass scroll-bar-pane (sheet-leaf-mixin
+                           wheel-steps-mixin
                            3D-border-mixin
                            scroll-bar)
   ((event-state :initform nil)
@@ -423,6 +439,16 @@
 
 ;;;; event handler
 
+(defmethod end-gadget-press ((sb scroll-bar-pane) &key release-p)
+  (with-slots (event-state) sb
+    (when event-state
+      (when (and (eq (shiftf event-state nil) :dragging) release-p)
+        (setf (gadget-value sb :invoke-callback t) (gadget-value sb)))
+      (scroll-bar/update-display sb))))
+
+(defmethod handle-event :before ((sb scroll-bar-pane) (event pointer-button-press-event))
+  (end-gadget-press sb :release-p t))
+
 (defmethod handle-event ((sb scroll-bar-pane) (event pointer-button-press-event))
   (multiple-value-bind (x y) (transform-position (scroll-bar-transformation sb)
                                                  (pointer-event-x event) (pointer-event-y event))
@@ -487,10 +513,12 @@
 (defmethod handle-event ((pane scroll-bar-pane) (event pointer-scroll-event))
   (with-slots (event-state) pane
     (when (eq event-state nil) ; when not currently processing a button press
-      (let ((function (if (minusp (pointer-event-delta-y event))
-                          'scroll-up-page-callback
-                          'scroll-down-page-callback)))
-        (funcall function pane (gadget-client pane) (gadget-id pane))))))
+      (let ((steps (whole-wheel-steps pane event)))
+        (loop repeat (abs steps)
+              do (funcall (if (minusp steps)
+                              'scroll-up-page-callback
+                              'scroll-down-page-callback)
+                          pane (gadget-client pane) (gadget-id pane)))))))
 
 (defmethod handle-repaint ((pane scroll-bar-pane) region)
   (declare (ignore region))
@@ -529,6 +557,7 @@
 (defparameter slider-button-short-dim 10)
 
 (defclass slider-pane (sheet-leaf-mixin
+                       wheel-steps-mixin
                        value-changed-repaint-mixin
                        activate/deactivate-repaint-mixin
                        slider)
@@ -595,14 +624,26 @@
             (convert-position-to-value pane event))
       (dispatch-repaint pane (sheet-region pane)))))
 
+(defun slider-value-after-steps (pane steps)
+  "The value STEPS above the present one. A step is 1, or the distance between two quanta."
+  (let ((value (gadget-value pane))
+        (min-value (gadget-min-value pane))
+        (max-value (gadget-max-value pane))
+        (last-quantum (1- (or (slider-number-of-quanta pane) 0))))
+    (if (plusp last-quantum)
+        (let ((quantum (round (* last-quantum (unlerp value min-value max-value)))))
+          (lerp (/ (clamp (+ quantum steps) 0 last-quantum) last-quantum)
+                min-value max-value))
+        (clamp (+ value steps) min-value max-value))))
+
 (defmethod handle-event ((pane slider-pane) (event pointer-scroll-event))
   (with-slots (armed) pane
     (when (eq armed t) ; when armed and not currently dragging
       (let* ((old-value (gadget-value pane))
-             (new-value (+ old-value (- (pointer-event-delta-y event))))
-             (effective-new-value (alexandria:clamp new-value
-                                                    (gadget-min-value pane)
-                                                    (gadget-max-value pane))))
+             (steps (whole-wheel-steps pane event))
+             (effective-new-value (if (zerop steps)
+                                      old-value
+                                      (slider-value-after-steps pane (- steps)))))
         (unless (eql effective-new-value old-value)
           (setf (gadget-value pane :invoke-callback t) effective-new-value)
           (dispatch-repaint pane (sheet-region pane)))))))
@@ -1273,6 +1314,7 @@ if INVOKE-CALLBACK is given."))
 (define-abstract-pane-mapping 'option-pane 'generic-option-pane)
 
 (defclass generic-option-pane (sheet-leaf-mixin
+                               wheel-steps-mixin
                                value-changed-repaint-mixin
                                activate/deactivate-repaint-mixin
                                arm/disarm-repaint-mixin
@@ -1597,16 +1639,15 @@ if INVOKE-CALLBACK is given."))
 
 (defmethod handle-event ((pane generic-option-pane) (event pointer-scroll-event))
   (when (list-pane-exclusive-p pane)
-    (let ((items (list-pane-items pane)))
+    (let ((items (list-pane-items pane))
+          (steps (whole-wheel-steps pane event)))
       (if-let ((old-position (position (gadget-value pane) items
                                        :test (list-pane-test pane)
                                        :key (list-pane-value-key pane))))
-        (let ((new-position (clamp (+ old-position
-                                      (round (signum (pointer-event-delta-y event))))
-                                   0 (1- (length items)))))
+        (let ((new-position (clamp (+ old-position steps) 0 (1- (length items)))))
           (unless (= old-position new-position)
             (setf (gadget-value pane :invoke-callback t) (elt items new-position))))
-        (unless (emptyp items)
+        (unless (or (zerop steps) (emptyp items))
           (setf (gadget-value pane :invoke-callback t) (elt items 0)))))))
 
 (defmethod handle-repaint ((pane generic-option-pane) region)

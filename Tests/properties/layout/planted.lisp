@@ -161,11 +161,23 @@
   (lambda (process)
     (and process t)))
 
-(define-planted-defect layout.wheel-turns-options-around
-    (:suite :mcclim.properties.layout
-     :method (handle-event (climi::generic-option-pane climi::pointer-scroll-event)))
+(define-planted-defect layout.wheel-forgets-parts-of-a-step
+    (:suite :mcclim.properties.layout :function climi::whole-wheel-steps)
   (lambda (pane event)
-    (call-original pane (make-instance 'climi::pointer-scroll-event
-                                       :sheet pane :pointer nil :x 5 :y 5
-                                       :button +pointer-wheel-up+ :modifier-state 0
-                                       :delta-x 0 :delta-y (- (climi::pointer-event-delta-y event))))))
+    (declare (ignore pane))
+    (values (truncate (climi::pointer-event-delta-y event)))))
+
+(define-planted-defect layout.wheel-keeps-the-rest-when-it-turns
+    (:suite :mcclim.properties.layout :function climi::whole-wheel-steps)
+  (lambda (pane event)
+    (multiple-value-bind (steps rest)
+        (truncate (+ (climi::wheel-rest pane)
+                     (rationalize (climi::pointer-event-delta-y event))))
+      (setf (climi::wheel-rest pane) rest)
+      steps)))
+
+(define-planted-defect layout.wheel-ignores-the-quanta
+    (:suite :mcclim.properties.layout :function climi::slider-value-after-steps)
+  (lambda (pane steps)
+    (alexandria:clamp (+ (gadget-value pane) steps)
+                      (gadget-min-value pane) (gadget-max-value pane))))
