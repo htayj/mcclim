@@ -377,10 +377,12 @@
 (defmethod* (setf output-record-position) :before
     (nx ny (table standard-table-output-record))
   (with-slots (anchor-x anchor-y) table
-    (when anchor-x
-      (with-output-record-offset (dx dy ox oy nx ny table)
-        (incf anchor-x dx)
-        (incf anchor-y dy)))))
+    (if anchor-x
+        (with-output-record-offset (dx dy ox oy nx ny table)
+          (incf anchor-x dx)
+          (incf anchor-y dy))
+        ;; An empty table has no corner until it is inserted.
+        (setf anchor-x nx anchor-y ny))))
 
 (defun table-anchor (table stream)
   (with-slots (anchor-x anchor-y) table
