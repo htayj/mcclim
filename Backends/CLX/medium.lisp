@@ -439,8 +439,13 @@ translated, so they begin at different position than [0,0])."))
                                                        :normalize :y-banding)))
           nconcing (multiple-value-list (region->clipping-values region))))))
 
-(defgeneric invoke-with-clx-graphics (cont medium)
-  (:method (cont (medium clx-medium))
+(defgeneric invoke-with-clx-graphics (cont medium &optional corners filled)
+  (:documentation "Call CONT with a drawable, a graphics context and the transformation of
+MEDIUM. The shape that it draws is inside the convex hull of CORNERS, a sequence of
+coordinates, apart from the thickness of its line unless it is FILLED. Without CORNERS it
+can be anywhere.")
+  (:method (cont (medium clx-medium) &optional corners filled)
+    (declare (ignore corners filled))
     (when-let ((drawable (clx-drawable medium)))
       (let* ((^cleanup nil)
              (gc (medium-gcontext medium (medium-ink medium)))
@@ -449,19 +454,19 @@ translated, so they begin at different position than [0,0])."))
         (unwind-protect (funcall cont drawable gc tr)
           (mapc #'funcall ^cleanup))))))
 
-(defmacro with-clx-graphics ((mi gc tr) medium &body body)
+(defmacro with-clx-graphics ((mi gc tr) (medium &optional corners filled) &body body)
   (let ((cont (gensym)))
     `(flet ((,cont (,mi ,gc ,tr)
               (declare (ignorable ,mi ,gc ,tr))
               ,@body))
        (declare (dynamic-extent (function ,cont)))
-       (invoke-with-clx-graphics (function ,cont) ,medium))))
+       (invoke-with-clx-graphics (function ,cont) ,medium ,corners ,filled))))
 
 
 ;;; Medium-specific Drawing Functions
 
 (defmethod medium-draw-point* ((medium clx-medium) x y)
-  (with-clx-graphics (mi gc tr) medium
+  (with-clx-graphics (mi gc tr) (medium (list x y))
     (let* ((line-style (medium-line-style medium))
            (radius (/ (line-style-effective-thickness line-style medium) 2)))
       (if (< radius 1)
@@ -469,7 +474,7 @@ translated, so they begin at different position than [0,0])."))
           (clx-draw-circle mi gc tr x y radius t)))))
 
 (defmethod medium-draw-points* ((medium clx-medium) coord-seq)
-  (with-clx-graphics (mi gc tr) medium
+  (with-clx-graphics (mi gc tr) (medium coord-seq)
     (let* ((line-style (medium-line-style medium))
            (radius (/ (line-style-effective-thickness line-style medium) 2)))
       (if (< radius 1)
@@ -479,16 +484,16 @@ translated, so they begin at different position than [0,0])."))
             (clx-draw-circle mi gc tr x y radius t))))))
 
 (defmethod medium-draw-line* ((medium clx-medium) x1 y1 x2 y2)
-  (with-clx-graphics (mi gc tr) medium
+  (with-clx-graphics (mi gc tr) (medium (list x1 y1 x2 y2))
     (clx-draw-line mi gc tr x1 y1 x2 y2)))
 
 (defmethod medium-draw-polygon* ((medium clx-medium) coord-seq closed filled)
   (assert (evenp (length coord-seq)))
-  (with-clx-graphics (mi gc tr) medium
+  (with-clx-graphics (mi gc tr) (medium coord-seq filled)
     (clx-draw-polygon mi gc tr coord-seq closed filled)))
 
 (defmethod medium-draw-rectangle* ((medium clx-medium) x1 y1 x2 y2 filled)
-  (with-clx-graphics (mi gc tr) medium
+  (with-clx-graphics (mi gc tr) (medium (list x1 y1 x2 y1 x2 y2 x1 y2) filled)
     (if (rectilinear-transformation-p tr)
         (clx-draw-rectangle mi gc tr x1 y1 x2 y2 filled)
         (let ((coords (vector x1 y1 x2 y1 x2 y2 x1 y2 x1 y1)))
@@ -496,7 +501,7 @@ translated, so they begin at different position than [0,0])."))
 
 (defmethod medium-draw-rectangles* ((medium clx-medium) position-seq filled)
   (assert (zerop (mod (length position-seq) 4)))
-  (with-clx-graphics (mi gc tr) medium
+  (with-clx-graphics (mi gc tr) (medium)
     (if (rectilinear-transformation-p tr)
         (do-sequence ((x1 y1 x2 y2) position-seq)
           (clx-draw-rectangle mi gc tr x1 y1 x2 y2 filled))
@@ -507,12 +512,15 @@ translated, so they begin at different position than [0,0])."))
 (defmethod medium-draw-ellipse* ((medium clx-medium) cx cy
                                  rdx1 rdy1 rdx2 rdy2
                                  eta1 eta2 filled)
-  (with-clx-graphics (mi gc tr) medium
+  (with-clx-graphics (mi gc tr)
+      (medium (let ((x (+ rdx1 rdx2)) (y (+ rdy1 rdy2)) (u (- rdx1 rdx2)) (v (- rdy1 rdy2)))
+                (list (+ cx x) (+ cy y) (- cx x) (- cy y) (+ cx u) (+ cy v) (- cx u) (- cy v)))
+              filled)
     (clx-draw-ellipse mi gc tr cx cy rdx1 rdy1 rdx2 rdy2 eta1 eta2 filled)))
 
 (defmethod medium-clear-area ((medium clx-medium) left top right bottom)
   (climi::letf (((medium-ink medium) (medium-background medium)))
-    (with-clx-graphics (mirror gc tr) medium
+    (with-clx-graphics (mirror gc tr) (medium)
       (clx-draw-rectangle mirror gc tr left top right bottom t))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -576,7 +584,7 @@ translated, so they begin at different position than [0,0])."))
                               toward-x toward-y transform-glyphs)
   (declare (ignore toward-x toward-y transform-glyphs))
   (let ((merged-transform (medium-device-transformation medium)))
-    (with-clx-graphics (mi gc tr) medium
+    (with-clx-graphics (mi gc tr) (medium)
       (when (characterp string)
         (setq string (make-string 1 :initial-element string)))
       (if (null end)
