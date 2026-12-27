@@ -1405,9 +1405,9 @@ if INVOKE-CALLBACK is given."))
                  ""))))
     (if (list-pane-exclusive-p pane)
         (if (or value
-                (member nil (list-pane-items pane) ;; Kludge in case NIL is part of the item set..
-                        :key (list-pane-value-key pane)
-                        :test (list-pane-test pane)))
+                (position nil (list-pane-items pane)
+                          :key (list-pane-value-key pane)
+                          :test (list-pane-test pane)))
             (label value)
             "")
         (cond ((null value) "")
