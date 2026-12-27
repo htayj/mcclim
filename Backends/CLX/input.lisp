@@ -96,6 +96,16 @@
 (defun x-event-state-buttons (state)
   (ldb (byte 5 8) state))
 
+(defun forget-late-drawable (display drawable)
+  ;; Decoding an event after the resource was freed puts a new object in the
+  ;; display's map. The id may already name another resource by now.
+  (xlib:with-display (display)
+    (let ((id (xlib:drawable-id drawable))
+          (map (xlib::display-resource-id-map display)))
+      (when (and (eq drawable (gethash id map))
+                 (not (getf (xlib:drawable-plist drawable) 'mirror-window)))
+        (remhash id map)))))
+
 (defun event-handler (&key display window kind event-key code state mode time
                            type width height x y root-x root-y
                            data override-redirect-p send-event-p
@@ -113,6 +123,13 @@
     (when time
       (setf (clx-port-timestamp port) time))
     (unless sheet
+      (case event-key
+        (:destroy-notify
+         (when (and (not send-event-p) (eq (type-of window) 'xlib:window))
+           (forget-late-drawable display window)))
+        ((:no-exposure :graphics-exposure)
+         (when (eq (type-of drawable) 'xlib:drawable)
+           (forget-late-drawable display drawable))))
       (return-from event-handler))
     (case event-key
       ((:key-press :key-release)
