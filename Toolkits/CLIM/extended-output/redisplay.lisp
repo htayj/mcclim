@@ -402,8 +402,11 @@ other lines start at the margin, so it can not move as a whole."
          (< (text-style-height (medium-merged-text-style stream) stream) (max old new)))))
 
 (defun restore-end-cursor (record stream)
-  (setf (stream-cursor-position stream) (output-record-end-cursor-position record))
-  (keep-line-size stream (output-record-end-line-size record)))
+  (let ((used-p (line-used-p stream)))
+    (setf (stream-cursor-position stream) (output-record-end-cursor-position record))
+    (keep-line-size stream (output-record-end-line-size record))
+    (when (and used-p (plusp (output-record-end-line-size record)))
+      (note-line-used stream))))
 
 (defun update-output-record (record stream cache-value all-new)
   (let ((fixed-position (output-record-fixed-position record)))
