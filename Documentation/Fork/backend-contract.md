@@ -124,7 +124,7 @@ The frame manager decides which panes are such classes (2.9).
 What the mirror must tell the core, as events for the mirrored sheet (2.4):
 its geometry when the window system changes it, that it was shown or hidden, that
 part of it lost its pixels, that the user asked to close it, that it got the
-keyboard.
+keyboard, that no window of the port has the keyboard any more.
 
 The core assumes of a mirror: its region is a rectangle at 0 0, it is placed by a
 translation only, and it clips its children (`Silex/windowing/sheets.lisp`, the
@@ -148,8 +148,9 @@ sheet with the mirror; the core finds the inner sheet. `:x :y` are in the mirror
 | `window-repaint-event` | `:region` in the mirror, or `+everywhere+` | pixels were lost |
 | `window-map-event`, `window-unmap-event` | `:sheet` | shown, hidden |
 | `window-manager-delete-event` | `:sheet` | the user closes the window |
-| `window-manager-focus-event` | `:sheet` | the window got the keyboard |
-| `window-manager-iconify-event`, `window-manager-deiconify-event` | `:sheet` | CLX only |
+| `window-manager-focus-event` | `:sheet` | the window got the keyboard; not for a menu |
+| `window-manager-unfocus-event` | `:sheet` | no window of the port has the keyboard any more; not for a grab |
+| `window-manager-iconify-event`, `window-manager-deiconify-event` | `:sheet` | the user minimised or restored the window |
 | `window-destroy-event` | `:sheet` | CLX only |
 | `window-ime-commit-event` | `:text`, `:sheet` (the focused sheet) | text from an input method (SDL2 only) |
 | selection events | see 2.10 | CLX only |

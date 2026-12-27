@@ -30,8 +30,8 @@ code. The groups that were agreed on are added one by one:
   class is `silica:focus-gadget`; methods can be written on `silica:focus-in-callback` and
   `silica:focus-out-callback`. They run in the process of the frame, when it handles its next event.
   A gadget whose window is closed gets no more calls, so a field that has the keyboard then does
-  not hear of losing it. Nor does a field when the user goes to a window of another application;
-  by its source, Franz with Motif calls the focus-out callback there.
+  not hear of losing it. A field is called when the user goes to a window of another application and
+  when they return, as Franz with Motif does by its source.
 - `silica:gadget-columns` and `silica:gadget-lines` read the size of a text editor,
   `silica:gadget-alignment` the horizontal alignment of a label, and
   `silica:gadget-visible-items` how many items a list pane shows, `nil` for all.

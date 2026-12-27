@@ -188,6 +188,22 @@ and raster images are for output.
 - **Control-V scrolls in the input editor and in text gadgets.** (G) Control-Y pastes. Meta-T,
   Meta-U, Meta-L, Meta-C, Meta-( and digits with Control or Meta are taken too, while an editor
   reads. Do: choose other keystrokes for your commands.
+- **A field loses the keyboard when the user goes to another program,** and gets it back on return. (F)
+  - Before: nothing in the program heard of it, and the cursor stayed red.
+  - Now: the cursor is blue meanwhile. `note-input-focus-changed` and `:focus-out-callback` are called
+    when the keyboard goes, and `:focus-in-callback` when it returns. What was typed stays, and the
+    user goes on in the same field, or in another one that they click.
+  - Do: open no dialog in `:focus-out-callback` while the user is in another program. Then
+    `port-keyboard-input-focus` still returns the field that lost the keyboard, but it returns
+    another sheet if the user went there:
+
+    ```lisp
+    (defun check-field (field)
+      (unless (eq field (clim:port-keyboard-input-focus (clim:port field)))
+        (ask-for-another-value field)))
+    ```
+
+    To mark a wrong value in the field itself is right in both cases.
 - **Drawing on a sheet that is not grafted signals `climi::sheet-is-not-grafted`,** not a
   `simple-error`. (own) Do: handle `error`.
 
@@ -329,6 +345,8 @@ and raster images are for output.
 - Menus are not managed by the window manager, as on CLX. The class of a window is the name of its
   frame, so rules of a window manager for the old name no longer match.
 - A window whose frame gives no place is put where the window manager wants it.
+- Without a window manager, the window that had the keyboard before gets it back when a menu, a dialog
+  or a notice closes. No window had it before, and letters were lost.
 - `frame-state` is `:shrunk` when the user minimises the window, and `:enabled` when it is back, as on
   CLX. `enable-frame` brings a minimised window back; it had no effect before.
 - A window appears straight in the place its frame gives. It appeared at 0 0 before and then moved.

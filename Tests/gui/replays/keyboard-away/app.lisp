@@ -23,7 +23,10 @@
   (xlib:display-finish-output *other-client*))
 
 (defun note-focus (gadget state)
-  (gui-log:note "FOCUS ~(~A ~A~)" (gadget-id gadget) state))
+  (gui-log:note "FOCUS ~(~A ~A~)" (gadget-id gadget) state)
+  (when (eq state :out)
+    (gui-log:note "LEFT FOR ~:[another sheet~;another program~]"
+                  (eq gadget (port-keyboard-input-focus (port gadget))))))
 
 (defun note-place (name sheet x y)
   (multiple-value-bind (x y) (transform-position (sheet-native-transformation sheet) x y)
