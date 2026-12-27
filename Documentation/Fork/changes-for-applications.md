@@ -127,7 +127,7 @@ and raster images are for output.
   `destroy-frame` returns first, and the frame goes when its top level has ended.
 - **`*error-output*` in a command is `frame-error-output`.** (G, F)
   - Before: warnings and other output to `*error-output*` went to the terminal.
-  - Now: they go to the window. A pane that is displayed again after each command loses them at once.
+  - Now: they go to the window, to `frame-standard-output` by default. A pane that is displayed again after each command loses them at once.
     The message of the debugger still goes to the terminal.
   - Do: for the old way, define a method of `frame-error-output` that returns the stream of the
     terminal.
@@ -275,6 +275,7 @@ and raster images are for output.
 ## Gadgets
 
 - A new label shows at once, and the gadget gets the space for it.
+- A label of `nil` is no label, and a tab page with the title `nil` has none. (F) Both showed `NIL`.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
 - A text field keeps the newlines of its value and shows them as blanks. (G, F)
@@ -286,6 +287,8 @@ and raster images are for output.
 
 - Counts such as Meta-5 repeat motion and deletion. (G)
 - The input cursor is as high as its line.
+- A cursor whose `cursor-visibility` is `:off` is not drawn. It was dark grey before, for example in
+  the fields of a dialog that you are not typing in. (G, S)
 - A pointer gesture of the type `:pointer-button` also matches a click and a hold.
 - During a drag the pointer has the cursor `:move`.
 
@@ -293,6 +296,8 @@ and raster images are for output.
 
 - Filled rectangles cover exactly the pixels whose center is inside. One that is thinner than a pixel
   can vanish: draw a line. (S)
+- Any pattern can be the icon of a frame, on SDL2 and CLX. An indexed pattern ended every SDL2 window
+  and had wrong colors on CLX, where a stencil was an error.
 - A `region-union` of areas is painted as one shape and is one output record. Translucent overlaps are
   no longer darker. (S)
 - A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
@@ -301,9 +306,15 @@ and raster images are for output.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
   half as thick again, which is their right thickness. SVG text has the size it is measured in.
+- **`cursor-visibility` is `:off` in a window of `open-window-stream`** unless you pass
+  `:initial-cursor-visibility`, which had no effect before. McCLIM draws only the cursors of input
+  lines and text fields, so you see no difference. (G)
 
 ## Fonts
 
+- A TrueType font that is named by its family and face can have any size. Sizes other than 8, 10, 12,
+  14, 18, 24, 48 and 72 were an error. `clime:font-face-scalable-p` works for these fonts; it had no
+  method.
 - TrueType files are opened when they are needed, so the first window opens sooner.
 - The width of a character is its advance. In italic styles it was too small before.
 - A character without a glyph is a question mark and a warning in PDF and PostScript, not an error.

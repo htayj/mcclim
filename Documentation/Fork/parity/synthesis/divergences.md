@@ -32,6 +32,10 @@ notes for applications are in `../../reports/missing-names.md`.
 - **A closed window gives up the keyboard and the pointer.** On Genera the port keeps the sheet
   that had them, and with it the frame. A pane that is taken out of an open window keeps them, as
   on Genera.
+- **A window of `open-window-stream` takes the keyboard.** On Genera it does not. Its text cursor is
+  as on Genera, `:off` unless `:initial-cursor-visibility` says otherwise, but the cursor of a stream
+  is never drawn, also when it is `:on`; only those of input lines and text fields are. Measured with
+  `Tests/properties/robust/genera/window-cursor.lisp`.
 
 ## As on Genera, unlike the specification and Franz
 

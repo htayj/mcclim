@@ -43,9 +43,18 @@ check_bidi() {
   echo 'PASS: optional bidirectional analysis'
 }
 
+check_core() {
+  run_to_end flock "$build_cache/$checkout_id.lock" sbcl "${options[@]}" \
+    --load "$MCCLIM_ROOT/scripts/setup.lisp" \
+    --load "$MCCLIM_ROOT/Tests/load-constructors.lisp" \
+    --eval '(fork-scripts::end-run t)'
+  echo 'PASS: core load constructors'
+}
+
 case ${1:-all} in
-  all) check_bidi; check clx; check sdl2 ;;
+  all) check_bidi; check_core; check clx; check sdl2 ;;
   bidi) check_bidi ;;
+  core) check_core ;;
   clx|sdl2) check "$1" ;;
-  *) echo 'Usage: scripts/test-light [bidi|clx|sdl2]' >&2; exit 2 ;;
+  *) echo 'Usage: scripts/test-light [bidi|core|clx|sdl2]' >&2; exit 2 ;;
 esac

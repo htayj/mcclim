@@ -105,8 +105,8 @@
    #:inspect-object-using-state
 
    #:note-object-occurrence
-   #:call-without-noting-occurrences
-   #:without-noting-occurrences)
+   #:call-without-noting-object-occurrences
+   #:without-noting-object-occurrences)
 
   ;; Inspector state protocol
   (:export

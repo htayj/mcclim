@@ -157,6 +157,9 @@ forms."
 (defmethod clim-extensions:font-face-all-sizes ((face freetype-font-face))
   '(8 12 18 20 24 36 48 72))
 
+(defmethod clim-extensions:font-face-scalable-p ((face freetype-font-face))
+  t)
+
 (defmethod clim-extensions:font-face-text-style ((face freetype-font-face) &optional size)
   (clim:make-text-style (clim-extensions:font-face-family face)
                         (clim-extensions:font-face-name face)
