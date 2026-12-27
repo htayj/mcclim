@@ -174,6 +174,8 @@ and raster images are for output.
   Before, `window-viewport` always started at 0,0.
 - **Command buttons in dialogs are cached.** (S) If the prompt of a button changes, give it a
   `:cache-value`.
+- **Sizes that are set in a batch take effect.** A size that `change-space-requirements` gave inside
+  `changing-space-requirements` was lost. Now the layout at the end of the batch uses it.
 
 ## Input and gestures
 
@@ -313,6 +315,10 @@ and raster images are for output.
 - Only `COM-` is removed when a command gets its name from a symbol. `cmd-show` is "Cmd Show". (S, G)
 - An error in a display function offers a restart that returns to the command loop. (G, F)
 - Input histories and the kill ring keep 40 elements. (G)
+- `accepting-values` with `:own-window t` opens its window as large as the dialog and over the middle
+  of its frame, and the window grows if the dialog does. It was 480 by 360 unless you gave a size.
+  Your `:width`, `:height`, `:x-position` and `:y-position` stay. The body runs before the window
+  opens. (F)
 
 ## Gadgets
 
