@@ -106,6 +106,9 @@
 (defmethod font-face-all-sizes ((face truetype-face))
   (sort (mapcar #'font-size (all-fonts face)) #'<))
 
+(defmethod font-face-scalable-p ((face truetype-face))
+  t)
+
 (defmethod font-face-text-style ((face truetype-face) &optional size)
   (make-text-style (font-family-name (font-face-family face))
                    (font-face-name face)
@@ -702,6 +705,19 @@ and the bounds of the ink."
       (clim-sys:with-lock-held (*zpb-font-lock*)
         (font-families port)))))
 
+(defun listed-font-in-size (port text-style dpi)
+  "The font of TEXT-STYLE, whose family and face are in the catalog, in a size that is not."
+  (multiple-value-bind (family face size) (text-style-components text-style)
+    (with-slots (font-direct-cache text-style-cache) port
+      (loop with size = (climb:normalize-font-size size)
+            for (listed fonts) being the hash-values of font-direct-cache
+            when (and (string= face (font-face-name listed))
+                      (string= family (font-family-name (font-face-family listed))))
+              return (setf (gethash text-style text-style-cache)
+                           (ensure-gethash size fonts
+                                           (make-instance 'cached-truetype-font
+                                                          :face listed :size size :dpi dpi)))))))
+
 (defmethod text-style-mapping ((port ttf-port-mixin) (text-style standard-text-style)
                                &optional charset window)
   (declare (ignore charset window))
@@ -711,7 +727,8 @@ and the bounds of the ink."
             (clim-sys:with-lock-held ((font-catalog-lock port))
               (ensure-font-catalog port dpi nil)
               (clim-sys:with-lock-held (*zpb-font-lock*)
-                (gethash text-style (slot-value port 'text-style-cache))))
+                (or (gethash text-style (slot-value port 'text-style-cache))
+                    (listed-font-in-size port text-style dpi))))
             (multiple-value-bind (family face size) (text-style-components text-style)
               (when-let ((source (assoc-value *families/faces* (list family face)
                                               :test #'equal)))

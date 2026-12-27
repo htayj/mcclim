@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
+trap 'rm -rf "$scratch"' EXIT
+checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
+use_build_directory "$build_cache/$checkout_id"
+export MCCLIM_ICON_SOURCE=$scratch/light-icons.lisp
+run_to_end flock "$build_cache/$checkout_id.lock" sbcl --noinform --no-sysinit --no-userinit --non-interactive \
+  --load "$MCCLIM_ROOT/scripts/setup.lisp" \
+  --eval '(asdf:load-system "mcclim-bitmaps")' \
+  --eval '(fork-scripts:assert-loaded-from-checkout)' \
+  --load "$MCCLIM_ROOT/scripts/generate-icons.lisp" \
+  --eval '(fork-scripts::end-run t)'
+cp "$MCCLIM_ICON_SOURCE" "$MCCLIM_ROOT/Auxiliary/light-icons.lisp"

@@ -403,6 +403,12 @@ function that returns them afterwards."
 (defvar *outer-error-output* nil
   "What *ERROR-OUTPUT* was before the window of a frame took its place.")
 
+(defun error-output-outside ()
+  "The stream for errors that no window shows, because it waits or its port is gone."
+  (if (extended-output-stream-p *error-output*)
+      (or *outer-error-output* *error-output*)
+      *error-output*))
+
 (defun error-output-beside (pane)
   "The stream for errors while PANE is displayed or painted. Text in PANE itself would have to
 be painted too, and could fail in the same way."

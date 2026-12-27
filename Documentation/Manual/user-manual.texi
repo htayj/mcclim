@@ -111,6 +111,16 @@ This will open a graphical Lisp debugger in a separate window.
 @cindex building an application
 @cindex writing an application
 
+For everyday development with one display backend, load
+@code{(asdf:load-system "mcclim/light-clx")} or
+@code{(asdf:load-system "mcclim/light-sdl2")}.  Both include the fonts
+for text and the default window icons.  For image files, PDF or PostScript,
+load @code{mcclim-bitmaps}, @code{clim-pdf} or @code{clim-postscript},
+respectively.  To use the full set of extensions, load @code{mcclim}
+instead, or load it later in the same Lisp.  For SDL2 with the full system,
+load @code{mcclim-sdl2} as well.  Load the systems your program needs before
+starting its threads or saving an image.  @xref{Preparing a saved image}.
+
 @menu
 * A bit of terminology::
 * Conceptual model::
@@ -329,6 +339,12 @@ command line in the terminal.
 
 @end table
 
+@cindex scroll bars
+@cindex @code{:scroll-bars}
+An application pane has a vertical and a horizontal scroll bar, an
+interactor pane a vertical one.  Give a pane @code{:scroll-bars
+:vertical}, @code{:horizontal}, @code{:both} or @code{nil} to choose.
+
 The @t{:layouts} option allows us to specify how panes are arranged in
 the frame. Each layout is defined by a list where the first element is
 the layout's name and the second form evaluates to a pane. Macros like
@@ -390,10 +406,35 @@ The presentation method @emph{present} draws the object on the screen.
 Objects presented with the function @emph{present} are recognized by
 @clim{} when their presentation type matches the @gloss{input context}.
 
+Define a @emph{present} method for every class whose objects the user
+sees.  Without one an object is shown as @code{prin1} prints it, such as
+@samp{#<BOOK @{1203F0C683@}>}, in the pane, in the interactor after a click,
+and in menus.
+
 The presentation method @emph{accept} is responsible for parsing input
 into the object of the requested presentation type. Standard classes
 don't have default readable representation, so we need to specialize the
 parser to allow typing a book from keyboard (and to enable completions).
+
+@cindex @code{completing-from-suggestions}, new text
+To let the user type something new as well, give
+@code{completing-from-suggestions} the argument @code{:allow-any-input t}.
+Its first value is then the object of the suggestion, or @code{nil} if the
+text is none of the suggestions, and its third value is the text:
+
+@lisp
+(define-presentation-type account ())
+
+(define-presentation-method accept
+    ((type account) stream view &key default default-type)
+  (declare (ignore default default-type))
+  (multiple-value-bind (account success text)
+      (completing-from-suggestions (stream :allow-any-input t)
+        (suggest "food" :food)
+        (suggest "rent" :rent))
+    (declare (ignore success))
+    (or account text)))
+@end lisp
 
 @clim{} operates on @emph{CLIM stream panes}. That means in particular,
 that we can mix standard Common Lisp and @clim{}-specific operators. In
@@ -448,8 +489,38 @@ keyboard (when the interactor is present), or click objects presented on
 the screen with the pointer.
 
 @example
-Command: Read Book flatland Command: Stop Reading Book
+Command: Read Book flatland
+Command: Stop Reading Book
 @end example
+
+@cindex aborting a command
+@kbd{Control-c} abandons the command that is being typed and shows a new
+prompt.
+
+If you press @kbd{Return} before all required arguments are there, @clim{}
+asks for the missing ones with a small dialog in the interactor.  The label
+of the field that you edit is green, and that of a field with a value
+that you have given is blue.  Click @samp{OK} to run the command, or
+@samp{Cancel} to abandon it.
+
+@cindex standard output of a command
+What a command writes to @code{*standard-output*} goes to the first
+application pane of the frame, and to the interactor if there is none.
+@code{*query-io*} is the interactor.  To write to another pane, find it by
+its name with @code{find-pane-named}, or define a method on
+@code{frame-standard-output} for your frame:
+
+@lisp
+(defmethod frame-standard-output ((frame study))
+  (find-pane-named frame 'int))
+@end lisp
+
+A pane with a display function is displayed again after each command, and
+what the command has written to it is lost.
+
+@cindex input cursor, colors of
+The input cursor is red while the pane has the keyboard focus, so that what
+you type goes there, and blue while it has not.
 
 Notice that after we type in the interactor @emph{Read Book }, we can
 use @t{tab} to autocomplete words from the suggestions provided by our
@@ -508,6 +579,29 @@ presentation, the command name of the command that will be returned by
 the translator, and the command table that the translator belongs to.
 Then we have the activation gesture and the tester. The tester may be
 used to further narrow the translator applicability based on the object.
+
+@cindex gestures of translators
+These gestures are defined for translators.  @code{:gesture t} stands for
+every pointer button, and @code{:gesture nil} for the menu alone.
+
+@multitable @columnfractions .3 .6
+@headitem Gesture @tab Pointer button
+@item @code{:select} @tab left
+@item @code{:describe} @tab middle
+@item @code{:menu} @tab right, opens the menu of the presentation
+@item @code{:edit} @tab Meta and left
+@item @code{:delete} @tab Shift and middle
+@end multitable
+
+@code{define-gesture-name} defines more of them:
+
+@lisp
+(define-gesture-name :mark :pointer-button (:left :control :shift))
+@end lisp
+
+The pointer documentation, a line at the bottom of the frame that
+@code{(:pointer-documentation t)} in @code{define-application-frame} adds,
+shows what each button does at the place of the pointer.
 
 Presentation to action translators are defined with the operator
 @t{define-presentation-action}. Actions, unlike commands, do not
@@ -728,7 +822,7 @@ user-defined code in response to an event. So what happens when you
 click a presentation?
 
 The frame button press handler visits presentations below the pointer
-and tries to find the innermost applicable presentation. Applicability
+and tries to find the smallest applicable presentation. Applicability
 is decided by testing translators available in the command table:
 
 @itemize @bullet
@@ -740,10 +834,15 @@ is decided by testing translators available in the command table:
 
 @end itemize
 
-If more than one presentation translator matches the same innermost
-presentation, then ties are resolved using the translator with the
-highest priority which may be specified when defining a translator.
-When there is no winner, then one of translators is chosen.
+If more than one presentation translator matches the same presentation,
+the one with the highest @code{:priority} is chosen, which may be specified
+when defining a translator.  Among equals the innermost input context
+decides, and then the translator that was defined first.  A presentation
+whose type is itself what the input context asks for needs no translator of
+yours: the identity translator applies, with the priority 0.
+
+If no presentation applies, the translators from the type
+@code{blank-area} are tried.
 
 When the presentation translator is chosen, it is called to translate
 the presentation to the input context type, and the program control is
@@ -760,10 +859,11 @@ established with a macro @t{with-input-context}. For example:
 the command processor will then execute the command and redisplay the
 frame and start the next command loop iteration.
 
-It may happen, that the presentation translator will return @code{nil}
-instead of the new presentation, or signal a @code{serious-condition}.
-In that case, despite of evaluating the translator body, then input
-handler is not invoked. That's how presentation actions are implemented.
+A presentation action runs its body and does not end the input, so the
+command that is being read goes on.  A translator always ends it: what it
+returns is the object, also if that is @code{nil}.  Use the @code{:tester}
+to say when a translator does not apply.  An error in the body of a
+translator is signaled as in any other code.
 
 @node Exercises
 @subsection Exercises
@@ -1076,6 +1176,44 @@ not to clear the pane after each command-loop iteration, but to keep the
 output records around and compare them to the new ones that are produced
 during the new iteration.
 
+@cindex scrolling, place of a pane after a redisplay
+@cindex @code{:end-of-page-action}
+If the output is higher than the pane, two options decide which part of it
+the reader sees.  By default the pane follows the text cursor, so it opens
+at the @emph{end} of what the display function writes.  With
+@code{:end-of-page-action :allow} it opens at the top.  An
+incremental redisplay leaves the pane where the reader has scrolled it to;
+without @code{:incremental-redisplay} each redisplay starts again from the
+top or from the end.  A long table or text therefore usually wants both:
+
+@lisp
+(table :application :display-function 'display-table
+                    :incremental-redisplay t
+                    :end-of-page-action :allow)
+@end lisp
+
+@code{(redisplay-frame-pane frame pane :force-p t)} draws the pane from
+scratch, and shows the top or the end again.
+
+@code{updating-output} may enclose a row of a table.  Then only the rows
+that have changed are drawn again:
+
+@lisp
+(defun display-table (frame pane)
+  (formatting-table (pane)
+    (dolist (entry (entries frame))
+      (updating-output (pane :unique-id entry
+                             :cache-value (amount entry))
+        (formatting-row (pane)
+          (formatting-cell (pane) (princ (name entry) pane))
+          (formatting-cell (pane :align-x :right)
+            (princ (amount entry) pane)))))))
+@end lisp
+
+@code{with-output-as-presentation} may enclose a row in the same way; give
+it @code{:single-box t}, so that the whole row is highlighted and not each
+cell.
+
 @node Using presentation types
 @subsection Using presentation types
 @cindex presentation type
@@ -1261,11 +1399,9 @@ is @emph{false}, otherwise @t{nil} is returned.
 @end menu
 
 Menu bar has become essential part of every GUI system, including
-@mcclim{}. Ideally, @mcclim{} should try to use the menu bar provided by
-host window system via @mcclim{} backends, but the current
-@t{clx-backend} doesn't supports native menu bars. That's why it has
-some quirks of its own, like you need to keep mouse button pressed
-while accessing the sub-menus.
+@mcclim{}.  The menu bar is drawn by @mcclim{} itself on every backend.  A
+click on an item opens its sub-menu, which stays open until you choose an
+item, click elsewhere or press @kbd{Escape}.
 
 @node Creating Menu bar
 @subsubsection Creating Menu bar
@@ -1273,11 +1409,9 @@ while accessing the sub-menus.
 @mcclim{} makes creating menu bar quite easy.
 
 @lisp
-(clim:define-application-frame foo ()
-      ;; ...
-      (:menu-bar t)
-      ;; ...
-      )
+(define-application-frame foo ()
+  ()
+  (:menu-bar t))
 @end lisp
 
 The only argument for @t{:menu-bar} can be:
@@ -1297,9 +1431,34 @@ is used to provide the menu bar (@xref{Using command tables}).
 
 @cindex Adding sub-menu to menu bar
 
-To add a sub-menu to menu bar, you need to change the type of
-menu-item from @t{:command} to @t{:menu} (which requires another
-@t{command-table} as argument) which is described in the next section.
+A menu bar with named menus needs a command table for each menu.  The
+command table of the frame inherits the commands from them and names them in
+its @code{:menu} option.  Commands of the frame itself with @code{:menu t}
+stand directly on the menu bar.
+
+@lisp
+(define-command-table file-commands)
+(define-command-table view-commands)
+
+(define-application-frame ledger ()
+  ()
+  (:command-table (ledger :inherit-from (file-commands view-commands)
+                          :menu (("File" :menu file-commands)
+                                 ("View" :menu view-commands))))
+  (:menu-bar t)
+  (:panes (out :application)
+          (int :interactor))
+  (:layouts (default (vertically () out int))))
+
+(define-command (com-save :command-table file-commands :name t :menu t
+                          :keystroke (#\s :control))
+    ()
+  (format t "Saved.~%"))
+
+(define-command (com-show-all :command-table view-commands :name t :menu t)
+    ()
+  (format t "All of it.~%"))
+@end lisp
 
 @node Modifying Menu bar
 @subsubsection Modifying Menu bar
@@ -1368,15 +1527,15 @@ menu-item to add after it.
 @item keystroke
 If @var{keystroke} is supplied, it will be added to comand tables
 keystroke accelerator table. Value must be a keyboard gesture name
-e.g. @code{(:s :control)} for @kbd{Control + s}.
+e.g. @code{(#\s :control)} for @kbd{Control + s}.
 
 @item text-style
 Either a text style spec or @t{NIL}. It is used to indicate that the
 command menu item should be drawn with the supplied text style in
 command menus.
 
-@item error-p
-If @t{T} and the item already exists in the menu, it signal a
+@item errorp
+If @t{T} and the item already exists in the menu, it signals a
 @class{command-already-present} error. If @t{NIL}, it will first remove
 the existing item and add the new item to the command-table.
 @end table
@@ -1387,15 +1546,36 @@ To remove items from command table, the following function is used:
 
 Where @var{command-table} is command-table-designator and @var{string}
 is the menu item's name (it is case-insensitive). You can provide
-@code{:error-p nil} to suppress the error if item is not in the
+@code{:errorp nil} to suppress the error if item is not in the
 command-table.
 
 Note that both of the above functions @emph{do not} automatically
-update the menu bar. For that you need to replace the existing
-@t{frame-command-table} with the modified command table using
-@t{setf}. The typical way to do this is to use @t{let} to create a
-copy of @t{frame-command-table}, modify it and at the end call
-@t{setf} to replace the original.
+update the menu bar.  Set the command table of the frame again for that.
+It can be the same one:
+
+@lisp
+(define-ledger-command (com-add-show-all :name t) ()
+  (add-menu-item-to-command-table 'ledger "All" :command '(com-show-all)
+                                                :errorp nil)
+  (setf (frame-command-table *application-frame*)
+        (find-command-table 'ledger)))
+@end lisp
+
+@subsubheading Asking before the application ends
+
+@cindex quitting an application
+A command ends the application with @code{frame-exit}.  To ask first, use
+@code{notify-user}.  It opens a dialog with the message and a button for
+each exit box, and returns the name of the box whose button was pressed:
+
+@lisp
+(define-ledger-command (com-quit :name t :menu t) ()
+  (when (eq :exit (notify-user *application-frame* "Leave without saving?"
+                               :title "Quit"
+                               :exit-boxes '((:exit "Leave")
+                                             (:abort "Stay"))))
+    (frame-exit *application-frame*)))
+@end lisp
 
 @node Using completions
 @subsection Using completions
@@ -1519,11 +1699,11 @@ helpful reminder what is possible.
 @itemize
 
 @item @code{w-i} -> @emph{No matching possibilities}
-@item @code{two-} -> @code{TWO-WAY-STREAM-INPUT-STREAM}, @code{TWO-WAY-STREAM-OUTPUT-STREAM}
+@item @code{two-} -> @code{TWO-WAY-STREAM}, @code{TWO-WAY-STREAM-INPUT-STREAM}, @code{TWO-WAY-STREAM-OUTPUT-STREAM}
 
 @end itemize
 
-Note, that in the first example there are ``no maching possibilities'',
+Note, that in the first example there are ``no matching possibilities'',
 but when the user issues @code{:complete} gesture, the completion will
 be succesful.
 
@@ -1573,7 +1753,7 @@ using the chunk matcher repeatedly.
 (try-completer)
 @end lisp
 
-Available predefined matchers are @code{:always}, @code{prefix},
+Available predefined matchers are @code{:always}, @code{:prefix},
 @code{:fuzzy} and @code{:apropos}.
 
 @c @node How-To Guides

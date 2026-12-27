@@ -3,6 +3,8 @@
 (defun leave (port)
   (let ((prefix (format nil "MEASURED ~A " port)))
     (wait-for-log prefix)
+    (unless (wait-until (lambda () (setf *win* (first (visible-windows)))))
+      (error "~A opened no window" port))
     (settle)
     (let* ((log (app-log))
            (start (+ (search prefix log) (length prefix))))
