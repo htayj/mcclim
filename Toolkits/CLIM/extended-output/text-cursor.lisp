@@ -23,7 +23,9 @@
    ;; It means that the sheet (stream) updates the cursor, though currently the
    ;; cursor appears to be always updated after stream text operations. -- moore
    (cursor-active :reader cursor-active)
-   (cursor-state  :reader cursor-state)))
+   (cursor-state  :reader cursor-state)
+   (ink :initform nil
+        :documentation "The ink of all drawings of the cursor, or NIL before the first one.")))
 
 (macrolet ((def (name)
              `(defmethod (setf ,name) (new (cursor standard-text-cursor))
@@ -164,10 +166,15 @@ has it."
 (defmethod indirect-ink-ink ((ink cursor-ink))
   (if (cursor-focus (cursor-ink-cursor ink)) +red+ +blue+))
 
+(defun ink-of-cursor (cursor)
+  "The same ink for each drawing of CURSOR, so that redisplay finds an unchanged record equal."
+  (with-slots (ink) cursor
+    (or ink (setf ink (make-instance 'cursor-ink :cursor cursor)))))
+
 (defmethod draw-design (sheet (cursor standard-text-cursor) &rest args)
   (when (eq (cursor-visibility cursor) :on)
     (with-bounding-rectangle* (x1 y1 x2 y2) cursor
-      (let ((ink (make-instance 'cursor-ink :cursor cursor)))
+      (let ((ink (ink-of-cursor cursor)))
         (cond
           ((and (= x1 x2) (= y1 y2))
            (apply #'draw-point* sheet x1 y1

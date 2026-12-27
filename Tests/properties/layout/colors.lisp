@@ -91,7 +91,10 @@
   "A list whose rest collects (SHEET KIND INK TEXT-STYLE . GEOMETRY), last first, or NIL.")
 
 (defun ink-value (ink)
-  (if (typep ink 'color) (multiple-value-list (color-rgb ink)) ink))
+  (typecase ink
+    (color (multiple-value-list (color-rgb ink)))
+    (climi::cursor-ink (ink-value (climi::indirect-ink-ink ink)))
+    (t ink)))
 
 (defun note-color-drawing (medium kind &rest geometry)
   (when *color-drawing*
