@@ -7,6 +7,27 @@
   (is (subtypep (class-of +identity-transformation+) 'transformation))
   (is (transformationp +identity-transformation+)))
 
+(defclass horizontal-shift (transformation)
+  ((dx :initarg :dx :reader shift-dx)))
+
+(defmethod transform-position ((shift horizontal-shift) x y)
+  (values (+ x (shift-dx shift)) y))
+
+(defmethod identity-transformation-p ((shift horizontal-shift))
+  (zerop (shift-dx shift)))
+
+(defmethod translation-transformation-p ((shift horizontal-shift))
+  t)
+
+(test transforms.protocol-shift
+  (dolist (dx '(0 3 -4))
+    (let ((shift (make-instance 'horizontal-shift :dx dx)))
+      (is (eq shift (compose-transformations shift +identity-transformation+)))
+      (dolist (offset '(0 3 -4))
+        (let ((standard (make-translation-transformation offset 0)))
+          (is (eql (= dx offset) (transformation-equal shift standard)))
+          (is (eql (= dx offset) (transformation-equal standard shift))))))))
+
 (test transforms.condition-type-relations
   (is (subtypep 'transformation-error 'error))
 
