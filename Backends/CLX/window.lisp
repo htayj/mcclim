@@ -17,7 +17,11 @@
     :accessor pixmap)
    (buffering-p
     :initarg :buffering-p
-    :accessor buffering-p))
+    :accessor buffering-p)
+   (last-move
+    :initform nil
+    :accessor last-move
+    :documentation "The number of the last request that moved pixels of the window."))
   (:default-initargs :sheet (alexandria:required-argument :sheet)
                      :pixmap nil
                      :buffering-p nil))
@@ -49,6 +53,22 @@
                          (pixmap-width pixmap)
                          (pixmap-height pixmap)
                          (window mirror) 0 0)))
+
+(defmethod move-mirror-pixels ((port clx-basic-port) sheet x1 y1 x2 y2 dx dy)
+  (let ((mirror (sheet-direct-mirror sheet))
+        (display (clx-port-display port)))
+    (when (and (typep mirror 'clx-window) (not (buffering-p mirror)))
+      (let ((window (window mirror)))
+        (xlib:with-display (display)
+          (%drawable-copy-area window x1 y1 (- x2 x1) (- y2 y1) window (+ x1 dx) (+ y1 dy))
+          (setf (last-move mirror) (xlib::buffer-request-number display))))
+      t)))
+
+(defun moved-after-p (mirror sequence)
+  "Whether pixels were moved after the server sent the event with the number SEQUENCE. Both
+numbers have 16 bits."
+  (when-let ((last-move (and (typep mirror 'clx-window) (last-move mirror))))
+    (< 0 (ldb (byte 16 0) (- last-move sequence)) (expt 2 15))))
 
 ;;; Return a string in which every non-STANDARD-CHAR in STRING has been
 ;;; replaced with #\_. The result is guaranteed to be an ASCII string.
