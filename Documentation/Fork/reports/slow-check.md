@@ -24,6 +24,13 @@ table, a graph, shapes, scrolling, repainting, the pointer and a click over 10,0
 typing in the input editor, a text editor and a command, and three redisplays. To add one, write a
 `define-action` with the body to measure in `repeat`.
 
+They are measured on the port `:clx-ttf`, which applications normally use, with the resolution set
+to 96 dpi, so that the fonts have the same size on every screen. `--backend clx` measures with the
+fonts of the X server, whose lines are less than half as high. A window then shows more lines,
+scrolls less and draws text in another way: opening and closing a window with 20 lines makes 91
+repaints there and 433 with `:clx-ttf`. The CI measures `:clx-ttf` only. The job took 6 minutes with
+`clx`, and both do not fit into the 10 minutes it may take.
+
 The program runs in one thread and the port has no process of its own. So each exposure is handled
 at the same place in every run, and the counts do not depend on the machine. The counters slow the
 program down. They are installed after the times are taken, in the first round only.
@@ -64,6 +71,9 @@ it after changes to the actions or the limits.
 | 1, ad43d71a | 5 | 8 | 1.26 | 1.25 | 3 to 5 min |
 | 2, 114ef159 | 8 | 10 | 1.08 | 1.06 | 4 to 6 min |
 
+Both runs used `--backend clx`. With `:clx-ttf` the noise on these machines is not known yet; eight
+rounds on another machine with other work gave no false alarm.
+
 The numbers are the lowest round of one side over the median of the other one, in both directions,
 for the worst action. The jobs of both runs, with the planted ones, had six kinds of processor. All
 115 counts were the same in every job of a run. Neither run gave a false alarm.
@@ -77,8 +87,11 @@ not been through a run of their own.
 
 | Patch | What it does | Found by |
 |---|---|---|
-| `scrolling-repaints` | scrolling repaints instead of copying pixels | requests 329 to 540, records 26 to 458, bytes to X, allocation, time |
-| `cursors-move-lines` | takes back a faster comparison of two input cursors | time only: a key in 1000 lines 22 to 30 ms in the middle, 36 to 53 ms at the end; every count stays |
+| `scrolling-repaints` | scrolling repaints instead of copying pixels | requests 338 to 669, records 18 to 242, bytes to X, allocation |
+| `cursors-move-lines` | takes back a faster comparison of two input cursors | time only: a key in 1000 lines 50 to 90 ms in the middle, 101 to 147 ms at the end; every count stays |
+
+These are the figures with `:clx-ttf`, from five rounds on a machine that is slower than those of the
+CI. There, with `clx`, the two keys took 22 to 30 ms and 36 to 53 ms.
 
 `scripts/test-compare-speed` gives the comparison invented rounds and checks ten verdicts, among
 them one disturbed round and an action that fails.
@@ -92,7 +105,7 @@ them one disturbed round and an action that fails.
 
 ## Slow places found on the way
 
-Not changed here.
+Not changed here. The figures are those with `--backend clx`.
 
 - A table of 1000 rows visits 1.2 million records, so its cost grows faster than its rows.
 - 200 lines that are written one at a time to a pane that is shown make 863 repaints and 7969 requests.
