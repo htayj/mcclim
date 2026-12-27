@@ -374,6 +374,13 @@
     (declare (ignore value min-value max-value))
     1))
 
+(define-planted-defect layout.new-items-leave-stale-values
+    (:suite :mcclim.properties.layout
+     :method ((setf list-pane-items) :after (t climi::meta-list-pane)))
+  (lambda (items pane &key invoke-callback)
+    (declare (ignore items pane invoke-callback))
+    nil))
+
 (define-planted-defect layout.wheel-stops-beside-the-end
     (:suite :mcclim.properties.layout :function climi::slider-value-in-range)
   (lambda (value min-value max-value tolerance)
