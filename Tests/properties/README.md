@@ -281,6 +281,15 @@ These follow from check-it's source; the plan's section 1.6 has the details.
 For stateful properties, generate a list of operations and make every subset of
 it valid, for example by taking indices modulo the number of live objects.
 
+## The library stays as it is
+
+The package `clim-properties` uses the packages of the library, so a helper with the name of
+an exported symbol replaces the definition of the library for the whole run. The build
+compares the library before and after it loads the files of the tests, and fails with the
+names of what was replaced: functions, macros, methods with the same specializers, classes,
+types and variables. New methods are allowed. To replace something for a single check, use
+`with-planted-defect` or bind it while the check runs.
+
 ## Budgets
 
 |       | trials light / stateful / heavy | size     | list length, stateful | CPU cap per property |
