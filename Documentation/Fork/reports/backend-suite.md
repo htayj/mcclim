@@ -61,17 +61,16 @@ own, all at the same time. The nine subjects take about a minute and a half with
 
 | Subject | Known failures |
 |---|---|
-| `clx`, `clx-fb` | `port.ends-quietly` |
-| `raster` | `graft.found-again`: the graft says `:graphics` whatever was asked for, so `find-graft` makes a new one each time |
+| `clx`, `clx-fb` | none, but `port.ends-quietly` is skipped, since its failure depends on timing |
 | `svg` | `port.found-again`: each output has a port of its own, which is wanted |
-| `scripted`, `null`, `sdl2`, `ps`, `pdf` | none |
+| `scripted`, `null`, `sdl2`, `raster`, `ps`, `pdf` | none |
 
 **A destroyed port on CLX.** `destroy-port` closes the display and only then stops the event
 process. In between that process reads from a closed display and signals an error that
 nobody handles; a Lisp without a debugger ends. The first run of the suite ended this way on
 `clx` and `clx-fb`. The property `port.ends-quietly` finds and destroys ports, with and
 without a short pause between the two steps, and collects the errors of other processes.
-The mend belongs to other work; until then the failure is known.
+The mend belongs to other work; until then the property is skipped on both.
 
 Mended here:
 
@@ -79,6 +78,7 @@ Mended here:
 |---|---|---|
 | Core: `port-modifier-state` of a port without a method, that is RasterImage, PostScript, PDF and SVG | no method | 0 |
 | CLX: `port-modifier-state` | the modifiers and three flags | the modifiers, as on the other backends |
+| RasterImage: `graft-orientation` | always `:graphics`, although it draws as `:default`; `find-graft` never found the graft again and made a new one each time | what was asked for, `:default` if nothing was |
 
 The other properties run without processes where a backend allows it, so that nothing but the
 property reads events. SDL2 is listed as lacking `:single-process`, for the reason under

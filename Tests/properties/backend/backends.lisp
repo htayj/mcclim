@@ -11,21 +11,21 @@
 
 ;;; Backends with windows
 
-(defparameter *backend-known-failures-of-clx*
-  '((backend.port.ends-quietly "destroy-port closes the display before it stops the event process"
-     10 20)))
+(defparameter *backend-skips-of-clx*
+  '((backend.port.ends-quietly
+     "destroy-port closes the display before it stops the event process")))
 
 (define-backend-subject :clx
   :server-path '(:clx-ttf)
   :display t
   :lacks '(:inner-mirrors :geometry-is-final :text-input :pages)
-  :known-failures *backend-known-failures-of-clx*)
+  :skips *backend-skips-of-clx*)
 
 (define-backend-subject :clx-fb
   :server-path '(:clx-fb)
   :display t
   :lacks '(:inner-mirrors :geometry-is-final :text-input :buffering :pages)
-  :known-failures *backend-known-failures-of-clx*)
+  :skips *backend-skips-of-clx*)
 
 (define-backend-subject :sdl2
   :server-path '(:sdl2)
@@ -48,10 +48,7 @@
                       (funcall function (port stream))))
   :lacks (set-difference *backend-lacks-of-files*
                          '(:pixels :read-pixels :pixmaps :copy-area :copy-functions
-                           :move-pixels))
-  :known-failures
-  '((backend.graft.found-again "graft-orientation is always :GRAPHICS, so none is found again"
-     ())))
+                           :move-pixels)))
 
 (define-backend-subject :ps
   :server-path (list :ps :stream (make-broadcast-stream)

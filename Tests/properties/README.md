@@ -184,6 +184,8 @@ line `BACKEND-SUBJECT name run=N known-failures=N skipped=N` for each subject.
   lack is answered. The function returns `nil`, changes nothing and does not warn.
 - `:known-failures` belongs to the subject and pins one case. The other pins of that
   property do not run on that subject until the entry is removed.
+- `:skips '((property "reason"))` is for a defect that does not show every time. The
+  property is skipped with that reason, and the run counts it.
 - `define-backend-regression` pins a case on every subject that runs the property.
 - Plant a defect for one subject, with `:suite :mcclim.properties.backend.scripted`.
 
