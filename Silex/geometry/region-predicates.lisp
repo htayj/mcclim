@@ -163,6 +163,13 @@ is also between its sides. False may mean that this could not be decided."
                                     (%ellipse-angle->position a angle))
                        never (region-intersects-region-p side outline))))))))
 
+(defun slice-contains-line-p (slice line)
+  "Whether nothing is missing of LINE in SLICE. The parts of a line that is interrupted are not
+exactly on it, so a comparison as sets may not see the gap."
+  (let ((visible (region-intersection line slice)))
+    (and (typep visible 'line)
+         (region-equal line visible))))
+
 ;;; Ellipse is a convex object. That Implies that if each of the rectangle
 ;;; vertexes lies inside it, then whole rectangle fits as well. We take a
 ;;; special care for ellipses with start/end angle.
@@ -173,7 +180,7 @@ is also between its sides. False may mean that this could not be decided."
              (region-contains-position-p a x2 y1)
              (region-contains-position-p a x1 y2)
              (region-contains-position-p a x2 y2))
-        (flet ((fits (l) (region-equal l (region-intersection l a))))
+        (flet ((fits (l) (slice-contains-line-p a l)))
           (and (fits (make-line* x1 y1 x2 y1))
                (fits (make-line* x2 y1 x2 y2))
                (fits (make-line* x2 y2 x1 y2))
@@ -187,9 +194,8 @@ is also between its sides. False may mean that this could not be decided."
              (return-from region-contains-region-p nil)))
        polygon)
       (map-over-polygon-segments
-       #'(lambda (x1 y1 x2 y2
-                  &aux (line (make-line* x1 y1 x2 y2)))
-           (unless (region-equal line (region-intersection line a))
+       #'(lambda (x1 y1 x2 y2)
+           (unless (slice-contains-line-p a (make-line* x1 y1 x2 y2))
              (return-from region-contains-region-p nil)))
        polygon))
   T)
