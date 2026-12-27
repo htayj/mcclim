@@ -7,7 +7,9 @@ checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
 use_build_directory "$build_cache/$checkout_id"
 
 options=(--noinform --no-sysinit --no-userinit --non-interactive)
-server=(timeout --kill-after=10 90 xvfb-run --wait=0 -a -s '-noreset -nolisten tcp -screen 0 1280x900x24')
+# A saved image starts sooner than the X server, so wait for its socket.
+server=(timeout --kill-after=10 90 xvfb-run --wait=0 -a -s '-noreset -nolisten tcp -screen 0 1280x900x24'
+        bash -c 'until [ -S "/tmp/.X11-unix/X${DISPLAY#*:}" ]; do sleep 0.02; done; exec "$@"' bash)
 export MCCLIM_TEST_CORE=$scratch/ready.core MCCLIM_TEST_REJECTED=$scratch/live.core
 unset MCCLIM_TEST_HOOK
 restarts=10

@@ -300,7 +300,7 @@
                   :min-length 1 :max-length 6))
      (of-frame (gen-boolean)))
     (:suite :mcclim.properties.layout)
-  (let ((panes '(((application-pane) nil nil nil)
+  (let ((panes '(((application-pane :height 200) nil nil nil)
                  ((push-button :label "abc") nil nil nil)
                  ((push-button :label "abc") nil nil nil)))
         (inks '())

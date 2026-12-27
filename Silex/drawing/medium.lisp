@@ -633,8 +633,16 @@ it does not, an operation other than BOOLE-1 is an error.")
 
 (defclass multiline-medium-mixin (medium) ())
 
+(defun line-advance (medium text-style)
+  "The distance from the start of a line of text to that of the next one."
+  (multiple-value-bind (width height dx dy)
+      (text-size medium #.(format nil " ~%") :text-style text-style)
+    (declare (ignore width height))
+    (values dx dy)))
+
 (defmethod text-bounding-rectangle* :around ((medium multiline-medium-mixin) string
                                              &key text-style start end)
+  (setf string (string string))
   (orf start 0)
   (orf end (length string))
   (let ((total-xmin 0)
@@ -644,34 +652,25 @@ it does not, an operation other than BOOLE-1 is an error.")
         (current-dx 0)
         (current-dy 0))
     (flet ((handle-line (idx0 idx1)
-             (multiple-value-bind (xmin ymin xmax ymax)
+             (multiple-value-bind (xmin ymin xmax ymax cursor-dx cursor-dy)
                  (call-next-method medium string :text-style text-style
                                                  :start idx0 :end idx1)
                (minf total-xmin (+ current-dx xmin))
                (minf total-ymin (+ current-dy ymin))
                (maxf total-xmax (+ current-dx xmax))
                (maxf total-ymax (+ current-dy ymax))
-               (ecase (medium-page-direction medium)
-                 ((:top-to-bottom :right-to-left)
-                  (incf current-dy (- ymax ymin)))
-                 ((:bottom-to-top :left-to-right)
-                  (decf current-dy (- ymax ymin))))))
-           (handle-last (idx0)
-             (multiple-value-bind (xmin ymin xmax ymax cursor-dx cursor-dy)
-                 (call-next-method medium string :text-style text-style
-                                                 :start idx0 :end end)
-               (minf total-xmin (+ current-dx xmin))
-               (minf total-ymin (+ current-dy ymin))
-               (maxf total-xmax (+ current-dx xmax))
-               (maxf total-ymax (+ current-dy ymax))
-               (values total-xmin total-ymin total-xmax total-ymax
-                       cursor-dx cursor-dy))))
+               (values (+ current-dx cursor-dx) (+ current-dy cursor-dy)))))
       (loop for idx0 = start then (1+ idx1)
             for idx1 = (position #\newline string :start idx0 :end end)
             until (null idx1)
             do (handle-line idx0 idx1)
+               (multiple-value-bind (dx dy) (line-advance medium text-style)
+                 (incf current-dx dx)
+                 (incf current-dy dy))
             finally
-               (return (handle-last idx0))))))
+               (multiple-value-bind (cursor-dx cursor-dy) (handle-line idx0 end)
+                 (return (values total-xmin total-ymin total-xmax total-ymax
+                                 cursor-dx cursor-dy)))))))
 
 (defmethod text-size :around ((medium multiline-medium-mixin) string
                               &key text-style start end)
