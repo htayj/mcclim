@@ -1,0 +1,52 @@
+# Frames of a destroyed or lost port
+
+A port ends in two ways: `destroy-port` is called, or its connection is lost. In both cases every
+frame of the port now ends `:disowned`, without a frame manager. It can run again on another port.
+
+## Note for applications
+
+- `destroy-port` ends the frames of the port. A frame that runs leaves its top level in its own
+  process, without a condition. `run-frame-top-level` returns there as after `frame-exit`.
+  Before, such a frame stayed on the dead port, and its process waited for ever.
+- `destroy-port` may take up to two seconds (`climi::*port-release-seconds*`), when a command of a
+  frame does not return. It does not wait when it is called in the event process or in a command of
+  a frame of this port.
+- A command that is still running after that keeps its panes, but its windows are gone. The frame
+  ends when the command returns, or earlier when the command needs the connection.
+- A frame manager of an ended port takes no frames. `adopt-frame`, and so
+  `make-application-frame` with this `:frame-manager`, signals `climi::port-is-terminated`.
+- `destroy-frame` does nothing for a frame without a frame manager. Code that destroys the port first
+  and the frame afterwards works.
+- When the connection is lost, a running frame signals `climi::frame-port-terminated` once, as before.
+  This now also holds when a command, a display function or the opening of the window is the
+  first to meet the lost connection.
+  Before, the application got the error of the backend there, on CLX `xlib:closed-display`.
+  Idle frames are now disowned too.
+- A window of `open-window-stream` is closed with its port, and its event process ends.
+
+## What was wrong
+
+- `destroy-port` told no frame. Idle and running frames stayed on the port with their manager.
+- A frame whose command destroyed its own port never ended.
+- An ended port still took new frames.
+- CLX closed the display first and stopped the event process afterwards. That process then read a
+  closed display and signalled an error that nobody handled. Without a debugger the Lisp ended.
+- In SDL2 all ports share one process, whose loop belonged to the port that started it. Windows of a
+  destroyed port stayed in the table that leads from a window to its port.
+
+## The order in `destroy-port`
+
+1. Forget the port, so that `find-port` makes a new one and its frame managers refuse frames.
+2. End its frames while the connection works, and wait for them.
+3. Mark the port dead, and look for frames once more. One may have come in between.
+4. Wait for the end of the event process, then close the connection. If `destroy-port` runs in the
+   event process, the connection is closed after its loop.
+
+A lost port is marked dead first, because its connection no longer works.
+
+## Tests
+
+The properties are in `Tests/properties/robust/ended-ports.lisp` and use the null port. The replay
+`port-ended` runs on CLX and SDL2: idle and running frames, a command that does not return, a port
+destroyed by its event process, and frames that run again on a new port. On SDL2 a second port goes
+on after the first is destroyed. On CLX the replay also ends an X server of its own.

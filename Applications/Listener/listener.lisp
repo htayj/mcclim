@@ -171,6 +171,12 @@
 (defmethod frame-standard-output ((frame listener))
   (get-frame-pane frame 'interactor))
 
+(defmethod execute-frame-command :around ((frame listener) command)
+  "What TRACE and TIME print belongs to the command."
+  (declare (ignore command))
+  (let ((*trace-output* (frame-standard-output frame)))
+    (call-next-method)))
+
 (defun run-listener (&key (new-process nil)
                           (debugger t)
                           (width 790)

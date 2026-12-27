@@ -92,11 +92,47 @@
     (with-bounding-rectangle* (bx1 by1 bx2 by2) b
       (and (<= x1 bx1) (<= y1 by1) (>= x2 bx2) (>= y2 by2)))))
 
+(defun convex-polygon-p (polygon)
+  "Whether POLYGON turns to one side only, and goes around once."
+  (let ((left nil) (right nil) (turns 0) (heading nil) (first-heading nil)
+        (points (polygon-points polygon)))
+    (loop with (a b) = (last points 2)
+          for c in points
+          do (multiple-value-bind (ax ay) (point-position a)
+               (multiple-value-bind (bx by) (point-position b)
+                 (multiple-value-bind (cx cy) (point-position c)
+                   (let ((side (- (* (- bx ax) (- cy by)) (* (- by ay) (- cx bx)))))
+                     (cond ((plusp side) (setf left t))
+                           ((minusp side) (setf right t))))
+                   (unless (= bx cx)
+                     (let ((new (if (< bx cx) :right :left)))
+                       (cond ((null heading) (setf first-heading new))
+                             ((not (eq new heading)) (incf turns)))
+                       (setf heading new))))))
+             (shiftf a b c))
+    (unless (eq heading first-heading)
+      (incf turns))
+    (and (not (and left right)) (<= turns 2))))
+
+(defmethod region-contains-region-p ((a standard-polygon) (b standard-rectangle))
+  (with-standard-rectangle* (x1 y1 x2 y2) b
+    (and (region-contains-position-p a x1 y1)
+         (region-contains-position-p a x2 y1)
+         (region-contains-position-p a x2 y2)
+         (region-contains-position-p a x1 y2)
+         (or (convex-polygon-p a)
+             (call-next-method)))))
+
+(defmethod region-contains-region-p
+    ((a standard-region-intersection) (b bounding-rectangle))
+  (every (lambda (part) (region-contains-region-p part b))
+         (standard-region-set-regions a)))
+
 (defmethod region-contains-region-p ((a bounding-rectangle) (b standard-region-complement))
   nil)
 
 (defmethod region-contains-region-p ((a standard-region-complement) (b bounding-rectangle))
-  (not (region-intersects-region-p a (region-complement b))))
+  (not (region-intersects-region-p (region-complement a) b)))
 
 (defmethod region-contains-region-p
     ((a standard-region-complement) (b standard-region-complement))

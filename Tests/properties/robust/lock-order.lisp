@@ -160,6 +160,9 @@ lock before the other one asks for it."
 (define-regression repaint.sheet-may-go-before-its-deferred-repaint.pin-1
   repaint.sheet-may-go-before-its-deferred-repaint :disown-pane -100)
 
+(define-regression repaint.sheet-may-go-before-its-deferred-repaint.after-its-port
+  repaint.sheet-may-go-before-its-deferred-repaint :destroy-port -100)
+
 (define-regression repaint.scrolling-moves-pixels-after-a-deferred-repaint.pin-1
   repaint.scrolling-moves-pixels-after-a-deferred-repaint 30)
 

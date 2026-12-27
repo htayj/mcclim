@@ -50,7 +50,7 @@ the server. FREE must not refer to OBJECT."
 
 (defun free-collected-resources (port)
   (let ((resources (port-collected-resources port)))
-    (when (and (car resources) (clx-port-display port))
+    (when (and (car resources) (climi::port-alive-p port))
       (let ((collected '()))
         (sb-ext:atomic-update (car resources) (lambda (functions)
                                                 (setf collected functions)
@@ -188,7 +188,7 @@ entry that stays."
   ;; MIRRORED-SHEET-MIXIN is always in the top of the Class Precedence List.
   (let ((window (%realize-mirror port sheet)))
     (setf (getf (xlib:window-plist window) 'sheet) sheet)
-    (make-instance 'clx-window :mirror window :sheet sheet)))
+    (climi::make-instance-for-setup 'clx-window :mirror window :sheet sheet)))
 
 (defmethod %realize-mirror :around ((port clx-basic-port) sheet)
   (let ((window (call-next-method)))
@@ -243,7 +243,7 @@ entry that stays."
   (make-instance 'clx-medium :port port :sheet sheet))
 
 (defmethod make-medium ((port clx-render-port) sheet)
-  (make-instance 'clx-render-medium :port port :sheet sheet))
+  (climi::make-instance-for-setup 'clx-render-medium :port port :sheet sheet))
 
 (defmethod port-force-output ((port clx-port))
   (free-collected-resources port)
