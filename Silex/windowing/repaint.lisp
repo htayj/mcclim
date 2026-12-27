@@ -76,6 +76,19 @@
       (untransform-region (sheet-native-transformation sheet)
                           (sheet-native-visible-region sheet))))
 
+(defun region-to-draw (sheet region visible)
+  "The part of REGION in VISIBLE. The medium clips at the edge of a slanted sheet, and here the
+edge would have another rounding: then it is all of REGION, or +NOWHERE+ if it is elsewhere."
+  (cond ((not (and (sheet-slanted-p sheet)
+                   (bounded-region-p region)))
+         (region-intersection visible region))
+        ((region-intersects-region-p
+          (bounding-rectangle (sheet-native-region sheet))
+          (bounding-rectangle (transform-region (sheet-native-transformation sheet) region)))
+         region)
+        (t
+         +nowhere+)))
+
 (defun less-than-a-shade-p (region native)
   "Whether REGION is less than one of 256 shades of a pixel wide, and whether it is as low,
 when NATIVE takes it to the window."
@@ -106,8 +119,8 @@ pixel wide or high, but neither of them is."
 (defun sheet-repaint-region (sheet region)
   "The part of REGION to repaint. The common edge of two sheets may be rounded to two floats.
 What is left between them is not worth a repaint of the neighbour."
-  (let* ((visible (sheet-visible-region sheet))
-         (shown (region-intersection visible region)))
+  (let* ((visible (if (sheet-slanted-p sheet) (sheet-region sheet) (sheet-visible-region sheet)))
+         (shown (region-to-draw sheet region visible)))
     (if (left-over-p sheet shown visible region)
         +nowhere+
         shown)))

@@ -256,8 +256,9 @@ top-left. Useful when we iterate over the same array and mutate its state."
               (setf (values x1 y1 x2 y2)
                     (clip-to-rectangle x1 y1 x2 y2 clipping-region)
                     clipping-region nil))
-             ((region-contains-region-p clipping-region (make-rectangle* x1 y1 x2 y2))
-              (setf clipping-region nil)))
+             (t
+              (setf clipping-region (climi::parts-that-cut
+                                     clipping-region (make-rectangle* x1 y1 x2 y2)))))
        (locally
            (declare (optimize (speed 3) (safety 0))
                     (type image-index x1 y1 x2 y2)

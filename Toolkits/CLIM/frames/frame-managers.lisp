@@ -25,17 +25,24 @@
   (:method ((port basic-port))
     (make-instance-for-setup 'standard-frame-manager :port port)))
 
+(defun frame-manager-fits-p (manager port)
+  "Whether MANAGER is on PORT, or on any port that was not destroyed or lost if PORT is NIL."
+  (let ((its-port (port manager)))
+    (if port
+        (eql port its-port)
+        (or (null its-port) (port-takes-sheets-p its-port)))))
+
 ;; FIXME: The spec says the port must "conform to options".  I've added a check
 ;; that the ports match, but we've no protocol for testing the other
 ;; options. -Hefner
 (defun find-frame-manager (&rest options &key port &allow-other-keys)
   (declare (special *frame-manager*))
   (if (and (boundp '*frame-manager*)
-           (or (null port) (eql port (port *frame-manager*))))
+           (frame-manager-fits-p *frame-manager* port))
       *frame-manager*
       (if (and *default-frame-manager*
                (frame-manager-p *default-frame-manager*)
-               (or (null port) (eql port (port *default-frame-manager*))))
+               (frame-manager-fits-p *default-frame-manager* port))
           *default-frame-manager*
           (let ((port (or port (with-keywords-removed (options (:port))
                                  (apply #'find-port options)))))
@@ -191,6 +198,17 @@
           (write-string string stream)))
       (dispatch-repaint stream +everywhere+))
     nil))
+
+(defmethod adopt-frame :around
+    ((fm standard-frame-manager) (frame standard-application-frame))
+  (check-port-takes-sheets (port fm))
+  (multiple-value-prog1 (call-next-method)
+    ;; The port may have ended meanwhile and not have seen FRAME.
+    (handler-bind ((port-is-terminated (lambda (condition)
+                                         (declare (ignore condition))
+                                         (when (frame-manager frame)
+                                           (disown-frame fm frame)))))
+      (check-port-takes-sheets (port fm)))))
 
 (defmethod adopt-frame
     ((fm standard-frame-manager) (frame standard-application-frame))

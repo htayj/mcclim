@@ -250,12 +250,49 @@
        ;; mathematically imprecise, but not incorrect. -- 2022-01-13
        (unless (typep r '(or standard-region-complement everywhere-region))
          (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* r)
-           (setf bx1 (min (or bx1 x1) x1)
-                 bx2 (max (or bx2 x2) x2)
-                 by1 (min (or by1 y1) y1)
-                 by2 (max (or by2 y2) y2)))))
+           (setf bx1 (max (or bx1 x1) x1)
+                 bx2 (min (or bx2 x2) x2)
+                 by1 (max (or by1 y1) y1)
+                 by2 (min (or by2 y2) y2)))))
      region)
-    (values bx1 by1 bx2 by2)))
+    (when bx1
+      (values bx1 by1 (max bx1 bx2) (max by1 by2)))))
+
+(defun unmerged-intersection (a b)
+  "The intersection of A and B that keeps both as they are. A computed outline would have its
+own rounding, and an edge that is computed twice would be at two places."
+  (let ((parts '()) x1 y1 x2 y2)
+    (dolist (region (list a b))
+      (map-over-region-set-regions
+       (lambda (part)
+         (typecase part
+           (everywhere-region)
+           (nowhere-region
+            (return-from unmerged-intersection +nowhere+))
+           (otherwise
+            (pushnew part parts)
+            (unless (typep part 'standard-region-complement)
+              (multiple-value-bind (u1 v1 u2 v2) (bounding-rectangle* part)
+                (setf x1 (max (or x1 u1) u1) y1 (max (or y1 v1) v1)
+                      x2 (min (or x2 u2) u2) y2 (min (or y2 v2) v2)))))))
+       (if (typep region 'standard-region-intersection)
+           region
+           (make-instance 'standard-region-intersection :regions (list region)))))
+    (cond ((null parts) +everywhere+)
+          ((and x1 (or (< x2 x1) (< y2 y1))) +nowhere+)
+          ((null (rest parts)) (first parts))
+          (t (make-instance 'standard-region-intersection :regions (nreverse parts))))))
+
+(defun parts-that-cut (region rectangle)
+  "The part of REGION that matters inside RECTANGLE, or NIL if REGION contains RECTANGLE."
+  (if (typep region 'standard-region-intersection)
+      (let ((parts (remove-if (lambda (part) (region-contains-region-p part rectangle))
+                              (standard-region-set-regions region))))
+        (cond ((rest parts)
+               (make-instance 'standard-region-intersection :regions parts))
+              (t (first parts))))
+      (unless (region-contains-region-p region rectangle)
+        region)))
 
 (defmethod transform-region (tr (region standard-region-intersection))
   (with-slots (regions) region
