@@ -36,8 +36,14 @@
   (record note-sheet-adopted note-sheet-disowned note-sheet-grafted
           note-sheet-degrafted note-sheet-enabled note-sheet-disabled))
 
+(defun sheets-below-a-graft-p (sheet)
+  "What SHEET-GRAFTED-P has to answer, so that a law does not depend on it."
+  (loop for ancestor = sheet then (sheet-parent ancestor)
+        while ancestor
+          thereis (climi::graftp ancestor)))
+
 (defmethod dispatch-event :before ((sheet sheets-probe) event)
-  (push (list sheet event (sheet-grafted-p sheet)) *sheets-deliveries*))
+  (push (list sheet event (sheets-below-a-graft-p sheet)) *sheets-deliveries*))
 
 (defmethod handle-event :before ((sheet sheets-probe) event)
   (push (list sheet event) *sheets-handled*))

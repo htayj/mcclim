@@ -374,6 +374,72 @@ DOMAIN with its trial."
     (5am:is (find 11 (sound-pins :mcclim.properties.self-test) :key #'second))
     (5am:is-false (find 1000 (sound-pins :mcclim.property-fixtures) :key #'second))))
 
+(5am:test self-test.no-planted-defect-is-stale
+  (loop for defect being the hash-values of *planted-defects*
+        for reason = (stale-defect-reason defect)
+        do (5am:is (null reason) "~(~A~) is stale: ~A" (planted-defect-name defect) reason)))
+
+(5am:test self-test.stand-ins-take-what-they-replace
+  (loop for (accepted given fits-p) in '(((a b) (a b) t)
+                                         ((a b) (a b c) nil)
+                                         ((a b c) (a b) nil)
+                                         ((a b) (a &optional b) nil)
+                                         ((a &optional b) (a b) t)
+                                         ((&rest all) (a b &key c) t)
+                                         ((a &rest all) (a b &key c) t)
+                                         ((a) (a &rest all) nil)
+                                         ((a &key b) (a &key b) t)
+                                         ((a &key b) (a &key b c) nil)
+                                         ((a &key b) (a &key ((:b d))) t)
+                                         ((a &key b &allow-other-keys) (a &key b c) t)
+                                         ((a &key b) (a &key b &allow-other-keys) nil)
+                                         ((a &key b) (a c &key b) nil))
+        do (5am:is (eq fits-p (null (arguments-that-do-not-fit accepted given)))
+                   "~S for calls of ~S" accepted given))
+  (loop for (lambda-list arguments fits-p) in '(((a b) (1 2) t)
+                                                ((a b) (1) nil)
+                                                ((a &optional b) (1 2 3) nil)
+                                                ((a &key b) (1 :b 2) t)
+                                                ((a &key b) (1 :c 2) nil)
+                                                ((a &key b) (1 :c 2 :allow-other-keys t) t)
+                                                ((a &rest all) (1 2 3) t))
+        do (5am:is (eq fits-p (null (call-that-does-not-fit
+                                     (multiple-value-list (argument-range lambda-list))
+                                     arguments)))
+                   "~S called with ~S" lambda-list arguments)))
+
+(5am:test self-test.a-stale-defect-catches-nothing
+  (let* ((clamp (find-planted-defect 'self-test.clamp-to-eleven))
+         (property (find-property 'self-test.clamped-numbers))
+         (pins (list (list property 11))))
+    (dolist (make-replacement (list (lambda (original)
+                                      (declare (ignore original))
+                                      (lambda () 11))
+                                    (lambda (original)
+                                      (lambda (&rest arguments)
+                                        (declare (ignore arguments))
+                                        (funcall original)))
+                                    (lambda (original)
+                                      (declare (ignore original))
+                                      (lambda (n)
+                                        (error 'sb-int:simple-program-error
+                                               :format-control "odd number of arguments: ~D"
+                                               :format-arguments (list n))))))
+      (let ((stale (make-planted-defect :name (planted-defect-name clamp)
+                                        :suite (planted-defect-suite clamp)
+                                        :function (planted-defect-function clamp)
+                                        :make-replacement make-replacement)))
+        (unwind-protect
+             (progn
+               (register-planted-defect stale)
+               (let* ((caught t)
+                      (output (with-output-to-string (*standard-output*)
+                                (setf caught (check-planted-defect stale pins (list property)
+                                                                   *self-test-seed*)))))
+                 (5am:is (null caught))
+                 (5am:is (search "PLANTED-STALE" output))))
+          (register-planted-defect clamp))))))
+
 (5am:test self-test.planted-defects-install-and-restore
   (let ((function #'clamp-to-ten)
         (method (find-designated-method '(describe-number (integer)))))
