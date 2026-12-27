@@ -810,13 +810,15 @@ the same text record."
   "What the stream holds, each with its place, from top to bottom and left to right."
   (let ((places '()))
     (labels ((visit (record)
-               (if (and (displayed-output-record-p record)
-                        (not (text-displayed-output-record-p record)))
-                   (push (append (mapcar #'redisplay-round
-                                         (multiple-value-list (bounding-rectangle* record)))
-                                 (list (type-of record)))
-                         places)
-                   (map-over-output-records #'visit record))))
+               (cond ((or (not (displayed-output-record-p record))
+                          (text-displayed-output-record-p record))
+                      (map-over-output-records #'visit record))
+                     ;; A line break can leave an empty string.
+                     ((plusp (bounding-rectangle-width record))
+                      (push (append (mapcar #'redisplay-round
+                                            (multiple-value-list (bounding-rectangle* record)))
+                                    (list (type-of record)))
+                            places)))))
       (visit (stream-output-history stream)))
     (sort places #'string< :key #'prin1-to-string)))
 
