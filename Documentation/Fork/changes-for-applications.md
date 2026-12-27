@@ -18,6 +18,9 @@ and raster images are for output.
 
 ## Loading and compiling
 
+- **CLX no longer loads `mcclim-bidi:directions`.** The backend did not use it. If your program
+  calls it, add `mcclim-bidi` to its ASDF dependencies. If it uses `cl-unicode` or `cl-ppcre`
+  directly, declare those dependencies too.
 - **`CLIM` exports about 200 more names.** (G, F)
   - Before: your package could use `CLIM` and define `viewport`, `palette`, `activity`, `windowp`,
     `draw-triangle`, `menu-bar`, `present-method` or `history-length` itself.
@@ -65,6 +68,18 @@ and raster images are for output.
   - Now: it does not.
   - Do: give the body a new `:cache-value`, or report the change with
     `note-output-record-child-changed`, or repaint with `dispatch-repaint`.
+- **A redisplay without `:incremental-redisplay` scrolls the pane back.** (G, F)
+  - Before: a pane whose display function only draws, or writes its text in tables and borders, could
+    stay where the reader had scrolled it to.
+  - Now: it goes to its top, after each command. A pane that writes lines of text goes to their end,
+    as before, or to its top with `:end-of-page-action :allow`.
+  - Do: give `:incremental-redisplay t` to keep the place of the reader. If the picture does not
+    change with each command, `:display-time t` displays it once, and `:display-time nil` leaves the
+    drawing to your commands. `:end-of-page-action :allow` alone does not keep the place.
+- **An incremental redisplay leaves the pane where the reader has scrolled it to.** (G, F) It went to
+  the end of the text. With `:force-p t` the pane begins again at the end, or with
+  `:end-of-page-action :allow` at the top. Do: call `scroll-extent` after the redisplay if new lines
+  at the end shall be seen.
 - **`replay` does not record what it draws.** (S, F) Do: add the record to the history yourself if
   you used `replay` to copy it.
 - **A record whose edges you set yourself.** Before, the parent found the new size by a walk over all
@@ -352,5 +367,8 @@ All are in `CLIM` unless a package is named.
 - **Colors:** `clime:design-equalp` compares two designs by what they contain. (own)
 - **Classes in several processes:** `clime:prepare-classes` prepares classes of your own that are not
   based on those of CLIM, before several processes use them. (own)
-- **Saved images:** load `mcclim/prepare-image` and call `clime:prepare-for-save` before you save; the
+- **Light systems:** `mcclim/light-clx` and `mcclim/light-sdl2` load one display backend with fonts
+  and icons. You can load `mcclim` afterwards for the full set of extensions.
+- **Saved images:** load your program first. `mcclim/prepare-image` no longer brings in the full
+  `mcclim` system. Load `mcclim/prepare-image` and call `clime:prepare-for-save` before you save; the
   first window then opens sooner. (own)
