@@ -195,6 +195,40 @@ destinations. A delivered application without ASDF or source files must
 load what it needs before saving. The prototype did not test delivering
 a light image. The separate restart check below covers that case.
 
+### What the light systems install
+
+`mcclim/light-clx` and `mcclim/light-sdl2` are opt-in. `mcclim` still loads
+the output backends and readers eagerly. Neither CLX nor the full system
+loads the unused direction analysis. Load `mcclim-bidi` for
+`mcclim-bidi:directions`. The Listener declares its own dependency on
+`cl-ppcre` for parsing MIME types.
+
+Run `scripts/generate-icons` after changing either default PNG. The light
+systems use the resulting `Auxiliary/light-icons.lisp`, not a PNG reader.
+The PDF and PostScript stream macros expand to the usual drawing protocol.
+This lets an application compile before loading either backend. A request
+without the backend names the system to load, as do missing image readers
+and writers. No new code is loaded by the request itself.
+
+Before the change, `scripts/test-light bidi` failed because loading
+`mcclim` created the `MCCLIM-BIDI` package. `scripts/test-light clx` stopped
+at `Component "mcclim/light-clx" not found`. The check starts a fresh Lisp
+for each light system and checks the excluded systems, TrueType support,
+`:clim`, the prepared pane class and selection of the display backend.
+It opens a visible window with text and checks the four diagnostics. Then
+it prepares and saves that Lisp and repeats the checks after restart. It
+loads `mcclim` in the restarted Lisp, compares both icon arrays with the
+PNG reader and writes PNG, PDF and PostScript through the already compiled
+functions. It checks file signatures and sizes, not the pictures in the
+files. It does not test an installation without source files.
+
+On `86c1e79f` the optional bidi check and both light runs passed. An earlier
+version defined the print macros twice on the way from light to full. Moving
+the macros to `clim-pdf/stream` and `clim-postscript/stream` removed both
+redefinition warnings. The original full-image check on `2ce3b451` passed
+12 restarts, headless checks, live-port refusals and the FreeType diagnostic.
+`scripts/test-ends` passed all 49 checks there.
+
 ## First use, before the changes
 
 SBCL 2.6.8, CLX on a private Xvfb, no window manager, the system already loaded.
