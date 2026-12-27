@@ -379,6 +379,9 @@ add output recording facilities. It is not instantiable."))
                         (copy-bounding-rectangle dirty-region)
                         dirty-region))))
 
+(defvar *stream-keeping-place* nil
+  "The stream that this process does not scroll to its text cursor.")
+
 (defvar *streams-painted-later* '()
   "The streams whose dirty region this process leaves alone for now.")
 
