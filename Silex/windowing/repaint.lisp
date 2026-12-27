@@ -355,24 +355,34 @@ that runs before ours or in place of it could leave it out."
 (defparameter *most-covering-children* 8
   "The number of children above which a sheet paints its background also below them.")
 
+(defun whole-pixels-of-child* (sheet child)
+  "The edges of the whole pixels that CHILD covers, in the coordinates of SHEET."
+  (multiple-value-bind (left top) (transform-position (sheet-native-transformation sheet) 0 0)
+    (multiple-value-bind (dx dy) (transform-position (sheet-native-transformation child) 0 0)
+      (with-bounding-rectangle* (x1 y1 x2 y2) (sheet-region child)
+        (values (- (ceiling (+ x1 dx)) left) (- (ceiling (+ y1 dy)) top)
+                (- (floor (+ x2 dx)) left) (- (floor (+ y2 dy)) top))))))
+
 (defun uncovered-area (sheet area)
   "The part of AREA that no child of SHEET is going to paint. Only whole pixels count as
 covered."
-  (let ((children (sheet-children sheet))
-        (native (sheet-native-transformation sheet)))
+  (let ((children (sheet-children sheet)))
     (when (and children
                (<= (length children) *most-covering-children*)
-               (translation-transformation-p native))
+               (translation-transformation-p (sheet-native-transformation sheet)))
       (dolist (child children)
-        (let ((child-native (compose-transformations native (sheet-transformation child))))
-          (when (and (translation-transformation-p child-native)
-                     (paints-its-region-p child))
-            (multiple-value-bind (x1 y1 x2 y2)
-                (whole-pixels* (transform-region child-native (sheet-region child)))
-              (when (and (< x1 x2) (< y1 y2))
-                (setf area (region-difference
-                            area
-                            (untransform-region native (make-rectangle* x1 y1 x2 y2))))))))))
+        (when (region-equal area +nowhere+)
+          (return))
+        (when (and (translation-transformation-p (sheet-native-transformation child))
+                   (paints-its-region-p child))
+          (multiple-value-bind (x1 y1 x2 y2) (whole-pixels-of-child* sheet child)
+            (with-bounding-rectangle* (left top right bottom) area
+              (cond ((or (<= (min x2 right) (max x1 left)) (<= (min y2 bottom) (max y1 top))))
+                    ((and (<= x1 left) (<= y1 top) (<= right x2) (<= bottom y2))
+                     (setf area +nowhere+))
+                    (t
+                     (setf area (region-difference area
+                                                   (make-rectangle* x1 y1 x2 y2))))))))))
     area))
 
 ;;; Don't even think about using MEDIUM-CLEAR-AREA. -- jd 2025-03-05

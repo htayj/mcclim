@@ -198,7 +198,7 @@
   (constantly t))
 
 (define-planted-defect repaint.parts-of-pixels-are-covered
-    (:suite :mcclim.properties.repaint :function climi::whole-pixels*)
-  (lambda (region)
-    (with-bounding-rectangle* (x1 y1 x2 y2) region
-      (values (floor x1) (floor y1) (ceiling x2) (ceiling y2)))))
+    (:suite :mcclim.properties.repaint :function climi::whole-pixels-of-child*)
+  (lambda (sheet child)
+    (multiple-value-bind (x1 y1 x2 y2) (call-original sheet child)
+      (values (1- x1) (1- y1) (1+ x2) (1+ y2)))))
