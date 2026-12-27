@@ -284,6 +284,172 @@
        (force-output pane)
        (holds (equal (growth-colors-inside session 10 10 30 30) '(#xffff0000)))))))
 
+(defproperty repaint.any-part-of-a-rotated-pane-is-repainted-alike
+    ((width (gen-integer-in 40 200)) (height (gen-integer-in 40 200))
+     (parts (list (tuple (gen-integer-in 0 180) (gen-integer-in 0 180)
+                         (gen-integer-in 1 90) (gen-integer-in 1 90))
+                  :min-length 1 :max-length 6)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let* ((pane (growth-session-pane session))
+            (window (growth-session-window session))
+            (sheet (sheets-window-sheet window)))
+       (setf (sheet-transformation pane) (growth-transformation :rotation)
+             (sheet-region pane) (make-rectangle* 0 0 width height))
+       (robust-repaint-differences window)
+       (loop for (x y part-width part-height) in parts
+             for region = (make-rectangle* x y (+ x part-width) (+ y part-height))
+             do (holds (null (robust-differences
+                              window
+                              (lambda ()
+                                (handle-event sheet (make-instance 'window-repaint-event
+                                                                   :sheet sheet
+                                                                   :region region)))))
+                       "the repaint of ~S changes pixels" (list x y part-width part-height)))))
+   #'growth-draw))
+
+(defproperty repaint.rotated-sheet-gets-the-repaint-region-uncut
+    ((part (tuple (gen-integer-in 0 190) (gen-integer-in 0 190)
+                  (gen-integer-in 1 90) (gen-integer-in 1 90))))
+    (:suite :mcclim.properties.repaint)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (growth-session-pane session)))
+       (setf (sheet-transformation pane) (growth-transformation :rotation)
+             (sheet-region pane) (make-rectangle* 0 0 60 50))
+       (destructuring-bind (x y width height) part
+         (let* ((native (sheet-native-transformation pane))
+                (window-part (make-rectangle* x y (+ x width) (+ y height)))
+                (region (untransform-region native window-part))
+                (apart (not (region-intersects-region-p
+                             (bounding-rectangle (transform-region native (sheet-region pane)))
+                             window-part))))
+           (classify (if apart :elsewhere :inside))
+           (holds (eq (if apart +nowhere+ region)
+                      (climi::sheet-repaint-region pane region)))))))))
+
+(defproperty repaint.nested-clips-on-a-rotated-sheet-stay-simple
+    ((rectangles (list (tuple (gen-integer-in 0 40) (gen-integer-in 0 40)
+                              (gen-integer-in 50 90) (gen-integer-in 50 90))
+                       :min-length 1 :max-length 6)))
+    (:suite :mcclim.properties.repaint)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (growth-session-pane session)))
+       (setf (sheet-transformation pane) (growth-transformation :rotation)
+             (sheet-region pane) (make-rectangle* 0 0 120 110))
+       (let ((edge (sheet-native-region pane))
+             (native (sheet-native-transformation pane)))
+         (labels ((clip (rest)
+                    (if rest
+                        (with-drawing-options (pane :clipping-region
+                                                    (apply #'make-rectangle* (first rest)))
+                          (clip (rest rest)))
+                        (let ((clip (climi::sheet-device-region pane)))
+                          (holds (member edge (region-set-regions clip)))
+                          (holds (= 2 (length (region-set-regions clip))))
+                          (loop for x from 3 below 120 by 9
+                                do (loop for y from 4 below 110 by 9
+                                         do (multiple-value-bind (u v)
+                                                (transform-position native (+ x 1/3) (+ y 1/3))
+                                              (when (and (< 0 u 200) (< 0 v 200))
+                                                (holds (eq (loop for (x1 y1 x2 y2) in rectangles
+                                                                 always (and (< x1 (+ x 1/3) x2)
+                                                                             (< y1 (+ y 1/3) y2)))
+                                                           (and (region-contains-position-p
+                                                                 clip u v)
+                                                                t)))))))))))
+           (clip rectangles)))))))
+
+;;; A picture that is always wrong equals its own repaint. The transformation of the sheet and
+;;; that of the medium take different ways to the same place.
+
+(defun growth-draw-operation (pane operation)
+  "Glyphs always follow the sheet, and the medium only if they are told to."
+  (if (eq (first operation) :draw-text)
+      (destructuring-bind (string x y ink text-style) (rest operation)
+        (draw-text* pane string x y :ink (realize ink) :text-style (realize text-style)
+                                    :transform-glyphs t))
+      (draw-op pane operation)))
+
+(defun growth-operations-pixels (kind operations clip sheetp)
+  "The window with OPERATIONS under the transformation KIND of the sheet or of its medium."
+  (let ((transformation (growth-transformation kind)))
+    (growth-call-with-pane
+     :plain
+     (lambda (session)
+       (let ((pane (growth-session-pane session)))
+         (setf (sheet-transformation pane) (if sheetp transformation +identity-transformation+)
+               (sheet-region pane) (if sheetp
+                                       (make-rectangle* -10 -10 75 75)
+                                       (make-rectangle* 0 0 200 200)))
+         (with-drawing-options (pane :transformation (if sheetp
+                                                         +identity-transformation+
+                                                         transformation))
+           (with-drawing-options (pane :clipping-region (if clip (realize clip) +everywhere+))
+             (dolist (operation operations)
+               (growth-draw-operation pane operation))))
+         (force-output pane)
+         (robust-window-pixels (growth-session-window session)))))))
+
+(defun growth-pixel-distance (a b)
+  (loop for position from 0 below 24 by 8
+        maximize (abs (- (ldb (byte 8 position) a) (ldb (byte 8 position) b)))))
+
+(defun growth-operations-differences (kind operations clip)
+  "Pixels inside the transformed sheet that differ by more than the rounding of a blend."
+  (let ((sheet (growth-operations-pixels kind operations clip t))
+        (medium (growth-operations-pixels kind operations clip nil))
+        (transformation (growth-transformation kind)))
+    (loop for y from 2 below 198
+          nconc (loop for x from 2 below 198
+                      for (u v) = (multiple-value-list
+                                   (untransform-position transformation (+ x 1/2) (+ y 1/2)))
+                      when (and (< -7 u 72) (< -7 v 72)
+                                (< 2 (growth-pixel-distance (aref sheet y x)
+                                                            (aref medium y x))))
+                        collect (list x y (aref sheet y x) (aref medium y x))))))
+
+(defun growth-stroke-p (operation)
+  (or (member (first operation) '(:draw-line :draw-point))
+      (and (not (eq (first operation) :draw-text)) (not (third operation)))))
+
+;;; The renderer scales the thickness of a line with the sheet and not with the medium, so lines
+;;; are left out of the scaled sheets. The dashes of a mirrored rectangle have their own property.
+(defun growth-comparable-operation-p (kind operation)
+  (case kind
+    (:scaling (not (growth-stroke-p operation)))
+    (:flip (not (and (eq (first operation) :draw-rectangle) (growth-stroke-p operation)
+                     (fifth (fifth operation)))))
+    (t t)))
+
+(defproperty repaint.transformed-sheet-equals-transformed-medium
+    ((kind (gen-member :move :fraction :scaling :flip :rotation))
+     (operations (list (gen-draw-op) :min-length 1 :max-length 3))
+     (clip (frequency (2 nil) (1 (gen-canvas-rectangle)))))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (classify kind)
+  (let ((differences (growth-operations-differences
+                      kind (remove-if-not (lambda (operation)
+                                            (growth-comparable-operation-p kind operation))
+                                          operations)
+                      clip)))
+    (holds (null differences) "~D pixels differ, the first ones ~S" (length differences)
+           (subseq differences 0 (min 4 (length differences))))))
+
+(defproperty repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner
+    ((width (gen-integer-in 10 60)) (height (gen-integer-in 10 60)) (dashes (gen-integer-in 0 8)))
+    (:suite :mcclim.properties.repaint :cost :heavy
+     :known-failure "the dashes start at another corner if the medium mirrors")
+  (holds (null (growth-operations-differences
+                :flip `((:draw-rectangle (:rect 0 0 ,width ,height) nil (:rgb 0 0 0)
+                                         (:line-style 1 :butt :miter ,dashes)))
+                nil))))
+
 (defproperty repaint.scrolling-moves-pixels
     ((distances (list (gen-member 1 7 30 100 -1 -7 -30 -100) :min-length 1 :max-length 3)))
     (:suite :mcclim.properties.repaint :cost :heavy)
@@ -417,6 +583,52 @@
 (define-regression repaint.grown-pane-equals-repaint.pin-2
   repaint.grown-pane-equals-repaint
   :plain ((:transform :scaling) (:resize 102 21) (:transform :rotation)))
+
+(define-regression repaint.grown-pane-equals-repaint.pin-3
+  repaint.grown-pane-equals-repaint
+  :plain ((:transform :flip) (:resize 167 169) (:transform :rotation)))
+
+(define-regression repaint.any-part-of-a-rotated-pane-is-repainted-alike.pin-1
+  repaint.any-part-of-a-rotated-pane-is-repainted-alike 97 83 ((40 30 60 50) (3 61 90 17)))
+
+(define-regression repaint.rotated-sheet-gets-the-repaint-region-uncut.pin-1
+  repaint.rotated-sheet-gets-the-repaint-region-uncut (60 20 40 40))
+
+(define-regression repaint.nested-clips-on-a-rotated-sheet-stay-simple.pin-1
+  repaint.nested-clips-on-a-rotated-sheet-stay-simple
+  ((10 10 60 60) (20 5 70 55) (0 15 50 80)))
+
+(define-planted-defect repaint.slanted-edges-are-cut-twice
+    (:suite :mcclim.properties.repaint :function climi::region-to-draw)
+  (lambda (sheet region visible)
+    (declare (ignore visible))
+    (region-intersection (climi::sheet-visible-region sheet) region)))
+
+(define-planted-defect repaint.slanted-clips-are-cut-out
+    (:suite :mcclim.properties.repaint :function climi::unmerged-intersection)
+  (lambda (a b)
+    (region-intersection a b)))
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.rectangle
+  repaint.transformed-sheet-equals-transformed-medium
+  :rotation ((:draw-rectangle (:rect 10 10 40 30) t (:rgb 0 0 1) (:line-style 1 :butt :miter nil)))
+  nil)
+
+(define-planted-defect repaint.slanted-sheets-outline-rectangles
+    (:suite :mcclim.properties.repaint
+     :method (medium-draw-rectangle* (mcclim-render::render-medium-mixin t t t t t)))
+  (lambda (medium x1 y1 x2 y2 filled)
+    (call-original medium x1 y1 x2 y2
+                   (and filled (rectilinear-transformation-p
+                                (climi::medium-native-transformation medium))))))
+
+(define-regression repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner.pin-1
+  repaint.dashes-of-a-mirrored-rectangle-start-at-its-corner 10 10 1)
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.dash-ends-at-a-corner
+  repaint.transformed-sheet-equals-transformed-medium
+  :rotation ((:draw-rectangle (:rect -2 26 22 8) nil (:rgb 0 0 0) (:line-style 1 :butt :miter 6)))
+  nil)
 
 (defun thin-region (kind direction place)
   "A region along the line at PLACE, thinner than any shade of a pixel."
