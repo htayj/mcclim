@@ -90,3 +90,10 @@ commands noted.
 
 Not measured: a command that comes while another one runs, and how the question for the
 argument looks.
+
+## The cursor of a window stream
+
+`window-cursor` can be evaluated alone. It opens a window with `open-window-stream` for each value
+of `:initial-cursor-visibility` and closes it again. `window-cursor.expected` holds the answers.
+Without the option the cursor is as with `:off`: active, but not shown. The new window does not have
+the keyboard, and reading a gesture from it changes nothing.
