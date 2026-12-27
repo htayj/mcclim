@@ -17,6 +17,8 @@
 (define-regression sheets.genealogy.reorder-shared-parent.pin-1
   sheets.genealogy.reorder-shared-parent 3)
 
+(define-regression sheets.geometry.rectangle-bounds.point
+  sheets.geometry.rectangle-bounds 1 0 0 0 0)
 (define-regression sheets.geometry.rectangle-bounds.shear
   sheets.geometry.rectangle-bounds -1 3 4 2 5)
 (define-regression sheets.geometry.rectangle-bounds.line
@@ -135,6 +137,7 @@
 (define-regression sheets.hygiene.focus.pin-1 sheets.hygiene.focus 0)
 (define-regression sheets.hygiene.top-level-focus.pin-1 sheets.hygiene.top-level-focus 0)
 
+(define-regression sheets.events.delegated-timers.once sheets.events.delegated-timers 1 1 nil)
 (define-regression sheets.events.delegated-timers.chain sheets.events.delegated-timers 2 2 nil)
 (define-regression sheets.events.delegated-timers.direct sheets.events.delegated-timers 0 1 t)
 (define-regression sheets.queues.timer-deadline.read sheets.queues.timer-deadline nil nil :timer)

@@ -754,7 +754,7 @@ that many were made."
            (frame (make-application-frame 'sheets-immediate-frame :frame-manager manager)))
       (unwind-protect
            (let* ((top (frame-top-level-sheet frame))
-                  (pane (get-frame-pane frame 'body))
+                  (pane (find-pane-named frame 'body))
                   (queue (sheet-event-queue top)))
              (5am:is (not (null (sheet-direct-mirror pane))))
              (5am:is (eq queue (sheet-event-queue pane)))
