@@ -104,40 +104,39 @@ superclasses of all these, each one after its superclasses. The second value is 
                                 collect layout)
                           'simple-vector)))))))
 
-(defun finalize-superclasses (classes)
-  "Finalize those of CLASSES that have subclasses, and return all that are finalized then.
-A class is left out while one of its superclasses is not defined."
-  (let ((ready (make-hash-table :test 'eq))
-        (finalized '()))
-    (dolist (class classes)
-      (when (and (not (typep class 'c2mop:forward-referenced-class))
-                 (every (lambda (superclass) (gethash superclass ready))
-                        (c2mop:class-direct-superclasses class)))
-        (setf (gethash class ready) t)
-        (when (and (c2mop:class-direct-subclasses class)
-                   (not (c2mop:class-finalized-p class)))
+(defun prepare-class (class)
+  "Finalize CLASS and make its layout valid. Return false if that is an error."
+  (handler-case
+      (progn
+        (unless (c2mop:class-finalized-p class)
           (c2mop:finalize-inheritance class))
-        (when (and (c2mop:class-finalized-p class)
-                   (typep class '(or standard-class c2mop:funcallable-standard-class)))
-          (push class finalized))))
-    (nreverse finalized)))
+        (or (not (typep class '(or standard-class c2mop:funcallable-standard-class)))
+            (typep (c2mop:class-prototype class) class)))
+    (error () nil)))
 
 (defun walk-classes (roots)
-  "Prepare the classes and return a record of them, or NIL if there is no sign of a change."
+  "Prepare the classes and return a record of them, or NIL if there is no sign of a change.
+A class is left out while one of its superclasses is not defined or cannot be prepared."
   (multiple-value-bind (classes record) (classes-to-prepare roots)
-    (dolist (class (finalize-superclasses classes))
-      (assert (typep (c2mop:class-prototype class) class)))
+    (let ((ready (make-hash-table :test 'eq)))
+      (dolist (class classes)
+        (when (and (not (typep class 'c2mop:forward-referenced-class))
+                   (every (lambda (superclass) (gethash superclass ready))
+                          (c2mop:class-direct-superclasses class))
+                   (prepare-class class))
+          (setf (gethash class ready) t))))
     (and *layout-reader* record)))
 
 (defun prepare-classes (&rest class-names)
-  "Finalize the classes of CLIM and all their subclasses that have subclasses themselves, and
-do the same for CLASS-NAMES and everything below them.
+  "Finalize the classes of CLIM and all their subclasses, and CLASS-NAMES and everything below
+them, each one after its superclasses.
 
-SBCL finalizes a class when it needs to, and does not wait for the superclasses. A superclass
-that comes later makes the layouts of its subclasses invalid until somebody asks for the type
-of an instance. If several processes do that at the same time, TYPEP can fail in SBCL. Loading
-McCLIM and MAKE-APPLICATION-FRAME call this function. Call it with the names of your own
-classes that are not based on classes of CLIM, if several processes use them.
+SBCL finalizes a class when it needs to, and that is not safe if several processes need it at
+the same time. If a superclass comes after its subclasses, their layouts are invalid until
+somebody asks for the type of an instance, and TYPEP can fail when several do. And a class
+counts as finalized before its default initargs are known, so that an instance can be made
+without them. Loading McCLIM and MAKE-APPLICATION-FRAME call this function. Call it with the
+names of your own classes that are not based on classes of CLIM, if several processes use them.
 
 Without CLASS-NAMES this returns at once if no class has changed since the last call."
   (let ((roots (mapcar #'find-class class-names)))

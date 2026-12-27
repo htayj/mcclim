@@ -38,17 +38,24 @@
    (lambda (function instance)
      (multiple-value-prog1 (funcall function instance)
        (when *thread*
-         (pause (/ *pause* 2)))))))
+         (pause (/ *pause* 2))))))
+  (sb-int:encapsulate
+   'sb-pcl::update-gfs-of-class 'watch
+   (lambda (function class)
+     (when *thread*
+       (pause *pause*))
+     (funcall function class))))
 
-(defun make-class (name superclass &rest slots)
+(defun make-class (name superclass &optional slot)
   (sb-mop:ensure-class name
                        :metaclass 'standard-class
                        :direct-superclasses (and superclass (list superclass))
-                       :direct-slots (loop for slot in slots collect (list :name slot))))
+                       :direct-slots (and slot `((:name ,slot :initargs (,slot))))
+                       :direct-default-initargs (and slot `((,slot t ,(constantly t))))))
 
 (defun make-trials ()
-  "Return a list of (SUPER SUB INSTANCE-OF-SUPER INSTANCE-OF-SUB). The last one is NIL in
-the mode LEAF, where the threads make it."
+  "Return a list of (SUPER SUB INSTANCE-OF-SUB). The last one is NIL in the mode LEAF, where the
+threads make it."
   (let* ((base (make-class (gensym "BASE") nil 'slot))
          (pairs (loop repeat *pairs*
                       collect (let ((super (make-class (gensym "SUPER") base)))
@@ -59,18 +66,18 @@ the mode LEAF, where the threads make it."
        (sb-mop:finalize-inheritance base)))
     (loop for (super sub) in pairs
           do (sb-mop:finalize-inheritance super)
-          collect (list super sub (make-instance super)
-                        (if (eq *mode* :leaf) nil (make-instance sub)))
+          collect (list super sub (if (eq *mode* :leaf) nil (make-instance sub)))
             into trials
           finally (sb-mop:finalize-inheritance base)
                   (return trials))))
 
 (defun tell-failure (trial condition)
-  (unless (search "failed AVER" (princ-to-string condition))
+  (unless (or (typep condition 'unbound-slot)
+              (search "failed AVER" (princ-to-string condition)))
     (error condition))
   (when (= (sb-ext:atomic-incf (car *failures*)) 0)
-    (destructuring-bind (super sub &rest instances) trial
-      (declare (ignore instances))
+    (destructuring-bind (super sub instance) trial
+      (declare (ignore instance))
       (format t "~&Thread ~D: ~A~%" *thread* condition)
       (loop for (thread name what) in (reverse (car *events*))
             when (member name (list (class-name super) (class-name sub)))
@@ -85,10 +92,11 @@ the mode LEAF, where the threads make it."
           do (sb-ext:atomic-incf (car arrived))
              (loop while (< (car arrived) goal) do (sb-ext:spin-loop-hint))
              (handler-case
-                 (destructuring-bind (super sub other instance) trial
+                 (destructuring-bind (super sub instance) trial
                    (when (eq *mode* :leaf)
-                     (assert (not (typep other sub))))
-                   (let ((instance (or instance (make-instance sub))))
+                     (pause *pause*))
+                   (let ((instance (or instance (apply #'make-instance sub (list 'slot t)))))
+                     (assert (slot-value instance 'other))
                      (assert (typep instance sub))
                      (assert (typep instance super))))
                (error (condition) (tell-failure trial condition))))))

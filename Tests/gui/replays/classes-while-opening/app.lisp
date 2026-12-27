@@ -15,9 +15,8 @@
 
 (defun unprepared-classes ()
   (loop for class in (climi::classes-to-prepare '())
-        when (if (c2mop:class-finalized-p class)
-                 (invalid-p class)
-                 (c2mop:class-direct-subclasses class))
+        when (or (not (c2mop:class-finalized-p class))
+                 (invalid-p class))
           collect (class-name class)))
 
 (sb-int:encapsulate 'sb-pcl::%force-cache-flushes 'watch

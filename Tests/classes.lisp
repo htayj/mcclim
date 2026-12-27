@@ -9,11 +9,9 @@
           (sb-kernel:layout-classoid (sb-pcl::class-wrapper class))))))
 
 (defun unprepared-classes (classes)
-  "Those of CLASSES that can make a layout invalid when they are finalized, or have an invalid one."
+  "Those of CLASSES that are not finalized or have an invalid layout."
   (remove-if (lambda (class)
-               (if (c2mop:class-finalized-p class)
-                   (layout-valid-p class)
-                   (null (c2mop:class-direct-subclasses class))))
+               (and (c2mop:class-finalized-p class) (layout-valid-p class)))
              classes))
 
 (defmacro with-late-superclass ((base middle leaf &rest supers) &body body)
@@ -71,6 +69,7 @@
        (progn
          (climi::prepare-classes)
          (is-true (c2mop:class-finalized-p (find-class 'unready-pane)))
+         (is-true (c2mop:class-finalized-p (find-class 'unready-leaf-pane)))
          (is (null (unprepared-classes (climi::classes-to-prepare '())))))
     (setf (find-class 'unready-leaf-pane) nil
           (find-class 'unready-pane) nil)))
@@ -91,6 +90,53 @@
     (setf (find-class 'orphan-leaf-pane) nil
           (find-class 'orphan-pane) nil
           (find-class 'missing-pane) nil)))
+
+(test prepare-classes.first-instances
+  (make-plain-frame)
+  (defclass default-view (view)
+    ((slot :initarg :slot) (tag :initarg :tag))
+    (:default-initargs :slot t))
+  (sb-int:encapsulate 'sb-pcl::update-gfs-of-class 'pause
+                      (lambda (function class)
+                        (when (eq class (find-class 'default-view))
+                          (sleep 1/5))
+                        (funcall function class)))
+  (unwind-protect
+       (progn
+         (is (plusp (walks #'make-plain-frame)))
+         (let* ((initargs (list :tag 1))
+                (processes (loop with class = (find-class 'default-view)
+                                 repeat 3
+                                 collect (start-own-process
+                                          (lambda ()
+                                            (slot-boundp (apply #'make-instance class initargs)
+                                                         'slot)))
+                                 do (sleep 1/20))))
+           (is (every #'identity (mapcar #'join-own-process processes)))))
+    (sb-int:unencapsulate 'sb-pcl::update-gfs-of-class 'pause)
+    (setf (find-class 'default-view) nil)))
+
+(defclass stubborn-class (standard-class) ())
+
+(defmethod c2mop:validate-superclass ((class stubborn-class) (superclass standard-class))
+  t)
+
+(defmethod c2mop:finalize-inheritance ((class stubborn-class))
+  (error "~S is never finalized" class))
+
+(test prepare-classes.never-finalized
+  (defclass stubborn-pane (basic-pane) () (:metaclass stubborn-class))
+  (defclass stubborn-leaf-pane (stubborn-pane) () (:metaclass stubborn-class))
+  (defclass willing-pane (basic-pane) ())
+  (let ((classes (mapcar #'find-class '(stubborn-pane stubborn-leaf-pane willing-pane))))
+    (unwind-protect
+         (progn
+           (finishes (make-plain-frame))
+           (is (equal (subseq classes 0 2) (unprepared-classes classes)))
+           (is (= 0 (walks #'make-plain-frame))))
+      (c2mop:remove-direct-subclass (find-class 'basic-pane) (first classes))
+      (dolist (class classes)
+        (setf (find-class (class-name class)) nil)))))
 
 (test prepare-classes.nothing-changed
   (make-plain-frame)
@@ -196,7 +242,7 @@ made looks at every class. Look for another sign in FIND-LAYOUT-READER."
         (setf (find-class name) nil)))))
 
 (defun typep-race-failures (mode)
-  "Whether TYPEP failed in Tools/typep-race, in a Lisp of its own."
+  "Whether something failed in Tools/typep-race, in a Lisp of its own."
   (let ((status (nth-value
                  2 (uiop:run-program
                     (list sb-ext:*runtime-pathname*
@@ -217,5 +263,6 @@ made looks at every class. Look for another sign in FIND-LAYOUT-READER."
 (test typep-race.superclass-first
   (is-false (typep-race-failures "first")))
 
-(test typep-race.leaf-finalized-by-several-threads
-  (is-false (typep-race-failures "leaf")))
+(test typep-race.finalized-by-several-threads
+  "If this test fails, this SBCL may no longer need classes without subclasses to be prepared."
+  (is-true (typep-race-failures "leaf")))

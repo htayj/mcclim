@@ -3,9 +3,10 @@
 Branch `w/sbcl-race`. The replay `frames-open-at-once` failed on CLX about once in ten runs with
 `failed AVER: (< I 2)`, "This is probably a bug in SBCL itself".
 
-**Result.** It is a fault in `TYPEP` of SBCL 2.6.8, and it happens without McCLIM too.
-McCLIM did nothing that is forbidden: no class was defined or changed while the threads ran.
-Now no layout is invalid when the windows open, and then `TYPEP` cannot get there.
+**Result.** It is a fault in `TYPEP` of SBCL 2.6.8, and it happens without McCLIM too. A second
+one was found on the way: `make-instance` can leave out the default initargs. McCLIM did nothing
+that is forbidden: no class was defined or changed while the threads ran. Now all classes are
+finalized and all layouts valid when the windows open, and then neither can happen.
 
 ## Cause
 
@@ -20,13 +21,20 @@ In McCLIM the object was a `scroll-bar-pane` and the question whether it is a `s
 In a log of four frames that opened together, three threads renewed both layouts, one
 after the other.
 
+**The second fault.** In one run of the new replay on SDL2, one of four frames opened at once said that the slot `pretty-name`
+is unbound. Its value comes from the default initargs of the frame class. SBCL marks a class as
+finalized before it stores the default initargs. A thread that makes an instance in between
+gets one without them, if it calls `make-instance` as `make-application-frame` does, with a class
+in a variable and with other initargs. A program without McCLIM that holds one thread in the
+middle of the finalization shows it each time. For a pane this would go unnoticed.
+
 The order of our files is not the reason. In a log of a load, all 19 superclasses that came
 late were finalized for the first time, by SBCL. None was a redefinition.
 
 ## Remedy
 
 `clim-extensions:prepare-classes`, in `Toolkits/CLIM/frames/classes.lisp`, prepares the classes
-with the MOP and `TYPEP`. Superclasses first, it finalizes the classes that have subclasses. Then it asks each
+with the MOP and `TYPEP`. Superclasses first, it finalizes each class. Then it asks each
 finalized class for the type of its prototype, which renews an invalid layout.
 
 - It covers the classes of CLIM, of the backends, of `spatial-trees` and `cluffer`,
@@ -34,8 +42,10 @@ finalized class for the type of its prototype, which renews an invalid layout.
 - The last step of loading `mcclim` calls it.
 - `make-application-frame` calls it too, under one lock, for classes that a program or a
   backend has defined since. If no class has changed, it returns after a comparison.
-- Classes without subclasses are left out. They cannot make another layout invalid. In
-  `Tools/typep-race`, eight threads that finalize such a class together never made a new layout.
+- Classes without subclasses count too. For `TYPEP` alone they could be left out, since they
+  cannot make another layout invalid, but not for the default initargs.
+- A class whose finalization signals an error is skipped, with everything below it. It does not
+  break the frames of others.
 
 ## The sign that a class has changed
 
@@ -85,20 +95,22 @@ of the unit tests, on a shared machine. A walk for every frame took 1.65 ms and 
 ## Tests
 
 - `Tools/typep-race/race.lisp` stretches the window between two looks with a pause. The unit
-  tests `typep-race.*` run it in a Lisp of its own: with the superclass late it must fail, with
-  the superclass first and with classes without subclasses it must not. If the first one no longer
-  fails, a new SBCL may have mended the fault.
+  tests `typep-race.*` run it in a Lisp of its own. With the superclass late and with classes that
+  the threads finalize it must fail, with classes finalized before it must not. If it no longer
+  fails, a new SBCL may have mended the faults.
 - The unit tests `prepare-classes.*` count the classes that are not prepared: based on ours,
   named, before a frame, not yet finalized, with an undefined superclass, defined between two
   frames, redefined, with a new superclass, one in place of another, and defined by a thread
-  while two others make frames. `nothing-changed` checks that no walk happens then.
+  while two others make frames. `first-instances` makes the first instances of a class with
+  default initargs in three processes. `nothing-changed` checks that no walk happens then.
 - `prepare-classes.layout-reader` fails if a new SBCL gives no sign any more, and
   `prepare-classes.without-a-sign` checks that every call walks then.
 - The replay `classes-while-opening` opens four frames at once and fails if a class is not
   prepared after loading (CLX) or before the threads start, or if a layout is renewed meanwhile.
   It does not depend on chance.
 
-Planted defects: `prepare-classes` does nothing, and it never sees a change.
+Planted defects: `prepare-classes` does nothing, it never sees a change, and it leaves out
+classes without subclasses.
 With the first one, `classes-while-opening` exits 1 on both backends.
 
 | | Not prepared after loading | Before the threads | Renewed while four frames open |
@@ -107,7 +119,7 @@ With the first one, `classes-while-opening` exits 1 on both backends.
 | SDL2, planted | not checked | 224 | 8, `scroll-bar-pane` among them |
 | with `prepare-classes` | 0 | 0 | 0 |
 
-Most of the unit tests `prepare-classes.*` fail with either defect.
+Most of the unit tests `prepare-classes.*` fail with the first two defects, and `first-instances` with each of the three.
 
 Not shown: the failure of `frames-open-at-once` itself. It passed in all 12 runs with a log,
 before the change. That the message there has this cause follows from the log, the same message
