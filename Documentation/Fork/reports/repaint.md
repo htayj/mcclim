@@ -70,9 +70,9 @@ If another window covers what is copied, the server reports the holes as `:graph
 CLX port ignored that event, because its window is called `drawable`; now it is a repaint.
 
 On CLX a shape can paint one pixel below or to the right of its extent. If the strip that scrolling
-uncovers begins at that pixel, the strip erases it and the shape is not chosen to be drawn again. In
-the replay `fault-two-frames scrolled` the frame of an input field loses its bottom edge that way,
-70 pixels. Open until the records are chosen with a wider region.
+uncovers begins at that pixel, the strip erases it. The records next to the strip are therefore drawn
+again as well (`map-over-records-to-replay`). Without that, the frame of an input field lost its
+bottom edge in the replay `fault-two-frames scrolled`, 70 pixels.
 
 Output that was recorded without being drawn used to appear when the pane was scrolled. Now it
 appears only in the part that is repainted.
