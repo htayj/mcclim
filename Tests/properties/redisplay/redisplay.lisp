@@ -945,3 +945,144 @@ BOUNDING-RECTANGLE returns the record itself."
                  (dispatch-repaint stream +everywhere+)
                  (holds (images-equal (redisplay-image stream) shown)))))
         (destroy-redisplay-stream stream)))))
+
+;;; When a body runs
+
+(defmacro with-redisplay-stream ((stream &optional (port (gensym "PORT"))) &body body)
+  `(climi::with-port (,port :raster :width 1 :height 1)
+     (let ((,stream (make-redisplay-stream ,port '(64 64))))
+       (unwind-protect (progn ,@body)
+         (destroy-redisplay-stream ,stream)))))
+
+(defproperty redisplay.body-without-a-cache-value-runs
+    ((widths (list (gen-integer-in 1 60) :min-length 2 :max-length 5))
+     (test (gen-member :eql :always)))
+    (:suite :mcclim.properties.redisplay)
+  "A cache without a cache value is never valid, whatever the test says."
+  (with-redisplay-stream (stream)
+    (let* ((width (first widths))
+           (test (ecase test (:eql #'eql) (:always (constantly t))))
+           (record (updating-output (stream)
+                     (updating-output (stream :unique-id :row :cache-test test)
+                       (draw-rectangle* stream 0 0 width 5)))))
+      (dolist (next (rest widths))
+        (setf width next)
+        (redisplay record stream)
+        (holds (= next (bounding-rectangle-width record)))))))
+
+(defproperty redisplay.all-new-runs-its-own-body-only
+    ((steps (list (tuple (gen-member t nil) (gen-member t nil)) :min-length 1 :max-length 6))
+     (rows (gen-integer-in 1 14)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  "CLIM on Genera keeps the bodies inside whose cache value is the same, see
+genera/when-bodies-run.lisp. The specification and Franz let them run."
+  (with-redisplay-stream (stream)
+    (let* ((new-p nil) (value 0) (seen 0) (width 1) (shown 1) (ran '())
+           (record (updating-output (stream)
+                     (updating-output (stream :unique-id :section :cache-value 0 :all-new new-p)
+                       (push :section ran)
+                       (dotimes (row rows)
+                         (updating-output (stream :unique-id row :cache-value value)
+                           (push row ran)
+                           (draw-rectangle* stream 0 (* 4 row) width (+ 3 (* 4 row)))))))))
+      (loop for (flag change-p) in steps
+            do (setf new-p flag ran '())
+               (incf width)
+               (when change-p (incf value))
+               (redisplay record stream)
+               (let ((inside-p (and flag (/= value seen))))
+                 (classify (cond (inside-p :inside-too) (flag :own-body) (t :kept)))
+                 (when inside-p (setf seen value shown width))
+                 (holds (equal (reverse ran)
+                               (append (when flag (list :section))
+                                       (when inside-p (alexandria:iota rows)))))
+                 (holds (= shown (bounding-rectangle-width record))))))))
+
+(defproperty redisplay.ordinary-record-is-replayed
+    ((kind (gen-member :leaf :group :cached)) (value (gen-redisplay-value))
+     (x (gen-integer-in 0 30)) (y (gen-integer-in 0 30)))
+    (:suite :mcclim.properties.redisplay)
+  "To redisplay a record that no UPDATING-OUTPUT has made is to replay it."
+  (with-redisplay-stream (stream)
+    (let* ((ran 0)
+           (record (with-new-output-record (stream)
+                     (if (eq kind :cached)
+                         (updating-output (stream :unique-id :piece)
+                           (incf ran)
+                           (draw-piece stream :solid value x y))
+                         (draw-piece stream :solid value x y))))
+           (record (if (eq kind :leaf) (elt (output-record-children record) 0) record))
+           (records (long-description (stream-output-history stream)))
+           (image (redisplay-image stream)))
+      (with-output-recording-options (stream :record nil :draw t)
+        (draw-rectangle* stream 0 0 64 64 :ink +white+))
+      (holds (not (images-equal image (redisplay-image stream))))
+      (redisplay record stream)
+      (holds (images-equal image (redisplay-image stream)))
+      (holds (= ran (if (eq kind :cached) 1 0)))
+      (holds (equal records (long-description (stream-output-history stream)))))))
+
+;;; What the caches hold
+
+(defproperty redisplay.decached-record-is-not-found
+    ((test (gen-member 'eq 'eql 'equal 'equalp)) (other-test (gen-member 'eq 'eql 'equal 'equalp))
+     (others (gen-integer-in 0 14)))
+    (:suite :mcclim.properties.redisplay)
+  "Records in one cache may compare their ids with different functions."
+  (with-redisplay-stream (stream)
+    (flet ((show (id test)
+             (updating-output (stream :unique-id id :id-test (fdefinition test))
+               (draw-rectangle* stream 0 0 5 5)))
+           (find-record (id test)
+             (find-child-output-record stream nil 'updating-output-record
+                                       :unique-id id :unique-id-test (fdefinition test))))
+      (let ((record (show :record test))
+            (records (loop for id below others collect (show id other-test))))
+        (holds (eq record (find-record :record test)))
+        (decache-child-output-record stream record t)
+        (holds (null (find-record :record test)))
+        (loop for other in records
+              for id from 0
+              do (holds (eq other (find-record id other-test))))
+        (let ((new (show :record test)))
+          (holds (not (eq new record)))
+          (decache-child-output-record stream record t)
+          (holds (eq new (find-record :record test))))))))
+
+(defproperty redisplay.output-after-a-clear-is-new
+    ((cleared (gen-member :history :group :group-in-group)) (before (gen-redisplay-value))
+     (after (gen-redisplay-value)) (count (gen-integer-in 1 12)))
+    (:suite :mcclim.properties.redisplay)
+  "What CLEAR-OUTPUT-RECORD has removed does not come back, and does not hinder new output."
+  (with-redisplay-stream (stream port)
+    (let ((full (make-redisplay-stream port '(64 64)))
+          (outer nil))
+      (flet ((show (stream value)
+               (dotimes (id count)
+                 (updating-output (stream :unique-id id :cache-value value)
+                   (draw-piece stream :solid value (* 4 id) (* 3 id))))))
+        (unwind-protect
+             (progn
+               (ecase cleared
+                 (:history (show stream before)
+                  (setf outer (stream-output-history stream)))
+                 (:group (setf outer (with-new-output-record (stream) (show stream before))))
+                 (:group-in-group
+                  (setf outer (with-new-output-record (stream)
+                                (with-new-output-record (stream) (show stream before))))))
+               (clear-output-record outer)
+               (dispatch-repaint stream +everywhere+)
+               (when (eq cleared :history)
+                 (dotimes (id count)
+                   (holds (null (find-child-output-record
+                                 stream nil 'updating-output-record
+                                 :unique-id id :unique-id-test #'eql)))))
+               (show stream after)
+               (show full after)
+               (holds (images-equal (redisplay-image full) (redisplay-image stream)))
+               (let ((shown 0))
+                 (climi::map-over-updating-output
+                  (lambda (record) (declare (ignore record)) (incf shown))
+                  (stream-output-history stream) nil)
+                 (holds (= count shown))))
+          (destroy-redisplay-stream full))))))
