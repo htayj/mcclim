@@ -44,7 +44,8 @@
   (handle-repaint pane (region-intersection region (sheet-region pane))))
 
 (defmethod repaint-sheet :around ((pane covered-skipping-around-pane) region)
-  (handle-repaint pane (region-intersection region (sheet-region pane))))
+  (when (sheet-viewable-p pane)
+    (handle-repaint pane (region-intersection region (sheet-region pane)))))
 
 (defvar *covered-failing* nil "Whether a repaint of a COVERED-FAILING-PANE does not return.")
 
@@ -290,6 +291,10 @@ because it may not come to its children again. Nothing can be known in the first
 (define-regression repaint.covered-panes-equal-repaint.own-methods-around-a-child
     repaint.covered-panes-equal-repaint
   :bare 1 ((:toggle) (:child 0 0 17 17) (:toggle) (:expose 0 0 1 1)))
+
+(define-regression repaint.covered-panes-equal-repaint.disabled-with-own-repaint
+    repaint.covered-panes-equal-repaint
+  :skipping-around 1 ((:toggle) (:transform :move)))
 
 (define-regression repaint.covered-panes-equal-repaint.non-local-exit
     repaint.covered-panes-equal-repaint
