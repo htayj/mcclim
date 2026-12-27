@@ -7,21 +7,56 @@ checkout_id=$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
 use_build_directory "$build_cache/$checkout_id"
 
 options=(--noinform --no-sysinit --no-userinit --non-interactive)
-export MCCLIM_TEST_CORE=$scratch/ready.core
-flock "$build_cache/$checkout_id.lock" sbcl "${options[@]}" \
-  --load "$MCCLIM_ROOT/scripts/setup.lisp" \
-  --eval '(asdf:load-system "mcclim/prepare-image")' \
-  --eval '(asdf:load-system "mcclim-sdl2")' \
-  --eval '(fork-scripts:assert-loaded-from-checkout)' \
-  --load "$MCCLIM_ROOT/Tests/prepare-for-save.lisp" \
-  --eval '(sb-ext:save-lisp-and-die (uiop:getenv "MCCLIM_TEST_CORE"))'
+server=(timeout --kill-after=10 90 xvfb-run --wait=0 -a -s '-noreset -nolisten tcp -screen 0 1280x900x24')
+export MCCLIM_TEST_CORE=$scratch/ready.core MCCLIM_TEST_REJECTED=$scratch/live.core
+unset MCCLIM_TEST_HOOK
 
-for backend in clx-ttf sdl2; do
-  for pass in 1 2; do
-    run_to_end timeout --kill-after=10 90 \
-      xvfb-run --wait=0 -a -s '-noreset -nolisten tcp -screen 0 1280x900x24' \
-      sbcl --core "$MCCLIM_TEST_CORE" "${options[@]}" \
-      --eval "(clim-user::check-window :$backend)" --eval '(fork-scripts::end-run t)'
-    echo "PASS: $backend restart $pass"
+save() {
+  local -a display=() prepare=()
+  if [[ $1 == used ]]; then
+    display=("${server[@]}")
+    prepare=(--eval '(clim-user::check-window :clx-ttf)' --eval '(clim-user::check-window :sdl2)')
+  fi
+  flock "$build_cache/$checkout_id.lock" "${display[@]}" sbcl "${options[@]}" \
+    --load "$MCCLIM_ROOT/scripts/setup.lisp" \
+    --eval '(asdf:load-system "mcclim/prepare-image")' \
+    --eval '(push (quote clim-user::early-restart) sb-ext:*init-hooks*)' \
+    --eval '(asdf:load-system "mcclim-sdl2")' \
+    --eval '(fork-scripts:assert-loaded-from-checkout)' \
+    --load "$MCCLIM_ROOT/Tests/prepare-for-save.lisp" "${prepare[@]}" \
+    --eval '(sb-ext:save-lisp-and-die (uiop:getenv "MCCLIM_TEST_CORE"))'
+}
+
+check() {
+  local state=$1 backend pass
+  save "$state"
+  local -a resume=(sbcl --core "$MCCLIM_TEST_CORE" "${options[@]}")
+  run_to_end env -u DISPLAY "${resume[@]}" --eval '(clim-user::check-headless)' \
+    --eval '(fork-scripts::end-run t)'
+  echo "PASS: $state headless"
+  for backend in clx-ttf sdl2; do
+    for pass in {1..10}; do
+      case $backend-$pass in
+        sdl2-1) export MCCLIM_TEST_HOOK=early ;;
+        sdl2-2) export MCCLIM_TEST_HOOK=late ;;
+        *) unset MCCLIM_TEST_HOOK ;;
+      esac
+      run_to_end "${server[@]}" "${resume[@]}" \
+        --eval "(clim-user::check-restart :$backend)" --eval '(fork-scripts::end-run t)'
+      echo "PASS: $state $backend restart $pass"
+    done
   done
-done
+  if "${server[@]}" "${resume[@]}" --eval '(clim:find-port :server-path (list :sdl2))' \
+    --eval '(sb-ext:save-lisp-and-die (uiop:getenv "MCCLIM_TEST_REJECTED"))' >"$scratch/live.log" 2>&1; then
+    echo 'Saved an open SDL2 port' >&2
+    exit 1
+  fi
+  grep -q 'Close all SDL2 ports before saving' "$scratch/live.log" || { tail -40 "$scratch/live.log"; exit 1; }
+  echo "PASS: $state refused a live SDL2 port"
+}
+
+case ${1:-both} in
+  both) check clean; check used ;;
+  clean|used) check "$1" ;;
+  *) echo 'Usage: scripts/test-prepare-for-save [clean|used]' >&2; exit 2 ;;
+esac
