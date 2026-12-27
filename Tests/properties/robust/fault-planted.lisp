@@ -254,3 +254,22 @@
       (unless (or (null port) (climi::port-alive-p port))
         (error 'climi::port-is-terminated :port port :condition "a flush")))
     (call-original medium)))
+
+(define-planted-defect robust.presses-beside-a-menu-reach-the-pane
+    (:suite :mcclim.properties.robust :function climi::close-menu-beside)
+  (lambda (sheet event)
+    (declare (ignore sheet event))
+    nil))
+
+(define-planted-defect robust.releases-beside-a-menu-reach-the-pane
+    (:suite :mcclim.properties.robust :function climi::close-menu-beside)
+  (lambda (sheet event)
+    (declare (ignore event))
+    (when (climi::beside-menu-p sheet)
+      (funcall climi::*press-beside-menu*))))
+
+(define-planted-defect robust.inactive-gadgets-hold-a-menu-open
+    (:suite :mcclim.properties.robust :function climi::close-menu-beside)
+  (lambda (sheet event)
+    (unless (and (typep sheet 'gadget) (not (gadget-active-p sheet)))
+      (call-original sheet event))))

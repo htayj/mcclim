@@ -397,6 +397,39 @@ maximum size according to `frame')."
   "A list of gesture names that serve as additional abort gestures for
 `menu-choose-from-drawer'.")
 
+;;; A press on any sheet of the calling frame closes the menu and does nothing else. The
+;;; release that belongs to it comes when the menu is gone.
+
+(defvar *press-beside-menu* nil
+  "A function that closes the open menu, or NIL.")
+
+(defun beside-menu-p (sheet)
+  (and *press-beside-menu* *application-frame* (eq (pane-frame sheet) *application-frame*)))
+
+(defun close-menu-beside (sheet event)
+  (when (beside-menu-p sheet)
+    (setf (frame-properties (pane-frame sheet) 'button-beside-menu) (pointer-event-button event))
+    (funcall *press-beside-menu*)))
+
+(defmethod handle-event :around ((sheet pane) (event pointer-button-press-event))
+  (close-menu-beside sheet event)
+  (when-let ((frame (pane-frame sheet)))
+    (when (frame-properties frame 'button-beside-menu)
+      (setf (frame-properties frame 'button-beside-menu) nil)))
+  (call-next-method))
+
+;;; An inactive gadget ignores its events before the method above is called.
+(defmethod handle-event :around ((gadget basic-gadget) (event pointer-button-press-event))
+  (close-menu-beside gadget event)
+  (call-next-method))
+
+(defmethod handle-event :around ((sheet pane) (event pointer-button-release-event))
+  (let ((frame (pane-frame sheet)))
+    (if (and frame (eql (frame-properties frame 'button-beside-menu)
+                        (pointer-event-button event)))
+        (setf (frame-properties frame 'button-beside-menu) nil)
+        (call-next-method))))
+
 ;;; Spec function.
 (defmethod menu-choose-from-drawer
     (menu presentation-type drawer
@@ -418,14 +451,16 @@ maximum size according to `frame')."
   (let ((*pointer-documentation-output* pointer-documentation)
         (*abort-gestures* (append *menu-choose-abort-gestures* *abort-gestures*)))
     (unwind-protect
-         (handler-case
-             (with-input-focus (menu)
-               (with-input-context (`(or ,presentation-type blank-area) :override t)
-                   (object type event)
-                   (prog1 nil (loop (read-gesture :stream menu)))
-                 (blank-area nil)
-                 (t (values object event))))
-           (abort-gesture () nil))
+         (block choice
+           (handler-case
+               (with-input-focus (menu)
+                 (let ((*press-beside-menu* (lambda () (return-from choice nil))))
+                   (with-input-context (`(or ,presentation-type blank-area) :override t)
+                       (object type event)
+                       (prog1 nil (loop (read-gesture :stream menu)))
+                     (blank-area nil)
+                     (t (values object event)))))
+             (abort-gesture () nil)))
       (unless leave-menu-visible
         (disable-menu menu)))))
 

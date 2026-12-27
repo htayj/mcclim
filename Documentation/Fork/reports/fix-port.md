@@ -1198,3 +1198,22 @@ layout are caught by their pins and by random trials. On CLX and SDL2 the replay
 `app-text-field`, `app-emptied-field`, `app-dialog-cancel`, `text-field-newline` and `app-editor-overlap`
 pass. `fields-shown-again` fails on `feb22579` with the assertion above, on both backends.
 `Examples/text-size-test.lisp` was started once by hand on both and shows its text.
+
+## A press beside an open menu
+
+With `menu-choose` open, a click on a stream of the calling frame closed the menu, but a click on a
+gadget did not. The gadget handled the click, a text editor also took the keyboard, and then neither
+Escape nor C-c reached the menu. This was the same on CLX and SDL2. The click closed the menu only
+as a click on a blank area, which exists only in streams.
+
+Now a press on any sheet of the calling frame closes the menu with NIL. The press and its release do
+not reach the sheet, and the keyboard focus returns to where it was before the menu. This holds for
+the menus of presentations too, which use `menu-choose`. Windows of other frames work as before. The
+menu bar has its own rule for its own menus.
+
+Divergence on purpose: on Genera a click beside a menu does nothing and the menu stays.
+
+The replay `press-beside-menu` presses a text editor, a push button, an inactive button, a scroll bar
+and a stream with the menu open, and then types into the field that had the focus.
+`robust.null.press-beside-menu-only-closes-it` presses six kinds of panes with each button, also
+inactive gadgets, and checks that a later click works as usual. It has 3 planted defects.
