@@ -424,13 +424,14 @@ the associated sheet can be determined."
 (defmethod* (setf output-record-position)
     :before (nx ny (self compound-output-record))
   (with-output-record-offset (dx dy ox oy nx ny self)
-    (letf (((slot-value self 'in-moving-p) t))
-      (map-over-output-records
-       (lambda (child)
-         (multiple-value-bind (x y) (output-record-position child)
-           (setf (output-record-position child)
-                 (values (+ x dx) (+ y dy)))))
-       self))))
+    (unless (= dx dy 0)
+      (letf (((slot-value self 'in-moving-p) t))
+        (map-over-output-records
+         (lambda (child)
+           (multiple-value-bind (x y) (output-record-position child)
+             (setf (output-record-position child)
+                   (values (+ x dx) (+ y dy)))))
+         self)))))
 
 (defun region-of-whole-pixels (sheet region)
   "REGION grown to cover every pixel of the mirror that drawing in it may touch."

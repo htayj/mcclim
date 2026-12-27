@@ -1097,6 +1097,46 @@ respectively, unchanged 50- and 500-row tables allocated 0.77 and 7.74 MB
 per pass on CLX, 0.77 and 7.70 MB on SDL2. With the third row changed the
 figures were 0.92 and 7.84 MB on CLX, 0.93 and 7.87 MB on SDL2.
 
+### Two costs of moving the records
+
+`0c5adc504` stops making an old bounding rectangle for each displayed
+record that moves. The two methods that tell an updating record it has
+changed passed the rectangle along or ignored it. Neither read it. The
+new test first failed with `Made 20 rectangles moving 20 drawings`. It
+also checks that the group still marks the cached row as modified.
+This is separate from the old bounds in the public difference set.
+
+`0a6e5ac2d` stops moving the children of a compound record when both
+offsets are exactly zero. The new test counted a move of a child when its
+parent had stayed put. It also checks moves in one direction at a time,
+including a fraction. Setting a 50-row table to its current position used
+to call 1,101 position setters. Now it calls one. A redisplay of that
+unchanged table used to make 1,100 rectangles just to tell the ancestors
+about moves. Now it makes none for that purpose. The 100 rectangles for
+recomputing page regions are still made.
+
+We compared `5e2a48e0` with both changes, three pairs per backend,
+reversing the order in the second pair. Each run started a fresh Lisp
+from an unprepared light image under Xvfb. After three warmups we
+redisplayed 500 rows 20 times per case, forcing frame output each time.
+These are medians of the three per-pass means on a shared machine,
+including collection. The changed row was the third, in view.
+
+| Backend | Changed rows | MB allocated | Process CPU, ms | Elapsed, ms |
+|---|---:|---:|---:|---:|
+| CLX-TTF | 0 | 7.67 → 4.34 | 55.3 → 50.5 | 54.4 → 51.4 |
+| CLX-TTF | 1 | 7.84 → 4.52 | 57.4 → 47.5 | 56.4 → 49.0 |
+| SDL2 | 0 | 7.68 → 4.36 | 55.8 → 48.3 | 54.8 → 49.4 |
+| SDL2 | 1 | 7.85 → 4.55 | 59.1 → 56.0 | 58.2 → 68.8 |
+
+Allocation fell by about 43%. Timing was less consistent. For example,
+the last row ranged from 56 to 76 ms elapsed before and 44 to 83 ms after.
+The two changes do not eliminate the two opposite moves. At 50 rows,
+100 passes allocated 0.76 → 0.43 MB per pass unchanged and 0.92 → 0.59 MB
+with a change on both backends. We compared window pixels for the initial
+table and after widening, swapping, removing and adding rows. All 30 pairs
+of RGB hashes matched.
+
 ## Opening a window that scrolls
 
 This is a separate test of opening and closing an **additional** window,
