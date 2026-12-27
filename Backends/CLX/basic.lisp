@@ -26,7 +26,10 @@
                  :accessor clx-port-cursor-table)
    ;; This slot is updated by the event handler after each event.
    (timestamp :initform nil
-              :accessor clx-port-timestamp)))
+              :accessor clx-port-timestamp)
+   (last-wait :initform (get-internal-real-time)
+              :accessor clx-port-last-wait
+              :documentation "When the server last had handled all output.")))
 
 (defmethod initialize-instance :after ((port clx-basic-port) &rest args)
   (declare (ignore args))
