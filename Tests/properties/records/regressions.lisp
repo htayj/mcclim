@@ -173,3 +173,7 @@
 (define-regression records.union.is-one-record.pin-1
   records.union.is-one-record
   ((:polygon (4 4) (30 4) (30 30) (4 30)) (:rect 20 20 20 20)) 1/2 5 -3)
+
+(define-regression records.moved-record-takes-its-ink-along.pattern
+  records.moved-record-takes-its-ink-along
+  :tile 0 0 2 1 nil)

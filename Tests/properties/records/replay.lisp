@@ -333,6 +333,35 @@ its record's rectangle does not touch."
 (defun records-text-strings (record)
   (mapcar #'text-displayed-output-record-string (records-text-records record)))
 
+(defproperty records.moved-record-takes-its-ink-along
+    ((kind (gen-member :color :translucent :flipping :foreground :pattern :tile))
+     (x (gen-integer-in 0 20)) (y (gen-integer-in 0 20))
+     (dx (gen-integer-in -9 9)) (dy (gen-integer-in -9 9)) (text (gen-boolean)))
+    (:suite :mcclim.properties.records)
+  (let* ((pattern (make-pattern #2A((0 1 1 0 1) (1 1 0 0 0) (0 0 1 1 1)) (list +red+ +blue+)))
+         (ink (ecase kind
+                (:color +red+)
+                (:translucent (compose-in +blue+ (make-opacity 1/2)))
+                (:flipping +flipping-ink+)
+                (:foreground +foreground-ink+)
+                (:pattern (transform-region (make-translation-transformation x y) pattern))
+                (:tile (make-rectangular-tile pattern 5 3)))))
+    (flet ((draw (stream ink)
+             (if text
+                 (draw-text* stream "Wj" x (+ y 12) :ink ink)
+                 (draw-rectangle* stream x y (+ x 20) (+ y 15) :ink ink))))
+      (let ((moved (with-raster-image (stream)
+                     (let ((record (with-output-to-output-record (stream) (draw stream ink))))
+                       (setf (output-record-position record)
+                             (multiple-value-bind (left top) (output-record-position record)
+                               (values (+ left dx) (+ top dy))))
+                       (replay-output-record record stream))))
+            (drawn (with-raster-image (stream)
+                     (with-translation (stream dx dy)
+                       (draw stream (transform-region (make-translation-transformation dx dy)
+                                                      ink))))))
+        (holds (zerop (image-diff-count moved drawn)))))))
+
 (defproperty records.output-to-record-leaves-stream-alone
     ((scene (gen-scene)) (before (gen-ascii-string)) (inside (gen-ascii-string))
      (ink (gen-ink)) (text-style (gen-text-style)) (dx (gen-records-coordinate)))

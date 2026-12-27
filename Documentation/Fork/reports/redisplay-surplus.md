@@ -404,3 +404,76 @@ is cleared it does not show, not even right after the display function. It is th
 An `:accept-values` pane with `:display-time :command-loop` fails an assertion when it is
 redisplayed, `(zerop (output-record-count record))` for the record of a field. It did so before
 this step.
+
+## The normal pane
+
+A normal pane runs its display function and is painted in full for each command. This part is
+about what that costs for a table of 160 rows and 4 columns, and for 160 plain lines.
+
+### What is done now
+
+- SDL2 copies the picture into the window row by row with declared types.
+- CLX composites a translucent shape over its own area, not over the whole window.
+- Nothing is drawn with `+transparent-ink+`. The record stays, with its extent. Each cell of a
+  table has such a rectangle.
+- A stream that records measures text with the medium of the port, without turning recording off.
+
+### Measured
+
+The time of one `redisplay-frame-pane` in ms, before and after all of it together. Each number is
+the median of nine medians, three runs of each state, alternating. The load average over one
+minute was 5.6 to 6.9 on CLX and 3.6 to 5.0 on SDL2.
+
+| Pane | Change | CLX | SDL2 |
+|---|---|---|---|
+| Normal, table, opaque marks | a name | 95 to 73 | 97 to 82 |
+| Normal, table, each second mark translucent | a name | 101 to 75 | 97 to 82 |
+| Normal, plain lines | a name | 42 to 37 | 59 to 41 |
+| Incremental, table | a name | 19 to 18 | 42 to 34 |
+| Incremental, table | a number | 19 to 18 | 19 to 17 |
+
+The incremental pane on CLX, and the number on SDL2, differ by less than the runs do. On SDL2 the
+new name is wider than the old one and moves the columns after it, on CLX it is not. That is why
+the name takes longer than the number there.
+
+The state after also had the change for moved inks, which is left out now, see below. It makes no
+difference to the times that can be measured.
+
+### What is left
+
+Where the time goes now, in ms, from the statistical profiler, the mean of two runs with 40
+redisplays each, with opaque marks. The load was 5.7 to 5.9. The second run of the table on SDL2
+was 10 % slower than the first.
+
+| Part | Table, CLX | Table, SDL2 | Lines, CLX | Lines, SDL2 |
+|---|---|---|---|---|
+| Making records | 17.6 | 18.8 | 4.6 | 4.5 |
+| Painting | 10.1 | 14.3 | 2.8 | 4.3 |
+| Measuring text | 8.0 | 10.2 | 7.4 | 8.7 |
+| Closing and wrapping lines | 8.1 | 7.5 | 4.0 | 4.0 |
+| Adding records, extents | 5.9 | 6.7 | 2.6 | 2.6 |
+| The program itself | 4.7 | 5.5 | 3.9 | 4.2 |
+| Table layout | 3.8 | 4.5 | | |
+| Drawing options, copies of mediums | 3.6 | 3.9 | 1.0 | 1.5 |
+| Layout of the pane | 1.9 | 2.1 | 3.5 | 4.2 |
+| Locks | 0.6 | 8.5 | 0.6 | 4.9 |
+
+No part stands out any more. Across all of them, about 30 ms of the 67 on CLX are the calling of
+methods and the access to slots.
+
+### Looked at and left out
+
+- **Measuring a string only once while a line is closed.** The profile shows 2 ms less measuring,
+  the total shows nothing: 88.5 and 89.5 ms for the table, 38.5 and 37 for lines.
+- **No transformation for an ink that looks the same everywhere** when its record moves. It saves
+  0.3 MB of the 11.4 MB that a redisplay of the table allocates, but no time: on CLX the two
+  tables took 73 and 75 ms with it, 72 and 71 without it, the latter from one run only.
+- **Using a medium again for recording.** Each cell makes two. Making them takes about 2 ms on
+  CLX and a little over 1 on SDL2, and a medium that is used again could keep something of its
+  last use.
+- **More compiled constructors.** The calls with a constant class are compiled already. The two
+  that are not, in `invoke-with-output-to-output-record` and `invoke-with-new-output-record`,
+  allocate 1.1 MB of 12.3.
+- **Garbage.** The collector takes 0.5 to 0.9 ms for each redisplay. A cell with one word makes 18
+  objects of about 1.2 KB together, of about 19 KB that it allocates. The rest is spread over rest
+  lists, boxed floats and the initialization of instances.
