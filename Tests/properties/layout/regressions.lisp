@@ -521,3 +521,9 @@
    ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil (:fix :roman 5))
    ((option-pane :items ("ab" "cdefg" "h") :value "h") nil nil nil))
   (nil nil nil) (nil nil (:fix :roman 14)) t nil)
+
+(define-regression layout.gadget.box-value-is-its-selection.radio-box
+  layout.gadget.box-value-is-its-selection :radio-box 3 (0 2) nil)
+
+(define-regression layout.gadget.box-value-is-its-selection.check-box
+  layout.gadget.box-value-is-its-selection :check-box 3 (0 2) nil)

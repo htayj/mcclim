@@ -205,6 +205,28 @@
                    (dolist (button buttons)
                      (holds (eq (and (member button expected) t) (gadget-value button))))))))))
 
+(defproperty layout.gadget.box-value-is-its-selection
+    ((type (gen-member :radio-box :check-box)) (count (gen-integer-in 2 5))
+     (indices (list (gen-natural) :min-length 2 :max-length 5)) (invoke-callback (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The value given to a box is its current selection, the very buttons, and only they are on."
+  (classify type)
+  (let ((radiop (eq type :radio-box)))
+    (layout-with-wrapped (frame type :choices (loop for i below count
+                                                    collect (format nil "choice ~D" i)))
+      (layout-frame frame 300 300)
+      (let* ((box (layout-wrapped-pane frame (if radiop 'radio-box 'check-box)))
+             (buttons (if radiop (radio-box-selections box) (check-box-selections box))))
+        (holds (= count (length buttons)))
+        (dolist (index indices)
+          (let ((button (nth (mod index count) buttons)))
+            (setf (gadget-value box :invoke-callback invoke-callback)
+                  (if radiop button (list button)))
+            (if radiop
+                (holds (eq button (radio-box-current-selection box)))
+                (holds (equal (list button) (check-box-current-selection box))))
+            (holds (equal (list button) (remove nil buttons :key #'gadget-value)))))))))
+
 ;;; Ranges
 
 (defun gen-range-step ()
