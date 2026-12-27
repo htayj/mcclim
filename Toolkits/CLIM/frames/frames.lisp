@@ -1134,6 +1134,7 @@ and leave FRAME and the frames that called it."))
                                &allow-other-keys)
   (declare (ignore save-under pretty-name left top right bottom width height))
   (check-type state (member nil :enabled :disabled :shrunk :disowned))
+  (prepare-classes)
   (with-keywords-removed (options (:frame-manager :enable :state
                                    :save-under :frame-class))
     (let ((frame (apply #'make-instance frame-class :name frame-name options)))
