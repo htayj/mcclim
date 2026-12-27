@@ -106,6 +106,105 @@
     (:cancel :aborted)
     ((:error-at-once :error-later) :error)))
 
+;;; What opens a frame of its own leaves no frame behind
+
+(defclass answering-frame-manager (standard-frame-manager)
+  ((answer :initform nil :accessor dialog-answer)))
+
+(defmethod note-frame-enabled :after ((manager answering-frame-manager) frame)
+  (let ((answer (shiftf (dialog-answer manager) nil)))
+    (when answer
+      (queue-in-pane (frame-top-level-sheet frame) (lambda () (funcall answer frame))))))
+
+(defun answer-dialog (frame end)
+  (cond ((eq end :error) (error 'client-failure))
+        ((not (typep frame 'climi::accept-values)) (frame-exit frame))
+        ((eq end :exit) (climi::av-macro-submit))
+        (t (climi::av-macro-cancel))))
+
+(defun end-body (end)
+  (ecase end
+    (:exit)
+    (:cancel (abort))
+    (:error (error 'client-failure))))
+
+(defun run-owned-menu (pane end)
+  (let ((asked nil))
+    (menu-choose '(1 2) :associated-window pane
+                        :printer (lambda (item stream)
+                                   (unless asked
+                                     (setf asked t)
+                                     (queue-in-pane stream
+                                                    (lambda ()
+                                                      (end-body end)
+                                                      (funcall climi::*press-beside-menu*))))
+                                   (princ item stream)))))
+
+(defun run-owned-window-stream (port end)
+  (let ((stream (open-window-stream :port port :width 100 :height 100)))
+    (unwind-protect (progn (write-string "text" stream)
+                           (end-body end))
+      (close stream))))
+
+(defparameter *frame-owners* '(:notify :file :window :window-of-manager :pane :pane-of-manager
+                               :menu :menu-stream :window-stream))
+
+(defun run-owned-dialog (kind frame end)
+  "Run a dialog of KIND for FRAME that ends in the way END."
+  (let ((manager (frame-manager frame)) (pane (find-pane-named frame 'out)))
+    (flet ((ask (&rest options)
+             (apply #'climi::invoke-accepting-values pane
+                    (lambda (stream) (accept 'integer :stream stream :default 1))
+                    options)))
+      (case kind
+        ((:pane :pane-of-manager)
+         (queue-in-pane pane (lambda () (answer-dialog climi::*accepting-values-stream* end))))
+        ((:notify :file :window :window-of-manager)
+         (setf (dialog-answer manager) (lambda (dialog) (answer-dialog dialog end)))))
+      (ending-dialog
+        (ecase kind
+          (:notify (notify-user frame "message"))
+          (:file (climi::frame-manager-select-file manager :frame frame :default #p"a.text"))
+          (:window (ask :own-window t))
+          (:window-of-manager (ask :own-window t :frame-manager manager))
+          (:pane (ask))
+          (:pane-of-manager (ask :frame-manager manager))
+          (:menu (run-owned-menu pane end))
+          (:menu-stream (with-menu (menu pane)
+                          (write-string "text" menu)
+                          (end-body end)))
+          (:window-stream (run-owned-window-stream (port frame) end)))))))
+
+(defproperty robust.dialogs-leave-no-frame
+    ((kind (apply #'gen-member *frame-owners*))
+     (end (gen-member :exit :cancel :error)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "The frame manager and the screen have the same frames and windows as before."
+  (classify kind)
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((manager (make-instance 'answering-frame-manager :port port))
+            (climi::*default-frame-manager* manager)
+            (frame (make-application-frame 'inline-dialog-frame :frame-manager manager))
+            (*application-frame* frame))
+       (unwind-protect
+            (progn
+              (enable-frame frame)
+              (let* ((graft (graft (frame-top-level-sheet frame)))
+                     (windows (copy-list (sheet-children graft)))
+                     (outcome (run-owned-dialog kind frame end)))
+                (holds (eq (ecase end
+                             (:exit :returned)
+                             (:cancel (if (eq kind :notify) :returned :aborted))
+                             (:error :error))
+                           (if (listp outcome) :returned outcome))
+                       "the dialog ended with ~S" outcome)
+                (holds (equal (list frame) (frame-manager-frames manager)))
+                (holds (equal windows (sheet-children graft)))
+                (holds (eq :enabled (frame-state frame)))))
+         (layout-disown frame))))))
+
 ;;; Actions that come while a field is edited are done in their order
 
 (define-generator gen-dialog-action () (constantly t)
@@ -399,6 +498,21 @@
   (lambda (frame stream view)
     (declare (ignore view))
     (format stream "~&~A~%" (slot-value frame 'climi::label))))
+
+(define-planted-defect robust.dialogs-only-disable-their-frame
+    (:suite :mcclim.properties.robust :function climi::run-own-frame)
+  (lambda (frame)
+    (run-frame-top-level frame)))
+
+(define-regression robust.dialogs-leave-no-frame.notify robust.dialogs-leave-no-frame :notify :exit)
+(define-regression robust.dialogs-leave-no-frame.file robust.dialogs-leave-no-frame :file :cancel)
+(define-regression robust.dialogs-leave-no-frame.menu robust.dialogs-leave-no-frame :menu :cancel)
+(define-regression robust.dialogs-leave-no-frame.menu-stream robust.dialogs-leave-no-frame
+  :menu-stream :error)
+(define-regression robust.dialogs-leave-no-frame.window-stream robust.dialogs-leave-no-frame
+  :window-stream :exit)
+(define-regression robust.dialogs-leave-no-frame.pane robust.dialogs-leave-no-frame
+  :pane-of-manager :exit)
 
 ;;; A dialog in a window of its own
 
