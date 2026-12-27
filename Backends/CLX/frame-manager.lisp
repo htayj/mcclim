@@ -126,7 +126,7 @@
         (setf (xlib:wm-normal-hints window)
               (xlib:make-wm-size-hints
                :user-specified-position-p (and x y)
-               :x (and x (round x)) :y (and y (round y))
+               :x (and x (round-coordinate x)) :y (and y (round-coordinate y))
                :width  (round (space-requirement-width q))
                :height (round (space-requirement-height q))
                :max-width (min 65535 (round (space-requirement-max-width q)))

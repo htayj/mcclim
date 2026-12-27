@@ -12,7 +12,7 @@
             (order '()))
         (let ((other nil))
           (with-graft-locked (sheet)
-            (setf other (bt:make-thread
+            (setf other (start-own-process
                          (lambda ()
                            (bt:signal-semaphore inside)
                            (with-graft-locked (sheet) (push :other order)))))
@@ -20,7 +20,7 @@
             (sleep 0.05)
             (with-graft-locked (sheet) (push :nested order))
             (push :first order))
-          (bt:join-thread other))
+          (join-own-process other))
         (is (equal '(:other :first :nested) order)))))
   (let ((loose (make-instance 'climi::basic-sheet)))
     (is (eql 4 (with-graft-locked (loose) 4)))))

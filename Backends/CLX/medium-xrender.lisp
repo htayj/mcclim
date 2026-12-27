@@ -448,8 +448,8 @@ and those after its last. See INVOKE-WITH-CLX-GRAPHICS."
   (declare (optimize (speed 3))
            (type index length))
   (with-transformed-position (transformation x y)
-    (setf x (truncate (+ x .5)))
-    (setf y (truncate (+ y .5)))
+    (setf x (round-coordinate x))
+    (setf y (round-coordinate y))
     (when (and (typep x 'clx-coordinate)
                (typep y 'clx-coordinate))
       (with-render-context (source target) medium

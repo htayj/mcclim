@@ -1,0 +1,35 @@
+(in-package "CLIM-USER")
+
+(define-application-frame text-left-of-window ()
+  ((places :initform '((3.25 1.25) (10.25 4.25)) :accessor places))
+  (:menu-bar nil)
+  (:panes (canvas :application :display-function 'display :scroll-bars :both)
+          (scroll push-button :label "Scroll" :activate-callback 'scroll)
+          (repaint push-button :label "Repaint" :activate-callback 'repaint)
+          (quit push-button :label "Quit" :activate-callback 'leave))
+  (:layouts (default (vertically ()
+                       (40 (horizontally () (100 scroll) (100 repaint) (100 quit)))
+                       canvas)))
+  (:geometry :left 0 :top 0 :width 300 :height 140))
+
+(defun display (frame stream)
+  (declare (ignore frame))
+  (draw-text* stream "a text that goes on to the right" 5 30)
+  (draw-text* stream "a second one" 5 60)
+  (draw-text* stream "gypq" 80 3)
+  (draw-point* stream 600 600))
+
+(defun scroll (gadget)
+  (let ((frame (pane-frame gadget)))
+    (destructuring-bind (x y) (pop (places frame))
+      (scroll-extent (find-pane-named frame 'canvas) x y)
+      (gui-log:note "SCROLLED ~D times" (- 2 (length (places frame)))))))
+
+(defun repaint (gadget)
+  (dispatch-repaint (find-pane-named (pane-frame gadget) 'canvas) +everywhere+)
+  (gui-log:note "REPAINTED"))
+
+(defun leave (gadget)
+  (frame-exit (pane-frame gadget)))
+
+(run-frame-top-level (make-application-frame 'text-left-of-window))
