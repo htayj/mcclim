@@ -112,8 +112,8 @@ change withdraws "shown" from the parent, from all that contain it and from all 
 (`note-children-not-shown`). `repaint.scrolling-shows-sheets-that-were-not-painted` does these
 things at random, also with sheets that are switched off, moved or put into another layout, and
 scrolls. With copying switched off the same 90 trials pass too, so the property asks for nothing that
-a repaint does not give. In every second trial nothing covers the pane, so that 92 scrolls copied. With
-the covers in every trial it had been 16.
+a repaint does not give. In every second trial nothing covers the pane, so that 92 scrolls copied.
+With the covers in every trial it had been 16.
 
 ## 3. The order of the locks
 
