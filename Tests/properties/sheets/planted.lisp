@@ -1,5 +1,17 @@
 (cl:in-package #:clim-properties)
 
+(define-planted-defect sheets.allocation-ignores-siblings
+    (:suite :mcclim.properties.sheets :method (sheet-allocated-region (basic-sheet sheet)))
+  (lambda (parent child)
+    (declare (ignore parent))
+    (transform-region (sheet-transformation child) (sheet-region child))))
+
+(define-planted-defect sheets.rectangle-uses-forward-map
+    (:suite :mcclim.properties.sheets
+     :method (map-sheet-rectangle*-to-child (sheet-parent-mixin t t t t)))
+  (lambda (sheet x1 y1 x2 y2)
+    (map-sheet-rectangle*-to-parent sheet x1 y1 x2 y2)))
+
 (define-planted-defect sheets.disown-keeps-parent
     (:suite :mcclim.properties.sheets
      :method (sheet-disown-child :after (t sheet-parent-mixin)))
