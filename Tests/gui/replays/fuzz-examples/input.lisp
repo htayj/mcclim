@@ -104,11 +104,18 @@
       (uiop:wait-process cover))
     (settle)))
 
+;;; An input beside the window, or the window that covers it, can take the keyboard away, and
+;;; the cursor shows that.
+(defun give-keyboard ()
+  (send `(("windowfocus" ,*win*)))
+  (settle))
+
 (defun check-picture (name)
   (away)
-  (settle)
+  (give-keyboard)
   (snap name)
   (cover-window)
+  (give-keyboard)
   (let ((again (concatenate 'string name "-repainted"))
         (pixels 0))
     ;; A busy application repaints late, and until then its window shows the cover.
