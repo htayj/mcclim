@@ -1027,8 +1027,8 @@ No click loses its translator, because the larger presentation is still found wh
 matches nothing.
 
 In real applications no difference was seen. With both rules side by side in each search, 14
-replays on CLX (Listener, clim-fig, Clouseau, Scigraph, address book, dialogs, demos) and the three runs of
-`fuzz-examples` never chose differently. A pair of presentations made to differ was reported.
+replays on CLX (Listener, clim-fig, Clouseau, Scigraph, address book, dialogs, demos) and the three
+runs of `fuzz-examples` never chose differently. A pair of presentations made to differ was reported.
 
 Time per search, 20 cases as above, the lowest of three runs: from 1.6 microseconds slower to 9
 faster. The pointer documentation takes up to 6 microseconds longer (48 to 54), in most cases less
@@ -1037,8 +1037,8 @@ than 3.
 Tests: `presentations.translators.nested-contexts` compares the click, what it runs, the highlighted
 presentation and the pointer documentation with a search of all pairs; 10 pins and 4 planted defects.
 The replay `listener-pathname-argument` clicks on a pathname as the argument of a command, and then
-at the empty prompt, where Show Directory runs. It originally paused between moving and pressing on SDL2. The replay no
-longer needs that pause; see below.
+at the empty prompt, where Show Directory runs. It originally paused between moving and pressing on
+SDL2. The replay no longer needs that pause; see below.
 
 ## SDL2: the keyboard after a menu
 
@@ -1061,8 +1061,23 @@ manager; setting the focus in X brought the letters back.
 A replay that types after a menu sets the focus itself with `(xd "windowfocus" *win*)`, as
 `app-two-prompts` does.
 
-Not tried: Wayland, a library of SDL2 itself (the one here is sdl2-compat 2.32.74 on SDL3), and
-other windows than a menu (a dialog, a second frame, an iconified frame).
+On Wayland the letters arrive. The same steps were run once on `151f5f0a` in sway 1.12, headless,
+without XWayland, in a private `/tmp` and runtime directory; SDL reported the driver `wayland`. The
+input came from a virtual pointer and keyboard of the compositor.
+
+| The menu is closed by | Focus in sway afterwards | Letters |
+|---|---|---|
+| a click beside it, on the Listener | the Listener | arrive |
+| a click on Show Class Superclasses | the Listener | arrive |
+
+In the second run nothing clicks on the Listener, so sway gives the focus back by itself. Escape alone
+left the menu open and focused in all four runs, and in a run that never closed the menu the letters
+did not reach the Listener. Whether Escape does the same on X was not compared. Sway put the menu in
+the middle of the Listener, not at the pointer.
+
+Not tried: another compositor than sway, tiled windows (the configuration made all windows float), a
+library of SDL2 itself (the one here is sdl2-compat 2.32.74 on SDL3), and other windows than a menu
+(a dialog, a second frame, an iconified frame).
 
 ## Button state belongs to the pointer event
 
