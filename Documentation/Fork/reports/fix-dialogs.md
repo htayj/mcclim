@@ -128,6 +128,12 @@ Not run: `--deep` budgets, the SDL2 backend, a window manager.
 - What is done while a field is edited waits and is done in its order. Before, only the last action
   was done, so a changed value could be lost. A field that waits to be opened is left out if another
   action follows it, and what still waits when the dialog ends goes with it.
+- The menu bar of the frame keeps its place, its items and its look while the dialog is open. An item
+  does nothing meanwhile, unless the command table of the dialog has its command. Before, the bar
+  showed the table of the dialog, so it lost its items and all panes moved. Replay `menu-bar-dialog`.
+- The label is broken between words, whatever the pane does at the end of a line. Before, it was
+  broken like the text of the pane, in an interactor at any character, and not at all when the dialog
+  was displayed again.
 
 Known: if a program changes the value of a closed text field, the field shows the new value, but its
 text is still the old one. If the field is opened and accepted then, the old value comes back. No

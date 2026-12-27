@@ -232,13 +232,24 @@ the programs that need it take this size for it. A window manager may refuse the
                   (remove-if (lambda (id) (same-client-p id manager)) (windows-to-depth 1))))
         (windows-to-depth 1))))
 
+(defun openbox-ready-p ()
+  "Openbox names itself on the root window before it reads its settings. A window that is mapped
+from then until it handles events can stay hidden until the next event comes. So ask for a single
+desktop, which only its event loop provides."
+  (uiop:run-program '("xdotool" "set_num_desktops" "1") :ignore-error-status t)
+  (equal "1" (uiop:run-program '("xdotool" "get_num_desktops")
+                               :output '(:string :stripped t) :ignore-error-status t)))
+
 (defun start-window-manager ()
   (when (window-manager)
     (uiop:launch-program (rest (assoc (window-manager) *window-manager-commands*
                                       :test #'string=))
                          :output (path "wm" "log") :error-output :output)
     (unless (wait-until (lambda () (root-windows "_NET_SUPPORTING_WM_CHECK")))
-      (error "The window manager ~A did not start" (window-manager)))))
+      (error "The window manager ~A did not start" (window-manager)))
+    (when (string= (window-manager) "openbox")
+      (unless (wait-until #'openbox-ready-p)
+        (error "Openbox does not carry out requests")))))
 
 (defun backend-options ()
   (let ((backend (uiop:getenv "GUI_BACKEND")))
