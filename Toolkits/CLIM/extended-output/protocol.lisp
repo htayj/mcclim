@@ -25,7 +25,7 @@
 ;; :sheet [Initarg for cursor]
 ;; standard-text-cursor [class]
 (defgeneric cursor-sheet (cursor))
-(defgeneric cursor-focus (cursor))
+(define-accessor cursor-focus (focusp cursor))
 (define-accessor cursor-position (x y cursor))
 (defgeneric cursor-set-position (cursor x y &optional fastp)
   (:documentation "The setter of CURSOR-POSITION as a function. The cursor is drawn
@@ -153,7 +153,7 @@ argument :TEXT-STYLE."))
 (defgeneric output-record-hit-detection-rectangle* (record))
 (defgeneric output-record-refined-position-test (record x y))
 (defgeneric highlight-output-record (record stream state))
-(defgeneric displayed-output-record-ink (displayed-output-record))
+(define-accessor displayed-output-record-ink (ink displayed-output-record))
 
 ;;; 16.2.2. Output Record "Database" Protocol
 

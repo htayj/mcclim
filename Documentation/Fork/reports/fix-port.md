@@ -1336,3 +1336,37 @@ keeps the greys, and with the usual grey as the option of the frame the picture 
   initargs of a program, inactive texts, edges, and the usual picture for the usual grey.
 - The replay `frame-colors` on CLX and SDL2.
 - 12 older replays on both backends before and after: the pictures are the same to the byte.
+
+## Steps of the wheel
+
+CLX reports the wheel in whole steps. SDL2 reports distances as floats, and a touchpad sends many small
+ones. A slider added the distance to its value, so an integer slider got 5.0 instead of 5 on SDL2. An
+option pane moved a whole item, and a scroll bar a whole page, for each event, however small.
+
+Now these three gadgets add the distances up until a whole step is there, each gadget for itself. The rest
+is dropped when the direction turns. Panes in a scroller still scroll by the distance itself, so that a
+touchpad scrolls them smoothly.
+
+### Behaviour changes that applications will notice
+
+- The value of a slider keeps its type of number when the wheel moves it.
+- With `:number-of-quanta` a step of the wheel goes to the next quantum. Before, the wheel ignored it.
+- A sideways turn over a scroll bar does not turn pages any more.
+
+`:decimal-places` is only for the display of the value, as before. A slider from 0 to 1 without quanta
+still goes from one end to the other with one step.
+
+Franz CLIM ignores events of the wheel. Genera was not asked.
+
+The replay `slider-wheel` turns the wheel over an integer slider. Three properties turn it over an option
+pane, a slider and a scroll bar by random distances whose sum is known, with 3 planted defects.
+
+## A second press on a scroll bar
+
+A press on an arrow of a scroll bar draws the arrow pressed. A second press without a release between
+them, on the thumb of the same bar, began to drag, and nobody painted the arrow again. Now a press first
+ends the one before as if it had been released: the bar is painted again, and a drag calls the
+value-changed callback.
+
+`robust.raster.window-equals-repaint` found this; its new pin has the two presses. Without the change 84
+pixels differ from a full repaint.

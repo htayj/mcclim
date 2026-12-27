@@ -18,7 +18,10 @@
     :reader allow-line-breaks
     :initarg :allow-line-breaks) ; single line?
    (activation-gestures :accessor activation-gestures
-                        :initarg :activation-gestures))
+                        :initarg :activation-gestures)
+   (scroller :accessor text-gadget-scroller
+             :initform nil
+             :documentation "The scroller pane that was made with the gadget, or NIL."))
   (:default-initargs :allow-line-breaks t
                      :activation-gestures '()))
 
@@ -285,6 +288,11 @@
                (incf current-y line-height)))
       (map-over-lines #'draw-line (editor-buffer sheet)))))
 
+(defgeneric usual-text-size (gadget)
+  (:documentation "The columns and lines of GADGET if it was given NIL for them.")
+  (:method ((gadget text-editing-gadget))
+    (values 20 1)))
+
 (defmethod compose-space ((sheet text-editing-gadget) &key width height)
   (declare (ignore width height))
   (multiple-value-bind (buffer-w buffer-h)
@@ -295,8 +303,9 @@
     (let* ((text-style (medium-text-style sheet))
            (ts-w (text-style-width text-style sheet))
            (ts-h (text-style-height text-style sheet))
-           (min-w (* ts-w (text-editor-ncolumns sheet)))
-           (min-h (* ts-h (text-editor-nlines sheet)))
+           (min-w (* ts-w (or (text-editor-ncolumns sheet) (usual-text-size sheet))))
+           (min-h (* ts-h (or (text-editor-nlines sheet)
+                              (nth-value 1 (usual-text-size sheet)))))
            (result-w (max min-w buffer-w))
            (result-h (max min-h buffer-h)))
       (make-space-requirement
@@ -311,16 +320,36 @@
                      :allow-line-breaks nil
                      :activation-gestures *standard-activation-gestures*))
 
-(defun wrap-text-gadget-pane (realizer pane)
+(defun text-gadget-scroller-sizes (realizer pane)
   (with-sheet-medium-bound (pane (allocate-medium (port realizer) pane))
     (let ((space (compose-space pane)))
-      (wrap-clim-pane pane nil :scroll-bars
-                      `(nil :min-width ,(space-requirement-min-width space)
-                            :min-height ,(space-requirement-min-height space)
-                            :width ,(space-requirement-min-width space)
-                            :height ,(space-requirement-min-height space)
-                            :max-width ,(space-requirement-max-width space)
-                            :max-height ,(space-requirement-max-height space))))))
+      (list :min-width (space-requirement-min-width space)
+            :min-height (space-requirement-min-height space)
+            :width (space-requirement-min-width space)
+            :height (space-requirement-min-height space)
+            :max-width (space-requirement-max-width space)
+            :max-height (space-requirement-max-height space)))))
+
+(defun wrap-text-gadget-pane (realizer pane)
+  (let ((scroller (wrap-clim-pane pane nil :scroll-bars
+                                  (list* nil (text-gadget-scroller-sizes realizer pane)))))
+    (setf (text-gadget-scroller pane) scroller)))
+
+(defun resize-text-gadget-scroller (pane)
+  (when-let ((scroller (text-gadget-scroller pane))
+             (manager (frame-manager (pane-frame pane))))
+    (apply #'change-space-requirements scroller (text-gadget-scroller-sizes manager pane))
+    (note-first-size-options scroller)))
+
+(defmethod (setf gadget-columns) :after (columns (gadget text-editing-gadget))
+  (declare (ignore columns))
+  (setf (pane-space-requirement gadget) nil)
+  (resize-text-gadget-scroller gadget))
+
+(defmethod (setf gadget-lines) :after (lines (gadget text-editing-gadget))
+  (declare (ignore lines))
+  (setf (pane-space-requirement gadget) nil)
+  (resize-text-gadget-scroller gadget))
 
 (defmethod make-pane-1 :around
     (realizer frame (type (eql :text-field)) &rest initargs)
@@ -336,6 +365,9 @@
                      :ncolumns 20
                      ;; :end-of-line-action :wrap*
    ))
+
+(defmethod usual-text-size ((gadget text-editor-pane))
+  (values 20 6))
 
 (defmethod make-pane-1 :around
     (realizer frame (class (eql :text-editor)) &rest initargs)

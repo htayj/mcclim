@@ -134,6 +134,13 @@
 (defgeneric arm-gadget (gadget))
 (defgeneric disarm-gadget (gadget))
 
+(defgeneric end-gadget-press (gadget &key release-p)
+  (:documentation "End the press or drag of GADGET that is going on, if any, and show it. Only if
+RELEASE-P is true, call the callback that a release of the button would call.")
+  (:method (gadget &key release-p)
+    (declare (ignore gadget release-p))
+    nil))
+
 ;;;
 ;;; gadget subclasses
 ;;;
@@ -186,6 +193,13 @@
 (defmethod pane-default-text-style ((pane basic-gadget))
   (make-text-style :sans-serif nil nil))
 
+(defmethod (setf gadget-active-p) (value (gadget basic-gadget))
+  (unless (eq (and value t) (and (slot-value gadget 'active-p) t))
+    (if value
+        (activate-gadget gadget)
+        (deactivate-gadget gadget)))
+  value)
+
 (defmethod gadget-active-p :around ((gadget basic-gadget))
   (and (sheet-grafted-p gadget)
        (call-next-method)))
@@ -236,6 +250,7 @@
 (defmethod deactivate-gadget ((gadget basic-gadget))
   (with-slots (active-p) gadget
     (when active-p
+      (end-gadget-press gadget)
       (disarm-gadget gadget)
       (setf active-p nil)
       (note-gadget-deactivated (gadget-client gadget) gadget))))
@@ -333,8 +348,20 @@
 (defclass oriented-gadget ()
   ((orientation :type    (member :vertical :horizontal)
                 :initarg :orientation
-                :reader  gadget-orientation))
+                :accessor gadget-orientation))
   (:default-initargs :orientation :horizontal))
+
+(defun call-changing-gadget (gadget old new function)
+  "Call FUNCTION, which sets a value of GADGET that is OLD, unless NEW is the same, and show it."
+  (unless (eql old new)
+    (funcall function)
+    (when (panep gadget)
+      (note-pane-contents-changed gadget)))
+  new)
+
+(defmethod (setf gadget-orientation) :around (orientation (gadget oriented-gadget))
+  (check-type orientation (member :vertical :horizontal))
+  (call-changing-gadget gadget (gadget-orientation gadget) orientation #'call-next-method))
 
 (defclass oriented-gadget-mixin (oriented-gadget)
   ;; Try to be compatible with Lispworks' CLIM.
@@ -366,6 +393,12 @@
 
 (defmethod gadget-alignment ((gadget labelled-gadget-mixin))
   (gadget-label-align-x gadget))
+
+(defmethod (setf gadget-alignment) (alignment (gadget labelled-gadget-mixin))
+  (check-type alignment (member :left :center :right))
+  (unless (eq alignment (gadget-label-align-x gadget))
+    (setf (gadget-label-align-x gadget) alignment))
+  alignment)
 
 (defmethod (setf gadget-label-align-x) :after (value (gadget labelled-gadget-mixin))
   (declare (ignore value))
