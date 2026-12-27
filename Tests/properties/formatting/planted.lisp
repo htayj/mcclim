@@ -108,3 +108,11 @@
             (setf (climi::stream-page-region stream)
                   (climi::make-bounding-rectangle x1 (1- y1) x2 y2)))
           region))))
+
+(define-planted-defect formatting.recording-measures-in-the-default-style
+    (:suite :mcclim.properties.formatting
+     :method (climb:text-size (climi::standard-output-recording-stream t)))
+  (lambda (stream string &rest arguments &key text-style &allow-other-keys)
+    (if (and (stream-recording-p stream) (null text-style))
+        (apply #'call-original stream string :text-style *default-text-style* arguments)
+        (apply #'call-original stream string arguments))))

@@ -883,47 +883,22 @@ add output recording facilities. It is not instantiable."))
 ;;; Text metrics are heavily dependent on the port, so we must use the
 ;;; specialized medium allocated by it. -- jd 2024-11-13
 
+(defmethod invoke-with-metrics-medium
+    (continuation (stream standard-output-recording-stream))
+  (if-let ((medium (%sheet-medium stream)))
+    (funcall continuation medium)
+    (with-output-recording-options (stream :record nil :draw t)
+      (call-next-method))))
+
 (defmethod text-bounding-rectangle*
     ((self standard-output-recording-stream) string &rest args &key text-style &allow-other-keys)
   (let ((text-style (merge-text-styles text-style (medium-merged-text-style self))))
-    (with-output-recording-options (self :record nil :draw t)
-      (apply #'call-next-method self string :text-style text-style args))))
+    (apply #'call-next-method self string :text-style text-style args)))
 
 (defmethod text-size
     ((self standard-output-recording-stream) string &rest args &key text-style &allow-other-keys)
   (let ((text-style (merge-text-styles text-style (medium-merged-text-style self))))
-    (with-output-recording-options (self :record nil :draw t)
-      (apply #'call-next-method self string :text-style text-style args))))
-
-(defmethod text-style-ascent
-    (ts (self standard-output-recording-stream))
-  (declare (ignore ts))
-  (with-output-recording-options (self :record nil :draw t)
-    (call-next-method)))
-
-(defmethod text-style-descent
-    (ts (self standard-output-recording-stream))
-  (declare (ignore ts))
-  (with-output-recording-options (self :record nil :draw t)
-    (call-next-method)))
-
-(defmethod text-style-width
-    (ts (self standard-output-recording-stream))
-  (declare (ignore ts))
-  (with-output-recording-options (self :record nil :draw t)
-    (call-next-method)))
-
-(defmethod text-style-height
-    (ts (self standard-output-recording-stream))
-  (declare (ignore ts))
-  (with-output-recording-options (self :record nil :draw t)
-    (call-next-method)))
-
-(defmethod text-style-character-width
-    (ts (self standard-output-recording-stream) char)
-  (declare (ignore ts char))
-  (with-output-recording-options (self :record nil :draw t)
-    (call-next-method)))
+    (apply #'call-next-method self string :text-style text-style args)))
 
 (defmethod invoke-with-clipping-region
     ((sheet output-recording-stream) continuation region)

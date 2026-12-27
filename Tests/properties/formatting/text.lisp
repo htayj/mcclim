@@ -559,6 +559,35 @@ look inside a match unless INSIDE-MATCHES."
         (holds (= advance width))
         (holds (= advance delta))))))
 
+(defun formatting-measures (stream string style character-style)
+  "All that STREAM tells about STRING in STYLE, or in the current style, and about
+CHARACTER-STYLE."
+  (append (multiple-value-list (text-size stream string :text-style style))
+          (multiple-value-list (climb:text-bounding-rectangle* stream string :text-style style))
+          (list (text-style-ascent character-style stream)
+                (text-style-descent character-style stream)
+                (text-style-height character-style stream)
+                (text-style-width character-style stream)
+                (stream-character-width stream #\W character-style))))
+
+(defproperty formatting.text-size.recording-changes-nothing
+    ((string (gen-ascii-string)) (outer (gen-text-style)) (inner (gen-text-style))
+     (argument (frequency (1 nil) (2 (gen-text-style)))))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (with-text-style (stream (realize outer))
+      (with-text-style (stream (realize inner))
+        (write-string "x" stream)
+        (let* ((style (when argument (realize argument)))
+               (whole-style (merge-text-styles style (climi::medium-merged-text-style stream)))
+               (recorded (formatting-measures stream string style whole-style))
+               (position (stream-cursor-position stream)))
+          (holds (stream-recording-p stream))
+          (holds (equalp recorded
+                         (with-output-recording-options (stream :record nil :draw t)
+                           (formatting-measures stream string whole-style whole-style))))
+          (holds (= position (stream-cursor-position stream))))))))
+
 (defproperty formatting.page.text-starts-at-the-margins
     ((width (gen-integer-in 1 60)) (height (gen-integer-in 1 60))
      (margins (tuple (gen-integer-in 0 20) (gen-integer-in 0 20)
