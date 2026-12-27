@@ -173,3 +173,11 @@
 (define-regression redisplay.all-new-reaches-the-bodies-inside.many-rows
     redisplay.all-new-reaches-the-bodies-inside
   (t nil) 14 1)
+
+(define-regression redisplay.ordinary-record-is-replayed.leaf
+    redisplay.ordinary-record-is-replayed
+  :leaf 0 5 5)
+
+(define-regression redisplay.ordinary-record-is-replayed.group-with-a-cache
+    redisplay.ordinary-record-is-replayed
+  :cached 0 5 5)

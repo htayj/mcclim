@@ -653,6 +653,13 @@ somewhere else gets a new outline there."
              erases moves draws erase-overlapping move-overlapping))))))
   (force-output stream))
 
+(defmethod redisplay-output-record ((record output-record)
+                                    (stream updating-output-stream-mixin)
+                                    &optional check-overlapping x y parent-x parent-y)
+  (declare (ignore check-overlapping x y parent-x parent-y))
+  (replay record stream)
+  (force-output stream))
+
 ;;; X and Y are relative to the parent of the record. PARENT-X and PARENT-Y stand in
 ;;; for the position of the parent.
 (defun redisplay-start-position (record x y parent-x parent-y)

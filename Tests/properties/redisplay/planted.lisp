@@ -162,3 +162,8 @@
   (lambda (map record)
     (climi::delete-from-map map (output-record-unique-id record)
                             (climi::output-record-id-test record))))
+
+(define-planted-defect redisplay.ordinary-record-is-left-out
+    (:suite :mcclim.properties.redisplay
+     :method (redisplay-output-record (output-record climi::updating-output-stream-mixin)))
+  (constantly nil))
