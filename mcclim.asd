@@ -310,6 +310,7 @@ interface management system."
                                            (:file "fault-planted")
                                            (:file "fault-regressions")
                                            (:file "growth")
+                                           (:file "covered")
                                            (:file "command-loop")
                                            (:file "threads")
                                            (:file "thread-planted")

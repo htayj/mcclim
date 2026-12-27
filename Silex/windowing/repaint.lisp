@@ -298,12 +298,90 @@ A slanted edge gets the same pixels from every repaint only if it is drawn whole
       (sheet-region sheet)
       (region-intersection region (sheet-visible-region sheet))))
 
+;;; A repaint of a window goes through all sheets that lie on top of each other. The
+;;; background of a sheet is not painted where a child paints its own right after it.
+
+(defparameter *repainting-classes*
+  '(basic-sheet sheet-with-medium-mixin mirrored-sheet-mixin always-repaint-background-mixin
+    basic-pane output-recording-stream)
+  "The classes with methods around a repaint that never leave out the background.")
+
+(defun class-repaints-background-p (class)
+  "Whether a repaint paints the background of each instance of CLASS. A method of a program
+that runs before ours or in place of it could leave it out."
+  (flet ((harmless-p (function method)
+           (let ((specializer (first (c2mop:method-specializers method))))
+             (if (typep specializer 'class)
+                 (or (member (class-name specializer) *repainting-classes*)
+                     (not (subtypep class specializer))
+                     (and (eq function #'handle-repaint)
+                          (member (method-qualifiers method) '(() (:after)) :test #'equal)))
+                 (not (typep (c2mop:eql-specializer-object specializer) class))))))
+    (loop for function in (list #'handle-repaint #'repaint-sheet)
+          always (every (lambda (method) (harmless-p function method))
+                        (c2mop:generic-function-methods function)))))
+
+(defvar *classes-that-repaint-background*
+  (trivial-garbage:make-weak-hash-table :weakness :key :test #'eq :synchronized t)
+  "For each class what CLASS-REPAINTS-BACKGROUND-P depends on, and its value.")
+
+(defun repaints-background-p (sheet)
+  (let* ((class (class-of sheet))
+         (known (gethash class *classes-that-repaint-background*))
+         (now (list (c2mop:generic-function-methods #'handle-repaint)
+                    (c2mop:generic-function-methods #'repaint-sheet)
+                    (c2mop:class-precedence-list class))))
+    (declare (dynamic-extent now))
+    (if (and known (every #'eq now (cdr known)))
+        (car known)
+        (let ((value (class-repaints-background-p class)))
+          (setf (gethash class *classes-that-repaint-background*)
+                (cons value (copy-list now)))
+          value))))
+
+(defgeneric paints-its-region-p (sheet)
+  (:documentation "Whether a repaint of the parent of SHEET now covers the region of SHEET.")
+  (:method ((sheet basic-sheet))
+    nil)
+  (:method ((sheet always-repaint-background-mixin))
+    (and (sheet-enabled-p sheet)
+         (not (typep sheet 'never-repaint-background-mixin))
+         (not (sheet-direct-mirror sheet))
+         (not (member sheet *failed-repaints*))
+         (rectanglep (sheet-region sheet))
+         (typep (medium-background sheet) 'standard-color)
+         (repaints-background-p sheet))))
+
+(defparameter *most-covering-children* 8
+  "The number of children above which a sheet paints its background also below them.")
+
+(defun uncovered-area (sheet area)
+  "The part of AREA that no child of SHEET is going to paint. Only whole pixels count as
+covered."
+  (let ((children (sheet-children sheet))
+        (native (sheet-native-transformation sheet)))
+    (when (and children
+               (<= (length children) *most-covering-children*)
+               (translation-transformation-p native))
+      (dolist (child children)
+        (let ((child-native (compose-transformations native (sheet-transformation child))))
+          (when (and (translation-transformation-p child-native)
+                     (paints-its-region-p child))
+            (multiple-value-bind (x1 y1 x2 y2)
+                (whole-pixels* (transform-region child-native (sheet-region child)))
+              (when (and (< x1 x2) (< y1 y2))
+                (setf area (region-difference
+                            area
+                            (untransform-region native (make-rectangle* x1 y1 x2 y2))))))))))
+    area))
+
 ;;; Don't even think about using MEDIUM-CLEAR-AREA. -- jd 2025-03-05
 (defmethod handle-repaint :before ((sheet always-repaint-background-mixin) region)
   (when (typep sheet 'never-repaint-background-mixin)
     (return-from handle-repaint))
-  (draw-design sheet (background-area sheet region)
-               :ink (compose-over (medium-background sheet) +black+)))
+  (let ((area (uncovered-area sheet (background-area sheet region))))
+    (unless (region-equal area +nowhere+)
+      (draw-design sheet area :ink (compose-over (medium-background sheet) +black+)))))
 
 ;;; Integration with region and transformation changes
 (defparameter *skip-repaint-p* nil)
