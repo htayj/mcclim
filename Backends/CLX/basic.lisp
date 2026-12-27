@@ -94,7 +94,7 @@
       (values x y))))
 
 (clim-sys:defmethod* (setf pointer-screen-position) (x y (pointer clx-basic-pointer))
-  (xlib:warp-pointer (pointer-root-window pointer) (round x) (round y)))
+  (xlib:warp-pointer (pointer-root-window pointer) (round-coordinate x) (round-coordinate y)))
 
 (defmethod set-sheet-pointer-cursor
     ((port clx-basic-port) (sheet mirrored-sheet-mixin) cursor)

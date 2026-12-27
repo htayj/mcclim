@@ -143,3 +143,19 @@
 (define-regression geometry.membership.boundaries-are-closed.strict-rectangle
     geometry.membership.boundaries-are-closed
     (:rect 0 0 1 1) (:tr 1 0 0 1 0 0))
+
+(define-regression geometry.composition.almost-level-edges.pin-1
+    geometry.composition.almost-level-edges
+  (0 1 4 9 2) (1 1 4 9 0))
+
+(define-regression geometry.line-stays-between-its-ends.no-difference
+    geometry.line-stays-between-its-ends
+  (:near-number 0 :integer) (:near-number 1 :ratio)
+  (:near-number 30 :integer) (:near-number 1 :single) nil)
+
+(define-regression geometry.composition.lines-with-ends-side-by-side.no-difference
+    geometry.composition.lines-with-ends-side-by-side
+  (:near-number 1 :ratio) (:near-number 1 :ratio)
+  (:near-number 1 :single) (:near-number 1 :single)
+  (:near-number 1 :ratio) (:near-number 1 :ratio)
+  (:near-number 1 :single) (:near-number 1 :single))

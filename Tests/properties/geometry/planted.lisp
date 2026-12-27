@@ -46,3 +46,10 @@
   (lambda (transformation angle)
     (declare (ignore transformation))
     angle))
+
+(define-planted-defect geometry.almost-level-edges-divide-by-zero
+    (:suite :mcclim.properties.geometry :function climi::restrict-line-on-y-interval*)
+  (lambda (x1 y1 x2 y2 top bottom)
+    (flet ((x-at (y)
+             (+ (* (- y y1) (/ (- x2 x1) (- y2 y1))) x1)))
+      (values (x-at top) top (x-at bottom) bottom))))

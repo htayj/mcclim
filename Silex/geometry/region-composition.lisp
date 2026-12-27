@@ -177,9 +177,9 @@
                        (region-contains-position-p ellipse-var p2x p2y))
                   line-var
                   (multiple-value-bind (x1 y1 x2 y2)
-                      (cond ((= (- p1x cx) (- p2x cx))
+                      (cond ((zerop (- (- p1x cx) (- p2x cx)))
                              (intersection-vline/ellipse ellipse-var p1x))
-                            ((= (- p1y cy) (- p2y cy))
+                            ((zerop (- (- p1y cy) (- p2y cy)))
                              (intersection-hline/ellipse ellipse-var p1y))
                             (t
                              (intersection-line/ellipse ellipse-var p1x p1y p2x p2y)))

@@ -77,9 +77,6 @@
         (is (equal '("old") (remove-duplicates (texts old) :test #'equal)))
         (is (equal '() (texts old)))))))
 
-(defun in-other-thread (function)
-  (sb-thread:join-thread (sb-thread:make-thread function)))
-
 (defun recorded-text-styles (stream)
   "The words in the history of STREAM and the size of the text style of each."
   (let ((words '()))
@@ -105,13 +102,13 @@
                (finish-output stream)))
         (set-size 10)
         (line "ten")
-        (in-other-thread (lambda () (set-size 20) (line "twenty")))
+        (call-in-own-process (lambda () (set-size 20) (line "twenty")))
         (line "frame-twenty")
         (with-text-style (stream (make-text-style :fix :roman 7))
-          (in-other-thread (lambda () (set-size 30)))
+          (call-in-own-process (lambda () (set-size 30)))
           (line "seven"))
         (line "thirty")
-        (in-other-thread (lambda () (line "other-thirty")))
+        (call-in-own-process (lambda () (line "other-thirty")))
         (is (equal '(("ten" 10) ("twenty" 20) ("frame-twenty" 20) ("seven" 7)
                      ("thirty" 30) ("other-thirty" 30))
                    (recorded-text-styles stream)))))))
@@ -123,10 +120,10 @@
           (new (make-instance 'climi::standard-tree-output-history)))
       (write-string "old" stream)
       (finish-output stream)
-      (in-other-thread (lambda () (setf (stream-output-history stream) new)))
+      (call-in-own-process (lambda () (setf (stream-output-history stream) new)))
       (write-string "new" stream)
       (finish-output stream)
-      (in-other-thread (lambda () (write-string "other" stream) (finish-output stream)))
+      (call-in-own-process (lambda () (write-string "other" stream) (finish-output stream)))
       (is (equal '("new" "other") (recorded-words new))))))
 
 (test ledger.gadget-setters.arguments
@@ -179,7 +176,7 @@
         (change first t)
         (is (null (focus-calls frame)))
         (is (equal `((first ,process :in)) (handled-focus-calls frame)))
-        (in-other-thread (lambda () (change first nil) (change second t)))
+        (call-in-own-process (lambda () (change first nil) (change second t)))
         (is (equal `((second ,process) (first ,process :out)) (handled-focus-calls frame)))
         (change second nil)
         (change first t)
@@ -244,7 +241,7 @@
         (pointer nil))
     (unwind-protect
          (progn
-           (in-other-thread
+           (call-in-own-process
             (lambda ()
               (let ((frame (make-application-frame
                             'watched-frame :frame-manager (find-frame-manager :port port))))

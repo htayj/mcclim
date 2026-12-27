@@ -275,6 +275,92 @@ may bound no area, in which case the region need not hold it."
   (geometry-check-pair operation a b)
   (geometry-check-pair operation b a))
 
+;;; An edge from a fraction to the float next to it is not level, but the difference of its
+;;; ends can be zero
+
+(defun geometry-almost-level-box (x y width height floats)
+  "A box whose four corners have the fraction Y / 3 or the float next to it."
+  (flet ((corner (x thirds index)
+           (make-point x (if (logbitp index floats)
+                             (coerce (/ thirds 3) 'single-float)
+                             (/ thirds 3)))))
+    (make-polygon (list (corner x y 0) (corner (+ x width) y 1)
+                        (corner (+ x width) (+ y height) 2) (corner x (+ y height) 3)))))
+
+(define-descriptor :near-number (thirds kind)
+  :valid (and (integerp thirds) (member kind '(:integer :ratio :single :double :next :previous)))
+  :realize (let ((number (/ thirds 3)))
+             (flet ((step-single (direction)
+                      (multiple-value-bind (significand exponent sign)
+                          (integer-decode-float (coerce number 'single-float))
+                        (* sign (scale-float (coerce (+ significand direction) 'single-float)
+                                             exponent)))))
+               (ecase kind
+                 (:integer (round number))
+                 (:ratio number)
+                 (:single (coerce number 'single-float))
+                 (:double (coerce number 'double-float))
+                 (:next (step-single 1))
+                 (:previous (if (zerop thirds) 0.0 (step-single -1)))))))
+
+(define-generator gen-geometry-near-number () (kind-predicate :near-number)
+  (tuple :near-number (frequency (3 (gen-member 1 100)) (1 (gen-integer-in -40 40)))
+         (gen-member :integer :ratio :single :double :next :previous)))
+
+(defproperty geometry.line-stays-between-its-ends
+    ((x1 (gen-geometry-near-number)) (y1 (gen-geometry-near-number))
+     (x2 (gen-geometry-near-number)) (y2 (gen-geometry-near-number))
+     (others (list (gen-geometry-near-number) :max-length 6)))
+    (:suite :mcclim.properties.geometry)
+  (let ((x1 (realize x1)) (y1 (realize y1)) (x2 (realize x2)) (y2 (realize y2)))
+    (when (/= y1 y2)
+      (classify (if (zerop (- y2 y1)) :no-difference :difference))
+      (loop for y in (list* y1 y2 (mapcar #'realize others))
+            when (or (<= y1 y y2) (<= y2 y y1))
+              do (let ((x (climi::restrict-line-on-y-interval* x1 y1 x2 y2 y y)))
+                   (holds (<= (min x1 x2) x (max x1 x2)))
+                   (when (= y y1) (holds (= x x1)))
+                   (when (= y y2) (holds (= x x2))))))))
+
+(defproperty geometry.composition.lines-with-ends-side-by-side
+    ((x1 (gen-geometry-near-number)) (y1 (gen-geometry-near-number))
+     (x2 (gen-geometry-near-number)) (y2 (gen-geometry-near-number))
+     (u1 (gen-geometry-near-number)) (v1 (gen-geometry-near-number))
+     (u2 (gen-geometry-near-number)) (v2 (gen-geometry-near-number)))
+    (:suite :mcclim.properties.geometry)
+  (let ((a (make-line* (realize x1) (realize y1) (realize x2) (realize y2)))
+        (b (make-line* (realize u1) (realize v1) (realize u2) (realize v2))))
+    (dolist (other (list b (make-polygon* '(-2 -3 45 -1 40 38 1 30))
+                         (make-ellipse* 1/3 1 9 0 0 5) (make-ellipse* 0 0 9 4 -2 5)))
+      (dolist (region (list (region-intersection a other) (region-union a other)
+                            (region-difference a other)))
+        (holds (regionp region))))))
+
+(defproperty geometry.composition.almost-level-edges
+    ((a (tuple (gen-integer-in -8 8) (gen-integer-in -30 30)
+               (gen-integer-in 1 12) (gen-integer-in 1 30) (gen-integer-in 0 15)))
+     (b (tuple (gen-integer-in -8 8) (gen-integer-in -30 30)
+               (gen-integer-in 1 12) (gen-integer-in 1 30) (gen-integer-in 0 15))))
+    (:suite :mcclim.properties.geometry)
+  (let* ((box-a (apply #'geometry-almost-level-box a))
+         (box-b (apply #'geometry-almost-level-box b))
+         (intersection (region-intersection box-a box-b))
+         (union (region-union box-a box-b))
+         (difference (region-difference box-a box-b)))
+    (flet ((inside-p (box x y)
+             (destructuring-bind (left top width height floats) box
+               (declare (ignore floats))
+               (and (< left x (+ left width)) (< top (* 3 y) (+ top height))))))
+      (loop for x from -17/2 to 21
+            do (loop for y from -61/6 to 21 by 1/3
+                     for in-a = (inside-p a x y)
+                     for in-b = (inside-p b x y)
+                     do (holds (eq (and in-a in-b)
+                                   (geometry-member-p intersection x y)))
+                        (holds (eq (or in-a in-b) (geometry-member-p union x y)))
+                        (holds (eq (and in-a (not in-b))
+                                   (geometry-member-p difference x y))))))))
+
 (defproperty geometry.composition.crossing-polygons
     ((operation (gen-geometry-operation)) (a (gen-polygon)) (b (gen-polygon)))
     (:suite :mcclim.properties.geometry)

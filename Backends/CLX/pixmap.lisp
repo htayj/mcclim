@@ -104,7 +104,7 @@
         (%combine-area (clx-drawable from-drawable)
                        (medium-gcontext to-drawable +background-ink+)
                        (round-coordinate from-x) (round-coordinate from-y)
-                       (round width) (round height)
+                       (round-coordinate width) (round-coordinate height)
                        (clx-drawable to-drawable)
                        (round-coordinate to-x) (round-coordinate to-y))))))
 
@@ -119,8 +119,8 @@
                      gcontext
                      (round-coordinate from-x)
                      (round-coordinate from-y)
-                     (round width)
-                     (round height)
+                     (round-coordinate width)
+                     (round-coordinate height)
                      to-drawable
                      (round-coordinate to-x)
                      (round-coordinate to-y)))))
@@ -131,7 +131,7 @@
     (%combine-area (clx-drawable from-drawable)
                    (medium-gcontext to-drawable +background-ink+)
                    (round-coordinate from-x) (round-coordinate from-y)
-                   (round width) (round height)
+                   (round-coordinate width) (round-coordinate height)
                    (clx-drawable to-drawable)
                    (round-coordinate to-x) (round-coordinate to-y))))
 
@@ -147,6 +147,6 @@
                      (xlib:create-gcontext :drawable to))))
     (%combine-area (clx-drawable from-drawable) gcontext
                    (round-coordinate from-x) (round-coordinate from-y)
-                   (round width) (round height)
+                   (round-coordinate width) (round-coordinate height)
                    to
                    (round-coordinate to-x) (round-coordinate to-y))))

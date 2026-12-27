@@ -413,3 +413,7 @@
     (call-original medium x1 y1 x2 y2
                    (and filled (rectilinear-transformation-p
                                 (climi::medium-device-transformation medium))))))
+
+(define-regression repaint.grown-pane-equals-repaint.pin-2
+  repaint.grown-pane-equals-repaint
+  :plain ((:transform :scaling) (:resize 102 21) (:transform :rotation)))

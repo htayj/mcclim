@@ -1214,19 +1214,11 @@ the conditions that were reported."
 
 ;;; The frame has to end in its own process, not in the one that asks for it.
 
-(defun fault-in-other-process (function)
-  (let ((errors '()))
-    (sb-thread:join-thread
-     (sb-thread:make-thread (lambda ()
-                              (handler-case (funcall function)
-                                (error (condition) (push condition errors))))))
-    (holds (null errors))))
-
 (defun fault-end-from-outside (frame exit)
-  (fault-in-other-process (lambda ()
-                            (ecase exit
-                              (:exit (frame-exit frame))
-                              (:destroy (destroy-frame frame))))))
+  (call-in-own-process (lambda ()
+                         (ecase exit
+                           (:exit (frame-exit frame))
+                           (:destroy (destroy-frame frame))))))
 
 (defproperty robust.null.exit-reaches-other-process ((context (gen-fault-context)))
     (:suite :mcclim.properties.robust :cost :stateful)
@@ -1313,7 +1305,7 @@ the conditions that were reported."
     (let ((threads
             (loop for frame in frames
                   collect (let ((frame frame))
-                            (sb-thread:make-thread
+                            (start-own-process
                              (lambda ()
                                (sb-thread:wait-on-semaphore start)
                                (flet ((count-frame ()
@@ -1324,6 +1316,6 @@ the conditions that were reported."
                                        do (disown-frame manager frame)
                                        count (/= (count-frame) 0)))))))))
       (sb-thread:signal-semaphore start (length threads))
-      (holds (every #'zerop (mapcar #'sb-thread:join-thread threads))
+      (holds (every #'zerop (mapcar #'join-own-process threads))
              "a frame is missing after it was adopted, or listed after it was disowned"))
     (holds (null (frame-manager-frames manager)))))

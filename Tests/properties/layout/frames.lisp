@@ -870,13 +870,15 @@ level, its state and how often its window opened, and a function that runs it ag
              (layout-wait (lambda () (= 2 (car arrived))) 1/5)))
       (layout-call-with-gates
        (lambda ()
-         (mapc #'sb-thread:join-thread
-               (loop repeat 2
-                     collect (sb-thread:make-thread
-                              (lambda ()
-                                (let ((clim-sys:*multiprocessing-p* t) (*layout-gate* #'gate))
-                                  (layout-run frame)
-                                  (sb-ext:atomic-incf (car returned))))))))))
+         (let ((processes
+                 (loop repeat 2
+                       collect (start-own-process
+                                (lambda ()
+                                  (let ((clim-sys:*multiprocessing-p* t) (*layout-gate* #'gate))
+                                    (unwind-protect (layout-run frame)
+                                      (sb-ext:atomic-incf (car returned)))))))))
+           (mapc #'sb-thread:join-thread processes)
+           (mapc #'join-own-process processes)))))
     (holds (= 1 (layout-leaving-runs frame)))
     (holds (eq (if (eq before :disowned) :disowned :disabled) (frame-state frame)))
     (layout-disown frame)))
@@ -892,8 +894,8 @@ level, its state and how often its window opened, and a function that runs it ag
                             (let ((clim-sys:*multiprocessing-p* t))
                               (multiple-value-list (layout-run frame)))))
                      (setf answer (if other-process
-                                      (sb-thread:join-thread (sb-thread:make-thread #'call)
-                                                             :timeout 5 :default :waits)
+                                      (join-own-process (start-own-process #'call)
+                                                        :timeout 5 :default :waits)
                                       (call))))
                    (holds (eq (if (eq before :shrunk) :shrunk :enabled) (frame-state frame)))
                    (frame-exit frame)))))
@@ -906,7 +908,7 @@ level, its state and how often its window opened, and a function that runs it ag
 (defproperty layout.run.frame-of-a-dead-process-runs-again
     ((before (gen-member :disowned :disabled :enabled :shrunk)))
     (:suite :mcclim.properties.layout :cost :heavy)
-  (let ((dead (sb-thread:make-thread (constantly nil)))
+  (let ((dead (start-own-process (constantly nil)))
         (frame (layout-make-leaving-frame before (layout-leave-by :frame-exit))))
     (sb-thread:join-thread dead)
     (setf (climi::frame-process frame) dead

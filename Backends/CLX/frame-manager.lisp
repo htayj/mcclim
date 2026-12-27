@@ -130,7 +130,7 @@ the size that the frame asks for, because a window manager may refuse any other 
       (setf (xlib:wm-normal-hints window)
             (xlib:make-wm-size-hints
              :user-specified-position-p (and x y)
-             :x (and x (round x)) :y (and y (round y))
+             :x (and x (round-coordinate x)) :y (and y (round-coordinate y))
              :width  (round width)
              :height (round height)
              :max-width (min 65535 (round (max width (space-requirement-max-width q))))
