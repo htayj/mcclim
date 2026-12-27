@@ -217,7 +217,7 @@
 
 (defmethod move-keeps-pixels-p ((pane clim-stream-pane))
   (and (growth-keeps-pixels-p pane)
-       (not (slot-used-by-other-process-p (stream-record-context pane) 'draw-p))))
+       (not (typep pane 'sheet-mute-repainting-mixin))))
 
 (defmethod move-keeps-pixels-p ((pane spacing-pane))
   (every (lambda (child)

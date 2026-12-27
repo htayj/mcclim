@@ -2106,7 +2106,6 @@
    #:define-class-with-dynamic-slots
    #:class-with-dynamic-slots
    #:object-with-dynamic-slots
-   #:slot-used-by-other-process-p
    #:slot-dlet))
 
 (defpackage :clim-extensions

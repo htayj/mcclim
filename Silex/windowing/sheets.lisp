@@ -460,14 +460,42 @@ to ANCESTOR, which is one of them."
   (declare (ignore port-did-it))
   nil)
 
+;;; Another process may move a sheet while this one computes its place. DROP-CACHED-GEOMETRY
+;;; counts before it clears each slot, and goes from a slot to those computed from it, so
+;;; whoever stores a value computed from an old one sees a new count afterwards.
+(sb-ext:defglobal **geometry-changes** (list 0))
+(declaim (type cons **geometry-changes**))
+
+(defun geometry-changes ()
+  (sb-thread:barrier (:memory))
+  (car **geometry-changes**))
+
+(defmacro drop-cached-geometry (sheet &rest slots)
+  (once-only (sheet)
+    `(progn
+       ,@(loop for slot in slots
+               collect '(sb-ext:atomic-incf (car **geometry-changes**))
+               collect `(setf (slot-value ,sheet ',slot) nil)))))
+
+(defmacro cache-geometry ((sheet slot) form)
+  "Store the value of FORM in SLOT, unless a sheet changed meanwhile. Return the value."
+  (with-gensyms (changes value)
+    (once-only (sheet)
+      `(let* ((,changes (geometry-changes))
+              (,value ,form))
+         (setf (slot-value ,sheet ',slot) ,value)
+         (unless (eql ,changes (geometry-changes))
+           (setf (slot-value ,sheet ',slot) nil))
+         ,value))))
+
 ;;; KLUDGE we don't cache native geometry for mirrors.
 ;;; c.f UPDATE-MIRROR-GEOMETRY.
 (defmethod sheet-native-transformation :around ((sheet basic-sheet))
   (or (%sheet-native-transformation sheet)
       (if (typep sheet 'mirrored-sheet-mixin)
           (call-next-method)
-          (setf (%sheet-native-transformation sheet)
-                (call-next-method)))))
+          (cache-geometry (sheet native-transformation)
+            (call-next-method)))))
 
 ;;; KLUDGE we don't cache native geometry for mirrors.
 ;;; c.f UPDATE-MIRROR-GEOMETRY.
@@ -475,8 +503,8 @@ to ANCESTOR, which is one of them."
   (or (%sheet-native-region sheet)
       (if (typep sheet 'mirrored-sheet-mixin)
           (call-next-method)
-          (setf (%sheet-native-region sheet)
-                (call-next-method)))))
+          (cache-geometry (sheet native-region)
+            (call-next-method)))))
 
 (defmethod sheet-native-transformation ((sheet basic-sheet))
   (if-let ((parent (sheet-parent sheet)))
@@ -497,8 +525,8 @@ to ANCESTOR, which is one of them."
 
 (defmethod sheet-device-transformation :around ((sheet basic-sheet))
   (or (slot-value sheet 'device-transformation)
-      (setf (slot-value sheet 'device-transformation)
-            (call-next-method))))
+      (cache-geometry (sheet device-transformation)
+        (call-next-method))))
 
 (defmethod sheet-device-transformation ((sheet basic-sheet))
   (compose-transformations
@@ -507,8 +535,8 @@ to ANCESTOR, which is one of them."
 
 (defmethod sheet-device-region :around ((sheet basic-sheet))
   (or (slot-value sheet 'device-region)
-      (setf (slot-value sheet 'device-region)
-            (call-next-method))))
+      (cache-geometry (sheet device-region)
+        (call-next-method))))
 
 (defmethod sheet-device-region ((sheet basic-sheet))
   (region-intersection
@@ -517,25 +545,19 @@ to ANCESTOR, which is one of them."
                      (medium-clipping-region sheet))))
 
 (defmethod invalidate-cached-transformations ((sheet basic-sheet))
-  (with-slots (native-transformation device-transformation) sheet
-    (setf native-transformation nil
-          device-transformation nil))
+  (drop-cached-geometry sheet native-transformation device-transformation)
   (mapc #'invalidate-cached-transformations (sheet-children sheet)))
 
 (defmethod invalidate-cached-regions ((sheet basic-sheet))
-  (with-slots (native-region device-region) sheet
-    (setf native-region nil
-          device-region nil))
+  (drop-cached-geometry sheet native-region device-region)
   (mapc #'invalidate-cached-regions (sheet-children sheet)))
 
 (defmethod %invalidate-cached-device-transformations ((sheet basic-sheet))
-  (with-slots (device-transformation) sheet
-    (setf device-transformation nil))
+  (drop-cached-geometry sheet device-transformation)
   (mapc #'%invalidate-cached-device-transformations (sheet-children sheet)))
 
 (defmethod %invalidate-cached-device-regions ((sheet basic-sheet))
-  (with-slots (device-region) sheet
-    (setf device-region nil))
+  (drop-cached-geometry sheet device-region)
   (mapc #'%invalidate-cached-device-regions (sheet-children sheet)))
 
 ;;; FIXME we should split the request and update parts of the geometry change
@@ -804,7 +826,7 @@ mirror and not reported yet, the oldest first.")
    (repaint-count
     :initform 0
     :type fixnum
-    :documentation "Changes when a repaint starts and when it ends.")
+    :documentation "Changes when a repaint starts, when it ends and when pixels are moved.")
    (repaint-depth
     :initform 0
     :type fixnum)))
@@ -830,8 +852,14 @@ mirror and not reported yet, the oldest first.")
         (incf repaint-count)
         (decf repaint-depth)))))
 
+(defun note-mirror-moved (sheet)
+  (with-slots (move-count repaint-count) sheet
+    (incf repaint-count)
+    (incf move-count)))
+
 (defun sheet-mirror-repaints (sheet)
-  "A value that differs after a repaint of the mirrored SHEET. NIL during one."
+  "A value that differs after a repaint of the mirrored SHEET or a move of its pixels. NIL
+during a repaint."
   (with-slots (repaint-count repaint-depth) sheet
     (let ((count repaint-count))
       (and (zerop repaint-depth) count))))
@@ -911,8 +939,7 @@ that its mirror was mapped or unmapped.")
     (set-mirror-icon port sheet new-value)))
 
 (defmethod invalidate-cached-transformations ((sheet mirrored-sheet-mixin))
-  (with-slots (device-transformation) sheet
-    (setf device-transformation nil))
+  (drop-cached-geometry sheet device-transformation)
   (mapc #'invalidate-cached-transformations (sheet-children sheet)))
 
 ;;; Coordinate swizzling
