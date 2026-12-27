@@ -314,8 +314,8 @@
 
 (define-planted-defect repaint.scrolling-leaves-the-gap
     (:suite :mcclim.properties.repaint :function climi::move-pixels)
-  (lambda (sheet old new repaints)
-    (and (call-original sheet old new repaints) +nowhere+)))
+  (lambda (sheet parent old new repaints)
+    (and (call-original sheet parent old new repaints) +nowhere+)))
 
 (define-planted-defect repaint.growth-ignores-own-drawing
     (:suite :mcclim.properties.repaint :function climi::drawn-by-stream-methods-p)
