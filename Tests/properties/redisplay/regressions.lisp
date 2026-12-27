@@ -99,3 +99,47 @@
 (define-regression redisplay.a-direct-call-paints-at-once.one-block
     redisplay.a-direct-call-paints-at-once
   1 :draws)
+
+(define-regression redisplay.shows-what-a-repaint-shows.record-that-moves
+    redisplay.shows-what-a-repaint-shows
+  ((:piece 1 :translucent 1 5 5) (:piece 2 :translucent 2 10 8))
+  ((:piece-edit :place 0 20 20) (:piece-edit :place 0 5 5)) 5 t)
+
+(define-regression redisplay.shows-what-a-repaint-shows.order-that-changes
+    redisplay.shows-what-a-repaint-shows
+  ((:piece 1 :solid 1 5 5) (:piece 2 :solid 2 10 8)) ((:piece-edit :swap 0 1 0)) 5 t)
+
+(define-regression redisplay.shows-what-a-repaint-shows.record-that-draws-its-mark
+    redisplay.shows-what-a-repaint-shows
+  ((:piece 1 :marked 1 5 5) (:piece 2 :solid 2 30 30)) ((:piece-edit :mark 0 1 0)
+                                                       (:piece-edit :mark 0 2 0)) 5 t)
+
+(define-regression redisplay.shows-what-a-repaint-shows.highlighted-group-that-goes
+    redisplay.shows-what-a-repaint-shows
+  ((:piece 1 :solid 1 5 5) (:piece 2 :solid 2 30 30)) ((:piece-edit :highlight-group 0 0 0)) 5 t)
+
+(define-regression redisplay.shows-what-a-repaint-shows.other-record-erased-meanwhile
+    redisplay.shows-what-a-repaint-shows
+  ((:piece 1 :solid 1 5 5)) ((:piece-edit :stray 0 0 0)) 5 t)
+
+(define-regression redisplay.shows-what-a-repaint-shows.glyphs-that-overhang
+    redisplay.shows-what-a-repaint-shows
+  ((:piece 1 :written 0 15 10)) ((:piece-edit :value 0 1 0)) 5 t)
+
+(define-regression redisplay.paints-near-the-change.cached-cells
+    redisplay.paints-near-the-change
+  (1 1 1 1 1) 2 :cells)
+
+(define-regression redisplay.reported-change-is-shown.record-that-moves
+    redisplay.reported-change-is-shown
+  :move 2 30 30)
+
+(define-regression redisplay.shows-what-a-repaint-shows.outline-of-a-larger-record
+    redisplay.shows-what-a-repaint-shows
+  ((:piece 0 :solid 0 0 0))
+  ((:piece-edit :highlight 0 0 0) (:piece-edit :value 0 19 0) (:piece-edit :hide 0 0 0)) 9 t)
+
+(define-regression redisplay.shows-what-a-repaint-shows.outline-of-another-place
+    redisplay.shows-what-a-repaint-shows
+  ((:piece 1 :solid 0 0 0) (:piece 2 :translucent 0 0 0) (:piece 0 :written 0 0 0))
+  ((:piece-edit :hide 2 0 0) (:piece-edit :highlight 4 0 0) (:piece-edit :place 1 0 6)) 5 t)

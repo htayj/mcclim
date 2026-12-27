@@ -392,6 +392,24 @@ add output recording facilities. It is not instantiable."))
       (reset-stream-cursor stream cursor))
     (stream-add-dirty-region stream +everywhere+)))
 
+(defvar *redisplay-comparison* nil
+  "What the current redisplay compares the output with, if it does, a REDISPLAY-COMPARISON.")
+
+(defstruct redisplay-comparison
+  record stream places highlighted known-p
+  ;; The difference set, and the region that is painted for it.
+  sets region)
+
+(defun compared-by-redisplay-p (stream record)
+  "Whether the current redisplay finds out by itself what changes below RECORD."
+  (and *redisplay-comparison*
+       (eq stream (redisplay-comparison-stream *redisplay-comparison*))
+       (or (output-record-ancestor-p (redisplay-comparison-record *redisplay-comparison*)
+                                     record)
+           ;; The body of an old record runs before the record gets its new parent.
+           (and (typep record 'standard-updating-output-record)
+                (eq (output-record-dirty record) :delete)))))
+
 (defmethod stream-add-output-record
     ((stream standard-output-recording-stream) record)
   (let ((parent (stream-current-output-record stream)))
@@ -401,7 +419,8 @@ add output recording facilities. It is not instantiable."))
           (if (and (stream-drawing-p stream)
                    (typep stream 'sheet-mute-repainting-mixin))
               (stream-draw-output-record stream record)
-              (stream-add-dirty-region stream record)))
+              (unless (compared-by-redisplay-p stream parent)
+                (stream-add-dirty-region stream record))))
         (add-output-record record parent))))
 
 (defmethod erase-output-record ((records list) (stream standard-output-recording-stream)

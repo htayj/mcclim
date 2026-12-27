@@ -148,7 +148,8 @@
   "Like compute-new-output-records with an explicit displayer function."
   (check-type record standard-updating-output-record)
   (update-record-page-layout record stream)
-  (stream-add-dirty-region stream record)
+  (unless (compared-by-redisplay-p stream record)
+    (stream-add-dirty-region stream record))
   ;; We need to ensure that there is no open text line so that
   ;; WITH-NEW-OUTPUT-RECORD won't add the line as a SUB-RECORD when the line.
   (stream-close-text-output-record stream)
@@ -449,6 +450,184 @@
                                ,@(and parent-cache-p
                                       `(:parent-cache ,parent-cache))))))
 
+;;; What a redisplay paints
+;;;
+;;; The difference set speaks of whole records, and that of the outermost one is
+;;; always in it. To paint less, the records that draw are compared before and after:
+;;; which of them are new, gone or in another place. The rectangle around these is
+;;; painted. If the comparison may miss something, all of the record is painted.
+;;;
+;;; A record that a program changes in place is not noticed. The program has to
+;;; report it with NOTE-OUTPUT-RECORD-CHILD-CHANGED, or to repaint it.
+
+(defparameter *container-replay-classes*
+  '(compound-output-record block-output-record-mixin standard-table-output-record
+    standard-text-displayed-output-record)
+  "The classes whose methods of REPLAY-OUTPUT-RECORD draw the children and nothing else.")
+
+(defparameter *drawing-option-classes*
+  '(gs-ink-mixin gs-line-style-mixin gs-text-style-mixin gs-transformation-mixin
+    gs-layout-mixin))
+
+(defun replay-kind (record stream)
+  "How RECORD is drawn: :CONTAINER if only its children are, :DRAWING if it is drawn by
+itself in a way that depends on nothing else, or :UNKNOWN. A container may set the ink,
+because every record that is drawn sets its own."
+  (let ((container-p (typep record 'compound-output-record)))
+    (flet ((known-method-p (method)
+             (let* ((specializer (first (c2mop:method-specializers method)))
+                    (class (and (typep specializer 'class) (class-name specializer)))
+                    (qualifiers (method-qualifiers method)))
+               (cond ((equal qualifiers '(:after))
+                      (eq class 'basic-output-record))
+                     ((equal qualifiers '(:around))
+                      (if container-p
+                          (eq class 'gs-ink-mixin)
+                          (member class *drawing-option-classes*)))
+                     (qualifiers nil)
+                     (container-p (member class *container-replay-classes*))
+                     (t (and (not (eq class 'gadget-output-record))
+                             (eq (symbol-package class)
+                                 (load-time-value (find-package '#:clim-internals)))))))))
+      (let ((methods (compute-applicable-methods #'replay-output-record (list record stream))))
+        (cond ((or (null methods) (notevery #'known-method-p methods)) :unknown)
+              (container-p :container)
+              ((typep record 'gs-ink-mixin) :drawing)
+              (t :unknown))))))
+
+(defun invisible-record-p (record)
+  "Whether RECORD only takes up space, as the gutter of a cell does."
+  (and (typep record 'gs-ink-mixin)
+       (eq (graphics-state-ink record) +transparent-ink+)))
+
+(defun shown-places (root stream)
+  "The place and the number in the drawing order of each record below ROOT that draws, the
+outlines and places of the highlighted records, and whether every record is of a known kind."
+  (let ((places (make-hash-table :test #'eq))
+        (kinds (make-hash-table :test #'eq))
+        (highlighted '())
+        (known-p t)
+        (index -1))
+    (labels ((place (record)
+               (multiple-value-list (bounding-rectangle* record)))
+             (kind (record)
+               (alexandria:ensure-gethash (class-of record) kinds
+                                          (replay-kind record stream)))
+             (visit (record)
+               (when-let ((outline (and (typep record 'basic-output-record)
+                                        (get-property record :highlight))))
+                 (push (list record outline (place record)) highlighted))
+               (ecase (kind record)
+                 (:container (map-over-output-records #'visit record))
+                 (:drawing (unless (invisible-record-p record)
+                             (setf (gethash record places) (cons (incf index) (place record)))))
+                 (:unknown (setf known-p nil)
+                  (when (typep record 'compound-output-record)
+                    (map-over-output-records #'visit record))))))
+      (visit root))
+    (values places highlighted known-p)))
+
+(defun same-place-p (old new)
+  "Moving a record adds and subtracts offsets, which costs the last digits."
+  (and old new
+       (every (lambda (a b) (< (abs (- a b)) 1/1000)) old new)))
+
+(defun changed-places (old-places places)
+  "The old and the new places of the records that are new, gone or somewhere else."
+  (append (loop for record being each hash-key of old-places using (hash-value old)
+                unless (same-place-p (rest old) (rest (gethash record places)))
+                  collect (rest old))
+          (loop for record being each hash-key of places using (hash-value new)
+                unless (same-place-p (rest new) (rest (gethash record old-places)))
+                  collect (rest new))))
+
+(defun drawing-order-kept-p (old-places places)
+  "Whether the records that stay in their place are still drawn in the same order."
+  (let ((numbers (loop for record being each hash-key of places using (hash-value new)
+                       for old = (gethash record old-places)
+                       when (same-place-p (rest new) (rest old))
+                         collect (cons (first new) (first old)))))
+    (loop for ((nil . number) (nil . next)) on (sort numbers #'< :key #'car)
+          always (or (null next) (< number next)))))
+
+(defun left-outlines (old-highlighted highlighted)
+  "The outlines of the highlighted records that are gone or somewhere else. A record that is
+somewhere else gets a new outline there."
+  (loop for (record outline place) in old-highlighted
+        for new-place = (third (assoc record highlighted))
+        unless (same-place-p place new-place)
+          collect outline
+          and do (when new-place
+                   (set-property record :highlight (highlight-repaint-region record)))))
+
+(defun rectangle-around (places)
+  (if (null places)
+      +nowhere+
+      (loop for (x1 y1 x2 y2) in places
+            minimize x1 into left
+            minimize y1 into top
+            maximize x2 into right
+            maximize y2 into bottom
+            finally (return (make-bounding-rectangle left top right bottom)))))
+
+(defun compared-region (comparison)
+  "The rectangle around what is new, gone or in another place, or NIL if that is not certain."
+  (multiple-value-bind (places highlighted known-p)
+      (shown-places (redisplay-comparison-record comparison)
+                    (redisplay-comparison-stream comparison))
+    (let ((old-places (redisplay-comparison-places comparison))
+          (outlines (left-outlines (redisplay-comparison-highlighted comparison) highlighted)))
+      (dolist (outline outlines)
+        (stream-add-dirty-region (redisplay-comparison-stream comparison)
+                                 (bounding-rectangle outline)))
+      (when (and known-p
+                 (redisplay-comparison-known-p comparison)
+                 (null outlines)
+                 (drawing-order-kept-p old-places places))
+        (rectangle-around (changed-places old-places places))))))
+
+(defun surrounded-by-layout-p (record)
+  "Whether a record around RECORD may move it when it hears of the change."
+  (loop for parent = (output-record-parent record) then (output-record-parent parent)
+        while parent
+          thereis (typep parent '(or table-output-record item-list-output-record
+                                  graph-output-record text-displayed-output-record))))
+
+(defun note-compared-sets (&rest sets)
+  (when-let ((comparison *redisplay-comparison*))
+    (let ((region (compared-region comparison)))
+      (setf (redisplay-comparison-sets comparison) sets
+            (redisplay-comparison-region comparison)
+            (if (surrounded-by-layout-p (redisplay-comparison-record comparison))
+                nil
+                region)))))
+
+(defun invoke-with-redisplay-comparison (continuation record stream)
+  (let ((old-extent (copy-bounding-rectangle record))
+        (finished-p nil))
+    (multiple-value-bind (places highlighted known-p) (shown-places record stream)
+      (unwind-protect
+           (let ((*redisplay-comparison*
+                   (make-redisplay-comparison :record record :stream stream :places places
+                                              :highlighted highlighted :known-p known-p)))
+             (multiple-value-prog1 (funcall continuation)
+               (setf finished-p t)))
+        (unless finished-p
+          (stream-add-dirty-region stream old-extent)
+          (stream-add-dirty-region stream record))))))
+
+(defmacro with-redisplay-comparison ((record stream) &body body)
+  `(flet ((compare () ,@body))
+     (declare (dynamic-extent #'compare))
+     (invoke-with-redisplay-comparison #'compare ,record ,stream)))
+
+(defun compared-sets-region (stream &rest sets)
+  "What to paint for SETS if they are those of the current redisplay, or NIL."
+  (when-let ((comparison *redisplay-comparison*))
+    (and (eq stream (redisplay-comparison-stream comparison))
+         (every #'eq sets (redisplay-comparison-sets comparison))
+         (redisplay-comparison-region comparison))))
+
 (defun redisplay (record stream &key (check-overlapping t))
   (redisplay-output-record record stream check-overlapping))
 
@@ -466,15 +645,17 @@
         (compute-new-output-records/invoke-displayer record stream)
         (set-updating-output-status record :update)
         (return-from redisplay-output-record))
-      (with-stream-redisplaying (stream)
-        (compute-new-output-records record stream))
-      (multiple-value-bind (erases moves draws erase-overlapping move-overlapping)
-          (compute-difference-set record check-overlapping)
-        (let ((*stream-to-flush* stream))
-          (note-output-record-child-changed
-           (output-record-parent record) record :change
-           nil (old-bounds record) stream
-           erases moves draws erase-overlapping move-overlapping)))))
+      (with-redisplay-comparison (record stream)
+        (with-stream-redisplaying (stream)
+          (compute-new-output-records record stream))
+        (multiple-value-bind (erases moves draws erase-overlapping move-overlapping)
+            (compute-difference-set record check-overlapping)
+          (note-compared-sets erases moves draws erase-overlapping move-overlapping)
+          (let ((*stream-to-flush* stream))
+            (note-output-record-child-changed
+             (output-record-parent record) record :change
+             nil (old-bounds record) stream
+             erases moves draws erase-overlapping move-overlapping))))))
   (force-output stream))
 
 ;;; X and Y are relative to the parent of the record. PARENT-X and PARENT-Y stand in
@@ -597,7 +778,10 @@
                (add-region bbox))
       (loop for (nil bbox) in move-overlapping
             do (add-region bbox)))
-    (paint-redisplayed-region stream regions)))
+    (paint-redisplayed-region
+     stream (or (compared-sets-region stream erases moves draws
+                                      erase-overlapping move-overlapping)
+                regions))))
 
 
 ;;; Notification protocol for the record change propagation. The function
