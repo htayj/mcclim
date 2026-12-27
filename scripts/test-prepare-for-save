@@ -26,6 +26,7 @@ save() {
   fi
   flock "$build_cache/$checkout_id.lock" "${display[@]}" sbcl "${options[@]}" \
     --load "$MCCLIM_ROOT/scripts/setup.lisp" \
+    --eval '(asdf:load-system "mcclim")' \
     --eval '(asdf:load-system "mcclim/prepare-image")' \
     --eval '(push (quote clim-user::early-restart) sb-ext:*init-hooks*)' \
     --eval '(asdf:load-system "mcclim-sdl2")' \
