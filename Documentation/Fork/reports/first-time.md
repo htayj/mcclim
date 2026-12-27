@@ -202,6 +202,36 @@ classes above to five. It failed with 62 when source files also needed
 compiling. With compiled files alone we measured 50. After the change we
 measured one, for the generic function records.
 
+### Compiling and loading an application
+
+At `33c0f14b` we compiled five separate files after loading `clim-core`.
+We then loaded each compiled file in a fresh Lisp with the core already
+loaded. Each interval is for the application file alone. The first command
+trial built some prerequisites before starting its timer. Three trials
+per file and operation, SBCL 2.6.8 on a shared machine. The numbers are
+median process CPU ms including GC, and MB allocated, not retained space.
+The last column counts calls to `pcl-compile` per definition during
+compilation and during loading, not ordinary source compilation.
+
+| File | Compile ms | MB | Load ms | MB | PCL per definition, compile / load |
+|---|---:|---:|---:|---:|---:|
+| 50 presentation types with `present` and `accept` | 767 | 176.6 | 33.9 | 6.0 | 0.02 / 0 |
+| 50 commands | 284 | 61.0 | 76.3 | 23.0 | 0 / 1 |
+| 10 five-pane frames | 198 | 61.4 | 2.92 | 0.78 | 0 / 0 |
+| 50 command tables | 45 | 10.4 | 0.55 | 0.21 | 0 / 0 |
+| 50 keyboard gestures | 4.75 | 1.63 | 0.26 | 0.08 | 0 / 0 |
+
+Each type inherited from `integer`, printed the object and accepted an
+integer token in a textual view. Compiling the methods issued style
+warnings about the specializer types not being available yet. The single
+PCL compilation was for `make-specializer-form-using-class`. We checked
+printing and accepting all 50 types after loading. Each command took one
+positional integer and one keyword integer with a default, and had a menu
+entry and a distinct keystroke. Its command table was made before timing.
+The frames had four application panes with a line of text and one
+interactor. The command tables inherited from the global table. The last
+file defined Control and Meta key combinations.
+
 ### Would one compiled file help?
 
 We recorded the ordered file names from ASDF and replayed them with `load`,
