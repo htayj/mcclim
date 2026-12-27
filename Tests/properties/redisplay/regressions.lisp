@@ -157,3 +157,39 @@
   redisplay.shows-what-a-repaint-shows
   ((:piece 0 :solid 0 0 0) (:piece 1 :solid 1 4 4))
   ((:piece-edit :highlight 0 0 0) (:piece-edit :place 0 40 40) (:piece-edit :value 1 1 0)) 5 t)
+
+(define-regression redisplay.body-without-a-cache-value-runs.pin-1
+    redisplay.body-without-a-cache-value-runs
+  (5 12) :eql)
+
+(define-regression redisplay.body-without-a-cache-value-runs.pin-2
+    redisplay.body-without-a-cache-value-runs
+  (5 12) :always)
+
+(define-regression redisplay.all-new-runs-its-own-body-only.same-value-inside
+    redisplay.all-new-runs-its-own-body-only
+  ((t nil)) 2)
+
+(define-regression redisplay.all-new-runs-its-own-body-only.new-value-inside
+    redisplay.all-new-runs-its-own-body-only
+  ((t t) (nil t) (t nil)) 2)
+
+(define-regression redisplay.ordinary-record-is-replayed.leaf
+    redisplay.ordinary-record-is-replayed
+  :leaf 0 5 5)
+
+(define-regression redisplay.ordinary-record-is-replayed.group-with-a-cache
+    redisplay.ordinary-record-is-replayed
+  :cached 0 5 5)
+
+(define-regression redisplay.decached-record-is-not-found.two-tests
+    redisplay.decached-record-is-not-found
+  eq eql 1)
+
+(define-regression redisplay.output-after-a-clear-is-new.history
+    redisplay.output-after-a-clear-is-new
+  :history 1 2 1)
+
+(define-regression redisplay.output-after-a-clear-is-new.same-value-after-a-group
+    redisplay.output-after-a-clear-is-new
+  :group-in-group 1 1 2)

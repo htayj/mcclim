@@ -26,7 +26,7 @@ cp "$root"/scripts/{test,properties,parity-genera,gui-replay-all,environment.sh,
 cp "$root/Tests/parity/genera/run.lisp" "$tree/Tests/parity/genera"
 : > "$tree/scripts/warning-baseline.txt"
 
-for system in mcclim mcclim-raster-image mcclim-parity-genera silex drei-mcclim scigraph check-it; do
+for system in mcclim mcclim-raster-image mcclim-svg mcclim-parity-genera silex drei-mcclim scigraph check-it; do
   echo "(asdf:defsystem \"$system\")" > "$tree/$system.asd"
 done
 cat >> "$tree/mcclim.asd" <<'LISP'
@@ -66,6 +66,8 @@ cat > "$tree/stand-in.lisp" <<'LISP'
   (define-entries ("SILEX/TESTS" "RUN-TESTS") ("CLIM-TESTS" "RUN-TESTS")
     ("DREI-TESTS" "RUN-TESTS") ("SCIGRAPH.TEST" "RUN-TESTS")
     ("CLIM-PROPERTIES" "MAIN") ("MCCLIM-PARITY-GENERA" "RUN-TESTS")))
+
+(setf (fdefinition (intern "BACKEND-LOAD-SYSTEMS" "CLIM-PROPERTIES")) (constantly t))
 LISP
 
 checks=0 failures=0

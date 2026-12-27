@@ -121,3 +121,42 @@
                        (signum (- position other-position))))
              (holds (= (climi::cursor-compare cursor (cluffer:line other))
                        (signum (- line other-line)))))))
+
+;;; A key draws the lines that it changes and keeps the others
+
+(defun input-lines-drawn (editor function)
+  "How many lines the EDITOR draws while FUNCTION runs and the input is shown again."
+  (let ((count 0))
+    (redraw-input-buffer editor)
+    (sb-int:encapsulate 'climi::replay-input-line 'input-lines-drawn
+                        (lambda (function &rest arguments)
+                          (incf count)
+                          (apply function arguments)))
+    (unwind-protect (progn (funcall function)
+                           (redraw-input-buffer editor))
+      (sb-int:unencapsulate 'climi::replay-input-line 'input-lines-drawn))
+    count))
+
+(defproperty input.editor.a-key-draws-the-lines-that-it-changes
+    ((others (gen-integer-in 0 20)) (place (gen-integer-in 0 60))
+     (key (gen-member :character :motion :nothing)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (with-raster-image (pane :width 120 :height 100)
+    (block editing
+      (with-input-editing (pane)
+        (setf (climi::%stream-rescanning-p pane) nil
+              (input-editor-buffer pane)
+              (coerce (format nil "ab~{~%~A~}" (make-list others :initial-element "cd")) 'vector)
+              (stream-insertion-pointer pane)
+              (mod place (1+ (climi::stream-fill-pointer pane))))
+        (holds (= (1+ others) (cluffer:line-count (climi::editor-buffer pane))))
+        (classify key)
+        (let ((drawn (input-lines-drawn
+                      pane
+                      (lambda ()
+                        (ecase key
+                          (:character (input-send-text pane "x"))
+                          (:motion (input-send-command pane :backward))
+                          (:nothing))))))
+          (holds (= drawn (if (eq key :character) 1 0)) "~D lines are drawn" drawn))
+        (return-from editing)))))
