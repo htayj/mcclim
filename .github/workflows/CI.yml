@@ -159,3 +159,31 @@ jobs:
       with:
         name: gui-wm-sdl2
         path: gui-replays-output
+
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # It reports what became slower and blocks nothing.
+    continue-on-error: true
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - uses: cachix/install-nix-action@v31
+    - name: Build the development shell
+      run: nix develop -c sbcl --version
+    - name: Check the verdicts of the comparison
+      run: nix develop -c scripts/test-compare-speed
+    - name: Compare the speed with that of the merge base
+      env:
+        PUSHED_OVER: ${{ github.ref == 'refs/heads/master' && github.event.before || '' }}
+      run: |
+        base=${PUSHED_OVER:-$(git merge-base origin/master HEAD)}
+        [ "$base" != "$(git rev-parse HEAD)" ] || base=HEAD^
+        nix develop -c scripts/compare-speed --results speed-results --summary "$GITHUB_STEP_SUMMARY" "$base"
+    - name: Keep the numbers of each round
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: speed
+        path: speed-results

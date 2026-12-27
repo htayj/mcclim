@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Gives Tests/speed/compare.lisp the results of invented rounds and checks its verdict.
+
+source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
+trap 'rm -rf "$scratch"' EXIT
+
+failed=0
+rows() {
+  local side=$1 round=0
+  shift
+  for value in "$@"; do
+    round=$((round + 1))
+    printf 'Scroll\t%s\t%s\n' "$measure" "$value" > "$MCCLIM_SPEED_RESULTS/$side-$round.tsv"
+  done
+}
+
+# NAME STATUS TEXT MEASURE BASE-ROUNDS CANDIDATE-ROUNDS
+check() {
+  local name=$1 expected=$2 text=$3 measure=$4 status=0
+  export MCCLIM_SPEED_RESULTS="$scratch/$name"
+  mkdir "$MCCLIM_SPEED_RESULTS"
+  rows base $5
+  rows candidate $6
+  run_to_end sbcl --noinform --no-sysinit --no-userinit --non-interactive \
+    --load "$MCCLIM_ROOT/Tests/speed/compare.lisp" > "$scratch/report" 2>&1 || status=$?
+  if [ "$status" -eq "$expected" ] && grep -qF -- "$text" "$scratch/report"; then
+    echo "ok: $name"
+  else
+    echo "FAIL: $name, exit $status, not $expected with \"$text\""
+    cat "$scratch/report"
+    failed=1
+  fi
+}
+
+check same            0 "Nothing needs more" processor "10 11 12" "11 10 12"
+check slower          1 "**11.0 to 15.9**"   processor "10 11 12" "15.8 15.9 16"
+check one-slow-round  0 "Nothing needs more" processor "10 11 12" "11 40 12"
+check one-fast-round  0 "Nothing needs more" processor "10 11 12" "16 11 17"
+check faster          0 "Less than before"   processor "16 17 18" "10 11 12"
+check more-requests   1 "**100 to 112**"     requests  "100" "112"
+check few-requests    0 "Nothing needs more" requests  "100" "104"
+check fails-now       1 "fails now: broken"  failed    "" "broken"
+check fails-with-both 1 "also with the base" failed    "broken" "broken"
+check nothing         1 "There are no results" processor "" ""
+
+[ "$failed" -eq 0 ] && echo PASS
+exit "$failed"
