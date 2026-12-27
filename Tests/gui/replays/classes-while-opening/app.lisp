@@ -11,7 +11,7 @@
 
 (defun invalid-p (class)
   (sb-kernel:layout-invalid
-   (sb-kernel:classoid-layout (sb-kernel:find-classoid (class-name class)))))
+   (sb-kernel:classoid-layout (sb-kernel:layout-classoid (sb-pcl::class-wrapper class)))))
 
 (defun unprepared-classes ()
   (loop for class in (climi::classes-to-prepare '())
