@@ -177,6 +177,47 @@
   :row (list-pane :items ("ab" "cdefg" "h") :value "h") ((push-button :label "abc"))
   ((:fix :roman 14) (:serif :bold 9)) 0 nil)
 
+(define-regression layout.setter.gadget-setting.active layout.setter.gadget-setting
+  :active 0 0 (0 1) :row () nil)
+
+(define-regression layout.setter.gadget-setting.inactive-toggle-button
+  layout.setter.gadget-setting :active 1 0 (0 5) :row () nil)
+
+(define-regression layout.setter.gadget-setting.inactive-slider
+  layout.setter.gadget-setting :active 2 0 (0 1) :row () nil)
+
+(define-regression layout.setter.gadget-setting.inactive-list-pane
+  layout.setter.gadget-setting :active 3 0 (0 1) :row () t)
+
+(define-regression layout.setter.gadget-setting.slider layout.setter.gadget-setting
+  :orientation 0 0 (0 1) :row ((push-button :label "abc")) nil)
+
+(define-regression layout.setter.gadget-setting.radio-box layout.setter.gadget-setting
+  :orientation 2 0 (0 1) :column ((push-button :label "abc")) t)
+
+(define-regression layout.setter.gadget-setting.edge-rounded-to-two-floats
+  layout.setter.gadget-setting
+  :orientation 20 14 (0 5) :column
+  ((toggle-button :label "abc" :value t) (push-button :label "abc")) nil)
+
+(define-regression layout.setter.gadget-setting.alignment layout.setter.gadget-setting
+  :alignment 0 0 (1 2) :row () nil)
+
+(define-regression layout.setter.gadget-setting.indicator layout.setter.gadget-setting
+  :indicator-type 0 0 (0 1) :row () nil)
+
+(define-regression layout.setter.gadget-setting.columns layout.setter.gadget-setting
+  :columns 0 0 (1 2) :row ((push-button :label "abc")) nil)
+
+(define-regression layout.setter.gadget-setting.lines layout.setter.gadget-setting
+  :lines 0 0 (1 2) :column ((push-button :label "abc")) nil)
+
+(define-regression layout.setter.same-gadget-setting.active layout.setter.same-gadget-setting
+  :active 0 0)
+
+(define-regression layout.setter.same-gadget-setting.alignment
+  layout.setter.same-gadget-setting :alignment 0 1)
+
 (define-regression layout.setter.editable.pin-1 layout.setter.editable
   (text-field :value "abc") () t nil)
 
@@ -232,6 +273,219 @@
     layout.run.frame-of-a-dead-process-runs-again
   :disabled)
 
-(define-regression layout.gadget.wheel-moves-an-option-by-one.distance-in-floats
-    layout.gadget.wheel-moves-an-option-by-one
-  3 1 (1.0 -1.0 0.0))
+(define-regression layout.colors.order.options-of-the-frame layout.colors.order
+  (((push-button :label "abc") nil nil nil) ((title-pane :title-string "abc") nil nil nil)
+   ((label-pane :label "abc") nil nil nil))
+  (#.+white+ #.+black+ (:fix :bold 14)))
+
+(define-regression layout.colors.order.initargs-of-a-class-are-given layout.colors.order
+  (((own-color-pane :label "abc") nil nil nil) ((push-button :label "abc") nil #.+red+ nil)
+   ((push-button :label "abc") nil nil nil))
+  (#.+white+ #.+black+ nil))
+
+(define-regression layout.colors.texts-are-visible.white-field
+    layout.colors.texts-are-visible
+  (((text-field :value "abc") nil nil nil) ((list-pane :items ("ab" "h") :value "h") nil nil nil)
+   ((push-button :label "abc") nil nil nil))
+  (#.+white+ #.+black+ nil) 2)
+
+(define-regression layout.colors.texts-are-visible.selected-item
+    layout.colors.texts-are-visible
+  (((list-pane :items ("ab" "h") :value "h") #.+white+ #.+royalblue4+ nil)
+   ((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil))
+  (nil nil nil) 2)
+
+(define-regression layout.colors.setters-show-at-once.absent-panes
+    layout.colors.setters-show-at-once
+  (((application-pane :display-function display-color-text) nil nil nil)
+   ((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil))
+  (nil nil nil) (#.+white+ #.+black+ (:fix :bold 14)) t nil)
+
+(define-regression layout.colors.setters-show-at-once.present-panes
+    layout.colors.setters-show-at-once
+  (((application-pane :display-function display-color-text) nil nil nil)
+   ((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil))
+  (nil nil nil) (#.+white+ #.+black+ nil) nil nil)
+
+(define-regression layout.colors.setters-show-at-once.reinitialized
+    layout.colors.setters-show-at-once
+  (((application-pane :display-function display-color-text) nil nil nil)
+   ((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil))
+  (nil nil nil) (#.+white+ #.+black+ nil) nil t)
+
+(define-regression layout.colors.dialogs-take-them-from-the-calling-frame.pin
+    layout.colors.dialogs-take-them-from-the-calling-frame
+  (((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil)
+   ((push-button :label "abc") nil nil nil))
+  (nil nil nil) (#.+white+ #.+black+ nil))
+
+(define-regression layout.colors.recorded-output-follows-the-setter.written-before-and-between
+    layout.colors.recorded-output-follows-the-setter
+  ((:write nil) (:color #.+red+) (:write nil) (:write #.+green+) (:color #.+blue+)) nil)
+
+(define-regression layout.colors.recorded-output-follows-the-setter.of-the-frame
+    layout.colors.recorded-output-follows-the-setter
+  ((:write nil) (:color #.+red+) (:write nil) (:write #.+green+) (:color #.+blue+)) t)
+
+(define-regression layout.colors.panes-without-a-frame-answer.pin
+    layout.colors.panes-without-a-frame-answer
+  climi::push-button-pane)
+
+(define-regression layout.colors.accessors-of-a-program-are-its-own.pin
+    layout.colors.accessors-of-a-program-are-its-own
+  #.+red+ (:fix :bold 14))
+
+(define-regression layout.colors.initargs-of-a-program-reach-the-panes-too.pin
+    layout.colors.initargs-of-a-program-reach-the-panes-too
+  #.+red+ #.+black+)
+
+(define-regression layout.colors.inactive-texts-are-visible.white-on-black
+    layout.colors.inactive-texts-are-visible
+  (((push-button :label "abc") nil nil nil) ((scroll-bar :min-value 0 :max-value 9 :value 3 :thumb-size 3 :orientation :vertical) nil nil nil)
+   ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil nil))
+  (#.+white+ #.+black+ nil))
+
+(define-regression layout.colors.edges-are-shades-of-the-background.active
+    layout.colors.edges-are-shades-of-the-background
+  (((push-button :label "abc") nil nil nil) ((scroll-bar :min-value 0 :max-value 9 :value 3 :thumb-size 3 :orientation :vertical) nil nil nil)
+   ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil nil))
+  #.+white+ #.+royalblue4+ t)
+
+(define-regression layout.colors.edges-are-shades-of-the-background.inactive
+    layout.colors.edges-are-shades-of-the-background
+  (((push-button :label "abc") nil nil nil) ((scroll-bar :min-value 0 :max-value 9 :value 3 :thumb-size 3 :orientation :vertical) nil nil nil)
+   ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil nil))
+  #.+white+ #.+royalblue4+ nil)
+
+(define-regression layout.colors.usual-grey-gives-the-usual-picture.pin
+    layout.colors.usual-grey-gives-the-usual-picture
+  (((push-button :label "abc") nil nil nil) ((scroll-bar :min-value 0 :max-value 9 :value 3 :thumb-size 3 :orientation :vertical) nil nil nil)
+   ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil nil))
+  nil)
+
+(define-regression layout.colors.borders-follow-the-frame.pin
+    layout.colors.borders-follow-the-frame
+  #.+white+ #.+royalblue4+)
+
+(define-regression layout.colors.shades-by-the-source-of-the-background.own-color-of-the-frame
+    layout.colors.shades-by-the-source-of-the-background
+  #.+red+ #.+red+ nil)
+
+(define-regression layout.colors.the-last-setter-wins.setter
+    layout.colors.the-last-setter-wins
+  #.+white+ #.+red+ #.+black+ :setter)
+
+(define-regression layout.colors.the-last-setter-wins.repaint
+    layout.colors.the-last-setter-wins
+  #.+white+ #.+red+ #.+black+ :repaint)
+
+(define-regression layout.colors.hidden-panes-of-dialogs-follow.pin
+    layout.colors.hidden-panes-of-dialogs-follow
+  (nil nil nil) (#.+white+ #.+black+ (:fix :bold 14)) nil)
+
+(define-regression layout.colors.hidden-panes-of-dialogs-follow.shown-before
+    layout.colors.hidden-panes-of-dialogs-follow
+  (nil #.+blue+ nil) (nil #.+green+ (:fix :bold 20)) t)
+
+(define-regression layout.colors.media-of-other-processes-follow.nothing-set
+    layout.colors.media-of-other-processes-follow
+  (nil #.+blue+ nil) (#.+white+ #.+black+ nil) :nothing)
+
+(define-regression layout.colors.media-of-other-processes-follow.own-foreground
+    layout.colors.media-of-other-processes-follow
+  (nil #.+blue+ nil) (#.+white+ #.+black+ nil) :foreground)
+
+(define-regression layout.colors.media-of-other-processes-follow.own-background
+    layout.colors.media-of-other-processes-follow
+  (nil #.+blue+ nil) (#.+white+ #.+black+ nil) :background)
+
+(define-regression layout.colors.media-of-other-processes-follow.inside-options
+    layout.colors.media-of-other-processes-follow
+  (nil #.+blue+ nil) (#.+white+ #.+black+ nil) :options)
+
+(define-regression layout.colors.unsuitable-inks-change-nothing.setter
+    layout.colors.unsuitable-inks-change-nothing
+  (((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil)
+   ((push-button :label "abc") nil nil nil))
+  (nil nil nil) :flipping :background :setter)
+
+(define-regression layout.colors.unsuitable-inks-change-nothing.reinitialize
+    layout.colors.unsuitable-inks-change-nothing
+  (((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil)
+   ((push-button :label "abc") nil nil nil))
+  (nil nil nil) "red" :foreground :reinitialize)
+
+(define-regression layout.setter.text-size-is-checked.no-lines
+  layout.setter.text-size-is-checked :nlines nil)
+
+(define-regression layout.setter.text-size-is-checked.negative-lines
+  layout.setter.text-size-is-checked :nlines -1)
+
+(define-regression layout.setter.text-size-is-checked.pair
+  layout.setter.text-size-is-checked :ncolumns (3 :line))
+
+(define-regression layout.setter.gadget-setting.usual-lines layout.setter.gadget-setting
+  :lines 0 0 (3 1) :column ((push-button :label "abc")) nil)
+
+(define-regression layout.gadget.deactivation-ends-a-press.button
+  layout.gadget.deactivation-ends-a-press
+  (push-button :label "abc" :activate-callback note-gadget-call) 0 t t nil)
+
+(define-regression layout.gadget.deactivation-ends-a-press.thumb
+  layout.gadget.deactivation-ends-a-press
+  (scroll-bar :value 50 :min-value 0 :max-value 100 :thumb-size 20 :orientation :vertical
+              :height 200 :value-changed-callback note-gadget-call
+              :drag-callback note-gadget-call)
+  3 nil nil t)
+
+(define-regression layout.gadget.deactivation-ends-a-press.slider
+  layout.gadget.deactivation-ends-a-press
+  (slider :value 50 :min-value 0 :max-value 100 :orientation :horizontal
+          :value-changed-callback note-gadget-call :drag-callback note-gadget-call)
+  3 t nil nil)
+
+(define-regression layout.gadget.deactivation-ends-a-press.box-adjuster
+  layout.gadget.deactivation-ends-a-press (clim-extensions:box-adjuster-gadget) 0 nil t t)
+
+(define-regression layout.gadget.failing-client-leaves-no-old-look.button
+  layout.gadget.failing-client-leaves-no-old-look (push-button :label "abc") nil)
+
+(define-regression layout.gadget.failing-client-leaves-no-old-look.radio-box
+  layout.gadget.failing-client-leaves-no-old-look (radio-box :choices ("a" "bcd")) t)
+
+(define-regression layout.gadget.wheel-moves-an-option-by-whole-steps.ten-small-parts
+    layout.gadget.wheel-moves-an-option-by-whole-steps
+  3 1 ((1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single)))
+
+(define-regression layout.gadget.wheel-moves-an-option-by-whole-steps.direction-turns
+    layout.gadget.wheel-moves-an-option-by-whole-steps
+  3 1 ((9 :double) (-1 :double) (2 :double) (10 :single)))
+
+(define-regression layout.gadget.wheel-moves-a-slider-by-whole-steps.integer-stays-integer
+    layout.gadget.wheel-moves-a-slider-by-whole-steps
+  10 5 nil ((-10 :single)))
+
+(define-regression layout.gadget.wheel-moves-a-slider-by-whole-steps.quanta
+    layout.gadget.wheel-moves-a-slider-by-whole-steps
+  10 5 t ((-10 :single)))
+
+(define-regression layout.gadget.wheel-moves-a-slider-in-small-ranges.one-tenth
+    layout.gadget.wheel-moves-a-slider-in-small-ranges
+  0 1 5 :single ((-10 :single)))
+
+(define-regression layout.gadget.wheel-moves-a-slider-in-small-ranges.down-to-the-end
+    layout.gadget.wheel-moves-a-slider-in-small-ranges
+  -1 2.0 10 :single
+  ((10 :single) (10 :single) (10 :single) (10 :single) (10 :single)
+   (10 :single) (10 :single) (10 :single) (10 :single) (10 :single)))
+
+(define-regression layout.gadget.wheel-turns-pages-by-whole-steps.sideways-and-small
+    layout.gadget.wheel-turns-pages-by-whole-steps
+  ((0 :rational) (4 :single) (4 :single) (4 :single)))
+
+(define-regression layout.colors.setters-show-at-once.arrow-in-a-rounded-width
+    layout.colors.setters-show-at-once
+  (((push-button :label "abc") nil nil nil)
+   ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil (:fix :roman 5))
+   ((option-pane :items ("ab" "cdefg" "h") :value "h") nil nil nil))
+  (nil nil nil) (nil nil (:fix :roman 14)) t nil)

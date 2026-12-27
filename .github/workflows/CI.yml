@@ -52,6 +52,25 @@ jobs:
     - name: Run the property suites with a seed that no run had before
       run: nix develop -c scripts/properties --seed $((1000 + 10 * GITHUB_RUN_NUMBER + ${{ matrix.index }}))
 
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@v31
+    - name: Build the development shell
+      run: nix develop -c sbcl --version
+    - name: Run the backend suite on the backends with windows, with a seed that no run had before
+      run: >-
+        nix develop -c scripts/conformance --seed $((1007 + 10 * GITHUB_RUN_NUMBER))
+        --output conformance-output clx clx-fb sdl2
+    - name: Keep the logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: conformance
+        path: conformance-output
+
   planted:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -79,83 +98,158 @@ jobs:
       run: nix develop -c scripts/parity-genera
 
   gui-smoke:
+    # The jobs that are done sooner start first. At most 20 run at the same time.
+    needs: lint
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [ 1, 2, 3 ]
     steps:
     - uses: actions/checkout@v4
     - uses: cachix/install-nix-action@v31
     - name: Build the development shell
       run: nix develop -c sbcl --version
     - name: Run the GUI smoke case
+      if: matrix.share == 1
       run: nix develop -c scripts/gui-replay --output gui-output Tests/gui/smoke
     - name: Draw with the FreeType medium
+      if: matrix.share == 1
       run: nix develop -c scripts/test-freetype
     - name: Run the GUI replays
-      run: nix develop -c scripts/gui-replay-all --output gui-replays-output
+      run: >-
+        nix develop -c scripts/gui-replay-all --output gui-replays-output
+        --share ${{ matrix.share }}/${{ strategy.job-total }}
     - name: Keep logs and screenshots
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: gui-smoke
+        name: gui-smoke-${{ matrix.share }}
         path: |
           gui-output
           gui-replays-output
 
   gui-sdl2:
+    needs: lint
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [ 1, 2, 3 ]
     steps:
     - uses: actions/checkout@v4
     - uses: cachix/install-nix-action@v31
     - name: Build the development shell
       run: nix develop -c sbcl --version
     - name: Run the GUI smoke case on SDL2
+      if: matrix.share == 1
       run: nix develop -c scripts/gui-replay-all --backend sdl2 --output gui-output Tests/gui/smoke
     - name: Run the GUI replays on SDL2
-      run: nix develop -c scripts/gui-replay-all --backend sdl2 --output gui-replays-output
+      run: >-
+        nix develop -c scripts/gui-replay-all --backend sdl2 --output gui-replays-output
+        --share ${{ matrix.share }}/${{ strategy.job-total }}
     - name: Keep logs and screenshots
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: gui-sdl2
+        name: gui-sdl2-${{ matrix.share }}
         path: |
           gui-output
           gui-replays-output
 
   gui-wm-clx:
+    needs: lint
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     # Until every failure with a window manager is known.
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [ 1, 2, 3 ]
     steps:
     - uses: actions/checkout@v4
     - uses: cachix/install-nix-action@v31
     - name: Build the development shell
       run: nix develop -c sbcl --version
     - name: Run the GUI replays under openbox
-      run: nix develop -c scripts/gui-replay-all --wm openbox --output gui-replays-output
+      run: >-
+        nix develop -c scripts/gui-replay-all --wm openbox --output gui-replays-output
+        --share ${{ matrix.share }}/${{ strategy.job-total }}
     - name: Keep logs and screenshots
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: gui-wm-clx
+        name: gui-wm-clx-${{ matrix.share }}
         path: gui-replays-output
 
   gui-wm-sdl2:
+    needs: lint
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     # Until every failure with a window manager is known.
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [ 1, 2, 3 ]
     steps:
     - uses: actions/checkout@v4
     - uses: cachix/install-nix-action@v31
     - name: Build the development shell
       run: nix develop -c sbcl --version
     - name: Run the GUI replays under openbox on SDL2
-      run: nix develop -c scripts/gui-replay-all --backend sdl2 --wm openbox --output gui-replays-output
+      run: >-
+        nix develop -c scripts/gui-replay-all --backend sdl2 --wm openbox --output gui-replays-output
+        --share ${{ matrix.share }}/${{ strategy.job-total }}
     - name: Keep logs and screenshots
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: gui-wm-sdl2
+        name: gui-wm-sdl2-${{ matrix.share }}
         path: gui-replays-output
+
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # It reports what became slower and blocks nothing.
+    continue-on-error: true
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - uses: cachix/install-nix-action@v31
+    - name: Build the development shell
+      run: nix develop -c sbcl --version
+    - name: Check the verdicts of the comparison
+      run: nix develop -c scripts/test-compare-speed
+    - name: Compare the speed with that of the merge base
+      env:
+        PUSHED_OVER: ${{ github.ref == 'refs/heads/master' && github.event.before || '' }}
+      run: |
+        base=${PUSHED_OVER:-$(git merge-base origin/master HEAD)}
+        [ "$base" != "$(git rev-parse HEAD)" ] || base=HEAD^
+        nix develop -c scripts/compare-speed --results speed-results --summary "$GITHUB_STEP_SUMMARY" "$base"
+    - name: Keep the numbers of each round
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: speed
+        path: speed-results
+
+  saved-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+    - uses: cachix/install-nix-action@v31
+    - name: Restart images saved before and after opening windows
+      run: nix develop -c scripts/test-prepare-for-save --quick
+    - name: Refuse a saved FreeType handle
+      run: nix develop -c scripts/test-prepare-for-save freetype

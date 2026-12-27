@@ -1,4 +1,5 @@
 (load (merge-pathnames "setup.lisp" *load-truename*))
+(load (merge-pathnames "library-guard.lisp" *load-truename*))
 (in-package "FORK-SCRIPTS")
 
 (defvar *warnings* '())
@@ -12,19 +13,26 @@
              *warnings* :test #'string=)))
 
 (defun build ()
-  (dolist (system '("mcclim/test-util" "mcclim-raster-image" "check-it"))
-    (asdf:load-system system))
+  (mapc #'asdf:load-system (asdf:system-depends-on (asdf:find-system "mcclim/properties")))
   (assert-loaded-from-checkout)
-  (handler-bind ((warning #'record-warning))
-    (asdf:load-system "mcclim/properties" :force '("mcclim/properties")))
-  (format t "~&Warnings in the property system: ~D~%~{  ~A~%~}"
-          (length *warnings*) (reverse *warnings*))
-  (null *warnings*))
+  (let ((library (definitions))
+        (replaced '()))
+    (handler-bind ((warning #'record-warning))
+      (asdf:load-system "mcclim/properties" :force '("mcclim/properties")))
+    (setf replaced (replaced-definitions library))
+    (uiop:symbol-call "CLIM-PROPERTIES" "BACKEND-LOAD-SYSTEMS")
+    (format t "~&Warnings in the property system: ~D~%~{  ~A~%~}"
+            (length *warnings*) (reverse *warnings*))
+    (format t "~&Definitions of the library that the property system replaces: ~D~%~
+               ~:{  ~S (~(~A~))~%~}"
+            (length replaced) replaced)
+    (and (null *warnings*) (null replaced))))
 
 (defun run ()
   (let ((*standard-output* (make-broadcast-stream))
         (*error-output* (make-broadcast-stream)))
-    (asdf:load-system "mcclim/properties"))
+    (asdf:load-system "mcclim/properties")
+    (uiop:symbol-call "CLIM-PROPERTIES" "BACKEND-LOAD-SYSTEMS"))
   (assert-loaded-from-checkout)
   (uiop:symbol-call "CLIM-PROPERTIES" "MAIN"))
 

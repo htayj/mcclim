@@ -150,9 +150,13 @@
 (defparameter *size-option-slots*
   '(user-width user-min-width user-max-width user-height user-min-height user-max-height))
 
-(defmethod initialize-instance :after ((pane space-requirement-options-mixin) &key)
+(defun note-first-size-options (pane)
+  "The sizes that PANE has now are those that it gets again in a new layout."
   (setf (pane-first-size-options pane)
         (mapcar (curry #'slot-value pane) *size-option-slots*)))
+
+(defmethod initialize-instance :after ((pane space-requirement-options-mixin) &key)
+  (note-first-size-options pane))
 
 (defgeneric note-pane-in-new-layout (pane)
   (:documentation "Called when the layout of the frame changes and before PANE, which was made for

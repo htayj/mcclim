@@ -60,6 +60,9 @@ panes were not asked; Franz redisplays them (`clim/frames.lisp:1153`).
 
 ## Behaviour changes that applications will notice
 
+- `read-gesture` no longer returns motion, enter, exit and button release events, as on
+  Genera. They do not prolong its timeout. A program that wants them uses
+  `tracking-pointer`, or `event-read`. `stream-listen` answers at once and ignores them.
 - `stream-cursor-position`, and so `stream-line-column`, count text that was written but
   not displayed. Pretty-printed output may break lines at other places.
 - On a stream with an `after-line-break` function, asking for the cursor position ends

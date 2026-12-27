@@ -76,9 +76,28 @@
       (untransform-region (sheet-native-transformation sheet)
                           (sheet-native-visible-region sheet))))
 
+(defun left-over-p (sheet shown &rest regions)
+  "Whether SHOWN, what REGIONS of SHEET have in common, is less than one of 256 shades of a
+pixel wide or high, but none of REGIONS is."
+  (let ((native (sheet-native-transformation sheet)))
+    (flet ((thin (region)
+             (if (typep region 'bounding-rectangle)
+                 (with-bounding-rectangle* (:width width :height height)
+                     (transform-region native region)
+                   (list (< width 1/256) (< height 1/256)))
+                 '(nil nil))))
+      (apply #'some
+             (lambda (shown &rest regions) (and shown (notany #'identity regions)))
+             (thin shown) (mapcar #'thin regions)))))
+
 (defun sheet-repaint-region (sheet region)
-  (let ((visible (sheet-visible-region sheet)))
-    (region-intersection visible region)))
+  "The part of REGION to repaint. The common edge of two sheets may be rounded to two floats.
+What is left between them is not worth a repaint of the neighbour."
+  (let* ((visible (sheet-visible-region sheet))
+         (shown (region-intersection visible region)))
+    (if (left-over-p sheet shown visible region)
+        +nowhere+
+        shown)))
 
 (defvar *failed-repaints* '()
   "The sheets whose handlers did not return in earlier attempts.")

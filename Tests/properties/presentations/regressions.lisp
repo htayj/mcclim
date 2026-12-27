@@ -90,6 +90,9 @@
     presentations.any-text.expression
   "(")
 
+(define-regression presentations.translators.nil-priority.computed
+    presentations.translators.nil-priority 0)
+
 (define-regression presentations.translators.test-any-gesture.pin-1
     presentations.translators.test-any-gesture
   (:ptranslator (:ptype :integer) (:ptype :integer) 0 t t nil 0)
@@ -110,6 +113,9 @@
 (define-regression presentations.subtypep.implies-typep.integer-ignores-high-bound
     presentations.subtypep.implies-typep
     (:ptyped (:ptype :real) 0.0d0) (:ptyped (:ptype-range :real nil -1) -2 -1))
+
+(define-regression presentations.translators.menu-context.outer
+    presentations.translators.menu-context (integer 0 9))
 
 (define-regression presentations.translators.applicable.low-order-priority-ignored
     presentations.translators.applicable
@@ -154,6 +160,9 @@
 (define-regression presentations.translators.ties.own-table-first
     presentations.translators.ties
   ((:define 1 2) (:define 2 4) (:define 0 1)) 3)
+
+(define-regression presentations.translators.argument-names.mixed-case
+    presentations.translators.argument-names 3 4)
 
 (define-regression presentations.translators.identity.application-first
     presentations.translators.identity

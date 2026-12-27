@@ -120,6 +120,12 @@ the winding number changes by from the left to the right of the edge."
       (when (plusp (edges-count edges))
         (values edges min-x min-y max-x max-y)))))
 
+;; Keep the double floats in registers between the row and pixel operations.
+;; Otherwise even a straight edge boxes coordinates for every row it crosses.
+#+sbcl
+(declaim (inline change-profile pass-piece add-piece cut-into-pieces
+                 profile-coverage strip-coverage pixel-cuts pixel-coverage))
+
 (defun change-profile (row y change)
   (declare (type pixel-row row) (type double-float y) (type fixnum change)
            (optimize speed))

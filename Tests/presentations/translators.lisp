@@ -46,6 +46,40 @@
       (is-applicable 'real                                '(or real string))
       (is-applicable 'real                                '(or real number)))))
 
+(test presentation-translators.integer-contexts
+  "An integer translator in plain and compound contexts, as measured on Genera."
+  (define-command-table integer-contexts :inherit-from nil)
+  (let* ((tested nil)
+         (implicit (define-presentation-translator implicit-tester
+                       (integer integer integer-contexts) (object) object))
+         (definitive (define-presentation-translator definitive-tester
+                         (integer integer integer-contexts
+                          :tester ((object) (setf tested t)) :tester-definitive t)
+                         (object) object))
+         (ordinary (define-presentation-translator ordinary-tester
+                       (integer integer integer-contexts
+                        :tester ((object) (setf tested t)) :tester-definitive nil)
+                       (object) object)))
+    (loop for (context value expected)
+            in '((integer 5 (t t t))
+                 (integer 50 (t t t))
+                 ((integer 0 9) 5 (t t t))
+                 ((integer 0 9) 50 (t t nil))
+                 ((or (integer 0 9) string) 5 (nil nil nil))
+                 ((or (integer 0 9) string) 50 (nil nil nil))
+                 ((and integer (satisfies oddp)) 5 (nil nil nil))
+                 ((and integer (satisfies oddp)) 50 (nil nil nil)))
+          for presentation = (make-instance 'standard-presentation :object value :type 'integer)
+          do (loop for translator in (list implicit definitive ordinary)
+                   for result in expected
+                   do (setf tested nil)
+                      (is (eq result (test-presentation-translator
+                                      translator presentation context nil nil 0 0 :for-menu t))
+                          "~S on ~S in ~S" translator value context)
+                      (unless (eq translator implicit)
+                        (is (eq tested (first expected))
+                            "Tester of ~S on ~S in ~S" translator value context))))))
+
 (test presentation-translators.default-translator
   (flet ((applicable-p (object type context)
            (let ((type (expand-presentation-type-abbreviation type))

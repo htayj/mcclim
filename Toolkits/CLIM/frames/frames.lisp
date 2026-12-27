@@ -76,7 +76,7 @@
                                       presentation-history-mixin)
   ((name
     :initarg :name
-    :reader frame-name)
+    :accessor frame-name)
    (pretty-name
     :initarg :pretty-name
     :accessor frame-pretty-name)
@@ -181,6 +181,26 @@ disowns the frame if the value is :DESTROY.")
     :initarg :palette
     :initform nil
     :documentation "A palette, or NIL for the palette of the frame manager.")
+   ;; The panes ask the internal readers, so that a program can have an accessor with the
+   ;; name of an exported one for a purpose of its own.
+   (drawing-foreground
+    :initarg :foreground
+    :initform nil
+    :reader frame-foreground
+    :reader %frame-foreground
+    :documentation "The foreground of the panes that have no color of their own, or NIL.")
+   (drawing-background
+    :initarg :background
+    :initform nil
+    :reader frame-background
+    :reader %frame-background
+    :documentation "The background of the panes that have no color of their own, or NIL.")
+   (drawing-text-style
+    :initarg :text-style
+    :initform nil
+    :reader frame-text-style
+    :reader %frame-text-style
+    :documentation "The text style of the panes that have none of their own, or NIL.")
    (client-settings
     :accessor client-settings
     :initform nil)
@@ -256,6 +276,57 @@ disowns the frame if the value is :DESTROY.")
   (or (frame-calling-frame frame)
       (frame-manager frame)))
 
+(defmethod frame-drawing-colors ((frame standard-application-frame))
+  (let ((foreground (%frame-foreground frame))
+        (background (%frame-background frame)))
+    (if (or foreground background)
+        (values foreground background)
+        (frame-drawing-colors (frame-calling-frame frame)))))
+
+(defmethod frame-drawing-text-style ((frame standard-application-frame))
+  (let ((text-style (%frame-text-style frame))
+        (calling-style (frame-drawing-text-style (frame-calling-frame frame))))
+    (cond ((null text-style) calling-style)
+          ((null calling-style) (parse-text-style text-style))
+          (t (merge-text-styles text-style calling-style)))))
+
+;;; A pane cannot be drawn with every ink, and then every repaint would signal an error. So
+;;; the frame refuses these inks before it changes anything.
+(defun check-frame-ink (ink ground-p)
+  (unless (or (null ink)
+              (and (designp ink)
+                   (not (flipping-ink-p ink))
+                   (not (member ink (list +foreground-ink+ +background-ink+)))
+                   (or ground-p
+                       (not (typep ink '(or opacity region))))))
+    (error "~S cannot be the ~:[foreground~;background~] of the panes of a frame." ink ground-p)))
+
+(defmethod shared-initialize :before
+    ((frame standard-application-frame) slot-names &key foreground background)
+  (declare (ignore slot-names))
+  (check-frame-ink foreground nil)
+  (check-frame-ink background t))
+
+(defun change-frame-drawing (frame slot value)
+  (changing-space-requirements ()
+    (call-with-pane-drawing-change
+     (lambda () (setf (slot-value frame slot) value))
+     (lambda () (frame-drawing-panes frame))))
+  value)
+
+(defmethod (setf frame-foreground) (ink (frame standard-application-frame))
+  (check-frame-ink ink nil)
+  (change-frame-drawing frame 'drawing-foreground ink))
+
+(defmethod (setf frame-background) (ink (frame standard-application-frame))
+  (check-frame-ink ink t)
+  (change-frame-drawing frame 'drawing-background ink))
+
+(defmethod (setf frame-text-style) (text-style (frame standard-application-frame))
+  (when text-style
+    (parse-text-style text-style))
+  (change-frame-drawing frame 'drawing-text-style text-style))
+
 (defmethod frame-query-io ((frame standard-application-frame))
   (or (frame-standard-input frame)
       (frame-standard-output frame)))
@@ -318,7 +389,11 @@ disowns the frame if the value is :DESTROY.")
       (let ((process (frame-process frame)))
         (or (null process) (eq process (current-process))))
     (let ((*take-back-frame-options* (frame-options-keeper frame initargs)))
-      (call-next-method))))
+      (call-with-pane-drawing-change
+       #'call-next-method
+       (lambda ()
+         (when (intersection initargs '(:foreground :background :text-style))
+           (frame-drawing-panes frame)))))))
 
 (defmethod (setf frame-pretty-name) :after (new-value frame)
   (note-frame-pretty-name-changed (frame-manager frame) frame new-value))
@@ -349,7 +424,8 @@ disowns the frame if the value is :DESTROY.")
             (change)))
       (when fm
         (note-frame-layout-changed fm frame)
-        (signal 'frame-layout-changed :frame frame)))))
+        (signal 'frame-layout-changed :frame frame)))
+    name))
 
 (defmethod (setf frame-command-table) :after (new-table frame)
   (note-frame-command-table-changed (frame-manager frame) frame new-table))
@@ -1133,6 +1209,7 @@ and leave FRAME and the frames that called it."))
                                &allow-other-keys)
   (declare (ignore save-under pretty-name left top right bottom width height))
   (check-type state (member nil :enabled :disabled :shrunk :disowned))
+  (prepare-classes)
   (with-keywords-removed (options (:frame-manager :enable :state
                                    :save-under :frame-class))
     (let ((frame (apply #'make-instance frame-class :name frame-name options)))

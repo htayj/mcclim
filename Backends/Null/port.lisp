@@ -45,6 +45,22 @@
 (defmethod shrink-mirror ((port null-port) (mirror mirrored-sheet-mixin))
   nil)
 
+(defmethod raise-mirror ((port null-port) sheet)
+  (declare (ignore sheet))
+  nil)
+
+(defmethod bury-mirror ((port null-port) sheet)
+  (declare (ignore sheet))
+  nil)
+
+(defmethod set-mirror-name ((port null-port) sheet name)
+  (declare (ignore sheet name))
+  nil)
+
+(defmethod set-mirror-icon ((port null-port) sheet icon)
+  (declare (ignore sheet icon))
+  nil)
+
 (defmethod process-next-event ((port null-port) &key wait-function (timeout nil))
   (cond ((maybe-funcall wait-function)
          (values nil :wait-function))
@@ -78,9 +94,6 @@
                                       (text-style text-style)
                                       &optional character-set window)
   (declare (ignore font-name text-style character-set window))
-  nil)
-
-(defmethod port-modifier-state ((port null-port))
   nil)
 
 (defmethod (setf port-keyboard-input-focus) (focus (port null-port))

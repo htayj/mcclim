@@ -190,7 +190,7 @@
           *x11-display* nil)
     ;; Otherwise every application keeps the monitor awake.
     (sdl2-ffi.functions:sdl-set-hint "SDL_VIDEO_ALLOW_SCREENSAVER" "1")
-    (sdl2-ffi.functions:sdl-init (autowrap:mask-apply 'sdl-init-flags '(:everything)))
+    (sdl2-ffi.functions:sdl-init (autowrap:mask-apply 'sdl-init-flags '(:video :events)))
     ;; Otherwise SDL2 drops a click that comes together with the focus.
     (sdl2-ffi.functions:sdl-set-hint "SDL_MOUSE_FOCUS_CLICKTHROUGH" "1")
     ;; Otherwise the first drawing replaces the X window by one for OpenGL, and
@@ -265,11 +265,40 @@
 (unless (sb-ext:hash-table-synchronized-p sdl2::*user-events*)
   (setf sdl2::*user-events* (make-hash-table :synchronized t)))
 
+(defstruct (failed-request (:constructor make-failed-request (condition)))
+  "The reply to a request whose body signalled CONDITION."
+  (condition (error "required") :read-only t))
+
+(defun reply-value (reply)
+  "The value of REPLY in the process that made the request, where an error belongs."
+  (if (failed-request-p reply)
+      (error (failed-request-condition reply))
+      reply))
+
+(defun answer-request (name queue function)
+  "Call FUNCTION in the SDL2 thread and send its value to QUEUE, which is NIL if nobody
+waits. An error goes to QUEUE or into the log, and the loop goes on; only a lost
+connection concerns the loop itself."
+  (let ((reply nil))
+    (unwind-protect
+         (block nil
+           (handler-bind ((serious-condition
+                            (lambda (condition)
+                              (setf reply (make-failed-request condition))
+                              (unless (typep condition 'sdl2-connection-lost)
+                                (unless queue
+                                  (log:error "The request ~s failed: ~a" name condition))
+                                (return)))))
+             (setf reply (funcall function))))
+      (when queue
+        (tch:push-queue reply queue)))
+    reply))
+
 (defun await-reply (queue)
   (loop
     (multiple-value-bind (reply answeredp) (tch:try-pop-queue queue :timeout 0.5)
       (cond (answeredp
-             (return reply))
+             (return (reply-value reply)))
             (*connection-lost-p*
              (error 'sdl2-connection-lost))))))
 
@@ -300,7 +329,7 @@
                     (,timeout (and (numberp ,sync) ,sync)))
                 (sdl2:push-user-event ,event-type ,user-data)
                 (if ,timeout
-                    (values (tch:try-pop-queue ,queue :timeout ,timeout))
+                    (reply-value (tch:try-pop-queue ,queue :timeout ,timeout))
                     (await-reply ,queue))))))
          (define-sdl2-handler (^event ,event-type) ,args
            (assert-sdl2-thread)
@@ -316,7 +345,7 @@
   (alx:if-let ((r-key (second (find event-type *event-type-accessors*
                                     :key #'first :test #'member))))
     (expand-handler-for-core-event event-var r-key args body)
-    (expand-handler-for-user-event event-var args body)))
+    (expand-handler-for-user-event event-var event-type args body)))
 
 (defun expand-handler-for-core-event (event-var reference args body)
   (when (null args)
@@ -338,18 +367,12 @@
          (prog1 (sdl2::get-user-data code)
            (sdl2::free-user-data code)))))
 
-(defun expand-handler-for-user-event (event-var args body)
-  (alx:with-gensyms (result condition queue)
+(defun expand-handler-for-user-event (event-var event-type args body)
+  (alx:with-gensyms (queue function)
     `((destructuring-bind (,@args &key ((:synchronize ,queue) nil))
           ,(expand-user-event-args event-var)
         (declare (ignorable ,@args))
-        (if (null ,queue)
-            (progn ,@body)
-            (let (,result)
-              (unwind-protect
-                   (handler-bind ((serious-condition
-                                    (lambda (,condition)
-                                      (setf ,result ,condition))))
-                     (setf ,result (progn ,@body)))
-                (tch:push-queue ,result ,queue))
-              ,result))))))
+        (flet ((,function () ,@body))
+          (if (listp ,event-var)
+              (,function)
+              (answer-request ,event-type ,queue #',function)))))))

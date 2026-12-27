@@ -1,0 +1,13 @@
+diff --git a/Toolkits/CLIM/system/internal-buffer.lisp b/Toolkits/CLIM/system/internal-buffer.lisp
+index 23db8236..fba5ecf9 100644
+--- a/Toolkits/CLIM/system/internal-buffer.lisp
++++ b/Toolkits/CLIM/system/internal-buffer.lisp
+@@ -520,7 +520,7 @@ times as it finds something."
+       0
+       (let ((root (cluffer-internal:dock line-1)))
+         (clump-binary-tree:splay root)
+-        (loop repeat 8
++        (loop repeat 0
+               for node = (cluffer-internal:dock line-2) then parent
+               for parent = (clump-binary-tree:parent node)
+               when (eq parent root)

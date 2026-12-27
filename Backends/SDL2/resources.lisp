@@ -238,14 +238,11 @@ Without a window manager the window belongs where its sheet is."
 (defun make-sdl2-image (&key design surface carray)
   (make-instance 'sdl2-image :clim-object design :surface surface :carray carray))
 
-;;; FIXME McCLIM should and will have more image formats ranging from
-;;; black/white to full RGBA (like here). When we get to it then tthis
-;;; function will need to account for other pattern types too.
-(define-sdl2-request sdl2-create-rgb-surface-from-image (design)
-  (check-type design image-pattern)
-  (let* ((array (pattern-array design))
-         (width (pattern-width design))
-         (height (pattern-height design))
+;;; The resource is found by DESIGN and shows IMAGE, an image pattern.
+(define-sdl2-request sdl2-create-rgb-surface-from-image (design image)
+  (let* ((array (pattern-array image))
+         (width (pattern-width image))
+         (height (pattern-height image))
          (depth 32)                     ; ^ pattern-depth
          (pitch (* 4 width))
          (array-type `(:array :uint32 ,height ,width)))
@@ -255,9 +252,14 @@ Without a window manager the window belongs where its sheet is."
                      #x00ff0000 #x0000ff00 #x000000ff #xff000000)))
       (make-sdl2-image :design design :surface surface :carray c-array))))
 
-(define-sdl2-request sdl2-ensure-image (port design)
+(define-sdl2-request sdl2-ensure-image (port design image)
   (ensure-resource (port design)
-    (sdl2-create-rgb-surface-from-image design)))
+    (sdl2-create-rgb-surface-from-image design image)))
+
+(defun find-icon-image (port sheet)
+  "The SDL2 image for the icon of SHEET or NIL. The icon is a pattern or a list of them."
+  (alx:when-let ((design (alx:ensure-car (sheet-icon sheet))))
+    (sdl2-ensure-image port design (image-of-pattern design) :synchronize t)))
 
 (defmethod free-sdl2-resource ((object sdl2-image))
   (let ((surface (sdl2-image-surface object))
@@ -281,7 +283,7 @@ Without a window manager the window belongs where its sheet is."
 ;;; SDL2 (unlike CLIM) allows specifying "hot-x" and "hot-y" as a tip of the
 ;;; pointer. Perhaps this is a good opportunity for adding an extension.
 (define-sdl2-request sdl2-create-color-cursor (design)
-  (let* ((image (sdl2-create-rgb-surface-from-image design))
+  (let* ((image (sdl2-create-rgb-surface-from-image design design))
          (surface (sdl2-image-surface image)) ;                      x y
          (cursor (sdl2-ffi.functions:sdl-create-color-cursor surface 0 0)))
     (make-sdl2-cursor :object (list :cursor design) :image image :cursor cursor)))

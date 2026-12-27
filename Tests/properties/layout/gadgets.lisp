@@ -31,28 +31,111 @@
                      (holds calls "a new value calls nothing"))))
                type :value-changed-callback #'note options)))))
 
-(defproperty layout.gadget.wheel-moves-an-option-by-one
-    ((count (gen-integer-in 1 5))
-     (start (gen-natural))
-     (distances (list (gen-member -1 1 0 -1.0 1.0 0.0 -0.25 2.5 -3.0d0) :max-length 6)))
+(defun turn-wheel (pane distance)
+  (handle-event pane (make-instance 'climi::pointer-scroll-event
+                                    :sheet pane :pointer nil :x 5 :y 5
+                                    :button +pointer-wheel-up+ :modifier-state 0
+                                    :delta-x 0 :delta-y distance)))
+
+(defun gen-wheel-distances ()
+  "Distances in tenths of a step, each with the type of number that a backend reports."
+  (generator (list (tuple (gen-integer-in -25 25) (gen-member :rational :single :double))
+                   :max-length 12)))
+
+(defun wheel-distance (tenths type)
+  (ecase type
+    (:rational (/ tenths 10))
+    (:single (/ tenths 10f0))
+    (:double (/ tenths 10d0))))
+
+(defun wheel-steps (distances)
+  "The whole steps after each of DISTANCES. What is left is dropped where the direction turns."
+  (let ((rest 0))
+    (loop for (tenths) in distances
+          collect (multiple-value-bind (steps left)
+                      (truncate (if (minusp (* rest tenths)) tenths (+ rest tenths)) 10)
+                    (setf rest left)
+                    steps))))
+
+(defproperty layout.gadget.wheel-moves-an-option-by-whole-steps
+    ((count (gen-integer-in 1 9)) (start (gen-natural)) (distances (gen-wheel-distances)))
     (:suite :mcclim.properties.layout :cost :heavy)
-  (let ((items (alexandria:iota count))
-        (position (mod start count)))
-    (layout-call-with-wrapped
-     (lambda (frame)
-       (layout-frame frame 300 300)
-       (let ((pane (layout-wrapped-pane frame 'value-gadget)))
-         (dolist (distance distances)
-           (handle-event pane (make-instance 'climi::pointer-scroll-event
-                                             :sheet pane :pointer nil :x 5 :y 5
-                                             :button +pointer-wheel-up+ :modifier-state 0
-                                             :delta-x 0 :delta-y distance))
-           (setf position (alexandria:clamp (+ position (cond ((plusp distance) 1)
-                                                              ((minusp distance) -1)
-                                                              (t 0)))
-                                            0 (1- count)))
-           (holds (eql position (gadget-value pane))))))
-     :option-pane :items items :value position)))
+  (let ((position (mod start count)))
+    (layout-with-wrapped (frame :option-pane :items (alexandria:iota count) :value position)
+      (layout-frame frame 300 300)
+      (let ((pane (layout-wrapped-pane frame 'value-gadget)))
+        (loop for (tenths type) in distances
+              for steps in (wheel-steps distances)
+              do (turn-wheel pane (wheel-distance tenths type))
+                 (setf position (alexandria:clamp (+ position steps) 0 (1- count)))
+                 (holds (eql position (gadget-value pane))))))))
+
+(defproperty layout.gadget.wheel-moves-a-slider-by-whole-steps
+    ((maximum (gen-integer-in 2 20)) (start (gen-natural)) (quantized (gen-boolean))
+     (distances (gen-wheel-distances)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let* ((width (if quantized 5 1))
+         (step (mod start (1+ maximum))))
+    (layout-with-wrapped (frame :slider :min-value 0 :max-value (* width maximum)
+                                        :value (* width step)
+                                        :number-of-quanta (and quantized (1+ maximum)))
+      (layout-frame frame 300 300)
+      (let ((pane (layout-wrapped-pane frame 'value-gadget)))
+        (climi::arm-gadget pane)
+        (loop for (tenths type) in distances
+              for steps in (wheel-steps distances)
+              do (turn-wheel pane (wheel-distance tenths type))
+                 (setf step (alexandria:clamp (- step steps) 0 maximum))
+                 (holds (eql (* width step) (gadget-value pane))))))))
+
+(defproperty layout.gadget.wheel-moves-a-slider-in-small-ranges
+    ((minimum (gen-member 0 0.0 -1 1/2 0.25d0)) (range (gen-member 1 1.0 1/2 0.5 2 2.5 5 5.0d0 30.0))
+     (tenth (gen-integer-in 0 10)) (kind (gen-member :exact :single))
+     (distances (gen-wheel-distances)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let* ((maximum (+ minimum range))
+         (exact-start (+ (rational minimum) (* (rational range) tenth 1/10)))
+         (start (if (eq kind :exact) exact-start (float exact-start 1.0)))
+         (expected exact-start))
+    (layout-with-wrapped (frame :slider :min-value minimum :max-value maximum :value start)
+      (layout-frame frame 300 300)
+      (let ((pane (layout-wrapped-pane frame 'value-gadget)))
+        (climi::arm-gadget pane)
+        (loop for (tenths type) in distances
+              for steps in (wheel-steps distances)
+              for step = (if (and (every #'integerp (list minimum maximum (gadget-value pane)))
+                                  (> range 1))
+                             1
+                             (min 1 (/ (rational range) 10)))
+              do (turn-wheel pane (wheel-distance tenths type))
+                 (setf expected (alexandria:clamp (- expected (* step steps))
+                                                  (rational minimum) (rational maximum)))
+                 (let ((value (gadget-value pane)))
+                   (when (floatp start)
+                     (holds (floatp value)))
+                   (if (or (= expected (rational minimum)) (= expected (rational maximum)))
+                       (holds (= expected (rational value)) "~S is not the end ~S" value expected)
+                       (holds (< (abs (- expected (rational value))) 1/10000)
+                              "~S is not ~S" value expected))))))))
+
+(defproperty layout.gadget.wheel-turns-pages-by-whole-steps
+    ((distances (gen-wheel-distances)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let ((pages 0))
+    (layout-with-wrapped (frame :scroll-bar
+                                :scroll-up-page-callback
+                                (lambda (&rest arguments)
+                                  (declare (ignore arguments))
+                                  (decf pages))
+                                :scroll-down-page-callback
+                                (lambda (&rest arguments)
+                                  (declare (ignore arguments))
+                                  (incf pages)))
+      (layout-frame frame 300 300)
+      (let ((pane (layout-wrapped-pane frame 'climi::scroll-bar-pane)))
+        (loop for (tenths type) in distances
+              do (turn-wheel pane (wheel-distance tenths type)))
+        (holds (eql pages (reduce #'+ (wheel-steps distances))))))))
 
 ;;; Dialogs in a pane
 
