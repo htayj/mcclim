@@ -263,12 +263,14 @@
 
 (defmethod stream-line-column ((stream standard-extended-output-stream))
   (let ((line-width (- (stream-cursor-position stream)
-                       (stream-cursor-initial-position stream))))
-    (if (minusp line-width)
-        nil
-        ;; Some PPRINT implemenations require STREAM-LINE-COLUMN to return an
-        ;; integer here. May be worth revising in the future. -- jd 2021-12-18
-        (floor (/ line-width (stream-character-width stream #\M))))))
+                       (stream-cursor-initial-position stream)))
+        (character-width (stream-character-width stream #\M)))
+    (cond ((minusp line-width) nil)
+          ;; The null backend has characters without a width.
+          ((zerop character-width) 0)
+          ;; Some PPRINT implemenations require STREAM-LINE-COLUMN to return an
+          ;; integer here. May be worth revising in the future. -- jd 2021-12-18
+          (t (floor (/ line-width character-width))))))
 
 (defmethod stream-start-line-p ((stream standard-extended-output-stream))
   (and (zerop (stream-text-offset stream (stream-text-cursor stream)))

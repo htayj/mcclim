@@ -270,9 +270,20 @@ Output to it is recorded and not drawn."))
         (medium-background medium) (pane-background pane)
         (medium-text-style medium) (pane-text-style pane)))
 
+(defvar *outer-error-output* nil
+  "What *ERROR-OUTPUT* was before the window of a frame took its place.")
+
+(defun error-output-beside (pane)
+  "The stream for errors while PANE is displayed or painted. Text in PANE itself would have to
+be painted too, and could fail in the same way."
+  (if (and *outer-error-output* (eq *error-output* pane))
+      *outer-error-output*
+      *error-output*))
+
 (defmethod handle-repaint :around ((sheet basic-pane) region)
   (declare (ignore region))
   (with-sheet-medium (medium sheet)
     (letf (((medium-background medium) (pane-background sheet))
            ((medium-foreground medium) (pane-foreground sheet)))
-      (call-next-method))))
+      (let ((*error-output* (error-output-beside sheet)))
+        (call-next-method)))))
