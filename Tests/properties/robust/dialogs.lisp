@@ -331,7 +331,8 @@
 (define-planted-defect robust.menu-bar-answers-under-a-dialog
     (:suite :mcclim.properties.robust :function climi::choose-menu-bar-item)
   (lambda (item frame)
-    (execute-frame-command frame (climi::extract-menu-item-command item nil))))
+    (execute-frame-command
+     frame (alexandria:ensure-list (climi::extract-menu-item-command item nil)))))
 
 (define-planted-defect robust.menu-bar-is-grey-under-a-dialog
     (:suite :mcclim.properties.robust :function climi::call-with-dialog-in-frame)

@@ -36,8 +36,8 @@
     (:suite :mcclim.properties.drawing :function make-rgb-color)
   (let ((colors (make-hash-table :test #'equal)))
     (lambda (&rest components)
-      (alexandria:ensure-gethash (mapcar #'climi::color-octet components) colors
-                                 (apply #'call-original components)))))
+      (values (alexandria:ensure-gethash (mapcar #'climi::color-octet components) colors
+                                         (apply #'call-original components))))))
 
 (define-planted-defect drawing.pixels-are-truncated
     (:suite :mcclim.properties.drawing :function climi::color-octet)

@@ -2,7 +2,9 @@
 
 (define-planted-defect render.crossings-leave-the-segments
     (:suite :mcclim.properties.render :function mcclim-render::crossing-reach)
-  (constantly 0))
+  (lambda (half angle)
+    (declare (ignore angle))
+    (- half half)))
 
 (define-planted-defect render.crossings-lose-their-triangle
     (:suite :mcclim.properties.render :function mcclim-render::crossing-reach)
