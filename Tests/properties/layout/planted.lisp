@@ -349,3 +349,15 @@
       (setf (medium-foreground medium) (first colors)
             (medium-background medium) (second colors)
             (climi::followed-colors medium) colors))))
+
+(define-planted-defect layout.wheel-jumps-through-small-ranges
+    (:suite :mcclim.properties.layout :function climi::slider-wheel-step)
+  (lambda (value min-value max-value)
+    (declare (ignore value min-value max-value))
+    1))
+
+(define-planted-defect layout.wheel-stops-beside-the-end
+    (:suite :mcclim.properties.layout :function climi::slider-value-in-range)
+  (lambda (value min-value max-value tolerance)
+    (declare (ignore tolerance))
+    (alexandria:clamp value min-value max-value)))

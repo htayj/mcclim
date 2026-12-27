@@ -1364,13 +1364,16 @@ touchpad scrolls them smoothly.
 - With `:number-of-quanta` a step of the wheel goes to the next quantum. Before, the wheel ignored it.
 - A sideways turn over a scroll bar does not turn pages any more.
 
-`:decimal-places` is only for the display of the value, as before. A slider from 0 to 1 without quanta
-still goes from one end to the other with one step.
+- A slider without quanta moves by 1 only if its minimum, maximum and value are integers and its range is
+  above 1. Otherwise it moves by a tenth of the range, at most by 1. Before, one step took a slider from 0
+  to 1 from one end to the other. The last step ends exactly at the end.
+
+`:decimal-places` is only for the display of the value, as before.
 
 Franz CLIM ignores events of the wheel. Genera was not asked.
 
-The replay `slider-wheel` turns the wheel over an integer slider. Three properties turn it over an option
-pane, a slider and a scroll bar by random distances whose sum is known, with 3 planted defects.
+The replay `slider-wheel` turns the wheel over an integer slider. Four properties turn it over an option
+pane, sliders and a scroll bar by random distances whose sum is known, with 5 planted defects.
 
 ## A second press on a scroll bar
 

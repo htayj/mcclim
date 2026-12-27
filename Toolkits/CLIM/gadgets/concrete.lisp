@@ -653,8 +653,24 @@
             (convert-position-to-value pane event))
       (dispatch-repaint pane (sheet-region pane)))))
 
+(defun slider-wheel-step (value min-value max-value)
+  "How far one step of the wheel moves a slider without quanta."
+  (let ((range (- max-value min-value)))
+    (if (and (integerp value) (integerp min-value) (integerp max-value) (> range 1))
+        1
+        (min 1 (/ range 10)))))
+
+(defun slider-value-in-range (value min-value max-value tolerance)
+  "VALUE, or the end of the range that it passes or misses by TOLERANCE, as a number of its type."
+  (flet ((end (limit)
+           (let ((converted (if (floatp value) (float limit value) limit)))
+             (if (= converted limit) converted limit))))
+    (cond ((<= value (+ min-value tolerance)) (end min-value))
+          ((>= value (- max-value tolerance)) (end max-value))
+          (t value))))
+
 (defun slider-value-after-steps (pane steps)
-  "The value STEPS above the present one. A step is 1, or the distance between two quanta."
+  "The value STEPS above the present one."
   (let ((value (gadget-value pane))
         (min-value (gadget-min-value pane))
         (max-value (gadget-max-value pane))
@@ -663,7 +679,8 @@
         (let ((quantum (round (* last-quantum (unlerp value min-value max-value)))))
           (lerp (/ (clamp (+ quantum steps) 0 last-quantum) last-quantum)
                 min-value max-value))
-        (clamp (+ value steps) min-value max-value))))
+        (let ((step (slider-wheel-step value min-value max-value)))
+          (slider-value-in-range (+ value (* step steps)) min-value max-value (/ step 1000))))))
 
 (defmethod handle-event ((pane slider-pane) (event pointer-scroll-event))
   (with-slots (armed) pane
