@@ -254,8 +254,8 @@
           (av-accept-from-stream stream query)
         (av-update-query query object object-type))
     (error (condition)
-      (declare (ignore condition))
-      (av-update-query query (copy-seq (stream-input-buffer stream)) nil))))
+      (av-update-query query (copy-seq (stream-input-buffer stream)) nil)
+      (setf (query-condition query) condition))))
 
 ;;; stream <- (or string query)
 (defun av-reset-stream (stream query)
@@ -271,6 +271,9 @@
           (replace-input stream ""))))
 
 
+(defmethod display-invalid-queries ((dialog accept-values) stream query-info)
+  (display-invalid-queries (frame-calling-frame dialog) stream query-info))
+
 (defun av-macro-submit ()
   (let ((av *accepting-values-stream*))
     (when (and (av-verify av) (find-restart 'submit))

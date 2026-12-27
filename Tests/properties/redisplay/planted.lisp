@@ -76,9 +76,55 @@
 (define-planted-defect redisplay.region-is-painted-twice
     (:suite :mcclim.properties.redisplay :function climi::paint-redisplayed-region)
   (lambda (stream region)
-    (dispatch-repaint stream region)))
+    (dispatch-repaint stream region)
+    (call-original stream region)))
 
 (define-planted-defect redisplay.direct-call-waits-for-the-flush
     (:suite :mcclim.properties.redisplay :function climi::paint-redisplayed-region)
   (lambda (stream region)
     (climi::stream-add-dirty-region stream region)))
+
+;;; What a redisplay paints
+
+(define-planted-defect redisplay.old-place-is-not-painted
+    (:suite :mcclim.properties.redisplay :function climi::changed-places)
+  (lambda (old-places places)
+    (loop for record being each hash-key of places using (hash-value new)
+          unless (equal (rest new) (rest (gethash record old-places)))
+            collect (rest new))))
+
+(define-planted-defect redisplay.drawing-order-is-not-compared
+    (:suite :mcclim.properties.redisplay :function climi::drawing-order-kept-p)
+  (constantly t))
+
+(define-planted-defect redisplay.own-replay-methods-are-trusted
+    (:suite :mcclim.properties.redisplay :function climi::replay-kind)
+  (lambda (record stream)
+    (declare (ignore stream))
+    (if (typep record 'climi::compound-output-record) :container :drawing)))
+
+(define-planted-defect redisplay.moved-highlight-is-not-noticed
+    (:suite :mcclim.properties.redisplay :function climi::left-outlines)
+  (constantly '()))
+
+(define-planted-defect redisplay.other-dirt-is-dropped
+    (:suite :mcclim.properties.redisplay :function climi::paint-redisplayed-region)
+  (lambda (stream region)
+    (climi::stream-pop-dirty-region stream)
+    (call-original stream region)))
+
+(define-planted-defect redisplay.painted-over-the-old-picture
+    (:suite :mcclim.properties.redisplay :function climi::paint-redisplayed-region)
+  (lambda (stream region)
+    (call-original stream region)
+    (climi::stream-force-output stream)
+    (with-output-recording-options (stream :record nil :draw t)
+      (stream-replay stream region))))
+
+(define-planted-defect redisplay.gutters-count-as-drawn
+    (:suite :mcclim.properties.redisplay :function climi::invisible-record-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.whole-record-is-dirty
+    (:suite :mcclim.properties.redisplay :function climi::compared-by-redisplay-p)
+  (constantly nil))

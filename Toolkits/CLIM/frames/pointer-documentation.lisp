@@ -30,6 +30,32 @@
     (#.+super-key+ "s" "Super")
     (#.+hyper-key+ "h" "Hyper")))
 
+;;; An application can define methods on these to use its own words.
+
+(defgeneric frame-pointer-button-documentation (frame button)
+  (:documentation "The name of BUTTON, a keyword such as :LEFT, in the pointer documentation.")
+  (:method (frame button)
+    (declare (ignore frame))
+    (second (assoc (make-pointer-button button) +button-documentation+))))
+
+(defgeneric frame-modifier-key-documentation (frame modifier)
+  (:documentation "The name of MODIFIER, a keyword such as :SHIFT, in the pointer documentation.")
+  (:method (frame modifier)
+    (declare (ignore frame))
+    (second (assoc (make-modifier-state modifier) +modifier-documentation+))))
+
+(defgeneric frame-menu-translator-documentation (frame)
+  (:documentation "The pointer documentation of the menu of a presentation.")
+  (:method (frame)
+    (declare (ignore frame))
+    "Menu"))
+
+(defun button-name (button)
+  (car (rassoc button +gesture-button-to-event-button+)))
+
+(defun modifier-name (modifier)
+  (car (rassoc modifier +gesture-modifier-key-to-event-modifier+)))
+
 ;;; Give a coherent order to sets of modifier combinations.  Multi-key combos
 ;;; come after single keys.
 
@@ -45,10 +71,13 @@
       (when (eq style :long)
         (write-string "<nothing>" stream))
       (loop with trailing = nil
-            for (bit short long) in +modifier-documentation+
-            for arguments = (if (eq style :short) short long)
+            for (bit nil long) in +modifier-documentation+
             when (logtest bit modifiers)
-              do (format stream "~:[~;-~]~A" trailing arguments)
+              do (format stream "~:[~;-~]~A" trailing
+                         (if (eq style :short)
+                             (frame-modifier-key-documentation *application-frame*
+                                                               (modifier-name bit))
+                             long))
                  (setq trailing t))))
 
 ;;; We update the existing cached record to maintain equality when we compare
@@ -76,13 +105,9 @@
   (let* ((current-modifier (port-modifier-state (port frame)))
          (result '())
          (other-modifiers '()))
-    (labels ((better-p (existing translator context box)
-               (with-slots ((existing-translator translator)
-                            (existing-context context)
-                            (existing-box box))
-                   existing
-                 (or (and (eq context existing-context)
-                          (< (box-size box) (box-size existing-box)))
+    (labels ((better-p (existing translator box)
+               (with-slots ((existing-translator translator) (existing-box box)) existing
+                 (or (< (box-size box) (box-size existing-box))
                      (and (box-equal box existing-box)
                           (> (priority translator) (priority existing-translator))))))
              (consider-gesture (translator presentation context button)
@@ -97,7 +122,7 @@
                        ((and (eq presentation (button-documentation-last-presentation existing))
                              (eq context (button-documentation-last-context existing))))
                        (t
-                        (when (better-p existing translator context box)
+                        (when (better-p existing translator box)
                           (setf (button-documentation-presentation existing) presentation
                                 (button-documentation-translator existing) translator
                                 (button-documentation-context existing) context
@@ -134,7 +159,8 @@
   (destructuring-bind (current-modifier new-translators other-modifiers) state
     (when new-translators
       (loop for (button presentation translator ptype) in new-translators
-            for name = (cadr (assoc button +button-documentation+))
+            for name = (frame-pointer-button-documentation *application-frame*
+                                                           (button-name button))
             for first-one = t then nil
             do (progn
                  (unless first-one

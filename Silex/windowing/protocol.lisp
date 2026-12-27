@@ -93,6 +93,14 @@
   (:documentation "Called when a sheet receives or loses the keyboard input
 focus. STATE argument is T when the sheet gains focus and NIL otherwise. This
 is a McCLIM extension."))
+(defgeneric note-sheet-gain-focus (sheet)
+  (:documentation "Called after SHEET has received the keyboard input focus.")
+  (:method (sheet)
+    (declare (ignore sheet))))
+(defgeneric note-sheet-lose-focus (sheet)
+  (:documentation "Called after SHEET has lost the keyboard input focus.")
+  (:method (sheet)
+    (declare (ignore sheet))))
 (defgeneric distribute-event (port event))
 (defgeneric dispatch-event (client event))
 (defgeneric queue-event (client event))

@@ -228,6 +228,11 @@
 (defmethod note-input-focus-changed (sheet state)
   (declare (ignore sheet state)))
 
+(defmethod note-input-focus-changed :after ((sheet sheet) state)
+  (if state
+      (note-sheet-gain-focus sheet)
+      (note-sheet-lose-focus sheet)))
+
 (defmethod (setf port-keyboard-input-focus)
     ((top-sheet top-level-sheet-mixin) (port basic-port))
   (let ((new-sheet (let ((sheet (focused-sheet top-sheet)))

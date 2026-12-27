@@ -1,0 +1,60 @@
+(in-package "GUI-DRIVER")
+
+(defun places (event &optional (number 1))
+  "The numbers that the application logged with EVENT for the NUMBERth time."
+  (flet ((lines ()
+           (remove (format nil "~A " event)
+                   (uiop:split-string (app-log) :separator '(#\Newline))
+                   :test-not #'uiop:string-prefix-p)))
+    (assert (wait-until (lambda () (<= number (length (lines))))) () "No ~A" event)
+    (mapcar #'parse-integer (rest (uiop:split-string (nth (1- number) (lines)))))))
+
+(defun ink-pixels (name color)
+  (parse-integer
+   (uiop:run-program (list "magick" (path name) "-colorspace" "sRGB" "-type" "TrueColor"
+                           "-fuzz" "40%" "-fill" "black" "+opaque" color
+                           "-fuzz" "0" "-fill" "white" "+opaque" "black"
+                           "-format" "%[fx:round(mean*w*h)]" "info:")
+                     :output :string)
+   :junk-allowed t))
+
+(defun click-button (places index)
+  (apply #'click (subseq places (+ 2 (* 2 index)) (+ 4 (* 2 index)))))
+
+(defun step-to (places event name)
+  "Press Next, which is at one of PLACES, and return the places after EVENT."
+  (click-button places 1)
+  (let ((new-places (places event)))
+    (away)
+    (snap name)
+    (assert (equal (subseq places 0 2) (subseq new-places 0 2)) ()
+            "~A changed the size of the window" event)
+    new-places))
+
+(defun exercise ()
+  (let* ((shown (places "SHOWN"))
+         (long (progn (away) (snap "shown") (step-to shown "LONG" "long")))
+         (red (step-to long "RED" "red"))
+         (large (step-to red "LARGE" "large"))
+         (other (step-to large "OTHER" "other"))
+         (bold (step-to other "BOLD" "bold")))
+    (assert (/= (third shown) (third long)) () "The long label got no space")
+    (assert (/= (fifth shown) (fifth long)) () "The neighbour stayed where it was")
+    (assert (/= (third long) (third other)) () "The short label kept the space")
+    (assert (plusp (diff "shown" "long")))
+    (assert (zerop (ink-pixels "long" "red")))
+    (assert (plusp (ink-pixels "red" "red")) () "The old output is not red")
+    (assert (< (ink-pixels "red" "red") (ink-pixels "large" "red")) () "No large line")
+    (assert (zerop (ink-pixels "other" "red")) () "Red is left after the change to blue")
+    (assert (< 0 (ink-pixels "other" "blue") (ink-pixels "bold" "blue")))
+    (click-button bold 2)
+    (let ((made-so (places "SHOWN" 2)))
+      (settle)
+      (assert (wait-until (lambda () (setf *win* (first (visible-windows))))) ()
+              "No second window")
+      (away)
+      (snap "made-so")
+      (let ((difference (diff "bold" "made-so")))
+        (click-button made-so 2)
+        (assert (equal bold made-so) () "Places ~S, made so ~S" bold made-so)
+        (assert (zerop difference) () "~D pixels differ from a frame made so" difference)))))

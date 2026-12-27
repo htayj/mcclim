@@ -98,3 +98,31 @@
   (lambda (panes continuation)
     (declare (ignore panes))
     (funcall continuation)))
+
+(define-planted-defect layout.changed-contents-are-not-painted
+    (:suite :mcclim.properties.layout :function climi::note-pane-contents-changed)
+  (lambda (pane)
+    (change-space-requirements pane)))
+
+(define-planted-defect layout.changed-contents-get-no-space
+    (:suite :mcclim.properties.layout :function climi::note-pane-contents-changed)
+  (lambda (pane)
+    (when (sheet-grafted-p pane)
+      (dispatch-repaint pane +everywhere+))))
+
+(define-planted-defect layout.old-text-measures-are-kept
+    (:suite :mcclim.properties.layout :function climi::forget-text-measures)
+  (constantly nil))
+
+(define-planted-defect layout.stream-text-style-stays-in-its-thread
+    (:suite :mcclim.properties.layout
+     :method (climi::adopt-text-style (climi::clim-stream-pane t)))
+  (lambda (pane text-style)
+    (setf (medium-text-style pane) text-style)))
+
+(define-planted-defect layout.stream-text-style-replaces-a-bound-one
+    (:suite :mcclim.properties.layout :function climi::follow-text-style)
+  (lambda (medium stream)
+    (let ((style (climi::stream-own-text-style stream)))
+      (setf (medium-text-style medium) style
+            (climi::followed-text-style medium) style))))

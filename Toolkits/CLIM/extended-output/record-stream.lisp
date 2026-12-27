@@ -158,7 +158,6 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
     :accessor context-draw-p)
    (draw-output-record
     :dynamic :tls
-    :initarg :draw-record
     :initform nil
     :accessor context-draw-output-record)
    (text-output-record
@@ -180,6 +179,13 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
     :initarg :text-buffer
     :accessor context-text-buffer)))
 
+(defun follow-text-style (medium stream)
+  (when (zerop (text-style-bindings medium))
+    (let ((style (stream-own-text-style stream)))
+      (when (eq (medium-text-style medium) (followed-text-style medium))
+        (setf (medium-text-style medium) style))
+      (setf (followed-text-style medium) style))))
+
 ;;; We don't use ALLOCATE-MEDIUM, because we are not interested in the medium
 ;;; specialized by the backend. This faux medium is used only for recording.
 ;;; Some queries are an exceptions handled by the stream. -- jd 2024-11-13
@@ -193,6 +199,8 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
   (let* ((stream (context-stream self))
          (medium (make-context-medium stream)))
     (setf (graphics-state medium) stream)
+    (setf (medium-text-style medium) (stream-own-text-style stream)
+          (followed-text-style medium) (stream-own-text-style stream))
     (setf (context-medium self) medium)))
 
 ;;; 16.4. Output Recording Streams
@@ -201,6 +209,8 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
                                             output-recording-stream)
   ((record-context :reader stream-record-context)
    (output-history :reader stream-output-history :initarg :output-record)
+   ;; The style where none is bound. MEDIUM-TEXT-STYLE of the stream can be a bound one.
+   (own-text-style :accessor stream-own-text-style)
    (needs-layout-p :accessor needs-layout-p :initform nil)
    (needs-scroll-p :accessor needs-scroll-p :initform nil)
    ;; Different abstractions like to rhyme with each other. -- jd 2024-11-13
@@ -209,10 +219,13 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
 add output recording facilities. It is not instantiable."))
 
 (defmethod sheet-medium ((stream standard-output-recording-stream))
-  (if (stream-recording-p stream)
-      (let ((context (stream-record-context stream)))
-        (context-medium context))
-      (call-next-method)))
+  (let ((context (stream-record-context stream)))
+    (if (context-save-p context)
+        (let ((medium (context-medium context)))
+          (unless (eq (followed-text-style medium) (stream-own-text-style stream))
+            (follow-text-style medium stream))
+          medium)
+        (call-next-method))))
 
 ;;; TLS accessors
 (macrolet ((def-accessor (stream-op context-op)
@@ -225,10 +238,21 @@ add output recording facilities. It is not instantiable."))
                   (setf (,context-op (stream-record-context stream)) value)))))
   (def-accessor stream-recording-p context-save-p)
   (def-accessor stream-drawing-p context-draw-p)
-  (def-accessor stream-current-output-record context-draw-output-record)
   (def-accessor stream-current-text-output-record context-text-output-record)
   (def-accessor stream-text-cursor context-text-cursor)
   (def-accessor stream-page-layout context-page-layout))
+
+;;; Outside of any record the context has none: that thread follows when another one gives the
+;;; stream a new history.
+(defmethod stream-current-output-record ((stream standard-output-recording-stream))
+  (or (context-draw-output-record (stream-record-context stream))
+      (stream-output-history stream)))
+
+(defmethod (setf stream-current-output-record)
+    (record (stream standard-output-recording-stream))
+  (setf (context-draw-output-record (stream-record-context stream))
+        (if (eq record (stream-output-history stream)) nil record))
+  record)
 
 (defmethod initialize-instance :after
     ((stream standard-output-recording-stream) &rest args
@@ -242,10 +266,10 @@ add output recording facilities. It is not instantiable."))
          (context (make-instance 'tls-record-context :stream stream
                                                      :draw draw
                                                      :record record
-                                                     :draw-record history
                                                      :text-cursor tcursor)))
     (setf (slot-value stream 'record-context) context
-          (slot-value stream 'output-history) history)))
+          (slot-value stream 'output-history) history
+          (stream-own-text-style stream) (graphics-state-text-style stream))))
 
 (defmacro with-stream-context (stream-and-options bindings &body body)
   (let* ((context (gensym))
@@ -338,6 +362,17 @@ add output recording facilities. It is not instantiable."))
       (setf (stream-dirty-region self) +nowhere+))))
 
 ;;; 16.4.1 The Output Recording Stream Protocol
+(defmethod (setf stream-output-history)
+    (history (stream standard-output-recording-stream))
+  (check-type history stream-output-history-mixin)
+  (let ((old-history (stream-output-history stream)))
+    (unless (eq history old-history)
+      (stream-close-text-output-record stream)
+      (setf (slot-value old-history 'stream) nil
+            (slot-value history 'stream) stream
+            (slot-value stream 'output-history) history)))
+  history)
+
 (defmethod (setf stream-recording-p) :around
     (recording-p (stream standard-output-recording-stream))
   (let ((old-val (stream-recording-p stream)))
@@ -359,8 +394,12 @@ add output recording facilities. It is not instantiable."))
                                    text-record)))
                  (stream-close-text-output-record stream)))))
       (if save
-          (let ((medium (make-context-medium stream)))
-            (setf (graphics-state medium) (sheet-medium stream))
+          (let ((medium (make-context-medium stream))
+                (outer-medium (sheet-medium stream)))
+            (setf (graphics-state medium) outer-medium)
+            (setf (followed-text-style medium) (or (followed-text-style outer-medium)
+                                                   (stream-own-text-style stream))
+                  (text-style-bindings medium) (text-style-bindings outer-medium))
             (with-stream-context stream
                 ((draw-p draw)
                  (save-p save)
@@ -392,6 +431,24 @@ add output recording facilities. It is not instantiable."))
       (reset-stream-cursor stream cursor))
     (stream-add-dirty-region stream +everywhere+)))
 
+(defvar *redisplay-comparison* nil
+  "What the current redisplay compares the output with, if it does, a REDISPLAY-COMPARISON.")
+
+(defstruct redisplay-comparison
+  record stream places highlighted known-p
+  ;; The difference set, and the region that is painted for it.
+  sets region)
+
+(defun compared-by-redisplay-p (stream record)
+  "Whether the current redisplay finds out by itself what changes below RECORD."
+  (and *redisplay-comparison*
+       (eq stream (redisplay-comparison-stream *redisplay-comparison*))
+       (or (output-record-ancestor-p (redisplay-comparison-record *redisplay-comparison*)
+                                     record)
+           ;; The body of an old record runs before the record gets its new parent.
+           (and (typep record 'standard-updating-output-record)
+                (eq (output-record-dirty record) :delete)))))
+
 (defmethod stream-add-output-record
     ((stream standard-output-recording-stream) record)
   (let ((parent (stream-current-output-record stream)))
@@ -401,7 +458,8 @@ add output recording facilities. It is not instantiable."))
           (if (and (stream-drawing-p stream)
                    (typep stream 'sheet-mute-repainting-mixin))
               (stream-draw-output-record stream record)
-              (stream-add-dirty-region stream record)))
+              (unless (compared-by-redisplay-p stream parent)
+                (stream-add-dirty-region stream record))))
         (add-output-record record parent))))
 
 (defmethod erase-output-record ((records list) (stream standard-output-recording-stream)

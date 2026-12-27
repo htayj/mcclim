@@ -1246,6 +1246,9 @@ if INVOKE-CALLBACK is given."))
             items-width nil
             items-origin 0))))
 
+(defmethod forget-text-measures ((pane generic-list-pane))
+  (setf (slot-value pane 'items-width) nil))
+
 (defmethod (setf list-pane-items)
     (newval (pane generic-list-pane) &key invoke-callback)
   (declare (ignore newval invoke-callback))

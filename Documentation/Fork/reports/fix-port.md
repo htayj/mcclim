@@ -942,22 +942,33 @@ Needs the identity at the priority 0: with 100, the identity of an outer context
 translators of the inner one.
 
 While input contexts are nested, for example an argument inside a command, a click used to take the
-innermost context that had any translator. The fork now chooses as follows:
+innermost context that had any translator. Now, as on Genera (measured) and in Franz (source):
 
-1. The first choice is the smallest presentation that matches the innermost context.
-2. A translator with a higher priority wins instead, in any context, if its presentation has the same
-   box. At the same priority the inner context keeps the click.
+1. The smallest presentation at the point that matches any of the contexts wins, in the innermost
+   context that it matches.
+2. For presentations with the same box, a translator with a higher priority wins, in any context. At
+   the same priority the inner context keeps the click.
 3. For one presentation in one context only the first translator that applies counts. Its order is
    that of `find-presentation-translators`.
 
-This departs from the specification (23.7), where a priority counts only within one context.
+This departs from the specification (23.7), which searches the innermost context first and counts a
+priority only within one context.
 
-Genera CLIM 72 and Franz agree on priority for presentations with the same box, but differ from
-this fork when the boxes differ. In the Genera probe, the small `tp-place` box lay inside a larger
-`tp-animal` box. With `tp-animal` as the inner context and `tp-place` as the outer, a click at
-(50,50), inside both, returned `:small` to `tp-place`. At the same point with only the inner context
-it returned `:large`; at (15,15), outside the small box, it returned `:large` even with both contexts.
-The fork keeps the larger presentation for the inner context, as before and as the specification says.
+Measured on Genera CLIM 72, with a small `tp-place` inside a large `tp-animal`:
+
+| Contexts, innermost first | Click | Priorities | Wins |
+|---|---|---|---|
+| `tp-animal` | on the small one | the same | the large one |
+| `tp-animal`, `tp-place` | on the small one | the same | the small one |
+| `tp-animal`, `tp-place` | beside the small one | the same | the large one |
+| `tp-animal`, `tp-place` | on the small one | small 1, large 10 | the small one |
+| `tp-place`, `tp-animal` | on the small one | small 1, large 10 | the small one |
+
+The size comes before the priority. It makes no difference whether the small presentation is a part
+of the large one or only drawn over it.
+
+Not measured: two boxes of the same size that are not the same box. Here the one that matches the
+innermost context wins.
 
 `with-null-input-context` still separates contexts: nothing outside it is searched.
 
@@ -968,8 +979,8 @@ not once for each context, and an outer context runs testers only if one of its 
 higher priority than the choice so far.
 
 Every pair of 18 contexts was compared, for 47 objects, both buttons and the 177 command tables of 15
-systems: 5,390,712 cases. No click lost its translator. These left clicks change, no right click
-does. In each, a command of the outer context (`command` or `t`) runs, where the inner context got
+systems: 5,390,712 cases. No click lost its translator. These left clicks change by the priority, no
+right click does. In each, a command of the outer context (`command` or `t`) runs, where the inner context got
 the object before:
 
 | Application | Clicked | Wanted in the inner context | Now |
@@ -1000,11 +1011,34 @@ Of 20 cases only the last one takes longer. The translator of the outer context 
 tester looks for the file. The pointer documentation takes as long as before or less, within 3
 microseconds.
 
+The size rule came later (measured against `52f00a25`). It changes a click only where a small
+presentation matches an outer context alone, inside a larger one that matches the inner context.
+Every pair of 47 objects was compared in every pair of 18 contexts, for both buttons and the 177
+command tables. 182 kinds of click on a small presentation can change (button, type, outer context and
+translator), most of them with types that no application puts inside each other:
+
+- 14 are left clicks with `command` as the outer context. A small command, command name, class name,
+  package, pathname, integer, form or expression, or one of Clouseau's places and ranges, now runs its
+  command where the larger object around it was wanted.
+- 17 are right clicks, with `t`, `expression`, `symbol`, `class` or `class-name` as the outer context.
+- The other 151 are left clicks that return the small object to the outer context.
+
+No click loses its translator, because the larger presentation is still found where the small one
+matches nothing.
+
+In real applications no difference was seen. With both rules side by side in each search, 14
+replays on CLX (Listener, clim-fig, Clouseau, Scigraph, address book, dialogs, demos) and the three
+runs of `fuzz-examples` never chose differently. A pair of presentations made to differ was reported.
+
+Time per search, 20 cases as above, the lowest of three runs: from 1.6 microseconds slower to 9
+faster. The pointer documentation takes up to 6 microseconds longer (48 to 54), in most cases less
+than 3.
+
 Tests: `presentations.translators.nested-contexts` compares the click, what it runs, the highlighted
-presentation and the pointer documentation with a search of all pairs; 5 pins and 3 planted defects.
+presentation and the pointer documentation with a search of all pairs; 10 pins and 4 planted defects.
 The replay `listener-pathname-argument` clicks on a pathname as the argument of a command, and then
-at the empty prompt, where Show Directory runs. It originally paused between moving and pressing on SDL2. The replay no
-longer needs that pause; see below.
+at the empty prompt, where Show Directory runs. It originally paused between moving and pressing on
+SDL2. The replay no longer needs that pause; see below.
 
 ## SDL2: the keyboard after a menu
 
@@ -1027,8 +1061,23 @@ manager; setting the focus in X brought the letters back.
 A replay that types after a menu sets the focus itself with `(xd "windowfocus" *win*)`, as
 `app-two-prompts` does.
 
-Not tried: Wayland, a library of SDL2 itself (the one here is sdl2-compat 2.32.74 on SDL3), and
-other windows than a menu (a dialog, a second frame, an iconified frame).
+On Wayland the letters arrive. The same steps were run once on `151f5f0a` in sway 1.12, headless,
+without XWayland, in a private `/tmp` and runtime directory; SDL reported the driver `wayland`. The
+input came from a virtual pointer and keyboard of the compositor.
+
+| The menu is closed by | Focus in sway afterwards | Letters |
+|---|---|---|
+| a click beside it, on the Listener | the Listener | arrive |
+| a click on Show Class Superclasses | the Listener | arrive |
+
+In the second run nothing clicks on the Listener, so sway gives the focus back by itself. Escape alone
+left the menu open and focused in all four runs, and in a run that never closed the menu the letters
+did not reach the Listener. Whether Escape does the same on X was not compared. Sway put the menu in
+the middle of the Listener, not at the pointer.
+
+Not tried: another compositor than sway, tiled windows (the configuration made all windows float), a
+library of SDL2 itself (the one here is sdl2-compat 2.32.74 on SDL3), and other windows than a menu
+(a dialog, a second frame, an iconified frame).
 
 ## Button state belongs to the pointer event
 

@@ -1,7 +1,7 @@
 # What a redisplay paints again
 
-Branch `w/redisplay-surplus`, measured on `f065f319`. Only this report; nothing of the product is
-changed.
+Measured on `f065f319`. The two steps at the end were made afterwards, on `w/paint-once` and
+`w/paint-changes`; step 2 has a note for applications.
 
 ## Result
 
@@ -123,3 +123,140 @@ of painting it. The flush at the end of `redisplay-output-record` paints. A prog
 - Run before `next` `59d0076e` was merged: `--suite redisplay` on the seeds 11, 12 and 13, the
   planted defects of the suite (12 of 12), `scripts/test` with 87 warnings, the baseline.
 - Not run: replays on a backend, and loading all systems.
+
+## Step 2: paint the rectangle around the changes
+
+Branch `w/paint-changes`.
+
+### Note for applications
+
+**A redisplay no longer shows what a program changed in place below a cache value that stayed the
+same**: a record that was moved, or drawn with another ink, while the body did not run. That is
+what Genera and Franz do, and what the specification says of `:cache-value`. Instead,
+
+- give the body another `:cache-value`, then it runs and all is right; or
+- report the change, after making it:
+
+      (let ((old (multiple-value-call #'make-bounding-rectangle
+                   (bounding-rectangle* record))))
+        (setf (output-record-position record) (values x y))
+        (note-output-record-child-changed
+         (output-record-parent record) record :move nil old stream
+         '() '() (list (list record (bounding-rectangle record)))
+         (list (list record old)) '()))
+
+  `(bounding-rectangle record)` is no copy: it is the record itself, and moves with it.
+  With `:delete` leave out the draws, with `:add` the overlapping erases; or
+- repaint the region with `dispatch-repaint`, or all with `window-refresh`.
+
+`erase-output-record` and `stream-add-output-record` repaint by themselves, as before.
+
+**A method on `replay-output-record` for all displayed records**, for example one that counts
+them, makes every redisplay paint the whole record, because such a method may draw anything.
+
+**The outline of a highlighted record follows the record** when a redisplay moves it, and goes
+with it. It stayed at its first place, and could remain on the screen after the record was gone.
+
+### How
+
+The records that draw are noted with their place and their number in the drawing order before the
+bodies run, and compared afterwards. What is new, gone or somewhere else gives one rectangle.
+The difference set itself is as before, and programs can still read the old boxes in it: only the
+region that `incremental-redisplay` paints for exactly these sets is smaller.
+
+The whole record is painted, as before, if
+
+- a record has a method of `replay-output-record` that is not known to depend on the record only:
+  an application's own method, a gadget, an outlined or a clipping record;
+- the records that stay are drawn in another order, also if they do not overlap;
+- a highlighted record moved or went;
+- the redisplayed record is inside a table, an item list, a graph or a text record, which may
+  move it;
+- a method of the protocol changed the difference set on the way.
+
+What became dirty in another way stays dirty. A body that is left by a `throw` leaves the old and
+the new extent dirty. Records with `+transparent-ink+`, such as the gutter of a cell, do not count.
+
+### Risks of the table above
+
+| Risk | Answer | Planted defect |
+|---|---|---|
+| Translucent inks | background and all records in the rectangle | `painted-over-the-old-picture` |
+| Moved records | old and new place | `old-place-is-not-painted` |
+| Changed order | whole record | `drawing-order-is-not-compared` |
+| Changed in place | not shown, see the note; the reported way is tested | none |
+| Records that draw and have contents | whole record; borders are made of ordinary records | `own-replay-methods-are-trusted` |
+| Ink outside the extent | on the raster port none of 2160 texts in 36 text styles and sizes, at whole and fractional positions, painted outside its record | none |
+| Highlighting | outline erased and moved | `moved-highlight-is-not-noticed` |
+| Direct calls | step 1 | `direct-call-waits-for-the-flush` |
+| Other output meanwhile | stays dirty | `other-dirt-is-dropped` |
+
+Also `gutters-count-as-drawn` and `whole-record-is-dirty`, against painting too much.
+
+### Changes in place in our own programs
+
+Read were all places in `Applications`, `Examples`, `Extensions` and `Libraries` that change the
+position or the children of a record. None relies on a redisplay to show it: `clim-fig` refreshes
+the window, Drei and `concurrent-draw` erase and add records, Scigraph changes a cache value, and
+`stopwatch` moves its record in the body.
+
+### Found on the way, not changed
+
+Two overlapping records, one a translucent ellipse and one with a drop shadow, both highlighted:
+right after the second highlight, without a redisplay, 14 pixels of an outline differ from a full
+repaint.
+
+### Measured
+
+The table of the first part, on the commit `89f8819b`, all variants in one run: *whole* paints
+the whole record once, as step 1 does; *step 2*; and step 2 with the gutters counted. Pixels
+painted / records replayed, and the median of 11 redisplays in ms. The times are lower than those
+above for all variants; the machine was less busy. All 44 compared pictures are equal.
+
+| CLX | whole | step 2 | gutters counted |
+|---|---|---|---|
+| Rows cached, nothing | 111534 / 1280, 33 | nothing, 13 | nothing, 12 |
+| Rows cached, one row | 111534 / 1280, 29 | 870 / 19, 15 | 870 / 19, 16 |
+| Rows cached, one row wider | 142302 / 1280, 33 | 142302 / 1280, 36 | 142302 / 1280, 32 |
+| Rows cached, new row in front | 111535 / 1280, 39 | 111535 / 1280, 44 | 111535 / 1280, 46 |
+| Cells cached, nothing | 111534 / 1280, 64 | nothing, 41 | 99450 / 1280, 73 |
+| Cells cached, one cell | 111534 / 1280, 67 | 180 / 5, 52 | 99450 / 1280, 75 |
+| Cells cached, one cell wider | 142302 / 1280, 67 | 110252 / 960, 65 | 142302 / 1280, 71 |
+| Cells cached, new row in front | 111535 / 1280, 80 | 111535 / 1280, 76 | 111535 / 1280, 83 |
+| Lines, nothing | 81600 / 160, 4 | nothing, 1 | nothing, 1 |
+| Lines, one row | 81600 / 160, 4 | 500 / 1, 1 | 500 / 1, 2 |
+| Lines, new row in front | 81601 / 160, 6 | 81601 / 160, 6 | 81601 / 160, 6 |
+
+| SDL2 | whole | step 2 | gutters counted |
+|---|---|---|---|
+| Rows cached, nothing | 94248 / 1280, 31 | nothing, 15 | nothing, 14 |
+| Rows cached, one row | 95370 / 1280, 34 | 95370 / 1280, 37 | 95370 / 1280, 37 |
+| Rows cached, one row wider | 121176 / 1280, 31 | 121176 / 1280, 36 | 121176 / 1280, 36 |
+| Rows cached, new row in front | 95371 / 1280, 47 | 95371 / 1280, 44 | 95371 / 1280, 46 |
+| Cells cached, nothing | 94248 / 1280, 76 | nothing, 42 | 83700 / 1280, 74 |
+| Cells cached, one cell | 95370 / 1280, 71 | 68442 / 960, 62 | 95370 / 1280, 67 |
+| Cells cached, one cell wider | 121176 / 1280, 67 | 94248 / 960, 62 | 121176 / 1280, 69 |
+| Cells cached, new row in front | 95371 / 1280, 77 | 95371 / 1280, 74 | 95371 / 1280, 79 |
+| Lines, nothing | 72000 / 160, 7 | nothing, 1 | nothing, 1 |
+| Lines, one row | 72000 / 160, 6 | 450 / 1, 1 | 450 / 1, 1 |
+| Lines, new row in front | 72001 / 160, 10 | 72001 / 160, 8 | 72001 / 160, 8 |
+
+On SDL2 the new name of the changed row has another width, so a column moves. If most of the
+record changes, the comparison gains nothing and costs up to 5 ms for the 1280 records, which is
+about as much as the times vary. What remains of the time is the body and the layout of the table.
+
+### What was run
+
+Before the last merge of `next` (`151f5f0a`):
+
+- `scripts/properties --suite redisplay` on the seeds 12 and 13, `records`, `formatting` and
+  `presentations` on 11: no failure. `redisplay.shows-what-a-repaint-shows` on 125 more seeds,
+  `redisplay.reported-change-is-shown` on 60 more: no failure.
+- `scripts/properties --planted --suite redisplay`: 20 of 20 found, all by a pin.
+- `scripts/test`: passes with 87 warnings, the baseline.
+- Ten replays on CLX and SDL2: `app-address-book-cancel`, `app-clouseau`, `app-dialog-cancel`,
+  `app-scigraph-dialog`, `union-painted-once`, `fig-undo-redo`, `tooltip-highlight`,
+  `app-two-prompts`, `app-draw-text-dialog`, `selections-demo`.
+
+Not run: the other replays, and loading all systems. `stopwatch` and `concurrent-draw` were read
+only, no replay shows them.
