@@ -643,7 +643,8 @@
                      (when (and (eq orientation (graft-orientation graft))
                                 (eq units (graft-units graft)))
                        (return-from existing-graft graft)))
-                   port))
+                   port)
+  nil)
 
 (defmethod make-graft :around ((port basic-port) &key orientation units reuse)
   ;; The backend may wait for the display thread, which can need the port lock.
