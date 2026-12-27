@@ -78,11 +78,29 @@
     (or (eq stream (xlib::display-input-stream display))
         (eq stream (xlib::display-output-stream display)))))
 
+(defun close-connection (display)
+  "Close DISPLAY when no process waits for a reply. CLX looks whether a connection is closed only
+at the start of a request, and one that waits would read from the closed stream."
+  (let ((stream (xlib::display-output-stream display)))
+    (flet ((close-stream ()
+             (handler-case (close stream)
+               (stream-error ()
+                 (close stream :abort t)))))
+      (when (and stream (open-stream-p stream))
+        (handler-case (xlib:display-force-output display)
+          ((or stream-error xlib:closed-display) ()))
+        (setf (xlib::buffer-dead display) t)
+        (loop repeat 200
+              while (xlib::display-pending-commands display)
+              do (sleep 1/100))
+        (or (sb-thread:with-recursive-lock ((xlib::buffer-lock display) :timeout 1)
+              (close-stream)
+              t)
+            (close-stream))))))
+
 (defmethod destroy-port :before ((port clx-basic-port))
   (when-let ((display (clx-port-display port)))
-    (handler-case (xlib:close-display display)
-      (stream-error ()
-        (xlib:close-display display :abort t)))))
+    (close-connection display)))
 
 (defun pointer-root-window (pointer)
   (window (sheet-mirror (find-graft :port (port pointer)))))
