@@ -80,6 +80,36 @@ code. The groups that were agreed on are added one by one:
 - A text field or editor that gets a new value drops its selection. Before, the new text was
   selected if some of the old text had been.
 
+**F2, setters for what could only be read:**
+
+- `(setf gadget-active-p)` calls `activate-gadget` or `deactivate-gadget`.
+- A gadget that becomes inactive while a button is pressed on it, or its thumb is dragged, ends
+  that without the callback of a release. If a method of the client on `note-gadget-activated` or
+  `note-gadget-deactivated` signals an error, the gadget is painted all the same.
+- `(setf gadget-orientation)`, `(setf gadget-indicator-type)`, `(setf silica:gadget-alignment)`,
+  `(setf silica:gadget-columns)` and `(setf silica:gadget-lines)` paint a gadget that is on the
+  screen again. It gets the space that it now asks for, except after a new alignment, which needs
+  none, and the window keeps its size. The buttons of a radio box or check box are placed anew.
+  For a `:text-editor` the scroller around it follows; sizes that the program gave that scroller
+  with `change-space-requirements` are lost. On Genera the setters only store the value; there
+  was no answer for the indicator type.
+- Columns and lines are numbers from 0, or `nil` for the usual size: 20 columns, and 6 lines for
+  an editor, 1 for a field. Anything else is an error, as an option and in the setter, and
+  changes nothing.
+- `(setf displayed-output-record-ink)` paints the place of a record again, in the stream whose
+  output history has the record now.
+  All parts of a line of text get the ink.
+- `(setf cursor-focus)` with true gives the keyboard to the stream of the cursor, and with `nil`
+  takes it away, so that no pane has it. In Franz the cursor has a flag of its own instead, which
+  the setter changes and which leaves the keyboard where it is.
+- `(setf pane-name)`, `(setf frame-name)`, `(setf graph-node-object)`, `(setf cell-min-width)` and
+  `(setf cell-min-height)` store the value. `find-pane-named` finds the new name of a pane. The
+  title of a frame is its pretty name and stays. The sizes of a cell count in `formatting-cell`,
+  so changing them later moves nothing.
+- `(setf frame-current-layout)` returns the layout, also if it is the one that is shown.
+- The same value again does nothing, and all of them may be called from another thread. An
+  orientation, alignment or type of a toggle button that does not exist is an error.
+
 **C3, a new label of a gadget shows:**
 
 - `(setf gadget-label)` paints a gadget that is on the screen again and gives it the space that
