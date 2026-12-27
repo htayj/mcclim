@@ -86,10 +86,13 @@
             pkgs.ghostscript
             pkgs.git
             pkgs.util-linux
+            pkgs.i3
             pkgs.imagemagick
             pkgs.librsvg
+            pkgs.openbox
             pkgs.xdotool
             pkgs.xmessage
+            pkgs.xprop
             pkgs.xvfb
             pkgs.xvfb-run
           ];

@@ -34,8 +34,9 @@ loop, which damage lines. Inside a command, `*standard-output*` is a CLIM pane.
 `exercise` of no arguments. It should end by making the application quit.
 Signal an error, for example with `assert`, to fail the replay.
 
-`smoke/` is a complete small example. The application sees no window manager,
-no user configuration and no Quicklisp. The screen is 1280x900x24.
+`smoke/` is a complete small example. The application sees no window manager
+unless one is asked for, no user configuration and no Quicklisp. The screen is
+1280x900x24.
 Nothing gives the keyboard back when a menu closes on SDL2, so call
 `(xd "windowfocus" *win*)` before typing after a menu.
 
@@ -43,6 +44,14 @@ The `command-output-*` cases share one application. `command-output-visible`
 checks that output of commands and callbacks appears without `finish-output`,
 `command-output-buffered` that output buffered on purpose does not, and
 `command-output-driver` checks `*arguments*` and `diff`.
+
+## Window managers
+
+`--wm openbox` or `--wm i3` starts that window manager on the private screen before the
+application. openbox puts windows into frames and runs with its own defaults. i3 tiles them,
+with `wm/i3.conf`. Its output is in `wm.log`. A window manager decides about the place, the
+size and the focus of a window, so a case that checks these may fail for a good reason.
+`*win*` and `visible-windows` are always the windows of the application, not the frames.
 
 ## Running every case
 

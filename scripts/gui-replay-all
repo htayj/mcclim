@@ -3,8 +3,8 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/gui-replay-all [--backend NAME] [--output DIR] [--timeout SECONDS]
-                              [CASE...]
+Usage: scripts/gui-replay-all [--backend NAME] [--wm NAME] [--output DIR]
+                              [--timeout SECONDS] [CASE...]
 
 Runs scripts/gui-replay for every case in Tests/gui/replays and exits
 nonzero if any run fails. CASEs, names or paths as for scripts/gui-replay,
@@ -17,6 +17,7 @@ as fail must fail with the listed text, one listed as may-fail may also pass.
 A line for the run * applies to every run, and its text is a regular expression.
 
   --backend NAME     clx (default) or sdl2, passed to scripts/gui-replay
+  --wm NAME          window manager, passed to scripts/gui-replay
   --output DIR       write each run to DIR/CASE-N
   --timeout SECONDS  limit for each run, passed to scripts/gui-replay
 
@@ -28,6 +29,7 @@ backend=clx output= options=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --backend) backend=${2:?--backend needs a name}; shift 2 ;;
+    --wm) options+=(--wm "${2:?--wm needs a name}"); shift 2 ;;
     --output) output=${2:?--output needs a directory}; shift 2 ;;
     --timeout) options+=(--timeout "${2:?--timeout needs a number}"); shift 2 ;;
     -h|--help) usage; exit 0 ;;
