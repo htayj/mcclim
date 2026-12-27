@@ -187,11 +187,14 @@ A pixel at a slanted edge would be painted over only in part."
          (msheet (find-if (lambda (ancestor) (typep ancestor 'mirrored-sheet-mixin))
                           sheets)))
     (when msheet
-      (setf region (sheet-repaint-region sheet region))
-      (if (eq msheet sheet)
-          (repaint-window sheet (region-of-rectangles region))
-          (let ((transf (ancestry-transformation sheets msheet)))
-            (dispatch-repaint msheet (transform-region transf region)))))))
+      ;; If another process moved SHEET between the computation of the region and
+      ;; the painting, the old place would be painted.
+      (with-mirror-locked (msheet :repaint)
+        (setf region (sheet-repaint-region sheet region))
+        (if (eq msheet sheet)
+            (repaint-window sheet (region-of-rectangles region))
+            (let ((transf (ancestry-transformation sheets msheet)))
+              (dispatch-repaint msheet (transform-region transf region))))))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
@@ -248,7 +251,7 @@ NIL if SHEET must be repainted whole. Pixels at the old edges count as not shown
               (make-rectangle* x1 y1 x2 y2)))))))))
 
 (defgeneric move-keeps-pixels-p (sheet)
-  (:documentation "Whether what SHEET shows moves with it, and only this process draws on it.")
+  (:documentation "Whether what SHEET shows moves with it, and is only drawn by repaints.")
   (:method ((sheet basic-sheet))
     nil))
 
@@ -264,7 +267,7 @@ NIL if SHEET must be repainted whole. Pixels at the old edges count as not shown
 (defun move-pixels (sheet old-transformation new-transformation repaints)
   "Copy what SHEET shows to its new place. Return the region that is left to repaint, in the
 coordinates of the parent, or NIL if all must be repainted. REPAINTS is the value of
-SHEET-MIRROR-REPAINTS before the move."
+SHEET-MIRROR-REPAINTS before the move. The mirror is locked."
   (let* ((parent (sheet-parent sheet))
          (mirrored (sheet-mirrored-ancestor parent))
          (native (sheet-native-transformation parent))
@@ -291,16 +294,15 @@ SHEET-MIRROR-REPAINTS before the move."
                   (let ((x1 (max nx1 (+ ox1 dx))) (y1 (max ny1 (+ oy1 dy)))
                         (x2 (min nx2 (+ ox2 dx))) (y2 (min ny2 (+ oy2 dy))))
                     (when (and (< x1 x2) (< y1 y2)
-                               (with-mirror-locked (mirrored :move)
-                                 (when-let ((port (and (eql repaints
-                                                            (sheet-mirror-repaints mirrored))
-                                                       (sheet-direct-mirror mirrored)
-                                                       (port mirrored))))
-                                   (when-port-alive (port)
-                                     (when (move-mirror-pixels
-                                            port mirrored (- x1 dx) (- y1 dy)
-                                            (- x2 dx) (- y2 dy) dx dy)
-                                       (incf (sheet-mirror-move-count mirrored)))))))
+                               (when-let ((port (and (eql repaints
+                                                          (sheet-mirror-repaints mirrored))
+                                                     (sheet-direct-mirror mirrored)
+                                                     (port mirrored))))
+                                 (when-port-alive (port)
+                                   (when (move-mirror-pixels
+                                          port mirrored (- x1 dx) (- y1 dy)
+                                          (- x2 dx) (- y2 dy) dx dy)
+                                     (note-mirror-moved mirrored)))))
                       (untransform-region
                        native
                        (region-difference
@@ -317,22 +319,24 @@ SHEET-MIRROR-REPAINTS before the move."
              (not (typep sheet 'sheet-mute-repainting-mixin)))
     (if (sheet-direct-mirror sheet)
         (dispatch-repaint sheet new-region)
-        (when-let ((parent (sheet-parent sheet)))
-          (if-let ((rest (cond ((transformation-equal old-transformation new-transformation)
-                                (sheet-growth sheet old-region new-region))
-                               ((eq old-region new-region)
-                                (move-pixels sheet old-transformation new-transformation
-                                             repaints)))))
-            (unless (region-equal rest +nowhere+)
-              (dispatch-repaint parent rest))
-            (progn
-              (dispatch-repaint parent
-                                (region-union
-                                 (rounded-bounding-rectangle
-                                  (transform-region old-transformation old-region))
-                                 (rounded-bounding-rectangle
-                                  (transform-region new-transformation new-region))))
-              (setf (sheet-shown-whole-p sheet) t)))))))
+        (when-let* ((parent (sheet-parent sheet))
+                    (mirrored (sheet-mirrored-ancestor parent)))
+          (with-mirror-locked (mirrored :geometry)
+            (if-let ((rest (cond ((transformation-equal old-transformation new-transformation)
+                                  (sheet-growth sheet old-region new-region))
+                                 ((eq old-region new-region)
+                                  (move-pixels sheet old-transformation new-transformation
+                                               repaints)))))
+              (unless (region-equal rest +nowhere+)
+                (dispatch-repaint parent rest))
+              (flet ((place (transformation region)
+                       (rounded-bounding-rectangle (transform-region transformation region))))
+                (dispatch-repaint parent
+                                  (region-union
+                                   (region-union (place old-transformation old-region)
+                                                 (place new-transformation new-region))
+                                   (place (sheet-transformation sheet) (sheet-region sheet))))
+                (setf (sheet-shown-whole-p sheet) t))))))))
 
 (defmethod (setf sheet-region) :around (new-region (sheet basic-sheet))
   (let ((old-region (sheet-region sheet)))
@@ -346,17 +350,17 @@ SHEET-MIRROR-REPAINTS before the move."
   new-region)
 
 (defmethod (setf sheet-transformation) :around (new-transformation (sheet basic-sheet))
-  (let ((old-transformation (sheet-transformation sheet)))
+  (let* ((mirrored (sheet-mirrored-ancestor sheet))
+         (repaints (and mirrored (sheet-mirror-repaints mirrored)))
+         (old-transformation (sheet-transformation sheet)))
     (unless (transformation-equal new-transformation old-transformation)
-      (let* ((mirrored (sheet-mirrored-ancestor sheet))
-             (repaints (and mirrored (sheet-mirror-repaints mirrored))))
-        (let ((*skip-repaint-p* t))
-          (call-next-method))
-        (let ((region (sheet-region sheet)))
-          (dispatch-repaint-region sheet
-                                   old-transformation region
-                                   new-transformation region
-                                   repaints)))))
+      (let ((*skip-repaint-p* t))
+        (call-next-method))
+      (let ((region (sheet-region sheet)))
+        (dispatch-repaint-region sheet
+                                 old-transformation region
+                                 new-transformation region
+                                 repaints))))
   new-transformation)
 
 (defun %set-sheet-region-and-transformation (sheet new-region new-transformation)

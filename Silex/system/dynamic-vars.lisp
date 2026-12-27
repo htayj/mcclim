@@ -159,11 +159,6 @@
 
 
 
-(defun used-by-other-process-p (table)
-  (loop with current = (clim-sys:current-process)
-        for (process) in (tls-table-entries table)
-        thereis (and (not (eq process current)) (clim-sys:process-state process))))
-
 (defvar +fake-unbound+ 'unbound)
 (defvar +cell-unbound+ '(no-binding))
 
@@ -434,10 +429,6 @@
          (slotd (find slot-name (mop:class-slots class)
                       :key #'mop:slot-definition-name)))
     (slot-dvar object slotd)))
-
-(defun slot-used-by-other-process-p (object slot-name)
-  "Whether another process that still runs has used the variable of the slot."
-  (used-by-other-process-p (dynamic-variable-tls-table (slot-dvar* object slot-name))))
 
 (defmacro slot-dlet (bindings &body body)
   `(dlet ,(loop for ((object slot-name) val) in bindings

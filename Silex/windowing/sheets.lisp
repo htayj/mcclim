@@ -785,7 +785,7 @@ mirror and not reported yet, the oldest first.")
    (repaint-count
     :initform 0
     :type fixnum
-    :documentation "Changes when a repaint starts and when it ends.")
+    :documentation "Changes when a repaint starts, when it ends and when pixels are moved.")
    (repaint-depth
     :initform 0
     :type fixnum)))
@@ -811,8 +811,14 @@ mirror and not reported yet, the oldest first.")
         (incf repaint-count)
         (decf repaint-depth)))))
 
+(defun note-mirror-moved (sheet)
+  (with-slots (move-count repaint-count) sheet
+    (incf repaint-count)
+    (incf move-count)))
+
 (defun sheet-mirror-repaints (sheet)
-  "A value that differs after a repaint of the mirrored SHEET. NIL during one."
+  "A value that differs after a repaint of the mirrored SHEET or a move of its pixels. NIL
+during a repaint."
   (with-slots (repaint-count repaint-depth) sheet
     (let ((count repaint-count))
       (and (zerop repaint-depth) count))))

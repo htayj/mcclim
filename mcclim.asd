@@ -301,7 +301,8 @@ interface management system."
                                            (:file "growth")
                                            (:file "threads")
                                            (:file "thread-planted")
-                                           (:file "thread-regressions"))))))
+                                           (:file "thread-regressions")
+                                           (:file "thread-repaint"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-properties '#:run-properties)))
 
