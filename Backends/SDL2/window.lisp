@@ -358,10 +358,13 @@ window belongs until then."
 
 (defmethod handle-sdl2-window-event ((key (eql :focus-gained)) sheet stamp d1 d2)
   (setf (last-modifier-state *sdl2-port*) nil)
-  (make-instance 'window-manager-focus-event :sheet sheet))
+  (unless (typep sheet 'unmanaged-sheet-mixin)
+    (make-instance 'window-manager-focus-event :sheet sheet)))
 
+;;; Without a window manager SDL2 gives the keyboard to each menu that it shows.
 (defmethod handle-sdl2-window-event ((key (eql :focus-lost)) sheet stamp d1 d2)
-  (log:debug "Window keyboard focus lost (ignoring)"))
+  (when (cffi:null-pointer-p (cffi:foreign-funcall "SDL_GetKeyboardFocus" :pointer))
+    (make-instance 'window-manager-unfocus-event :sheet sheet)))
 
 (defmethod handle-sdl2-window-event ((key (eql :take-focus)) sheet stamp d1 d2)
   (log:debug "Window keyboard take focus opportunity (ignoring)"))

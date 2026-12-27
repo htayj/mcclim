@@ -104,7 +104,9 @@
                                (draw-design stream cursor)))
                      (inks '()))
                  (map-over-output-records (lambda (drawn)
-                                            (push (displayed-output-record-ink drawn) inks))
+                                            (push (indirect-ink-ink
+                                                   (displayed-output-record-ink drawn))
+                                                  inks))
                                           record)
                  inks)))
         (dolist (focus '(t nil))

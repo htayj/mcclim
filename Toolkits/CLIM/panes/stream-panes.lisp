@@ -140,6 +140,11 @@
 (defmethod scroll-quantum ((sheet clim-stream-pane))
   (stream-line-height sheet))
 
+(defmethod note-input-focus-changed :after ((pane clim-stream-pane) state)
+  (declare (ignore state))
+  (when (sheet-grafted-p pane)
+    (dispatch-repaint pane (or (pane-viewport-region pane) (sheet-region pane)))))
+
 (defmethod handle-event ((sheet clim-stream-pane)
                          (event window-manager-focus-event))
   (when-let ((port (port sheet)))

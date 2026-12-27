@@ -96,6 +96,12 @@
 (defun x-event-state-buttons (state)
   (ldb (byte 5 8) state))
 
+(defun keyboard-in-own-window-p (display)
+  (let ((window (xlib:input-focus display)))
+    (and (typep window 'xlib:window)
+         (getf (xlib:window-plist window) 'sheet)
+         t)))
+
 (defun event-handler (&key display window kind event-key code state mode time
                            type width height x y root-x root-y
                            data override-redirect-p send-event-p
@@ -236,6 +242,14 @@
                       (xlib:window-error () nil))))
            (make-instance 'window-manager-iconify-event :sheet sheet)
            (make-instance 'window-unmap-event :sheet sheet)))
+      ((:focus-in :focus-out)
+       (when (and (not (member mode '(:grab :ungrab)))
+                  (not (member kind '(:inferior :pointer :pointer-root :none)))
+                  (not (typep sheet 'unmanaged-sheet-mixin)))
+         (cond ((eq event-key :focus-in)
+                (make-instance 'window-manager-focus-event :sheet sheet))
+               ((not (keyboard-in-own-window-p display))
+                (make-instance 'window-manager-unfocus-event :sheet sheet)))))
       (:destroy-notify
        (make-instance 'window-destroy-event :sheet sheet))
       (:motion-notify
