@@ -3,6 +3,49 @@
 (def-suite* :mcclim.utils
   :in :mcclim)
 
+(test utils.partial-application
+  (flet ((runtime (function &rest args)
+           (declare (notinline climi::curry))
+           (apply #'climi::curry function args)))
+    (dolist (make (list (lambda (next) (climi::curry (funcall next #'list) (funcall next 1)))
+                        (lambda (next) (runtime (funcall next #'list) (funcall next 1)))))
+      (let* ((calls nil)
+             (partial (funcall make (lambda (value) (push value calls) value))))
+        (is (equal (list 1 #'list) calls))
+        (is (equal '(1 2 3) (funcall partial 2 3)))
+        (is (equal '(1 4) (funcall partial 4)))
+        (is (= 2 (length calls)))))))
+
+(test utils.optional-arguments
+  (declare (notinline climi::ensure-list climi::ensure-car climi::maybe-funcall))
+  (dolist (input '(nil :single (:first :second)))
+    (is (eql (climi::ensure-car input) (car (climi::ensure-list input))))
+    (is (equal (climi::ensure-list input)
+               (climi::maybe-funcall #'climi::ensure-list input))))
+  (is-false (climi::maybe-funcall nil :unused)))
+
+(test utils.shared-entry-presence
+  (declare (notinline climi::find-shared-entry))
+  (let* ((hash (constantly 0))
+         (table (climi::make-shared-table #'equal hash)))
+    (climi::set-shared-entry table '(a) nil)
+    (climi::set-shared-entry table '(b) 42)
+    (flet ((lookup (key)
+             (multiple-value-list (climi::find-shared-entry table (list key) 0 #'equal))))
+      (is (equal '(nil t) (lookup 'a)))
+      (is (equal '(42 t) (lookup 'b)))
+      (is (equal '(nil nil) (lookup 'c))))))
+
+(test utils.protocol-equality
+  (flet ((sample (n)
+           (list (make-space-requirement :width n)
+                 (make-rectangle* 0 0 n 3)
+                 (make-rgb-color (/ n 4) 0 0)
+                 (make-line-style :thickness n))))
+    (loop for a in (sample 1) for b in (sample 1) for c in (sample 2)
+          do (is-true (climi::equals a b))
+             (is-false (climi::equals a c)))))
+
 (test resources.map-in-use-and-free
   (let ((climi::*resource-table* (make-hash-table :test #'eq)))
     (clim-sys:defresource map-test-object () :constructor (list nil))
