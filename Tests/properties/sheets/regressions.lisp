@@ -68,6 +68,11 @@
 (define-regression sheets.events.consumers.key-to-a-disowned-sheet sheets.events.consumers
   ((:key 0) (:pump) (:disown-from-parent 0)))
 
+;; In the standard tree parent index 3 is the leaf; child index 3 is its mirrored sibling.
+(define-regression sheets.genealogy.model.leaf-disowns-stranger sheets.genealogy.model t
+  ((:disown 3 3)))
+(define-regression sheets.genealogy.model.leaf-ignores-stranger sheets.genealogy.model t
+  ((:disown 3 3 nil)))
 (define-regression sheets.genealogy.model.pin-1 sheets.genealogy.model nil
   ((:make :top 0) (:make :single 0) (:make :multi 6) (:make :single 0)
    (:reorder 17 0 :foreign)))
