@@ -36,6 +36,20 @@
         (and (integerp modifiers)
              (call-original type device (logxor modifiers +shift-key+) gestures)))))
 
+(define-planted-defect input.escape-is-no-character
+    (:suite :mcclim.properties.input :function climi::gesture-key-name-designator)
+  (lambda (key-or-name)
+    (if (member key-or-name '(:escape :space :delete))
+        key-or-name
+        (call-original key-or-name))))
+
+(define-planted-defect input.keys-without-a-character-match-no-character
+    (:suite :mcclim.properties.input :function climi::same-key-p)
+  (lambda (key-or-name other)
+    (or (eql key-or-name other)
+        (and (or (keywordp key-or-name) (keywordp other))
+             (string-equal key-or-name other)))))
+
 (define-planted-defect input.slide-forgets-its-anchor
     (:suite :mcclim.properties.input :function climi::extend-buffer-slide)
   (lambda (slide position)

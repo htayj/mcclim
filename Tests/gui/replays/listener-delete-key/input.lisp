@@ -1,0 +1,17 @@
+(in-package "GUI-DRIVER")
+
+(defun edit-and-evaluate (text result &rest keysyms)
+  (xd "type" "--delay" 14 text)
+  (settle)
+  (dolist (keysym keysyms)
+    (key keysym)
+    (settle))
+  (snap (princ-to-string result))
+  (key "Return")
+  (wait-for-log (format nil "COM-EVAL ~D)" result)))
+
+(defun exercise ()
+  (settle)
+  (edit-and-evaluate "42942" 4242 "Left" "Left" "Left" "Delete")
+  (edit-and-evaluate "13957" 1357 "Left" "Left" "BackSpace")
+  (enter ",Quit"))

@@ -32,6 +32,11 @@
     (declare (ignore manager))
     (disable-frame frame)))
 
+(define-planted-defect robust.pointer-cursors-outlive-their-windows
+    (:suite :mcclim.properties.robust :method (destroy-mirror :after (climi::basic-port t)))
+  (lambda (port sheet)
+    (declare (ignore port sheet))))
+
 (define-planted-defect robust.margins-outlive-errors
     (:suite :mcclim.properties.robust :function climi::invoke-with-temporary-page)
   (lambda (stream function &key margins (move-cursor t))

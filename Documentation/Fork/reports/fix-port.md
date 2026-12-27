@@ -1072,8 +1072,8 @@ input came from a virtual pointer and keyboard of the compositor.
 
 In the second run nothing clicks on the Listener, so sway gives the focus back by itself. Escape alone
 left the menu open and focused in all four runs, and in a run that never closed the menu the letters
-did not reach the Listener. Whether Escape does the same on X was not compared. Sway put the menu in
-the middle of the Listener, not at the pointer.
+did not reach the Listener. The section "A key and its character are one gesture" mends that. Sway put
+the menu in the middle of the Listener, not at the pointer.
 
 Not tried: another compositor than sway, tiled windows (the configuration made all windows float), a
 library of SDL2 itself (the one here is sdl2-compat 2.32.74 on SDL3), and other windows than a menu
@@ -1102,3 +1102,66 @@ None needs a later button press to change the meaning of an earlier motion.
 motions. The sheets suite passed 126 checks; pins caught all 24 planted defects, including a
 switch back to querying the pointer. The two replay batches passed 31 backend runs; `scripts/test`
 passed with 87 warnings (baseline 87).
+
+## A key and its character are one gesture
+
+Escape closed a menu on CLX but not on SDL2. CLX reports Escape without a character, SDL2 with
+`#\Escape`, and a stream reads an unmodified key as its character. A gesture defined with `:escape`
+matched only the first, one defined with `#\Escape` only the second.
+
+`gesture-key-name-designator` already gave Return, Newline, Linefeed, Tab, Backspace, Page and Rubout
+their characters when a gesture was defined. It now knows Escape, Space and Delete (the character of
+Rubout) too, and the matcher applies it to the gesture and to the event. Modifiers count as before.
+What a stream reads and what an editor inserts are not touched.
+
+Replays on `feb22579` without and with the change:
+
+| Replay | CLX before | SDL2 before | Both after |
+|---|---|---|---|
+| `menu-closed-by-key`: Escape and C-c, then a number typed in the Listener | passes | Escape does not close the menu | passes |
+| `escape-prefix`: Escape x in the ESA example, as M-x | nothing happens | passes | passes |
+| `listener-delete-key`: Delete in the middle of a number | passes | nothing is deleted | passes |
+
+The last two count: each key acts once, also where it worked before.
+
+`:unique` only replaces the entries of the same gesture name, so no definition is lost. A comparison of
+the old and the new matcher over 119 gesture names and the keystrokes of 201 command tables, each
+special key with 8 modifier states, with and without a character, showed no gesture that stopped
+matching. New for keys as the backends send them:
+
+- Escape with a character: `menu-choose-exit` and `:menu-exit`.
+- Escape without a character: the prefix tables of Drei and ESA.
+- Delete without a character: `:delete`, the delete commands of the input editor and of Drei.
+
+### Keys in a menu
+
+| In `menu-choose` | CLIM 72.0 on Genera | Fork |
+|---|---|---|
+| Abort (here C-c) | the command is aborted, `menu-choose` does not return | NIL |
+| Escape | nothing | NIL |
+| a letter, Return | nothing | nothing |
+| a click beside the menu | nothing, the menu stays | NIL |
+
+Franz reads as Genera for Abort: only the command loop handles the condition.
+
+Divergence on purpose: C-c gives NIL. The specification says that a single value, NIL, is returned if
+the user aborts out of the menu, and a program written for that works. On Genera the abort also hung in
+"Sheet Lock" until a click elsewhere when the menu covered the frame. Escape and the click beside the
+menu are additions of McCLIM.
+
+The arrow keys, Return and Space work in the menu bar; `menu-choose` has none of them. C-c does not
+close a menu of the menu bar, and C-g is the abort gesture only in ESA programs.
+
+`input.gestures.a-key-and-its-character-are-one` covers all these keys, both ways to write the gesture
+and four forms of the event; it has 2 planted defects, one of them a matcher that compares as before.
+`robust.null.closed-menu-leaves-nothing` closes `menu-choose`, the menu of a presentation and one of the
+menu bar by key and checks windows, grab, pointer cursors and the state of the frame; it has 1.
+
+Run on `feb22579` with the change:
+
+- `scripts/test`: PASS, 87 warnings, as in the baseline.
+- Property suites: input 170 checks, commands 62, presentations 132, robust 244, all pass.
+- Planted defects of input: 50 of 50 caught by their pins and by random trials. Of robust: 51 of 51 by
+  their pins, 48 by random trials; `menu-bar-answers-open-menus`, `menu-bar-answers-other-frames` and
+  `refused-text-becomes-a-value` were missed at random.
+- 16 older replays that use menus, keys and text fields, on CLX and SDL2: all pass.

@@ -333,3 +333,12 @@
   robust.raster.translated-text-is-drawn-at-once)
 (define-regression robust.raster.abort-repaints-frame.command-transformation
   robust.raster.abort-repaints-frame :command :transformation)
+
+(define-regression robust.null.closed-menu-leaves-nothing.pointer-cursors-outlive-their-windows
+  robust.null.closed-menu-leaves-nothing :choose :escape-without-character)
+(define-regression robust.null.closed-menu-leaves-nothing.choose
+  robust.null.closed-menu-leaves-nothing :choose :escape)
+(define-regression robust.null.closed-menu-leaves-nothing.presentation
+  robust.null.closed-menu-leaves-nothing :presentation :escape)
+(define-regression robust.null.closed-menu-leaves-nothing.menu-bar
+  robust.null.closed-menu-leaves-nothing :menu-bar :escape)
