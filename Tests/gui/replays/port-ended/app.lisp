@@ -19,13 +19,6 @@
   (write-string "The port is gone" (find-pane-named *application-frame* 'out))
   (finish-output (find-pane-named *application-frame* 'out)))
 
-(define-ended-command com-stay-and-ask ()
-  (let ((pointer (port-pointer (port *application-frame*))))
-    (sb-thread:signal-semaphore *started*)
-    (sb-thread:wait-on-semaphore *gate* :timeout 120)
-    (pointer-position pointer)
-    (gui-log:note "WRONG: a destroyed port gave an answer")))
-
 (defvar *port-to-end* nil)
 
 (defmethod climi::dispatch-event :before ((sheet climi::top-level-sheet-mixin) event)
@@ -41,6 +34,13 @@
   (gui-log:note "~:[WRONG~;RIGHT~] ~A" truth what)
   (unless truth
     (gui-log:leave :code 1)))
+
+(define-ended-command com-stay-and-ask ()
+  (let ((port (port *application-frame*)))
+    (sb-thread:signal-semaphore *started*)
+    (sb-thread:wait-on-semaphore *gate* :timeout 120)
+    (climi::port-modifier-state port)
+    (check "a destroyed port gives no answer" nil)))
 
 (defun wait-for (what function)
   (check what (loop repeat 3000 thereis (funcall function) do (sleep 1/100))))
