@@ -97,7 +97,8 @@
    (:module "frames"
     :depends-on ("commands" "presentations" "panes")
     :serial t
-    :components ((:file "frames")
+    :components ((:file "classes")
+                 (:file "frames")
                  (:file "pointer-documentation")
                  (:file "menu-frame")
                  (:file "frame-managers")
