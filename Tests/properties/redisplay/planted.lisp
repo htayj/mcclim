@@ -1,5 +1,12 @@
 (cl:in-package #:clim-properties)
 
+(define-planted-defect redisplay.table-starts-at-zero
+    (:suite :mcclim.properties.redisplay :function climi::format-insert-table)
+  (lambda (record stream move-cursor)
+    (when (table-output-record-p record)
+      (setf (output-record-position record) (values 0 0)))
+    (call-original record stream move-cursor)))
+
 (define-planted-defect redisplay.cache-always-valid
     (:suite :mcclim.properties.redisplay
      :method (climi::output-record-cache-test (standard-updating-output-record)))
