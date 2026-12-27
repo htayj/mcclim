@@ -758,3 +758,27 @@
   (lambda (transformation x1 y1 x2 y2)
     (declare (ignore transformation))
     (call-original +identity-transformation+ x1 y1 x2 y2)))
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.mirrored-arc
+  repaint.transformed-sheet-equals-transformed-medium
+  :flip ((:draw-ellipse (:ellipse 0 0 1 0 0 4 0.0d0 1.1780972450961724d0) nil (:rgb 0 0 0)
+                        (:line-style 1 :butt :miter 0)))
+  nil)
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.mirrored-ellipse
+  repaint.transformed-sheet-equals-transformed-medium
+  :flip ((:draw-ellipse (:ellipse 30 30 20 0 5 12 nil nil) nil (:rgb 0 0 0)
+                        (:line-style 1 :butt :miter 5)))
+  nil)
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.turned-ellipse
+  repaint.transformed-sheet-equals-transformed-medium
+  :rotation ((:draw-ellipse (:ellipse 30 30 20 0 5 12 nil nil) nil (:rgb 0 0 0)
+                            (:line-style 1 :butt :miter 5)))
+  nil)
+
+(define-planted-defect repaint.dashes-follow-the-mirrored-arc
+    (:suite :mcclim.properties.repaint :function mcclim-render::arc-path)
+  (lambda (transformation &rest arguments)
+    (declare (ignore transformation))
+    (apply #'call-original +identity-transformation+ arguments)))

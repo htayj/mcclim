@@ -153,6 +153,27 @@ whatever TRANSFORMATION does, since its dashes start there."
          (path (ellipse-path x y radius radius 0 0 (* 2 pi))))
     (%medium-fill-paths medium (list path))))
 
+(defun arc-path (transformation cx cy rx ry theta start-angle end-angle)
+  "The outline of an ellipse or of an arc of it. In the window it runs clockwise, from END-ANGLE to
+START-ANGLE, whatever TRANSFORMATION does, since its dashes start there."
+  (let* ((extent (- end-angle start-angle))
+         (whole (<= (- (* 2 pi) 1d-9) extent))
+         (start (- (if (and whole (not (translation-transformation-p transformation)))
+                       (multiple-value-bind (dx dy)
+                           (untransform-distance transformation
+                                                 (cos end-angle) (- (sin end-angle)))
+                         (atan dy dx))
+                       (- (* 2 pi) end-angle))
+                   theta))
+         (path (ellipse-arc cx cy rx ry theta start (+ start extent))))
+    (when (reflection-transformation-p transformation)
+      (let ((points (path-reversed-points path)))
+        (setf (path-reversed-points path)
+              (if (path-closed path)
+                  (append (reverse (butlast points)) (last points))
+                  (reverse points)))))
+    path))
+
 (defmethod medium-draw-ellipse* ((medium render-medium-mixin) center-x center-y
                                  radius-1-dx radius-1-dy
                                  radius-2-dx radius-2-dy
@@ -168,10 +189,10 @@ whatever TRANSFORMATION does, since its dashes start there."
   (multiple-value-bind (cx cy hx hy theta)
       (climi::ellipse-simplified-representation el)
     (declare (ignorable cx cy))
-    (let* ((sa (- (* 2 pi) end-angle theta))
-           (dalpha (- end-angle start-angle))
-           (path (ellipse-arc center-x center-y hx hy theta
-                              sa (+ sa dalpha))))
+    (let ((path (arc-path (if filled
+                              +identity-transformation+
+                              (medium-device-transformation medium))
+                          center-x center-y hx hy theta start-angle end-angle)))
       (when (and filled (not (path-closed path)))
         (line-to path center-x center-y))
       (if filled
