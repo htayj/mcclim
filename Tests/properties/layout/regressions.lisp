@@ -521,3 +521,17 @@
    ((slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc") nil nil (:fix :roman 5))
    ((option-pane :items ("ab" "cdefg" "h") :value "h") nil nil nil))
   (nil nil nil) (nil nil (:fix :roman 14)) t nil)
+
+(define-regression layout.colors.setters-show-at-once.cursor-of-a-field
+    layout.colors.setters-show-at-once
+  (((push-button :label "abc") nil nil nil)
+   ((text-field :value "abc") nil nil (:fix :roman 5))
+   ((push-button :label "abc") nil nil (:fix :roman 5)))
+  (nil nil nil) (nil nil nil) nil nil)
+
+(define-regression layout.colors.unsuitable-inks-change-nothing.cursor-of-a-field
+    layout.colors.unsuitable-inks-change-nothing
+  (((text-field :value "abc") nil nil (:fix :roman 5))
+   ((push-button :label "abc") nil nil nil)
+   ((push-button :label "abc") nil nil (:fix :roman 5)))
+  (nil nil nil) :flipping :foreground :setter)
