@@ -107,6 +107,13 @@ and raster images are for output.
 - **`frame-exit` and `destroy-frame` end the frame in its own process.** (own) Before, a call from
   another process did nothing, or took the window away while the loop went on. Now
   `destroy-frame` returns first, and the frame goes when its top level has ended.
+- **`*error-output*` in a command is `frame-error-output`.** (G, F)
+  - Before: warnings and other output to `*error-output*` went to the terminal.
+  - Now: they go to the window. A pane that is displayed again after each command loses them at once.
+    The message of the debugger still goes to the terminal.
+  - Do: for the old way, define a method of `frame-error-output` that returns the stream of the
+    terminal.
+- **A command goes on after it has changed the layout of another frame.** It was abandoned there.
 - **A second call of `run-frame-top-level`** while the frame runs returns `nil` at once. (own)
 - **`run-frame-top-level` runs a frame that is enabled already.** (G, F)
   - Before: it returned at once and the window stayed.
@@ -236,6 +243,9 @@ and raster images are for output.
 - Prompts are longer, because types name their range or choices. Lists print as `a, b`; keywords print
   without the colon; `nil` prints as `None`. (G)
 - An emptied field keeps its value; an emptied string field is `""`. (G)
+- A command from `execute-command-in-frame` asks for the arguments that are missing, and a disabled one
+  is executed at once and does not wait for the next command. (G)
+- `destroy-frame` does nothing for a frame without a frame manager. It was an error.
 - The menu bar does nothing while a dialog in its own window is open. (F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
   Genera the menu stays)
