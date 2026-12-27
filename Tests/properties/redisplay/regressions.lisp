@@ -143,3 +143,7 @@
     redisplay.shows-what-a-repaint-shows
   ((:piece 1 :solid 0 0 0) (:piece 2 :translucent 0 0 0) (:piece 0 :written 0 0 0))
   ((:piece-edit :hide 2 0 0) (:piece-edit :highlight 4 0 0) (:piece-edit :place 1 0 6)) 5 t)
+
+(define-regression redisplay.pieces-of-a-repaint-stay-apart.pin-1
+    redisplay.pieces-of-a-repaint-stay-apart
+  (0 0) 1/2)

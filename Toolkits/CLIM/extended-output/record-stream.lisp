@@ -926,22 +926,6 @@ add output recording facilities. It is not instantiable."))
     (with-output-recording-options (stream :record nil :draw t)
       (call-next-method))))
 
-(defun region-of-whole-pixels (sheet region)
-  "REGION grown to cover every pixel of the mirror that drawing in it may touch."
-  (if (typep region '(or everywhere-region nowhere-region))
-      region
-      (let ((native (sheet-native-transformation sheet))
-            (pixels +nowhere+))
-        (map-over-region-set-regions
-         (lambda (part)
-           (let ((bounds (transform-region native (bounding-rectangle part))))
-             (setf pixels
-                   (region-union pixels
-                                 (untransform-region
-                                  native (rounded-bounding-rectangle bounds))))))
-         region)
-        pixels)))
-
 ;;; Check an invariant to avoid deadlocks with the mirror.
 (defmethod dispatch-repaint :around ((stream output-recording-stream) region)
   (unless (eq (output-history-lock-owner (stream-output-history stream))

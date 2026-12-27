@@ -128,3 +128,11 @@
 (define-planted-defect redisplay.whole-record-is-dirty
     (:suite :mcclim.properties.redisplay :function climi::compared-by-redisplay-p)
   (constantly nil))
+
+(define-planted-defect redisplay.pieces-become-one-rectangle
+    (:suite :mcclim.properties.redisplay :function climi::region-of-whole-pixels)
+  (lambda (stream region)
+    (let ((grown (call-original stream region)))
+      (if (typep grown '(or climi::everywhere-region climi::nowhere-region))
+          grown
+          (bounding-rectangle grown)))))
