@@ -272,7 +272,8 @@
 ;;; last WINDOW-CONFIGURATION-EVENT of a sheet. So each of them has the whole geometry.
 (defun window-configuration (sheet)
   "The event for the present place and size of the window of SHEET, or NIL without one."
-  (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+  (alx:when-let* ((mirror (sheet-direct-mirror sheet))
+                  (existsp (not (sdl2-resource-deallocated-p mirror))))
     (multiple-value-bind (x y w h) (get-window-dimensions mirror)
       (forget-other-geometry mirror :position (list x y) :size (list w h))
       (log:info "Window is at [~a ~a] with size [~a ~a]" x y w h)
