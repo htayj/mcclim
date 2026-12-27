@@ -318,6 +318,9 @@ and the top level sheet of FRAME if that is the owner of the queue.")
             (move-sheet tpl-sheet x y))
           (%layout-sheet tpl-sheet w h))))))
 
+(defvar *before-panes-are-shown* '()
+  "Functions that GENERATE-PANES calls when it has built the layout, before that is grafted.")
+
 (defun map-over-named-panes (function frame)
   "Call FUNCTION on every pane inside the named panes of FRAME, whatever its layout."
   (loop for (nil . pane) in (frame-panes-for-layout frame)
@@ -361,14 +364,57 @@ present or not, and those of the menus and dialogs that are open for it."
                         frame)
   (disown-frame-panes fm frame)
   (map-over-named-panes #'note-pane-in-new-layout frame)
-  (funcall (frame-panes-constructor frame) fm frame)
-  (funcall (frame-layout-constructor frame) fm frame)
-  (adopt-frame-panes fm frame (frame-current-layout frame))
+  (with-look-and-feel-realization (fm frame)
+    (unless (frame-panes-for-layout frame)
+      (setf (frame-panes-for-layout frame)
+            (mapcar #'make-named-pane (frame-pane-definitions frame))))
+    (funcall (frame-layout-constructor frame) fm frame)
+    (mapc #'funcall (shiftf *before-panes-are-shown* '()))
+    (adopt-frame-panes fm frame (frame-current-layout frame)))
   (map-over-named-panes (lambda (pane)
                           (setf (pane-awaits-layout-p pane) (not (sheet-grafted-p pane))))
                         frame)
   ;; Update frame-current-panes and the special pane slots.
   (update-frame-pane-lists frame))
+
+(defun pane-settings-keeper (frame)
+  "Return a function that gives the named panes of FRAME the sizes and the need for a redisplay
+that they have now. A new layout resets them."
+  (let ((functions '()))
+    (map-over-named-panes
+     (lambda (pane)
+       (when (typep pane 'space-requirement-options-mixin)
+         (let ((sizes (mapcar (curry #'slot-value pane) *size-option-slots*)))
+           (push (lambda ()
+                   (loop for slot in *size-option-slots*
+                         for size in sizes
+                         do (setf (slot-value pane slot) size)))
+                 functions)))
+       (when (typep pane 'clim-stream-pane)
+         (let ((needs-redisplay (pane-needs-redisplay pane)))
+           (push (lambda ()
+                   (setf (pane-needs-redisplay pane) needs-redisplay))
+                 functions))))
+     frame)
+    (lambda () (mapc #'funcall functions))))
+
+(defun call-with-way-back (frame layout function undo)
+  "Call FUNCTION, which puts other panes into the window of FRAME. If it does not return, call
+UNDO and show LAYOUT with the panes that the frame has then, in a window of the old size."
+  (let ((fm (frame-manager frame))
+        (keeper (pane-settings-keeper frame))
+        (donep nil))
+    (multiple-value-bind (width height) (bounding-rectangle-size (frame-top-level-sheet frame))
+      (unwind-protect
+           (multiple-value-prog1 (funcall function)
+             (setf donep t))
+        (unless donep
+          (disown-frame-panes fm frame)
+          (setf (slot-value frame 'current-layout) layout)
+          (funcall undo)
+          (let ((*before-panes-are-shown* (list keeper)))
+            (generate-panes fm frame))
+          (layout-frame frame width height))))))
 
 (defmethod note-frame-enabled
     ((fm standard-frame-manager) (frame standard-application-frame))

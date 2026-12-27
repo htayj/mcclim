@@ -272,3 +272,54 @@
         do (is (equal selected
                       (mapcar (lambda (item) (silica:list-pane-selected-item-p pane item))
                               (list-pane-items pane))))))
+
+(define-application-frame scroller-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (output :application :scroll-bars nil :borders nil :width 100 :height 100))
+  (:layouts (default (scrolling (:scroll-bars :vertical :width 100 :height 50) output))))
+
+(test ledger.scroller-parts
+  (with-ledger-frame (frame 'scroller-frame)
+    (let* ((output (find-pane-named frame 'output))
+           (viewport (pane-viewport output))
+           (scroller (sheet-parent viewport)))
+      (is (eq output (silica:pane-contents scroller)))
+      (is (typep (silica:scroller-pane-vertical-scroll-bar scroller) 'scroll-bar))
+      (is (null (silica:scroller-pane-horizontal-scroll-bar scroller)))
+      (is (eq (stream-output-history output) (silica:viewport-contents-extent viewport)))
+      (is (eq (frame-top-level-sheet frame) (silica:sheet-top-level-sheet output)))))
+  (is (null (silica:sheet-top-level-sheet (make-instance 'silica:standard-sheet)))))
+
+(defclass own-composite-pane (silica:composite-pane) ())
+(defclass own-leaf-pane (silica:leaf-pane) ())
+
+(test ledger.classes-to-build-on
+  (let ((sheet (make-instance 'silica:standard-sheet))
+        (composite (make-instance 'own-composite-pane))
+        (leaves (loop repeat 2 collect (make-instance 'own-leaf-pane))))
+    (dolist (leaf leaves)
+      (sheet-adopt-child composite leaf)
+      (is (sheet-enabled-p leaf)))
+    (is (alexandria:set-equal leaves (sheet-children composite)))
+    (sheet-adopt-child sheet composite)
+    (is (eq sheet (sheet-parent composite)))
+    (is (every #'panep (cons composite leaves)))
+    (is (not (panep sheet)))))
+
+(test ledger.frame-user-specified
+  (flet ((given (&rest initargs)
+           (let ((frame (apply #'make-instance 'scroller-frame initargs)))
+             (list (silica:frame-user-specified-position-p frame)
+                   (silica:frame-user-specified-size-p frame)))))
+    (is (equal '(:unspecified :unspecified) (given)))
+    (is (equal '(t :unspecified) (given :left 1 :top 2)))
+    (is (equal '(:unspecified :unspecified) (given :left 1 :width 2)))
+    (is (equal '(:unspecified t) (given :width 10 :height 20)))
+    (is (equal '(t t) (given :left 1 :top 2 :right 11 :bottom 22)))
+    (is (equal '(t nil) (given :user-specified-position-p t :width 10 :height 20
+                               :user-specified-size-p nil)))))
+
+(test ledger.invoke-callback-function
+  (is (equal '(1 2) (silica:invoke-callback-function #'list 1 2)))
+  (is (equal '(1 2 a) (silica:invoke-callback-function '(list a) 1 2))))

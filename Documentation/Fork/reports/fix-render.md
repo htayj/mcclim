@@ -112,9 +112,6 @@ All its other known failures still fail, among them
 
 ## Open
 
-- **`text-style-character-width`** (`mcclim-native-ttf.lisp`) adds the left bearing
-  to the advance, so a single character can be reported too wide. Not among my
-  findings, so not changed.
 - **Several lines in one string**: `text-bounding-rectangle*` in
   `Silex/drawing/medium.lisp` spaces the lines by the height of their boxes. If a glyph
   rises above the ascent, the box is now a little too tall. It still contains the ink.

@@ -60,7 +60,7 @@ The planted run skipped exactly the 35 known failures.
 "Cause" says how it was established. *Patched*: a corrected definition, loaded
 into a scratch image only, made the pinned descriptors pass. *Read*: from the
 source and the failing values. Spec references are to the Franz copy
-(`~/projects/lisp-machine/evidence/clim/clim2/specs`); it has the same text as
+(`$FRANZ/specs`); it has the same text as
 ours for every rule cited. Nothing was run on Genera, so its behaviour is known
 here only as far as the specification and the Franz source show it. Paths are in
 `Silex/geometry/`; property names omit the prefix `geometry.`.

@@ -4,7 +4,7 @@ Worker `cart-mcclim`, branch `w/cart-mcclim`, 2026-12-23. Deliverable: the
 Cartulary cluster `source/mcclim-fork` (prefix `mcf`), pinned to
 `6b8d8c5b5cd373a2fd06d1c1e6e33e84ebdcca2a`.
 
-Web UI: <http://192.168.7.152:7070/ui/#cards/source%2Fmcclim-fork>
+Web UI: `$CARTULARY_URL/ui/#cards/source%2Fmcclim-fork`
 
 ## Result
 
@@ -138,7 +138,7 @@ precedence, `instantiable` (not recorded), and the 22 `exported-only` cases.
 
 ## Service incident
 
-The Cartulary server at 192.168.7.152 went down three times while I was
+The Cartulary server went down three times while I was
 loading, at about 08:17, 08:19 and 08:27 local time, and came back within about
 a minute each time. My loader was writing one commit per entity each time. In
 the second and third cases `source/clim-2-spec` was being loaded too. I did not
@@ -160,7 +160,7 @@ fact, because only call-level citations count toward coverage.
 **Writes are paused by the lead. Do not run `load.py` without `--dry-run`
 until the lead lifts the pause.**
 
-Everything needed is in `~/worktrees/.mcclim-cartulary/cart-mcclim/`, outside git: the
+Everything needed is in `$KEPT/cart-mcclim/`, outside git: the
 scripts, `export.json` (the model), `cluster-dump.jsonl` (the cluster after my
 last write), `done.txt`, `remaining-symbols.txt`, and the run logs. Its
 `README.md` describes each file.
@@ -199,7 +199,7 @@ last write), `done.txt`, `remaining-symbols.txt`, and the run logs. Its
 5. Update this report's result section.
 
 `export.json` can be rebuilt from the worktree root with
-`python3 -I ~/worktrees/.mcclim-cartulary/cart-mcclim/extract.py . 6b8d8c5b5cd373a2fd06d1c1e6e33e84ebdcca2a OUT.json`,
+`python3 -I $KEPT/cart-mcclim/extract.py . 6b8d8c5b5cd373a2fd06d1c1e6e33e84ebdcca2a OUT.json`,
 provided the scanned sources are unchanged from that commit.
 
 ## Not run
@@ -836,13 +836,14 @@ so a later run with a loaded-image ledger is a refresh.
 usage: load.py EXPORT.json SOURCE_LABEL [--dry-run]"""
 import collections
 import json
+import os
 import re
 import sys
 import time
 import urllib.error
 import urllib.request
 
-BASE = "http://192.168.7.152:7070"
+BASE = os.environ["CARTULARY_URL"]
 C = "source/mcclim-fork"
 AGENT = "cart-mcclim"
 data = json.load(open(sys.argv[1]))

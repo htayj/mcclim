@@ -113,9 +113,13 @@
 
 (defun call-callback (callback pane &rest more-arguments)
   "Call CALLBACK, a function or a list of a function and arguments that come last."
+  (apply #'invoke-callback-function callback pane more-arguments))
+
+(defun invoke-callback-function (callback &rest arguments)
+  "Call CALLBACK, a function or a list of a function and arguments that come last."
   (if (consp callback)
-      (apply (first callback) pane (append more-arguments (rest callback)))
-      (apply callback pane more-arguments)))
+      (apply (first callback) (append arguments (rest callback)))
+      (apply callback arguments)))
 
 (defun command-callback (function &rest arguments)
   "Return a callback that runs FUNCTION as a command of the frame of the gadget."

@@ -1046,6 +1046,10 @@ that its mirror was mapped or unmapped.")
       sheet
       (get-top-level-sheet (sheet-parent sheet))))
 
+(defun sheet-top-level-sheet (sheet)
+  "The window that SHEET is in, or NIL."
+  (get-top-level-sheet sheet))
+
 ;;; Computes the topmost sheet. When the sheet is grafted then it will be a
 ;;; graft - otherwise its oldest ancestor.
 (defun graft* (sheet)

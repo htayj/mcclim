@@ -1,4 +1,4 @@
-MUSEUM=${MUSEUM:-$HOME/projects/lisp-machine-container-museum}
+MUSEUM=${MUSEUM:?must name a checkout of lisp-machine-container-museum}
 ARCHIVE=${ARCHIVE:-$HOME/opengenera2.tar.bz2}
 SESSION=${SESSION:-mcclim-oracle}
 STATE_ROOT=$MUSEUM/build/genera-computer-use

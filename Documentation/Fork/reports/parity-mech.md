@@ -160,7 +160,7 @@ The equal 18s in the first and last lines are a coincidence.
 
 All builds went through `agent-job --memory-max 4G`, one at a time.
 
-- `nix develop -c Tools/parity/run ~/projects/lisp-machine/evidence/clim/clim2`:
+- `nix develop -c Tools/parity/run $FRANZ`:
   about 11 seconds with a warm build directory, 22 from an empty one. It printed
 
   ```text
@@ -170,7 +170,7 @@ All builds went through `agent-job --memory-max 4G`, one at a time.
 
 - SHA-256 of both runs: `ledger.json` `a5e20ae631ac...`, `summary.md`
   `ae8514fa6983...`.
-- `Tools/parity/selftest.py ~/projects/lisp-machine/evidence/clim/clim2`:
+- `Tools/parity/selftest.py $FRANZ`:
   `Ran 17 tests`, `OK`. It covers the argument-list
   rules, one known status per entry and side, one row per export, the commented-out
   block, the choice of text, the keyword macros and the plausibility check.

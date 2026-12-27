@@ -155,19 +155,19 @@
 ;;;; Composite Panes
 ;;;;
 
-(defclass composite-pane (basic-pane)
+(defclass basic-composite-pane (basic-pane)
   ()
   (:documentation "protocol class"))
 
-;; When a composite-pane receives the note-space-requirements-changed
+;; When a basic-composite-pane receives the note-space-requirements-changed
 ;; from one of its children, the normal behaviour is to change its
 ;; space-requirements. For the moment exception are restraining-pane
 ;; and viewport-pane. -- admich 2020-08-11
-(defmethod note-space-requirements-changed ((pane composite-pane) client)
+(defmethod note-space-requirements-changed ((pane basic-composite-pane) client)
   (declare (ignore client))
   (change-space-requirements pane))
 
-(defmethod spacing-value-to-device-units ((pane composite-pane) x)
+(defmethod spacing-value-to-device-units ((pane basic-composite-pane) x)
   (if (and (consp x) (member (second x) '(:character :line)))
       (loop for sheet in (sheet-children pane)
             maximize (spacing-value-to-device-units sheet x))
@@ -186,11 +186,17 @@
 
 ;;; MULTIPLE-CHILD-COMPOSITE PANE
 
-(defclass multiple-child-composite-pane (sheet-multiple-child-mixin composite-pane) ())
+(defclass multiple-child-composite-pane (sheet-multiple-child-mixin basic-composite-pane) ())
+
+;;; Classes to build on, as in other CLIMs.
+
+(defclass composite-pane (multiple-child-composite-pane) ())
+
+(defclass leaf-pane (sheet-permanently-enabled-mixin basic-pane) ())
 
 ;;; SINGLE-CHILD-COMPOSITE PANE
 
-(defclass single-child-composite-pane (sheet-single-child-mixin composite-pane) ())
+(defclass single-child-composite-pane (sheet-single-child-mixin basic-composite-pane) ())
 
 
 (defmethod initialize-instance :after ((pane single-child-composite-pane)
@@ -1317,8 +1323,8 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
                :initarg :scroll-bars
                :accessor scroller-pane-scroll-bar)
    (viewport   :initform nil)
-   (vscrollbar :initform nil)
-   (hscrollbar :initform nil)
+   (vscrollbar :initform nil :reader scroller-pane-vertical-scroll-bar)
+   (hscrollbar :initform nil :reader scroller-pane-horizontal-scroll-bar)
    (vertical-scroll-bar-position
     :initform clim-extensions:*default-vertical-scroll-bar-position*
     :initarg :vertical-scroll-bar-position
@@ -1328,6 +1334,16 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
   (:default-initargs
    :x-spacing 0
    :y-spacing 0))
+
+(defmethod pane-contents ((pane scroller-pane))
+  (sheet-child (slot-value pane 'viewport)))
+
+(defun viewport-contents-extent (viewport)
+  "The region that the contents of VIEWPORT cover: the output history of a stream, or a pane."
+  (let ((contents (sheet-child viewport)))
+    (or (and (output-recording-stream-p contents)
+             (stream-output-history contents))
+        contents)))
 
 (define-accessor scroll-bar-values (min-value max-value thumb-size value scroll-bar)
   (:documentation "The accessor for min/max values, thumb size and current value."))

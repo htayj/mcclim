@@ -124,11 +124,39 @@
   (with-existing-window (window mirror)
     (sdl2-ffi.functions:sdl-set-window-icon window (sdl2-image-surface object))))
 
+(defun set-window-position (window position)
+  (sdl2-ffi.functions:sdl-set-window-position window (first position) (second position)))
+
+(defun set-window-size (window size)
+  (sdl2-ffi.functions:sdl-set-window-size window (first size) (second size)))
+
+(defun forget-other-geometry (mirror &key position size)
+  "Forget what was last asked for if the window reports another POSITION or SIZE."
+  (when (and position (not (equal position (sdl2-mirror-position mirror))))
+    (setf (sdl2-mirror-position mirror) nil))
+  (when (and size (not (equal size (sdl2-mirror-size mirror))))
+    (setf (sdl2-mirror-size mirror) nil)))
+
+(defun forget-geometry (mirror)
+  (setf (sdl2-mirror-position mirror) nil
+        (sdl2-mirror-size mirror) nil))
+
+;;; Setting the position of a hidden window takes 10 ms with sdl2-compat, also if it is there
+;;; already. SDL 3 only makes a note of the position. A hidden window that is not resizable moves
+;;; when its size is set, so the size has to follow each new position. Otherwise a menu is
+;;; shown first and then moved.
 (define-sdl2-request change-window-size (mirror x y w h)
   (with-existing-window (window mirror)
-    (setf x (floor x) y (floor y) w (ceiling w) h (ceiling h))
-    (sdl2-ffi.functions:sdl-set-window-position window x y)
-    (sdl2-ffi.functions:sdl-set-window-size window w h)))
+    (let ((position (list (floor x) (floor y)))
+          (size (list (ceiling w) (ceiling h))))
+      (cond ((not (equal position (sdl2-mirror-position mirror)))
+             (setf (sdl2-mirror-position mirror) position
+                   (sdl2-mirror-size mirror) size)
+             (set-window-position window position)
+             (set-window-size window size))
+            ((not (equal size (sdl2-mirror-size mirror)))
+             (setf (sdl2-mirror-size mirror) size)
+             (set-window-size window size))))))
 
 (defvar *show-order* 0)
 
@@ -144,14 +172,17 @@
 
 (define-sdl2-request minimize-window (mirror)
   (with-existing-window (window mirror)
+    (forget-geometry mirror)
     (sdl2-ffi.functions:sdl-minimize-window window)))
 
 (define-sdl2-request maximize-window (mirror)
   (with-existing-window (window mirror)
+    (forget-geometry mirror)
     (sdl2-ffi.functions:sdl-maximize-window window)))
 
 (define-sdl2-request restore-window (mirror)
   (with-existing-window (window mirror)
+    (forget-geometry mirror)
     (sdl2-ffi.functions:sdl-restore-window window)))
 
 ;;; Specified by SDL2 but doesn't seem to work on X11.
@@ -241,6 +272,7 @@
   (log:info "Window shown")
   (alx:when-let ((mirror (sheet-mirror sheet)))
     (multiple-value-bind (x y w h) (get-window-dimensions mirror)
+      (forget-other-geometry mirror :position (list x y) :size (list w h))
       (log:info "Window is shown at [~a ~a] with size [~a ~a]" x y w h)
       (distribute-event *sdl2-port*
                         (make-instance 'window-configuration-event
@@ -260,6 +292,8 @@
 
 (defmethod handle-sdl2-window-event ((key (eql :moved)) sheet stamp d1 d2)
   (log:info "Window position changed to ~s ~s" d1 d2)
+  (alx:when-let ((mirror (sheet-mirror sheet)))
+    (forget-other-geometry mirror :position (list d1 d2)))
   (with-bounding-rectangle* (:width w :height h)
       (climi::sheet-mirror-geometry sheet)
     (make-instance 'window-configuration-event
@@ -268,6 +302,8 @@
 
 (defmethod handle-sdl2-window-event ((key (eql :size-changed)) sheet stamp d1 d2)
   (log:info "Window size changed to ~s ~s" d1 d2)
+  (alx:when-let ((mirror (sheet-mirror sheet)))
+    (forget-other-geometry mirror :size (list d1 d2)))
   (with-bounding-rectangle* (x y) (climi::sheet-mirror-geometry sheet)
     (make-instance 'window-configuration-event
                    :sheet sheet

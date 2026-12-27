@@ -97,6 +97,10 @@
 (defclass sdl2-mirror (sdl2-resource)
   ((window :initarg :window :reader sdl2-mirror-window)
    (clim-object :reader sdl2-mirror-sheet)
+   (position :initarg :position :initform nil :accessor sdl2-mirror-position
+             :documentation "The place last asked for, NIL if the window may be elsewhere.")
+   (size :initarg :size :initform nil :accessor sdl2-mirror-size
+         :documentation "The size last asked for, NIL if the window may have another.")
    (show-order :initform nil :accessor sdl2-mirror-show-order
                :documentation "NIL when hidden, higher when shown later.")))
 
@@ -106,20 +110,24 @@
      (let ((,window (sdl2-mirror-window ,mirror)))
        ,@body)))
 
-(defun make-sdl2-mirror (class &key window-id window sheet)
+(defun make-sdl2-mirror (class &key window-id window sheet position size)
   (make-instance class :resource-id window-id
                        :clim-object sheet
-                       :window window))
+                       :window window
+                       :position position
+                       :size size))
 
 (define-sdl2-request sdl2-create-mirror (class sheet title x y width height flags)
   ;; SDL2 hint for having long IME preedit text before a commit.
   (sdl2-ffi.functions:sdl-set-hint "SDL_IME_SUPPORT_EXTENDED_TEXT" "1")
+  (setf x (floor x) y (floor y) width (ceiling width) height (ceiling height))
   (let* ((flags (autowrap:mask-apply 'sdl-window-flags flags))
          (window (sdl2-ffi.functions:sdl-create-window
                   title x y width height flags))
          (id (sdl2-ffi.functions:sdl-get-window-id window)))
     (watch-connection window)
-    (make-sdl2-mirror class :window-id id :window window :sheet sheet)))
+    (make-sdl2-mirror class :window-id id :window window :sheet sheet
+                            :position (list x y) :size (list width height))))
 
 (defmethod free-sdl2-resource ((object sdl2-mirror))
   (let ((window (sdl2-mirror-window object)))
