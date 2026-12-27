@@ -192,3 +192,10 @@
     (:scene ((:draw-rectangle (:rect 0 0 64 64) t (:rgb 1/2 1/2 1/2)
               (:line-style 1 :butt :miter nil)))
      nil nil))
+
+(define-regression drawing.design.only-transparent-ink-is-not-drawn.translucent
+  drawing.design.only-transparent-ink-is-not-drawn (medium-draw-line* 1 2 8 9) :translucent)
+
+(define-regression drawing.design.only-transparent-ink-is-not-drawn.transparent
+  drawing.design.only-transparent-ink-is-not-drawn (medium-draw-rectangle* 1 2 8 9 t)
+  :transparent)
