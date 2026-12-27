@@ -117,9 +117,11 @@
     (xlib:map-window
      (window (sheet-direct-mirror (slot-value frame 'top-level-sheet))))))
 
-(defun tell-window-manager-about-space-requirements (pane &optional width height)
+(defun tell-window-manager-about-space-requirements
+    (pane &optional width height old-width old-height)
   "Give the window manager the limits of PANE for WIDTH and HEIGHT, by default the size that
-the frame asks for."
+the frame asks for. They include the old size, if there is one, because a window manager may
+force the window into the new limits before it hears of the new size."
   (unless (typep pane 'top-level-sheet-pane)
     (return-from tell-window-manager-about-space-requirements nil))
   (multiple-value-bind (w h x y) (climi::frame-geometry* (pane-frame pane))
@@ -133,8 +135,10 @@ the frame asks for."
                :user-specified-position-p (and x y)
                :x (and x (round-coordinate x)) :y (and y (round-coordinate y))
                :width (round width) :height (round height)
-               :min-width (round min-width) :min-height (round min-height)
-               :max-width (round max-width) :max-height (round max-height)))))))
+               :min-width (round (min min-width (or old-width min-width)))
+               :min-height (round (min min-height (or old-height min-height)))
+               :max-width (round (max max-width (or old-width max-width)))
+               :max-height (round (max max-height (or old-height max-height)))))))))
 
 (defmethod note-size-limits-changed ((port clx-basic-port) (sheet top-level-sheet-pane))
   (with-bounding-rectangle* (:width width :height height) sheet

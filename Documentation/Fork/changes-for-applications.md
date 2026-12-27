@@ -394,6 +394,10 @@ and raster images are for output.
 ## CLX
 
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
+- A window that gets a new width and height is laid out once. It had the new width with the old height
+  in between.
+- The window manager hears the limits of a new layout at once. It kept to those of the old one, unless
+  the window changed its size.
   That is one `climi::frame-port-terminated`, also when a command is drawing at that moment. Frames
   that do not run are disowned.
 - Pixmaps of patterns that are collected are freed.

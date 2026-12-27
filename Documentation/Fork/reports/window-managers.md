@@ -28,6 +28,7 @@ Found on the way:
 | SDL2, no window manager | Nobody had the keyboard after a menu, a dialog or a notice closed | mended | `keyboard-after-dialog` |
 | SDL2 | The window manager was told no smallest and no largest size, so a window could become too small for its panes | mended | `window-limits`, `app-resize` |
 | both | After a change of the layout the window manager kept to the limits of the old one | mended | `window-limits` |
+| CLX | A window that got a new width and height had a third size in between | mended | `window-limits` |
 | both | `:initial-cursor-visibility` of `open-window-stream` had no effect, a cursor that is off was grey | mended | `window-stream-cursor` |
 
 ## A gap in the start of openbox
@@ -60,6 +61,9 @@ application rules out, and openbox kept to the limits; the panes of all 14 appli
 the sizes that they got. It now expects the size that the limits of the window allow. On SDL2 there
 were no limits, so `render-image-tests` became smaller than its panes. The lists of known failures
 are empty now.
+
+Openbox makes a window larger in one direction before it makes it smaller in the other one, so a
+window that does both still has a size in between there. That is so for every program.
 
 ## The jobs in CI
 

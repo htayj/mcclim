@@ -8,8 +8,9 @@
     (with-open-file (stream file :direction :output)
       (write-line text stream))
     (rename-file file (path (format nil "order-~D" *order*) "txt")))
-  (wait-for-log (format nil "ORDER ~D SIZE " *order*))
-  (settle))
+  (unless (string= text "exit")
+    (wait-for-log (format nil "ORDER ~D SIZE " *order*))
+    (settle)))
 
 (defun numbers (line)
   (loop for word in (uiop:split-string line :separator " ,")
@@ -51,11 +52,15 @@
         when (uiop:string-prefix-p "LAYOUT " line) collect (numbers line)))
 
 (defun change-by-order (name size)
-  "Give the order NAME. The window has to take SIZE without any other size on the way."
-  (let ((before (length (layouts))))
+  "Give the order NAME. The window has to take SIZE without any other size on the way. Openbox
+makes a window larger in one direction before it makes it smaller in the other one."
+  (let* ((before (length (layouts)))
+         (allowed (list size
+                        (when (equal (window-manager) "openbox")
+                          (mapcar #'max size (window-size))))))
     (order name)
     (expect-size name size)
-    (let ((others (remove size (nthcdr before (layouts)) :test #'equal)))
+    (let ((others (set-difference (nthcdr before (layouts)) allowed :test #'equal)))
       (when others
         (error "~A: the window was ~A before it was ~A" name others size)))))
 
