@@ -21,8 +21,8 @@ McCLIM is the starting point, not the destination. The longer goal is a full Lis
 - 353 `FIXME`/`TODO`/`XXX` markers and 25 "not implemented" sites; `TODO` file dates from 2003–2004.
 - CI is one GitHub Actions job (Roswell, SBCL only, no display), so no GUI path is tested.
 - Three reproduced UI defects from the handoff: menu crossing crash (on this commit), debugger ABORT scrolling under the pointer, Fig Undo/Redo stale pixels (both on `fbd55cfa`, unconfirmed here).
-- Reference material on disk: spec TeX in `Documentation/Specification`, Franz `clim2` checkout with its own test suite at `~/projects/lisp-machine/evidence/clim/clim2`, and museum docs (`clim-2-on-genera.md`, Dynamic Windows specification).
-- `~/projects/lisp-machine-museum` does not exist; I assumed `~/projects/lisp-machine-container-museum`.
+- Reference material on disk: spec TeX in `Documentation/Specification`, Franz `clim2` checkout with its own test suite, and museum docs (`clim-2-on-genera.md`, Dynamic Windows specification).
+- `lisp-machine-museum` does not exist; I assumed `lisp-machine-container-museum`.
 
 ## Principles
 

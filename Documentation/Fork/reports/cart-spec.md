@@ -2,7 +2,7 @@
 
 Worker `cart-spec`, branch `w/cart-spec`, 2026-12-23, on `6b8d8c5b`.
 Cluster: `source/clim-2-spec`,
-<http://192.168.7.152:7070/ui/#graph/source%2Fclim-2-spec>.
+`$CARTULARY_URL/ui/#graph/source%2Fclim-2-spec`.
 
 **Status: stuck, not done.** The model is complete, but only 1,090 of its
 1,984 entities are in Cartulary. The server went down three times during my
@@ -121,14 +121,14 @@ Spelling, grammar and figure-inclusion changes were read and left out.
 
 ## Resuming
 
-Everything needed is in `~/worktrees/.mcclim-cartulary/cart-spec/`, outside git.
+Everything needed is in `$KEPT/cart-spec/`, outside git.
 The paths inside the scripts point there, and `model.py` was run from there
 without errors (1,984 entities, 30,714 facts). `done.log` lists the 1,090 live
 entities, including `port.method.basic-medium`, the write that committed as its
 connection dropped; all 16 of its facts are live.
 
 `div.py` also reads the TeX in this worktree and in
-`~/projects/lisp-machine/evidence/clim/clim2/specs`, so keep both, with
+`$FRANZ/specs`, so keep both, with
 `Documentation/Specification` as it is at `6b8d8c5b`.
 
 Do not run `load.py --go` or `tell.py 0 --schema`: both replace the whole
@@ -136,9 +136,9 @@ cluster, and the first is the 31 MB import that preceded the first outage.
 
 Once the lead clears writes, with no other bulk writer running:
 
-1. `cd ~/worktrees/.mcclim-cartulary/cart-spec`
+1. `cd $KEPT/cart-spec`
 2. `python3 tell.py 50 0.25`, then check that
-   <http://192.168.7.152:7070/ui> still answers. The arguments are the number
+   `$CARTULARY_URL/ui` still answers. The arguments are the number
    of entities and the pause in seconds. The script stops at the first error
    and continues from `done.log` on the next run. Do not pipe it into `tail`,
    which hides a failure status.

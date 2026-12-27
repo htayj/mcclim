@@ -132,7 +132,7 @@ The planted run skipped 28 properties: the 26 known failures and the two sound
 "Cause" says how it was established. *Patched*: a corrected definition, loaded
 into a scratch image only, made the pinned descriptors pass. *Read*: from the
 source and the failing values. Spec references are to the Franz copy
-(`~/projects/lisp-machine/evidence/clim/clim2/specs`); the copy in this
+(`$FRANZ/specs`); the copy in this
 repository has the same rules in every passage cited. Nothing was run on Genera.
 Property names omit the prefix `drawing.`.
 

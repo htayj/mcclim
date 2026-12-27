@@ -82,4 +82,4 @@ Not run: the other property suites, the replays, parity.
 - **PostScript has no font for characters outside Latin-1.** A Type 42 writer is about 120
   lines and half an hour of my time.
 - **`mcclim-bezier`** does not load and is superfluous, since the backends draw Bezier curves without it. Deleting a
-  system is a decision for Taylor; I left it as it is.
+  system is a decision for the operator; I left it as it is.
