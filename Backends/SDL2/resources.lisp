@@ -28,8 +28,9 @@
       (setf (gethash clim-object clim->resource) object))))
 
 (defun deregister-resource (manager object)
-  (with-slots (clim->resource sdl2->resource) manager
+  (with-slots (clim->resource sdl2->resource sdl2->manager) manager
     (remhash (sdl2-resource-id object) sdl2->resource)
+    (remhash (sdl2-resource-id object) sdl2->manager)
     (remhash (sdl2-resource-clim-object object) clim->resource))
   nil)
 
@@ -59,8 +60,10 @@
   (log:info "Freeing resources of ~s." manager)
   (loop with clim->resource = (slot-value manager 'clim->resource)
         with sdl2->resource = (slot-value manager 'sdl2->resource)
+        with sdl2->manager = (slot-value manager 'sdl2->manager)
         for resource being each hash-value of clim->resource
         do (free-sdl2-resource resource)
+           (remhash (sdl2-resource-id resource) sdl2->manager)
         finally (clrhash clim->resource)
                 (clrhash sdl2->resource)))
 
@@ -104,7 +107,10 @@
    (unplaced-p :initarg :unplaced-p :initform nil :accessor sdl2-mirror-unplaced-p
                :documentation "True until the window is shown or gets a place.")
    (show-order :initform nil :accessor sdl2-mirror-show-order
-               :documentation "NIL when hidden, higher when shown later.")))
+               :documentation "NIL when hidden, higher when shown later.")
+   (minimized-p :initform nil :accessor sdl2-mirror-minimized-p)
+   (restoring-p :initform nil :accessor sdl2-mirror-restoring-p
+                :documentation "True if the program has asked for the minimized window back.")))
 
 (defmacro with-existing-window ((window mirror) &body body)
   "Run BODY unless the window was destroyed after the request was made."
@@ -113,12 +119,10 @@
        ,@body)))
 
 (defun make-sdl2-mirror (class &key window-id window sheet position size unplaced-p)
-  (make-instance class :resource-id window-id
-                       :clim-object sheet
-                       :window window
-                       :position position
-                       :size size
-                       :unplaced-p unplaced-p))
+  (climi::make-instance-for-setup class :resource-id window-id
+                                        :clim-object sheet :window window
+                                        :position position :size size
+                                        :unplaced-p unplaced-p))
 
 (defun sheet-frame (sheet)
   (when (typep sheet 'climi::top-level-sheet-pane)
@@ -190,14 +194,20 @@ whether the window exists."
                 (logtest +substructure-redirect-mask+ (cffi:mem-ref attributes :long 96))
                 t))))
 
-(defun map-unplaced-window (window)
-  "SDL2 chooses a place for a window without one, and moves the window there after it maps
-it, wherever the window manager has put it. It leaves a window alone that is mapped already.
-Without a window manager the window belongs where its sheet is."
+(defun map-window (window position)
+  "Map WINDOW at POSITION, a list, or where the window manager puts it if that is NIL. SDL2 maps
+a window first and moves it afterwards, but it leaves a window alone that is mapped already.
+Without a window manager a window without a position belongs where its sheet is."
   (multiple-value-bind (display x11-window) (find-x11-window window)
-    (when display
-      (unless (nth-value 1 (x11-window-state display (call-x11 "XDefaultRootWindow" display)))
-        (call-x11 "XMoveWindow" display x11-window))
+    (when (and display (not (x11-window-state display x11-window)))
+      (unless (or position
+                  (nth-value 1 (x11-window-state display
+                                                 (call-x11 "XDefaultRootWindow" display))))
+        (setf position '(0 0)))
+      (when position
+        (destructuring-bind (x y) position
+          (flet ((int (number) (cffi:make-pointer (ldb (byte 32 0) number))))
+            (call-x11 "XMoveWindow" display x11-window (int x) (int y)))))
       (call-x11 "XMapRaised" display x11-window)
       (loop repeat 200
             until (multiple-value-bind (mapped-p redirect-p exists-p)

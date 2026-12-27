@@ -201,7 +201,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
 ;;; Some queries are an exceptions handled by the stream. -- jd 2024-11-13
 (defgeneric make-context-medium (stream)
   (:method (stream)
-    (make-instance 'basic-medium :port (port stream) :stream stream)))
+    (make-instance-for-setup 'basic-medium :port (port stream) :stream stream)))
 
 (defmethod slot-unbound ((class standard-class)
                          (self tls-record-context)
@@ -271,16 +271,15 @@ add output recording facilities. It is not instantiable."))
 (defmethod initialize-instance :after
     ((stream standard-output-recording-stream) &rest args
      &key ((:output-record history)
-           (make-instance 'standard-tree-output-history :stream stream))
+           (make-instance-for-setup 'standard-tree-output-history :stream stream))
           (draw t)
           (record t)
      &allow-other-keys)
   (declare (ignore args))
-  (let* ((tcursor (make-instance 'standard-text-cursor :sheet stream))
-         (context (make-instance 'tls-record-context :stream stream
-                                                     :draw draw
-                                                     :record record
-                                                     :text-cursor tcursor)))
+  (let* ((tcursor (make-instance-for-setup 'standard-text-cursor :sheet stream))
+         (context (make-instance-for-setup 'tls-record-context
+                                           :stream stream :draw draw :record record
+                                           :text-cursor tcursor)))
     (setf (slot-value stream 'record-context) context
           (slot-value stream 'output-history) history
           (stream-own-text-style stream) (graphics-state-text-style stream))))
@@ -781,17 +780,7 @@ add output recording facilities. It is not instantiable."))
           (setf width (or width max-x)
                 height (or height max-y)))
         (error "WITH-OUTPUT-TO-PIXMAP: please provide :WIDTH and :HEIGHT.")))
-  (let* ((port (port sheet))
-         (pixmap (allocate-pixmap sheet width height))
-         (pixmap-medium (make-medium port sheet))
-         (drawing-plane (make-rectangle* 0 0 width height)))
-    (degraft-medium pixmap-medium port sheet)
-    (letf (((medium-drawable pixmap-medium) pixmap)
-           ((medium-clipping-region pixmap-medium) drawing-plane)
-           ((medium-background pixmap-medium) +transparent-ink+))
-      (medium-clear-area pixmap-medium 0 0 width height)
-      (funcall cont pixmap-medium)
-      pixmap)))
+  (output-to-new-pixmap sheet sheet cont width height))
 
 (macrolet
     ((frob (name)
@@ -964,7 +953,7 @@ add output recording facilities. It is not instantiable."))
       (medium-force-output medium))))
 
 (defmethod handle-repaint ((stream output-recording-stream) region)
-  (let ((region-1 (region-intersection region (sheet-region stream))))
+  (let ((region-1 (climi::region-to-draw stream region (sheet-region stream))))
     (unless (region-equal region-1 +nowhere+)
       (stream-replay stream region-1))))
 

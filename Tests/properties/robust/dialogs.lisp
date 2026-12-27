@@ -249,3 +249,153 @@
   (lambda (gesture exit-boxes)
     (and (call-original gesture exit-boxes)
          (alexandria:ensure-car (find nil exit-boxes :test-not #'eql)))))
+
+;;; The menu bar of a frame while a dialog is open in one of its panes
+
+(defvar *bar-commands* 0)
+
+(define-application-frame dialog-bar-frame () ()
+  (:menu-bar t)
+  (:pointer-documentation nil)
+  (:panes (above :application :width 300 :height 80 :scroll-bars nil)
+          (out :application :width 300 :height 160 :scroll-bars nil))
+  (:layouts (default (vertically () above out))))
+
+(define-dialog-bar-frame-command (com-bar-count :name t :menu t) ()
+  (incf *bar-commands*))
+
+(define-dialog-bar-frame-command (com-bar-other :name t :menu t) ()
+  (incf *bar-commands* 100))
+
+(defun bar-look (frame)
+  "The buttons of the menu bar of FRAME, and where the bar and the panes are."
+  (list (climi::menu-children frame)
+        (loop for pane in (list (climi::frame-menu-bar-pane frame)
+                                (find-pane-named frame 'above) (find-pane-named frame 'out))
+              collect (multiple-value-list
+                       (bounding-rectangle*
+                        (transform-region (sheet-native-transformation pane)
+                                          (sheet-region pane)))))))
+
+(defun choose-in-bar (frame index)
+  (let ((button (elt (climi::menu-children frame) index)))
+    (value-changed-callback button frame (gadget-id button) t)))
+
+(defproperty robust.raster.menu-bar-stays-under-a-dialog
+    ((clicks (list (gen-integer-in 0 1) :max-length 3))
+     (end (gen-member :exit :cancel :error-at-once :error-later)) (gadgets (gen-boolean)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "The bar keeps its buttons and its place. A click on it runs nothing, not even later."
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((frame (make-application-frame 'dialog-bar-frame
+                                           :frame-manager (find-frame-manager :port port)))
+            (*application-frame* frame)
+            (*bar-commands* 0))
+       (unwind-protect
+            (progn
+              (enable-frame frame)
+              (let ((pane (find-pane-named frame 'out))
+                    (table (frame-command-table frame))
+                    (before (bar-look frame))
+                    (during '()))
+                (queue-in-pane pane (lambda () (push (bar-look frame) during)))
+                (dolist (index clicks)
+                  (queue-in-pane pane (lambda () (choose-in-bar frame index))))
+                (run-inline-dialog pane (if gadgets +gadget-dialog-view+ +textual-dialog-view+)
+                                   end)
+                (holds (every (lambda (look) (equalp before look)) during))
+                (when (member end '(:exit :cancel))
+                  (holds during))
+                (holds (equalp before (bar-look frame)))
+                (holds (eq table (frame-command-table frame)))
+                (holds (zerop *bar-commands*))
+                (holds (null (climi::queue-read-no-hang (climi::frame-command-queue frame))))))
+         (layout-disown frame))))))
+
+(define-regression robust.raster.menu-bar-stays-under-a-dialog.click
+  robust.raster.menu-bar-stays-under-a-dialog (0) :exit nil)
+
+(define-regression robust.raster.menu-bar-stays-under-a-dialog.error
+  robust.raster.menu-bar-stays-under-a-dialog () :error-later nil)
+
+(define-planted-defect robust.menu-bar-follows-the-dialog
+    (:suite :mcclim.properties.robust :function climi::call-with-dialog-in-frame)
+  (lambda (function frame command-table)
+    (let ((old (frame-command-table frame)))
+      (setf (frame-command-table frame) command-table)
+      (unwind-protect (funcall function)
+        (setf (frame-command-table frame) old)))))
+
+(define-planted-defect robust.menu-bar-answers-under-a-dialog
+    (:suite :mcclim.properties.robust :function climi::choose-menu-bar-item)
+  (lambda (item frame)
+    (execute-frame-command
+     frame (alexandria:ensure-list (climi::extract-menu-item-command item nil)))))
+
+(define-planted-defect robust.menu-bar-is-grey-under-a-dialog
+    (:suite :mcclim.properties.robust :function climi::call-with-dialog-in-frame)
+  (lambda (function frame command-table)
+    (call-original (lambda ()
+                     (setf (climi::frame-table-under-dialog frame) command-table)
+                     (funcall function))
+                   frame command-table)))
+
+;;; The label of a dialog
+
+(defun shown-lines (record)
+  "The lines of text in RECORD, from top to bottom."
+  (let ((pieces '()) (lines '()))
+    (labels ((visit (record)
+               (if (typep record 'climi::draw-text-output-record)
+                   (multiple-value-bind (x y) (output-record-position record)
+                     (push (list y x (slot-value record 'climi::string)) pieces))
+                   (map-over-output-records #'visit record))))
+      (visit record))
+    (loop for (y x string) in (sort pieces #'< :key #'first)
+          do (if (and lines (< (- y (first (first lines))) 4))
+                 (push (list x string) (rest (first lines)))
+                 (push (list y (list x string)) lines)))
+    (loop for (nil . line) in (reverse lines)
+          collect (format nil "~{~A~}" (mapcar #'second (sort line #'< :key #'first))))))
+
+(defproperty robust.raster.dialog-label-breaks-between-words
+    ((width (gen-integer-in 100 290)) (name (gen-member "Count" "Add Entry" "a command"))
+     (action (gen-member :wrap :wrap* :allow)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "However the lines of the pane end, and also when the dialog is displayed again."
+  (call-with-inline-dialog-pane
+   (lambda (pane window)
+     (declare (ignore window))
+     (let ((label (format nil "You are being prompted for arguments to ~A." name))
+           (looks '()))
+       (setf (stream-text-margins pane) `(:left (:absolute 0) :right (:absolute ,width))
+             (stream-end-of-line-action pane) action)
+       (flet ((look ()
+                (push (shown-lines (stream-output-history pane)) looks)))
+         (queue-in-pane pane #'look)
+         (queue-in-pane pane (lambda ()
+                               (accept-values-resynchronize climi::*accepting-values-stream*)))
+         (queue-in-pane pane #'look)
+         (queue-in-pane pane #'climi::av-macro-submit)
+         (ending-dialog
+           (accepting-values (pane :view +textual-dialog-view+ :label label)
+             (accept 'integer :stream pane :prompt "Number" :default 1))))
+       (holds (= 2 (length looks)))
+       (dolist (lines looks)
+         (let ((end (position-if (lambda (line) (search "Number" line)) lines)))
+           (holds end)
+           (holds (equal label (format nil "~{~A~^ ~}"
+                                       (mapcar (lambda (line) (string-trim " " line))
+                                               (subseq lines 0 end))))
+                  "the lines are ~S" lines)))))))
+
+(define-regression robust.raster.dialog-label-breaks-between-words.full-stop
+  robust.raster.dialog-label-breaks-between-words 235 "Count" :wrap)
+
+(define-planted-defect robust.dialog-label-breaks-like-the-pane
+    (:suite :mcclim.properties.robust :function climi::display-av-label)
+  (lambda (frame stream view)
+    (declare (ignore view))
+    (format stream "~&~A~%" (slot-value frame 'climi::label))))

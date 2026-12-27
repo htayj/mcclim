@@ -4,3 +4,4 @@
 # The run * stands for every run. Its text is a regular expression.
 
 # Causes and locations are in Documentation/Fork/reports/robust-faults.md.
+fail | transformed-sheet | did not settle within

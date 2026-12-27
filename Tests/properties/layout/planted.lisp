@@ -47,6 +47,13 @@
   (lambda (pane &rest options)
     (declare (ignore pane options))))
 
+(define-planted-defect layout.batch-forgets-the-sizes
+    (:suite :mcclim.properties.layout
+     :method (change-space-requirements :before (climi::space-requirement-options-mixin)))
+  (lambda (pane &rest options)
+    (unless climi::*changing-space-requirements*
+      (apply #'call-original pane options))))
+
 (define-planted-defect layout.same-size-keeps-the-origin
     (:suite :mcclim.properties.layout :function climi::%layout-sheet)
   (lambda (sheet &optional width height)
@@ -293,7 +300,8 @@
     (let ((colors (multiple-value-list (climi::pane-colors pane))))
       (when (or again (not (equal colors (climi::pane-adopted-colors pane))))
         (climi::adopt-colors pane (first colors) (second colors))
-        (setf (climi::pane-adopted-colors pane) colors)))))
+        (setf (climi::pane-adopted-colors pane) colors)
+        t))))
 
 (define-planted-defect layout.repaint-brings-old-colors-back
     (:suite :mcclim.properties.layout :function climi::update-pane-colors)

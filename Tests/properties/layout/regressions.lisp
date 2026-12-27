@@ -62,6 +62,10 @@
        (:spacing 1 :left :top
         (:spacing 1 :left :top (:leaf 0 0 0 0 0 1)))))))))
 
+(define-regression layout.batch.resize-frame.pin-1 layout.batch.resize-frame
+  (:hbox 0 :left :top (:leaf 1 1 1 1 1 1) (:leaf 2 2 2 2 2 2))
+  ((0 (:leaf 30 30 30 20 20 20)) (1 (:leaf 5 5 5 7 7 7)) (0 (:leaf 9 9 9 8 8 8))))
+
 (define-regression layout.batch.keep-frame-size.pin-1 layout.batch.keep-frame-size
   (:spacing 0 :left :top
    (:hbox 0 :left :top
@@ -378,6 +382,10 @@
 (define-regression layout.colors.the-last-setter-wins.repaint
     layout.colors.the-last-setter-wins
   #.+white+ #.+red+ #.+black+ :repaint)
+
+(define-regression layout.colors.the-last-setter-wins.update
+    layout.colors.the-last-setter-wins
+  #.+white+ #.+red+ #.+black+ :update)
 
 (define-regression layout.colors.hidden-panes-of-dialogs-follow.pin
     layout.colors.hidden-panes-of-dialogs-follow

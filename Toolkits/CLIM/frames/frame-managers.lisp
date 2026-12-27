@@ -23,7 +23,14 @@
       (appendf (frame-managers port) (list fm))
       fm))
   (:method ((port basic-port))
-    (make-instance 'standard-frame-manager :port port)))
+    (make-instance-for-setup 'standard-frame-manager :port port)))
+
+(defun frame-manager-fits-p (manager port)
+  "Whether MANAGER is on PORT, or on any port that was not destroyed or lost if PORT is NIL."
+  (let ((its-port (port manager)))
+    (if port
+        (eql port its-port)
+        (or (null its-port) (port-takes-sheets-p its-port)))))
 
 ;; FIXME: The spec says the port must "conform to options".  I've added a check
 ;; that the ports match, but we've no protocol for testing the other
@@ -31,11 +38,11 @@
 (defun find-frame-manager (&rest options &key port &allow-other-keys)
   (declare (special *frame-manager*))
   (if (and (boundp '*frame-manager*)
-           (or (null port) (eql port (port *frame-manager*))))
+           (frame-manager-fits-p *frame-manager* port))
       *frame-manager*
       (if (and *default-frame-manager*
                (frame-manager-p *default-frame-manager*)
-               (or (null port) (eql port (port *default-frame-manager*))))
+               (frame-manager-fits-p *default-frame-manager* port))
           *default-frame-manager*
           (let ((port (or port (with-keywords-removed (options (:port))
                                  (apply #'find-port options)))))
@@ -192,6 +199,17 @@
       (dispatch-repaint stream +everywhere+))
     nil))
 
+(defmethod adopt-frame :around
+    ((fm standard-frame-manager) (frame standard-application-frame))
+  (check-port-takes-sheets (port fm))
+  (multiple-value-prog1 (call-next-method)
+    ;; The port may have ended meanwhile and not have seen FRAME.
+    (handler-bind ((port-is-terminated (lambda (condition)
+                                         (declare (ignore condition))
+                                         (when (frame-manager frame)
+                                           (disown-frame fm frame)))))
+      (check-port-takes-sheets (port fm)))))
+
 (defmethod adopt-frame
     ((fm standard-frame-manager) (frame standard-application-frame))
   (when (frame-manager frame)
@@ -208,8 +226,10 @@
 (defmethod disown-frame
     ((fm standard-frame-manager) (frame standard-application-frame))
   (call-next-method)
+  ;; The sheet leaves its graft before the frame is disowned when the port ends.
   (let ((tpl-sheet (frame-top-level-sheet frame)))
-    (sheet-disown-child (sheet-parent tpl-sheet) tpl-sheet))
+    (when-let ((graft (sheet-parent tpl-sheet)))
+      (sheet-disown-child graft tpl-sheet)))
   (setf (frame-panes frame) nil)
   (setf (frame-panes-for-layout frame) nil)
   (setf (%frame-manager frame) nil)
@@ -518,5 +538,6 @@ UNDO and show LAYOUT with the panes that the frame has then, in a window of the 
   (call-next-method)
   (let ((tps (frame-top-level-sheet frame)))
     (sheet-disown-child tps (frame-panes frame))
-    (sheet-disown-child (sheet-parent tps) tps))
+    (when-let ((graft (sheet-parent tps)))
+      (sheet-disown-child graft tps)))
   (setf (%frame-manager frame) nil))

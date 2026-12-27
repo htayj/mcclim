@@ -92,11 +92,47 @@
     (with-bounding-rectangle* (bx1 by1 bx2 by2) b
       (and (<= x1 bx1) (<= y1 by1) (>= x2 bx2) (>= y2 by2)))))
 
+(defun convex-polygon-p (polygon)
+  "Whether POLYGON turns to one side only, and goes around once."
+  (let ((left nil) (right nil) (turns 0) (heading nil) (first-heading nil)
+        (points (polygon-points polygon)))
+    (loop with (a b) = (last points 2)
+          for c in points
+          do (multiple-value-bind (ax ay) (point-position a)
+               (multiple-value-bind (bx by) (point-position b)
+                 (multiple-value-bind (cx cy) (point-position c)
+                   (let ((side (- (* (- bx ax) (- cy by)) (* (- by ay) (- cx bx)))))
+                     (cond ((plusp side) (setf left t))
+                           ((minusp side) (setf right t))))
+                   (unless (= bx cx)
+                     (let ((new (if (< bx cx) :right :left)))
+                       (cond ((null heading) (setf first-heading new))
+                             ((not (eq new heading)) (incf turns)))
+                       (setf heading new))))))
+             (shiftf a b c))
+    (unless (eq heading first-heading)
+      (incf turns))
+    (and (not (and left right)) (<= turns 2))))
+
+(defmethod region-contains-region-p ((a standard-polygon) (b standard-rectangle))
+  (with-standard-rectangle* (x1 y1 x2 y2) b
+    (and (region-contains-position-p a x1 y1)
+         (region-contains-position-p a x2 y1)
+         (region-contains-position-p a x2 y2)
+         (region-contains-position-p a x1 y2)
+         (or (convex-polygon-p a)
+             (call-next-method)))))
+
+(defmethod region-contains-region-p
+    ((a standard-region-intersection) (b bounding-rectangle))
+  (every (lambda (part) (region-contains-region-p part b))
+         (standard-region-set-regions a)))
+
 (defmethod region-contains-region-p ((a bounding-rectangle) (b standard-region-complement))
   nil)
 
 (defmethod region-contains-region-p ((a standard-region-complement) (b bounding-rectangle))
-  (not (region-intersects-region-p a (region-complement b))))
+  (not (region-intersects-region-p (region-complement a) b)))
 
 (defmethod region-contains-region-p
     ((a standard-region-complement) (b standard-region-complement))
@@ -127,6 +163,13 @@ is also between its sides. False may mean that this could not be decided."
                                     (%ellipse-angle->position a angle))
                        never (region-intersects-region-p side outline))))))))
 
+(defun slice-contains-line-p (slice line)
+  "Whether nothing is missing of LINE in SLICE. The parts of a line that is interrupted are not
+exactly on it, so a comparison as sets may not see the gap."
+  (let ((visible (region-intersection line slice)))
+    (and (typep visible 'line)
+         (region-equal line visible))))
+
 ;;; Ellipse is a convex object. That Implies that if each of the rectangle
 ;;; vertexes lies inside it, then whole rectangle fits as well. We take a
 ;;; special care for ellipses with start/end angle.
@@ -137,7 +180,7 @@ is also between its sides. False may mean that this could not be decided."
              (region-contains-position-p a x2 y1)
              (region-contains-position-p a x1 y2)
              (region-contains-position-p a x2 y2))
-        (flet ((fits (l) (region-equal l (region-intersection l a))))
+        (flet ((fits (l) (slice-contains-line-p a l)))
           (and (fits (make-line* x1 y1 x2 y1))
                (fits (make-line* x2 y1 x2 y2))
                (fits (make-line* x2 y2 x1 y2))
@@ -151,9 +194,8 @@ is also between its sides. False may mean that this could not be decided."
              (return-from region-contains-region-p nil)))
        polygon)
       (map-over-polygon-segments
-       #'(lambda (x1 y1 x2 y2
-                  &aux (line (make-line* x1 y1 x2 y2)))
-           (unless (region-equal line (region-intersection line a))
+       #'(lambda (x1 y1 x2 y2)
+           (unless (slice-contains-line-p a (make-line* x1 y1 x2 y2))
              (return-from region-contains-region-p nil)))
        polygon))
   T)

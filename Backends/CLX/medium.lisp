@@ -75,29 +75,48 @@
 (defmethod invoke-with-output-buffered
     ((medium clx-medium) continuation &optional (buffered-p t))
   (let ((buffering-output-p (medium-buffering-output-p medium)))
-    ;; When the buffering state changes, then we ensure that all output is
-    ;; synchronized before and after invoking the continuation.
-    ;; MEDIUM-FINISH-OUTPUT may behave differently when buffering output.
+    ;; When the buffering state changes, the output before and after invoking the
+    ;; continuation is sent. The server handles requests in their order, so that needs
+    ;; no wait for its answer.
     (if (alexandria:xor buffered-p buffering-output-p)
         (progn
           ;; XXX this code is prone to concurrent access races if we flip
           ;; BUFFERED-P to different values. See commit message for details.
-          (medium-finish-output medium)
+          (send-medium-output medium)
           (setf (medium-buffering-output-p medium) buffered-p)
           (unwind-protect (multiple-value-prog1 (funcall continuation)
-                            (medium-finish-output medium))
+                            (send-medium-output medium))
             (setf (medium-buffering-output-p medium) buffering-output-p)))
         (funcall continuation))))
 
 ;;; Other Medium-specific Output Functions
 
+(defun show-buffered-output (medium)
+  (free-collected-resources (port medium))
+  (when (medium-buffering-output-p medium)
+    (when-let ((mirror (medium-drawable medium)))
+      (swap-buffers mirror))))
+
+(defun wait-for-server (port)
+  (xlib:display-finish-output (clx-port-display port))
+  (setf (clx-port-last-wait port) (get-internal-real-time)))
+
+(defparameter *longest-lead* 0.1
+  "How many seconds of output a program sends before it waits for the server. Without a wait
+the picture falls behind on a slow connection. A wait for each repaint takes a round trip.")
+
+(defun send-medium-output (medium)
+  (when-let ((port (port medium)))
+    (show-buffered-output medium)
+    (if (< (- (get-internal-real-time) (clx-port-last-wait port))
+           (* *longest-lead* internal-time-units-per-second))
+        (xlib:display-force-output (clx-port-display port))
+        (wait-for-server port))))
+
 (defmethod medium-finish-output ((medium clx-medium))
   (when-let ((port (port medium)))
-    (free-collected-resources port)
-    (when (medium-buffering-output-p medium)
-      (when-let ((mirror (medium-drawable medium)))
-        (swap-buffers mirror)))
-    (xlib:display-finish-output (clx-port-display port))))
+    (show-buffered-output medium)
+    (wait-for-server port)))
 
 (defmethod medium-force-output ((medium clx-medium))
   (when-let ((port (port medium)))

@@ -61,16 +61,17 @@ own, all at the same time. The nine subjects take about a minute and a half with
 
 | Subject | Known failures |
 |---|---|
-| `clx`, `clx-fb` | none, but `port.ends-quietly` is skipped, since its failure depends on timing |
+| `clx`, `clx-fb` | none |
 | `svg` | `port.found-again`: each output has a port of its own, which is wanted |
 | `scripted`, `null`, `sdl2`, `raster`, `ps`, `pdf` | none |
 
-**A destroyed port on CLX.** `destroy-port` closes the display and only then stops the event
-process. In between that process reads from a closed display and signals an error that
-nobody handles; a Lisp without a debugger ends. The first run of the suite ended this way on
+**A destroyed port on CLX.** `destroy-port` closed the display and only then stopped the event
+process. In between that process read from a closed display and signalled an error that
+nobody handled; a Lisp without a debugger ended. The first run of the suite ended this way on
 `clx` and `clx-fb`. The property `port.ends-quietly` finds and destroys ports, with and
 without a short pause between the two steps, and collects the errors of other processes.
-The mend belongs to other work; until then the property is skipped on both.
+This is mended: the core now waits for the end of the event process before the backend closes
+the display, see [ended-ports.md](ended-ports.md). The property runs on both.
 
 Mended here:
 
@@ -88,7 +89,7 @@ A wait function that becomes true is asked for at the latest when the timeout en
 a timeout CLX and SDL2 ask again only when an event arrives, so the property gives one.
 
 `port.ends-quietly` has no planted defect: no subject that runs without a display has an
-event process. The two backends that fail it show that it can fail.
+event process. `clx` and `clx-fb` failed it before the mend, which shows that it can fail.
 
 ## Icons, and requests to SDL2 that fail
 
@@ -170,7 +171,7 @@ tests had relied on flat text: a property wrote more lines than its pane can sho
 moved the pointer from one mark to empty ground where now the next mark is, and
 `ledger.input-cursor` expected the cursor beside a tall object at the top of the line. On CLX
 it has always stood at the top of the object, 24 and not 5, because the origin of the object is
-on the baseline. The test expects that now.
+on the baseline. The test expects that now. Genera was not asked.
 
 ## Open
 

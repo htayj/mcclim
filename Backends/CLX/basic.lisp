@@ -26,7 +26,10 @@
                  :accessor clx-port-cursor-table)
    ;; This slot is updated by the event handler after each event.
    (timestamp :initform nil
-              :accessor clx-port-timestamp)))
+              :accessor clx-port-timestamp)
+   (last-wait :initform (get-internal-real-time)
+              :accessor clx-port-last-wait
+              :documentation "When the server last had handled all output.")))
 
 (defmethod initialize-instance :after ((port clx-basic-port) &rest args)
   (declare (ignore args))
@@ -49,7 +52,7 @@
     (make-cursor-table port)
     (make-graft port)
     (setf (slot-value port 'pointer)
-          (make-instance 'clim-clx::clx-basic-pointer :port port))
+          (climi::make-instance-for-setup 'clx-basic-pointer :port port))
     (unless (typep port 'ttf-port-mixin)
       (clime:port-all-font-families port))
     (restart-port port)))
@@ -80,7 +83,6 @@
 
 (defmethod destroy-port :before ((port clx-basic-port))
   (when-let ((display (clx-port-display port)))
-    (setf (clx-port-display port) nil)
     (handler-case (xlib:close-display display)
       (stream-error ()
         (xlib:close-display display :abort t)))))
@@ -113,11 +115,9 @@
          (width  (xlib:screen-width screen))
          (height (xlib:screen-height screen))
          (region (make-bounding-rectangle 0 0 width height))
-         (graft  (make-instance 'clx-graft :port        port
-                                           :region      region
-                                           :mirror      nil
-                                           :orientation orientation
-                                           :units       units))
-         (mirror (make-instance 'clx-window :mirror root :sheet graft)))
+         (graft  (climi::make-instance-for-setup 'clx-graft
+                                                 :port port :region region :mirror nil
+                                                 :orientation orientation :units units))
+         (mirror (climi::make-instance-for-setup 'clx-window :mirror root :sheet graft)))
     (setf (sheet-direct-mirror graft) mirror)
     graft))

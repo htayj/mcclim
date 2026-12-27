@@ -162,6 +162,10 @@
     formatting.filling.breaks-between-words
     (:words "a" "aaaaaa" "aaaaaa") 80)
 
+(define-regression formatting.filling.breaks-between-words.fills-one-word-too-many
+    formatting.filling.breaks-between-words
+    (:words "aaaa" "aaa" "aaaaaa" "a") 80)
+
 (define-regression formatting.table.multiple-columns-keep-rows.widths-from-the-first-row
     formatting.table.multiple-columns-keep-rows
     (:table (:options 0 0 t)

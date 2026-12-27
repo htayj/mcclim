@@ -2,7 +2,7 @@
 
 (define-planted-defect backend.port-is-not-forgotten
     (:suite :mcclim.properties.backend.scripted
-     :method (destroy-port :after (climi::basic-port)))
+     :function climi::forget-port)
   (lambda (port)
     (declare (ignore port))))
 
@@ -158,19 +158,19 @@
         (apply #'call-original medium string arguments)
       (values width height (floor x 2) y baseline))))
 
-(define-planted-defect backend.lines-lose-height
+(define-planted-defect backend.lines-lose-width
     (:suite :mcclim.properties.backend.scripted
      :method (text-size :around (climi::multiline-medium-mixin t)))
   (lambda (medium string &rest arguments)
     (multiple-value-bind (width height x y baseline)
         (apply #'call-original medium string arguments)
-      (values width (if (find #\Newline (string string)) (1- height) height) x y baseline))))
+      (values (if (find #\Newline (string string)) (floor width 2) width) height x y baseline))))
 
-(define-planted-defect backend.start-of-text-is-ignored
+(define-planted-defect backend.start-within-a-line-is-ignored
     (:suite :mcclim.properties.backend.scripted :method (text-size (sheets-medium t)))
-  (lambda (medium string &key text-style start end)
-    (declare (ignore start))
-    (call-original medium string :text-style text-style :start 0 :end end)))
+  (lambda (medium string &key text-style (start 0) end)
+    (let ((start (if (and (plusp start) (char/= #\Newline (char string (1- start)))) 0 start)))
+      (call-original medium string :text-style text-style :start start :end end))))
 
 (define-planted-defect backend.fixed-width-varies
     (:suite :mcclim.properties.backend.scripted

@@ -544,8 +544,9 @@ finish: this one can be repainting a stream, and then it holds the lock of the o
 
 (defproperty layout.colors.the-last-setter-wins
     ((old (gen-strong-ink)) (new (gen-strong-ink)) (last (gen-strong-ink))
-     (during (gen-member :setter :repaint)))
+     (during (gen-member :setter :repaint :update)))
     (:suite :mcclim.properties.layout :cost :heavy)
+  "In the case :UPDATE no repaint follows that could put a wrong color right."
   (when (eq old new)
     (discard))
   (with-color-frame (frame '(((push-button :label "abc") nil nil nil) ((push-button :label "abc") nil nil nil)
@@ -558,7 +559,7 @@ finish: this one can be repainting a stream, and then it holds the lock of the o
                                            (lambda ()
                                              (setf (frame-background frame) last))))
                             (ecase during
-                              (:setter
+                              ((:setter :update)
                                (holds (not (eq :late (join-own-process process :timeout 5
                                                                                :default :late)))
                                       "The other setter waits for this one"))
@@ -566,7 +567,8 @@ finish: this one can be repainting a stream, and then it holds the lock of the o
                                (wait-for-medium-background pane last))))))
         (ecase during
           (:setter (setf (frame-background frame) new))
-          (:repaint (dispatch-repaint pane +everywhere+))))
+          (:repaint (dispatch-repaint pane +everywhere+))
+          (:update (climi::update-pane-colors pane :again t))))
       (holds process)
       (join-own-process process :timeout 60)
       (holds (eq last (frame-background frame)))

@@ -48,7 +48,7 @@
                  &rest initargs &key ,@parameters)
               (declare (ignore ,@parameters))
               (setf (view-gadget-initargs instance) initargs))
-            (defvar ,variable-name (make-instance ',class-name))
+            (defvar ,variable-name (make-default-view ',class-name))
             ',name))))
 
   (define-gadget-view toggle-button)

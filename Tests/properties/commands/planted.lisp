@@ -50,7 +50,8 @@
 (define-planted-defect commands.disabled-set-shared
     (:suite :mcclim.properties.commands
      :method (command-enabled (t standard-application-frame)))
-  (lambda (command frame)
+  (lambda (command frame &rest options)
+    (declare (ignore options))
     (and (command-accessible-in-command-table-p command (frame-command-table frame))
          t)))
 
