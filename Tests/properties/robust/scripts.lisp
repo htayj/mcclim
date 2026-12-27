@@ -349,7 +349,7 @@ when the pointer is outside of the window."
   "Drag MARK, move BACK over it if asked, and end the drag. The highlight follows."
   (let ((port (robust-port session)))
     (flet ((over () (robust-move-over session pane mark 0 0))
-           (away () (robust-move-over session pane mark 0 40))
+           (away () (robust-move-over session pane mark 100 0))
            (step-to (count place next)
              (list :paced (lambda ()
                             (holds (= (robust-count-highlighted pane) count)
@@ -393,7 +393,7 @@ when the pointer is outside of the window."
                      (setf pressed t)
                      (robust-change-source session pane mark change)
                      (when moved-on
-                       (robust-move-over session pane mark 0 40)))))
+                       (robust-move-over session pane mark 100 0)))))
            (setf (sheets-port-script (robust-port session))
                  (append (robust-drag-steps session pane mark back ending)
                          (list (list :paced
