@@ -46,7 +46,8 @@
 
 ;;; TODO separate modules, move directories toplevel aftwards.
 (defsystem "clim-core/frames"
-  :depends-on ("clim-core/streams" (:feature :sbcl "sb-introspect"))
+  :depends-on ("clim-core/streams" (:feature :sbcl "sb-introspect")
+               (:feature :sbcl "sb-cltl2"))
   :components
   ((:module "system"
     :components ((:file "protocol-classes")
