@@ -25,7 +25,7 @@
 
 (defmethod* (setf pointer-screen-position) (x y (pointer standard-pointer))
   (declare (ignore x y))
-  (error "Don't know how to set the pointer position."))
+  nil)
 
 ;;; Normally we'd use SHEET-DELTA-TRANSFORMATION from the sheet to the graft
 ;;; but it is more prone to rounding errors than transforming the position one

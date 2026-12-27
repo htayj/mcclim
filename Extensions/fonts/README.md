@@ -72,13 +72,21 @@ during the configuration) if it looks for a particular font.
 ## xrender-fonts
 
 Component is responsible for glueing `mcclim-native-ttf` and the
-XRender extension in our CLX backend. Moreover it provides port-wise
-part of the implementation for `Font listing extension`
-(`port-all-font-families` and `register-all-ttf-fonts`).
+XRender extension in our CLX backend.
 
-We support both `standard-text-style` and `device-font-text-style`. The former
-verifies in `text-style-mapping` if the `text-style` is already registered in
-the system or if we can load it from the provided
-mappings. `device-font-text-style` has a separate method specialization working
+A standard family keyword selects one file directly. A named family or a call
+of `port-all-font-families` completes the catalog on the first request. Read
+DPI before locking, since this can require a display request. The port's
+catalog lock serializes discovery and invalidation. Discovery takes the
+shared font lock for one file at a time, so other painters can use their
+fonts between files. Do not take the catalog lock while holding the font lock.
+
+On refresh, `retire-font-loader` moves each old file to memory under the font
+lock, one file at a time. A painter can still use the old font. Check the
+private `zpb-ttf::input-stream` accessor and its setter when updating the
+library; the `fonts-on-demand` replay exercises this exchange. If copying a
+file fails, a weak table tracks the loader for closing at port destruction.
+
+`device-font-text-style` has a separate method specialization working
 with `make-truetype-font` or `fontconfig-font-name` which tries to find
 requested font `find-fontconfig-font`.
