@@ -23,7 +23,7 @@
 1 no-ignore-errors Libraries/Drei/lisp-syntax.lisp
 4 no-tabs Applications/Functional-Geometry/geometry.lisp
 3 no-tabs Applications/Listener/asdf.lisp
-287 no-tabs Applications/Listener/dev-commands.lisp
+267 no-tabs Applications/Listener/dev-commands.lisp
 13 no-tabs Applications/Listener/file-types.lisp
 9 no-tabs Applications/Listener/hotfixes.lisp
 4 no-tabs Applications/Listener/util.lisp

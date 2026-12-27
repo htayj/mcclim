@@ -201,7 +201,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
 ;;; Some queries are an exceptions handled by the stream. -- jd 2024-11-13
 (defgeneric make-context-medium (stream)
   (:method (stream)
-    (make-instance 'basic-medium :port (port stream) :stream stream)))
+    (make-instance-for-setup 'basic-medium :port (port stream) :stream stream)))
 
 (defmethod slot-unbound ((class standard-class)
                          (self tls-record-context)
@@ -271,16 +271,15 @@ add output recording facilities. It is not instantiable."))
 (defmethod initialize-instance :after
     ((stream standard-output-recording-stream) &rest args
      &key ((:output-record history)
-           (make-instance 'standard-tree-output-history :stream stream))
+           (make-instance-for-setup 'standard-tree-output-history :stream stream))
           (draw t)
           (record t)
      &allow-other-keys)
   (declare (ignore args))
-  (let* ((tcursor (make-instance 'standard-text-cursor :sheet stream))
-         (context (make-instance 'tls-record-context :stream stream
-                                                     :draw draw
-                                                     :record record
-                                                     :text-cursor tcursor)))
+  (let* ((tcursor (make-instance-for-setup 'standard-text-cursor :sheet stream))
+         (context (make-instance-for-setup 'tls-record-context
+                                           :stream stream :draw draw :record record
+                                           :text-cursor tcursor)))
     (setf (slot-value stream 'record-context) context
           (slot-value stream 'output-history) history
           (stream-own-text-style stream) (graphics-state-text-style stream))))

@@ -41,11 +41,9 @@
   (let ((region (apply #'make-bounding-rectangle
                        (sdl2-get-display-bounds 0 :synchronize t)))
         (density (sdl2-get-display-dpi 0 :synchronize t)))
-    (make-instance 'sdl2-graft :port port
-                               :region region
-                               :orientation orientation
-                               :units units
-                               :dpi density)))
+    (climi::make-instance-for-setup 'sdl2-graft
+                                    :port port :region region
+                                    :orientation orientation :units units :dpi density)))
 
 (defun update-graft-region (graft)
   (let ((bounds (sdl2-get-display-bounds 0 :synchronize t)))

@@ -43,7 +43,7 @@
    ;; suitable because it is not clear when it should be emptied.
    (input-buffer :initarg :input-buffer :accessor stream-input-buffer))
   (:default-initargs
-   :input-buffer (or *input-buffer* (make-instance 'concurrent-queue))))
+   :input-buffer (or *input-buffer* (make-instance-for-setup 'concurrent-queue))))
 
 (defgeneric stream-append-gesture (stream gesture)
   (:method ((stream input-stream-kernel) gesture)
