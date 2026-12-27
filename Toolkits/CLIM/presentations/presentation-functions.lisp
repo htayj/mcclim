@@ -45,6 +45,12 @@
    (type-arg-position :accessor type-arg-position
                       :initarg :type-arg-position)))
 
+(defun make-presentation-gf-info (name lambda-list type-key parameters options position)
+  (make-instance 'presentation-gf-info
+                 :generic-function-name name :lambda-list lambda-list
+                 :type-key-arg type-key :parameters-arg parameters
+                 :options-arg options :type-arg-position position))
+
 (defvar *presentation-gf-table* (make-hash-table :test #'eq))
 
 (defun find-presentation-gf (name &optional (errorp t))
@@ -168,13 +174,9 @@
            (eval-when (:compile-toplevel :load-toplevel :execute)
              (setf
               (gethash ',presentation-function-name *presentation-gf-table*)
-              (make-instance 'presentation-gf-info
-                             :generic-function-name ',generic-function-name
-                             :lambda-list ',lambda-list
-                             :type-key-arg ',type-key-arg
-                             :parameters-arg ',parameters-arg
-                             :options-arg ',options-arg
-                             :type-arg-position ,type-arg-pos)))
+              (make-presentation-gf-info ',generic-function-name ',lambda-list
+                                         ',type-key-arg ',parameters-arg
+                                         ',options-arg ,type-arg-pos)))
            (defgeneric ,generic-function-name ,lambda-list
              (:generic-function-class presentation-generic-function)
              ,@options))))))
