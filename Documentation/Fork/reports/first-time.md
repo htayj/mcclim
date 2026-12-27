@@ -1180,6 +1180,41 @@ Constructing translations accounted for 28% of allocation samples, growing
 hash tables for 11% and `same-place-p` for 8%. The latter used `every` on
 four coordinates for each of two directions and once more for drawing order.
 
+### Lay the table out at the cursor
+
+`122f849d1` starts the table body and the grid at the insertion point. A
+cached row now starts where it did on the preceding pass. The table still
+sets its final position, but no longer has to move every row to get there.
+In the 50-row example that leaves 201 position setters instead of 2,401
+and no page regions rebuilt for the moves, down from 100. Rows and cells
+still start with a local cursor. See the note on mixed text and graphics
+in [the differences from Genera](../parity/synthesis/divergences.md).
+
+Keeping only the table body's cursor at zero did not work. When a cached
+table moved down three units, a kept row's saved start and end read 0,3
+instead of the 0,0 of a fresh display. The regression for a cached table
+that moves caught it. With the body and grid at the same point, the new
+checks also cover a sideways move with a line break inside a kept row or
+cell, a nested table, `:move-cursor nil`, pending text and a slanted sheet.
+Before the change three rows made three unnecessary moves on insertion.
+
+One short pair per backend on a shared machine, with the two versions of
+`table-formatting.lisp` loaded from source in separate restarts of the same
+light image. CLX-TTF ran the old version first, SDL2 the new one first.
+These are means of 15 passes after three warmups, 500 rows, including
+collection. The row bodies ran zero times or once per pass as intended.
+
+| Backend | Changed rows | MB allocated | Process CPU, ms | Elapsed, ms |
+|---|---:|---:|---:|---:|
+| CLX-TTF | 0 | 4.35 → 1.80 | 49.5 → 22.5 | 48.9 → 21.8 |
+| CLX-TTF | 1 | 4.52 → 1.97 | 50.6 → 23.1 | 50.0 → 23.1 |
+| SDL2 | 0 | 4.36 → 1.80 | 54.1 → 26.8 | 53.7 → 26.1 |
+| SDL2 | 1 | 4.51 → 1.96 | 49.7 → 25.3 | 50.3 → 25.8 |
+
+The five comparisons on each backend matched for window pixels, record
+classes and edges, start and end cursors, saved margins and the final cursor.
+One pair does not measure the spread of the timings.
+
 ## Opening a window that scrolls
 
 This is a separate test of opening and closing an **additional** window,
