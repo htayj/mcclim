@@ -639,7 +639,8 @@ and leave FRAME and the frames that called it."))
             (changing-space-requirements ()
               (when clearp
                 (stream-clear-output-history pane)
-                (reset-stream-cursor pane (stream-text-cursor pane)))
+                (reset-stream-cursor pane (stream-text-cursor pane))
+                (scroll-to-origin pane))
               (funcall cont))))
         (seos-paint-now pane)))))
 

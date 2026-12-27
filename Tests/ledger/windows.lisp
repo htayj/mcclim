@@ -110,3 +110,17 @@
       (clim:window-set-inside-size pane 250 190)
       (is (equal '(250 190) (rounded-values (multiple-value-list
                                              (clim-extensions:window-inside-size pane))))))))
+
+(test ledger.open-window-stream-cursor
+  "The cursor is active but not shown unless :INITIAL-CURSOR-VISIBILITY says otherwise."
+  (loop with port = (find-port :server-path '(:null))
+        with clim-sys:*multiprocessing-p* = nil
+        for (options visibility) in '((() :off)
+                                      ((:initial-cursor-visibility :off) :off)
+                                      ((:initial-cursor-visibility :on) :on)
+                                      ((:initial-cursor-visibility nil) nil))
+        for window = (apply #'open-window-stream :port port options)
+        do (is (eq visibility (cursor-visibility (stream-text-cursor window)))
+               "~S gives ~S" options (cursor-visibility (stream-text-cursor window)))
+           (destroy-frame (pane-frame window))
+        finally (destroy-port port)))
