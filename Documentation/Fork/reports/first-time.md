@@ -772,6 +772,47 @@ application FASLs; those depend on the classes, methods and implementation in th
 receiving Lisp. The application builder can exercise more of its own code headlessly
 before saving if that code has no lasting side effects.
 
+### Preparing a window on a real display
+
+We tried this separately on the five-pane application described above.
+We loaded one light backend and the preparation system, called the
+no-argument function and saved the image. We compared that with a fresh
+Lisp loading the same light backend without preparation. Both loaded
+the compiled application after startup. Three trials per backend and
+case on the same shared machine. Through first paint, CLX went from
+1,152 to 521 ms process CPU (220 to 105 PCL compilations), SDL2 from
+992 to 596 ms (236 to 124). The second window of the same class in the
+prepared image took only 37 and 43 ms. The no-argument call cost 688
+and 744 ms in the build.
+
+For the next comparison, before saving we also opened a window on the
+real backend under Xvfb. We let its normal command loop start, closed
+it and destroyed the port. We checked that no ports or new threads
+remained. In one case the window had the same panes and layout but a
+different frame class, and we loaded the application after restart. In
+the other, we loaded the application before saving and used its first
+frame class. Three restarts per image in rotating order, median times
+in ms. The clock still starts at `run-frame-top-level`, not at process
+startup. These are exploratory measurements at `e3988824`, before the
+window constructor changes, not measurements of the eventual API.
+
+| Backend | Preparation | First wall | First CPU | First MB | PCL calls | Second CPU |
+|---|---|---:|---:|---:|---:|---:|
+| CLX-TTF | Null only | 514 | 535 | 128 | 105 | 44 |
+| CLX-TTF | Also another class | 155 | 151 | 21 | 10 | 63 |
+| CLX-TTF | Also the program's class | 74 | 75 | 8.6 | 1 | 45 |
+| SDL2 | Null only | 636 | 696 | 144 | 125 | 52 |
+| SDL2 | Also another class | 174 | 150 | 24 | 10 | 90 |
+| SDL2 | Also the program's class | 120 | 88 | 12 | 1 | 49 |
+
+For the other class we still saw nine compilations for
+`redisplay-frame-pane` and one for `make-graft` on each backend. For the
+program's own class only `make-graft` remained. It still has to connect,
+create native resources and draw. The extra opening cost 883 or 961 ms
+CPU for CLX, 666 or 756 for SDL2. Core sizes were 239, 233 and 233 MB
+for CLX, 264, 279 and 279 MB for SDL2. The amount of unused space in a
+saved core varies; this is not a measurement of retained objects.
+
 ### What survives a save
 
 Do not ship an SDL2 image from before the restart fix. No open windows are
