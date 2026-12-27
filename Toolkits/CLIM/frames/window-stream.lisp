@@ -49,19 +49,20 @@
 (defun open-window-stream (&rest args
                            &key port left top right bottom width height foreground background
                                 text-style vertical-spacing end-of-line-action end-of-page-action
-                                output-record draw record initial-cursor-visibility text-margin
-                                save-under input-buffer scroll-bars borders label
+                                output-record draw record (initial-cursor-visibility :off)
+                                text-margin save-under input-buffer scroll-bars borders label
                            &allow-other-keys)
   (declare (ignore foreground background text-style vertical-spacing end-of-line-action
-                   end-of-page-action output-record draw record initial-cursor-visibility
-                   text-margin save-under scroll-bars borders))
+                   end-of-page-action output-record draw record text-margin save-under scroll-bars
+                   borders))
   (setf port (or port (find-port)))
   ;; Input buffers in the spec are not well defined for panes but at least we
   ;; know that they are vectors while event queues are deliberately
   ;; unspecified. OPEN-WINDOW-STREAM description is fudged in this regard by
   ;; allowing to specify input-buffer as either. -- jd 2019-06-21
   (with-keywords-removed
-      (args (:port :left :top :right :bottom :width :height :input-buffer))
+      (args (:port :left :top :right :bottom :width :height :input-buffer
+             :initial-cursor-visibility))
     (let* ((fm (find-frame-manager :port port))
            (frame (apply #'make-application-frame 'a-window-stream
                          :frame-manager fm
@@ -79,6 +80,8 @@
       ;; Adopt and enable the pane
       (when (eq (frame-state frame) :disowned)
         (adopt-frame fm frame))
+      (setf (cursor-visibility (stream-text-cursor (encapsulating-stream-stream frame)))
+            initial-cursor-visibility)
       (unless (or (eq (frame-state frame) :enabled)
                   (eq (frame-state frame) :shrunk))
         (enable-frame frame))
