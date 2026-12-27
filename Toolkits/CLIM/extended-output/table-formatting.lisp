@@ -328,6 +328,9 @@
    (multiple-columns :initarg :multiple-columns)
    (multiple-columns-x-spacing :initarg :multiple-columns-x-spacing)
    (equalize-column-widths :initarg :equalize-column-widths)
+   ;; The first cell can start inside the grid, for example when aligned right.
+   (grid-inset-x :initform 0)
+   (grid-inset-y :initform 0)
    ;; book keeping -- communication from adjust-table-cells to
    ;; adjust-multiple-columns
    (widths)
@@ -367,11 +370,28 @@
                            table :row-or-column)
   nil)
 
+(defun table-anchor (table stream)
+  ;; Once inserted, the saved corner follows moves of the table. The bounds
+  ;; may already have changed with a child, and the cursor may be elsewhere.
+  (if (output-record-parent table)
+      (output-record-origin table)
+      (stream-cursor-position stream)))
+
 (defmethod format-output-record ((table standard-table-output-record) stream)
-  (adjust-table-cells table stream)
-  (when (and (slot-value table 'multiple-columns) (row-table-p table))
-    (adjust-multiple-columns table stream))
-  (tree-recompute-extent table))
+  (multiple-value-bind (x y) (table-anchor table stream)
+    (adjust-table-cells table stream)
+    (when (and (slot-value table 'multiple-columns) (row-table-p table))
+      (adjust-multiple-columns table stream))
+    (tree-recompute-extent table)
+    (unless (null-bounding-rectangle-p table)
+      (multiple-value-bind (left top) (output-record-position table)
+        (unless (and (= x left) (= y top))
+          (incf (slot-value table 'grid-inset-x) (- left x))
+          (incf (slot-value table 'grid-inset-y) (- top y))
+          ;; On first display FORMAT-INSERT-TABLE does this.
+          (when (output-record-parent table)
+            (setf (output-record-position table) (values x y)))))))
+  table)
 
 (defun table-body-at-cursor (stream body)
   "Record the rows at the cursor where the table will be inserted. Each row
@@ -601,21 +621,20 @@ and cell still has its own viewport starting at zero."
 
 (defmethod adjust-table-cells ((table-record standard-table-output-record)
                                stream)
-  (with-slots (x-spacing y-spacing equalize-column-widths widths heights rows)
+  (with-slots (x-spacing y-spacing equalize-column-widths widths heights rows
+               grid-inset-x grid-inset-y)
       table-record
     ;; Tables by columns are laid out by rows as well.
     (multiple-value-bind (table-rows nrows ncols)
         (make-table-array table-record)
       (declare (ignore nrows))
       (when table-rows
-        ;; A child can change after insertion, when the cursor is elsewhere.
-        (multiple-value-bind (x y) (if (output-record-parent table-record)
-                                       (output-record-position table-record)
-                                       (stream-cursor-position stream))
+        (multiple-value-bind (x y) (table-anchor table-record stream)
           (setf rows table-rows
                 (values widths heights)
                 (layout-cell-grid table-rows ncols x-spacing y-spacing
-                                  :x0 x :y0 y :equalize equalize-column-widths)))))))
+                                  :x0 (- x grid-inset-x) :y0 (- y grid-inset-y)
+                                  :equalize equalize-column-widths)))))))
 
 (defmethod adjust-multiple-columns ((table standard-table-output-record) stream
                                     &optional n-columns column-spacing)
