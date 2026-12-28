@@ -197,3 +197,176 @@
   (lambda (gadget)
     (setf (climi::painted-line-count gadget) 0)
     (call-original gadget)))
+
+;;; Two editors share the kill ring
+
+(define-application-frame two-editors-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (one (make-pane 'text-editor-pane :ncolumns 12 :nlines 4 :value ""))
+          (two (make-pane 'text-editor-pane :ncolumns 12 :nlines 4 :value "")))
+  (:layouts (default (vertically () one two))))
+
+(defun editors-call-with-panes (function)
+  (let ((climi::*killring-uses-clipboard* nil)
+        (climi::*kill-ring* (make-instance 'climi::kill-ring-history)))
+    (robust-call-with-port
+     '(:robust-raster)
+     (lambda (port)
+       (let* ((manager (find-frame-manager :port port))
+              (frame (make-application-frame 'two-editors-frame :frame-manager manager))
+              (*application-frame* frame))
+         (enable-frame frame)
+         (unwind-protect (funcall function (find-pane-named frame 'one)
+                                  (find-pane-named frame 'two))
+           (disown-frame manager frame)))))))
+
+(defstruct (editor-model (:include input-model))
+  "COMPOSED is where the text of an input method in progress starts, or NIL."
+  (composed nil))
+
+(defun editor-model-kill-region (model start length)
+  (let* ((start (mod start (1+ (input-model-end model))))
+         (end (min (input-model-end model) (+ start length))))
+    (setf (input-model-killing model) nil)
+    (input-model-save model (input-model-splice model start end "") nil)
+    (setf (input-model-killing model) t)))
+
+(defun editor-kill-region (pane start length)
+  (let ((cursor (climi::edit-cursor pane)))
+    (setf (climi::cursor-linear-position cursor)
+          (mod start (1+ (length (gadget-value pane)))))
+    (handle-event pane (input-press pane :| | #\Space +control-key+))
+    (loop repeat length do (handle-event pane (input-command-event pane :forward)))
+    (handle-event pane (input-press pane :|w| #\w +control-key+))))
+
+(defun editor-end-composition (pane model)
+  (when (editor-model-composed model)
+    (editor-compose pane "")
+    (setf (editor-model-composed model) nil
+          (input-model-killing model) nil)))
+
+(defun editors-perform (pane model operation)
+  (destructuring-bind (kind . arguments) operation
+    (classify kind)
+    (unless (member kind '(:value :compose))
+      (editor-end-composition pane model))
+    (case kind
+      (:value
+       (let ((text (first arguments)))
+         (setf (gadget-value pane) text
+               (input-model-text model) text
+               (input-model-point model) (length text)
+               (input-model-killing model) nil
+               (editor-model-composed model) nil)))
+      (:compose
+       (let ((start (or (editor-model-composed model) (input-model-point model))))
+         (editor-compose pane (first arguments))
+         (input-model-splice model start (input-model-point model) (first arguments))
+         (setf (editor-model-composed model) start
+               (input-model-killing model) nil)))
+      (:kill-region
+       (apply #'editor-kill-region pane arguments)
+       (apply #'editor-model-kill-region model arguments))
+      (t
+       (dolist (event (input-operation-events pane operation))
+         (handle-event pane event))
+       (input-model-operation model operation)))))
+
+(define-generator gen-editors-operation () #'consp
+  (frequency
+   (8 (gen-input-line-operation))
+   (1 (tuple :command (gen-member :newline)))
+   (4 (tuple :command (gen-member :kill-line :erase-word :delete-word :yank)))
+   (2 (tuple :value (gen-input-text)))
+   (2 (tuple :compose (gen-member "x" "xy")))
+   (2 (tuple :kill-region (gen-natural) (gen-integer-in 0 5)))))
+
+(defproperty input.gadget.two-editors-match-the-model
+    ((operations (list (tuple (gen-member 0 1) (gen-editors-operation)) :max-length 20)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  "A kill joins the one before it only if both are in the same editor."
+  (editors-call-with-panes
+   (lambda (&rest panes)
+     (let ((models (list (make-editor-model) (make-editor-model)))
+           (ring '())
+           (killer nil))
+       (loop for (index operation) in operations
+             for model = (nth index models)
+             do (setf (input-model-ring model) ring)
+                (unless (eql killer index)
+                  (setf (input-model-killing model) nil))
+                (editors-perform (nth index panes) model operation)
+                (unless (eq ring (input-model-ring model))
+                  (setf ring (input-model-ring model)
+                        killer index))
+                (loop for pane in panes
+                      for model in models
+                      do (holds (string= (gadget-value pane) (input-model-text model))
+                                "after ~S" operation)
+                         (holds (= (climi::cursor-linear-position (climi::edit-cursor pane))
+                                   (input-model-point model))
+                                "after ~S" operation)))))))
+
+(defproperty input.gadget.a-new-value-is-not-yanked-over
+    ((text (gen-input-text)))
+    (:suite :mcclim.properties.input)
+  (editors-call-with-panes
+   (lambda (pane other)
+     (declare (ignore other))
+     (flet ((send (command) (handle-event pane (input-command-event pane command))))
+       (dolist (character '(#\a #\b))
+         (handle-event pane (input-character-event pane character))
+         (send :bol)
+         (send :kill-line))
+       (send :yank)
+       (setf (gadget-value pane) text)
+       (send :yank-next)
+       (holds (string= (gadget-value pane) text))))))
+
+(defproperty input.gadget.a-value-that-was-read-does-not-change
+    ((class (gen-member :field :editor)) (text (gen-input-lines)) (again (gen-input-lines)))
+    (:suite :mcclim.properties.input)
+  (let* ((gadget (input-gadget class text))
+         (value (gadget-value gadget)))
+    (setf (gadget-value gadget) again)
+    (holds (string= (gadget-value gadget) again))
+    (holds (string= value text))))
+
+(define-regression input.gadget.two-editors-match-the-model.kills-in-turn
+    input.gadget.two-editors-match-the-model
+  ((0 (:value "ab a")) (1 (:value "b")) (0 (:command :erase-word)) (1 (:command :erase-word))
+   (0 (:command :erase-word)) (1 (:command :yank))))
+
+(define-regression input.gadget.two-editors-match-the-model.a-value-while-text-is-composed
+    input.gadget.two-editors-match-the-model
+  ((0 (:compose "x")) (0 (:value "ab")) (0 (:compose "xy"))))
+
+(define-regression input.gadget.two-editors-match-the-model.a-value-between-two-kills
+    input.gadget.two-editors-match-the-model
+  ((0 (:value "a")) (0 (:command :erase-word)) (0 (:value "b")) (0 (:command :erase-word))
+   (0 (:command :yank))))
+
+(define-regression input.gadget.a-new-value-is-not-yanked-over.pin
+    input.gadget.a-new-value-is-not-yanked-over
+  "ab")
+
+(define-regression input.gadget.a-value-that-was-read-does-not-change.pin
+    input.gadget.a-value-that-was-read-does-not-change
+  :editor "ab" "b")
+
+(define-planted-defect input.gadget.kills-join-across-editors
+    (:suite :mcclim.properties.input :function climi::kill-ring-kill-count)
+  (lambda (ring)
+    (declare (ignore ring))
+    0))
+
+(define-planted-defect input.gadget.a-new-value-goes-on-with-the-last-commands
+    (:suite :mcclim.properties.input :function climi::forget-last-commands)
+  (lambda (editor)
+    (climi::detach-mark (climi::find-slide editor :select))))
+
+(define-planted-defect input.gadget.gives-away-the-string-of-its-buffer
+    (:suite :mcclim.properties.input :method (gadget-value (climi::text-editing-gadget)))
+  (lambda (gadget)
+    (climi::internal-buffer-string (climi::editor-buffer gadget))))
