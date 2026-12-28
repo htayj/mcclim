@@ -75,7 +75,8 @@ class Report:
                    [[code(r["name"]), self.spec(r), "Franz extension" if r["name"] in self.franz_only else "not listed",
                      self.franz(r), self.arglist(r)] for r in public])
         self.table("C. Names of `CLIM-SILICA` that the fork does not export",
-                   "The fork has no package of this name; some of these are internals of the Genera port.",
+                   "The package `CLIM-SILICA` of the fork has what programs use; most of these are internals of the Genera port. "
+                   "`../../reports/missing-names.md` says for each group why it is left out.",
                    ["Name", "Spec", "Franz", "Genera"],
                    [[code(r["name"]), self.spec(r), self.franz(r), self.arglist(r)]
                     for r in missing if r["packages"] == ["clim-silica"]])
@@ -90,7 +91,7 @@ class Report:
                    "The ledger counts these among the exports without a definition and does not say that Genera defines them.",
                    ["Name", "Franz", "Genera"], [[code(r["name"]), self.franz(r), self.arglist(r)] for r in empty])
         self.table("F. Names outside the specification where the fork and Franz differ",
-                   "Exported by both and defined in both.",
+                   "Exported by both and defined in both. Where only Franz rejects something, the fork takes every call of Franz.",
                    ["Name", "Difference", "Franz", "Fork"], list(self.beside_the_spec()))
         hollow = [k for k in self.c.symbols[SPEC] if k in self.c.symbols[GENERA]
                   and all(first(self.c.inputs[GENERA][s], "definition-status") != "defined"
@@ -146,8 +147,44 @@ notes for applications are in `../../reports/missing-names.md`.
   is moved keeps its old box, and a setter on the region of a sheet changes the sheet without a
   notification.
 - **A setter of a shown pane shows.** `(setf gadget-label)`, `(setf pane-foreground)`,
-  `(setf pane-text-style)`, `(setf stream-output-history)` and `(setf silica:gadget-editable-p)`
-  paint the pane, and it gets the space it needs within the window. Genera only stores the value.
+  `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf silica:gadget-editable-p)`,
+  `(setf silica:pane-contents)` and `(setf window-label)` paint the pane, and it gets the space it
+  needs within the window. Genera only stores the value. For `(setf silica:pane-contents)` and the
+  scroll bars of a scroller only the source of Franz was read, which stores too. On Genera
+  `window-label` is always NIL and its setter changes nothing; here it shows the label of a pane made
+  with `:label` or the title of a window, and does nothing for a pane that has neither.
+- **`(setf frame-state)` does it.** It calls `enable-frame`, `disable-frame`, `shrink-frame` or
+  `disown-frame`. In the source of Franz it changes a slot, and the window stays as it was.
+- **`(setf viewport-viewport-region)` scrolls** to the upper left corner of the region. The size of the
+  viewport comes from the layout, so that of the region does not count.
+- **`invoke-with-text-style` has the order of the specification,** `(medium continuation style)`.
+  Genera has `(medium style continuation original-stream)`, and Franz takes that order too. One
+  function that takes both would have to guess from the types, and every method on it would need the
+  fourth argument. Programs use `with-text-style`, which is the same everywhere. A method that a
+  program brings from Genera or Franz needs its arguments in the other order, without the fourth.
+- **Setters that would do harm are left out,** as are those that belong to the inside of Genera.
+  A setter does harm if it changes something shown without showing it, or an object that others share.
+
+  | Left out: `setf` of | Reason | Use |
+  | --- | --- | --- |
+  | `point-x`, `point-y`, `rectangle-min-x`, `rectangle-min-y`, `rectangle-max-x`, `rectangle-max-y` | shared: regions and sheets keep points and boxes, see above | a new point or box |
+  | `space-requirement-width`, `space-requirement-height` | shared: panes keep the requirement they computed, and constants are among them | `change-space-requirements`, `make-space-requirement` |
+  | `frame-top-level-sheet` | the old window would stay open without a frame | `adopt-frame`, `disown-frame` |
+  | `port`, also with `:graft` | the sheet would have no mirror and no medium there | `sheet-adopt-child` |
+  | `sheet-medium`, `medium-sheet` | sheet and medium would disagree on what is drawn where | `with-sheet-medium`, `engraft-medium` |
+  | `sheet-event-queue` | shared by the panes of a frame; events in the old one would be lost | the option `:input-buffer` |
+  | `sheet-device-transformation`, `sheet-native-transformation` | computed; the next change of the sheet would undo it, and nothing shows until then | `(setf sheet-transformation)` |
+  | `medium-merged-text-style` | computed from the two styles; the next change of one would undo it | `(setf medium-text-style)` |
+  | `output-record-contents-ok` | computed; the fork keeps no such mark | `:cache-value` of `updating-output` |
+  | `output-record-unique-id` | shared: the parent finds the record by its old id | `:unique-id` of `updating-output` |
+  | `stream-text-output-record` | the open line would be lost from the history | `stream-close-text-output-record` |
+  | `stream-rescanning-p` | the input editor would read its buffer twice or not at all | `queue-rescan`, `immediate-rescan` |
+  | `port-alive-p` | says whether the connection is there, which a setter does not change | `destroy-port` |
+  | `port-modifier-state`, `pointer-button-state` | say what the user holds down; the next event would undo it | nothing |
+  | `stream-pointers` | the reader fails on Genera; a port has one pointer | `stream-primary-pointer` |
+  | `frame-shell`, `medium-+y-upward-p`, `sheet-cached-device-region`, `sheet-cached-device-transformation`, `scroller-pane-gadget-supplies-scrolling-p`, `port-dispatch-override` | inside of Genera | nothing |
+  | `port-default-text-style`, `port-undefined-text-style`, `port-grabbing-sheet`, `port-input-focus-selection`, `port-process` | for the port, not for programs | `with-pointer-grabbed`, `stream-set-input-focus` |
+
 - **Rows and cells start with a local cursor.** With a table at 50,30, `stream-cursor-position`
   starts at 50,30 in the table body here and on Genera. In the row and cell bodies it starts at
   0,0 here, also for a table inside a cell. On Genera it stays at 50,30 even in the second row,
