@@ -1477,7 +1477,8 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
   (+ (truncate pos) (nth-value 1 (truncate ref))))
 
 (defun scroller-pane/vertical-drag-callback (pane new-value)
-  "Callback for the vertical scroll-bar of a scroller-pane."
+  "Callback for the vertical scroll-bar of a scroller-pane. The pane moves by whole pixels,
+and the scroll bar shows where it is then."
   (with-slots (viewport hscrollbar) pane
     (let ((scrollee (sheet-child viewport)))
       (when (pane-viewport scrollee)
@@ -1513,7 +1514,8 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
              (if hscrollbar
                  (align-subpixel (- (gadget-value hscrollbar)) old-x)
                  0)
-             (align-subpixel (- new-value) old-y))))))))
+             (align-subpixel (- new-value) old-y))
+            (scroller-pane/update-scroll-bars pane)))))))
 
 (defun scroller-pane/horizontal-drag-callback (pane new-value)
   "Callback for the horizontal scroll-bar of a scroller-pane."
@@ -1529,7 +1531,8 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
              (align-subpixel (- new-value) old-x)
              (if vscrollbar
                  (align-subpixel (- (gadget-value vscrollbar)) old-y)
-                 0))))))))
+                 0))
+            (scroller-pane/update-scroll-bars pane)))))))
 
 (defun scroller-pane/scroll-boundaries (viewport)
   (let* ((scrollee (sheet-child viewport))
