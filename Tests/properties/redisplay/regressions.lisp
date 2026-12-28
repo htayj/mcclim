@@ -363,3 +363,63 @@
 (define-regression redisplay.line.kept-layout-keeps-its-place.far-below
     redisplay.line.kept-layout-keeps-its-place
   :far-below nil (10 40 25 40))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.ink
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:ink))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.line-style
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:line-style))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.text-style
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:text-style))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.transformation
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:transformation))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.clipping-region
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:clipping-region))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.text-in-a-clip
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:clipping-region :text-style))
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.finish-output.recording
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) t :outside :finish-output)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.finish-output.unrecorded
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) nil :outside :finish-output)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.finish-output.unrecorded-inside
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) nil :inside :finish-output)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.handle-repaint.recording
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) t :outside :handle-repaint)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.handle-repaint.unrecorded
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) nil :outside :handle-repaint)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.handle-repaint.unrecorded-inside
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) nil :inside :handle-repaint)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.dispatch-repaint.recording
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) t :outside :dispatch-repaint)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.dispatch-repaint.unrecorded
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) nil :outside :dispatch-repaint)
+
+(define-regression redisplay.repaint.ignores-the-options-around-it.dispatch-repaint.unrecorded-inside
+    redisplay.repaint.ignores-the-options-around-it
+  (:transformation :clipping-region :ink) nil :inside :dispatch-repaint)

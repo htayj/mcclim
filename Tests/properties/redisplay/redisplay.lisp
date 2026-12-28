@@ -1679,3 +1679,87 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
                    "Another picture with ~D" before))))
       (destroy-redisplay-stream stream)
       (destroy-redisplay-stream fresh))))
+
+;;; Output that is not recorded is drawn as the drawing options around it say.
+
+(defun call-with-options-around (stream options function)
+  (if (null options)
+      (funcall function stream)
+      (flet ((inside (stream)
+               (call-with-options-around stream (rest options) function)))
+        (ecase (first options)
+          (:ink (with-drawing-options (stream :ink +red+) (inside stream)))
+          (:line-style (with-drawing-options (stream :line-thickness 5) (inside stream)))
+          (:text-style (with-text-size (stream 24) (inside stream)))
+          (:transformation (with-translation (stream 10 7) (inside stream)))
+          (:clipping-region
+           (with-drawing-options (stream :clipping-region (make-rectangle* 8 8 34 40))
+             (inside stream)))))))
+
+(defun gen-options-around ()
+  (list (gen-member :ink :line-style :text-style :transformation :clipping-region)
+        :min-length 1 :max-length 3))
+
+(defproperty redisplay.unrecorded-output.has-the-options-around-it
+    ((options (gen-options-around)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (flet ((image (record)
+             (let ((stream (make-redisplay-stream port '(80 60))))
+               (unwind-protect
+                    (progn
+                      (call-with-options-around
+                       stream options
+                       (lambda (stream)
+                         (with-output-recording-options (stream :record record :draw t)
+                           (draw-rectangle* stream 4 4 24 20)
+                           (draw-line* stream 4 30 40 30)
+                           (draw-text* stream "ag" 30 20)
+                           (setf (stream-cursor-position stream) (values 20 25))
+                           (write-string "ag" stream))))
+                      (redisplay-image stream))
+                 (destroy-redisplay-stream stream)))))
+      (holds (zerop (image-diff-count (image t) (image nil)))))))
+
+;;; A repaint shows the same whatever the program is drawing at that moment.
+
+(defun repaint-in-the-midst (stream how region)
+  (ecase how
+    (:finish-output (climi::stream-add-dirty-region stream region)
+     (finish-output stream))
+    (:handle-repaint (handle-repaint stream region))
+    (:dispatch-repaint (dispatch-repaint stream region))))
+
+(defproperty redisplay.repaint.ignores-the-options-around-it
+    ((options (gen-options-around)) (record (gen-member t nil))
+     (order (gen-member :inside :outside))
+     (how (gen-member :finish-output :handle-repaint :dispatch-repaint)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (flet ((image (options paint-p)
+             (let ((stream (make-redisplay-stream port '(80 60))))
+               (unwind-protect
+                    (flet ((paint (stream)
+                             (when paint-p
+                               (repaint-in-the-midst stream how (make-rectangle* 10 10 50 44)))))
+                      (draw-rectangle* stream 4 4 30 30 :ink +blue+)
+                      (draw-line* stream 4 40 60 20)
+                      (draw-text* stream "ag" 30 30)
+                      (finish-output stream)
+                      (with-output-recording-options (stream :record nil :draw t)
+                        (draw-rectangle* stream 0 0 80 60 :ink +green+))
+                      (ecase order
+                        (:inside
+                         (with-output-recording-options (stream :record record :draw t)
+                           (call-with-options-around stream options #'paint)))
+                        (:outside
+                         (call-with-options-around
+                          stream options
+                          (lambda (stream)
+                            (with-output-recording-options (stream :record record :draw t)
+                              (paint stream))))))
+                      (redisplay-image stream))
+                 (destroy-redisplay-stream stream)))))
+      (let ((expected (image '() t)))
+        (holds (plusp (image-diff-count expected (image '() nil))))
+        (holds (zerop (image-diff-count expected (image options t))))))))

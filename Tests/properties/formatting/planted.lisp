@@ -203,6 +203,12 @@
            (climi::*arc-to-node* (if (eq from to) climi::*arc-from-node* t)))
       (apply #'call-original stream from to arguments))))
 
+(define-planted-defect formatting.unrecorded-output-loses-the-options-around-it
+    (:suite :mcclim.properties.formatting :function climi::call-with-window-options)
+  (lambda (function stream options)
+    (declare (ignore stream options))
+    (funcall function)))
+
 (define-planted-defect formatting.cells-tell-the-table-when-they-move
     (:suite :mcclim.properties.formatting :function climi::move-cell)
   (lambda (cell x y)

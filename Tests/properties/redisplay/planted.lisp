@@ -249,3 +249,21 @@
 (define-planted-defect redisplay.line-of-a-body-is-taken-on-trust
     (:suite :mcclim.properties.redisplay :function climi::only-line-known-p)
   (constantly t))
+
+(define-planted-defect redisplay.unrecorded-output-loses-the-options-around-it
+    (:suite :mcclim.properties.redisplay :function climi::call-with-window-options)
+  (lambda (function stream options)
+    (declare (ignore stream options))
+    (funcall function)))
+
+(define-planted-defect redisplay.unrecorded-text-is-drawn-without-the-options
+    (:suite :mcclim.properties.redisplay :function climi::call-and-close-text)
+  (lambda (stream continuation)
+    (funcall continuation stream)))
+
+(define-planted-defect redisplay.repaint-keeps-the-options-around-it
+    (:suite :mcclim.properties.redisplay
+     :method (climi::invoke-with-repaint-state (t standard-output-recording-stream)))
+  (lambda (function stream)
+    (declare (ignore stream))
+    (funcall function)))
