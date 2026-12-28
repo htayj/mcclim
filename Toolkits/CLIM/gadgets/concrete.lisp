@@ -1331,7 +1331,7 @@ if INVOKE-CALLBACK is given."))
           (test (list-pane-test pane)))
       (setf (gadget-value pane :invoke-callback invoke-callback)
             (cond ((not (list-pane-exclusive-p pane))
-                   (intersection value new-values :test test))
+                   (remove-if-not (lambda (old) (find old new-values :test test)) value))
                   ((find value new-values :test test)
                    value)
                   (t
