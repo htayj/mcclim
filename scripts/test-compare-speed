@@ -16,19 +16,20 @@ rows() {
   done
 }
 
-# NAME STATUS TEXT MEASURE BASE-ROUNDS CANDIDATE-ROUNDS
+# NAME STATUS TEXT MEASURE BASE-ROUNDS CANDIDATE-ROUNDS [ABSENT-TEXT]
 check() {
-  local name=$1 expected=$2 text=$3 measure=$4 status=0
+  local name=$1 expected=$2 text=$3 measure=$4 status=0 absent=${7:-}
   export MCCLIM_SPEED_RESULTS="$scratch/$name"
   mkdir "$MCCLIM_SPEED_RESULTS"
   rows base $5
   rows candidate $6
   run_to_end sbcl --noinform --no-sysinit --no-userinit --non-interactive \
     --load "$MCCLIM_ROOT/Tests/speed/compare.lisp" > "$scratch/report" 2>&1 || status=$?
-  if [ "$status" -eq "$expected" ] && grep -qF -- "$text" "$scratch/report"; then
+  if [ "$status" -eq "$expected" ] && grep -qF -- "$text" "$scratch/report" &&
+     { [ -z "$absent" ] || ! grep -qF -- "$absent" "$scratch/report"; }; then
     echo "ok: $name"
   else
-    echo "FAIL: $name, exit $status, not $expected with \"$text\""
+    echo "FAIL: $name, exit $status, not $expected with \"$text\"${absent:+ and without \"$absent\"}"
     cat "$scratch/report"
     failed=1
   fi
@@ -43,6 +44,9 @@ check more-requests   1 "**100 to 112**"     requests  "100" "112"
 check few-requests    0 "Nothing needs more" requests  "100" "104"
 check fails-now       1 "fails now: broken"  failed    "" "broken"
 check fails-with-both 1 "also with the base" failed    "broken" "broken"
+check none-compared   1 "Only 0 of 1 actions" failed   "broken" "broken" "Nothing needs more"
+check no-figures      1 "fails now: no figures" processor "10 11 12" "" "Nothing needs more"
+check works-again     1 "Only 0 of 1 actions" processor "" "10 11 12" "Nothing needs more"
 check nothing         1 "There are no results" processor "" ""
 
 [ "$failed" -eq 0 ] && echo PASS
