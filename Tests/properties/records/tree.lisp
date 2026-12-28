@@ -162,6 +162,48 @@
                               (reduce #'max edges :key #'third) (reduce #'max edges :key #'fourth))
                         '(0 0 0 0))))))))))
 
+(defun records-test-clip (kind)
+  (let ((box (make-rectangle* 9 6 26 21))
+        (other (make-rectangle* 18 12 36 30)))
+    (ecase kind
+      (:rectangle box)
+      (:ellipse (make-ellipse* 16 14 10 0 3 9))
+      (:polygon (make-polygon* '(8 6 27 12 18 23)))
+      (:union (region-union box other))
+      (:intersection (region-intersection box other))
+      (:difference (region-difference box other))
+      (:everywhere +everywhere+)
+      (:nowhere +nowhere+))))
+
+(defproperty records.rebuilding-preserves-clips
+    ((kind (gen-member :rectangle :ellipse :polygon :union :intersection :difference
+                       :everywhere :nowhere))
+     (dx (gen-integer-in -15 25)) (dy (gen-integer-in -15 25)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (with-records-stream (stream)
+    (flet ((make-clipped (x y)
+             (let ((record (make-instance 'climi::clipping-output-record
+                                          :clipping-region (records-test-clip kind))))
+               (add-output-record (records-make-leaf stream x y (+ x 32) (+ y 28)) record)
+               record))
+           (render (record)
+             (with-raster-image (target)
+               (replay-output-record record target +everywhere+))))
+      (let* ((root (make-instance 'standard-tree-output-record))
+             (clipped (make-clipped 0 0))
+             (leaf (elt (output-record-children clipped) 0))
+             (fresh (make-clipped dx dy))
+             (expected (records-edges fresh)))
+        (add-output-record clipped root)
+        (setf (output-record-position leaf) (values dx dy))
+        (holds (records-same-edges-p expected (records-edges clipped)))
+        (tree-recompute-extent clipped)
+        (holds (records-same-edges-p expected (records-edges clipped)))
+        (tree-recompute-extent root)
+        (holds (records-same-edges-p expected (records-edges clipped)))
+        (holds (records-same-edges-p expected (records-edges root)))
+        (holds (images-equal (render fresh) (render root)))))))
+
 ;;; Only a change of the own extent reaches the ancestors
 
 (defclass records-listening-record (standard-tree-output-record)
@@ -256,6 +298,23 @@
            (enable-frame frame)
            (funcall function (find-pane-named frame 'pane)))
       (destroy-frame frame))))
+
+(defproperty records.clear-forgets-updating-children
+    ((size (gen-integer-in 1 10)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (records-call-with-pane
+   (lambda (stream)
+     (holds (redisplayable-stream-p stream))
+     (holds (not (stream-redisplaying-p stream)))
+     (holds (not (stream-rescanning-p stream)))
+     (let ((record (updating-output (stream :unique-id :document)
+                     (records-draw-document stream (list size 1)))))
+       (holds (climi::get-from-map record 0 #'eql))
+       (clear-output-record record)
+       (holds (zerop (output-record-count record)))
+       (holds (zerop (climi::element-count record)))
+       (dotimes (id 3)
+         (holds (not (climi::get-from-map record id #'eql))))))))
 
 (defun records-make-gadget (stream width height)
   (with-output-as-gadget (stream)
@@ -543,6 +602,29 @@
 (defun records-signals-error-p (function)
   (handler-case (progn (funcall function) nil)
     (error () t)))
+
+(defproperty records.graphics-leaves-stay-childless
+    ((x (gen-records-coordinate)) (y (gen-records-coordinate)))
+    (:suite :mcclim.properties.records)
+  (with-records-stream (stream)
+    (let* ((leaf (records-make-leaf stream x y (+ x 8) (+ y 5)))
+           (other (make-instance 'standard-sequence-output-record))
+           (parent (make-instance 'standard-tree-output-record))
+           (before (records-edges leaf)))
+      (add-output-record leaf parent)
+      (holds (records-signals-error-p (lambda () (add-output-record other leaf))))
+      (holds (records-signals-error-p (lambda () (delete-output-record other leaf))))
+      (delete-output-record other leaf nil)
+      (clear-output-record leaf)
+      (holds (zerop (output-record-count leaf)))
+      (holds (zerop (length (output-record-children leaf))))
+      (holds (null (records-visited #'map-over-output-records-overlapping-region
+                                    leaf +everywhere+ 0 0)))
+      (holds (equal '(nil nil) (multiple-value-list (output-record-end-cursor-position leaf))))
+      (holds (null (output-record-parent other)))
+      (holds (eq parent (output-record-parent leaf)))
+      (holds (records-same-edges-p before (records-edges leaf)))
+      (holds (records-same-edges-p before (records-edges parent))))))
 
 (defun records-check-rejected (root function)
   "FUNCTION signals an error and leaves the forest as it was."
