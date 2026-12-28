@@ -206,3 +206,20 @@
     (climi::tree-recompute-extent-aux (climi::inner-record record))
     (multiple-value-bind (x1 y1 x2 y2) (climi::%tree-recompute-extent* record)
       (setf (climi::rectangle-edges* record) (values x1 y1 x2 y2)))))
+
+(define-planted-defect formatting.borders-look-at-the-extent-only
+    (:suite :mcclim.properties.formatting
+     :method (climi::note-contents-moved (climi::bordered-output-record)))
+  (lambda (record) (declare (ignore record))))
+
+(define-planted-defect formatting.every-layout-draws-the-borders
+    (:suite :mcclim.properties.formatting :function climi::cell-at-p)
+  (constantly nil))
+
+(define-planted-defect formatting.every-row-is-a-compound-record
+    (:suite :mcclim.properties.formatting :function climi::move-cell)
+  (lambda (cell x y)
+    (let ((row (output-record-parent cell)))
+      (setf (slot-value row 'climi::in-moving-p) t)
+      (unwind-protect (setf (output-record-position cell) (values x y))
+        (setf (slot-value row 'climi::in-moving-p) nil)))))

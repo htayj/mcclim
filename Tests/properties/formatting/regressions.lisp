@@ -352,3 +352,17 @@
           (:row (:cell "ab" :left :top) (:cell (:box 9 20) :right :center))
           (:row (:cell (:box 30 8) :left :bottom) (:cell "abc" :center :top)))
   :content nil)
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-row.underline
+  formatting.table.lines-follow-the-text-inside-a-row
+  :underline ("ab" "cde" "a") 10 nil)
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-row.crossout-beside-an-empty-cell
+  formatting.table.lines-follow-the-text-inside-a-row
+  :crossout ("ab" "cde" "a") 10 t)
+
+(define-regression formatting.table.rows-of-an-own-class-are-laid-out.two-rows
+  formatting.table.rows-of-an-own-class-are-laid-out
+  (:table (:options 5 5 nil)
+          (:row (:cell "ab" :left :top) (:cell (:box 9 20) :right :center))
+          (:row (:cell (:box 30 8) :left :bottom) (:cell "abc" :center :top))))
