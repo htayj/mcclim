@@ -126,6 +126,8 @@
   (when (eql event-key :mapping-notify)
     (xlib:mapping-notify display request 0 0)
     (return-from event-handler (maybe-funcall *wait-function*)))
+  (unless (climi::port-alive-p *clx-port*)
+    (return-from event-handler t))
   (let ((port *clx-port*)
         (sheet (when-let ((window (or window
                                       (and (eq event-key :graphics-exposure) drawable))))
