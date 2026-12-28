@@ -246,9 +246,14 @@
   (:menu-bar nil)
   (:pane (make-clim-stream-pane :name 'pane :scroll-bars nil :width 200 :height 200)))
 
-(defun records-call-with-pane (function)
+(define-application-frame records-scroll-frame ()
+  ()
+  (:menu-bar nil)
+  (:pane (make-clim-stream-pane :name 'pane :scroll-bars :both :width 200 :height 200)))
+
+(defun records-call-with-pane (function &optional (frame-class 'records-frame))
   (let* ((port (find-port :server-path '(:null)))
-         (frame (make-application-frame 'records-frame
+         (frame (make-application-frame frame-class
                                         :frame-manager (find-frame-manager :port port)))
          (*application-frame* frame))
     (unwind-protect
@@ -260,6 +265,27 @@
 (defun records-make-gadget (stream width height)
   (with-output-as-gadget (stream)
     (make-pane 'push-button :label "a" :width (* 10 width) :height (* 5 height))))
+
+(defproperty records.scrolling-brings-the-gadget-to-its-record
+    ((x (gen-integer-in 240 320)) (y (gen-integer-in 100 180)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (records-call-with-pane
+   (lambda (stream)
+     (layout-frame *application-frame* 200 200)
+     (setf (stream-cursor-position stream) (values x y))
+     (multiple-value-bind (button record) (records-make-gadget stream 1 1)
+       (finish-output stream)
+       (change-space-requirements stream)
+       (scroll-extent stream 0 0)
+       (holds (not (region-intersects-region-p (pane-viewport-region stream)
+                                               (bounding-rectangle record))))
+       (setf (output-record-position record) (values x (1- y)))
+       (scroll-extent stream x (1- y))
+       (holds (region-contains-region-p (pane-viewport-region stream)
+                                       (bounding-rectangle record)))
+       (let ((place (transform-region (sheet-transformation button) (sheet-region button))))
+         (holds (records-same-edges-p (records-edges place) (records-edges record))))))
+   'records-scroll-frame))
 
 (defun records-ways-runner (stream)
   "A function that does one step on STREAM."
@@ -348,7 +374,8 @@
 
 (defun records-check-gadgets (stream)
   "The history of STREAM reaches around its gadgets, which follow their records when it is replayed."
-  (clim:replay (stream-output-history stream) stream)
+  ;; The default replay stops at the viewport. We check the offscreen gadgets too.
+  (clim:replay (stream-output-history stream) stream +everywhere+)
   (destructuring-bind (left top right bottom) (records-edges (stream-output-history stream))
     (dolist (gadget (sheet-children stream))
       (with-bounding-rectangle* (x1 y1 x2 y2)
