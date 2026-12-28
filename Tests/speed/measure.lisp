@@ -19,13 +19,18 @@
   ;; Those of limits.lisp only
   limit hourly saved)
 
+(defun add-action (action)
+  "Replace the action with this name. Those with a limit are a set of their own."
+  (flet ((same-p (other)
+           (and (string= (action-name other) (action-name action))
+                (eq (null (action-limit other)) (null (action-limit action))))))
+    (setf *actions* (append (remove-if #'same-p *actions*) (list action)))))
+
 (defmacro define-action (name (&rest options &key (repetitions 10) &allow-other-keys)
                          &body body)
   "BODY prepares what is needed and calls REPEAT, which measures its own body."
-  `(setf *actions*
-         (append (remove ,name *actions* :key #'action-name :test #'string=)
-                 (list (make-action ,@options :name ,name :repetitions ,repetitions
-                                              :function (lambda () ,@body))))))
+  `(add-action (make-action ,@options :name ,name :repetitions ,repetitions
+                                      :function (lambda () ,@body))))
 
 ;;; Input and output
 
