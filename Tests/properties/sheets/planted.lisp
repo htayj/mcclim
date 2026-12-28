@@ -1,5 +1,34 @@
 (cl:in-package #:clim-properties)
 
+(define-planted-defect sheets.allocation-ignores-siblings
+    (:suite :mcclim.properties.sheets :method (sheet-allocated-region (basic-sheet sheet)))
+  (lambda (parent child)
+    (declare (ignore parent))
+    (transform-region (sheet-transformation child) (sheet-region child))))
+
+(define-planted-defect sheets.rectangle-uses-forward-map
+    (:suite :mcclim.properties.sheets
+     :method (map-sheet-rectangle*-to-child (sheet-parent-mixin t t t t)))
+  (lambda (sheet x1 y1 x2 y2)
+    (map-sheet-rectangle*-to-parent sheet x1 y1 x2 y2)))
+
+(define-planted-defect sheets.oval-swaps-radii
+    (:suite :mcclim.properties.sheets :function draw-oval)
+  (lambda (sheet center rx ry &rest options)
+    (apply #'call-original sheet center ry rx options)))
+
+(define-planted-defect sheets.pulse-does-not-repeat
+    (:suite :mcclim.properties.sheets :method (handle-event :before (t climi::pulse-event)))
+  (lambda (sheet event) (declare (ignore sheet event))))
+
+(define-planted-defect sheets.timeout-before-timer
+    (:suite :mcclim.properties.sheets
+     :method (event-read-with-timeout (standard-sheet-input-mixin)))
+  (lambda (sheet &key timeout wait-function)
+    (if (and timeout (plusp timeout))
+        (progn (when wait-function (funcall wait-function)) (values nil :timeout))
+        (call-original sheet :timeout timeout :wait-function wait-function))))
+
 (define-planted-defect sheets.disown-keeps-parent
     (:suite :mcclim.properties.sheets
      :method (sheet-disown-child :after (t sheet-parent-mixin)))

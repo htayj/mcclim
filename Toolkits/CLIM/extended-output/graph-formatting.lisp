@@ -146,10 +146,8 @@
                        #'cont
                        (find-graph-type graph-type)
                        graph-options))))
-        (when move-cursor
-          (setf (stream-cursor-position stream)
-                (values (bounding-rectangle-max-x graph-output-record)
-                        (bounding-rectangle-max-y graph-output-record))))
+        (when (and move-cursor (not (null-bounding-rectangle-p graph-output-record)))
+          (move-cursor-to-last-line graph-output-record stream))
         graph-output-record))))
 
 ;;;; Graph Output Records

@@ -26,6 +26,9 @@ Found on the way:
 | SDL2 | A maximized window refuses a new size, and the frame was not told | mended | none; seen with i3 |
 | SDL2 | A window with a place of its own was shown at 0 0 and moved there | mended | `first-place` |
 | SDL2, no window manager | Nobody had the keyboard after a menu, a dialog or a notice closed | mended | `keyboard-after-dialog` |
+| SDL2 | The window manager was told no smallest and no largest size, so a window could become too small for its panes | mended | `window-limits`, `app-resize` |
+| both | After a change of the layout the window manager kept to the limits of the old one | mended | `window-limits` |
+| CLX | A window that got a new width and height had a third size in between | mended | `window-limits` |
 | both | `:initial-cursor-visibility` of `open-window-stream` had no effect, a cursor that is off was grey | mended | `window-stream-cursor` |
 
 ## A gap in the start of openbox
@@ -44,17 +47,23 @@ any program, until the next event.
 
 ## What stays
 
-- `app-resize` is on the list of known failures of both backends. On SDL2 27 of its 28 sizes are
-  right; `render-image-tests` has no room for its panes when it is made smaller. On CLX it stops at
-  the first program, which asks for 1438x840 and gets 1280x840, so nothing is known of the others.
-- SDL2 tells the window manager no smallest and no largest size of a window, CLX tells both. So
-  openbox does not hold a window on SDL2 to the limits of the application.
 - On SDL2 the size refused for a window that is not maximized goes unnoticed.
 - SDL2 does not say which part of a window was uncovered, so McCLIM repaints all of it. Drawings that
   were not recorded are lost when a covered window comes to the front. CLX repaints the part.
 - A window manager that gives the keyboard to nobody after a window closes is not helped.
 - `app-text-field` fails with i3 on SDL2: it wants a width that i3 does not give.
 - Not tested: Wayland, other window managers, a real input method when the keyboard goes away.
+
+## app-resize
+
+It failed on both backends, and openbox was right each time. On CLX it asked for sizes that the
+application rules out, and openbox kept to the limits; the panes of all 14 applications followed at
+the sizes that they got. It now expects the size that the limits of the window allow. On SDL2 there
+were no limits, so `render-image-tests` became smaller than its panes. The lists of known failures
+are empty now.
+
+Openbox makes a window larger in one direction before it makes it smaller in the other one, so a
+window that does both still has a size in between there. That is so for every program.
 
 ## The jobs in CI
 

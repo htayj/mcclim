@@ -1,7 +1,3 @@
 # Runs of scripts/gui-replay-all that fail on the CLX backend only with --wm openbox.
 # KIND | RUN | TEXT IN THE OUTPUT OF THE RUN
 # fail: must fail with this text. may-fail: a race, may also pass.
-
-# It resizes a window to a size that openbox does not allow: below the smallest size that the
-# application gives, or larger than the screen.
-fail | app-resize | The assertion (AND (= NEW-WIDTH WIDTH) (= NEW-HEIGHT HEIGHT)) failed

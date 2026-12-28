@@ -194,6 +194,38 @@
     redisplay.output-after-a-clear-is-new
   :group-in-group 1 1 2)
 
+(define-regression redisplay.table-with-no-rows-at-first.after-text
+    redisplay.table-with-no-rows-at-first 28 19)
+
+(define-regression redisplay.table-lays-out-rows-in-place.plain
+    redisplay.table-lays-out-rows-in-place :plain 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.keep-the-cursor
+    redisplay.table-lays-out-rows-in-place :stay 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.after-text
+    redisplay.table-lays-out-rows-in-place :line 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.indented
+    redisplay.table-lays-out-rows-in-place :indent 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.multiple-columns
+    redisplay.table-lays-out-rows-in-place :columns 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.baseline
+    redisplay.table-lays-out-rows-in-place :baseline 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.offset-box
+    redisplay.table-lays-out-rows-in-place :offset 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.item-list
+    redisplay.table-lays-out-rows-in-place :items 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.border
+    redisplay.table-lays-out-rows-in-place :border 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.graph
+    redisplay.table-lays-out-rows-in-place :graph 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.table-in-a-cell
+    redisplay.table-lays-out-rows-in-place :nested 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.kept-row-with-a-line-break
+    redisplay.table-lays-out-rows-in-place :kept-row 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.kept-cell-with-a-line-break
+    redisplay.table-lays-out-rows-in-place :kept-cell 28 19)
+(define-regression redisplay.table-lays-out-rows-in-place.slanted-sheet
+    redisplay.table-lays-out-rows-in-place :slanted 28 19)
+
 (define-regression redisplay.after-table.equals-plain-output.line-in-a-body-of-its-own
     redisplay.after-table.equals-plain-output
   :rows :cached-line (:document (:row 0 :text 0) (:row 1 :text 1) (:row 2 :text 2))
@@ -217,3 +249,11 @@
     redisplay.after-table.equals-plain-output
   :lines :cached-line (:document (:row 0 :text 0) (:row 1 :text 1))
   (:script ((:insert 0 (:row 5 :text 3)))))
+
+(define-regression redisplay.after-high-line.equals-plain-output.word-in-a-border
+    redisplay.after-high-line.equals-plain-output
+  :words (:document (:row 0 :text 0)) (:script ((:set 0 2)) ((:set 0 1)) ((:set 0 0))))
+
+(define-regression redisplay.after-high-line.equals-plain-output.graphics
+    redisplay.after-high-line.equals-plain-output
+  :graphics (:document (:row 0 :text 2)) (:script ((:set 0 1)) ((:set 0 3))))

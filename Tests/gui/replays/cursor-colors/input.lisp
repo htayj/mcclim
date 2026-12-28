@@ -43,8 +43,14 @@
                           "-format" "%[fx:round(mean*w*h)]" "info:")
                     :output :string)))))
 
-(defun check-colors (step owner)
-  "OWNER is the window and the pane that must have the keyboard, or \"nobody\"."
+(defun expected-color (cursor pane owner next-owner)
+  "The one color of CURSOR, a window and its PANE, or NIL if it must not show."
+  (cond ((string= cursor owner) :red)
+        ((or (string= pane "line") (string= cursor next-owner)) :blue)))
+
+(defun check-colors (step owner &optional (next-owner owner))
+  "OWNER is the window and the pane that must have the keyboard, or \"nobody\". NEXT-OWNER gets it
+when it comes back from another program. A field that is neither shows no cursor."
   (settle)
   (let ((known (known-owner))
         (holder (window-with-keyboard)))
@@ -59,11 +65,12 @@
         (snap (format nil "~D-~A" *order* name))))
     (loop for (window pane . edges) in *cursors*
           for (red blue) = (colors (format nil "~D-~A" *order* window) edges)
-          do (unless (if (string= owner (format nil "~A ~A" window pane))
-                         (and (plusp red) (zerop blue))
-                         (and (zerop red) (plusp blue)))
+          for expected = (expected-color (format nil "~A ~A" window pane) pane owner next-owner)
+          do (unless (and (eq (plusp red) (eq expected :red))
+                          (eq (plusp blue) (eq expected :blue)))
                (error "~A: ~A has the keyboard, and the cursor of ~A ~A has ~D red and ~D blue ~
-                       pixels" step owner window pane red blue)))
+                       pixels, not ~:[none~;~:*~(~A~) ones~]"
+                      step owner window pane red blue expected)))
     (format t "~&~A: ~A~%" step owner)))
 
 (defun give-keyboard (name)
@@ -108,7 +115,7 @@
              (setf (cdr remembered) pane)
              (check-colors "clicked" owner)
              (give-keyboard "Foreign")
-             (check-colors "another program" "nobody")
+             (check-colors "another program" "nobody" owner)
              (give-keyboard window)
              (check-colors "returned" owner)))
   (send-order "exit"))

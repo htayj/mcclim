@@ -388,8 +388,11 @@ sequence.  The iteration is then \"stepped\" by the specified number."
       (apply fun (append args more))))
 
 (define-compiler-macro curry (fun &rest args)
-  `(lambda (&rest more)
-     (apply ,fun ,@args more)))
+  (let ((function (gensym "FUNCTION"))
+        (arguments (loop repeat (length args) collect (gensym "ARG"))))
+    `(let ((,function ,fun) ,@(mapcar #'list arguments args))
+       (lambda (&rest more)
+         (apply ,function ,@arguments more)))))
 
 (defun clamp (val min max)
   (max (min val max) min))

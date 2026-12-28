@@ -62,6 +62,35 @@
             (holds (equalp (map 'vector #'string letters)
                            (climi::generic-list-pane-item-values pane)))))))))
 
+(defproperty layout.gadget.scroll-endpoints-call-the-right-client
+    ((ends (list (gen-member :top :bottom) :min-length 1 :max-length 8)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let ((calls nil))
+    (flet ((note (bar end) (push (list *application-frame* bar end) calls)))
+      (with-setter-frame (frame :row
+                                `((push-button :label "Go")
+                                  (scroll-bar :min-value 0 :max-value 10 :value 5
+                                   :scroll-to-top-callback (,#'note :top)
+                                   :scroll-to-bottom-callback (,#'note :bottom))))
+        (let ((button (setter-pane frame 0)) (bar (setter-pane frame 1)))
+          (dolist (end ends)
+            (let ((*application-frame* nil))
+              (funcall (ecase end
+                         (:top #'scroll-to-top-callback)
+                         (:bottom #'scroll-to-bottom-callback))
+                       bar (gadget-client bar) (gadget-id bar)))
+            (holds (equal calls (list (list frame bar end))))
+            (setf calls nil)
+            (let ((default (eq end :top)))
+              (unless (eq default (push-button-show-as-default button))
+                (holds (drawn-in-setter-frame
+                        (lambda () (setf (push-button-show-as-default button) default)))))
+              (window-clear button)
+              (holds (null (frame-input-context-button-press-handler
+                            frame button (make-instance 'pointer-button-press-event
+                                                        :sheet button :button +pointer-left-button+))))
+              (holds (eq default (push-button-show-as-default button))))))))))
+
 (defun turn-wheel (pane distance)
   (handle-event pane (make-instance 'climi::pointer-scroll-event
                                     :sheet pane :pointer nil :x 5 :y 5
