@@ -465,6 +465,7 @@ and raster images are for output.
 
 ## CLX
 
+- A program that has pasted from another program can end its port without a memory fault.
 - Pasting between windows prefers UTF-8 even if the owner lists Latin-1 first. Copying text
   outside Latin-1 no longer offers `STRING` or sends it with replacement characters.
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
