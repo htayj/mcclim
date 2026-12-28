@@ -131,7 +131,7 @@ windowing abstraction Silica."
                  (:file "sheets")
                  (:file "pixmaps" :depends-on ("output"))
                  (:file "mirrors" :depends-on ("sheets"))
-                 (:file "ports"   :depends-on ("sheets" "events"))
+                 (:file "ports"   :depends-on ("sheets" "events" "pointer"))
                  (:file "fonts"   :depends-on ("ports"))
                  (:file "input"   :depends-on ("sheets" "ports"))
                  (:file "grafts"  :depends-on ("sheets" "ports"))

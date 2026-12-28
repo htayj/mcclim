@@ -60,7 +60,7 @@
     button-state))
 
 (defmethod pointer-screen-position ((pointer sdl2-pointer))
-  (when-let ((state (sdl2-get-global-mouse-state :synchronize t)))
+  (alx:when-let ((state (sdl2-get-global-mouse-state :synchronize t)))
     (destructuring-bind (x y button-state) state
       (declare (ignore button-state))
       (values x y))))
