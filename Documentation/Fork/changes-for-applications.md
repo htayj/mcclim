@@ -281,6 +281,9 @@ and raster images are for output.
     application pane.
   - Now: both positions are transformed, and only what is inside the clipping region of the target changes.
   - Do: remove what you added to the positions for this reason.
+  - From Genera or Franz: `copy-area` takes its positions there as they are and ignores the clipping
+    region. Do: copy outside of `with-translation`, `with-scaling` and clipping regions, or give
+    positions in user coordinates.
 - **A raster image begins at 0,0 and has the `:width` and `:height` that you give.** Output at negative
   coordinates made it larger before. Do: move such output, or it is cut off.
 

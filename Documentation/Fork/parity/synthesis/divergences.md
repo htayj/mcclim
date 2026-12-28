@@ -46,6 +46,11 @@ notes for applications are in `../../reports/missing-names.md`.
   as on Genera, `:off` unless `:initial-cursor-visibility` says otherwise, but the cursor of a stream
   is never drawn, also when it is `:on`; only those of input lines and text fields are. Measured with
   `Tests/properties/robust/genera/window-cursor.lisp`.
+- **Copies follow the transformation and the clipping region.** On Genera `copy-area` takes its
+  positions as they are and copies outside of the clipping region too, and so does the source of Franz
+  on X. The specification says for all four copying functions that the positions are transformed. It
+  does not mention the clipping region, which holds here for copies as for other output. Measured with
+  `Tests/properties/robust/genera/copies.lisp`.
 
 ## As on Genera, unlike the specification and Franz
 
