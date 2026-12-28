@@ -1697,8 +1697,8 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
              (inside stream)))))))
 
 (defun gen-options-around ()
-  (list (gen-member :ink :line-style :text-style :transformation :clipping-region)
-        :min-length 1 :max-length 3))
+  (generator (list (gen-member :ink :line-style :text-style :transformation :clipping-region)
+                   :min-length 1 :max-length 3)))
 
 (defproperty redisplay.unrecorded-output.has-the-options-around-it
     ((options (gen-options-around)))
