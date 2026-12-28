@@ -162,10 +162,15 @@
   (- (stream-line-height stream) (stream-vertical-spacing stream)))
 
 (defun move-cursor-to-last-line (record stream)
-  (setf (stream-cursor-position stream)
-        (values (bounding-rectangle-max-x record)
-                (- (bounding-rectangle-max-y record) (line-of-text-height stream)))
-        (needs-scroll-p stream) t))
+  (let ((used-p (line-used-p stream)))
+    (setf (stream-cursor-position stream)
+          (values (bounding-rectangle-max-x record)
+                  (- (bounding-rectangle-max-y record) (line-of-text-height stream)))
+          (needs-scroll-p stream) t)
+    (when used-p
+      (note-line-used stream)))
+  ;; The text that follows may have a smaller text style.
+  (keep-line-size stream (line-of-text-height stream)))
 
 (defun format-insert-record (record stream move-cursor)
   (if (null move-cursor)

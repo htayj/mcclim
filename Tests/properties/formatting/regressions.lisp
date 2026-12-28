@@ -253,3 +253,31 @@
   (:table (:options 5 5 nil)
    (:row (:cell (:box 10 10) :left :top)) (:row (:cell (:box 20 30) :left :top)))
   1)
+
+(define-regression formatting.indenting.keeps-line-heights.text-ends-at-the-margin
+  formatting.indenting.keeps-line-heights
+  2 16 ((:large) (:text "a")) nil ((:large)))
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-at-the-margin
+  formatting.indenting.keeps-line-heights
+  18 nil ((:large) (:text "a")) ((:large)) ())
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-in-two-indentations
+  formatting.indenting.keeps-line-heights
+  18 16 ((:large) (:text "a")) ((:large)) ((:large)))
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-after-a-table
+  formatting.indenting.keeps-line-heights
+  4 nil ((:table 1)) ((:large)) nil)
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-after-text-and-a-table
+  formatting.indenting.keeps-line-heights
+  11 16 ((:text "aaca")) ((:table 1) (:large)) nil)
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-after-text-and-four-rows
+  formatting.indenting.keeps-line-heights
+  11 16 ((:text "aaca")) ((:table 4) (:large)) nil)
+
+(define-regression formatting.indenting.keeps-line-heights.small-letters-after-large-ones-inside
+  formatting.indenting.keeps-line-heights
+  0 nil nil ((:large)) ((:text "a")))

@@ -2625,6 +2625,12 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
     :accessor output-record-complete-p
     :initform nil
     :documentation "False while the displayer runs and after it was left early.")
+   (start-line-size
+    :accessor output-record-start-line-size :initform 0
+    :documentation "The size of the line around the body where it starts.")
+   (end-line-size
+    :accessor output-record-end-line-size :initform 0
+    :documentation "The size of the line around the body where it ends.")
    (parent-cache
     :accessor parent-cache :initarg :parent-cache
     :documentation "The parent cache in which this updating output record is
