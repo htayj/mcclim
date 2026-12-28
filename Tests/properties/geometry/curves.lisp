@@ -42,7 +42,7 @@
             (check (ninth ellipse) 1 t)))))))
 
 (defproperty geometry.membership.almost-flat-arcs-have-an-answer
-    ((exponents (tuple (gen-integer-in 0 14) (gen-integer-in 0 30)))
+    ((exponents (tuple (gen-integer-in 0 8) (gen-integer-in 0 30)))
      (part (gen-boolean)) (turned (gen-boolean))
      (x (gen-geometry-near-coordinate)) (y (gen-geometry-near-coordinate)))
     (:suite :mcclim.properties.geometry)

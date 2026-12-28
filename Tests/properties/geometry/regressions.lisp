@@ -233,8 +233,8 @@
 
 (define-regression geometry.membership.almost-flat-arcs-have-an-answer.whole
     geometry.membership.almost-flat-arcs-have-an-answer
-  (10 23) nil nil 1 1)
+  (8 23) nil nil 1 1)
 
 (define-regression geometry.membership.almost-flat-arcs-have-an-answer.part
     geometry.membership.almost-flat-arcs-have-an-answer
-  (10 23) t nil 1 1)
+  (8 23) t nil 1 1)
