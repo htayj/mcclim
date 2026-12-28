@@ -325,8 +325,18 @@
 
 ;;; Table formatting
 
+(defclass grid-position-mixin ()
+  (;; Child changes can move both the bounds and the output record origin
+   ;; before we get to lay the grid out again. Keep its last corner here.
+   (anchor-x :initform nil)
+   (anchor-y :initform nil)
+   ;; The first cell can start inside the grid, for example when aligned right.
+   (grid-inset-x :initform 0)
+   (grid-inset-y :initform 0)))
+
 ;;; STANDARD-TABLE-OUTPUT-RECORD class
 (defclass standard-table-output-record (table-output-record
+                                        grid-position-mixin
                                         standard-sequence-output-record)
   (;; standard slots
    (x-spacing :initarg :x-spacing)
@@ -334,13 +344,6 @@
    (multiple-columns :initarg :multiple-columns)
    (multiple-columns-x-spacing :initarg :multiple-columns-x-spacing)
    (equalize-column-widths :initarg :equalize-column-widths)
-   ;; Child changes can move both the bounds and the output record origin
-   ;; before we get to lay the table out again. Keep its last corner here.
-   (anchor-x :initform nil)
-   (anchor-y :initform nil)
-   ;; The first cell can start inside the grid, for example when aligned right.
-   (grid-inset-x :initform 0)
-   (grid-inset-y :initform 0)
    ;; book keeping -- communication from adjust-table-cells to
    ;; adjust-multiple-columns
    (widths)
@@ -381,7 +384,7 @@
   nil)
 
 (defmethod* (setf output-record-position) :before
-    (nx ny (table standard-table-output-record))
+    (nx ny (table grid-position-mixin))
   (with-slots (anchor-x anchor-y) table
     (if anchor-x
         (with-output-record-offset (dx dy ox oy nx ny table)
@@ -396,23 +399,26 @@
         (values anchor-x anchor-y)
         (stream-cursor-position stream))))
 
+(defun finish-grid-layout (table x y)
+  (tree-recompute-extent table)
+  (unless (null-bounding-rectangle-p table)
+    (multiple-value-bind (left top) (output-record-position table)
+      (setf (slot-value table 'anchor-x) left
+            (slot-value table 'anchor-y) top)
+      (unless (and (= x left) (= y top))
+        (incf (slot-value table 'grid-inset-x) (- left x))
+        (incf (slot-value table 'grid-inset-y) (- top y))
+        ;; On first display FORMAT-INSERT-TABLE does this.
+        (when (output-record-parent table)
+          (setf (output-record-position table) (values x y))))))
+  table)
+
 (defmethod format-output-record ((table standard-table-output-record) stream)
   (multiple-value-bind (x y) (table-anchor table stream)
     (adjust-table-cells table stream)
     (when (and (slot-value table 'multiple-columns) (row-table-p table))
       (adjust-multiple-columns table stream))
-    (tree-recompute-extent table)
-    (unless (null-bounding-rectangle-p table)
-      (multiple-value-bind (left top) (output-record-position table)
-        (setf (slot-value table 'anchor-x) left
-              (slot-value table 'anchor-y) top)
-        (unless (and (= x left) (= y top))
-          (incf (slot-value table 'grid-inset-x) (- left x))
-          (incf (slot-value table 'grid-inset-y) (- top y))
-          ;; On first display FORMAT-INSERT-TABLE does this.
-          (when (output-record-parent table)
-            (setf (output-record-position table) (values x y)))))))
-  table)
+    (finish-grid-layout table x y)))
 
 (defun table-body-at-cursor (stream body)
   "Record the rows at the cursor where the table will be inserted. Each row
@@ -491,6 +497,7 @@ and cell still has its own viewport starting at zero."
 
 (defclass standard-item-list-output-record (item-list-output-record
                                             block-output-record-mixin
+                                            grid-position-mixin
                                             standard-sequence-output-record)
   ((x-spacing :initarg :x-spacing)
    (y-spacing :initarg :y-spacing)
@@ -539,9 +546,15 @@ and cell still has its own viewport starting at zero."
       (setf (rectangle-edges* record)
             (values (- x1 (item-list-initial-spacing record)) y1 x2 y2)))))
 
+(defun item-list-anchor (record)
+  ;; The body of a new item list runs at zero, even outside the cells.
+  (with-slots (anchor-x anchor-y) record
+    (values (or anchor-x 0) (or anchor-y 0))))
+
 (defmethod format-output-record ((item-list standard-item-list-output-record) stream)
-  (adjust-item-list-cells item-list stream)
-  (tree-recompute-extent item-list))
+  (multiple-value-bind (x y) (item-list-anchor item-list)
+    (adjust-item-list-cells item-list stream)
+    (finish-grid-layout item-list x y)))
 
 ;;; KLUDGE this function is later redefined to handle the argument
 ;;; PRESENTATION-TYPE.
@@ -680,7 +693,7 @@ and cell still has its own viewport starting at zero."
              (max 1
                   (if (eq multiple-columns t)
                       (floor (- (stream-text-margin stream)
-                                (stream-cursor-position stream))
+                                (table-anchor table stream))
                              mcolumn-width)
                       multiple-columns)))
            (column-size (ceiling (length rows) n-columns)) )
@@ -771,7 +784,7 @@ across the slices or along them."
                           (row-wise
                            (most-columns (or stream-width
                                              (- (stream-text-margin stream)
-                                                (stream-cursor-position stream)))))
+                                                (table-anchor record stream)))))
                           (stream-height
                            (fewest-columns stream-height))
                           (t 1))))
@@ -788,9 +801,12 @@ across the slices or along them."
                  (if row-wise
                      (setf (aref (aref rows slice) position) cell)
                      (setf (aref (aref rows position) slice) cell))))
-      (layout-cell-grid rows n-columns x-spacing y-spacing
-                        :x0 (item-list-initial-spacing record)
-                        :equalize equalize-column-widths))))
+      (multiple-value-bind (x y) (item-list-anchor record)
+        (layout-cell-grid rows n-columns x-spacing y-spacing
+                          :x0 (+ (- x (slot-value record 'grid-inset-x))
+                                 (item-list-initial-spacing record))
+                          :y0 (- y (slot-value record 'grid-inset-y))
+                          :equalize equalize-column-widths)))))
 
 (defmethod adjust-item-list-cells ((record standard-item-list-output-record) stream)
   (let ((cells (item-list-cells record)))

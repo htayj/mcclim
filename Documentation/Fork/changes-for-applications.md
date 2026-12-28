@@ -92,6 +92,10 @@ and raster images are for output.
       (multiple-value-bind (x y) (stream-cursor-position stream)
         (draw-rectangle* stream x y (+ x 5) (+ y 5)))
 
+- **An item list stays in place when a cell changes.** It used to jump to the
+  top left of the pane. When the number of columns is automatic, an item list
+  or a table with `:multiple-columns t` now measures the space from its own
+  left edge, not from wherever the cursor happens to be at the time.
 - **After a table the text goes on at its last row.** (G, S) This holds for `formatting-table`,
   `formatting-item-list` and several lines inside `surrounding-output-with-border`.
   - Before: the cursor stayed on the line of the first row. A line break in the same text passed the
