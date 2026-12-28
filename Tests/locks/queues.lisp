@@ -81,6 +81,36 @@
 (test locks.predicate-passes-wakeup
   (check-shared-wakeup nil))
 
+(defun check-aborted-wait (operation)
+  (let ((queue (make-instance 'observed-wait-queue))
+        (abort-first t)
+        (readers nil))
+    (flet ((abort-after-wait (function cv lock &rest options)
+             (multiple-value-prog1 (apply function cv lock options)
+               (when (and (eq lock (climi::queue-lock queue)) (shiftf abort-first nil))
+                 (throw 'abort-wait :aborted))))
+           (read-one ()
+             (catch 'abort-wait
+               (ecase operation
+                 (:read (climi::queue-read queue))
+                 (:timed (climi::queue-read-or-wait queue nil nil))
+                 (:listen (climi::queue-listen-or-wait queue nil nil)
+                          (climi::queue-read-no-hang queue))))))
+      (sb-int:encapsulate 'clim-sys:condition-wait 'abort-wait #'abort-after-wait)
+      (unwind-protect
+           (progn
+             (loop repeat 2 do (push (start-waiting-reader queue #'read-one) readers))
+             (climi::queue-append queue :event)
+             (let ((results (loop for reader in readers collect (join-own-process reader :timeout 3))))
+               (is (null (set-exclusive-or results '(:aborted :event))))))
+        (sb-int:unencapsulate 'clim-sys:condition-wait 'abort-wait)
+        (dolist (reader readers)
+          (climi::queue-append queue :stop)
+          (join-own-process reader :timeout 5))))))
+
+(test locks.first-queue-waiter-unwinds
+  (mapc #'check-aborted-wait '(:read :timed :listen)))
+
 (test locks.peek-if
   (multiple-value-bind (result items) (peek-while-prepending #'climi::queue-peek-if)
     (is (eq :last result))
