@@ -86,7 +86,7 @@
 
 (defmethod stream-increment-cursor-position
     ((stream standard-extended-output-stream) dx dy)
-  (stream-split-text-output-record stream)
+  (stream-close-text-output-record stream)
   (let ((cursor (stream-text-cursor stream))
         (dx (or dx 0))
         (dy (or dy 0)))

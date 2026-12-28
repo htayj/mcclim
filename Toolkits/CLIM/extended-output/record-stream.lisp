@@ -616,7 +616,7 @@ add output recording facilities. It is not instantiable."))
       (return-from stream-end-of-text-position
         (cursor-position stream-cursor)))
     (when (after-line-break stream)
-      (stream-split-text-output-record stream)
+      (stream-close-text-output-record stream)
       (return-from stream-end-of-text-position
         (cursor-position stream-cursor)))
     (let ((cursor (update-cursor (make-instance 'standard-text-cursor) stream-cursor)))
