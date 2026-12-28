@@ -84,12 +84,13 @@
 (defvar *second-window* nil)
 
 (defun find-second-window ()
-  "The window at the place where the application opens the second one."
+  "The window with the name that the application gives to the second one. A window manager may put
+it elsewhere than the application asks."
   (find-if (lambda (window)
-             (find-if (lambda (line) (search "Position: 640,0 " line))
-                      (uiop:run-program (list "xdotool" "getwindowgeometry" window)
-                                        :output :lines :error-output nil
-                                        :ignore-error-status t)))
+             (uiop:string-prefix-p "Second window"
+                                   (uiop:run-program (list "xdotool" "getwindowname" window)
+                                                     :output :string :error-output nil
+                                                     :ignore-error-status t)))
            (visible-windows)))
 
 (defun open-second-window ()
