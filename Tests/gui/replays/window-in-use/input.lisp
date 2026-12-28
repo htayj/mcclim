@@ -1,0 +1,37 @@
+(in-package #:gui-driver)
+
+(defun held-windows (&rest options)
+  (remove "" (uiop:run-program `("xdotool" "search" ,@options "--name" "^Held$")
+                               :output :lines :ignore-error-status t)
+          :test #'equal))
+
+(defun tell (name)
+  (with-open-file (stream (path name "txt") :direction :output)
+    (write-line name stream)))
+
+(defun let-paint (name)
+  "The process of the frame repaints too, and waits for a repaint that has begun. So the window has
+to be quiet before."
+  (wait-for-log (format nil "OPEN ~A" name) :timeout 30)
+  (assert (wait-until (lambda () (held-windows "--onlyvisible"))))
+  (settle)
+  (tell name))
+
+(defun exercise ()
+  (let-paint "first")
+  (wait-for-log "ENDED" :timeout 30)
+  (assert (wait-until (lambda () (null (held-windows "--onlyvisible")))))
+  (assert (held-windows) () "The window was destroyed while it was painted")
+  (tell "hidden")
+  (wait-for-log "PAINTED" :timeout 30)
+  (assert (wait-until (lambda () (null (held-windows)))) () "The window was never destroyed")
+  (tell "gone")
+  (let-paint "second")
+  (let-paint "third")
+  (wait-for-log "LEAVING" :timeout 60)
+  (let ((start (get-internal-real-time)))
+    (wait-until (lambda () (not (app-alive-p))))
+    (let ((seconds (/ (- (get-internal-real-time) start) internal-time-units-per-second)))
+      (format t "The exit took ~,1F s~%" seconds)
+      (assert (< seconds 8) () "The exit waited for a repaint")))
+  (assert (not (search "WRONG" (app-log))) () "See WRONG in the log"))

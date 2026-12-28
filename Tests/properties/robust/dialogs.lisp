@@ -389,12 +389,13 @@ Return what each dialog returned, the outermost first."
   (:command-table (left-by-button-frame :inherit-from (climi::accept-values-pane)))
   (:panes (fields climi::accept-values-pane
                   :display-function '(climi::accept-values-pane-displayer
-                                      :displayer show-leave-button)))
-  (:layouts (default fields)))
+                                      :displayer show-leave-button))
+          (box :push-button :label "Box" :height 20 :min-height 20 :max-height 20))
+  (:layouts (default (vertically (:width 200 :height 200) box (+fill+ fields)))))
 
-(defproperty robust.raster.frame-of-a-dialog-button-has-its-own-dialogs ()
-    (:suite :mcclim.properties.robust :cost :heavy)
-  "A button of a dialog runs a frame, and a button of a dialog pane in that frame ends it."
+(defun run-frame-from-dialog-button (function)
+  "Run a frame from a button of a dialog, call FUNCTION with it, and press its button to leave it.
+Return true if it was left."
   (call-with-inline-dialog-pane
    (lambda (pane window)
      (declare (ignore window))
@@ -409,10 +410,33 @@ Return what each dialog returned, the outermost first."
                            (let* ((frame (make-application-frame 'left-by-button-frame
                                                                  :frame-manager manager))
                                   (fields (find-pane-named frame 'fields)))
-                             (queue-in-pane fields (lambda () (press-dialog-button fields 'leave)))
+                             (queue-in-pane fields (lambda ()
+                                                     (funcall function frame)
+                                                     (press-dialog-button fields 'leave)))
                              (ending-dialog (run-frame-top-level frame)
                                             (setf left t))))))))
-       (holds left)))))
+       left))))
+
+(defproperty robust.raster.frame-of-a-dialog-button-has-its-own-dialogs ()
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "A button of a dialog runs a frame, and a button of a dialog pane in that frame ends it."
+  (holds (run-frame-from-dialog-button #'identity)))
+
+(defproperty robust.raster.frame-of-a-dialog-button-lays-itself-out ((height (gen-integer-in 30 90)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "A gadget that asks for more space gets it while the frame still runs."
+  (let ((before nil) (after nil))
+    (run-frame-from-dialog-button
+     (lambda (frame)
+       (let ((box (find-pane-named frame 'box)))
+         (setf before (bounding-rectangle-height box))
+         (change-space-requirements box :height height :min-height height :max-height height)
+         (setf after (bounding-rectangle-height box)))))
+    (holds (< before 30))
+    (holds (= after height))))
+
+(define-regression robust.raster.frame-of-a-dialog-button-lays-itself-out.pin
+  robust.raster.frame-of-a-dialog-button-lays-itself-out 60)
 
 (define-regression robust.raster.frame-of-a-dialog-button-has-its-own-dialogs.pin
   robust.raster.frame-of-a-dialog-button-has-its-own-dialogs)
@@ -843,7 +867,7 @@ stays open. A box may be only a name."
      (over (gen-member :frame :pane :other-frame :screen :other-port :nothing)))
     (:suite :mcclim.properties.robust :cost :stateful)
   "A notice opens over the middle of the associated window, else of its frame, else of the
-screen, and wholly on the screen."
+screen, and wholly on the screen. The window manager is told the same."
   (classify over)
   (call-with-notice-frame
    (lambda (frame)
@@ -858,12 +882,14 @@ screen, and wholly on the screen."
                        'inline-dialog-frame
                        :frame-manager (find-frame-manager
                                        :port (find-port :server-path '(:null)))))))
-            (box nil))
+            (box nil)
+            (owner nil))
        (unwind-protect
             (progn
               (when other (enable-frame other))
               (setf (dialog-answer manager) (lambda (notice)
-                                              (setf box (window-box notice))
+                                              (setf box (window-box notice)
+                                                    owner (climi::frame-owner-window notice))
                                               (frame-exit notice)))
               (ending-dialog
                 (climi::frame-manager-notify-user
@@ -876,6 +902,10 @@ screen, and wholly on the screen."
                                        (find-pane-named other 'out))
                                       (:screen graft))))
               (holds box)
+              (holds (eq owner (ecase over
+                                 ((:frame :pane :other-port) (frame-top-level-sheet frame))
+                                 (:other-frame (frame-top-level-sheet other))
+                                 ((:screen :nothing) nil))))
               (multiple-value-bind (graft-width graft-height) (bounding-rectangle-size graft)
                 (destructuring-bind (x1 y1 x2 y2) box
                   (destructuring-bind (a1 b1 a2 b2)
@@ -909,6 +939,13 @@ screen, and wholly on the screen."
 (define-planted-defect robust.notice-stays-in-the-corner
     (:suite :mcclim.properties.robust :function climi::place-notice)
   (constantly nil))
+
+(define-planted-defect robust.notice-belongs-to-its-frame
+    (:suite :mcclim.properties.robust
+     :method (climi::frame-owner-window (climi::generic-notify-user-frame)))
+  (lambda (notice)
+    (let ((caller (climi::frame-calling-frame notice)))
+      (and caller (frame-top-level-sheet caller)))))
 
 (define-planted-defect robust.notice-forgets-its-associated-window
     (:suite :mcclim.properties.robust :function climi::place-notice)
