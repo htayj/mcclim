@@ -843,9 +843,23 @@ across the slices or along them."
 (defun move-cell (cell x y)
   "Move CELL without a word to the records around it. Each move could take CELL off an edge
 of its row and that row off an edge of the table, which then reads the extents of all rows.
-Whoever moves cells calls TREE-RECOMPUTE-EXTENT at the end, which also moves the borders."
-  (letf (((slot-value (output-record-parent cell) 'in-moving-p) t))
-    (setf (output-record-position cell) (values x y))))
+Whoever moves cells calls TREE-RECOMPUTE-EXTENT at the end, which also draws the borders
+around them again."
+  (let ((parent (output-record-parent cell)))
+    (unless (or (null-bounding-rectangle-p cell) (cell-at-p cell x y))
+      (loop for record = parent then (output-record-parent record)
+            until (or (null record) (formatted-output-record-p record))
+            do (note-contents-moved record)))
+    (if (typep parent 'compound-output-record)
+        (letf (((slot-value parent 'in-moving-p) t))
+          (setf (output-record-position cell) (values x y)))
+        (setf (output-record-position cell) (values x y)))))
+
+(defun cell-at-p (cell x y)
+  "Whether CELL is at X, Y but for the last digits, which a layout may change each time."
+  (multiple-value-bind (old-x old-y) (output-record-position cell)
+    (and (< (abs (- x old-x)) 1/1000)
+         (< (abs (- y old-y)) 1/1000))))
 
 (defun adjust-cell* (cell x y w h ascent)
   (move-cell cell
