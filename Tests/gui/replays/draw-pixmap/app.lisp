@@ -36,6 +36,9 @@
                  :clipping-region (make-rectangle* 190 10 210 50))
     (draw-pixmap stream pixmap (make-point 10 110))
     (draw-pixmap stream pixmap (make-point 70 110) :function boole-xor))
+  (draw-pixmap stream (with-output-to-pixmap (medium (graft stream) :width 40 :height 40)
+                        (draw-rectangle* medium 0 0 40 40 :ink +green+))
+               (make-point 250 10))
   (gui-log:note "PROBE displayed"))
 
 (defun leave (canvas)

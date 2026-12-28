@@ -57,6 +57,35 @@
       (disown-frame (frame-manager frame) frame)
       (is (null (graft frame))))))
 
+(test ledger.pixmap-for-a-graft
+  "MAKE-GRAPHICAL-LABEL in test.lisp of Franz draws a label on a pixmap for the graft."
+  (let ((image (with-output-to-drawing-stream (stream :raster :pattern :width 60 :height 40)
+                 (draw-rectangle* stream 0 0 60 40 :ink +white+)
+                 (let ((pixmap (with-output-to-pixmap (medium (graft stream) :width 30 :height 20)
+                                 (draw-rectangle* medium 0 0 30 20 :ink +blue+))))
+                   (is (= 30 (pixmap-width pixmap)))
+                   (is (= 20 (pixmap-height pixmap)))
+                   (draw-pixmap stream pixmap (make-point 10 10))))))
+    (flet ((colors (x y)
+             (mapcar #'round (multiple-value-list (color-rgb (climi::design-ink image x y))))))
+      (is (equal '(0 0 1) (colors 25 20)))
+      (is (equal '(1 1 1) (colors 50 35)))))
+  (with-ledger-frame (frame 'graft-asking-frame)
+    (let ((graft (graft frame)))
+      (is (typep (allocate-pixmap graft 30 20) 'pixmap))
+      (with-sheet-medium (medium graft)
+        (is (eq graft (medium-sheet medium)))))))
+
+(test ledger.menu-for-a-graft
+  "The frame tf107 in test.lisp of Franz makes a menu for the graft while its panes are made."
+  (with-ledger-frame (frame 'graft-asking-frame)
+    (with-ledger-frame (other 'graft-asking-frame)
+      (dolist (graft (list (graft frame) (graft other)))
+        (let ((*application-frame* frame))
+          (with-menu (menu graft)
+            (is (eq (port graft) (port menu)))
+            (is (eq graft (graft menu)))))))))
+
 (define-application-frame plain-slider-frame () ()
   (:panes (low :slider)
           (high :slider :min-value 50 :max-value 60 :show-value-p t)
