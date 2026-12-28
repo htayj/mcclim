@@ -29,7 +29,10 @@
               :accessor clx-port-timestamp)
    (last-wait :initform (get-internal-real-time)
               :accessor clx-port-last-wait
-              :documentation "When the server last had handled all output.")))
+              :documentation "When the server last had handled all output.")
+   (wake-window :initform nil
+                :accessor clx-port-wake-window
+                :documentation "Gets an event when the event process has to leave.")))
 
 (defmethod initialize-instance :after ((port clx-basic-port) &rest args)
   (declare (ignore args))
@@ -49,6 +52,9 @@
           (nth (getf options :screen-id)
                (xlib:display-roots (clx-port-display port))))
     (setf (clx-port-window port) (xlib:screen-root (clx-port-screen port)))
+    (setf (clx-port-wake-window port)
+          (xlib:create-window :parent (clx-port-window port) :class :input-only
+                              :x 0 :y 0 :width 1 :height 1))
     (make-cursor-table port)
     (make-graft port)
     (setf (slot-value port 'pointer)
@@ -106,6 +112,35 @@ end of the connection first, as when the server is lost."
               (close-stream)
               t)
             (close-stream))))))
+
+(defmethod climi::wake-event-process ((port clx-basic-port))
+  (let ((window (clx-port-wake-window port)))
+    (handler-case
+        (progn
+          ;; The type is a predefined atom: a new one would need an answer of the server.
+          (xlib:send-event window :client-message nil
+                           :window window :type :string :format 32 :data '(0 0 0 0 0))
+          (xlib:display-force-output (clx-port-display port))
+          t)
+      ((or stream-error xlib:closed-display) () nil))))
+
+;;; When the Lisp exits, SBCL terminates the other threads wherever they are. One that is in the
+;;; middle of a request or an answer breaks the connection for the rest, whose cleanup can then
+;;; wait for an answer without end. So all requests end before that.
+(defun wait-for-pending-requests (display)
+  (loop repeat 100
+        while (or (xlib::display-pending-commands display)
+                  (xlib::display-input-in-progress display))
+        do (sleep 1/100)))
+
+(defun quiet-ports-at-exit ()
+  (climi::map-over-ports
+   (lambda (port)
+     (when (typep port 'clx-basic-port)
+       (climi::quiet-port port)
+       (wait-for-pending-requests (clx-port-display port))))))
+
+(pushnew 'quiet-ports-at-exit sb-ext:*exit-hooks*)
 
 (defmethod destroy-port :before ((port clx-basic-port))
   (when-let ((display (clx-port-display port)))
