@@ -12,13 +12,15 @@
 (defvar *actions* '())
 
 (defstruct (action (:copier nil))
-  name function repetitions)
+  name function repetitions only-by-name-p)
 
-(defmacro define-action (name (&key (repetitions 10)) &body body)
-  "BODY prepares what is needed and calls REPEAT, which measures its own body."
+(defmacro define-action (name (&key (repetitions 10) only-by-name-p) &body body)
+  "BODY prepares what is needed and calls REPEAT, which measures its own body. With ONLY-BY-NAME-P
+the action is left out of a complete run and has no counts, for example because processes compete."
   `(setf *actions*
          (append (remove ,name *actions* :key #'action-name :test #'string=)
                  (list (make-action :name ,name :repetitions ,repetitions
+                                    :only-by-name-p ,only-by-name-p
                                     :function (lambda () ,@body))))))
 
 ;;; Input and output
@@ -230,7 +232,7 @@
         (remove-if-not (lambda (action)
                          (member (action-name action) names :test #'string=))
                        *actions*)
-        *actions*)))
+        (remove-if #'action-only-by-name-p *actions*))))
 
 (defun main ()
   (setf (sb-ext:bytes-consed-between-gcs) (* 200 1024 1024))
@@ -250,5 +252,5 @@
                 (/ (milliseconds (- (elapsed-time) start)) 1000))))
     (when (uiop:getenvp "MCCLIM_SPEED_COUNT")
       (install-counters)
-      (dolist (action (chosen-actions))
+      (dolist (action (remove-if #'action-only-by-name-p (chosen-actions)))
         (call-reporting-failure action stream #'count-action)))))
