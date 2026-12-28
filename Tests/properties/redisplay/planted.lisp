@@ -214,8 +214,38 @@
   (lambda (record stream)
     (setf (stream-cursor-position stream) (output-record-start-cursor-position record))))
 
-(define-planted-defect redisplay.line-break-forgets-the-line
-    (:suite :mcclim.properties.redisplay :function climi::keep-line-size)
-  (lambda (stream size)
-    (declare (ignore stream size))
-    0))
+(define-planted-defect redisplay.text-begins-a-baseline-of-its-own
+    (:suite :mcclim.properties.redisplay
+     :method (climi::stream-open-text-output-record (standard-output-recording-stream t)))
+  (lambda (stream text-style)
+    (climi::empty-stream-cursor stream (stream-text-cursor stream))
+    (call-original stream text-style)))
+
+(define-planted-defect redisplay.kept-body-ignores-its-baseline
+    (:suite :mcclim.properties.redisplay :function climi::first-line-shift)
+  (constantly 0))
+
+(define-planted-defect redisplay.every-kept-body-stands-on-the-baseline
+    (:suite :mcclim.properties.redisplay :function climi::first-line-metrics)
+  (lambda (record stream)
+    (multiple-value-bind (ascent descent) (call-original record stream)
+      (values (or ascent 0) (or descent 0)))))
+
+(define-planted-defect redisplay.kept-body-has-the-height-of-the-style-around-it
+    (:suite :mcclim.properties.redisplay :function climi::first-line-metrics)
+  (lambda (record stream)
+    (multiple-value-bind (ascent descent) (call-original record stream)
+      (when ascent
+        (let ((text-style (medium-merged-text-style stream)))
+          (values (max ascent (text-style-ascent text-style stream))
+                  (max descent (text-style-descent text-style stream))))))))
+
+(define-planted-defect redisplay.kept-body-forgets-that-it-has-set-the-cursor
+    (:suite :mcclim.properties.redisplay :function climi::first-line-text)
+  (lambda (record placed-p)
+    (declare (ignore placed-p))
+    (call-original record nil)))
+
+(define-planted-defect redisplay.line-of-a-body-is-taken-on-trust
+    (:suite :mcclim.properties.redisplay :function climi::only-line-known-p)
+  (constantly t))

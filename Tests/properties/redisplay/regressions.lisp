@@ -271,3 +271,95 @@
     redisplay.many-redisplays-without-a-change-move-nothing
   (:document (:row 0 :rectangle 0) (:row 1 :text 1) (:row 2 :table 2))
   (:script ((:set 1 3)) ((:insert 0 (:row 5 :text 3)))))
+
+(define-regression redisplay.line.parts-stand-on-its-baseline.behind-a-box
+    redisplay.line.parts-stand-on-its-baseline
+  ((:box 40 nil)) ((:text 10 :presentation) (:text 10 :updating) (:border 10 :both)))
+
+(define-regression redisplay.line.kept-body-moves-with-its-baseline.as-on-genera
+    redisplay.line.kept-body-moves-with-its-baseline
+  10 40 2 10)
+
+(define-regression redisplay.line.parts-stand-on-its-baseline.behind-a-border
+    redisplay.line.parts-stand-on-its-baseline
+  ((:border 34 nil)) ((:box 8 nil) (:text 13 :presentation)))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.table
+    redisplay.line.kept-layout-keeps-its-place
+  :table nil (30 40 34))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.item-list
+    redisplay.line.kept-layout-keeps-its-place
+  :item-list nil (30 40 34))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.border
+    redisplay.line.kept-layout-keeps-its-place
+  :border nil (30 40 34))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.graph
+    redisplay.line.kept-layout-keeps-its-place
+  :graph nil (30 40 34))
+
+(define-regression redisplay.line.kept-text-has-the-height-of-its-own-style.small-in-large
+    redisplay.line.kept-text-has-the-height-of-its-own-style
+  (16 28 20) 48 8)
+
+(define-regression redisplay.line.kept-text-has-the-height-of-its-own-style.empty-body
+    redisplay.line.kept-text-has-the-height-of-its-own-style
+  (16 28 20) 48 nil)
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.records
+    redisplay.line.kept-layout-keeps-its-place
+  :records nil (20 30 24))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.presented
+    redisplay.line.kept-layout-keeps-its-place
+  :presented nil (20 30 24))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.placed
+    redisplay.line.kept-layout-keeps-its-place
+  :placed nil (20 30 24))
+
+(define-regression redisplay.line.kept-body-moves-with-its-baseline.lower-than-the-line
+    redisplay.line.kept-body-moves-with-its-baseline
+  40 30 1 8)
+
+(define-regression redisplay.line.kept-body-moves-with-its-baseline.two-lines-lower
+    redisplay.line.kept-body-moves-with-its-baseline
+  40 30 2 8)
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.drawing-below
+    redisplay.line.kept-layout-keeps-its-place
+  :drawing-below nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.drawing-from-start
+    redisplay.line.kept-layout-keeps-its-place
+  :drawing-from-start nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.column
+    redisplay.line.kept-layout-keeps-its-place
+  :column nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.first-line-again
+    redisplay.line.kept-layout-keeps-its-place
+  :first-line-again nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.baseline
+    redisplay.line.kept-layout-keeps-its-place
+  :baseline nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.baseline-of-the-cursor
+    redisplay.line.kept-layout-keeps-its-place
+  :baseline-of-the-cursor nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.unrecorded-after
+    redisplay.line.kept-layout-keeps-its-place
+  :unrecorded-after nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.unrecorded-before
+    redisplay.line.kept-layout-keeps-its-place
+  :unrecorded-before nil (4 10 6 12))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.far-below
+    redisplay.line.kept-layout-keeps-its-place
+  :far-below nil (10 40 25 40))

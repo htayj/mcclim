@@ -861,12 +861,15 @@ mirror and not reported yet, the oldest first.")
 (defmethod sheet-native-region* ((sheet mirrored-sheet-mixin))
   (bounding-rectangle* (sheet-native-region sheet)))
 
+(defvar *holding-mirror* nil)
+
 (defmacro with-mirror-locked ((sheet state) &body body)
   (with-gensyms (mirrored)
     `(let ((,mirrored (sheet-mirrored-ancestor ,sheet)))
        (unwind-protect
             (with-recursive-lock-held ((mirrored-sheet-lock ,mirrored) ,state)
-              ,@body)
+              (let ((*holding-mirror* t))
+                ,@body))
          (destroy-left-mirrors ,mirrored)))))
 
 ;;; Who leaves a mirror adds to the list first and tries the lock afterwards. Who uses the mirror
@@ -876,8 +879,9 @@ mirror and not reported yet, the oldest first.")
     (when (and (slot-value sheet 'left-mirrors)
                (not (sb-thread:holding-mutex-p lock)))
       (sb-thread:with-recursive-lock (lock :wait-p nil)
-        (loop while (slot-value sheet 'left-mirrors)
-              do (funcall (sb-ext:atomic-pop (slot-value sheet 'left-mirrors))))))))
+        (let ((*holding-mirror* t))
+          (loop while (slot-value sheet 'left-mirrors)
+                do (funcall (sb-ext:atomic-pop (slot-value sheet 'left-mirrors)))))))))
 
 (defmethod repaint-sheet :around ((self mirrored-sheet-mixin) region)
   (declare (ignore region))

@@ -167,23 +167,11 @@
          (declare (dynamic-extent #',continuation))
          (call-with-filled-output ,stream #',continuation ,@args)))))
 
-(defun stream-split-text-output-record (stream)
-  "Close the text output record of STREAM and continue its line in a new one."
-  (when (stream-close-text-output-record stream)
-    (let ((cursor (stream-text-cursor stream)))
-      (multiple-value-bind (offset-x offset-y) (cursor-offset cursor)
-        (multiple-value-bind (extent-x extent-y) (cursor-extent cursor)
-          (unless (= 0 offset-x offset-y extent-x extent-y)
-            (stream-text-output-record stream nil)
-            ;; Opening a record gives the cursor the height of a line of text.
-            (setf (cursor-offset cursor) (values offset-x offset-y)
-                  (cursor-extent cursor) (values extent-x extent-y))))))))
-
 (defgeneric invoke-with-indenting-output
     (stream continuation &key indent move-cursor)
   (:method (stream continuation &key indent (move-cursor t))
     (require-recording-stream stream)
-    (stream-split-text-output-record stream)
+    (stream-close-text-output-record stream)
     (let ((left-margin (copy-list (getf (stream-text-margins stream) :left)))
           (line-beginning (stream-cursor-initial-position stream)))
       (setf (second left-margin)
@@ -205,7 +193,7 @@
                       nil
                       (line))))
             (unwind-protect (multiple-value-prog1 (funcall continuation stream)
-                              (stream-split-text-output-record stream))
+                              (stream-close-text-output-record stream))
               (unless (line-used-p stream)
                 (fix-cursor-position (second left-margin) line-beginning)))))))))
 

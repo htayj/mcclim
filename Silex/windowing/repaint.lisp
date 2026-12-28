@@ -267,7 +267,8 @@ repaint and a list of the sheets that are shown whole after it.")
 *PORT-RELEASE-SECONDS*. The holder of an output history must not wait for a mirror and only tries."
   (sb-thread:with-recursive-lock ((slot-value sheet 'lock)
                                   :timeout (if *deferred-repaints* 0 *port-release-seconds*))
-    (funcall function)
+    (let ((*holding-mirror* t))
+      (funcall function))
     t))
 
 (defun repaint-from-mirror (sheet region)
