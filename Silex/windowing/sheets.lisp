@@ -850,7 +850,10 @@ mirror and not reported yet, the oldest first.")
     :documentation "Changes when a repaint starts, when it ends and when pixels are moved.")
    (repaint-depth
     :initform 0
-    :type fixnum)))
+    :type fixnum)
+   (left-mirrors
+    :initform '()
+    :documentation "Functions that destroy the mirrors the sheet left while a process used them.")))
 
 (defmethod sheet-mirrored-ancestor ((sheet mirrored-sheet-mixin))
   sheet)
@@ -859,9 +862,22 @@ mirror and not reported yet, the oldest first.")
   (bounding-rectangle* (sheet-native-region sheet)))
 
 (defmacro with-mirror-locked ((sheet state) &body body)
-  `(with-recursive-lock-held
-       ((mirrored-sheet-lock (sheet-mirrored-ancestor ,sheet)) ,state)
-     ,@body))
+  (with-gensyms (mirrored)
+    `(let ((,mirrored (sheet-mirrored-ancestor ,sheet)))
+       (unwind-protect
+            (with-recursive-lock-held ((mirrored-sheet-lock ,mirrored) ,state)
+              ,@body)
+         (destroy-left-mirrors ,mirrored)))))
+
+;;; Who leaves a mirror adds to the list first and tries the lock afterwards. Who uses the mirror
+;;; releases the lock first and looks at the list afterwards. So one of them destroys it.
+(defun destroy-left-mirrors (sheet)
+  (let ((lock (slot-value sheet 'lock)))
+    (when (and (slot-value sheet 'left-mirrors)
+               (not (sb-thread:holding-mutex-p lock)))
+      (sb-thread:with-recursive-lock (lock :wait-p nil)
+        (loop while (slot-value sheet 'left-mirrors)
+              do (funcall (sb-ext:atomic-pop (slot-value sheet 'left-mirrors))))))))
 
 (defmethod repaint-sheet :around ((self mirrored-sheet-mixin) region)
   (declare (ignore region))

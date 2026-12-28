@@ -420,17 +420,34 @@ these processes."
 (defmethod destroy-mirror ((port basic-port) (sheet mirrored-sheet-mixin))
   (error "Don't know how to destroy the mirror of a generic mirrored-sheet"))
 
-;;; A repaint uses what belongs to the mirror until its end. If it takes too long, nothing is freed
-;;; under it. The window is lost to CLIM then and goes with the connection.
+(defgeneric hide-left-mirror (port sheet)
+  (:documentation "Hide the window of SHEET, which leaves it to a process that still repaints it.
+SHEET loses its port and its mirror afterwards, so that the drawing of that process ends quietly.")
+  (:method ((port basic-port) sheet)
+    (disable-mirror port sheet)))
+
+;;; A repaint uses what belongs to the mirror until its end. If it takes too long, the window is only
+;;; hidden, and the process that repaints destroys it afterwards.
 (defmethod destroy-mirror :around
     ((port basic-port) (sheet mirrored-sheet-mixin))
-  (when (sheet-direct-mirror sheet)
-    (when (and (port-alive-p port)
-               (not (call-between-repaints sheet (lambda ()
-                                                   (when-port-alive (port)
-                                                     (call-next-method))))))
-      (setf (port sheet) nil))
-    (setf (sheet-direct-mirror sheet) nil)))
+  (when-let ((mirror (sheet-direct-mirror sheet)))
+    (flet ((destroy ()
+             (when-port-alive (port)
+               (call-next-method))))
+      (cond ((or (not (port-alive-p port))
+                 (call-between-repaints sheet #'destroy))
+             (setf (sheet-direct-mirror sheet) nil))
+            (t
+             (when-port-alive (port)
+               (hide-left-mirror port sheet))
+             (setf (sheet-direct-mirror sheet) nil
+                   (port sheet) nil)
+             (sb-ext:atomic-push (lambda ()
+                                   (letf (((sheet-direct-mirror sheet) mirror)
+                                          ((port sheet) port))
+                                     (destroy)))
+                                 (slot-value sheet 'left-mirrors))
+             (destroy-left-mirrors sheet))))))
 
 (defmethod disable-mirror :around ((port basic-port) (sheet mirrored-sheet-mixin))
   (when-port-alive (port)
