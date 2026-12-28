@@ -118,11 +118,12 @@
     (apply #'call-original stream continuation :padding 0
            (alexandria:remove-from-plist options :padding))))
 
-(define-planted-defect formatting.indentation-forgets-the-line-height
+(define-planted-defect formatting.text-begins-a-baseline-of-its-own
     (:suite :mcclim.properties.formatting
-     :function climi::stream-split-text-output-record)
-  (lambda (stream)
-    (stream-close-text-output-record stream)))
+     :method (climi::stream-open-text-output-record (standard-output-recording-stream t)))
+  (lambda (stream text-style)
+    (climi::empty-stream-cursor stream (stream-text-cursor stream))
+    (call-original stream text-style)))
 
 (define-planted-defect formatting.border-bounds-are-rounded
     (:suite :mcclim.properties.formatting
@@ -188,6 +189,19 @@
 (define-planted-defect formatting.graph-keeps-its-objects
     (:suite :mcclim.properties.formatting :function climi::forget-node-objects)
   (lambda (graph) (declare (ignore graph))))
+
+(define-planted-defect formatting.arc-drawer-gets-the-records
+    (:suite :mcclim.properties.formatting :function climi::call-arc-drawer)
+  (lambda (arc-drawer stream from-node to-node x1 y1 x2 y2 options)
+    (let ((climi::*arc-from-node* from-node) (climi::*arc-to-node* to-node))
+      (apply arc-drawer stream from-node to-node x1 y1 x2 y2 options))))
+
+(define-planted-defect formatting.loops-are-found-by-object
+    (:suite :mcclim.properties.formatting :function climi::arrow-arc-drawer)
+  (lambda (stream from to &rest arguments)
+    (let* ((climi::*arc-from-node* (or climi::*arc-from-node* t))
+           (climi::*arc-to-node* (if (eq from to) climi::*arc-from-node* t)))
+      (apply #'call-original stream from to arguments))))
 
 (define-planted-defect formatting.table-ends-the-line-in-use
     (:suite :mcclim.properties.formatting :function climi::note-line-used)

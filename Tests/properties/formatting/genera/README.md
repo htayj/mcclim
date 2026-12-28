@@ -5,7 +5,7 @@ The forms behind `Documentation/Fork/reports/fix-formatting.md`, and what CLIM
 
     cd Tools/genera-oracle
     ./oracle.sh up
-    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells graph-from-root store-objects mixed-sizes stop; do
+    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells graph-from-root store-objects baselines arc-objects mixed-sizes stop; do
       ./oracle.sh eval ../../Tests/properties/formatting/genera/$f.lisp
     done
     ./oracle.sh down
@@ -44,7 +44,35 @@ names `:key` and `:test` where the other one has `:duplicate-key` and `:duplicat
 `store-objects`: a graph of three nodes with and without `:store-objects`. The edges are the same. With
 `nil`, `graph-node-object` gives `nil` afterwards, from both functions; without the option it gives the
 object. The arc drawer gets the objects of the two nodes there and not their records, so
-`graph-node-object` signals an error in it. Here the arc drawer gets the records.
+`graph-node-object` signals an error in it.
+
+`arc-objects`: a graph whose two paths lead to a node D, which the inferior producer makes anew each time.
+The arc drawer gets the objects and not their keys. Merged by `:key`, or by `:duplicate-key` in
+`format-graph-from-roots`, both arcs to D get the object that was made first. Without a key that makes them
+equal, nothing is merged.
+
+`baselines`: small letters x and z around very large letters "ag" at 50 30, plain, in a presentation,
+in `updating-output` and in borders. The edges of the records do not show where the letters stand, so
+the rows of their ink were read from the pixels, drawn live and after a replay. The baseline is the row
+after the last one of x, a and z: 40 for small letters on a line of their own, 46 for large ones.
+
+| Form | Cursor | x | large a | z live | z replayed |
+|---|---|---|---|---|---|
+| `plain` | 90 30 | 34-39, replayed 40-45 | 36-45 | 40-45 | 40-45 |
+| `presented` | 90 30 | 34-39 | 36-45 | 40-45 | 34-39 |
+| `updating` | 90 30 | 34-39 | 36-45 | 40-45 | 34-39 |
+| `updating-after`, z and then x behind the large letters | 90 30 | 40-45, replayed 34-39 | 36-45 | 40-45 | 34-39 |
+| `border` | 93 30 | 34-39 | 36-45 | 40-45 | 34-39 |
+| `border-of-two-lines`, the second line small at y 52 | 93 52 | 34-39 | 36-45 | 56-61 | 56-61 |
+| `border-of-two-lines-large-last`, the second line at y 44 | 77 44 | 34-39 | 50-59 | 54-59 | 48-53 |
+| `border-of-a-box`, 10 high at y 0 | 21 -2 | 34-39 | | 2-7 | 2-7 |
+| `border-of-a-high-box`, 40 high at y 0 | 21 28 | 34-39 | | 32-37 | 32-37 |
+
+So text drawn live stands on the baseline of its line, whatever is around the parts of the line. In a
+replay each text record has a baseline of its own. Letters that are on the page do not move for larger
+ones after them, except in the replay of the plain line, which is one record. After a border the cursor
+is at its right edge on the last line of the body, and that line goes on with its baseline. After a
+body without text it is one line above the lower edge of the body.
 
 `mixed-sizes`: small and very large letters, 8 and 12 wide and 12 and 20 high, in indented and filled output,
 with presentations and tables. A line is as high as its highest part and the next one follows 2 below it,
