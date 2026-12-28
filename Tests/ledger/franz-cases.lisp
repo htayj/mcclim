@@ -4,8 +4,8 @@
   :in :mcclim.ledger)
 
 (define-application-frame replacement-frame () ()
-  (:panes (catalog :list-pane :items ("old") :value "old")
-          (choice :option-pane :items ("old") :value "old"))
+  (:panes (catalog :list-pane :items '("old") :value "old")
+          (choice :option-pane :items '("old") :value "old"))
   (:layouts (default (vertically () catalog choice))))
 
 (test ledger.replacement-then-choice
