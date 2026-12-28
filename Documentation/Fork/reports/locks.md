@@ -184,9 +184,9 @@ function takes it under a history, the application itself must change the order.
   finish cycles, both repetition checks and both deferred-finish cases failed. On
   `bb77ce235` all 75 checks passed, none skipped; `scripts/lint` reported `PASS: 1255
   files, 564 known findings`. This tests the three changes together.
-- The focused runs loaded `mcclim/test` and checked its source directory. No new
-  properties or GUI replays. No full suites, GUI, timing or second Lisp implementation
-  run here on these changes.
+- The focused runs loaded `mcclim/test` and checked its source directory. No full
+  suites, GUI replays or second Lisp implementation were run here. The two speed
+  measurements below are separate from these tests.
 
 ## Cost with one process
 
