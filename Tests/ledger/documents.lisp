@@ -459,6 +459,20 @@ distance of at most 2, so that smooth and sharp edges agree."
            (list "masked pattern as ink" (lambda (stream)
                                            (draw-rectangle* stream 0 0 200 200 :ink ink)))))))
 
+(test ledger.documents.masked-pattern
+  (let* ((scale (make-scaling-transformation 2 3))
+         (masked (compose-in (corner-pattern) (make-rectangle* 0 0 60 60)))
+         (outside (compose-out (corner-pattern) (make-rectangle* 65 0 75 60)))
+         (moved (move-design 10 5 masked)))
+    (check-corner-drawings
+     (list (list "masked pattern as design" (lambda (stream)
+                                              (draw-design stream (transform-region scale moved))))
+           (list "scale as drawing option" (lambda (stream)
+                                             (draw-design stream moved :transformation scale)))
+           (list "outside a mask" (lambda (stream)
+                                    (draw-design stream (move-design 10 5 outside)
+                                                 :transformation scale)))))))
+
 (define-drawings ledger.documents.ink (stream)
   ("pattern" (draw-rectangle* stream 0 0 200 200 :ink (corner-pattern)))
   ("moved and rotated pattern"
