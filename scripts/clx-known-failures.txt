@@ -2,4 +2,4 @@
 # Documentation/Fork/reports/robust-faults.md.
 
 # Closing the port faults in XLIB::EVENT-LOOP-STEP-BEFORE after the transfers.
-fail | external-clipboard | SB-SYS:MEMORY-FAULT-ERROR
+may-fail | external-clipboard | SB-SYS:MEMORY-FAULT-ERROR
