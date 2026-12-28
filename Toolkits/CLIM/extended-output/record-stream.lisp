@@ -861,11 +861,18 @@ add output recording facilities. It is not instantiable."))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
-(defmethod medium-copy-area (source src-x src-y copy-ws copy-hs
-                             (self standard-output-recording-stream) dst-x dst-y)
-  (declare (ignore source src-x src-y copy-ws copy-hs dst-x dst-y))
-  (with-output-recording-options (self :record nil :draw t)
-    (call-next-method)))
+(macrolet ((define-copy-to-stream (&rest source-classes)
+             `(progn
+                ,@(loop for class in source-classes
+                        collect `(defmethod medium-copy-area
+                                     ((source ,class) src-x src-y copy-ws copy-hs
+                                      (self standard-output-recording-stream) dst-x dst-y)
+                                   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
+                                   (with-output-recording-options (self :record nil :draw t)
+                                     (call-next-method)))))))
+  ;; The class of the source decides before that of the target, so a method for any source
+  ;; would come after those for a sheet and a medium.
+  (define-copy-to-stream t sheet basic-medium))
 
 (defmethod medium-copy-area ((self1 standard-output-recording-stream)
                              src-x src-y copy-ws copy-hs
