@@ -73,3 +73,7 @@
     (if (member so-far '(":w" ":h") :test #'string-equal)
         (values so-far nil nil 0 '())
         (apply #'call-original so-far arguments))))
+
+(define-planted-defect commands.strings-end-only-at-their-end
+    (:suite :mcclim.properties.commands :function climi::string-ended-without-input-p)
+  (constantly nil))
