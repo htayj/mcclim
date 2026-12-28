@@ -576,6 +576,9 @@ and raster images are for output.
 - Pixmaps of patterns that are collected are freed.
 - Clipping to a rectangle covers the same pixels as filling it.
 - A program can give its window any size, also under a window manager that keeps to limits.
+- Text can have any size. A character with more than about 256,000 pixels was an error, for example at
+  a size of 430. The same holds for `mcclim-freetype` from about 64,000 pixels.
+- A frame can have a calling frame on another port, for example one of SDL2. That was an error.
 
 ## Threads
 

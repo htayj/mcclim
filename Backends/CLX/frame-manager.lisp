@@ -160,7 +160,7 @@ force the window into the new limits before it hears of the new size."
       ;; Set the size limits based on space requirements.
       (tell-window-manager-about-space-requirements top-level-sheet)
       (when-let* ((owner (climi::frame-owner-window frame))
-                  (owner-mirror (sheet-mirror owner)))
+                  (owner-mirror (and (eq (port owner) (port fm)) (sheet-mirror owner))))
         (setf (xlib:transient-for window) (window owner-mirror)))
       ;;
       (when (sheet-enabled-p sheet)

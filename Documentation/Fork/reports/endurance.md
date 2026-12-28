@@ -1,0 +1,29 @@
+# Many programs together, for a long time
+
+## The driver
+
+`Tests/gui/endurance` uses the Listener, Clouseau, the debugger, the address book, Scigraph and the
+larger examples in one Lisp, as a person would. `Tests/gui/README.md` says how to run it.
+
+- A script is a list of steps with fractions in place of coordinates: "press the third part of the
+  presentations of the newest inspector". Each step means something in every state, so a script made
+  from a seed can be cut into parts, and `shrink` finds a short one.
+- A question about a window is answered by the process that handles its events. No answer is a hang,
+  and the stacks of all processes go to the log.
+- The X server tells how many windows, pixmaps, graphics contexts, pictures and cursors each client
+  has (extension X-Resource). So the count knows nothing of the backend, and has what the backend
+  has forgotten.
+- A click never changes live objects of CLIM: in inspectors that did not get plain data only the
+  left button is used, and pathnames outside of the directory of the run are not aimed at.
+
+## Open findings of the fuzz series with seeds 202 to 206
+
+| Finding | Cause | State |
+|---|---|---|
+| CLX, `text-size-test`: "Glyph won't fit in a single request" | A glyph went to the X server in one request, of 256 KB at most | Large glyphs go as strips, also with `mcclim-freetype`. Replay `huge-glyphs` and a check in `scripts/test-freetype` |
+| SDL2, `drawing-tests`: no method of `CLIM-CLX::WINDOW` | The CLX frame manager told the window manager the window of the calling frame, also if that has another port | Only for a frame of the same port. Replay `app-drawing-tests-separate` |
+| CLX, `drawing-tests`: `DRAW-FUNCTION` unbound | The separate frame of the example made its pane without that function | Corrected in the example. The same replay |
+| CLX, `concurrent-grid`: `SHEET-IS-NOT-GRAFTED` | The processes of the example went on after its window | The example waits for them before its window goes. Replay `app-concurrent-grid-closed` |
+| SDL2, `logic-cube`: the application ended without a condition | The handler that Xlib has by itself ended the process after `BadWindow` | The series ran on a commit without the handler of this fork (64fc66a7c). Replay `sdl2-failing-requests` |
+| CLX, `dnd-commented`: 50 pixels differ from a repaint | They are the square that the example draws at the pointer without recording it, here over the menu bar | No fault. The picture of this example cannot be judged after `Pointer Tracking` |
+| CLX, `concurrent-text` does not end when it is closed | Not known yet | Open |
