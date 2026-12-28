@@ -806,6 +806,17 @@ the same text record."
                        collect (redisplay-cursor stream))
           do (terpri stream))))
 
+(defun join-neighbours (places)
+  "Strings that touch are one string if nothing begins between them."
+  (let ((joined '()))
+    (dolist (place places (reverse joined))
+      (destructuring-bind (x1 y1 x2 y2 type) place
+        (let ((last (first joined)))
+          (if (and last (eq type 'climi::draw-text-output-record)
+                   (equal (rest last) (list y1 x1 y2 type)))
+              (setf (third last) x2)
+              (push (list x1 y1 x2 y2 type) joined)))))))
+
 (defun line-part-places (stream)
   "What the stream holds, each with its place, from top to bottom and left to right."
   (let ((places '()))
@@ -820,7 +831,10 @@ the same text record."
                                     (list (type-of record)))
                             places)))))
       (visit (stream-output-history stream)))
-    (sort places #'string< :key #'prin1-to-string)))
+    (join-neighbours (sort places (lambda (a b)
+                                    (or (< (second a) (second b))
+                                        (and (= (second a) (second b))
+                                             (< (first a) (first b)))))))))
 
 (define-generator gen-line-part () (lambda (part) (and (consp part) (symbolp (first part))))
   (tuple (gen-member :text :border :box) (gen-integer-in 8 16)
