@@ -358,6 +358,15 @@ the session and the keys of the bodies that ran."
   "Moving a record adds and subtracts offsets, which costs the last digits."
   (/ (round coordinate 1/1000) 1000))
 
+(defun redisplay-equal (a b)
+  "EQUAL for trees of rounded coordinates. Two values that differ in their last
+digits can be rounded to neighbours."
+  (cond ((and (consp a) (consp b))
+         (and (redisplay-equal (first a) (first b))
+              (redisplay-equal (rest a) (rest b))))
+        ((and (realp a) (realp b)) (<= (abs (- a b)) 1/1000))
+        (t (equal a b))))
+
 (defun redisplay-describe-record (record)
   (list* (type-of record)
          (mapcar #'redisplay-round (multiple-value-list (bounding-rectangle* record)))
