@@ -226,3 +226,8 @@
   (:script ((:insert 0 (:row 0 :table 0)) (:set 3 2)) ((:insert 0 (:row 0 :rectangle
     0)) (:insert 0 (:row 0 :rectangle 3)) (:set 7 3)) ((:insert 0 (:row 0 :text 0))
     (:insert 0 (:row 0 :rectangle 0)))))
+
+(define-regression redisplay.many-redisplays-without-a-change-move-nothing.kept-rows
+    redisplay.many-redisplays-without-a-change-move-nothing
+  (:document (:row 0 :rectangle 0) (:row 1 :text 1) (:row 2 :table 2))
+  (:script ((:set 1 3)) ((:insert 0 (:row 5 :text 3)))))

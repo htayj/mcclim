@@ -81,6 +81,22 @@
       (holds (redisplay-equal records (redisplay-flat-records session)))
       (holds (images-equal image (redisplay-image (session-stream session)))))))
 
+(defproperty redisplay.many-redisplays-without-a-change-move-nothing
+    ((document (gen-redisplay-document :kinds '(:text :rectangle :overhang :nested :table)))
+     (script (gen-redisplay-script :kinds '(:text :rectangle :overhang :nested :table))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((session (redisplay-start port (realize document) (first *redisplay-sizes*))))
+      (dolist (step (realize script))
+        (redisplay-edit session step)
+        (redisplay-update session))
+      (let ((records (redisplay-flat-records session)))
+        (dotimes (count 50)
+          (redisplay-update session))
+        (holds (redisplay-equal records (redisplay-flat-records session))
+               "~S" (first-difference (redisplay-flat-records session) records)))
+      (destroy-redisplay-stream (session-stream session)))))
+
 ;;; Fixed positions
 
 (defun redisplay-fixed-rectangles (session)
@@ -622,7 +638,7 @@ to the right and lower side."
                              (updating-output (full :unique-id :document)
                                (long-display full layout head rows)))))
               (destroy-redisplay-stream full)
-              (holds (equal new expected) "redisplay ~D: ~S" (1+ step)
+              (holds (redisplay-equal new expected) "redisplay ~D: ~S" (1+ step)
                      (first-difference new expected)))))
         (destroy-redisplay-stream stream)))))
 

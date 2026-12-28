@@ -32,6 +32,14 @@
     (declare (ignore record dx dy))
     nil))
 
+(define-planted-defect redisplay.kept-contents-creep
+    (:suite :mcclim.properties.redisplay
+     :function climi::compute-new-output-records/update-parent)
+  (lambda (record stream &optional (dx 0) (dy 0))
+    (call-original record stream dx dy)
+    (alexandria:when-let ((contents (climi::sub-record record)))
+      (climi::move-output-record contents 0 1/5000))))
+
 (define-planted-defect redisplay.kept-record-moves-from-its-origin
     (:suite :mcclim.properties.redisplay :function climi::move-output-record)
   (lambda (record dx dy)
