@@ -128,6 +128,32 @@
              (is (<= height (space-requirement-min-height space)))
              (finishes (handle-repaint pane +everywhere+)))))
 
+(test ledger.label-of-another-kind
+  "What is neither a text nor a picture is no label, and the condition says so."
+  (with-ledger-frame (frame 'labelled-frame)
+    (let ((button (find-pane-named frame 'button)))
+      (signals type-error
+        (setf (gadget-label button) 5)
+        (compose-space button)))))
+
+(test ledger.picture-as-window-label
+  "A pixmap is shown as the label of a window. The title of the window stays a text."
+  (let ((port (find-port :server-path '(:null)))
+        (clim-sys:*multiprocessing-p* nil))
+    (unwind-protect
+         (let ((picture (allocate-pixmap (find-graft :port port) 30 20)))
+           (loop for (label title) in `(("before" "before") (,picture "McCLIM Window"))
+                 for window = (open-window-stream :port port :label label)
+                 for frame = (pane-frame window)
+                 do (is (eq picture (setf (window-label window) picture)))
+                    (is (eq picture (window-label window)))
+                    (is (equal title (frame-pretty-name frame)))
+                    (is (equal title (sheet-pretty-name (frame-top-level-sheet frame))))
+                    (setf (window-label window) "after")
+                    (is (equal "after" (frame-pretty-name frame)))
+                    (destroy-frame frame)))
+      (destroy-port port))))
+
 (define-application-frame empty-choice-frame () ()
   (:pane (make-pane 'option-pane)))
 
