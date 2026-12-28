@@ -434,6 +434,7 @@ look inside a match unless INSIDE-MATCHES."
       (with-output-recording-options (stream :record t :draw t)
         (write-string "x" stream)
         (funcall function stream)
+        (stream-close-text-output-record stream)
         (setf places (multiple-value-list (stream-cursor-position stream)))
         (write-string "z" stream)
         (finish-output stream)
