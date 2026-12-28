@@ -4,6 +4,11 @@
     (:suite :mcclim.properties.records :method (output-record-count (displayed-output-record)))
   (constantly 1))
 
+(define-planted-defect records.rebuild-loses-clip
+    (:suite :mcclim.properties.records
+     :method (climi::tree-recompute-extent-aux :after (climi::clipping-output-record)))
+  (constantly nil))
+
 (define-planted-defect records.extent-never-shrinks
     (:suite :mcclim.properties.records
      :method (recompute-extent-for-changed-child (climi::compound-output-record t t t t t)))

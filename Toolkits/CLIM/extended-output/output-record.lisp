@@ -681,12 +681,11 @@ the associated sheet can be determined."
                                                   ox1 oy1 ox2 oy2)))))))
   record)
 
-(defun tree-recompute-extent-aux (record)
-  (unless (typep record 'compound-output-record)
-    (return-from tree-recompute-extent-aux))
+(defmethod tree-recompute-extent-aux ((record compound-output-record))
   (unless (zerop (output-record-count record))
     (flet ((recompute-child (child)
-             (tree-recompute-extent-aux child)
+             (when (typep child 'compound-output-record)
+               (tree-recompute-extent-aux child))
              (note-child-edges-set record child)))
       (declare (dynamic-extent #'recompute-child))
       (map-over-output-records #'recompute-child record))
@@ -2430,7 +2429,7 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
   (declare (ignore child ox1 oy1 ox2 oy2))
   (fixup-clip-rectangle-edges* self))
 
-(defmethod tree-recompute-extent :after
+(defmethod tree-recompute-extent-aux :after
     ((self clipping-output-record))
   (fixup-clip-rectangle-edges* self))
 

@@ -162,6 +162,48 @@
                               (reduce #'max edges :key #'third) (reduce #'max edges :key #'fourth))
                         '(0 0 0 0))))))))))
 
+(defun records-test-clip (kind)
+  (let ((box (make-rectangle* 9 6 26 21))
+        (other (make-rectangle* 18 12 36 30)))
+    (ecase kind
+      (:rectangle box)
+      (:ellipse (make-ellipse* 16 14 10 0 3 9))
+      (:polygon (make-polygon* '(8 6 27 12 18 23)))
+      (:union (region-union box other))
+      (:intersection (region-intersection box other))
+      (:difference (region-difference box other))
+      (:everywhere +everywhere+)
+      (:nowhere +nowhere+))))
+
+(defproperty records.rebuilding-preserves-clips
+    ((kind (gen-member :rectangle :ellipse :polygon :union :intersection :difference
+                       :everywhere :nowhere))
+     (dx (gen-integer-in -15 25)) (dy (gen-integer-in -15 25)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (with-records-stream (stream)
+    (flet ((make-clipped (x y)
+             (let ((record (make-instance 'climi::clipping-output-record
+                                          :clipping-region (records-test-clip kind))))
+               (add-output-record (records-make-leaf stream x y (+ x 32) (+ y 28)) record)
+               record))
+           (render (record)
+             (with-raster-image (target)
+               (replay-output-record record target +everywhere+))))
+      (let* ((root (make-instance 'standard-tree-output-record))
+             (clipped (make-clipped 0 0))
+             (leaf (elt (output-record-children clipped) 0))
+             (fresh (make-clipped dx dy))
+             (expected (records-edges fresh)))
+        (add-output-record clipped root)
+        (setf (output-record-position leaf) (values dx dy))
+        (holds (records-same-edges-p expected (records-edges clipped)))
+        (tree-recompute-extent clipped)
+        (holds (records-same-edges-p expected (records-edges clipped)))
+        (tree-recompute-extent root)
+        (holds (records-same-edges-p expected (records-edges clipped)))
+        (holds (records-same-edges-p expected (records-edges root)))
+        (holds (images-equal (render fresh) (render root)))))))
+
 ;;; Only a change of the own extent reaches the ancestors
 
 (defclass records-listening-record (standard-tree-output-record)
