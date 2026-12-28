@@ -135,30 +135,20 @@ end of the connection first, as when the server is lost."
   ;; A request without an answer is only known by the lock.
   (xlib:with-display (display)))
 
-(defvar *exit-seconds* 3
+(defvar *exit-seconds* 2
   "How long the ports together may delay the exit.")
 
-;;; Another process can keep a lock that this needs. The exit goes on without the ports then.
+;;; Another process can keep a lock that this needs. The exit goes on without the port then. SBCL
+;;; calls this in the process that exits and again in the main one, so it must not wait for a
+;;; process of its own, which could wait for the one that exits. DEADLINE-TIMEOUT is no ERROR.
 (defun quiet-ports-at-exit ()
-  (let ((processes '())
-        (end (+ (get-internal-real-time) (* *exit-seconds* internal-time-units-per-second))))
-    (climi::map-over-ports
-     (lambda (port)
-       (when (typep port 'clx-basic-port)
-         (push (clim-sys:make-process
-                (lambda ()
-                  (handler-case
-                      (progn
-                        (climi::quiet-port port)
-                        (wait-for-pending-requests (clx-port-display port)))
-                    (error ())))
-                :name "End a CLX port")
-               processes))))
-    (dolist (process processes)
-      (sb-thread:join-thread process
-                             :timeout (max 0 (/ (- end (get-internal-real-time))
-                                                internal-time-units-per-second))
-                             :default nil))))
+  (let ((ports (remove-if-not (lambda (port) (typep port 'clx-basic-port)) climi::*all-ports*)))
+    (dolist (port ports)
+      (handler-case
+          (sb-sys:with-deadline (:seconds (/ *exit-seconds* (length ports)))
+            (climi::quiet-port port)
+            (wait-for-pending-requests (clx-port-display port)))
+        ((or error sb-sys:deadline-timeout) ())))))
 
 (pushnew 'quiet-ports-at-exit sb-ext:*exit-hooks*)
 

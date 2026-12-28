@@ -64,7 +64,9 @@ on after the first is destroyed. On CLX the replay also ends an X server of its 
 
 The replay `exit-beside-frames` ends a program while a shown and a hidden frame run in processes of
 their own. `exit-with-frames` does so while other processes draw, and `exit-with-held-lock` while
-one keeps the lock of the port or of the connection. The exit then goes on after three seconds.
+one keeps the lock of the port or of the connection. The exit then goes on after two seconds. SBCL
+calls the exit hooks twice if another process than the main one calls `exit`, so this can be four.
+In `exit-from-frame` a command calls `exit`.
 
 Open: `exit` that a finalizer calls does not end while a frame runs, with and without the exit hook
 of the CLX ports.

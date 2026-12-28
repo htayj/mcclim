@@ -472,8 +472,8 @@ and raster images are for output.
   that do not run are disowned.
 - A program can end while its frames still run. Before that, the ports end: requests do nothing any
   more, and `pointer-position` gives no position. The program could wait for ever instead, in about
-  1 of 100 ends while it was drawing. The ports delay the end by three seconds at most, for example
-  if the server does not answer.
+  1 of 100 ends while it was drawing. The ports delay the end by two seconds at most, or by four
+  if another process than the main one calls `exit`, for example if the server does not answer.
 - A window that gets a new width and height is laid out once. It had the new width with the old height
   in between.
 - The window manager hears the limits of a new layout at once. It kept to those of the old one, unless
