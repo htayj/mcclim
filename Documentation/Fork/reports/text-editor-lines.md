@@ -50,6 +50,7 @@ written without a string for each line. Median of 10 keys, in ms of processor ti
 |---|---|
 | `input.gadget.a-key-measures-the-lines-that-change` | `input.gadget.measures-all-lines` |
 | `input.gadget.extent-follows-the-text-and-its-style` | `input.gadget.keeps-the-first-width-of-a-line` |
+| `input.gadget.extent-follows-the-font` | `input.gadget.keeps-the-widths-of-the-old-font` |
 
 ## Repaints
 

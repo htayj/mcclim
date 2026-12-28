@@ -222,16 +222,19 @@ height. Another list makes the widths of the lines out of date.")
 
 (defun text-measures (editor)
   "An object that stays the same as long as each text has the same width in EDITOR."
-  (let* ((text-style (medium-text-style editor))
+  (let* ((medium (sheet-medium editor))
+         (text-style (medium-merged-text-style medium))
          (width (text-style-width text-style editor))
-         (height (text-style-height text-style editor)))
-    (destructuring-bind (&optional old-style old-width old-height) (measured-style editor)
+         (height (text-style-height text-style editor))
+         (font (text-style-mapping (port medium) text-style)))
+    (destructuring-bind (&optional old-style old-width old-height old-font) (measured-style editor)
       (if (and old-style
                (text-style-equalp old-style text-style)
                (= old-width width)
-               (= old-height height))
+               (= old-height height)
+               (eq old-font font))
           (measured-style editor)
-          (setf (measured-style editor) (list text-style width height))))))
+          (setf (measured-style editor) (list text-style width height font))))))
 
 (defun edward-line-width (editor line measures)
   "The width of LINE, which it keeps as long as neither its items nor MEASURES change."

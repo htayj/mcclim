@@ -118,12 +118,12 @@
       (setf result (multiple-value-list (funcall function pane))))
     (values-list result)))
 
-(defun input-call-with-editor (function)
+(defun input-call-with-editor (function &optional (class 'standard-input-editing-stream))
   "Call FUNCTION on an input editing stream with an empty buffer and kill ring."
   (input-call-with-pane
    (lambda (pane)
      (block editing
-       (with-input-editing (pane)
+       (with-input-editing (pane :class class)
          (input-clear-kill-history)
          (return-from editing (funcall function pane)))))))
 
@@ -655,6 +655,83 @@ b a" 5 (nil t nil t t) t)
 (define-regression input.editor.reading-again-looks-up-no-lines.pin
     input.editor.reading-again-looks-up-no-lines
   60)
+
+;;; A subclass with its own method for reading
+
+(defclass input-noting-stream (standard-input-editing-stream)
+  ((noted :initform '() :accessor input-noted)))
+
+(defmethod stream-read-gesture ((stream input-noting-stream) &key &allow-other-keys)
+  (multiple-value-bind (gesture reason) (call-next-method)
+    (push gesture (input-noted stream))
+    (values gesture reason)))
+
+(defproperty input.editor.a-subclass-reads-each-character
+    ((text (gen-input-text)))
+    (:suite :mcclim.properties.input)
+  (input-call-with-editor
+   (lambda (editor)
+     (input-send-text editor text)
+     (setf (input-noted editor) '())
+     (input-read-again editor (length text))
+     (holds (equal text (coerce (reverse (input-noted editor)) 'string))))
+   'input-noting-stream))
+
+(defun input-read-while-edited (class text position accelerator command)
+  "What is read up to the first ACCELERATOR, whose handler sends COMMAND, and what is left."
+  (input-call-with-editor
+   (lambda (editor)
+     (let ((edited nil))
+       (input-send-text editor text)
+       (setf (stream-insertion-pointer editor) position)
+       (reset-scan-pointer editor 0)
+       (setf (climi::%stream-rescan-queued-p editor) nil)
+       (climi::with-accelerator-gestures ((list accelerator) :override t)
+         (handler-bind ((accelerator-gesture
+                          (lambda (condition)
+                            (declare (ignore condition))
+                            (unless edited
+                              (setf edited t)
+                              (input-send editor (input-command-event editor command))))))
+           (list (loop collect (read-gesture :stream editor) until edited)
+                 (stream-scan-pointer editor)
+                 (input-editor-text editor))))))
+   class))
+
+(defproperty input.editor.a-handler-may-edit-the-input
+    ((before (gen-input-text)) (after (gen-input-text)) (position (gen-natural))
+     (accelerator (gen-member #\a #\Newline))
+     (command (gen-member :clear :kill-line :erase :newline :bob)))
+    (:suite :mcclim.properties.input)
+  (let* ((text (format nil "~A~C~A" before accelerator after))
+         (position (+ 1 (length before) (mod position (1+ (length after))))))
+    (holds (equal (input-read-while-edited 'input-noting-stream text position accelerator command)
+                  (input-read-while-edited 'standard-input-editing-stream
+                                           text position accelerator command)))))
+
+(define-regression input.editor.a-subclass-reads-each-character.pin
+    input.editor.a-subclass-reads-each-character
+  "ab c")
+
+(define-regression input.editor.a-handler-may-edit-the-input.cleared
+    input.editor.a-handler-may-edit-the-input
+  "b" "b" 1 #\a :clear)
+
+(define-regression input.editor.a-handler-may-edit-the-input.next-line-gone
+    input.editor.a-handler-may-edit-the-input
+  "b" "b" 0 #\Newline :clear)
+
+(define-planted-defect input.editor.reads-past-the-methods-of-a-subclass
+    (:suite :mcclim.properties.input :function climi::reads-the-short-way-p)
+  (lambda (stream)
+    (declare (ignore stream))
+    t))
+
+(define-planted-defect input.editor.goes-on-with-the-item-before-the-signal
+    (:suite :mcclim.properties.input :function climi::scan-place)
+  (lambda (stream scan)
+    (declare (ignore stream scan))
+    nil))
 
 (define-planted-defect input.editor.reads-again-the-long-way
     (:suite :mcclim.properties.input :function climi::scan-plain-character)

@@ -298,7 +298,7 @@ in the buffer of STREAM. To change the buffer set the place.")
 
 (defun line-chunks (count begins-chunk-p)
   "The chunks of COUNT lines, a list of (start . end). BEGINS-CHUNK-P says of a number whether
-its line began a chunk before."
+its line began a chunk before. The last chunk can be smaller than the least size."
   (destructuring-bind (least new greatest) *input-chunk-sizes*
     (let ((chunks '()) (start 0))
       (flet ((finish-chunk (end)
@@ -722,22 +722,40 @@ two pixels higher than HEIGHT leaves the cursor as it is."
     (setf (line-before-edit stream)
           (list next (second (line-before-edit stream)) (third (line-before-edit stream))))))
 
+;;; The methods of a subclass have to see each character, so it goes the long way.
+(defun reads-the-short-way-p (stream)
+  (eq (class-of stream) (find-class 'standard-input-editing-stream)))
+
+(defun scan-place (stream scan)
+  "What changes if the buffer is edited or SCAN is moved."
+  (list (cluffer-standard-buffer::current-time (editor-buffer stream))
+        (cluffer:line scan)
+        (cluffer:cursor-position scan)))
+
+(defun signal-scanned-accelerator (stream scan character)
+  "Signal CHARACTER, and return true if a handler has left the buffer and SCAN as they were."
+  (let ((place (scan-place stream scan)))
+    (signal 'accelerator-gesture :event character)
+    (equal place (scan-place stream scan))))
+
 (defun scan-plain-character (stream peek-p)
   "The next character of the input, or NIL if there is none that STREAM-READ-GESTURE can return
 at once."
-  (when (and (%stream-rescanning-p stream)
+  (when (and (reads-the-short-way-p stream)
+             (%stream-rescanning-p stream)
              (not (%stream-rescan-queued-p stream)))
     (let ((scan (find-cursor stream :scan)))
       (when (scan-before-edit-p stream scan (find-cursor stream :edit))
         (let* ((item (cluffer-clim:next-item scan))
                (character (or item #\newline)))
           (when (characterp character)
-            (unless peek-p
-              (when (and *accelerator-gestures* (accelerator-gesture-p character))
-                (signal 'accelerator-gesture :event character))
-              (if item
-                  (cluffer-clim:pass-item scan)
-                  (pass-newline stream scan)))
+            (cond (peek-p)
+                  ((and *accelerator-gestures*
+                        (accelerator-gesture-p character)
+                        (not (signal-scanned-accelerator stream scan character)))
+                   (smooth-forward-item scan))
+                  (item (cluffer-clim:pass-item scan))
+                  (t (pass-newline stream scan)))
             character))))))
 
 (defmethod stream-read-gesture :around
