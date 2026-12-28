@@ -27,6 +27,11 @@
    (last-command
     :accessor last-command
     :initform nil)
+   (measured-style
+    :accessor measured-style
+    :initform nil
+    :documentation "The text style that the lines were measured with, its width and its
+height. Another list makes the widths of the lines out of date.")
    (last-kill-count
     :accessor last-kill-count
     :initform nil
@@ -215,16 +220,40 @@
 (defun word-break-item-p (item)
   (member item '(#\space #\newline)))
 
+(defun text-measures (editor)
+  "An object that stays the same as long as each text has the same width in EDITOR."
+  (let* ((text-style (medium-text-style editor))
+         (width (text-style-width text-style editor))
+         (height (text-style-height text-style editor)))
+    (destructuring-bind (&optional old-style old-width old-height) (measured-style editor)
+      (if (and old-style
+               (text-style-equalp old-style text-style)
+               (= old-width width)
+               (= old-height height))
+          (measured-style editor)
+          (setf (measured-style editor) (list text-style width height))))))
+
+(defun edward-line-width (editor line measures)
+  "The width of LINE, which it keeps as long as neither its items nor MEASURES change."
+  (let ((measure (cluffer-clim:line-measure line)))
+    (if (and measure (eq (car measure) measures))
+        (cdr measure)
+        (let ((width (values (text-size editor (shown-line-string line)))))
+          (setf (cluffer-clim:line-measure line) (cons measures width))
+          width))))
+
 (defun edward-buffer-extent (editor)
   "Computes the space requied to show all text in the buffer."
   (let ((maximal-x 0)
-        (maximal-y 0)
-        (line-height (text-style-height (medium-text-style editor) editor)))
+        (measures (text-measures editor))
+        (buffer (editor-buffer editor)))
     (flet ((account-for-line (line)
-             (incf maximal-y line-height)
-             (maxf maximal-x (text-size editor (shown-line-string line)))))
-      (map-over-lines #'account-for-line (editor-buffer editor))
-      (values maximal-x maximal-y))))
+             (maxf maximal-x (edward-line-width editor line measures))))
+      (declare (dynamic-extent (function account-for-line)))
+      (map-over-lines #'account-for-line buffer))
+    (values maximal-x
+            (* (cluffer:line-count buffer)
+               (text-style-height (medium-text-style editor) editor)))))
 
 ;;; FIXME implement the soft line wrapping
 (defun edward-cursor-position-from-coordinates (editor rel-x rel-y)

@@ -15,6 +15,7 @@
   (:use "COMMON-LISP")
   (:export
    "LINE"
+   "LINE-MEASURE"
    "CURSOR"
    "CURSOR-STICKINESS"))
 (in-package "CLUFFER-CLIM")
@@ -46,7 +47,11 @@
    (%open-line-p :initform nil
                  :initarg :open-line-p
                  :reader open-line-p
-                 :accessor %open-line-p))
+                 :accessor %open-line-p)
+   (%measure     :initform nil
+                 :accessor line-measure
+                 :documentation "What a client computed from the items of the line, or NIL
+since they changed."))
   (:default-initargs :contents (vector)))
 
 (defun ensure-opened-line (line)
@@ -123,6 +128,7 @@
       (subseq (contents line) start end)))
 
 (defmethod cluffer:insert-item-at-position ((line line) item position)
+  (setf (line-measure line) nil)
   (ensure-opened-line line)
   (let ((contents (contents line)))
     (cond ((= (gap-start line) (gap-end line))
@@ -158,6 +164,7 @@
   nil)
 
 (defmethod cluffer:delete-item-at-position ((line line) position)
+  (setf (line-measure line) nil)
   (ensure-opened-line line)
   (let ((contents (contents line)))
     (cond ((< position (gap-start line))
@@ -202,6 +209,7 @@
       (aref (contents line) position)))
 
 (defmethod cluffer-internal:line-split-line ((line line) position)
+  (setf (line-measure line) nil)
   (ensure-closed-line line)
   (let* ((contents (contents line))
          (new-contents (subseq contents position))
@@ -231,6 +239,7 @@
     new-line))
 
 (defmethod cluffer-internal:line-join-line ((line1 line) (line2 line))
+  (setf (line-measure line1) nil)
   (ensure-closed-line line1)
   (ensure-closed-line line2)
   (loop with length = (length (contents line1))

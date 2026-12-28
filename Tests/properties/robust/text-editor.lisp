@@ -108,6 +108,12 @@
    (1 (tuple :expose (gen-integer-in 0 150) (gen-integer-in 0 120)
              (gen-integer-in 1 100) (gen-integer-in 1 100)))))
 
+(defun editor-check-extent (pane)
+  "Compare the extent of the text with the one of a text that was not measured before."
+  (let ((extent (multiple-value-list (climi::edward-buffer-extent pane))))
+    (setf (climi::measured-style pane) nil)
+    (holds (equal extent (multiple-value-list (climi::edward-buffer-extent pane))))))
+
 (defproperty repaint.text-editor-equals-repaint
     ((count (gen-integer-in 0 30))
      (operations (list (gen-editor-operation) :min-length 1 :max-length 12)))
@@ -119,6 +125,62 @@
        (dolist (operation operations)
          (editor-perform pane window operation)
          (robust-check-differences window (robust-repaint-differences window)))))))
+
+(defproperty input.gadget.extent-follows-the-text-and-its-style
+    ((count (gen-integer-in 0 30))
+     (operations (list (gen-editor-operation) :min-length 1 :max-length 12))
+     (size (gen-member :tiny :normal :huge)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (let ((climi::*kill-ring* (make-instance 'climi::kill-ring-history)))
+    (editor-call-with-pane
+     count
+     (lambda (pane window)
+       (dolist (operation operations)
+         (editor-perform pane window operation)
+         (editor-check-extent pane))
+       (climi::edward-buffer-extent pane)
+       (setf (pane-text-style pane) (make-text-style :sans-serif :roman size))
+       (editor-check-extent pane)))))
+
+(defvar *editor-measured-texts* 0)
+
+(defmethod text-size :before ((pane editor-counted-pane) string &rest more)
+  (declare (ignore string more))
+  (incf *editor-measured-texts*))
+
+(defproperty input.gadget.a-key-measures-the-lines-that-change
+    ((command (gen-member :forward :next-line :delete :kill-line :newline))
+     (count (gen-integer-in 20 60)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (editor-call-with-pane
+   count
+   (lambda (pane window)
+     (declare (ignore window))
+     (handle-event pane (input-command-event pane :bob))
+     (let ((*editor-measured-texts* 0))
+       (handle-event pane (input-command-event pane command))
+       (holds (<= *editor-measured-texts* 12) "~D texts are measured for ~S in ~D lines"
+              *editor-measured-texts* command count)))))
+
+(define-regression input.gadget.a-key-measures-the-lines-that-change.pin
+    input.gadget.a-key-measures-the-lines-that-change
+  :delete 60)
+
+(define-regression input.gadget.extent-follows-the-text-and-its-style.pin
+    input.gadget.extent-follows-the-text-and-its-style
+  3 ((:command :bob) (:type #\a) (:type #\b) (:command :newline) (:command :eol)
+     (:command :delete) (:command :kill-line)) :huge)
+
+(define-planted-defect input.gadget.measures-all-lines
+    (:suite :mcclim.properties.input :function climi::text-measures)
+  (lambda (editor)
+    (copy-list (call-original editor))))
+
+(define-planted-defect input.gadget.keeps-the-first-width-of-a-line
+    (:suite :mcclim.properties.input :function climi::edward-line-width)
+  (let ((widths (make-hash-table :test #'eq)))
+    (lambda (editor line measures)
+      (alexandria:ensure-gethash line widths (call-original editor line measures)))))
 
 (defun editor-key-texts (count command)
   "How many texts are drawn for COMMAND in the first of COUNT lines."

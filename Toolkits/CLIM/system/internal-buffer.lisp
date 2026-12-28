@@ -50,7 +50,7 @@
       (setf (fill-pointer string) 0)
       (with-output-to-string (stream string)
         (flet ((add-line (line)
-                 (princ (line-string line) stream)
+                 (write-items (cluffer:items line) stream)
                  (unless (cluffer:last-line-p line)
                    (terpri stream))))
           (declare (dynamic-extent (function add-line)))
@@ -724,19 +724,23 @@ edits the buffer, the next line is the one that has the next number then."
         (declare (dynamic-extent (function map-line)))
         (map-over-numbered-lines #'map-line (cluffer:buffer lcursor) first (1+ last))))))
 
-(defun string-from-items (items &key start end)
-  (with-output-to-string (str)
-    (loop for index from (or start 0) below (or end (length items))
-          for item = (aref items index) do
-            (typecase item
-              (character
-               (princ item str))
-              (accept-result
-               (princ (accept-result-string item) str))
-              (noise-string
-               nil)
-              (otherwise
-               (format str "#<??? ~s>" item))))))
+(defun write-items (items stream &key start end)
+  (loop for index from (or start 0) below (or end (length items))
+        for item = (aref items index) do
+          (typecase item
+            (character
+             (write-char item stream))
+            (accept-result
+             (princ (accept-result-string item) stream))
+            (noise-string
+             nil)
+            (otherwise
+             (format stream "#<??? ~s>" item)))))
+
+(defun string-from-items (items &rest args &key start end)
+  (declare (ignore start end))
+  (with-output-to-string (stream)
+    (apply #'write-items items stream args)))
 
 (defun line-string (line &rest args &key start end)
   (declare (ignore start end))
