@@ -440,6 +440,37 @@ separation and the nodes of a generation by at least theirs."
                       found))
         (holds (= (length found) (length (remove-duplicates found))))))))
 
+(defproperty formatting.graph.objects-need-not-be-stored
+    ((graph (gen-formatting-graph :max-nodes 6)) (shape (gen-member :tree :dag :cyclic))
+     (orientation (gen-member :horizontal :vertical)) (depth (gen-integer-in 1 5)))
+    (:suite :mcclim.properties.formatting)
+  (let ((children (formatting-graph-children graph shape)))
+    (flet ((parts (store)
+             (let ((drawn '()))
+               (multiple-value-bind (output record)
+                   (formatting-capture (stream)
+                     (formatting-draw-graph
+                      stream graph children (list 0) :orientation orientation
+                      :cutoff-depth depth :merge-duplicates (not (eq shape :tree))
+                      :store-objects store
+                      :arc-drawer (lambda (stream from to x1 y1 x2 y2 &rest options)
+                                    (declare (ignore options))
+                                    (push (list (graph-node-object from) (graph-node-object to))
+                                          drawn)
+                                    (draw-line* stream x1 y1 x2 y2))))
+                 (declare (ignore output))
+                 (values (mapcar (lambda (part) (subseq part 0 5))
+                                 (formatting-describe-graph record))
+                         drawn
+                         (mapcar #'graph-node-object (formatting-graph-nodes record)))))))
+      (multiple-value-bind (expected expected-drawn stored) (parts t)
+        (multiple-value-bind (found drawn objects) (parts nil)
+          (holds (equal expected found))
+          (holds (equal expected-drawn drawn))
+          (holds (every #'integerp stored))
+          (holds (= (length stored) (length objects)))
+          (holds (every #'null objects)))))))
+
 (defun formatting-graph-nodes-p (parts)
   (some (lambda (part) (subtypep (first part) 'graph-node-output-record)) parts))
 

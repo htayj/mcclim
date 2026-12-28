@@ -184,3 +184,7 @@
   (lambda (root printer producer &rest options)
     (apply #'call-original root printer producer
            (alexandria:remove-from-plist options :key :test))))
+
+(define-planted-defect formatting.graph-keeps-its-objects
+    (:suite :mcclim.properties.formatting :function climi::forget-node-objects)
+  (lambda (graph) (declare (ignore graph))))

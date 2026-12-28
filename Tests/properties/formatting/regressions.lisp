@@ -304,3 +304,7 @@
 (define-regression formatting.graph.one-root-has-key-and-test.two-ways-to-a-node
     formatting.graph.one-root-has-key-and-test
   (:graph (:node 1 1 0 1) (:node 1 1 0) (:node 1 1)))
+
+(define-regression formatting.graph.objects-need-not-be-stored.cycle
+    formatting.graph.objects-need-not-be-stored
+  (:graph (:node 10 5 1) (:node 20 8 0) (:node 7 9 0)) :cyclic :horizontal 4)

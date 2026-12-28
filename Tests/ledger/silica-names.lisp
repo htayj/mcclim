@@ -254,6 +254,25 @@
            (is (null (sb-ext:weak-pointer-value pointer))))
       (destroy-port port))))
 
+(test ledger.graph-lets-go-of-its-objects
+  "With :STORE-OBJECTS NIL a graph that is still there does not keep the objects of the program."
+  (dolist (store '(t nil))
+    (let ((pointers '()) (graph nil))
+      (call-in-own-process
+       (lambda ()
+         (with-output-to-drawing-stream (stream :raster :pattern :width 300 :height 100)
+           (let* ((leaves (list (list 1) (list 2))) (root (list 0)))
+             (setf pointers (mapcar #'sb-ext:make-weak-pointer (cons root leaves))
+                   graph (format-graph-from-root
+                          root (lambda (node stream) (princ (first node) stream))
+                          (lambda (node) (when (eq node root) leaves))
+                          :stream stream :store-objects store))))
+         nil))
+      (sb-ext:gc :full t)
+      (is (typep graph 'graph-output-record))
+      (is (equal (if store '((0) (1) (2)) '(nil nil nil))
+                 (mapcar #'sb-ext:weak-pointer-value pointers))))))
+
 (test ledger.gadget-readers
   (is (eql 3 (silica:gadget-visible-items (make-instance 'list-pane :visible-items 3))))
   (is (null (silica:gadget-visible-items (make-instance 'list-pane))))
