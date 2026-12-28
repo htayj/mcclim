@@ -27,6 +27,60 @@
         (sb-thread:signal-semaphore inside)
         (join-own-process producer)))))
 
+(defclass observed-wait-queue (climi::concurrent-queue)
+  ((waiting :initform (bt:make-semaphore) :reader waiting-readers)))
+
+(defvar *schedule-reads* nil)
+
+;; The first look is in CHECK-SCHEDULE, the second under the queue lock just
+;; before CONDITION-WAIT releases it. A producer must take that same lock.
+(defmethod climi::event-schedule-time :after ((queue observed-wait-queue))
+  (when (and *schedule-reads* (= 2 (incf *schedule-reads*)))
+    (bt:signal-semaphore (waiting-readers queue))))
+
+(defun start-waiting-reader (queue function)
+  (let ((reader (start-own-process (lambda ()
+                                     (let ((*schedule-reads* 0))
+                                       (funcall function))))))
+    (unless (bt:wait-on-semaphore (waiting-readers queue) :timeout 5)
+      (climi::queue-append queue :stop)
+      (join-own-process reader :timeout 5)
+      (error "Reader did not reach the wait"))
+    reader))
+
+(defun check-shared-wakeup (listen)
+  (let* ((queue (make-instance 'observed-wait-queue))
+         (winner t)
+         (readers nil))
+    (labels ((first-woken ()
+               (clim-sys:with-lock-held ((climi::queue-lock queue))
+                 (when (climi::queue-head queue) (shiftf winner nil))))
+             (wait-for-input ()
+               (if listen
+                   (climi::queue-listen-or-wait queue nil nil)
+                   (multiple-value-bind (event reason)
+                       (climi::queue-read-or-wait queue nil #'first-woken)
+                     (or event reason)))))
+      (unwind-protect
+           (progn
+             (loop repeat 2 do (push (start-waiting-reader queue #'wait-for-input) readers))
+             (climi::queue-append queue :event)
+             (let ((results (loop for reader in readers collect (join-own-process reader :timeout 3))))
+               (if listen
+                   (progn
+                     (is (equal results '(t t)))
+                     (is (eq :event (climi::queue-read-no-hang queue))))
+                   (is (null (set-exclusive-or results '(:wait-function :event)))))))
+        (dolist (reader readers)
+          (climi::queue-append queue :stop)
+          (join-own-process reader :timeout 5))))))
+
+(test locks.both-listeners-wake
+  (check-shared-wakeup t))
+
+(test locks.predicate-passes-wakeup
+  (check-shared-wakeup nil))
+
 (test locks.peek-if
   (multiple-value-bind (result items) (peek-while-prepending #'climi::queue-peek-if)
     (is (eq :last result))
