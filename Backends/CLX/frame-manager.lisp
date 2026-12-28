@@ -162,7 +162,7 @@ force the window into the new limits before it hears of the new size."
       ;; Care for calling-frame, be careful not to trip on missing bits
       (when-let* ((calling-frame (frame-calling-frame frame))
                   (tls (frame-top-level-sheet calling-frame))
-                  (calling-mirror (sheet-mirror tls)))
+                  (calling-mirror (and (eq (port tls) (port fm)) (sheet-mirror tls))))
         (setf (xlib:transient-for window) (window calling-mirror)))
       ;;
       (when (sheet-enabled-p sheet)
