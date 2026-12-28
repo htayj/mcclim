@@ -145,7 +145,11 @@ left work and neither batch has a waiter, the owner releases the finish mutex an
 one event on the pane, provided the frame has a running process. The event calls
 `finish-output` only if the pane is still grafted. This keeps application layout and repaint
 out of the owner's unwind. With no frame process, the next flush takes the pending output.
-The owner's own recursive requests alone never cause a retry event.
+The owner's own recursive requests alone never cause a retry event. Nor does a waiter
+that was ended while waiting. Its unwind cleanup removes its condition variable under
+the finish mutex. On `b419442e2` the stale entry suppressed the event for a request left
+by another process. The test stops a waiter after it has released the mutex to wait and
+joins it before the owner leaves.
 
 ### A flush that keeps asking for another
 

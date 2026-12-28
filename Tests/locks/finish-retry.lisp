@@ -2,7 +2,7 @@
 
 (in-suite :mcclim.locks)
 
-(defun check-abandoned-finish (running-p &optional with-waiter)
+(defun check-abandoned-finish (running-p &optional waiter-mode)
   (with-flush-frame (frame near far)
     (let ((window (frame-top-level-sheet frame))
           (ready (sb-thread:make-semaphore))
@@ -38,20 +38,28 @@
                        (catch 'leave
                          (climi::call-with-stream-finish
                           near (lambda ()
-                                 (setf worker (start-own-process #'leave-request))
-                                 (unless (sb-thread:wait-on-semaphore ready :timeout 5)
-                                   (error "The requester did not return"))
-                                 (when with-waiter
+                                 (unless (eq waiter-mode :alone)
+                                   (setf worker (start-own-process #'leave-request))
+                                   (unless (sb-thread:wait-on-semaphore ready :timeout 5)
+                                     (error "The requester did not return")))
+                                 (when waiter-mode
                                    (setf waiter (start-own-process #'force-later))
                                    (unless (sb-thread:wait-on-semaphore ready :timeout 5)
-                                     (error "The waiter never reached the owner")))
+                                     (error "The waiter never reached the owner"))
+                                   (unless (eq waiter-mode :retry)
+                                     (sb-thread:with-mutex (lock) (values))
+                                     (sb-thread:terminate-thread waiter)
+                                     (sb-thread:join-thread waiter :timeout 5 :default nil)
+                                     (when (sb-thread:thread-alive-p waiter)
+                                       (error "The waiter did not leave"))))
                                  (throw 'leave :left))))))
-               (is (eq :returned (join-own-process worker :timeout 5)))
-               (if with-waiter
-                   (is (eq :retried (join-own-process waiter :timeout 5)))
-                   (is (pending-p near) "Do not repaint during unwind"))
+               (when worker (is (eq :returned (join-own-process worker :timeout 5))))
+               (cond ((eq waiter-mode :retry)
+                      (is (eq :retried (join-own-process waiter :timeout 5))))
+                     (worker (is (pending-p near) "Do not repaint during unwind")))
                (let ((retry (next-retry)))
-                 (is (eq (and running-p (not with-waiter)) (not (null retry))))
+                 (is (eq (and running-p worker (not (eq waiter-mode :retry)))
+                         (not (null retry))))
                  (when retry (handle-event near retry))
                  (is (not (next-retry))))
                (unless running-p (finish-output near))
@@ -66,7 +74,11 @@
   (check-abandoned-finish t))
 
 (test locks.waiter-inherits-the-request-to-paint
-  (check-abandoned-finish t t))
+  (check-abandoned-finish t :retry))
+
+(test locks.withdrawn-waiter-cannot-retry
+  (check-abandoned-finish t :withdraw)
+  (check-abandoned-finish t :alone))
 
 (test locks.no-retry-event-without-a-frame-process
   (check-abandoned-finish nil))

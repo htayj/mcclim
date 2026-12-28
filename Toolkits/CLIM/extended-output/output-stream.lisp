@@ -189,7 +189,7 @@ where the indentation begins."
       (change-space-requirements stream)))
 
 (defstruct (finish-pass (:copier nil))
-  paint-p waiters result (owner-only-p t))
+  paint-p waiters result left-p)
 
 (defparameter *most-finishes-within-finishes* 20)
 
@@ -216,8 +216,8 @@ where the indentation begins."
   (let* ((passes (remove nil (list current next)))
          (retry (if (some #'finish-pass-paint-p passes) :retry-and-paint :retry)))
     (dolist (pass passes) (finish-pass-ended pass retry))
-    (and (notany #'finish-pass-waiters passes)
-         (not (every #'finish-pass-owner-only-p passes)))))
+    (and (some #'finish-pass-left-p passes)
+         (notany #'finish-pass-waiters passes))))
 
 (defvar *finishing-stream* nil)
 
@@ -227,6 +227,9 @@ where the indentation begins."
   (let ((lock (immediate-repainiting-mixin-lock stream))
         (process (current-process))
         (mine nil)
+        (waiting-for nil)
+        (cv nil)
+        (owner-only-p nil)
         (paint-on-retry nil)
         (pass nil)
         (repeats 0))
@@ -236,19 +239,20 @@ where the indentation begins."
              (with-lock-held (lock)
                (loop while finish-owner do
                  (let ((next (or pending-finish (setf pending-finish (make-finish-pass)))))
-                   (unless (eq process finish-owner)
-                     (setf (finish-pass-owner-only-p next) nil))
                    (when (or paint-on-retry (not (painted-later-p stream)))
                      (setf (finish-pass-paint-p next) t))
-                   (when (or (eq process finish-owner) *deferred-repaints*
-                             *holding-mirror* *finishing-stream*)
+                   (when (eq process finish-owner)
                      (return-from call-with-stream-finish (values)))
-                   (let ((cv (make-condition-variable)))
-                     (push cv (finish-pass-waiters next))
-                     (loop until (finish-pass-result next) do (condition-wait cv lock))
-                     (case (finish-pass-result next)
-                       (:done (return-from call-with-stream-finish (values)))
-                       (:retry-and-paint (setf paint-on-retry t))))))
+                   (when (or *deferred-repaints* *holding-mirror* *finishing-stream*)
+                     (setf (finish-pass-left-p next) t)
+                     (return-from call-with-stream-finish (values)))
+                   (setf cv (make-condition-variable) waiting-for next)
+                   (push cv (finish-pass-waiters next))
+                   (loop until (finish-pass-result next) do (condition-wait cv lock))
+                   (setf waiting-for nil)
+                   (case (finish-pass-result next)
+                     (:done (return-from call-with-stream-finish (values)))
+                     (:retry-and-paint (setf paint-on-retry t)))))
                (setf mine t finish-owner process))
              (loop
                (let* ((*finishing-stream* stream)
@@ -257,7 +261,7 @@ where the indentation begins."
                         (if paint-p
                             (remove stream *streams-painted-later*)
                             *streams-painted-later*)))
-                 (cond ((or (null pass) (not (finish-pass-owner-only-p pass)))
+                 (cond ((not owner-only-p)
                         (setf repeats 0)
                         (funcall function))
                        ((finish-work-p stream)
@@ -269,7 +273,13 @@ where the indentation begins."
                  (setf pass (shiftf pending-finish nil))
                  (unless pass
                    (setf finish-owner nil mine nil)
-                   (return (values))))))
+                   (return (values)))
+                 (setf owner-only-p (not (or (finish-pass-left-p pass)
+                                             (finish-pass-waiters pass)))))))
+        (when waiting-for
+          (with-lock-held (lock)
+            (setf (finish-pass-waiters waiting-for)
+                  (delete cv (finish-pass-waiters waiting-for)))))
         (when (and mine
                    (with-lock-held (lock)
                      (when (eq process finish-owner)
