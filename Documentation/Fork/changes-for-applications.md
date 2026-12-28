@@ -396,6 +396,9 @@ and raster images are for output.
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
   That is one `climi::frame-port-terminated`, also when a command is drawing at that moment. Frames
   that do not run are disowned.
+- A program can end while its frames still run. Before that, the ports end: requests do nothing any
+  more, and `pointer-position` gives no position. The program could wait for ever instead, in about
+  1 of 100 ends while it was drawing.
 - Pixmaps of patterns that are collected are freed.
 - Clipping to a rectangle covers the same pixels as filling it.
 - A program can give its window any size, also under a window manager that keeps to limits.
