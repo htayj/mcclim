@@ -16,6 +16,10 @@
          (sb-thread:abort-thread))
         ((< (length *reports*) 5)
          (push (type-of condition) *reports*)
+         (unless (typep condition '(or climi::frame-port-terminated simple-error))
+           (note "UNEXPECTED ~A: ~A" (type-of condition) condition)
+           (sb-debug:print-backtrace :count 80 :stream *trace-output*)
+           (finish-output *trace-output*))
          (invoke-restart (find-restart 'abort condition)))
         (t
          (throw 'left :debugger))))

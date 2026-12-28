@@ -63,14 +63,15 @@
 
 (defun process-wait (reason predicate)
   (declare (ignore reason))
-  (loop until (funcall predicate)))
+  (loop thereis (funcall predicate)))
 
 (defun process-wait-with-timeout (reason timeout predicate)
-  (declare (ignore reason))
-  (let ((end-time (+ (get-internal-real-time)
-                     (round (* timeout internal-time-units-per-second)))))
-    (loop until (or (funcall predicate)
-                    (> (get-internal-real-time) end-time)))))
+  (if (null timeout)
+      (process-wait reason predicate)
+      (loop with end = (+ (get-internal-real-time) (* timeout internal-time-units-per-second))
+            for value = (funcall predicate)
+            until (or value (>= (get-internal-real-time) end))
+            finally (return value))))
 
 (defun process-yield ()
   nil)

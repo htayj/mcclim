@@ -637,3 +637,61 @@ if the caller gives the frame manager."
 (define-planted-defect robust.own-window-dialog-stays-in-the-corner
     (:suite :mcclim.properties.robust :function climi::place-dialog-window)
   (constantly nil))
+
+;;; The input cursor of a text field
+
+(define-application-frame field-cursor-frame () ()
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (field :text-field :value "some text")
+          (editor :text-editor :value (format nil "some~%text"))
+          (other :text-field :value "other"))
+  (:layouts (default (vertically () field editor other))))
+
+(defproperty robust.raster.field-shows-its-cursor-with-the-keyboard
+    ((name (gen-member 'field 'editor)) (focus (gen-member 'field 'editor 'other))
+     (away (gen-boolean)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "A text field shows where its cursor stands only while it has the keyboard, or would have it
+if another program did not."
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((frame (make-application-frame 'field-cursor-frame
+                                           :frame-manager (find-frame-manager :port port)))
+            (*application-frame* frame))
+       (unwind-protect
+            (progn
+              (enable-frame frame)
+              (let* ((gadget (find-pane-named frame name))
+                     (buffer (climi::editor-buffer gadget))
+                     (window (sheet-mirror (frame-top-level-sheet frame))))
+                (flet ((picture (move)
+                         (funcall move gadget buffer nil 1)
+                         (robust-repaint-differences window)
+                         (robust-window-pixels window)))
+                  (setf (port-keyboard-input-focus port) (find-pane-named frame focus))
+                  (holds (eq (find-pane-named frame focus) (port-keyboard-input-focus port)))
+                  (setf (climi::port-keyboard-away-p port) away)
+                  (holds (eq (eq name focus)
+                             (not (equalp (picture #'climi::ie-beginning-of-line)
+                                          (picture #'climi::ie-end-of-line))))))))
+         (layout-disown frame))))))
+
+(define-regression robust.raster.field-shows-its-cursor-with-the-keyboard.without
+  robust.raster.field-shows-its-cursor-with-the-keyboard field other nil)
+
+(define-regression robust.raster.field-shows-its-cursor-with-the-keyboard.with
+  robust.raster.field-shows-its-cursor-with-the-keyboard field field nil)
+
+(define-regression robust.raster.field-shows-its-cursor-with-the-keyboard.away
+  robust.raster.field-shows-its-cursor-with-the-keyboard field field t)
+
+(define-planted-defect robust.every-field-shows-a-cursor
+    (:suite :mcclim.properties.robust :function climi::edited-gadget-p)
+  (constantly t))
+
+(define-planted-defect robust.field-loses-its-cursor-to-another-program
+    (:suite :mcclim.properties.robust :function climi::edited-gadget-p)
+  (lambda (gadget)
+    (cursor-focus (climi::edit-cursor gadget))))

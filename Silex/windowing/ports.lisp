@@ -37,6 +37,51 @@
 
 (defvar *all-ports* nil)
 (defvar *all-ports-lock* (make-lock "All ports lock."))
+(defvar *opening-ports* '())
+
+(defstruct (port-opening (:constructor make-port-opening (path)) (:copier nil))
+  path
+  (owner (current-process))
+  (ready (make-condition-variable)))
+
+(defun wait-for-port-opening (opening)
+  (let ((ready (port-opening-ready opening)))
+    (unwind-protect
+         (loop while (member opening *opening-ports*)
+               do (condition-wait ready *all-ports-lock*))
+      (condition-notify ready))))
+
+(defun find-or-open-port (server-path class initargs)
+  ;; An opener can join the old event process, which needs the registry to forget
+  ;; its port. Reserve just this path, not the registry, across MAKE-INSTANCE.
+  (let ((reservation nil))
+    (unwind-protect
+         (progn
+           (loop for ports = (with-lock-held (*all-ports-lock*) *all-ports*)
+                 for port = (find server-path ports :test #'equal :key #'port-server-path)
+                 do (with-lock-held (*all-ports-lock*)
+                      (when (eq ports *all-ports*)
+                        (when port
+                          (return-from find-or-open-port (values port t)))
+                        (let ((opening (find server-path *opening-ports*
+                                             :key #'port-opening-path :test #'equal)))
+                          (cond ((null opening)
+                                 (setf reservation (make-port-opening server-path))
+                                 (push reservation *opening-ports*)
+                                 (return))
+                                ((eq (port-opening-owner opening) (current-process))
+                                 (return))
+                                (t
+                                 (wait-for-port-opening opening)))))))
+           (unless reservation
+             (error "Recursive attempt to open the port ~S." server-path))
+           (let ((port (apply #'make-instance class :server-path server-path initargs)))
+             (register-open-port port)
+             (values port nil)))
+      (when reservation
+        (with-lock-held (*all-ports-lock*)
+          (setf *opening-ports* (delete reservation *opening-ports*))
+          (condition-notify (port-opening-ready reservation)))))))
 
 (defun find-port (&rest initargs
                   &key (server-path *default-server-path*) &allow-other-keys)
@@ -48,15 +93,7 @@
                  (setf port-class class
                        server-path (if (null parser)
                                        path
-                                       (funcall parser path))))))
-           (search-port ()
-             (find server-path *all-ports* :test #'equal
-                                           :key #'port-server-path))
-           (create-port (class)
-             (let ((port (apply #'make-instance class
-                                :server-path server-path initargs)))
-               (push port *all-ports*)
-               port)))
+                                       (funcall parser path)))))))
       (if (null server-path)
           (loop for port-type in *server-path-search-order*
                 do (try-port port-type (list port-type))
@@ -67,10 +104,7 @@
           (:pdf (error "Load clim-pdf to write PDF files."))
           (:ps (error "Load clim-postscript to write PostScript files."))
           (otherwise (error "No CLIM backends have been loaded! (~s)." server-path))))
-      (with-lock-held (*all-ports-lock*)
-        (if-let ((port (search-port)))
-          (values port t)
-          (values (create-port port-class) nil))))))
+      (find-or-open-port server-path port-class initargs))))
 
 (defmacro with-port ((port-var server &rest args &key &allow-other-keys)
                      &body body)
@@ -201,6 +235,13 @@ of this port has the keyboard until it reports the return.")
   (with-port-locked (port)
     (when (port-alive-p port)
       (setf (port-termination port) condition))))
+
+(defun register-open-port (port)
+  ;; The event process can already have called FORGET-PORT during initialization.
+  (with-lock-held (*all-ports-lock*)
+    (unless (and (typep port 'basic-port)
+                 (or (slot-value port 'termination) (slot-value port 'destroyed-p)))
+      (push port *all-ports*))))
 
 (defun forget-port (port)
   (with-lock-held (*all-ports-lock*)
