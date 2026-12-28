@@ -338,15 +338,19 @@ in the buffer of STREAM. To change the buffer set the place.")
              (with-text-style (stream (noise-string-text-style item))
                (write-noise-object item stream)))
            (replay-value-object (item stream)
-             (surrounding-output-with-border
-                 (stream :padding-y -1 :padding-right -1 :filled t
-                         :ink (compose-in +black+ (make-opacity .1))
-                         :outline-ink +dark-grey+)
-               (with-output-as-presentation
-                   (stream (accept-result-object item)
-                           (accept-result-type item)
-                           :single-box t)
-                 (write-value-object item stream))))
+             (if (accept-result-acceptable-p item)
+                 (present-value-object item stream)
+                 (surrounding-output-with-border
+                     (stream :padding-y -1 :padding-right -1 :filled t
+                             :ink (compose-in +black+ (make-opacity .1))
+                             :outline-ink nil)
+                   (present-value-object item stream))))
+           (present-value-object (item stream)
+             (with-output-as-presentation
+                 (stream (accept-result-object item)
+                         (accept-result-type item)
+                         :single-box t)
+               (write-value-object item stream)))
            (replay-item (item stream)
              (typecase item
                (noise-string (replay-noise-object item stream))

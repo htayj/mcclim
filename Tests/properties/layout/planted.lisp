@@ -444,3 +444,10 @@
     (:suite :mcclim.properties.layout :function climi::scroll-bar-extent)
   (lambda (pane)
     (max 1 (call-original pane))))
+
+(define-planted-defect layout.size-alone-is-rigid
+    (:suite :mcclim.properties.layout :function climi::merge-one-option)
+  (lambda (pane size user-size user-min user-max min max)
+    (if (and (realp user-size) (null user-min) (null user-max))
+        (values user-size user-size user-size)
+        (call-original pane size user-size user-min user-max min max))))

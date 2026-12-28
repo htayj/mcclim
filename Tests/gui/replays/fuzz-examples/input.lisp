@@ -2,8 +2,10 @@
 
 ;;; Arguments: SEED ROUNDS INPUTS EXAMPLE...
 ;;; Each round runs an example from start to end and sends INPUTS random inputs in
-;;; bursts without pauses. The example must not signal, must stop when its
-;;; window is closed, and its window must show what it shows after it was covered.
+;;; bursts without pauses. After a third of them the example is asked for its next layout,
+;;; and after two thirds in every other round for a second window, which gets inputs too.
+;;; The example must not signal, must stop when its window is closed, and its windows must
+;;; show what they show after they were covered.
 ;;; An example with a ! before its name never becomes idle, or draws what a repaint
 ;;; erases on purpose; its picture is not judged.
 
@@ -27,10 +29,10 @@
   (remove-if-not (lambda (line) (uiop:string-prefix-p prefix line))
                  (uiop:split-string (app-log) :separator '(#\Newline))))
 
-(defun panes ()
+(defun panes (&optional (prefix "PANES "))
   "The rectangles the application reported last."
   (let ((*read-eval* nil))
-    (read-from-string (first (last (log-lines "PANES "))) t nil :start (length "PANES "))))
+    (read-from-string (first (last (log-lines prefix))) t nil :start (length prefix))))
 
 (defun random-position (panes)
   "A place inside a pane, or on its edge or just outside of it."
@@ -41,16 +43,26 @@
                  (between low high))))
       (list "mousemove" "--window" :window (coordinate x1 x2) (coordinate y1 y2)))))
 
+(defun wheel-over-menu (panes)
+  "Press where a menu may open, turn the wheel over it and beside it, and choose or leave."
+  (append (random-position panes) (list "click" (pick '(1 3)) "sleep" ".15")
+          (loop repeat (between 1 5) append (list "click" (pick '(4 5))))
+          (random-position panes)
+          (loop repeat (between 1 4) append (list "click" (pick '(4 5))))
+          (pick '(("click" 1) ("key" "Escape") ()))))
+
 (defun random-input (panes)
   "Arguments of xdotool for one input."
-  (let ((kind (random 100 *state*)))
+  (let ((kind (random 106 *state*)))
     (cond ((< kind 30) (random-position panes))
           ((< kind 60) (append (random-position panes) (list "click" (pick '(1 1 1 1 2 3)))))
           ((< kind 66) (append (random-position panes) (list "mousedown" (pick '(1 1 3)))))
           ((< kind 74) (list "mouseup" (pick '(1 1 3))))
           ((< kind 80) (list "click" (pick '(4 5))))
           ((< kind 95) (list "key" (pick *keys*)))
-          (t (list "windowsize" :window (between 40 900) (between 40 700))))))
+          ((< kind 100) (list "windowsize" :window (between 40 900) (between 40 700)))
+          ((< kind 104) (wheel-over-menu panes))
+          (t (list "windowfocus" :window "key" "F11")))))
 
 (defun random-bursts (panes inputs)
   (loop while (plusp inputs)
@@ -69,6 +81,55 @@
                                                         (apply #'append inputs))))
                     :output nil :error-output nil :ignore-error-status t))
 
+(defvar *second-window* nil)
+
+(defun find-second-window ()
+  "The window at the place where the application opens the second one."
+  (find-if (lambda (window)
+             (find-if (lambda (line) (search "Position: 640,0 " line))
+                      (uiop:run-program (list "xdotool" "getwindowgeometry" window)
+                                        :output :lines :error-output nil
+                                        :ignore-error-status t)))
+           (visible-windows)))
+
+(defun open-second-window ()
+  "Ask for the second window. The example does not open it while a menu or a dialog waits."
+  (let ((reported (length (log-lines "SECOND-PANES "))))
+    (send `(("windowfocus" ,*win* "key" "Escape" "sleep" ".2" "key" "F12")))
+    (when (wait-until (lambda () (or (not (app-alive-p))
+                                     (log-lines-after-open-p "SECOND OPEN")))
+                      :timeout 3)
+      (unless (wait-until (lambda ()
+                            (or (not (app-alive-p))
+                                (and (< reported (length (log-lines "SECOND-PANES ")))
+                                     (setf *second-window* (find-second-window)))))
+                          :timeout 20)
+        (error "The second window did not appear")))))
+
+(defun log-lines-after-open-p (line)
+  "Whether LINE was logged in this round."
+  (let ((log (app-log)))
+    (search line log :start2 (or (search (format nil "~%OPEN ") log :from-end t) 0))))
+
+(defun second-window-open-p ()
+  (and *second-window* (app-alive-p)
+       (find *second-window* (visible-windows) :test #'equal)))
+
+(defun send-all-bursts (inputs closed busy second-p)
+  (let ((third (max 1 (floor inputs 3))))
+    (send-bursts (random-bursts (panes) third) closed busy)
+    (send `(("windowfocus" ,*win* "key" "F11")))
+    (if busy (sleep .2) (settle))
+    (send-bursts (random-bursts (panes) third) closed busy)
+    (when (and second-p (not (closed-p closed)))
+      (open-second-window))
+    (loop repeat (max 1 (floor third 10))
+          until (closed-p closed)
+          do (send-bursts (random-bursts (panes) 10) closed busy)
+             (when (second-window-open-p)
+               (let ((*win* *second-window*))
+                 (send-bursts (random-bursts (panes "SECOND-PANES ") 10) closed busy))))))
+
 (defun send-bursts (bursts closed busy)
   (dolist (burst bursts)
     (when (closed-p closed)
@@ -80,16 +141,17 @@
   (send '(("mouseup" 1) ("mouseup" 2) ("mouseup" 3)))
   (unless busy (settle)))
 
-(defun differing-pixels (reference image)
-  "Pixels that differ and belong to a difference at least two pixels thick."
+(defun differing-pixels (reference image &key thin)
+  "Pixels that differ and, unless THIN, belong to a difference at least two pixels thick."
   (parse-integer
    (uiop:run-program
-    (list "magick" (path reference) (path image)
-          "-colorspace" "sRGB" "-type" "TrueColor"
-          "-compose" "difference" "-composite" "-channel" "RGB"
-          "-separate" "+channel" "-evaluate-sequence" "max"
-          "-threshold" "0" "-morphology" "Open" "Rectangle:2x2"
-          "-precision" "12" "-format" "%[fx:round(mean*w*h)]" "info:")
+    (append (list "magick" (path reference) (path image)
+                  "-colorspace" "sRGB" "-type" "TrueColor"
+                  "-compose" "difference" "-composite" "-channel" "RGB"
+                  "-separate" "+channel" "-evaluate-sequence" "max"
+                  "-threshold" "0")
+            (unless thin '("-morphology" "Open" "Rectangle:2x2"))
+            '("-precision" "12" "-format" "%[fx:round(mean*w*h)]" "info:"))
     :output :string)))
 
 (defun cover-window ()
@@ -111,7 +173,6 @@
   (settle))
 
 (defun check-picture (name)
-  (away)
   (give-keyboard)
   (snap name)
   (cover-window)
@@ -123,40 +184,89 @@
                   (uiop:delete-file-if-exists (path again))
                   (snap again)
                   (zerop (setf pixels (differing-pixels name again)))))
-    (format t "~&PICTURE ~A: ~D pixels differ~%" name pixels)
+    (format t "~&PICTURE ~A: ~D pixels differ, ~D with thin ones~%" name pixels
+            (differing-pixels name again :thin t))
     (zerop pixels)))
+
+(defun ask-to-close ()
+  (send (if (window-manager)
+            `(("windowquit" ,*win*))
+            `(("windowsize" ,*win* 300 200) ("windowsize" ,*win* 333 222)))))
+
+(defun close-second-window ()
+  (when (second-window-open-p)
+    (let ((*win* *second-window*))
+      (loop repeat 3
+            while (second-window-open-p)
+            do (ask-to-close)
+               (wait-until (lambda () (not (second-window-open-p))) :timeout 5)))
+    (when (second-window-open-p)
+      (error "The second window does not close"))))
+
+(defvar *left-windows* '()
+  "Windows that the examples before opened themselves and left open.")
 
 (defun close-example (closed)
   (loop repeat 3
         until (closed-p closed)
-        do (send (if (window-manager)
-                     `(("windowquit" ,*win*))
-                     `(("windowsize" ,*win* 300 200) ("windowsize" ,*win* 333 222))))
+        do (ask-to-close)
            (wait-until (lambda () (closed-p closed)) :timeout 5))
   (unless (closed-p closed)
     (error "~A does not end when its window is closed" closed)))
 
+(defun start-next-example ()
+  (unless (wait-until (lambda () (not (member *win* (visible-windows) :test #'equal))))
+    (error "The window ~A is still there" *win*))
+  (setf *left-windows* (visible-windows))
+  (with-open-file (stream (path "next-example" "txt")
+                          :direction :output :if-exists :supersede)
+    (write-line "go" stream)))
+
 (defun run-round (name round busy make-bursts)
-  "Return true if the picture is right."
+  "Return true if the pictures are right. MAKE-BURSTS is a function that returns the bursts,
+or how many random inputs to send."
   (let ((opened (format nil "OPEN ~A ~D" name round))
         (closed (format nil "CLOSED ~A ~D" name round))
-        (picture-right t))
+        (picture-right t)
+        (*second-window* nil))
     (flet ((panes-reported-p ()
              (let ((lines (uiop:split-string (app-log) :separator '(#\Newline))))
                (find-if (lambda (line) (uiop:string-prefix-p "PANES " line))
                         (rest (member opened lines :test #'string=))))))
       (unless (wait-until (lambda () (or (not (app-alive-p))
                                          (and (panes-reported-p)
-                                              (setf *win* (first (visible-windows)))))))
-        (error "~A opened no window" name)))
+                                              (setf *win* (find-if-not (lambda (window)
+                                                                            (member window *left-windows*
+                                                                                    :test #'equal))
+                                                                          (visible-windows)))))))
+        (error "~A opened no window; visible: ~A, left by others: ~A"
+               name (visible-windows) *left-windows*)))
     (when (app-alive-p)
       (if busy (sleep 1) (settle))
       (send `(("windowfocus" ,*win*)))
       (format t "~&ROUND ~A ~D~%" name round)
-      (send-bursts (funcall make-bursts (panes)) closed busy)
-      (unless (or busy (closed-p closed))
-        (setf picture-right (check-picture (format nil "~A-~D" (substitute #\- #\: name) round))))
-      (close-example closed))
+      (if (functionp make-bursts)
+          (send-bursts (funcall make-bursts (panes)) closed busy)
+          (send-all-bursts make-bursts closed busy (evenp (random 1000 *state*))))
+      (unless busy
+        (let ((picture (format nil "~A-~D" (substitute #\- #\: name) round)))
+          (away)
+          (settle)
+          (unless (closed-p closed)
+            (setf picture-right (check-picture picture)))
+          (when (second-window-open-p)
+            (let ((*win* *second-window*))
+              (unless (check-picture (concatenate 'string picture "-second"))
+                (setf picture-right nil))))))
+      (when (app-alive-p)
+        (close-second-window))
+      (close-example closed)
+      (when (and (app-alive-p) (log-lines-after-open-p "SECOND OPEN"))
+        (unless (wait-until (lambda () (or (not (app-alive-p))
+                                           (log-lines-after-open-p "SECOND CLOSED"))))
+          (error "The second window of ~A does not close" name)))
+      (when (app-alive-p)
+        (start-next-example)))
     (unless (app-alive-p)
       (unless (search "ALL CLOSED" (app-log))
         (error "The application ended in ~A ~D" name round)))
@@ -192,9 +302,7 @@
           (let ((*state* (sb-ext:seed-random-state
                           (sxhash (list (parse-integer seed) name round))))
                 (busy (char= (char name 0) #\!)))
-            (unless (run-round name round busy
-                               (lambda (panes)
-                                 (random-bursts panes (parse-integer inputs))))
+            (unless (run-round name round busy (parse-integer inputs))
               (incf wrong)))))
       (unless (zerop wrong)
         (error "~D pictures differ from their repaint" wrong)))))

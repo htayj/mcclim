@@ -218,6 +218,7 @@
              :align-prompts t :label label
              :resynchronize-every-pass t
              :initially-select-query-identifier initial-query
+             :modify-initial-query t
              options))))
 
 (defun command-line-read-remaining-arguments-for-partial-command
@@ -259,7 +260,8 @@
         (return nil)))))
 
 ;;; This never invokes accepting-values because there is no need for that,
-;;; there is no linear order for command arguments when there is no cli.
+;;; there is no linear order for command arguments when there is no cli. The user can
+;;; only click on an object, so an argument that has a default is not asked for.
 (defun menu-read-remaining-arguments-for-partial-command
     (command-table stream partial-command start-position &key for-accelerator)
   (declare (ignore command-table start-position for-accelerator))
@@ -267,8 +269,9 @@
     (collect (command)
       (command command-name)
       (flet ((arg-parser (stream ptype &rest args)
-               (declare (ignore args))
                (let ((arg (pop partial-command)))
+                 (when (unsupplied-argument-p arg)
+                   (setf arg (getf args :default arg)))
                  (when (unsupplied-argument-p arg)
                    (setf arg
                          (with-input-context (ptype :override t)

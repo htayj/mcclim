@@ -17,6 +17,7 @@
                (:file "colorslider")
                (:file "menu-test") ; extra
                (:file "address-book")
+               (:file "ledger")
                (:file "av-dingus")
                (:file "traffic-lights")
                (:file "clim-fig")

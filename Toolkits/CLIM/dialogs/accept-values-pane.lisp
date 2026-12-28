@@ -30,6 +30,7 @@
   ()
   (:default-initargs :default-view +gadget-dialog-view+
                      :display-time t
+                     :size-rule nil
                      :width :compute
                      :max-width +fill+
                      :height :compute

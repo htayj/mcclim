@@ -82,3 +82,75 @@
 
 (test locks.no-retry-event-without-a-frame-process
   (check-abandoned-finish nil))
+
+(defun leave-finish-to-an-owner-who-throws (stream)
+  "Return the events that were queued on STREAM when its flush was left with the request of another
+process."
+  (let ((window (frame-top-level-sheet (pane-frame stream)))
+        (queued '())
+        (worker nil))
+    (flet ((leave-request ()
+             (let ((*application-frame* (pane-frame stream)))
+               (climi::with-mirror-locked (window :test)
+                 (draw-box stream)
+                 (finish-output stream))
+               :returned))
+           (queueing (function sheet event)
+             (when (eq sheet stream) (push event queued))
+             (funcall function sheet event)))
+      (sb-int:encapsulate 'climi::queue-event 'window-stream-retry #'queueing)
+      (unwind-protect
+           (progn
+             (is (eq :left
+                     (catch 'leave
+                       (climi::call-with-stream-finish
+                        stream (lambda ()
+                                 (setf worker (start-own-process #'leave-request))
+                                 (unless (eq :returned (join-own-process worker :timeout 5))
+                                   (error "The requester did not return"))
+                                 (throw 'leave :left))))))
+             queued)
+        (sb-int:unencapsulate 'climi::queue-event 'window-stream-retry)
+        (when (and worker (sb-thread:thread-alive-p worker))
+          (sb-thread:terminate-thread worker))))))
+
+(test locks.finish-of-a-window-stream-left-to-an-owner-who-throws
+  "The event loop of the window stream retries the flush."
+  (let* ((port (find-port :server-path '(:null)))
+         (stream (open-window-stream :port port))
+         (queue (climi::sheet-event-queue stream)))
+    (unwind-protect
+         (progn
+           (loop repeat 500 until (climi::queue-waiters queue) do (sleep 1/100))
+           (is (climi::queue-waiters queue) "The event loop does not wait")
+           (is (= 1 (length (leave-finish-to-an-owner-who-throws stream))))
+           (loop repeat 500 while (pending-p stream) do (sleep 1/100))
+           (is (not (pending-p stream))))
+      (close stream)
+      (destroy-port port))))
+
+(defun check-window-stream-with-a-reader (reads-p)
+  (with-flush-frame (caller near far)
+    (let ((stream (open-window-stream :port (port caller)
+                                      :input-buffer (climi::frame-input-buffer caller)))
+          (window (frame-top-level-sheet caller)))
+      (flet ((read-events ()
+               (loop for event = (event-read-no-hang window)
+                     while event do (handle-event (event-sheet event) event))))
+        (unwind-protect
+             (progn
+               (when reads-p
+                 (setf (climi::frame-process caller) (clim-sys:current-process)))
+               (read-events)
+               (is (= (if reads-p 1 0)
+                      (length (leave-finish-to-an-owner-who-throws stream))))
+               (is (pending-p stream) "Do not repaint during unwind")
+               (read-events)
+               (is (eq (not reads-p) (pending-p stream))))
+          (setf (climi::frame-process caller) nil)
+          (close stream))))))
+
+(test locks.finish-of-a-window-stream-with-a-reader
+  "The process that reads for the window stream retries the flush."
+  (check-window-stream-with-a-reader t)
+  (check-window-stream-with-a-reader nil))

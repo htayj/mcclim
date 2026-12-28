@@ -84,13 +84,18 @@ to DRAW-DOT-EDGE and DRAW-DOT-LABEL.")
   (:metaclass c2mop:funcallable-standard-class))
 
 (defmethod initialize-instance :after ((drawer dot-arc-drawer) &key)
-  (c2mop:set-funcallable-instance-function drawer (a:curry #'draw-dot-arc drawer)))
+  (c2mop:set-funcallable-instance-function
+   drawer
+   (lambda (stream from-object to-object &rest args)
+     (declare (ignore from-object to-object))
+     (multiple-value-bind (from to) (clime:graph-arc-nodes)
+       (apply #'draw-dot-arc drawer stream from to args)))))
 
 (defgeneric draw-dot-arc (drawer stream from to from-x from-y to-x to-y
                           &key splines label-center)
   (:documentation
    "The function that is called to draw arcs when passing an instance of
-DOT-ARC-DRAWER to FORMAT-GRAPH-FROM-ROOTS."))
+DOT-ARC-DRAWER to FORMAT-GRAPH-FROM-ROOTS. FROM and TO are the output records of the nodes."))
 
 (defgeneric draw-dot-edge (drawer stream from to from-x from-y to-x to-y splines &key)
   (:documentation
@@ -470,9 +475,10 @@ is upper left)."
                                        (first (dot-spline-points (first splines)))))
                       (end-point (or (dot-spline-end (a:last-elt splines))
                                      (a:last-elt (dot-spline-points (a:last-elt splines))))))
-                  (apply arc-drawer stream from to
-                         (clim:point-x start-point) (clim:point-y start-point)
-                         (clim:point-x end-point) (clim:point-y end-point)
-                         :splines splines
-                         :label-center (unless (null lp) lp)
-                         arc-drawing-options))))))))))
+                  (climi::call-arc-drawer
+                   arc-drawer stream from to
+                   (clim:point-x start-point) (clim:point-y start-point)
+                   (clim:point-x end-point) (clim:point-y end-point)
+                   (list* :splines splines
+                          :label-center (unless (null lp) lp)
+                          arc-drawing-options)))))))))))

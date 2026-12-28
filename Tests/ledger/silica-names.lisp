@@ -265,13 +265,54 @@
              (setf pointers (mapcar #'sb-ext:make-weak-pointer (cons root leaves))
                    graph (format-graph-from-root
                           root (lambda (node stream) (princ (first node) stream))
-                          (lambda (node) (when (eq node root) leaves))
-                          :stream stream :store-objects store))))
+                          (lambda (node) (if (eq node root) (cons root leaves) (list root)))
+                          :stream stream :merge-duplicates t :store-objects store))))
          nil))
       (sb-ext:gc :full t)
       (is (typep graph 'graph-output-record))
       (is (equal (if store '((0) (1) (2)) '(nil nil nil))
                  (mapcar #'sb-ext:weak-pointer-value pointers))))))
+
+(test ledger.arcs-of-merged-nodes
+  "Both arcs to a merged node get the object that came first, as on Genera."
+  (let ((copies 0) (arcs '()))
+    (with-output-to-drawing-stream (stream :raster :pattern :width 300 :height 100)
+      (format-graph-from-root
+       '(:a 0) (lambda (node stream) (princ (first node) stream))
+       (lambda (node)
+         (mapcar (lambda (name) (list name (incf copies)))
+                 (rest (assoc (first node) '((:a :b :c) (:b :d) (:c :d))))))
+       :stream stream :merge-duplicates t :key #'first
+       :arc-drawer (lambda (stream from to x1 y1 x2 y2)
+                     (push (list from to) arcs)
+                     (draw-line* stream x1 y1 x2 y2))))
+    (is (null (set-exclusive-or '(((:a 0) (:b 1)) ((:b 1) (:d 3)) ((:a 0) (:c 2)) ((:c 2) (:d 3)))
+                                arcs :test #'equal)))
+    (is (= 4 (length arcs)))))
+
+(test ledger.arc-nodes-outside-of-an-arc-drawer
+  (signals error (clime:graph-arc-nodes))
+  (handler-case (graph-node-object '(1 2))
+    (error (condition)
+      (is (search "An arc drawer gets the objects" (princ-to-string condition))))
+    (:no-error (object) (fail "The object of a list is ~S" object))))
+
+(test ledger.clipping-record-lets-go-of-its-stream
+  "A program that keeps the record of a clipping region does not keep the window."
+  (let ((pointer nil) (record nil))
+    (call-in-own-process
+     (lambda ()
+       (with-output-to-drawing-stream (stream :raster :pattern :width 40 :height 40)
+         (setf pointer (sb-ext:make-weak-pointer stream))
+         (with-output-to-output-record (stream)
+           (with-drawing-options (stream :clipping-region (make-rectangle* 10 10 20 20))
+             (draw-rectangle* stream 0 0 10 10)
+             (setf record (stream-current-output-record stream))))
+         (clear-output-record record))
+       nil))
+    (sb-ext:gc :full t)
+    (is (typep record 'climi::clipping-output-record))
+    (is (null (sb-ext:weak-pointer-value pointer)))))
 
 (test ledger.gadget-readers
   (is (eql 3 (silica:gadget-visible-items (make-instance 'list-pane :visible-items 3))))

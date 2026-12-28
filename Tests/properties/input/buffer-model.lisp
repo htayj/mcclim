@@ -345,3 +345,109 @@
       (holds (string= (climi::internal-buffer-string buffer)
                       (concatenate 'string (subseq text 0 start) replacement
                                    (subseq text end)))))))
+
+;;; Mapping over the lines of a buffer
+
+(defvar *input-found-lines* nil "How often a line was looked up by its number, or NIL.")
+
+(defmethod cluffer:find-line :before ((buffer climi::internal-buffer) line-number)
+  (declare (ignore line-number))
+  (when *input-found-lines*
+    (incf *input-found-lines*)))
+
+(defun input-text-of-lines (count)
+  (format nil "~{~D~^~%~}" (loop for index below count collect index)))
+
+(defun input-slide-over (buffer first last)
+  (let ((slide (climi::make-buffer-slide (cluffer:find-line buffer first))))
+    (climi::smooth-set-position (climi::rcursor slide) (cluffer:find-line buffer last))
+    slide))
+
+(defproperty input.buffer.lines-are-mapped-in-one-walk
+    ((mapping (gen-member :buffer :slide)) (count (gen-integer-in 2 80)))
+    (:suite :mcclim.properties.input)
+  "A lookup may walk over all lines, so looking up each of them takes a time that grows with
+the square of their number."
+  (classify mapping)
+  (let* ((buffer (input-make-buffer (input-text-of-lines count)))
+         (slide (input-slide-over buffer 0 (1- count)))
+         (*input-found-lines* 0)
+         (numbers '()))
+    (flet ((note (line &rest arguments)
+             (declare (ignore arguments))
+             (push (climi::line-string line) numbers)))
+      (ecase mapping
+        (:buffer (climi::map-over-lines #'note buffer))
+        (:slide (climi::map-over-slide #'note slide))))
+    (holds (equal (reverse numbers) (loop for index below count collect (princ-to-string index))))
+    (holds (<= *input-found-lines* 2) "~D lookups for ~D lines" *input-found-lines* count)))
+
+(defun input-map-while-edited (count edits mapper)
+  "The lines that MAPPER calls a function with that makes EDITS, and how it ends."
+  (multiple-value-bind (buffer cursor) (input-make-buffer (input-text-of-lines count))
+    (let ((lines '()) (step 0))
+      (list (handler-case
+                (progn
+                  (funcall mapper
+                           (lambda (line)
+                             (push (climi::line-string line) lines)
+                             (loop for (place kind line-number) in edits
+                                   when (= place step)
+                                     do (climi::smooth-jump-line buffer cursor line-number)
+                                        (ecase kind
+                                          (:number (cluffer:line-number line))
+                                          (:type (climi::smooth-insert-item cursor #\x))
+                                          (:newline (climi::smooth-insert-item cursor #\Newline))
+                                          (:delete-line (ignore-errors
+                                                         (climi::smooth-delete-line cursor)))))
+                             (incf step))
+                           buffer)
+                  :end)
+              (cluffer:end-of-buffer () :end-of-buffer))
+            (reverse lines)))))
+
+(defproperty input.buffer.lines-are-mapped-while-they-change
+    ((count (gen-integer-in 1 12))
+     (edits (list (tuple (gen-integer-in 0 11)
+                         (gen-member :number :type :newline :delete-line)
+                         (gen-integer-in 0 12))
+                  :max-length 4)))
+    (:suite :mcclim.properties.input)
+  "After an edit the next line is the one that has the next number then."
+  (holds (equal (input-map-while-edited count edits #'climi::map-over-lines)
+                (input-map-while-edited
+                 count edits
+                 (lambda (function buffer)
+                   (loop for number below (cluffer:line-count buffer)
+                         do (funcall function (cluffer:find-line buffer number))))))))
+
+(define-regression input.buffer.lines-are-mapped-in-one-walk.buffer
+    input.buffer.lines-are-mapped-in-one-walk
+  :buffer 80)
+
+(define-regression input.buffer.lines-are-mapped-in-one-walk.slide
+    input.buffer.lines-are-mapped-in-one-walk
+  :slide 80)
+
+(define-regression input.buffer.lines-are-mapped-while-they-change.numbers-are-read
+    input.buffer.lines-are-mapped-while-they-change
+  8 ((1 :number 6) (3 :number 0)))
+
+(define-regression input.buffer.lines-are-mapped-while-they-change.lines-are-added
+    input.buffer.lines-are-mapped-while-they-change
+  8 ((2 :newline 0) (4 :newline 6)))
+
+(define-planted-defect input.buffer.looks-up-each-line
+    (:suite :mcclim.properties.input :function climi::map-over-numbered-lines)
+  (lambda (function buffer start end)
+    (loop for number from start below end
+          do (funcall function (cluffer:find-line buffer number) number))))
+
+(define-planted-defect input.buffer.walks-on-after-an-edit
+    (:suite :mcclim.properties.input :function climi::map-over-numbered-lines)
+  (lambda (function buffer start end)
+    (loop for number from start below end
+          for line = (cluffer:find-line buffer number)
+            then (cluffer-internal:line
+                  (climi::next-line-node (cluffer-internal:dock line)))
+          do (funcall function line number))))

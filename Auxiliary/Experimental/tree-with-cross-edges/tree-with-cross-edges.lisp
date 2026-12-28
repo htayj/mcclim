@@ -44,13 +44,13 @@
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (define-graph-type :tree-with-cross-edges cross-tree-output-record))
 
-(defun standard-cross-arc-drawer (stream from-node to-node x1 y1 x2 y2
+(defun standard-cross-arc-drawer (stream from-object to-object x1 y1 x2 y2
 				  &rest drawing-options
 				  &key edge-type &allow-other-keys)
   "The standard cross-arc-drawer simply ignores the edge-type keyword argument."
   (declare (ignore edge-type))
   (remf drawing-options :edge-type)
-  (apply #'standard-arc-drawer stream from-node to-node x1 y1 x2 y2 drawing-options))
+  (apply #'standard-arc-drawer stream from-object to-object x1 y1 x2 y2 drawing-options))
 
 (defclass cross-tree-output-record (tree-graph-output-record)
      ((cross-arc-drawer
@@ -193,9 +193,9 @@ the tree case."))
 					for type = (when typelist (car typelist))
 					do (multiple-value-bind (fromx fromy tox toy)
 					       (cross-arc-routing node k orientation)
-					     (apply (cross-arc-drawer graph) stream node k
+					     (climi::call-arc-drawer (cross-arc-drawer graph) stream node k
 						    fromx fromy 
 						    tox  toy
-						    :edge-type type
-						    (cross-arc-drawing-options graph))))))
+						    (list* :edge-type type
+						    (cross-arc-drawing-options graph)))))))
 				(map nil continuation children)))))))
