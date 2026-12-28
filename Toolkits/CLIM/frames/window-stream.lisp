@@ -134,16 +134,18 @@
   "An simple event loop for applications that want all events to be handled by
  handle-event methods, which also handles FRAME-EXIT."
   (with-application-frame (frame)
-    (handler-case
+    (block nil
+      (handler-bind ((frame-exit (lambda (condition)
+                                   (when (eq (frame-exit-frame condition) frame)
+                                     (return)))))
         (when-let* ((sheet (frame-top-level-sheet frame))
                     (queue (sheet-event-queue sheet)))
           ;; QUEUE-READ in single-process mode calls PROCESS-NEXT-EVENT itself.
           (loop (force-frame-output frame)
                 (let ((event (queue-read queue)))
-                  (handle-event (event-sheet event) event))))
-      (frame-exit ()
-        (when-let ((fm (frame-manager frame)))
-          (disown-frame fm frame))))))
+                  (handle-event (event-sheet event) event))))))
+    (when-let ((fm (frame-manager frame)))
+      (disown-frame fm frame))))
 
 (defmethod invoke-with-output-to-drawing-stream (continuation backend (window null) &rest args)
   (let* ((port (find-port :server-path backend))

@@ -342,7 +342,8 @@ and raster images are for output.
 
 - `open-window-stream` with the input buffer of a frame: the process of that frame also reads the
   events of the window, so the window is painted again and the user can close it. Nobody read them.
-  (F)
+  (F) When the frame ends, the window stays open and nobody reads its events until the frame runs
+  again, as in Franz CLIM. A program that does not want this closes the window with `close`.
 - Prompts are longer, because types name their range or choices. Lists print as `a, b`; keywords print
   without the colon; `nil` prints as `None`. (G)
 - An emptied field keeps its value; an emptied string field is `""`. (G)
