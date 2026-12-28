@@ -58,7 +58,6 @@
 (defmethod medium-copy-area ((from-drawable render-medium-mixin) from-x from-y
                              width height
                              (to-drawable render-medium-mixin) to-x to-y)
-  (medium-finish-output from-drawable)
   (multiple-value-bind (w h)
       (multiple-value-call #'transform-distance
         (%medium-sheet-transformation to-drawable)
