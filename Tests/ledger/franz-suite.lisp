@@ -72,7 +72,7 @@
       (is (equal '(1 1 1) (colors 50 35)))))
   (with-ledger-frame (frame 'graft-asking-frame)
     (let ((graft (graft frame)))
-      (is (typep (allocate-pixmap graft 30 20) 'pixmap))
+      (is (= 30 (pixmap-width (allocate-pixmap graft 30 20))))
       (with-sheet-medium (medium graft)
         (is (eq graft (medium-sheet medium)))))))
 
@@ -85,7 +85,7 @@
 
 (define-application-frame sized-layouts-frame () ()
   (:panes (a :push-button :label "a" :height 100)
-          (b :application :height 50)
+          (b :application :height 90)
           (c :application))
   (:layouts (first-sizes (vertically () a b c))
             (other-sizes (vertically () a b c)
@@ -96,7 +96,7 @@
   (with-ledger-frame (frame 'sized-layouts-frame)
     (flet ((space (name)
              (compose-space (cdr (assoc name (climi::frame-panes-for-layout frame))))))
-      (loop for (layout a b) in '((first-sizes 100 50) (other-sizes 40 120) (first-sizes 100 50))
+      (loop for (layout a b) in '((first-sizes 100 90) (other-sizes 40 120) (first-sizes 100 90))
             do (setf (frame-current-layout frame) layout)
                (is (eq layout (frame-current-layout frame)))
                (is (= a (space-requirement-height (space 'a))))
@@ -127,6 +127,16 @@
           do (is (<= width (space-requirement-min-width space)))
              (is (<= height (space-requirement-min-height space)))
              (finishes (handle-repaint pane +everywhere+)))))
+
+(define-application-frame empty-choice-frame () ()
+  (:pane (make-pane 'option-pane)))
+
+(test ledger.option-pane-without-items
+  "The option pane in the frame tf112 in test.lisp of Franz has a label and no items."
+  (with-ledger-frame (frame 'empty-choice-frame)
+    (let ((pane (find-pane-named frame 'climi::single-pane)))
+      (is (< 0 (bounding-rectangle-width pane)))
+      (finishes (handle-repaint pane +everywhere+)))))
 
 (define-application-frame plain-slider-frame () ()
   (:panes (low :slider)
