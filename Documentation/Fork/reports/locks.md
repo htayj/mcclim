@@ -204,6 +204,12 @@ function takes it under a history, the application itself must change the order.
   finish cycles, both repetition checks and both deferred-finish cases failed. On
   `bb77ce235` all 75 checks passed, none skipped; `scripts/lint` reported `PASS: 1255
   files, 564 known findings`. This tests the three changes together.
+- On `146c89bbd` with the deferred force, failed flush and abandoned finish tests,
+  92 of 99 checks passed. On `ddbc428c0` with the waiter case added, 102 of 105
+  passed; only the abandoned finish and the waiter's inherited paint still failed.
+  On `37eef4cd8` all 105 passed, none skipped; `scripts/lint` reported `PASS: 1271
+  files, 564 known findings`. The Null frame test reads and dispatches the queued
+  event itself, with the test process registered as the frame process.
 - The focused runs loaded `mcclim/test` and checked its source directory. No full
   suites, GUI replays or second Lisp implementation were run here. The two speed
   measurements below are separate from these tests.
