@@ -430,6 +430,7 @@ look inside a match unless INSIDE-MATCHES."
   (ecase (first item)
     (:text (write-string (second item) stream))
     (:newline (terpri stream))
+    (:fresh (fresh-line stream))
     ;; Text that is on the page already keeps its baseline, so large letters come first.
     (:large (fresh-line stream)
             (with-text-size (stream 30) (write-string "L" stream)))
@@ -441,14 +442,15 @@ look inside a match unless INSIDE-MATCHES."
 
 (defun formatting-items-p (items)
   (every (lambda (item)
-           (and (consp item) (member (first item) '(:text :newline :large :table))))
+           (and (consp item) (member (first item) '(:text :newline :fresh :large :table))))
          items))
 
 (define-generator gen-formatting-items () #'formatting-items-p
-  (list (chain ((kind (gen-member :text :newline :large :table)))
+  (list (chain ((kind (gen-member :text :newline :fresh :large :table)))
           (ecase kind
             (:text (generator (tuple :text (gen-formatting-word))))
             (:newline (generator (tuple :newline)))
+            (:fresh (generator (tuple :fresh)))
             (:large (generator (tuple :large)))
             (:table (generator (tuple :table (gen-integer-in 1 4))))))
         :max-length 4))
@@ -482,6 +484,30 @@ look inside a match unless INSIDE-MATCHES."
                                   collect (list character top))))))
     (let ((expected (tops nil)) (tops (tops t)))
       (holds (equal expected tops)))))
+
+(defproperty formatting.indenting.text-that-ends-at-the-margin-stays
+    ((inner (gen-member nil 0 16)) (before (gen-formatting-word))
+     (inside (gen-formatting-items)))
+    (:suite :mcclim.properties.formatting :max-size 12)
+  (let ((inside (remove-if (lambda (item) (member (first item) '(:newline :fresh :large)))
+                           inside)))
+    (flet ((end-position (indentation)
+             (nth-value 1 (formatting-capture (stream)
+                            (write-string before stream)
+                            (flet ((write-inside (stream)
+                                     (dolist (item inside)
+                                       (formatting-write-item stream item))))
+                              (cond ((null indentation) (write-inside stream))
+                                    (inner
+                                     (indenting-output (stream indentation)
+                                       (indenting-output (stream inner)
+                                         (write-inside stream))))
+                                    (t
+                                     (indenting-output (stream indentation)
+                                       (write-inside stream)))))
+                            (values (stream-cursor-position stream))))))
+      (let ((end (end-position nil)))
+        (holds (formatting-close-p end (end-position end)))))))
 
 (defproperty formatting.indenting.indents-tables
     ((indentation (gen-integer-in 0 60)) (rows (gen-integer-in 1 4))

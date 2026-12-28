@@ -308,3 +308,15 @@
 (define-regression formatting.graph.objects-need-not-be-stored.cycle
     formatting.graph.objects-need-not-be-stored
   (:graph (:node 10 5 1) (:node 20 8 0) (:node 7 9 0)) :cyclic :horizontal 4)
+
+(define-regression formatting.indenting.keeps-line-heights.table-in-two-indentations
+    formatting.indenting.keeps-line-heights
+  53 0 ((:text "aacaaa") (:table 1)) ((:table 1) (:table 1) (:text "a")) ((:fresh) (:large)))
+
+(define-regression formatting.indenting.text-that-ends-at-the-margin-stays.table-in-two-indentations
+    formatting.indenting.text-that-ends-at-the-margin-stays
+  0 "a" ((:table 2)))
+
+(define-regression formatting.indenting.text-that-ends-at-the-margin-stays.after-a-table
+    formatting.indenting.text-that-ends-at-the-margin-stays
+  nil "a" ((:table 2)))

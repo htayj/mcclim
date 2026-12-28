@@ -188,3 +188,7 @@
 (define-planted-defect formatting.graph-keeps-its-objects
     (:suite :mcclim.properties.formatting :function climi::forget-node-objects)
   (lambda (graph) (declare (ignore graph))))
+
+(define-planted-defect formatting.table-ends-the-line-in-use
+    (:suite :mcclim.properties.formatting :function climi::note-line-used)
+  (lambda (stream) (declare (ignore stream))))
