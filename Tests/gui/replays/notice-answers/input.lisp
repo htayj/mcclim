@@ -14,6 +14,13 @@
         collect (parse-integer (first numbers))
         collect (parse-integer (second numbers))))
 
+(defun check-owner (notice window)
+  "The window manager puts NOTICE over the window that it is told as its owner."
+  (let ((line (uiop:run-program (list "xprop" "-id" notice "WM_TRANSIENT_FOR")
+                                :output '(:string :stripped t))))
+    (assert (search (format nil "0x~(~X~)" (parse-integer window)) line)
+            () "~A is the wrong owner" line)))
+
 (defun check-over-middle (notice window)
   (destructuring-bind (x y width height) (geometry notice)
     (destructuring-bind (left top outer-width outer-height) (geometry window)
@@ -28,7 +35,9 @@
   (let ((*win* (window-named name)))
     (settle)
     (pause .3)
-    (check-over-middle *win* window)
+    (check-owner *win* window)
+    (unless (equal (window-manager) "i3")
+      (check-over-middle *win* window))
     (snap name)
     (loop for (key . more) on keys
           do (key key)

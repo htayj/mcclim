@@ -23,6 +23,27 @@ those that are scrolled out of the window.
 The size of the text is still measured line by line after each key, so the rest still grows with its
 length.
 
+## One walk over the lines
+
+Each function that goes over the lines of a buffer looked up every line by its number. The lines are in
+a binary tree that is a chain after a text was inserted, so a lookup passed half of the lines, and the
+time grew with the square of their number. Now the next line is found from the line before. If the
+function that is called with a line edits the buffer, the next one is looked up by its number, as before.
+
+| A key in a text editor of 1000 lines, `:clx-ttf`, median of 6 rounds, load 4 to 6 | Before | After |
+|---|---:|---:|
+| Processor time, ms | 19.6 | 4.2 |
+| Elapsed time, ms | 20.3 | 4.4 |
+
+Typing in the input editor with 1000 lines takes as long as before (23.3 and 35.4 ms).
+
+| Property | Planted defect |
+|---|---|
+| `input.buffer.lines-are-mapped-in-one-walk` | `input.buffer.looks-up-each-line` |
+| `input.buffer.lines-are-mapped-while-they-change` | `input.buffer.walks-on-after-an-edit` |
+
+## Repaints
+
 A newline makes the pane larger and moves the lines below. Both paint the visible lines, so they are
 painted twice. That does not depend on the length of the text.
 

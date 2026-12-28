@@ -1,0 +1,45 @@
+(in-package "GUI-DRIVER")
+
+(defun expect (text)
+  (wait-for-log text)
+  (settle))
+
+(defun exercise ()
+  (settle)
+  (snap "start")
+  ;; A click on an account in the table shows only that account.
+  (click 190 153)
+  (expect "AFTER COM-SHOW-ACCOUNT: 7 ENTRIES, TOTAL 1424.40, SHOWING \"food:bread\"")
+  (snap "one-account")
+  (key "ctrl+a")
+  (expect "AFTER COM-SHOW-ALL: 7 ENTRIES, TOTAL 1424.40, SHOWING \"\"")
+  ;; A command with typed arguments, among them an account that is new.
+  (enter "Add Entry food:tea -5.5 green")
+  (expect "AFTER COM-ADD-ENTRY: 8 ENTRIES, TOTAL 1418.90")
+  (snap "added")
+  ;; The name of a command by keys, its argument by a click on a row.
+  (xd "type" "--delay" 14 "Delete Entry ")
+  (click 60 153)
+  (xd "key" "Return")
+  (expect "AFTER COM-DELETE-ENTRY: 7 ENTRIES, TOTAL 1423.10")
+  (snap "deleted")
+  ;; A click on a row opens the dialog; it is left as it is.
+  (let ((before (visible-windows)))
+    (click 60 127)
+    (wait-until (lambda () (set-difference (visible-windows) before :test #'equal)))
+    (settle)
+    (snap "dialog" t)
+    (key "ctrl+bracketleft")
+    (expect "AFTER COM-EDIT-ENTRY: 7 ENTRIES, TOTAL 1423.10"))
+  ;; The other layout and back.
+  (key "ctrl+l")
+  (expect "AFTER COM-CHANGE-LAYOUT: 7 ENTRIES, TOTAL 1423.10, SHOWING \"\", LAYOUT TABLE-ONLY")
+  (snap "table-only")
+  (key "ctrl+l")
+  (expect "AFTER COM-CHANGE-LAYOUT: 7 ENTRIES, TOTAL 1423.10, SHOWING \"\", LAYOUT DEFAULT")
+  ;; Save by typing, then quit: nothing is asked, since nothing has changed since.
+  (enter "Save ledger-replay.data")
+  (expect "AFTER COM-SAVE: 7 ENTRIES")
+  (snap "saved")
+  (key "ctrl+q")
+  (wait-for-log "FILE HAS 7 ENTRIES"))

@@ -151,7 +151,9 @@
   "Whether two keystrokes, as given by a program, differ at most in the name of a key."
   (flet ((standard (keystroke)
            (cond ((not (consp keystroke)) keystroke)
-                 ((eq (first keystroke) :keyboard) keystroke)
+                 ((eq (first keystroke) :keyboard)
+                  (list* :keyboard (gesture-key-name-designator (second keystroke))
+                         (cddr keystroke)))
                  (t (cons (standard-key-name (first keystroke)) (rest keystroke))))))
     (equal (standard keystroke) (standard other))))
 

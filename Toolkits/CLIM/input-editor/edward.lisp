@@ -27,6 +27,10 @@
    (last-command
     :accessor last-command
     :initform nil)
+   (last-kill-count
+    :accessor last-kill-count
+    :initform nil
+    :documentation "The KILL-RING-KILL-COUNT after the last kill of this editor.")
    ;; (edward-undo-history :reader edward-undo-history)
    ;; (edward-redo-history :reader edward-redo-history)
    (numeric-argument-sign
@@ -158,7 +162,11 @@
   (when (zerop (length object))
     (beep editor)
     (return-from edward-kill-object nil))
-  (add-kill *kill-ring* object (and (eq (last-command editor) :kill) merge))
+  (add-kill *kill-ring* object (and (eq (last-command editor) :kill)
+                                    (eql (last-kill-count editor)
+                                         (kill-ring-kill-count *kill-ring*))
+                                    merge))
+  (setf (last-kill-count editor) (kill-ring-kill-count *kill-ring*))
   (when *killring-uses-clipboard*
     (clime:publish-selection editor :clipboard
                              (string-from-items (history-top-element *kill-ring*))
@@ -755,6 +763,20 @@ also receives the character before, or NIL at the start."
          (set-mirror-ime-region port input-sheet
                                 (%edward-gadget-native-cursor-region sheet)))))))
 
+(defun end-pre-edit (editor)
+  (let ((slide (find-slide editor :pre-edit)))
+    (remf (mark-properties slide) :active)
+    (remf (mark-properties slide) :cursor-start)
+    (remf (mark-properties slide) :cursor-end)
+    (detach-mark slide)))
+
+(defun forget-last-commands (editor)
+  "Let the next command go on with nothing that was begun before the text was replaced."
+  (end-pre-edit editor)
+  (detach-mark (find-slide editor :select))
+  (detach-mark (find-slide editor :yank))
+  (setf (last-command editor) nil))
+
 (defmethod ie-ime-preedit-object
     ((sheet edward-mixin) (buffer cluffer:buffer)
      (event window-ime-preedit-event) numeric-argument)
@@ -765,10 +787,7 @@ also receives the character before, or NIL at the start."
         (cursor-end (ime-cursor-end event)))
     (cond ((emptyp ime-text)
            ;; Empty strings can also indicate end of pre-edit.
-           (remf (mark-properties slide) :active)
-           (remf (mark-properties slide) :cursor-start)
-           (remf (mark-properties slide) :cursor-end)
-           (detach-mark slide)
+           (end-pre-edit sheet)
            ;; Update IME anchor because pre-edit does not trigger a
            ;; NOTE-INPUT-EDITOR-COMMAND-EXECUTED on purpose.
            (update-sheet-ime-position sheet))
@@ -794,7 +813,4 @@ also receives the character before, or NIL at the start."
           (smooth-replace-input slide ime-text)
           (smooth-insert-input (edit-cursor sheet) ime-text)))
     ;; Pre-edit slide should be disabled regardless.
-    (remf (mark-properties slide) :active)
-    (remf (mark-properties slide) :cursor-start)
-    (remf (mark-properties slide) :cursor-end)
-    (detach-mark slide)))
+    (end-pre-edit sheet)))

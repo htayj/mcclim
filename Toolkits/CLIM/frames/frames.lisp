@@ -828,6 +828,13 @@ and leave FRAME and the frames that called it."))
                    (display pane))
           (lay-out))))))
 
+(defgeneric frame-owner-window (frame)
+  (:documentation "The window that the window manager is told the window of FRAME belongs to, or
+NIL. A window manager puts a dialog over its owner, whatever place the program wants.")
+  (:method (frame)
+    (when-let ((caller (frame-calling-frame frame)))
+      (frame-top-level-sheet caller))))
+
 (defgeneric open-frame (frame)
   (:documentation "Enable FRAME, which is adopted, when its window has its size."))
 
@@ -1550,10 +1557,15 @@ frames and will not have focus.
   (or (medium-buffering-output-p stream)
       (medium-buffering-output-p (sheet-medium stream))))
 
+(defgeneric frame-events-read-p (frame)
+  (:documentation "Whether a process reads the events of the panes of FRAME.")
+  (:method (frame)
+    (and (frame-process frame) t)))
+
 (defun queue-finish-retry (stream)
   "Leave the retry to the event loop rather than running layout or repaint during unwind."
   (when-let ((frame (and (typep stream 'clim-stream-pane) (pane-frame stream))))
-    (when (frame-process frame)
+    (when (frame-events-read-p frame)
       (flet ((retry ()
                (when (sheet-grafted-p stream) (finish-output stream))))
         (queue-event stream (make-instance 'lambda-event :sheet stream :thunk #'retry))))))
