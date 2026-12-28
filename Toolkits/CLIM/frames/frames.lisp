@@ -184,6 +184,9 @@ because a window manager may refuse any other size."
    (process
     :writer (setf frame-process)
     :initform nil)
+   (queue-reader
+    :accessor frame-queue-reader
+    :initform nil)
    (runner
     :accessor frame-runner
     :initform nil
@@ -571,6 +574,12 @@ disowns the frame if the value is :DESTROY.")
   (let ((process (slot-value frame 'process)))
     (and (process-running-p process) process)))
 
+(defmethod (setf frame-process) :before (process (frame standard-application-frame))
+  (when-let* ((reader (frame-queue-reader frame))
+              (sheet (frame-top-level-sheet frame)))
+    (retire-queue-reader (sheet-event-queue sheet) reader))
+  (setf (frame-queue-reader frame) (and process (make-queue-reader process))))
+
 (defun frame-ended-p (frame)
   "True if the top level of FRAME must return. A frame ends with the frame that called
 it."
@@ -589,9 +598,11 @@ it."
   (leave-ended-frame (pane-frame sheet)))
 
 (defun wake-ended-frame (frame)
-  (when (frame-process frame)
-    (let ((sheet (frame-top-level-sheet frame)))
-      (event-unread sheet (make-instance 'frame-ended-event :sheet sheet)))))
+  (when-let ((reader (frame-queue-reader frame)))
+    (when (frame-process frame)
+      (let ((sheet (frame-top-level-sheet frame)))
+        (wake-queue-reader (sheet-event-queue sheet) reader
+                           (make-instance 'frame-ended-event :sheet sheet))))))
 
 (defmethod frame-error-output ((frame application-frame))
   (or (slot-value frame 'error-pane)
@@ -1193,6 +1204,13 @@ accept this one as input."))
                      (execute-command-event-command event)
                      `(command :command-table ,(frame-command-table frame)))))
 
+(defun note-command-ready (frame ptype)
+  (when (and (eq frame *application-frame*)
+             (some (lambda (context)
+                     (presentation-subtypep ptype (input-context-type context)))
+                   *input-context*))
+    (signal 'frame-command-queued :frame frame)))
+
 (defgeneric deliver-command (sheet frame command ptype)
   (:method (sheet (frame standard-application-frame) command ptype)
     (when (eq frame *application-frame*)
@@ -1208,11 +1226,18 @@ accept this one as input."))
     (queue-append (frame-command-queue frame) command)
     ;; A disabled command does not match, but a frame that waits for a command
     ;; executes it at once.
-    (when (and (eq frame *application-frame*)
-               (some (lambda (context)
-                       (presentation-subtypep ptype (input-context-type context)))
-                     *input-context*))
-      (signal 'frame-command-queued :frame frame))))
+    (if (eq frame *application-frame*)
+        (note-command-ready frame ptype)
+        (when-let* ((reader (frame-queue-reader frame))
+                    (process (frame-process frame)))
+          (unless (eq process (current-process))
+            (let ((window (frame-top-level-sheet frame)))
+              (wake-queue-reader
+               (sheet-event-queue window) reader
+               (make-instance 'lambda-event :sheet window
+                              :thunk (lambda ()
+                                       (when (queue-listen (frame-command-queue frame))
+                                         (note-command-ready frame ptype)))))))))))
 
 (defmethod execute-frame-command ((frame standard-application-frame) command)
   (check-type command cons)
@@ -1548,8 +1573,8 @@ frames and will not have focus.
 
 (defmethod reset-frame (frame &rest client-settings)
   (loop for (setting value) on client-settings by #'cddr
-        do (setf (client-setting frame setting) value)))
-
+        do (setf (client-setting frame setting) value))
+  (note-client-settings-changed (frame-manager frame) frame client-settings))
 
 (defmethod frame-document-highlighted-presentation
     ((frame standard-application-frame) presentation input-context

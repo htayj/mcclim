@@ -480,6 +480,20 @@ UNDO and show LAYOUT with the panes that the frame has then, in a window of the 
   (when-let ((top-level-sheet (frame-top-level-sheet frame)))
     (setf (sheet-pretty-name top-level-sheet) new-value)))
 
+(defmethod note-client-settings-changed
+    ((fm standard-frame-manager) (frame standard-application-frame) client-settings)
+  (declare (ignore fm))
+  (destructuring-bind (&key title width height &allow-other-keys) client-settings
+    (when title
+      (setf (frame-pretty-name frame) title))
+    (when-let ((sheet (and (or width height) (frame-top-level-sheet frame))))
+      (multiple-value-bind (old-width old-height) (bounding-rectangle-size (sheet-region sheet))
+        (multiple-value-bind (min-width min-height max-width max-height)
+            (window-size-limits sheet old-width old-height)
+          (layout-frame frame
+                        (clamp (or width old-width) min-width max-width)
+                        (clamp (or height old-height) min-height max-height)))))))
+
 (defmethod note-frame-icon-changed
     ((fm standard-frame-manager) (frame standard-application-frame) new-value)
   (declare (ignore fm))

@@ -1,0 +1,11 @@
+(in-package #:gui-driver)
+
+(defun exercise ()
+  (wait-for-log "READY")
+  (dolist (name '("First busy window" "Second busy window"))
+    (let ((window (wait-until (lambda () (first (xd "search" "--onlyvisible" "--name" name))))))
+      (assert window)
+      (xd (if (window-manager) "windowactivate" "windowfocus") window)
+      (settle)))
+  (xd "type" "--delay" 25 "ab")
+  (xd "key" "Return"))
