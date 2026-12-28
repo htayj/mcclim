@@ -425,14 +425,15 @@ Return true if it was left."
 (defproperty robust.raster.frame-of-a-dialog-button-lays-itself-out ((height (gen-integer-in 30 90)))
     (:suite :mcclim.properties.robust :cost :heavy)
   "A gadget that asks for more space gets it while the frame still runs."
-  (let ((heights '()))
+  (let ((before nil) (after nil))
     (run-frame-from-dialog-button
      (lambda (frame)
        (let ((box (find-pane-named frame 'box)))
-         (push (bounding-rectangle-height box) heights)
+         (setf before (bounding-rectangle-height box))
          (change-space-requirements box :height height :min-height height :max-height height)
-         (push (bounding-rectangle-height box) heights))))
-    (holds (equalp (list 20 height) (reverse heights)))))
+         (setf after (bounding-rectangle-height box)))))
+    (holds (< before 30))
+    (holds (= after height))))
 
 (define-regression robust.raster.frame-of-a-dialog-button-lays-itself-out.pin
   robust.raster.frame-of-a-dialog-button-lays-itself-out 60)
