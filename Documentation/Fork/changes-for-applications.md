@@ -586,6 +586,7 @@ All are in `CLIM` unless a package is named.
 - **Sizes for one layout:** an element of `:layouts` can end with lists such as `(a :height 40)`. The
   pane `a` has that size in this layout and its own again in the next. (F)
 - **A pattern or a pixmap as a label** is drawn by the buttons and by label panes. (F)
+- **An option pane without `:items`** can be laid out. It was an error. (F)
 - **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
 - **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and
   `with-sheet-medium` take it as any sheet, and it can be the associated window of `with-menu` and
