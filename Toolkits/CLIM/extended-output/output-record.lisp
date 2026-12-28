@@ -181,7 +181,12 @@ or (SLOT-NAME SLOT-P)."
     :accessor output-history-lock-owner)
    (lock-state
     :initform nil
-    :accessor output-history-lock-state)))
+    :accessor output-history-lock-state)
+   (window-to-reset-p
+    :initform nil
+    :accessor output-history-window-to-reset-p
+    :documentation "Whether the process that has the lock takes the options of another one from
+the medium of the window when it releases the lock.")))
 
 (defun find-output-record-sheet (record)
   "Walks up the parents of RECORD, searching for an output history from which

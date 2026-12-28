@@ -191,6 +191,37 @@ those for other panes, and flushes then. `Tests/locks/deferred.lisp` redisplays 
 a new body that asks for nothing else, forces, finishes, or finishes another pane. On
 `ca6cdf824` each of the four painted twice.
 
+## The options of the window's medium
+
+All processes draw unrecorded output through the one medium of the window, and a repaint sets
+its clip and transformation there too. Whoever saves and puts back these options without a
+lock can save those of another process and leave them for good. `medium-clear-area` was the
+worst case: with a translated stream, a repaint that began during the clearing kept the
+translation, and every later repaint put it back again.
+
+Short work takes the history lock around all of it: `medium-clear-area`,
+`window-erase-viewport`, the outline while dragging and `replay` called by a program. Output
+that waits is forced before the clearing takes the lock. Otherwise it would be painted over it.
+
+A body of the program must not run under that lock. `climi::call-with-window-options` takes it
+only to set and to put back the options:
+
+- It waits for a busy history only if the process holds no other one. Waiting with another
+  history could close a ring, and the error would come while the options are put back. So it
+  tries once then, and goes on without the lock.
+- The outermost call in a process leaves the plain options, because what it found can belong
+  to another process. If the history is busy it does not wait. It marks the history, and the
+  owner takes the options away after releasing the lock. A call inside of another one of the
+  same process puts back what it found.
+- A repaint starts with the plain options and puts back what it found, since the program that
+  set them may still be drawing. If that one has ended meanwhile, its mark is still there.
+
+Two limits remain. A body that starts while its process holds another history can change the
+clip of a repaint that is running, and can lose its own options when that repaint ends. Two
+processes that draw unrecorded at the same time can draw with each other's options. Only a
+medium for each process would mend that. `with-drawing-options` in an unrecorded body still
+saves and puts back all options without a lock.
+
 ## Nested displays
 
 An `updating-output` body edits records that are still attached to a live tree. Unlocking
@@ -235,6 +266,10 @@ function takes it under a history, the application itself must change the order.
   test failed. The replays `redisplay.paints-its-region-once:2553:1:2` and
   `repaint.a-command-paints-a-pane-once:2553:7:10` failed before and pass, and the planted
   run of the redisplay suite passes.
+- With the options of the window's medium under the lock all 214 checks of `:mcclim.locks`
+  passed, none skipped. Each of six planted defects fails at least one of the ten new tests:
+  nothing left to the owner, never waiting, waiting with another history, a repaint that
+  keeps the options, one that always puts back the plain ones, and the old clearing.
 - The focused runs loaded `mcclim/test` and checked its source directory. No full
   suites, GUI replays or second Lisp implementation were run here. The two speed
   measurements below are separate from these tests.
