@@ -83,13 +83,16 @@ style reaches the medium."
       (skip "gs is not on PATH")))
 
 (test ledger.device-fonts.on-two-pages
-  "The program of a font that several pages use is in the document once."
+  "The program of a font is in the document once, for several pages and sizes."
   (call-with-box-font
    (lambda (style)
      (let* ((document (write-document :ps (lambda (stream)
-                                            (let ((style (funcall style stream 40)))
+                                            (let ((styles (list (funcall style stream 40)
+                                                                (funcall style stream 20))))
                                               (dotimes (index 2)
-                                                (draw-text* stream "ab" 20 100 :text-style style)
+                                                (dolist (style styles)
+                                                  (draw-text* stream "ab" 20 100
+                                                              :text-style style))
                                                 (new-page stream))))))
             (first (search "/Boxes exch definefont" document)))
        (is-true first)

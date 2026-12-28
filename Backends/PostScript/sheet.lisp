@@ -26,6 +26,9 @@
 
 (in-package #:clim-postscript)
 
+(defun device-font-postscript-name (text-style)
+  (%font-name-postscript-name (clim-internals::device-font-name text-style)))
+
 (defun write-font-to-postscript-stream (stream text-style)
   (with-open-file (font-stream
                    (clim-postscript-font:postscript-device-font-name-font-file
@@ -34,7 +37,8 @@
                    :external-format :latin-1)
     (let ((font (make-string (file-length font-stream))))
       (read-sequence font font-stream)
-      (write-string font (medium-drawable stream)))))
+      (format (medium-drawable stream) "%%BeginResource: font ~A~%~A~&%%EndResource~%"
+              (device-font-postscript-name text-style) font))))
 
 (defmethod invoke-with-output-to-drawing-stream
     (continuation (port (eql :ps)) file-stream &rest args
@@ -94,6 +98,9 @@
                          width height
                          (if (listp paper) "Custom" paper)
                          width height)))
+           (format file-stream "~@[%%DocumentSuppliedResources: ~{font ~A~%~^%%+ ~}~]"
+                   (mapcar #'device-font-postscript-name
+                           (clim-postscript-font:device-fonts stream)))
            (format file-stream "%%DocumentNeededResources: (atend)~@
                                            %%EndComments~%~%")
            (write-postscript-dictionary file-stream)
@@ -158,7 +165,8 @@
 (defmethod clim-postscript-font:device-fonts ((stream postscript-stream))
   (with-output-recording-options (stream :draw t :record nil)
     (with-sheet-medium (medium stream)
-      (clim-postscript-font:device-fonts medium))))
+      (remove-duplicates (clim-postscript-font:device-fonts medium)
+                         :key #'device-font-postscript-name :test #'string=))))
 
 
 ;;; Output Protocol

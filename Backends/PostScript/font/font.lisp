@@ -283,14 +283,13 @@ font FONT-INFO has no glyph for it, or NIL.")
          (metrics-key (font-name-metrics-key font-name)))
     (text-size-in-font metrics-key size string start end medium)))
 
-(defmethod invoke-with-text-style :around
-    ((medium postscript-font-medium)
-     continuation
-     (text-style clim-internals::device-font-text-style))
-  (declare (ignore continuation))
-  (unless (member text-style (device-fonts medium))
-    (push text-style (device-fonts medium)))
-  (call-next-method))
+(defmethod (setf medium-text-style) :after (text-style (medium postscript-font-medium))
+  (when (device-font-text-style-p text-style)
+    (pushnew text-style (device-fonts medium))))
+
+(defmethod (setf medium-default-text-style) :after (text-style (medium postscript-font-medium))
+  (when (device-font-text-style-p text-style)
+    (pushnew text-style (device-fonts medium))))
 
 (defmethod make-device-font-text-style ((port postscript-font-port) font-name)
   (check-type font-name postscript-device-font-name)
