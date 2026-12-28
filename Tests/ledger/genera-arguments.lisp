@@ -906,3 +906,18 @@
     (with-input-from-string (stream (format nil "x~%2"))
       (is (eq :error (next stream 'integer)))
       (is (equal (format nil "~%2") (remaining stream))))))
+
+(test ledger.catch-abort-gestures.format-arguments
+  "The first argument is a format string with its arguments, as on Genera."
+  (is (equal '(2 3) (multiple-value-list (catch-abort-gestures ("Leave ~A" 1) (values 2 3)))))
+  (is (equal "Leave 1"
+             (catch-abort-gestures ("Leave ~A" 1)
+               (princ-to-string (find-restart 'abort)))))
+  (signals error (macroexpand-1 '(catch-abort-gestures "Leave" 1)))
+  (signals error (macroexpand-1 '(catch-abort-gestures () 1))))
+
+(test ledger.with-aligned-prompts.computed-keyword
+  "The options are evaluated, so the name of one can be computed."
+  (let ((key :align-prompts))
+    (is (equal '(1 2) (multiple-value-list
+                       (with-aligned-prompts (*standard-input* key :right) (values 1 2)))))))

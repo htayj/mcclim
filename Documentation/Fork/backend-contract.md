@@ -252,7 +252,7 @@ class; `Tools/conformance/run` finds `clx-pixmap`, `image-pixmap-mixin`,
 
 | Function | Values and meaning | Need |
 |---|---|---|
-| `make-frame-manager (port)` | default: a `standard-frame-manager`. CLX and Null have classes of their own | may |
+| `make-frame-manager (port &key palette &allow-other-keys)` | default: a `standard-frame-manager` with `:palette`. CLX and Null have classes of their own. A method must accept `&key` | may |
 | `find-concrete-pane-class (frame-manager pane-type &optional errorp)` | the class a pane type stands for. CLX adds `mirrored-sheet-mixin` to it according to `:mirroring` in the server path (`:single`, the default, `:full`, `:random` or a function). This is the only way a backend chooses which sheets have mirrors | may |
 | `adopt-frame :after (frame-manager frame)` | CLX sets window type, size hints and the transient parent here, and maps a menu | may |
 | `note-space-requirements-changed (sheet pane)` | Null stops it at its graft | may |
@@ -482,7 +482,7 @@ Everything in section 2 beyond the list above is the choice of an implementation
 
 `$FRANZ/silica` [read]. The parity data: `Documentation/Fork/parity/synthesis/divergences.md`,
 part C, lists 199 names of `CLIM-SILICA` that the fork does not export; it was
-written when the fork had no such package. The package now exists and exports 42
+written when the fork had no such package. The package now exists and exports 49
 names (`Silex/system/packages.lisp`), none of them from the port layer besides
 `find-port-type`, `make-medium`, `make-frame-manager`, `raise-mirror`,
 `bury-mirror` and `invoke-with-output-to-pixmap`.

@@ -53,6 +53,7 @@ and raster images are for output.
   | `text-style-mapping` and its setter | `&optional character-set window` | G |
   | `menu-choose-from-drawer` | `:leave-menu-visible`, `:menu-type` | G |
   | `note-output-record-child-changed`, `propagate-output-record-changes` | the five lists as optional arguments, no `:difference-set` | G |
+  | `clim-backend:make-frame-manager` | `&key &allow-other-keys`; `:palette` is the palette of the manager | G, F |
 
 - **Presentation methods have the names of Genera.** (G) The internal functions with `%` in their
   names are gone. Do: use `define-presentation-method`, or `present-method` and the like.
@@ -574,6 +575,25 @@ All are in `CLIM` unless a package is named.
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
   `(setf clim-silica:gadget-columns)`, `(setf clim-silica:gadget-lines)`. (own; Genera stores the value)
+- **Other contents for a scroller:** `(setf (silica:pane-contents scroller) pane)` shows PANE from its
+  upper left corner. It must not have a parent. The old contents can be put back later. If a named
+  pane comes or goes, `frame-current-panes`, `frame-standard-output` and `frame-standard-input` are
+  found anew, as for another layout. (own; Franz stores the value)
+- **`(setf silica:scroller-pane-vertical-scroll-bar)`** and the one for `horizontal` take a scroll bar,
+  which then scrolls the contents, or `nil` for none. They show at once. (own; Franz stores the value)
+- **`window-label` and its setter:** the label of a pane that was made with `:label`, or the title of a
+  window. A new label shows at once; a pane with neither stays as it is. (own; on Genera it is always
+  `nil`)
+- **`(setf frame-state)`** calls `enable-frame`, `disable-frame`, `shrink-frame` or `disown-frame`.
+  `(setf viewport-viewport-region)` scrolls to the upper left corner of the region. (own)
+- **Pointer:** `silica:pointer-x-position`, `silica:pointer-y-position`, and both with `native`, read
+  and move the pointer; to change both coordinates use `(setf (pointer-position pointer) (values x y))`,
+  which moves it once. `(setf stream-primary-pointer)` gives a stream another pointer. (G, F)
+- **`silica:sheet-cursor`** and its setter are `sheet-pointer-cursor`, and
+  `silica:sheet-grabbed-pointer-cursor` is the cursor while the sheet has grabbed the pointer. The
+  setters also work on a sheet that is in no window yet. (G, F)
+- **`silica:port-frame-managers`** and its setter: the frame managers of a port. (G)
+- **`:palette` of `find-frame-manager`** finds or makes a frame manager with that palette. (F)
 - **Colors and text style of a frame:** the options `:foreground`, `:background` and `:text-style` of
   `make-application-frame`, and `frame-foreground`, `frame-background` and `frame-text-style` with
   setters that show at once. Menus and dialogs of the frame follow. (S, F)
@@ -588,7 +608,7 @@ All are in `CLIM` unless a package is named.
 - **Gadgets:** `gadget-current-selection`, `bulletin-board`, `:show-as-default`, `iconic-view`. (F, S)
 - **Focus:** `:focus-in-callback` and `:focus-out-callback` of text fields and editors,
   `note-sheet-gain-focus`, `note-sheet-lose-focus`. (F)
-- **Package `CLIM-SILICA`,** nickname `SILICA`: 42 names for ported code, such as
+- **Package `CLIM-SILICA`,** nickname `SILICA`: 49 names for ported code, such as
   `silica:standard-sheet`, `silica:pane-contents` and `silica:viewport-contents-extent`. (G, F)
 - **Progress:** `noting-progress`, `note-progress`, `dolist-noting-progress`. (G)
 - **Activities:** `activity`, `activity-frame`, `start-application-frame`. (G)
