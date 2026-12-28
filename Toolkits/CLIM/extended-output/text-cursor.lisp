@@ -19,6 +19,10 @@
    (dy :initarg :y-offset :accessor cursor-offset-y)
    (ex :initarg :x-extent :accessor cursor-extent-x)
    (ey :initarg :y-extent :accessor cursor-extent-y)
+   (line-size :initform 0 :accessor cursor-line-size
+              :documentation "What the next line break passes at least.")
+   (used-line :initform nil :accessor cursor-used-line
+              :documentation "The place of a line that has text from before the current indentation.")
    ;; XXX what does "cursor is active" mean?
    ;; It means that the sheet (stream) updates the cursor, though currently the
    ;; cursor appears to be always updated after stream text operations. -- moore
@@ -134,7 +138,8 @@ has it."
 (defun update-cursor (target source)
   (setf (cursor-position target) (cursor-position source)
         (cursor-offset target) (cursor-offset source)
-        (cursor-extent target) (cursor-extent source))
+        (cursor-extent target) (cursor-extent source)
+        (cursor-line-size target) (cursor-line-size source))
   target)
 
 (defun increment-cursor-position (cursor dx dy)
@@ -150,7 +155,8 @@ has it."
   `(letf ((#1=(cursor-visibility ,cursor) #1#)
           (#2=(cursor-position ,cursor)   #2#)
           (#3=(cursor-offset ,cursor)     #3#)
-          (#4=(cursor-extent ,cursor)     #4#))
+          (#4=(cursor-extent ,cursor)     #4#)
+          (#5=(cursor-line-size ,cursor)  #5#))
      ,@body))
 
 (defmethod bounding-rectangle* ((cursor standard-text-cursor))

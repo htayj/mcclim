@@ -65,7 +65,9 @@
 
 (defmethod* (setf stream-cursor-position) (x y (stream standard-extended-output-stream))
   (stream-close-text-output-record stream)
-  (setf (cursor-position (stream-text-cursor stream)) (values x y)))
+  (let ((cursor (stream-text-cursor stream)))
+    (empty-stream-cursor stream cursor)
+    (setf (cursor-position cursor) (values x y))))
 
 (defmethod stream-baseline ((sheet standard-extended-output-stream))
   (let ((cursor (stream-text-cursor sheet)))
@@ -100,12 +102,38 @@
 (defun reset-stream-cursor (stream cursor)
   (setf (cursor-position cursor) (stream-cursor-initial-position stream)
         (cursor-offset cursor) (values 0 0)
-        (cursor-extent cursor) (values 0 0)))
+        (cursor-extent cursor) (values 0 0)
+        (cursor-line-size cursor) 0))
 
 (defun empty-stream-cursor (stream cursor)
   (declare (ignore stream))
   (setf (cursor-offset cursor) (values 0 0)
-        (cursor-extent cursor) (values 0 0)))
+        (cursor-extent cursor) (values 0 0)
+        (cursor-line-size cursor) 0))
+
+(defun line-size (stream)
+  "The size across the line of what the current line of STREAM holds so far."
+  (let ((cursor (stream-text-cursor stream)))
+    (multiple-value-bind (width height) (cursor-size cursor)
+      (max (cursor-line-size cursor)
+           (ecase (stream-page-direction stream)
+             ((:top-to-bottom :bottom-to-top) height)
+             ((:left-to-right :right-to-left) width))))))
+
+(defun line-used-p (stream)
+  "Whether the current line has text from before the current indentation, which may end exactly
+where the indentation begins."
+  (let* ((cursor (stream-text-cursor stream))
+         (used-line (cursor-used-line cursor)))
+    (and used-line (= used-line (nth-value 1 (cursor-position cursor))))))
+
+(defun note-line-used (stream)
+  (let ((cursor (stream-text-cursor stream)))
+    (setf (cursor-used-line cursor) (nth-value 1 (cursor-position cursor)))))
+
+(defun keep-line-size (stream size)
+  "Let the next line break of STREAM pass SIZE at least."
+  (maxf (cursor-line-size (stream-text-cursor stream)) size))
 
 (defmethod note-sheet-grafted :after ((stream standard-extended-output-stream))
   (reset-stream-cursor stream (stream-text-cursor stream)))
@@ -272,6 +300,7 @@
 
 (defmethod stream-start-line-p ((stream standard-extended-output-stream))
   (and (zerop (stream-text-offset stream (stream-text-cursor stream)))
+       (not (line-used-p stream))
        (let ((record (stream-current-text-output-record stream)))
          (or (null record)
              (emptyp (slot-value record 'records))))))

@@ -635,6 +635,9 @@
                                              (viewport-height port))))
     (medium-design-ink medium pattern*)))
 
+(defmethod medium-design-ink ((medium svg-medium) (design clime:transformed-design))
+  (compose-stencil medium design))
+
 (defmethod medium-design-ink ((medium svg-medium) (design climi::in-compositum))
   (let ((ink (climi::compositum-ink design))
         (mask (climi::compositum-mask design)))

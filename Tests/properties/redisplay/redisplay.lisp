@@ -693,6 +693,20 @@ the same text record."
        (after-cached (stream (first row) row)
          (redisplay-write-text stream (third row))
          (terpri stream))))
+    (:words
+     (dolist (row rows)
+       (after-cached (stream (first row) row)
+         (if (evenp (third row))
+             (surrounding-output-with-border (stream :padding 6)
+               (redisplay-write-text stream (third row)))
+             (redisplay-write-text stream (third row))))
+       (after-cached (stream (list :break (first row)) 0) (terpri stream))))
+    (:graphics
+     (dolist (row rows)
+       (after-cached (stream (first row) row)
+         (with-room-for-graphics (stream)
+           (draw-rectangle* stream 0 0 10 (* 10 (1+ (third row))))))
+       (after-cached (stream (list :break (first row)) 0) (terpri stream))))
     (:graph
      (format-graph-from-roots
       (list rows)
@@ -720,14 +734,7 @@ the same text record."
       (after-following stream following)
       (list after (redisplay-cursor stream)))))
 
-(defproperty redisplay.after-table.equals-plain-output
-    ((shape (gen-member :rows :columns :cells :whole :item-list :table-in-table :border
-                        :whole-border :graph :lines))
-     (following (gen-member :text :line :cached-line))
-     (document (gen-redisplay-document :kinds '(:text)))
-     (script (gen-redisplay-script :kinds '(:text))))
-    (:suite :mcclim.properties.redisplay :cost :heavy)
-  (classify shape)
+(defun check-after-display (shape following document script)
   (climi::with-port (port :raster :width 1 :height 1)
     (let ((stream (make-redisplay-stream port '(200 200)))
           (rows (realize document))
@@ -884,6 +891,24 @@ the same text record."
                                                           (redisplay-image fresh)))))
                      (destroy-redisplay-stream fresh))))))
         (destroy-redisplay-stream stream)))))
+
+(defproperty redisplay.after-table.equals-plain-output
+    ((shape (gen-member :rows :columns :cells :whole :item-list :table-in-table :border
+                        :whole-border :graph :lines))
+     (following (gen-member :text :line :cached-line))
+     (document (gen-redisplay-document :kinds '(:text)))
+     (script (gen-redisplay-script :kinds '(:text))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (classify shape)
+  (check-after-display shape following document script))
+
+(defproperty redisplay.after-high-line.equals-plain-output
+    ((shape (gen-member :words :graphics))
+     (document (gen-redisplay-document :kinds '(:text)))
+     (script (gen-redisplay-script :kinds '(:text))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (classify shape)
+  (check-after-display shape :cached-line document script))
 
 ;;; How often a redisplay paints
 

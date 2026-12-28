@@ -5,6 +5,43 @@
 
 (defvar *mcclim.design/foo*)
 
+(test design.contrasting-inks-limit
+  (let* ((limit (contrasting-inks-limit (make-instance 'basic-port)))
+         (inks (make-contrasting-inks limit)))
+    (is (>= limit 8))
+    (is (vectorp inks))
+    (is (= limit (length (remove-duplicates inks))))
+    (loop for ink across inks for i from 0
+          do (is (typep ink 'design))
+             (is-false (member ink (list +foreground-ink+ +background-ink+)))
+             (is (eq ink (make-contrasting-inks limit i))))
+    (setf (aref inks 0) nil)
+    (is-true (aref (make-contrasting-inks limit) 0))
+    (signals error (make-contrasting-inks (1+ limit)))))
+
+(test design.indirect-and-empty-inks
+  (let ((climi::*foreground-ink* +red+)
+        (climi::*background-ink* +blue+))
+    (flet ((rgba (design)
+             (multiple-value-list (color-rgba design))))
+      (is (equalp (rgba +red+) (rgba +everywhere+)))
+      (is (equalp (rgba +transparent-ink+) (rgba +nowhere+)))
+      (is (= 0 (opacity-value +nowhere+)))
+      (is (= 0 (opacity-value (compose-in +blue+ +nowhere+))))
+      (is (eq +blue+ (compose-out +blue+ +nowhere+)))
+      (is (eq +red+ (compose-in +red+ +background-ink+)))
+      (is (= 0 (opacity-value (compose-out +red+ +background-ink+))))
+      (is (eq +red+ (compose-over +foreground-ink+ +blue+)))
+      (is (equalp '(1 0 0 1/2) (rgba (compose-out +foreground-ink+ (make-opacity 1/2)))))
+      (is (equalp '(1/2 0 1/2 1)
+                  (rgba (design-ink (compose-over (make-opacity 1/2) +background-ink+) 0 0)))))))
+
+(test design.flipping-ink
+  (dolist (ink (list (make-flipping-ink +foreground-ink+ +background-ink+)
+                     (make-flipping-ink +background-ink+ +foreground-ink+)))
+    (is (eq +flipping-ink+ ink))
+    (is (eq ink (design-ink ink 2 -5)))))
+
 (test opacity-value.standard-color
   "Test that the standard-color is a solid design."
   (is (= 1 (opacity-value +red+))))
@@ -55,6 +92,29 @@
 
 (defun four-cells ()
   (make-pattern #2A((0 1) (2 3)) (list +red+ +green+ +blue+ +yellow+)))
+
+(test design.masked-pattern
+  (let* ((pattern (make-pattern #2A((0 1 0) (1 0 1)) (list +red+ +blue+)))
+         (mask (make-rectangle* 1 0 2 1))
+         (masked (compose-in pattern mask))
+         (moved (transform-region (make-translation-transformation 2 1) pattern)))
+    (is (= 3 (pattern-width masked)))
+    (is (= 2 (pattern-height masked)))
+    (is (equal '(1 0 2 1) (multiple-value-list (bounding-rectangle* masked))))
+    (is (equal '(".br" ".rb") (drawn-cells masked 3 2)))
+    (is (eq (pattern-array pattern) (pattern-array moved)))
+    (is (eq moved (effective-transformed-design moved)))))
+
+(test design.successive-transforms
+  (let* ((masked (compose-in (four-cells) (make-rectangle* 0 0 2 2)))
+         (move (make-translation-transformation 3 1))
+         (scale (make-scaling-transformation 2 3))
+         (moved (transform-region scale (transform-region move masked))))
+    (is (eq masked (transformed-design-design moved)))
+    (is (transformation-equal (compose-transformations scale move)
+                              (transformed-design-transformation moved)))
+    (is (equal '("rrgg" "rrgg" "rrgg" "bbyy" "bbyy" "bbyy")
+               (drawn-cells moved 4 6 :x 6 :y 3)))))
 
 (test design-ink.transformed-pattern.scaled
   "Each cell covers exactly its pixels, and nothing outside of the pattern."

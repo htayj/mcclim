@@ -261,6 +261,15 @@
 (defmethod text-style-components ((text-style device-font-text-style))
   (values :device :device :device))
 
+(defmethod text-style-family ((style device-font-text-style))
+  (nth-value 0 (text-style-components style)))
+
+(defmethod text-style-face ((style device-font-text-style))
+  (nth-value 1 (text-style-components style)))
+
+(defmethod text-style-size ((style device-font-text-style))
+  (nth-value 2 (text-style-components style)))
+
 (defmethod text-style-mapping
     ((port port) (text-style text-style) &optional character-set window)
   (declare (ignore port character-set window))

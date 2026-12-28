@@ -122,6 +122,11 @@ interface management system."
                              (:file "text-selection")
                              (:file "degraft-toolkit")
                              (:file "frame-flush")
+                             (:module "locks"
+                              :serial t
+                              :components ((:file "ports")
+                                           (:file "queues")
+                                           (:file "input")))
                              (:file "text-formatting")
                              (:file "text-styles")
                              (:file "setf-star")
@@ -246,6 +251,7 @@ interface management system."
                               :components ((:file "model")
                                            (:file "transforms")
                                            (:file "regions")
+                                           (:file "curves")
                                            (:file "bounding-rectangles")
                                            (:file "planted")
                                            (:file "regressions")))
@@ -354,7 +360,8 @@ interface management system."
                                            (:file "thread-repaint")
                                            (:file "layouts")
                                            (:file "redefinition")
-                                           (:file "dialogs")))
+                                           (:file "dialogs")
+                                           (:file "processes")))
                              (:module "backend"
                               :serial t
                               :components ((:file "subjects")

@@ -59,8 +59,33 @@
     ((port sdl2-port) (sheet mirrored-sheet-mixin) region)
   (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h) region
     (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+      (when (sdl2-mirror-limits mirror)
+        (tell-size-limits mirror sheet w h))
       (change-window-size mirror x1 y1 w h))
     (values x1 y1 x2 y2)))
+
+(defun tell-size-limits (mirror sheet width height)
+  "Tell the window manager how small and how large the user can make the window of SHEET."
+  (when (and (typep sheet 'climi::top-level-sheet-pane)
+             (not (typep sheet 'unmanaged-sheet-mixin)))
+    (multiple-value-bind (min-width min-height max-width max-height)
+        (climi::window-size-limits sheet width height)
+      (limit-window-size mirror
+                         (max 1 (floor min-width)) (max 1 (floor min-height))
+                         (max 1 (ceiling max-width)) (max 1 (ceiling max-height))))))
+
+(defmethod note-size-limits-changed ((port sdl2-port) (sheet climi::top-level-sheet-pane))
+  (let ((mirror (sheet-direct-mirror sheet)))
+    (when (sdl2-mirror-limits mirror)
+      (with-bounding-rectangle* (:width width :height height) sheet
+        (tell-size-limits mirror sheet width height)))))
+
+;;; The limits are told first when the window is about to be shown and has its size.
+(defmethod enable-mirror :before ((port sdl2-port) (sheet climi::top-level-sheet-pane))
+  (alx:when-let ((mirror (sheet-direct-mirror sheet)))
+    (unless (sdl2-mirror-limits mirror)
+      (with-bounding-rectangle* (:width width :height height) sheet
+        (tell-size-limits mirror sheet width height)))))
 
 (defmethod enable-mirror ((port sdl2-port) (sheet mirrored-sheet-mixin))
   (alx:when-let ((window (sheet-direct-mirror sheet)))
@@ -226,6 +251,28 @@ window belongs until then."
         (alx:when-let ((event (window-configuration (sdl2-mirror-sheet mirror))))
           (distribute-event *sdl2-port* event))))))
 
+;;; SDL2 refuses a smallest size above the largest one. With each limit it also asks for the last
+;;; size again, so only a limit that changes is told, and before a new size.
+(define-sdl2-request limit-window-size (mirror min-width min-height max-width max-height)
+  (with-existing-window (window mirror)
+    (destructuring-bind (&optional old-min-width old-min-height old-max-width old-max-height)
+        (sdl2-mirror-limits mirror)
+      (flet ((tell-smallest ()
+               (unless (and (eql min-width old-min-width) (eql min-height old-min-height))
+                 (sdl2-ffi.functions:sdl-set-window-minimum-size window min-width min-height)))
+             (tell-largest (width height)
+               (sdl2-ffi.functions:sdl-set-window-maximum-size window width height)))
+        (when (and old-max-width
+                   (or (< old-max-width min-width) (< old-max-height min-height)))
+          (setf old-max-width (max old-max-width max-width)
+                old-max-height (max old-max-height max-height))
+          (tell-largest old-max-width old-max-height))
+        (tell-smallest)
+        (unless (and (eql max-width old-max-width) (eql max-height old-max-height))
+          (tell-largest max-width max-height)))
+      (setf (sdl2-mirror-limits mirror)
+            (list min-width min-height max-width max-height)))))
+
 (defvar *show-order* 0)
 
 (define-sdl2-request hide-window (mirror)
@@ -263,10 +310,13 @@ window belongs until then."
     (forget-geometry mirror)
     (sdl2-ffi.functions:sdl-restore-window window)))
 
-;;; Specified by SDL2 but doesn't seem to work on X11.
 (define-sdl2-request raise-window (mirror)
   (with-existing-window (window mirror)
-    (sdl2-ffi.functions:sdl-raise-window window)))
+    (let ((hint "SDL_WINDOW_ACTIVATE_WHEN_RAISED"))
+      ;; Otherwise SDL2 also takes the keyboard from the window that the user works in.
+      (sdl2-ffi.functions:sdl-set-hint hint "0")
+      (unwind-protect (sdl2-ffi.functions:sdl-raise-window window)
+        (sdl2-ffi.functions:sdl-set-hint hint "1")))))
 
 ;;; SDL2 has no function for this, so X is asked directly.
 (define-sdl2-request bury-window (mirror)

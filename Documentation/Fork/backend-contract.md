@@ -115,9 +115,10 @@ The frame manager decides which panes are such classes (2.9).
 | `set-mirror-geometry (port sheet region)` | asks for a place and size in the coordinates of the parent mirror (of the screen for a top-level sheet). The region may have fractions. Returns four edges, which the core stores as `sheet-mirror-geometry`. Every backend returns the edges it was given, not those the window got, so that slot holds fractions [run: 134.643] | must for windows | F |
 | `put-mirror-geometry (port sheet region)` | called in place of the former when the change came from a configuration event. Returns the edges. `Extensions/render` hangs the resize of its image on both | may | the process that handles the event |
 | `move-mirror-pixels (port sheet x1 y1 x2 y2 dx dy)` | copies that rectangle of the mirror by dx dy and returns true, or returns false and changes nothing. Default false. The mirror is locked | may | F |
-| `raise-mirror`, `bury-mirror (port sheet)` | stacking. No default method: an error on a backend without one | must for windows | F |
+| `raise-mirror`, `bury-mirror (port sheet)` | stacking. The keyboard stays with the window that has it. No default method: an error on a backend without one | must for windows | F |
 | `set-mirror-name (port sheet name)`, `set-mirror-icon (port sheet icon)` | title and icon of a top-level sheet. No default method | must for windows | F |
 | `shrink-mirror (port sheet)` | iconify. No default method | must for windows | F |
+| `note-size-limits-changed (port sheet)` | called after a top-level sheet was laid out. Tells the window manager the smallest and the largest size that `climi::window-size-limits` gives for the present size. The default does nothing. CLX and SDL2 also tell the limits in `set-mirror-geometry`, before the new size | may | |
 | `unshrink-mirror (port sheet)` | only SDL2 has a method, and nothing calls it: a shrunk frame is enabled again through `enable-mirror` | unused | |
 | `set-sheet-pointer-cursor (port sheet cursor)` | show this cursor over the mirror; `cursor` is a keyword, and a pattern on SDL2. Default: a warning | may | E and F |
 

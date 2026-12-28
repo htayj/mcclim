@@ -191,35 +191,10 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (%queue-read queue))
 
 (defmethod queue-read-or-wait ((queue simple-queue) timeout wait-function)
-  (do-port-force-output queue)
-  ;; Preemptive check (timeout may be past due or wait-function may
-  ;; already return true). -- jd 2020-01-22
-  (check-schedule queue)
-  (multiple-value-bind (available reason)
-      (queue-process-next-event queue :timeout 0 :wait-function wait-function)
-    (declare (ignore available))
-    (cond ((eq reason :wait-function)
-           (return-from queue-read-or-wait
-             (values nil :wait-function)))
-          ((queue-head queue)
-           (return-from queue-read-or-wait
-             (%queue-read queue)))))
-  (loop
-    with timeout-time = (and timeout (+ timeout (now)))
-    do (cond ((maybe-funcall wait-function)
-              (return (values nil :wait-function)))
-             ((queue-head queue)
-              (return (%queue-read queue)))
-             ((and timeout-time (> (now) timeout-time))
-              (return (values nil :timeout)))
-             ((multiple-value-bind (available reason)
-                  (let* ((schedule-time (event-schedule-time queue))
-                         (decay (compute-decay timeout-time schedule-time)))
-                    (queue-process-next-event
-                     queue :timeout decay :wait-function wait-function))
-                (when (null available)
-                  (return (values nil reason)))))
-             (t (check-schedule queue)))))
+  (multiple-value-bind (available reason) (queue-listen-or-wait queue timeout wait-function)
+    (if available
+        (%queue-read queue)
+        (values nil reason))))
 
 (defmethod queue-append ((queue simple-queue) item)
   (flet ((event-delete-if (predicate)
@@ -359,14 +334,16 @@ sheet is not grafted: then only a scheduled event can still arrive."
               (return t))
              ((and timeout-time (> (now) timeout-time))
               (return (values nil :timeout)))
-             ((multiple-value-bind (available reason)
-                  (let* ((schedule-time (event-schedule-time queue))
-                         (decay (compute-decay timeout-time schedule-time)))
-                    (queue-process-next-event
-                     queue :timeout decay :wait-function wait-function))
-                (when (null available)
-                  (return (values nil reason)))))
-             (t (check-schedule queue)))))
+             (t
+              (let* ((alarm (event-schedule-time queue))
+                     (delay (compute-decay timeout-time alarm)))
+                (multiple-value-bind (available reason)
+                    (queue-process-next-event queue :timeout delay :wait-function wait-function)
+                  (unless (or available
+                              (and (eq reason :timeout) alarm
+                                   (or (null timeout-time) (<= alarm timeout-time))))
+                    (return (values nil reason))))
+                (check-schedule queue))))))
 
 (defmethod queue-listen ((queue simple-queue))
   (do-port-force-output queue)
@@ -385,22 +362,25 @@ sheet is not grafted: then only a scheduled event can still arrive."
    (processes :initform (make-condition-variable)
               :accessor queue-processes
               :documentation "Condition variable for waiting processes")
+   (waiters :initform 0 :accessor queue-waiters)
    (schedule-lock :initform (make-lock "Event queue schedule")
                   :reader schedule-queue-lock
                   :documentation "Protects SCHEDULE-TIME and SCHEDULE slots.")))
 
+(defun wait-for-queue-change (queue delay)
+  (incf (queue-waiters queue))
+  (unwind-protect
+       (condition-wait (queue-processes queue) (queue-lock queue) delay)
+    (decf (queue-waiters queue))))
+
 (defmethod queue-read ((queue concurrent-queue))
   (do-port-force-output queue)
-  (let ((lock (queue-lock queue))
-        (cv (queue-processes queue)))
-    (loop
-       (check-schedule queue)
-       (with-lock-held (lock)
-         (if-let ((result (%queue-read queue)))
-           (return result)
-           (let* ((schedule-time (event-schedule-time queue))
-                  (decay (compute-decay nil schedule-time)))
-             (condition-wait cv lock decay)))))))
+  (loop
+    (check-schedule queue)
+    (with-lock-held ((queue-lock queue))
+      (if-let ((result (%queue-read queue)))
+        (return result)
+        (wait-for-queue-change queue (compute-decay nil (event-schedule-time queue)))))))
 
 (defmethod queue-drain ((queue concurrent-queue))
   (do-port-force-output queue)
@@ -414,26 +394,35 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (with-lock-held ((queue-lock queue))
     (%queue-read queue)))
 
-(defmethod queue-read-or-wait ((queue concurrent-queue)
-                                     timeout wait-function)
+(defun wait-for-queued-event (queue timeout wait-function readp)
   (do-port-force-output queue)
-  ;; We need to LOOP because of possible spurious wakeup (sbcl/bt quirk).
-  (loop
-     with lock = (queue-lock queue)
-     with cv = (queue-processes queue)
-     with timeout-time = (and timeout (+ timeout (now)))
-     with event = nil
-     do (check-schedule queue)
-        (when (maybe-funcall wait-function)
-          (return (values nil :wait-function)))
+  (let ((deadline (and timeout (+ timeout (now))))
+        (lock (queue-lock queue))
+        (pass-wakeup nil))
+    (unwind-protect
+         (loop
+           (check-schedule queue)
+           (when (maybe-funcall wait-function)
+             (return (values nil :wait-function)))
+           (with-lock-held (lock)
+             (when (queue-head queue)
+               (unless readp (return t))
+               (setf pass-wakeup nil)
+               (return (%queue-read queue)))
+             (when (and deadline (> (now) deadline))
+               (return (values nil :timeout)))
+             (let ((delay (compute-decay deadline (event-schedule-time queue))))
+               (when (and wait-function (not readp))
+                 (setf delay (min 0.01 (or delay 0.01))))
+               (wait-for-queue-change queue delay)
+               (setf pass-wakeup (plusp (queue-waiters queue))))))
+      (when pass-wakeup
         (with-lock-held (lock)
-          (cond ((setf event (%queue-read queue))
-                 (return event))
-                ((and timeout-time (> (now) timeout-time))
-                 (return (values nil :timeout))))
-          (let* ((schedule-time (event-schedule-time queue))
-                 (decay (compute-decay timeout-time schedule-time)))
-            (condition-wait cv lock decay)))))
+          (when (plusp (queue-waiters queue))
+            (condition-notify (queue-processes queue))))))))
+
+(defmethod queue-read-or-wait ((queue concurrent-queue) timeout wait-function)
+  (wait-for-queued-event queue timeout wait-function t))
 
 (defmethod queue-append ((queue concurrent-queue) item)
   (declare (ignore item))
@@ -456,44 +445,28 @@ sheet is not grafted: then only a scheduled event can still arrive."
 (defmethod queue-peek-if (predicate (queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (with-lock-held ((queue-lock queue))
-    (find-if predicate (queue-head queue))))
+  (find-if predicate (with-lock-held ((queue-lock queue))
+                       (copy-list (queue-head queue)))))
 
 (defmethod queue-peek-discarding (predicate (queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (with-lock-held ((queue-lock queue))
-    (%queue-peek-discarding predicate queue)))
-
-(defmethod queue-listen-or-wait
-    ((queue concurrent-queue) timeout wait-function)
-  (do-port-force-output queue)
-  ;; We need to LOOP because of possible spurious wakeup (sbcl/bt quirk).
+  ;; A predicate can itself read or prepend. Only discard the head we tested.
   (loop
-     with lock = (queue-lock queue)
-     with cv = (queue-processes queue)
-     with timeout-time = (and timeout (+ timeout (now)))
-     do (check-schedule queue)
-        (when (maybe-funcall wait-function)
-          (return (values nil :wait-function)))
-        (with-lock-held (lock)
-          (cond ((queue-head queue)
-                 (return t))
-                ((and timeout-time (> (now) timeout-time))
-                 (return (values nil :timeout)))
-                (wait-function
-                 ;; We CLAMP decay when wait-function is present to
-                 ;; ensure that we don't get stuck until next event
-                 ;; arrives (or the timeout happens). It is busy wait
-                 ;; with a lousy grain. -- jd 2019-06-06
-                 (if-let ((decay (compute-decay timeout-time
-                                                (event-schedule-time queue))))
-                   (condition-wait cv lock (min 0.01 decay))
-                   (condition-wait cv lock 0.01)))
-                (t
-                 (let ((decay (compute-decay timeout-time
-                                             (event-schedule-time queue))))
-                   (condition-wait cv lock decay)))))))
+    (multiple-value-bind (head item)
+        (with-lock-held ((queue-lock queue))
+          (let ((head (queue-head queue)))
+            (values head (first head))))
+      (unless head (return nil))
+      (let ((keep (funcall predicate item)))
+        (with-lock-held ((queue-lock queue))
+          (when (and (eq head (queue-head queue)) (eq item (first head)))
+            (if keep
+                (return item)
+                (%queue-read queue))))))))
+
+(defmethod queue-listen-or-wait ((queue concurrent-queue) timeout wait-function)
+  (wait-for-queued-event queue timeout wait-function nil))
 
 (defmethod queue-listen ((queue concurrent-queue))
   (do-port-force-output queue)

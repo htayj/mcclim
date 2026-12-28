@@ -54,6 +54,7 @@ Property names are without `robust.null.` or `robust.raster.`.
 | `graph-is-drawn-at-once` | A graph drawn by a command into the interactor lacks some pixels until a repaint. No fault is needed | Not traced. One node is right, two levels are not | Window equals repaint |
 | `translated-text-is-drawn-at-once` | The same for text inside `with-translation` | Not traced | Window equals repaint |
 | `fault-two-frames scrolled` (CLX) | A scrolling interactor draws over the border above it, one row high | Not traced. Clearing the pane does not mend it; a repaint of the window does | Window equals repaint |
+| Small letters before large ones | On one line, letters written before an `indenting-output` or an `updating-output` keep their baseline if larger letters follow inside it; they stand too high. Found by `formatting.indenting.keeps-line-heights`, which begins large letters on a new line for this reason | Each text record places its own letters; one that is closed does not move, `finish-text-output-record` in `Toolkits/CLIM/extended-output/record-stream.lisp` | One baseline for the line, as without the indentation. Not asked on Genera |
 
 Causes come from backtraces and reading the code. No fix was tried.
 
@@ -148,6 +149,29 @@ The forms and answers are in `Tests/properties/robust/genera`, `fault-*` and
 out of a dialog, the state of the stream is the same as before. After a menu one more
 frame is listed, and no more after two further menus.
 
+### Disabling and restarting processes
+
+`disable-process`, `enable-process` and `restart-process` only signal an error in the fork. The
+specification has all three and does not allow that. Genera (CLIM 72.0) answers in `processes.lisp`
+and `processes.expected`:
+
+- Calls are not counted: a process that was disabled twice runs after it was enabled once.
+- `process-interrupt` of a disabled process runs its function only after the process is enabled.
+- `restart-process` unwinds a disabled process at once, and it stays disabled. The process of the
+  probe was not made to run again after a reset, so the new run was not seen.
+
+A design that is not built, because it changes `make-process` and `process-interrupt` for every
+process:
+
+- Each process has a gate. To disable it closes the gate and interrupts the process, which waits
+  there. So it stops where it can be interrupted, never inside `without-interrupts`. A process that
+  disables itself goes to the gate directly.
+- To enable it opens the gate, and functions of `process-interrupt` that came meanwhile run first.
+- To restart throws to the top of the process, and the function is called again after the unwinding
+  has ended. That is possible only for a process of `make-process` that has not ended.
+- A disabled process can be destroyed. A lock that it holds stays held, so to disable the event
+  process of a port may stop every frame on it.
+
 ## Not covered
 
 - Refused requests and refused grabs on a real X server. The headless port covers them.
@@ -157,6 +181,11 @@ frame is listed, and no more after two further menus.
   `frame-standard-output` methods and command parsers.
 - `shrink-frame`, and faults while a window is hidden.
 - Which references apply to a lost connection and a refused window: Genera was not asked.
+- The head of an unfilled arrow is longer than `:head-length` when it is narrow and the line thick,
+  about 12 instead of 8 for a length of 8, a width of 2 and a thickness of 1: the tip is moved back
+  so that the joint ends at the point. An arrow with two heads that is shorter than both is a
+  rhombus, whose points lie about two pixels beyond the ends. The law `drawing.shape.arrow` bounds
+  both. Franz and Genera were not compared.
 - The deep budget.
 
 ## Effects on in-tree applications
