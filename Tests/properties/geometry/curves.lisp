@@ -41,6 +41,19 @@
             (check (eighth ellipse) 1 t)
             (check (ninth ellipse) 1 t)))))))
 
+(defproperty geometry.membership.almost-flat-arcs-have-an-answer
+    ((exponents (tuple (gen-integer-in 0 14) (gen-integer-in 0 30)))
+     (part (gen-boolean)) (turned (gen-boolean))
+     (x (gen-geometry-near-coordinate)) (y (gen-geometry-near-coordinate)))
+    (:suite :mcclim.properties.geometry)
+  (let* ((long (expt 10f0 (first exponents))) (short (expt 10f0 (- (second exponents))))
+         (radii (if turned (list long long short (- short)) (list long 0f0 0f0 short)))
+         (arc (apply #'make-elliptical-arc* 0 0
+                     (append radii (when part '(:start-angle 0 :end-angle 1))))))
+    (geometry-member-p arc x y)
+    (geometry-member-p arc (first radii) (second radii))
+    (holds (not (geometry-member-p arc (* 2 long) (* 3 long))))))
+
 (defun gen-geometry-curve ()
   (generator (tuple (gen-geometry-near-coordinate) (gen-geometry-near-coordinate)
                     (gen-geometry-near-coordinate) (gen-geometry-near-coordinate)
