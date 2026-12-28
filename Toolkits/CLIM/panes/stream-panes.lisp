@@ -459,10 +459,9 @@
                               (scroll-bars scroll-bar)
                               (borders t))
   (wrap-clim-pane stream-pane
-                  (when user-space-requirements
-                    (list* :size-rule (and (pane-size-rule stream-pane)
-                                           (if scroll-bars :scrolled :stream))
-                           user-space-requirements))
+                  (list* :size-rule (and (pane-size-rule stream-pane)
+                                         (if scroll-bars :scrolled :stream))
+                         user-space-requirements)
                   :label label :label-alignment label-alignment
                   :scroll-bars scroll-bars :borders borders))
 

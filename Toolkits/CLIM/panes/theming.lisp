@@ -169,6 +169,18 @@ stands for something inactive."
   "The text to measure and draw for LABEL, which is NIL if there is none."
   (or label ""))
 
+(defun label-picture-size (label)
+  "The width and height of LABEL if it is a pattern or a pixmap, else NIL."
+  (typecase label
+    ((or string symbol character) nil)
+    (pattern (values (pattern-width label) (pattern-height label)))
+    (t (values (pixmap-width label) (pixmap-height label)))))
+
+(defun draw-label-picture (sheet label x y)
+  (if (patternp label)
+      (draw-pattern* sheet label x y)
+      (copy-from-pixmap label 0 0 (pixmap-width label) (pixmap-height label) sheet x y)))
+
 (defgeneric compose-label-space (gadget &key wider higher))
 (defgeneric draw-label* (pane x1 y1 x2 y2 &key ink))
 
