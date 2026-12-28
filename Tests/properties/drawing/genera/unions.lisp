@@ -12,6 +12,32 @@ The window has a border, and the pane begins a few pixels inside it."
                       (unless (eql blank (scl:send window :point x y))
                         (setf (char row x) #\#)))))))
 
+(defun refusal (condition)
+  "The reason of CONDITION as keywords, without the text of the message."
+  (let ((text (substitute #\Space #\Newline (princ-to-string condition))))
+    (labels ((after (mark start)
+               (let ((place (search mark text :start2 start)))
+                 (and place (+ place (length mark)))))
+             (word (start)
+               (let* ((end (position-if #'(lambda (c) (find c " >()")) text :start start))
+                      (name (subseq text start end))
+                      (colon (position #\: name :from-end t)))
+                 (intern (string-upcase (if colon (subseq name (1+ colon)) name)) :keyword)))
+             (classes (start)
+               (let ((next (after "#<" start)))
+                 (and next (cons (word next) (classes next))))))
+      (let ((between (after "method defined between objects of type " 0))
+            (applicable (after "No applicable method for " 0)))
+        (cond (between
+               (list :error :no-method (word (after "No " 0))
+                     (word between) (word (after " and " between))))
+              (applicable
+               (list* :error :no-method (word applicable) (classes applicable)))
+              ((search "rectilinear transformation" text) (list :error :not-rectilinear))
+              ((eql 0 (search "The output record " text)) (list :error :not-in-record))
+              ((search "not an ancestor of" text) (list :error :not-an-ancestor))
+              (t (list :error (type-of condition))))))))
+
 (defun answer (name width height function)
   (list name
         (handler-case
@@ -19,13 +45,13 @@ The window has a border, and the pane begins a few pixels inside it."
                    (funcall function)
                    (force-output *s*)
                    (ink-rows width height))
-          (error (condition) (list :error (princ-to-string condition))))))
+          (error (condition) (refusal condition)))))
 
 (defun levels ()
   (let ((window (clim:sheet-mirror *s*)) (seen nil))
     (dotimes (y 20 seen) (dotimes (x 30) (pushnew (scl:send window :point x y) seen)))))
 (defmacro try (name form)
-  `(list ,name (handler-case ,form (error (c) (list :error (princ-to-string c))))))
+  `(list ,name (handler-case ,form (error (c) (refusal c)))))
 (defun drawn (name design &rest options)
   (list (answer name 30 20 #'(lambda () (apply #'clim:draw-design design *s* options))) (levels)))
 (let* ((left (clim:make-rectangle* 5 5 15 15)) (right (clim:make-rectangle* 10 5 25 15))
