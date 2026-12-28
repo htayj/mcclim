@@ -38,5 +38,47 @@ checks in `Tests/properties/sheets`; this is a source audit, not a new SB-COVER 
   pins caught ignoring occluders, using the forward map in reverse, swapping oval radii,
   suppressing pulse repeats and returning timeout instead of a timer.
 
-The explicit empty-queue and wait-predicate pins were added after these runs. No deep budget,
-full unit suite, lint, GUI replays, live display or historical implementation was run.
+`14dfea1af` passed 270 of 270 `sheets` checks with seed 5321, including the empty queue,
+wait predicate and two leaf disown pins. No deep budget, full unit suite, lint, GUI replays,
+live display or historical implementation was run locally for these changes.
+
+## Two readers of one queue
+
+`frame-event-queue` shares a caller's queue with the called frame. An `:own-window` dialog
+usually runs in the caller's process, with just one active reader. Two frames that run in
+different processes can also share a queue. The queue did not distinguish those readers.
+
+- A listener could take the only notification, but no event. The same happened when a wait
+  predicate won, or a process unwound just as the wait returned. A waiter that takes no event
+  now passes the wake to another waiter. `Tests/locks/queues.lisp` uses barriers at the final
+  schedule check under the queue lock. No sleep orders the readers.
+- A foreign reader could take `frame-ended-event`, which only the process of the frame can act
+  on. It could also put a command into a frame's private command queue without waking the frame
+  reading the shared event queue. The end and the notification of a ready command now address
+  a particular run of the frame. The command itself stays in its command queue. An active
+  command input context is still required to leave the current read.
+- A concurrent queue keeps these private wakeups apart from the FIFO. Read, listen, peek and
+  drain see only the current process's wakeups, then ordinary events. Draining cannot take a
+  different process's wakeups. A timer remains an ordinary event for its sheet, even when the
+  sheet has been disowned. No reader puts an event back to wait for another reader.
+- Clearing the frame process retires just its reader under the queue lock. A late publisher
+  checks the same reader under the same lock. A new run in the same process has a fresh reader;
+  a nested run cannot clear its caller's wakeups.
+
+With an empty schedule, an ordinary append or prepend still takes the queue lock once. A read
+of an available event takes the schedule lock once and the queue lock once, as before. Waiting
+counts sleepers while already under the queue lock. A shared non-consuming return can take that
+lock once more. A private notification takes the queue lock once and notifies once per current
+waiter before any can re-enter. The version 1 Bordeaux Threads condition API has no broadcast.
+Retiring a reader takes one queue lock at the end of a run. These are source counts, not timings.
+
+Two limits remain. Typed `event-peek` discards preceding nonmatches and does not reserve the
+match for a later read. A different reader may take it. Without multiprocessing a shared queue
+pumps its own port, not a different port chosen for a separate dialog window.
+
+`mcclim.locks` on SBCL: the two lost-wakeup tests failed before the change (27/29), then
+passed on `aa2d9cc1b` (29/29). Unwinding in the wait lost the wake in all three cases (29/32).
+With the cleanup fixed and the frame tests added, only the frame tests failed (33/39).
+`d8eb26784` passed 39/39. Adding a throw from a nested run, a failed reader process and a
+publisher stopped across a restart gave 46/49: the inner event survived, the dead thread was
+retained and the restarted frame saw its old end. CCL was not run.
