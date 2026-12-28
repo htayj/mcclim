@@ -309,10 +309,6 @@ these processes."
     `(when (port-alive-p ,port)
        (call-until-port-terminates ,port (lambda () ,@body)))))
 
-(defmethod pointer-screen-position :around ((pointer standard-pointer))
-  (when-port-alive ((port pointer))
-    (call-next-method)))
-
 (defmethod handle-event ((sheet basic-sheet) (event port-terminated-event))
   (error 'port-is-terminated :port (port sheet)
                              :condition (port-terminated-condition event)))

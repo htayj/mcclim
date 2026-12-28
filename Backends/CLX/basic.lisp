@@ -150,10 +150,11 @@ end of the connection first, as when the server is lost."
   (window (sheet-mirror (find-graft :port (port pointer)))))
 
 (defmethod pointer-screen-position ((pointer clx-basic-pointer))
-  (multiple-value-bind (x y same-screen-p)
-      (xlib:query-pointer (pointer-root-window pointer))
-    (when same-screen-p
-      (values x y))))
+  (climi::when-port-alive ((port pointer))
+    (multiple-value-bind (x y same-screen-p)
+        (xlib:query-pointer (pointer-root-window pointer))
+      (when same-screen-p
+        (values x y)))))
 
 (clim-sys:defmethod* (setf pointer-screen-position) (x y (pointer clx-basic-pointer))
   (xlib:warp-pointer (pointer-root-window pointer) (round-coordinate x) (round-coordinate y)))
