@@ -32,3 +32,7 @@ An error is named by keywords, `:not-one-of` with the value and the choices or `
 otherwise by the type of the condition. `refusal` in `start` makes them from the message. The
 answers were first recorded with the text of the messages and rewritten by hand. A later run on
 Genera gave the same errors.
+
+In `tables`, a later run also showed the texts beside the table, "xx" and "yy", for
+`graphics-after-text` and `text-table-after-text`. The answers kept here do not have them; the
+cause is unknown.

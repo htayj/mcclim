@@ -8,4 +8,4 @@ ARGUMENT...)`, otherwise by the type of the condition. The function `refusal` in
 them from the message. These answers were first recorded with the text of the messages and
 rewritten by hand. A later run on Genera, after `00-setup`, `10-translators` and `15-contexts`,
 gave the same. The string in the answers of `75-types-of-objects` is what `present-to-string`
-returns for a vector, and no message.
+returns for a vector, and no message; the probe writes `address` in place of the number in it.
