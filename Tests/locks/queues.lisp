@@ -177,14 +177,17 @@
                                         :thunk (lambda () (throw 'stop-reader nil))))
       (join-own-process reader :timeout 5))))
 
-(defun check-command-during-dialog (foreignp)
+(defun check-command-during-dialog (foreignp &optional mismatchp)
   (let* ((queue (make-instance 'observed-wait-queue))
          (outer (make-waiting-frame queue))
          (inner (make-waiting-frame queue outer))
          (sheet (frame-top-level-sheet outer))
          (command '(com-after-dialog))
-         (event (make-instance 'climi::execute-command-event
-                               :sheet sheet :frame outer :command command))
+         (event (if mismatchp
+                    (make-instance 'climi::presentation-event :sheet sheet :frame outer
+                                   :value command :presentation-type 'expression)
+                    (make-instance 'climi::execute-command-event
+                                   :sheet sheet :frame outer :command command)))
          (opened (bt:make-semaphore))
          (reader nil))
     (flet ((post (thunk)
@@ -205,8 +208,10 @@
                  (queue-event sheet event))
              (post (lambda () (throw 'close-dialog nil)))
              (post (lambda () (throw 'stop-reader :still-waiting)))
-             (is (equal command (join-own-process reader :timeout 5)))
-             (is (not (climi::queue-listen (climi::frame-command-queue outer)))))
+             (is (equal (if mismatchp :still-waiting command)
+                        (join-own-process reader :timeout 5)))
+             (is (equal (and mismatchp command)
+                        (climi::queue-read-no-hang (climi::frame-command-queue outer)))))
         (post (lambda () (throw 'stop-reader nil)))
         (when reader (join-own-process reader :timeout 5))))))
 
@@ -215,6 +220,9 @@
 
 (test locks.dialog-handles-callers-notice
   (check-command-during-dialog t))
+
+(test locks.dialog-keeps-callers-input-context
+  (check-command-during-dialog t t))
 
 (define-condition reader-ended (error) ())
 
