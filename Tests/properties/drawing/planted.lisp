@@ -163,3 +163,44 @@
                                            (compose-in +black+ (make-opacity 1/255))
                                            (medium-ink medium))))
       (call-original medium x1 y1 x2 y2 filled))))
+
+(define-planted-defect drawing.arc-design-is-drawn-whole
+    (:suite :mcclim.properties.drawing :method (draw-design (t elliptical-arc)))
+  (lambda (medium arc &rest options)
+    (multiple-value-bind (cx cy) (ellipse-center-point* arc)
+      (multiple-value-bind (r1dx r1dy r2dx r2dy) (ellipse-radii arc)
+        (apply #'call-original medium (make-elliptical-arc* cx cy r1dx r1dy r2dx r2dy) options)))))
+
+(define-planted-defect drawing.polyline-design-is-closed
+    (:suite :mcclim.properties.drawing :method (draw-design (t polyline)))
+  (lambda (medium polyline &rest options)
+    (apply #'call-original medium (make-polyline (polygon-points polyline) :closed t) options)))
+
+(define-planted-defect drawing.bezigon-design-has-straight-edges
+    (:suite :mcclim.properties.drawing :method (draw-design (t climi::bezigon)))
+  (lambda (medium bezigon &rest options)
+    (apply #'draw-polygon medium (climi::bezigon-points bezigon) options)))
+
+(define-planted-defect drawing.bezier-path-design-is-closed
+    (:suite :mcclim.properties.drawing :method (draw-design (t climi::polybezier)))
+  (lambda (medium path &rest options)
+    (apply #'draw-polygon medium (climi::bezigon-points path) :filled nil options)))
+
+(define-planted-defect drawing.outside-of-a-mask-is-its-inside
+    (:suite :mcclim.properties.drawing :method (draw-design (t climi::out-compositum)))
+  (lambda (medium design &rest options)
+    (apply #'draw-design medium (compose-in (climi::compositum-ink design)
+                                            (climi::compositum-mask design))
+           options)))
+
+(define-planted-defect drawing.record-is-cut-before-it-moves
+    (:suite :mcclim.properties.drawing :method (draw-design (t climi::basic-output-record)))
+  (lambda (medium record &rest options)
+    (apply #'invoke-with-drawing-options medium
+           (lambda (medium) (replay-output-record record medium))
+           options)))
+
+(define-planted-defect drawing.record-as-ink-begins-at-the-origin
+    (:suite :mcclim.properties.drawing :function climi::draw-output-record-picture)
+  (lambda (record)
+    (transformed-design-design (call-original record))))

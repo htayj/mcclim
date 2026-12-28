@@ -41,7 +41,7 @@
   (let* ((port (make-instance 'basic-port))
          (graft (make-instance 'graft :port port :region (make-rectangle* 0 0 100 50)))
          (medium (make-medium port graft)))
-    (is (region-equal (climb:sheet-native-region graft)
+    (is (region-equal (sheet-native-region graft)
                       (climb:medium-native-region medium)))))
 
 (defclass polygon-only-medium (basic-medium)
