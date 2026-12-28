@@ -22,7 +22,6 @@ on Genera 8.5 answered. Nothing runs them automatically.
   The report is `Documentation/Fork/reports/ovals-and-item-lists.md`.
 
 The answers name an error by keywords: `(:error :no-method OPERATION CLASS...)`, otherwise the
-type of the condition. The function `refusal` in the probe makes them from the message, so a
-later run compares alike.
-The answers of `unions` were first recorded with the text of the messages and rewritten by hand. A later run
-on Genera gave the same.
+type of the condition. The function `refusal` in the probe makes them from the message, so a later
+run compares alike. The answers of `unions` were first recorded with the text of the messages and
+rewritten by hand. A later run on Genera gave the same.
