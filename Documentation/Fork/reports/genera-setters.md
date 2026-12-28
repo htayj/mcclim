@@ -1,9 +1,9 @@
 # Report: setters and calls of Genera that the fork rejected
 
-Branch `w/genera-setters`, from `528a75472`. The subject is sections A, D and F of
+Branch `w/genera-setters-2`, from `64f0e695b`. The subject is sections A, D and F of
 [divergences.md](../parity/synthesis/divergences.md).
 
-**State: written, not tested.** Only lint was run. The code was never compiled.
+**State: done.** Of the setters of Genera 34 are left, each with a reason, and of its calls one.
 
 ## What was there
 
@@ -14,7 +14,7 @@ history element came from `defstruct`, which the scan did not see. It sees them 
 
 | Setter or call | What it does |
 | --- | --- |
-| `(setf silica:pane-contents)` | shows another pane in a scroller, from its upper left corner; runs the display function of a stream pane; output to the pane taken out is recorded |
+| `(setf silica:pane-contents)` | shows another pane in a scroller, from its upper left corner; runs the display function of a stream pane; output to the pane taken out is recorded and shows when it comes back |
 | `(setf silica:scroller-pane-vertical-scroll-bar)`, and `horizontal` | exchange or remove a scroll bar |
 | `window-label` and its setter | the label of a pane made with `:label`, or the title of a window |
 | `(setf frame-state)` | calls `enable-frame`, `disable-frame`, `shrink-frame` or `disown-frame` |
@@ -32,6 +32,22 @@ does not any more.
 34 setters stay out, and so do `(setf port)` with `:graft` and the argument order of
 `invoke-with-text-style`. The reasons are in the section "On purpose" of the divergences.
 
+## Found by the tests
+
+- A pane with the display time `:command-loop`, the usual one of `:application`, lost what was written
+  to it while another pane was in the scroller: the setter displayed it again, which clears it first.
+  Now it keeps its output until the command loop displays it, and only an empty one is displayed at
+  once. Franz does not clear a pane without a display function.
+- No pin showed scroll bars that keep their old client. The page is the only thing they take from it,
+  and each pin ended at the same place with either page. A pin with a large pane before and after does.
+- Section C of the divergences had 29 names that `CLIM-SILICA` of the fork exports, because the ledger
+  did not count that package. It has 170 names now, not 199.
+
+## Open
+
+Read, not tested: `redisplay-frame-pane` clears a pane with the display time `:command-loop` before each
+command also if it has no display function. Franz leaves its output there.
+
 ## What applications notice
 
 - Methods on `clim-backend:make-frame-manager` must accept `&key &allow-other-keys`.
@@ -44,10 +60,11 @@ does not any more.
 | Test | Result |
 | --- | --- |
 | Lint | PASS, 564 known findings |
-| 13 new unit tests in `Tests/ledger` | not run |
-| Properties `layout.setter.scroller-contents`, `scroll-bars`, `viewport-region`, `window-label` and `layout.state.setter-does-it`, with pins | not run |
-| Six planted defects for them | not run |
-| Replay `scroller-contents`, and `minimise-restore` with states set from another process, CLX and SDL2 | not run |
-| `Tools/parity/run`, for the new ledger | not run; the ledger and `divergences.md` in the tree are the old ones |
+| 14 new unit tests in `Tests/ledger`, and four that touch the same code | pass, 121 checks |
+| Properties `layout.setter.scroller-contents`, `scroll-bars`, `viewport-region`, `window-label` and `layout.state.setter-does-it`, with ten pins | pass, 15 checks, seed 4101 |
+| Six planted defects for them | all caught by the pins |
+| Replay `scroller-contents`, and `minimise-restore` with states set from another process, CLX and SDL2 | pass |
+| `Tools/parity/selftest.py` on the new ledger | 21 of 21 |
 
-None of the new tests was seen to fail on the old code.
+Not run: the other unit tests, suites and replays. None of the new tests was run on the code before the
+branch; most of the names they use did not exist there.

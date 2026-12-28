@@ -576,7 +576,8 @@ All are in `CLIM` unless a package is named.
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
   `(setf clim-silica:gadget-columns)`, `(setf clim-silica:gadget-lines)`. (own; Genera stores the value)
 - **Other contents for a scroller:** `(setf (silica:pane-contents scroller) pane)` shows PANE from its
-  upper left corner. It must not have a parent. The old contents can be put back later. If a named
+  upper left corner. It must not have a parent. The old contents can be put back later, with what was
+  written to them meanwhile. If a named
   pane comes or goes, `frame-current-panes`, `frame-standard-output` and `frame-standard-input` are
   found anew, as for another layout. (own; Franz stores the value)
 - **`(setf silica:scroller-pane-vertical-scroll-bar)`** and the one for `horizontal` take a scroll bar,
