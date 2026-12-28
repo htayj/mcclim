@@ -191,6 +191,7 @@ interface management system."
                                            (:file "motion-translators")
                                            (:file "input-cursor")
                                            (:file "franz-names")
+                                           (:file "franz-button")
                                            (:file "franz-cases")
                                            (:file "silica-names"))))))
   :perform (test-op (operation component)
