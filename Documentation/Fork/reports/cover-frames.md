@@ -27,4 +27,25 @@ lookup at seed 39271, trial 0, size 2 and on all three original pins. It
 compares the default result with the old finder, checks the arguments and
 number of calls, the highlight and the receiving context, then repeats with
 a frame method that rejects all hits. Its planted defect requires a motion
-to match the button gesture.
+to match the button gesture. After the fix, all four pins and 50 trials passed
+at seed 39271. The size-before-priority pin and trial 1 caught the defect.
+
+## Other protocols
+
+The command-table traversal law now gives each table a translator and checks
+both inherited and local enumeration. A command returning its arguments as
+multiple values checks the fallback for a nonstandard application frame.
+The manager transfer law checks the parent, graft, icon and client settings.
+Other cases cover drag feedback through an encapsulating stream and on a plain
+stream, a help continuation on a new window, preedit start and end, scroll
+callbacks and the default-button marker. These use the null port, not native
+window-manager, keyboard or pointer input. The option popup and pointer
+documentation are outside this pass.
+
+At seed 39271 all seven pins passed. The traversal, transfer and command
+laws each passed 100 trials and the other four passed 25 each. Six planted
+defects were caught. The first command stand-in survived: the parser tests
+later defined an application frame with the same class name. The standard
+frame method then ran before the fallback, even on a direct call. The test
+now uses a distinct class name and checks that it is not a standard frame.
+No full suites, lint, GUI replays or Genera runs were made for this pass.
