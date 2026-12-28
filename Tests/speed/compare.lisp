@@ -58,6 +58,15 @@
 (defun failure (side action)
   (first (gethash (list side action "failed") *values*)))
 
+(defun measured-p (side action)
+  (some (lambda (measure) (result side action measure)) *measures*))
+
+(defun broken-p (action)
+  (or (failure "candidate" action) (not (measured-p "candidate" action))))
+
+(defun compared-p (action)
+  (and (measured-p "base" action) (not (broken-p action))))
+
 (defun change (action measure)
   "The medians of the base and of the candidate, and :MORE, :LESS or NIL. There is a change
 only if all rounds of one side are beyond the median of the other one."
@@ -114,25 +123,31 @@ only if all rounds of one side are beyond the median of the other one."
     (print-table actions)))
 
 (defun compare ()
-  "Print the report. Return true if nothing became slower and nothing fails."
+  "Print the report. Return true if actions were compared, none became slower and none is broken."
   (read-results "base")
   (read-results "candidate")
   (setf *actions* (reverse *actions*))
   (let ((slower (remove-if-not (lambda (action) (changed-p action :more)) *actions*))
         (faster (remove-if-not (lambda (action) (changed-p action :less)) *actions*))
-        (broken (remove-if-not (lambda (action) (failure "candidate" action)) *actions*)))
+        (broken (remove-if-not #'broken-p *actions*))
+        (compared (count-if #'compared-p *actions*)))
     (assert *actions* () "There are no results")
-    (format t "## Speed~%~%~:[~D of ~D actions need more than before~;Nothing needs more~*~*~].~%~%"
-            (null slower) (length slower) (length *actions*))
+    (format t "## Speed~%~%")
+    (when (< compared (length *actions*))
+      (format t "Only ~D of ~D actions could be compared.~%~%" compared (length *actions*)))
+    (when (plusp compared)
+      (format t "~:[~D of ~D actions need more than before~;Nothing needs more~*~*~].~%~%"
+              (null slower) (length slower) compared))
     (dolist (action broken)
       (format t "**~A** fails~:[ now~;, also with the base~]: ~A~%~%" action
-              (failure "base" action) (failure "candidate" action)))
+              (failure "base" action)
+              (or (failure "candidate" action) "no figures")))
     (print-section "More than before" slower)
     (print-section "Less than before"
                    (remove-if (lambda (action) (member action slower)) faster))
     (format t "<details><summary>All ~D actions</summary>~%~%" (length *actions*))
     (print-table *actions*)
     (format t "</details>~%")
-    (and (null slower) (null broken))))
+    (and (plusp compared) (null slower) (null broken))))
 
 (end-run (compare))
