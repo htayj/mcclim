@@ -584,6 +584,14 @@ highlighted and open, all of it on the screen, and every way out leaves no windo
        (holds (null (sheets-port-live-windows port)))
        (holds (null (sheets-port-faults port)))))))
 
+(define-regression robust.null.menu-bars-follow-the-model.inactive-submenu
+  robust.null.menu-bars-follow-the-model ((:branch ((:shut (:leaf))))) 0 0
+  ((:hover 1 0) (:leave) (:hover 1 0)))
+
+(define-regression robust.null.menu-bars-follow-the-model.pointer-leaves-the-heading
+  robust.null.menu-bars-follow-the-model ((:branch ((:shut (:leaf)))) (:branch (:leaf))) 0 0
+  ((:key :left) (:click 1 0)))
+
 (define-regression robust.null.menu-bars-follow-the-model.right-edge
   robust.null.menu-bars-follow-the-model
   (:leaf :leaf :leaf :leaf (:branch (:leaf (:branch (:leaf))))) 690 0
@@ -616,6 +624,64 @@ highlighted and open, all of it on the screen, and every way out leaves no windo
 
 (define-regression robust.null.long-menus-reach-every-item.last-of-many-below
   robust.null.long-menus-reach-every-item 150 149 t 990 990)
+
+(defproperty robust.null.menu-keys-pass-inactive-items
+    ((items (list (gen-member :leaf :off :label :divider) :min-length 1 :max-length 6))
+     (start (gen-integer-in 0 5)) (key (gen-member :down :up)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "From any item the arrow keys go to the next active one, and round at the ends."
+  (let* ((start (mod start (length items)))
+         (after (loop for step from 1 to (length items)
+                      for index = (mod (if (eq key :down) (+ start step) (- start step))
+                                       (length items))
+                      when (eq :leaf (nth index items))
+                        return index))
+         (checked nil))
+    (when (member (nth start items) '(:label :divider))
+      (discard))
+    (robust-call-with-port
+     '(:robust-null)
+     (lambda (port)
+       (let* ((*bar-choices* '())
+              (frame (make-application-frame
+                      'bar-model-frame
+                      :frame-manager (find-frame-manager :port port)
+                      :menu-bar (bar-model-table `((:branch ,items)) (constantly nil)))))
+         (setf (command-enabled 'com-bar-off frame) nil)
+         (flet ((paced (function)
+                  (list :paced (lambda ()
+                                 (setf (robust-port-calls port) 0)
+                                 (funcall function)))))
+           (setf (sheets-port-script port)
+                 (list (paced (lambda ()
+                                (move-to-bar-item port frame 0 0)
+                                (sheets-server-press port +pointer-left-button+)
+                                (sheets-server-release port +pointer-left-button+)))
+                       (paced (lambda () (move-to-bar-item port frame 1 start)))
+                       (paced (lambda ()
+                                (robust-send-key port (sheet-mirror (frame-top-level-sheet frame))
+                                                 key)))
+                       (paced (lambda ()
+                                (let ((leaf (highlighted-leaf frame)))
+                                  (holds (equal (and after (list after 0))
+                                                (and leaf (button-path leaf)))))
+                                (setf checked t))))))
+         (catch 'sheets-script-exhausted
+           (run-frame-top-level frame))
+         (holds checked)
+         (layout-disown frame))))))
+
+(define-regression robust.null.menu-keys-pass-inactive-items.down
+  robust.null.menu-keys-pass-inactive-items (:leaf :off :divider :leaf) 1 :down)
+
+(define-regression robust.null.menu-keys-pass-inactive-items.up
+  robust.null.menu-keys-pass-inactive-items (:leaf :off :divider :leaf) 1 :up)
+
+(define-planted-defect robust.keys-stop-at-inactive-items
+    (:suite :mcclim.properties.robust :function climi::next-menu-button)
+  (lambda (button &rest options)
+    (and (gadget-active-p button)
+         (apply #'call-original button options))))
 
 (define-planted-defect robust.press-anywhere-closes-a-menu
     (:suite :mcclim.properties.robust :function climi::beside-menu-p)

@@ -132,18 +132,19 @@
                      (setf first-release nil)
                      (setf active-button window))
                     (:pointer-motion
-                     (window)
-                     (when (typep window 'menu-button-pane)
-                       (cond ((gadget-armed-p window)
-                              (mapc #'disarm-gadget (menu-children window)))
-                             ((gadget-active-p window)
-                              (arm-gadget window))
-                             (t
-                              (arm-menu-button-callback window)))
-                       (setf active-button window))
-                     (when (and (not (typep window 'menu-button-pane))
-                                (typep active-button 'menu-button-leaf-pane))
-                       (disarm-gadget active-button)))
+                     (window event)
+                     (cond ((or (typep event 'pointer-exit-event)
+                                (not (typep window 'menu-button-pane)))
+                            (when (typep active-button 'menu-button-leaf-pane)
+                              (disarm-gadget active-button)))
+                           (t
+                            (cond ((gadget-armed-p window)
+                                   (mapc #'disarm-gadget (menu-children window)))
+                                  ((gadget-active-p window)
+                                   (arm-gadget window))
+                                  (t
+                                   (disarm-siblings window)))
+                            (setf active-button window))))
                     (:keyboard
                      (event)
                      (labels ((go-top ()
@@ -328,11 +329,12 @@
   (arm-gadget pane)
   (start-menu-bar (sheet-parent pane) pane))
 
+(defun disarm-siblings (button)
+  (mapc #'disarm-gadget (remove button (sheet-children (sheet-parent button)))))
+
 (defgeneric arm-menu-button-callback (button)
-  ;; Disarm all siblings
   (:method ((button menu-button-pane))
-    (let ((rack (sheet-parent button)))
-      (mapc #'disarm-gadget (remove button (sheet-children rack)))))
+    (disarm-siblings button))
   ;; Show the sub-menu frame
   (:method ((button menu-button-submenu-pane))
     (call-next-method)
