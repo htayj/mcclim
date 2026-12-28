@@ -531,6 +531,9 @@ and the keyboard where it was."
            (robust-send-key port (sheet-mirror sheet) (second step))))
         (:leave
          (sheets-server-move-pointer port 999 999)
+         ;; The window with the grab gets the motion outside of all windows.
+         (when tracking
+           (sheets-send-pointer-event port :motion (sheet-mirror sheet)))
          (setf (bar-model-highlighted model) nil))
         (:escape
          (robust-send-key port (sheet-mirror sheet) :escape)
