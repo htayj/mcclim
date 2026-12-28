@@ -2638,6 +2638,9 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
    (end-line
     :accessor output-record-end-line :initform '(0 0 0 0 0)
     :documentation "The LINE-STATE where the body ends.")
+   (first-line-text
+    :accessor output-record-first-line-text :initform nil
+    :documentation "The text record that is the whole first line of the body, or NIL.")
    (parent-cache
     :accessor parent-cache :initarg :parent-cache
     :documentation "The parent cache in which this updating output record is

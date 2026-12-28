@@ -170,6 +170,7 @@
           (setf (new-record record) r)
           (funcall (output-record-displayer record) stream)))))
   (setf (output-record-end-line record) (line-state stream)
+        (output-record-first-line-text record) (first-line-text record)
         (output-record-complete-p record) t))
 
 (defmethod compute-difference-set ((record standard-updating-output-record)
@@ -398,31 +399,35 @@ other lines start at the margin, so it can not move as a whole."
   (< 1/100 (abs (- (nth-value 1 (output-record-end-cursor-position record))
                    (nth-value 1 (output-record-start-cursor-position record))))))
 
+(defun first-line-text (record)
+  "The text record that is the whole first line of the body that has just run, or NIL. It has
+characters only and begins where the body begins."
+  (let* ((children (output-record-children (sub-record record)))
+         (text (if (emptyp children) nil (elt children 0))))
+    (and (typep text 'standard-text-displayed-output-record)
+         (not (text-output-record-wrapped-p text))
+         (or (text-output-record-closed text) (= 1 (length children)))
+         (every (lambda (chunk) (typep chunk 'draw-text-output-record))
+                (text-output-record-chunks text))
+         (multiple-value-bind (x y) (output-record-start-cursor-position record)
+           (multiple-value-bind (text-x text-y) (output-record-start-cursor-position text)
+             (and (<= (abs (- x text-x)) 1/100) (<= (abs (- y text-y)) 1/100))))
+         text)))
+
 (defun first-line-metrics (record stream)
-  "The ascent and the descent of the first line of RECORD if that line is a single text record of
-characters only that begins where RECORD does, otherwise NIL."
-  (let* ((contents (sub-record record))
-         (children (and contents (output-record-children contents)))
-         (text (and (not (emptyp children)) (elt children 0))))
-    (when (and (typep text 'standard-text-displayed-output-record)
-               (not (text-output-record-wrapped-p text))
-               (or (text-output-record-closed text) (= 1 (length children)))
-               (every (lambda (chunk) (typep chunk 'draw-text-output-record))
-                      (text-output-record-chunks text))
-               (multiple-value-bind (x y) (output-record-origin record)
-                 (multiple-value-bind (text-x text-y) (output-record-origin text)
-                   (and (<= (abs (- x text-x)) 1/100) (<= (abs (- y text-y)) 1/100)))))
-      (let ((ascent (text-output-record-opening-ascent text))
-            (descent (text-output-record-opening-descent text)))
-        (map-over-text-chunks
-         (lambda (chunk start end index)
-           (declare (ignore start end index))
-           (multiple-value-bind (width height after below) (text-metrics stream chunk)
-             (declare (ignore width after))
-             (maxf ascent (- height below))
-             (maxf descent below)))
-         text)
-        (values ascent descent)))))
+  "The ascent and the descent of the first line of RECORD, or NIL if they are not known."
+  (when-let ((text (output-record-first-line-text record)))
+    (let ((ascent (text-output-record-opening-ascent text))
+          (descent (text-output-record-opening-descent text)))
+      (map-over-text-chunks
+       (lambda (chunk start end index)
+         (declare (ignore start end index))
+         (multiple-value-bind (width height after below) (text-metrics stream chunk)
+           (declare (ignore width after))
+           (maxf ascent (- height below))
+           (maxf descent below)))
+       text)
+      (values ascent descent))))
 
 (defun first-line-shift (record stream)
   "How far RECORD moves down because its first line has another baseline than before, or NIL if

@@ -305,3 +305,11 @@
 (define-regression redisplay.line.kept-layout-keeps-its-place.placed
     redisplay.line.kept-layout-keeps-its-place
   :placed nil (20 30 24))
+
+(define-regression redisplay.line.kept-body-moves-with-its-baseline.lower-than-the-line
+    redisplay.line.kept-body-moves-with-its-baseline
+  40 30 1 8)
+
+(define-regression redisplay.line.kept-body-moves-with-its-baseline.two-lines-lower
+    redisplay.line.kept-body-moves-with-its-baseline
+  40 30 2 8)
