@@ -181,6 +181,10 @@ worker. The forms are in the appendix.
 | Pointer moves away after that | the degrafted sheet gets the exit event |
 | Device position after moving the sheet to another parent | the old one |
 
+So a pane that is taken out of its window stays the pointer sheet of the port until the next
+pointer event, which sends it the exit event. This keeps the pane in memory until then, and is
+not a leak to mend: without the slot the pane would miss its exit event.
+
 ## Affected callers
 
 Found by searching the tree. No file outside the assigned set was edited.
