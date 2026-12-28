@@ -239,8 +239,8 @@
          (frame-manager (frame-manager associated-frame)))
     (apply #'frame-manager-menu-choose frame-manager items args)))
 
-(defvar *parent-menu* nil
-  "The top level sheet of the menu that the next one belongs beside, or NIL.")
+(defvar *open-menus* '()
+  "The top level sheets of the menus that stay open. The next menu belongs beside the first one.")
 
 (defun choose-from-menu
     (frame-manager items hierarchical
@@ -303,7 +303,7 @@ the item and the event. The item can be one of a menu that was open before."
                                          :pointer-documentation pointer-documentation))
             (when hierarchical
               (with-keywords-removed (options (:label :default-item :x-position :y-position))
-                (loop with *parent-menu* = (get-top-level-sheet menu)
+                (loop with *open-menus* = (cons (get-top-level-sheet menu) *open-menus*)
                       while (and event
                                  (position object items)
                                  (not (eq (submenu-items object) 'menu-item-no-items)))
@@ -349,11 +349,18 @@ the item and the event. The item can be one of a menu that was open before."
       (when event
         (values (menu-item-value item) item event)))))
 
-(defun place-beside-parent-menu (width max-left)
-  "The place for a menu of WIDTH: right of its parent, or left of it if there is no room."
-  (with-bounding-rectangle* (left top right)
-      (transform-region (sheet-transformation *parent-menu*) (sheet-region *parent-menu*))
-    (values (if (<= right max-left) right (- left width)) top)))
+(defun place-beside-open-menu (width max-left)
+  "The place for a menu of WIDTH: right of the first of *OPEN-MENUS*, or left of it if there is no
+room or that menu is itself left of the one before, which the new menu would cover."
+  (flet ((edges (menu)
+           (bounding-rectangle*
+            (transform-region (sheet-transformation menu) (sheet-region menu)))))
+    (destructuring-bind (menu &optional before &rest others) *open-menus*
+      (declare (ignore others))
+      (multiple-value-bind (left top right) (edges menu)
+        (let ((leftwards (and before (< left (edges before)) (<= width left))))
+          (values (if (and (<= right max-left) (not leftwards)) right (- left width))
+                  top))))))
 
 (defun max-x-y (frame)
   "Return the maximum X and Y coordinate values for a menu for
@@ -411,8 +418,8 @@ maximum size according to `frame')."
           (let ((max-left (- res-max-x frame-width))
                 (max-top (- res-max-y frame-height)))
             (multiple-value-bind (left top)
-                (if *parent-menu*
-                    (place-beside-parent-menu frame-width max-left)
+                (if *open-menus*
+                    (place-beside-open-menu frame-width max-left)
                     (transform-position (sheet-transformation top-level-pane) 0 0))
               (when x-position
                 (setf left x-position))
