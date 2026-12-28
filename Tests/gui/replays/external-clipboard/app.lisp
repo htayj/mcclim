@@ -2,7 +2,7 @@
 (load (merge-pathnames "client.lisp" *load-truename*))
 
 (defparameter *sdl2-p* (equal "sdl2" (uiop:getenv "GUI_BACKEND")))
-(defparameter *sample* (if *sdl2-p* "café λ" "café"))
+(defparameter *sample* "café λ")
 
 (define-application-frame copy-from () ()
   (:pretty-name "Copy here")
@@ -47,6 +47,25 @@
   (gui-log:note "~A: ~:[failed~;passed~]" name success)
   (unless success (push name *failures*)))
 
+(defun check-clx-targets (sheet window)
+  (dolist (offers '((:utf8_string :string) (:string :utf8_string)))
+    (check-copy (format nil "Prefer UTF-8 among ~S" offers)
+                (equal '(:utf8_string :string)
+                       (clime:compute-requested-wire-formats (port sheet) :clipboard sheet
+                                                              '(string) offers))))
+  (let ((targets (clipboard-targets window)))
+    (check-copy "Only lossless targets for lambda"
+                (and (member :utf8_string targets)
+                     (member :|text/plain;charset=utf-8| targets)
+                     (not (intersection targets '(:string :|text/plain|))))))
+  (check-copy "Refuse a direct STRING request for lambda"
+              (null (request-property window :clipboard :string)))
+  (clime:publish-selection sheet :clipboard "café" 'string)
+  (check-copy "Offer STRING for Latin-1"
+              (and (member :string (clipboard-targets window))
+                   (equal '(99 97 102 233) (request-property window :clipboard :string))))
+  (assert (null *failures*)))
+
 (defun check-local-copies (sheet)
   (let* ((reader (find-symbol "SDL2-PASTE-TEXT" "MCCLIM-SDL2"))
          (text (copy-seq *sample*))
@@ -90,11 +109,11 @@
     (assert (null (timed-paste sheet :primary "Silent owner")))))
 
 (defun check-paste (sheet value)
-  (assert (equal value *sample*))
-  (gui-log:note "Pasted in the other window")
+  (check-copy "Pasted in the other window" (equal value *sample*))
   (with-x-client (window)
     (dolist (box '(:clipboard :primary))
-      (assert (equal *sample* (read-from-application window box)))))
+      (assert (equal *sample* (read-from-application window box))))
+    (unless *sdl2-p* (check-clx-targets sheet window)))
   (check-owner sheet)
   (if *sdl2-p*
       (progn

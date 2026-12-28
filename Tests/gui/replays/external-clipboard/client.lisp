@@ -10,15 +10,24 @@
               ,@body)
          (xlib:close-display ,display)))))
 
-(defun read-from-application (window box)
+(defun request-property (window box target)
   (let ((display (xlib:window-display window)))
     (assert (xlib:selection-owner display box) () "Nobody owns ~S" box)
-    (xlib:convert-selection box :utf8_string window :reply)
-    (assert (xlib:event-case (display :timeout 4 :discard-p t)
-              (:selection-notify (property) (eq property :reply))))
-    (sb-ext:octets-to-string (xlib:get-property window :reply :delete-p t
-                                               :result-type '(vector (unsigned-byte 8)))
-                             :external-format :utf-8)))
+    (xlib:convert-selection box target window :reply)
+    (let ((reply (xlib:event-case (display :timeout 4 :discard-p t)
+                   (:selection-notify (property) (or property :refused)))))
+      (ecase reply
+        (:reply (xlib:get-property window :reply :delete-p t))
+        (:refused nil)))))
+
+(defun read-from-application (window box)
+  (sb-ext:octets-to-string (coerce (request-property window box :utf8_string)
+                                   '(vector (unsigned-byte 8)))
+                           :external-format :utf-8))
+
+(defun clipboard-targets (window)
+  (mapcar (lambda (atom) (xlib:atom-name (xlib:window-display window) atom))
+          (request-property window :clipboard :targets)))
 
 (defun offer-text (window boxes)
   (let ((display (xlib:window-display window)))
