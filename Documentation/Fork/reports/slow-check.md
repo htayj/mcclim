@@ -40,8 +40,10 @@ named and counts as a failure.
 
 ## When something counts as more
 
-All rounds of the candidate must be above the median of the base times a factor plus a margin. One
-disturbed round changes neither side. The same rule the other way round lists what needs less.
+The median of the candidate must be above the median of the base times a factor plus a margin, and
+in at least 95 % of all pairs of a round of each side the candidate must need more. A disturbed
+round changes few pairs, and more rounds do not make the rule stricter. The same rule the other
+way round lists what needs less.
 
 | Measure | Factor | Margin | Differs between runs of the same code |
 |---|---|---|---|
@@ -56,6 +58,12 @@ disturbed round changes neither side. The same rule the other way round lists wh
 The factor for the counts is not about noise: a change may need a few more. A slowdown that adds
 no request, record, repaint, layout or garbage is seen only by its time, so one below 20 % stays
 hidden. The figures of each round are in the artifact for a closer look.
+
+From 8 rounds on, a time below its limit that is higher in at least 80 % of the pairs is listed
+under "Probably slower". It does not change the exit status.
+
+`--strict` sets the limit for the processor time to 1.1 times and 0.1 ms. It is for a quiet machine
+and refuses fewer than 8 rounds. The report names the limits it used.
 
 **An intended price** is shown too. The report says what it is; whether it is worth it is for the
 reader.
@@ -93,7 +101,7 @@ not been through a run of their own.
 These are the figures with `:clx-ttf`, from five rounds on a machine that is slower than those of the
 CI. There, with `clx`, the two keys took 22 to 30 ms and 36 to 53 ms.
 
-`scripts/test-compare-speed` gives the comparison invented rounds and checks ten verdicts, among
+`scripts/test-compare-speed` gives the comparison invented rounds and checks its verdicts, among
 them one disturbed round and an action that fails.
 
 ## What it does not see

@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/compare-speed [--rounds N] [--backend NAME] [--actions LIST]
+Usage: scripts/compare-speed [--rounds N] [--backend NAME] [--actions LIST] [--strict]
                              [--results DIR] [--summary FILE] BASE
 
 Measures the actions in Tests/speed/actions.lisp with the McCLIM of BASE and with that
@@ -15,6 +15,8 @@ numbers, or if no action could be compared, and 2 if a build or a measurement st
   --rounds N      measure each side N times, 8 by default
   --backend NAME  clx-ttf (default), clx (with the fonts of the X server) or sdl2
   --actions LIST  only the actions with these names, separated by semicolons
+  --strict        find a processor time that is 1.1 times and 0.1 ms more, not 1.2 times
+                  and 0.5 ms; for a quiet machine and at least 8 rounds
   --results DIR   keep the numbers of each round in DIR, which must be empty
   --summary FILE  append the report to FILE as well
 USAGE
@@ -26,6 +28,7 @@ while [ $# -gt 0 ]; do
     --rounds) rounds=${2:?--rounds needs a number}; shift 2 ;;
     --backend) backend=${2:?--backend needs a name}; shift 2 ;;
     --actions) export MCCLIM_SPEED_ACTIONS=${2:?--actions needs names}; shift 2 ;;
+    --strict) export MCCLIM_SPEED_STRICT=1; shift ;;
     --results) results=${2:?--results needs a directory}; shift 2 ;;
     --summary) summary=${2:?--summary needs a file}; shift 2 ;;
     -h|--help) usage; exit 0 ;;
@@ -35,6 +38,8 @@ while [ $# -gt 0 ]; do
 done
 [ $# -eq 1 ] || { usage >&2; exit 2; }
 [[ $rounds =~ ^[1-9][0-9]*$ ]] || { echo "--rounds needs a positive number" >&2; exit 2; }
+[ -z "${MCCLIM_SPEED_STRICT:-}" ] || [ "$rounds" -ge 8 ] ||
+  { echo "--strict needs at least 8 rounds" >&2; exit 2; }
 case "$backend" in
   clx-ttf|clx|sdl2) ;;
   *) echo "Unknown backend $backend" >&2; exit 2 ;;
