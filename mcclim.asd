@@ -129,6 +129,7 @@ interface management system."
                                            (:file "input")
                                            (:file "finish")
                                            (:file "finish-limits")
+                                           (:file "deferred")
                                            (:file "output")))
                              (:file "text-formatting")
                              (:file "text-styles")

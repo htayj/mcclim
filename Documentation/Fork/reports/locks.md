@@ -142,6 +142,15 @@ by the owner, the stream now checks whether it needs layout, scrolling or painti
 work ends the repetition. After 20 repeats with more work, `climi::endless-stream-finish`
 names the pane. Work requested by another process does not count towards this limit.
 
+### A finish deferred under a history
+
+`with-deferred-stream-changes` used to drain the list while `*changing-stream*` was still
+bound. The stream methods simply put each request back on a list nobody would read. On
+`9aeec2427`, `Tests/locks/deferred.lisp` found pending output after both a normal and an
+abnormal exit from the outer history lock and after an `updating-output` body that finished
+another pane. The binding now ends before draining the list. This is why a repaint holding
+the mirror must be allowed to request a flush without waiting for its owner.
+
 ## Nested displays
 
 An `updating-output` body edits records that are still attached to a live tree. Unlocking

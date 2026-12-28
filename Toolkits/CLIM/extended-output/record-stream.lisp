@@ -337,10 +337,9 @@ add output recording facilities. It is not instantiable."))
 (defmacro with-deferred-stream-changes ((stream) &body body)
   `(if *changing-stream*
        (progn ,@body)
-       (let ((*changing-stream* ,stream)
-             (*deferred-stream-changes* '())
+       (let ((*deferred-stream-changes* '())
              (*deferred-stream-finishes* '()))
-         (unwind-protect (progn ,@body)
+         (unwind-protect (let ((*changing-stream* ,stream)) ,@body)
            (loop for stream in (remove-duplicates *deferred-stream-changes*) do
              (if (and (painted-later-p stream)
                       (not (member stream *deferred-stream-finishes*)))
