@@ -29,40 +29,19 @@ SETF place form; the other arguments are values collected from the
 SETF new value form."
   (unless (setf-name-p fun-name)
     (error "~S is not a valid name for a SETF* generic function." fun-name))
-  (multiple-value-bind (required optional rest keys allow-other-keys aux keyp)
-      (alexandria:parse-ordinary-lambda-list lambda-list)
-    (when aux
-      (error "The use of &aux is not allowed in generic function lambda list."))
-    (let ((setf-name (second fun-name))
-          (gf (make-setf*-gfn-name fun-name))
-          (args (butlast required))
-          (place (alexandria:lastcar required))
-          (fun-opts (gensym "FUN-OPTS"))
-          (fun-keys (gensym "FUN-KEYS")))
-      (multiple-value-bind (opt-args call-opt)
-          (loop for (opt) in optional
-                for suppliedp = (gensym)
-                collect `(,opt nil ,suppliedp) into opt-args
-                collect `(and ,suppliedp `(,,opt)) into call-opt
-                finally (return (values opt-args call-opt)))
-        (multiple-value-bind (key-args call-key)
-            (loop for ((key arg)) in keys
-                  for suppliedp = (gensym)
-                  collect `((,key ,arg) nil ,suppliedp) into key-args
-                  collect `(and ,suppliedp `(,,key ,,arg)) into call-key
-                  finally (return (values key-args call-key)))
-          `(progn
-             (defsetf ,setf-name
-                 (,place
-                  ,@(and opt-args `(&optional ,@opt-args))
-                  ,@(and rest `(&rest ,rest))
-                  ,@(and keyp `(&key ,@key-args))
-                  ,@(and allow-other-keys `(&allow-other-keys)))
-                 ,args
-               (let ((,fun-opts (append ,@call-opt))
-                     (,fun-keys (append ,@call-key)))
-                 `(funcall (function ,',gf) ,,@args ,,place ,@,fun-opts ,@,fun-keys)))
-             (defgeneric ,gf ,lambda-list ,@options)))))))
+  (let* ((required (alexandria:parse-ordinary-lambda-list lambda-list))
+         (store-count (1- (length required)))
+         (accessor (second fun-name))
+         (gf (make-setf*-gfn-name fun-name)))
+    `(progn
+       (define-setf-expander ,accessor (object &rest arguments)
+         (let* ((forms (cons object arguments))
+                (temps (alexandria:make-gensym-list (length forms)))
+                (stores (alexandria:make-gensym-list ,store-count)))
+           (values temps forms stores
+                   (list* 'funcall '(function ,gf) (append stores temps))
+                   (cons ',accessor temps))))
+       (defgeneric ,gf ,lambda-list ,@options))))
 
 (defmacro defmethod* (name lambda-list &body body)
   "Defines a SETF* method.  NAME is a SETF function name.  Otherwise,
