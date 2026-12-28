@@ -191,6 +191,10 @@ and raster images are for output.
 
 ## Input and gestures
 
+- **`frame-find-innermost-applicable-presentation` now controls both highlighting and clicks.**
+  A method you supply runs once per handled pointer motion, so keep it quick. Its `:event` can be
+  a motion event, not just a button event. Check the type before reading the button. The default
+  method matches modifiers alone on motion and the full gesture on a button press.
 - **`pointer-position` counts in the sheet under the pointer,** and so does its setter. (G) Before, it
   counted from the corner of the screen. A backend implements `climb:pointer-screen-position`.
 - **`read-gesture` returns only characters, keys and presses of a pointer button.** (G)
@@ -351,12 +355,16 @@ and raster images are for output.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
 - A text field keeps the newlines of its value and shows them as blanks. (G, F)
+- A text field shows its input cursor only if the keys go to it. Before, every field showed one,
+  blue without the keyboard. Now a blue one means that another program has the keyboard. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
 
 ## Input and gestures
 
+- `immediate-sheet-input-mixin` has an event queue. Dispatch still handles events at once. (S)
+- Without multiprocessing, `event-read-with-timeout` delivers a timer due before the time limit.
 - Counts such as Meta-5 repeat motion and deletion. (G)
 - The input cursor is as high as its line.
 - A cursor whose `cursor-visibility` is `:off` is not drawn. It was dark grey before, for example in

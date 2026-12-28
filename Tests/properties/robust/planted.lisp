@@ -91,6 +91,12 @@
     (declare (ignore dialog))
     t))
 
+(define-planted-defect robust.motion-must-match-a-button
+    (:suite :mcclim.properties.robust
+     :method (frame-find-innermost-applicable-presentation (standard-application-frame t t t t)))
+  (lambda (frame context stream x y &key event)
+    (find-innermost-applicable-presentation context stream x y :frame frame :event event)))
+
 (define-planted-defect robust.drags-leave-the-highlight
     (:suite :mcclim.properties.robust :function climi::set-highlighted-presentation)
   (lambda (stream presentation &rest arguments)

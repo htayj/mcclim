@@ -292,3 +292,78 @@
      (com-robust-mark) (com-robust-rename) (com-robust-toggle) (com-robust-hide)
      (com-robust-size) (com-robust-join 1 2)))
   "For each kind its frame class and the commands a script can send.")
+
+(defclass robust-lookup-frame (layout-wrapped-frame)
+  ((lookups :initform nil :accessor robust-lookups)
+   (reject :initform nil :accessor robust-reject-p)))
+
+(defmethod frame-find-innermost-applicable-presentation :around
+    ((frame robust-lookup-frame) context stream x y &key event)
+  (push (list context stream x y event) (robust-lookups frame))
+  (unless (robust-reject-p frame)
+    (call-next-method)))
+
+(defun robust-check-frame-lookup (frame stream contexts motion press)
+  (let* ((thrown nil)
+         (*input-context*
+           (loop for name in contexts for index from 0
+                 collect (let ((index index))
+                           (cons (presentations-standard-name name)
+                                 (lambda (object type event options)
+                                   (declare (ignore object type options))
+                                   (push (list index event) thrown))))))
+         (x (pointer-event-x press)) (y (pointer-event-y press))
+         (hover (find-innermost-applicable-presentation
+                 *input-context* stream x y :frame frame
+                 :modifier-state (event-modifier-state motion)))
+         (hit (find-innermost-applicable-presentation
+               *input-context* stream x y :frame frame :event press)))
+    (holds (eq hit (frame-find-innermost-applicable-presentation
+                    frame *input-context* stream x y :event press)))
+    (multiple-value-bind (presentation translator context)
+        (climi::find-innermost-presentation-context *input-context* stream x y
+                                                    :frame frame :event press)
+      (declare (ignore translator))
+      (holds (eq hit presentation))
+      (classify (cond ((null hit) :miss) ((eq context (first *input-context*)) :inner)
+                      (t :outer)))
+      (dolist (reject '(nil t))
+        (setf (robust-reject-p frame) reject (robust-lookups frame) nil thrown nil)
+        (climi::frame-input-context-wait-handler frame stream motion)
+        (holds (equal (robust-lookups frame) (list (list *input-context* stream x y motion))))
+        (holds (eq (and (not reject) hover) (car (climi::frame-highlited-presentation frame))))
+        (setf (robust-lookups frame) nil)
+        (frame-input-context-button-press-handler frame stream press)
+        (holds (equal (robust-lookups frame) (list (list *input-context* stream x y press))))
+        (holds (equal thrown (when (and hit (not reject))
+                               (list (list (position context *input-context*) press)))))))))
+
+(defproperty robust.frame.lookup-controls-hover-and-press
+    ((translators (list (gen-presentations-translator
+                         :from (lambda () (gen-member :integer :rational :real))
+                         :gestures '(:select :edit) :priority (lambda () (gen-member 0 1 10)))
+                        :min-length 1 :max-length 6))
+     (presented (list (tuple (presentations-gen-numeric-name) (gen-integer-in 4 20))
+                      :min-length 1 :max-length 4))
+     (contexts (list (presentations-gen-numeric-name) :min-length 1 :max-length 3))
+     (x (gen-integer-in 1 12)) (y (gen-integer-in 1 12))
+     (modifiers (gen-member 0 0 +shift-key+)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (layout-call-with-frame
+   (make-application-frame 'layout-wrapped-frame :frame-class 'robust-lookup-frame
+                           :command-table (presentations-table-chain (list translators))
+                           :options '(:application :scroll-bars nil))
+   (lambda (frame)
+     (layout-frame frame 100 100)
+     (let ((stream (layout-wrapped-pane frame 'clim-stream-pane)))
+       (loop for (name size) in presented
+             do (add-output-record (make-instance 'standard-presentation
+                                                  :object 1 :type (presentations-standard-name name)
+                                                  :view +textual-view+ :single-box t
+                                                  :x1 0 :y1 0 :x2 size :y2 size)
+                                   (stream-output-history stream)))
+       (robust-check-frame-lookup
+        frame stream contexts
+        (make-instance 'pointer-motion-event :sheet stream :x x :y y :modifier-state modifiers)
+        (make-instance 'pointer-button-press-event :sheet stream :x x :y y
+                       :button +pointer-left-button+ :modifier-state modifiers))))))
