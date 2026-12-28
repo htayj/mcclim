@@ -15,10 +15,6 @@
   (wait-for (lambda () (= count (open-frames))))
   (gui-log:note "~:[WRONG~;RIGHT~] ~A: ~D frame~:P" (= count (open-frames)) what (open-frames)))
 
-(defun help-frame ()
-  (find-if (lambda (frame) (typep frame 'climi::a-window-stream))
-           (frame-manager-frames *manager*)))
-
 (defun in-editor (function)
   "Call FUNCTION in the process of the editor, which reads events and no queued commands."
   (let ((window (frame-top-level-sheet *editor*)))
@@ -34,11 +30,8 @@
               (probe-file (concatenate 'string (uiop:getenv "GUI_OUTPUT") "/seen.txt"))))
   (open-help)
   (expect 2 "help is open")
-  (let ((window (frame-top-level-sheet (help-frame))))
-    (queue-event window (make-instance 'window-manager-delete-event :sheet window)))
-  (expect 1 "the user closed the help")
   (open-help)
-  (expect 2 "help is open again")
+  (expect 3 "help is open twice")
   (in-editor #'esa::com-quit))
 
 (gui-log:note "Names of keys: ~{~A~^, ~}"

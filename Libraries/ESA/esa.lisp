@@ -1052,6 +1052,7 @@ First ask if modified buffers should be saved. If you decide not to save a modif
          (stream (open-window-stream
                   :port (port editor)
                   :label title
+                  :input-buffer (climi::frame-input-buffer editor)
                   :width 400)))
     (when (typep editor 'esa-frame-mixin)
       (setf (help-streams editor)
