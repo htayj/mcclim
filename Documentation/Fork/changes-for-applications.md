@@ -338,8 +338,9 @@ and raster images are for output.
   F let it run) Do: give it a new `:cache-value`.
 - An `updating-output` body with a line break runs again, also with the same `:cache-value`, if its
   first line starts at another column than before. Its text moved sideways as a whole.
-  If its line only gets another height, the body moves and does not run. It runs if its lines would
-  not all move by the same distance, or if it holds another body or a drawing of its own.
+  If only the baseline of its line changes, a body that writes nothing but text moves and does not
+  run. A body runs again if it draws, sets the cursor or the baseline, holds a presentation, a
+  table or another body, or if its lines would not all move by the same distance.
 - A line break in `updating-output` or in a presentation passes all that is on the line, also a border,
   graphics or larger text. It passed one line of text, and the next line was drawn over the rest.
 - After `indenting-output`, text goes on where it was, also if it ended exactly at the indentation. It

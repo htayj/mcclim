@@ -1553,6 +1553,18 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
          (draw-rectangle* stream 0 0 8 40)))
       (:placed (stream-increment-cursor-position stream 0 20)
        (write-string "x" stream))
+      (:drawing-below (format stream "one~%")
+       (draw-rectangle* stream 150 150 200 180))
+      ((:drawing-from-start :column :first-line-again)
+       (multiple-value-bind (x y) (stream-cursor-position stream)
+         (write-string "one" stream)
+         (when (eq kind :first-line-again)
+           (format stream "~%two"))
+         (if (eq kind :drawing-from-start)
+             (draw-rectangle* stream x (+ y 60) (+ x 20) (+ y 80))
+             (setf (stream-cursor-position stream) (values (+ x 60) y)))))
+      (:baseline (setf (stream-baseline stream) 60)
+       (write-string "one" stream))
       (:graph (format-graph-from-roots '(1) (lambda (node stream)
                                               (declare (ignore node))
                                               (lines stream))
@@ -1560,7 +1572,8 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
 
 (defproperty redisplay.line.kept-layout-keeps-its-place
     ((kind (gen-member :table :item-list :border :graph :records :presented :large-then-small
-                       :graphics :placed))
+                       :graphics :placed :drawing-below :drawing-from-start :column
+                       :first-line-again :baseline))
      (around (gen-member nil :presentation))
      (heights (list (gen-integer-in 4 48) :min-length 2 :max-length 4)))
     (:suite :mcclim.properties.redisplay :cost :heavy)
@@ -1577,7 +1590,8 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
                    (if around
                        (with-output-as-presentation (stream 1 'integer)
                          (draw-line-layout stream kind))
-                       (draw-line-layout stream kind))))))
+                       (draw-line-layout stream kind)))
+                 (format stream "end~%next"))))
         (let* ((height (first heights))
                (record (updating-output (stream :unique-id :all) (display stream height))))
           (dolist (next (rest heights))

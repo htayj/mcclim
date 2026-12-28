@@ -23,6 +23,8 @@
               :documentation "What the next line break passes at least.")
    (used-line :initform nil :accessor cursor-used-line
               :documentation "The place of a line that has text from before the current indentation.")
+   (placed-p :initform nil :accessor cursor-placed-p
+             :documentation "Whether something else than written text has put the cursor in its place.")
    ;; XXX what does "cursor is active" mean?
    ;; It means that the sheet (stream) updates the cursor, though currently the
    ;; cursor appears to be always updated after stream text operations. -- moore

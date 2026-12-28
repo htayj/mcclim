@@ -231,3 +231,9 @@
         (let ((text-style (medium-merged-text-style stream)))
           (values (max ascent (text-style-ascent text-style stream))
                   (max descent (text-style-descent text-style stream))))))))
+
+(define-planted-defect redisplay.kept-body-forgets-that-it-has-set-the-cursor
+    (:suite :mcclim.properties.redisplay :function climi::first-line-text)
+  (lambda (record placed-p)
+    (declare (ignore placed-p))
+    (call-original record nil)))

@@ -67,7 +67,8 @@
   (stream-close-text-output-record stream)
   (let ((cursor (stream-text-cursor stream)))
     (empty-stream-cursor stream cursor)
-    (setf (cursor-position cursor) (values x y))))
+    (setf (cursor-position cursor) (values x y)
+          (cursor-placed-p cursor) t)))
 
 (defmethod stream-baseline ((sheet standard-extended-output-stream))
   (let ((cursor (stream-text-cursor sheet)))
@@ -77,6 +78,7 @@
 
 (defmethod (setf stream-baseline) (baseline (sheet standard-extended-output-stream))
   (let ((cursor (stream-text-cursor sheet)))
+   (setf (cursor-placed-p cursor) t)
    (ecase (stream-line-direction sheet)
      ((:left-to-right :right-to-left) (setf (cursor-offset-y cursor) baseline))
      ((:top-to-bottom :bottom-to-top) (setf (cursor-offset-x cursor) baseline)))))
@@ -91,8 +93,8 @@
         (dx (or dx 0))
         (dy (or dy 0)))
    (multiple-value-bind (x y) (cursor-position cursor)
-     (setf (cursor-position cursor)
-           (values (+ x dx) (+ y dy))))))
+     (setf (cursor-position cursor) (values (+ x dx) (+ y dy))
+           (cursor-placed-p cursor) t))))
 
 (defmethod note-input-focus-changed :after
     ((stream standard-extended-output-stream) state)

@@ -164,13 +164,17 @@
         (push sub-record *discarded-output-records*)))
     (setf (output-record-complete-p record) nil
           (output-record-start-line record) (line-state stream))
-    (tracking-cursor (stream cursor record)
-      (with-stream-draw-record (stream record)
-        (with-new-output-record (stream 'standard-sequence-output-record r)
-          (setf (new-record record) r)
-          (funcall (output-record-displayer record) stream)))))
+    (let ((placed-p (shiftf (cursor-placed-p cursor) nil)))
+      (tracking-cursor (stream cursor record)
+        (with-stream-draw-record (stream record)
+          (with-new-output-record (stream 'standard-sequence-output-record r)
+            (setf (new-record record) r)
+            (funcall (output-record-displayer record) stream))))
+      (setf (output-record-first-line-text record)
+            (first-line-text record (cursor-placed-p cursor)))
+      (when placed-p
+        (setf (cursor-placed-p cursor) t))))
   (setf (output-record-end-line record) (line-state stream)
-        (output-record-first-line-text record) (first-line-text record)
         (output-record-complete-p record) t))
 
 (defmethod compute-difference-set ((record standard-updating-output-record)
@@ -399,20 +403,21 @@ other lines start at the margin, so it can not move as a whole."
   (< 1/100 (abs (- (nth-value 1 (output-record-end-cursor-position record))
                    (nth-value 1 (output-record-start-cursor-position record))))))
 
-(defun first-line-text (record)
-  "The text record that is the whole first line of the body that has just run, or NIL. It has
-characters only and begins where the body begins."
-  (let* ((children (output-record-children (sub-record record)))
-         (text (if (emptyp children) nil (elt children 0))))
-    (and (typep text 'standard-text-displayed-output-record)
-         (not (text-output-record-wrapped-p text))
-         (or (text-output-record-closed text) (= 1 (length children)))
-         (every (lambda (chunk) (typep chunk 'draw-text-output-record))
-                (text-output-record-chunks text))
-         (multiple-value-bind (x y) (output-record-start-cursor-position record)
-           (multiple-value-bind (text-x text-y) (output-record-start-cursor-position text)
-             (and (<= (abs (- x text-x)) 1/100) (<= (abs (- y text-y)) 1/100))))
-         text)))
+(defun first-line-text (record placed-p)
+  "The text record that is the whole first line of the body that has just run, or NIL. Everything
+in the body is text that was written from its start on, and with PLACED-P that is not so."
+  (flet ((characters-p (child)
+           (and (typep child 'standard-text-displayed-output-record)
+                (every (lambda (chunk) (typep chunk 'draw-text-output-record))
+                       (text-output-record-chunks child)))))
+    (let ((children (output-record-children (sub-record record))))
+      (when (and (not placed-p)
+                 (not (emptyp children))
+                 (every #'characters-p children))
+        (let ((text (elt children 0)))
+          (when (and (not (text-output-record-wrapped-p text))
+                     (or (text-output-record-closed text) (= 1 (length children))))
+            text))))))
 
 (defun first-line-metrics (record stream)
   "The ascent and the descent of the first line of RECORD, or NIL if they are not known."

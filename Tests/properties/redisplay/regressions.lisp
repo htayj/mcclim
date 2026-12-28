@@ -313,3 +313,23 @@
 (define-regression redisplay.line.kept-body-moves-with-its-baseline.two-lines-lower
     redisplay.line.kept-body-moves-with-its-baseline
   40 30 2 8)
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.drawing-below
+    redisplay.line.kept-layout-keeps-its-place
+  :drawing-below nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.drawing-from-start
+    redisplay.line.kept-layout-keeps-its-place
+  :drawing-from-start nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.column
+    redisplay.line.kept-layout-keeps-its-place
+  :column nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.first-line-again
+    redisplay.line.kept-layout-keeps-its-place
+  :first-line-again nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.baseline
+    redisplay.line.kept-layout-keeps-its-place
+  :baseline nil (10 40 25 40))
