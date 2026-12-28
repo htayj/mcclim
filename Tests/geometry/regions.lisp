@@ -70,6 +70,41 @@
                     (subtypep t 'coordinate))
                (subtypep 'coordinate 'real))))
 
+(test regions.segment-interpolation
+  (declare (notinline climi::lerp climi::square climi::distance climi::segment-contains-point-p
+                      climi::coordinate= climi::coordinate/= climi::coordinate<= climi::coordinate-between*))
+  (let ((start (make-point 4 -2)))
+    (dolist (fraction '(-1 0 1/4 1/2 1 2))
+      (let ((x (climi::lerp fraction 4 1)) (y (climi::lerp fraction -2 2)))
+        (is (climi::coordinate= (climi::square (* 5 fraction))
+                                (climi::square (climi::distance start (make-point x y)))))
+        (is (eql (not (zerop fraction)) (climi::coordinate/= x 4)))
+        (is (eql (<= 0 fraction) (climi::coordinate<= -2 y)))
+        (is (eql (<= 0 fraction 1) (climi::coordinate-between* 1 x 4)))
+        (is (eql (<= 0 fraction 1) (climi::segment-contains-point-p 4 -2 1 2 x y)))
+        (is-false (climi::segment-contains-point-p 4 -2 1 2 x (1+ y)))))))
+
+(test regions.coordinate-coercion
+  (declare (notinline coordinate))
+  (dolist (n '(-17 5/7 3.25 1.5d0))
+    (let ((value (coordinate n)))
+      (is (typep value 'coordinate))
+      (is (= n value)))))
+
+(test regions.space-requirement-bounds
+  (let* ((dimensions '(:width 12 :min-width 3 :max-width 20
+                       :height 7 :min-height 2 :max-height 9))
+         (current (apply #'make-space-requirement dimensions))
+         (legacy (apply #'climi::make-legacy-space-requirement dimensions)))
+    (dolist (requirement (list current legacy))
+      (is (equal '(12 3 20 7 2 9) (multiple-value-list (space-requirement-components requirement))))
+      (is (equal '(0 0 12 7) (multiple-value-list (bounding-rectangle* requirement))))
+      (is (equal '(0 0 12 7)
+                 (multiple-value-list (bounding-rectangle*
+                                       (climi::space-requirement-measure requirement))))))
+    (let ((padded (climi::make-space-requirements '(12 7) '(1 2 3 4) '(5 6 7 8))))
+      (is (equal '(5 6 21 19) (multiple-value-list (bounding-rectangle* padded)))))))
+
 (test regions.point
   (is (subtypep 'standard-point 'point))
 
@@ -101,6 +136,22 @@
   (is (subtypep 'standard-region-union 'region-set))
   (is (subtypep 'standard-region-intersection 'region-set))
   (is (subtypep 'standard-region-difference 'region-set)))
+
+(defclass vector-region-set (region-set)
+  ((members :initarg :members :reader vector-region-set-members)))
+
+(defmethod region-set-regions ((set vector-region-set) &key normalize)
+  (ecase normalize
+    (:x-banding (vector-region-set-members set))
+    ((nil) (coerce (vector-region-set-members set) 'list))))
+
+(test regions.map-region-sequences
+  (let* ((members (vector (make-rectangle* 0 0 3 2) (make-rectangle* 5 0 8 2)))
+         (set (make-instance 'vector-region-set :members members)))
+    (dolist (normalize '(nil :x-banding))
+      (let ((seen nil))
+        (map-over-region-set-regions (lambda (member) (push member seen)) set :normalize normalize)
+        (is (equal (coerce members 'list) (nreverse seen)))))))
 
 ;;; union of two different points
 (test regions.union
@@ -152,6 +203,23 @@
       (is-true (null (set-difference regions regions2 :test #'region-equal)))
       (is-true (null (set-difference regions2 regions :test #'region-equal))))))
 
+(test regions.complement-predicates
+  (let* ((inner (make-rectangle* 2 3 5 6))
+         (outer (make-rectangle* 0 0 8 9))
+         (outside-inner (region-complement inner))
+         (outside-outer (region-complement outer)))
+    (signals error (bounding-rectangle* outside-outer))
+    (is-true (region-contains-region-p outside-inner outside-outer))
+    (is-false (region-contains-region-p outside-outer outside-inner))
+    (is-false (region-contains-region-p outer outside-inner))
+    (dolist (a (list outside-inner outside-outer))
+      (dolist (b (list outside-inner outside-outer))
+        (is-true (region-intersects-region-p a b)))
+      (dolist (box (list inner outer))
+        (let ((overlap (not (region-contains-region-p (region-complement a) box))))
+          (is (eql overlap (region-intersects-region-p a box)))
+          (is (eql overlap (region-intersects-region-p box a))))))))
+
 (test regions.standard-rectangle-set
   "STANDARD-RECTANGLE-SET and containment calculation."
   (let* ((r1 (make-rectangle* 0 0 1 1))
@@ -180,6 +248,66 @@
     ;; As constructors suggest, this fails due to the fp arithmetic.
     (is (region-equal +nowhere+ (region-difference polygon-1 polygon-1)))
     (is (region-equal +nowhere+ (region-difference polygon-2 polygon-2)))))
+
+(defun mapped-vertices (mapper region)
+  (let ((result nil))
+    (funcall mapper (lambda (&rest coordinates) (push coordinates result)) region)
+    (nreverse result)))
+
+(defun vertex-positions (points)
+  (map 'list (lambda (point) (multiple-value-list (point-position point))) points))
+
+(test regions.polygon-traversal
+  (let ((line (make-line* 3 -4 5 6)))
+    (is-false (polyline-closed line))
+    (dolist (region (list line (make-rectangle* 3 -4 5 6)
+                          (make-polygon* '(1 2 8 9 3 5))
+                          (make-polyline* '(1 2 8 9 3 5) :closed t)))
+      (let* ((vertices (vertex-positions (polygon-points region)))
+             (ends (if (or (polygonp region) (polyline-closed region))
+                       (append (rest vertices) (list (first vertices)))
+                       (rest vertices)))
+             (segments (mapcar #'append vertices ends)))
+        (is (equal vertices (mapped-vertices #'map-over-polygon-coordinates region)))
+        (is (equal segments (mapped-vertices #'map-over-polygon-segments region)))
+        (is (= 2 (bezigon-order region)))
+        (is (equal vertices (vertex-positions (bezigon-points region))))
+        (is (equal segments (mapped-vertices #'map-over-bezigon-segments region))))))
+  (let ((empty (make-line* 1 2 1 2)))
+    (is (region-equal +nowhere+ empty))
+    (is-false (mapped-vertices #'map-over-polygon-coordinates empty))
+    (is-false (mapped-vertices #'map-over-polygon-segments empty))))
+
+(test regions.cubic-control-points
+  (let* ((coords '(0 0 1 2 3 4 5 1 6 -2 -1 -3 0 0))
+         (points (loop for (x y) on coords by #'cddr collect (make-point x y)))
+         (tr (make-transformation 2 1 -1 3 7 -4))
+         (expected (loop for (x y) on coords by #'cddr
+                         collect (multiple-value-list (transform-position tr x y)))))
+    (flet ((check-curve (curve)
+             (is (= 4 (bezigon-order curve)))
+             (is (equal (list (subseq coords 0 8) (subseq coords 6))
+                        (mapped-vertices #'map-over-bezigon-segments curve)))
+             (let ((moved (transform-region tr curve)))
+               (is (eq (class-of curve) (class-of moved)))
+               (is (equal expected (vertex-positions (bezigon-points moved)))))))
+      (check-curve (make-polybezier* (coerce coords 'vector)))
+      (check-curve (make-polybezier points))
+      (check-curve (make-bezigon points))
+      (check-curve (make-polybezier (coerce points 'vector)))
+      (check-curve (make-bezigon (coerce points 'vector))))))
+
+(defclass protocol-rectangle (rectangle) ())
+
+(defmethod rectangle-edges* ((rectangle protocol-rectangle))
+  (values -2 3 5 9))
+
+(test regions.rectangle-protocol-membership
+  (let ((rectangle (make-instance 'protocol-rectangle)))
+    (dolist (x '(-3 -2 1 5 6))
+      (dolist (y '(2 3 6 9 10))
+        (is (eql (and (<= -2 x 5) (<= 3 y 9))
+                 (not (null (region-contains-position-p rectangle x y)))))))))
 
 (test regions.polyline
   (is (subtypep 'polyline 'path))
@@ -388,6 +516,25 @@
               (is-false (region-contains-position-p el 300 200)) ; x-aligned tip
               )
             all-ellipses)))
+
+(test regions.ellipse.sector-containment
+  (declare (notinline climi::arc-contains-point-p))
+  (let ((quarter (make-ellipse* 0 0 20 0 0 20 :start-angle 0 :end-angle (/ pi 2))))
+    (dolist (xy '((4 -4) (4 4) (-4 -4) (-4 4)))
+      (destructuring-bind (x y) xy
+        (let ((inside (and (plusp x) (minusp y))))
+          (is (eql inside (climi::arc-contains-point-p 0 (/ pi 2) x y)))
+          (is (eql inside (region-contains-region-p quarter (make-ellipse* x y 1 0 0 1)))))))
+    (is-false (region-contains-region-p quarter (make-ellipse* 5 -1 2 0 0 2)))
+    (is-true (region-contains-region-p quarter (make-ellipse* 0 0 5 0 0 5 :end-angle 1)))))
+
+(test regions.ellipse.full-turn-containment
+  (let ((plain (make-ellipse* 0 0 20 0 0 20))
+        (whole (make-ellipse* 0 0 20 0 0 20 :start-angle 0 :end-angle (* 2 pi))))
+    (dolist (inside (list (make-ellipse* 5 0 2 0 0 2)
+                          (make-ellipse* 0 0 5 0 0 5 :start-angle 5 :end-angle 7)))
+      (is-true (region-contains-region-p plain inside))
+      (is-true (region-contains-region-p whole inside)))))
 
 (test regions.ellipse.default-angles
   (loop for make in (list #'make-ellipse* #'make-elliptical-arc*)
