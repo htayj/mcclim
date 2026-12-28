@@ -172,9 +172,22 @@ process:
 - A disabled process can be destroyed. A lock that it holds stays held, so to disable the event
   process of a port may stop every frame on it.
 
+## The head of an arrow
+
+The head of an unfilled arrow grew with the thickness of the line: about 12 long instead of 8 for a
+`:head-length` of 8, a `:head-width` of 2 and a thickness of 1. The specification gives the head a
+length and a width and says nothing of the thickness. Franz CLIM draws a filled triangle of just this
+size. The arrow of the parity probe is 5 wide on Genera, which is the default width.
+
+Now the strokes of an unfilled head stay inside the triangle of `:head-length` and `:head-width`. If
+they are too thick to leave a hole, the triangle is filled. With a head of no length or no width only
+the line is drawn. The law `drawing.shape.arrow` has these bounds.
+
+`:head-filled` is not in the specification and stays `nil` by default. Franz CLIM always fills.
+
 ## Open points
 
-Five pieces of work that are begun and not finished. Each needs a decision before it goes on.
+Four pieces of work that are begun and not finished. Each needs a decision before it goes on.
 
 1. **A pixel beside a clipping region on a slanted sheet.** `w/common-edge` at `97bd21cd7`, not
    merged. With recording, a shape that only touches its clipping region loses the shade of the
@@ -191,9 +204,7 @@ Five pieces of work that are begun and not finished. Each needs a decision befor
 3. **Slow region algebra on slanted sheets.** Nested clipping regions with recording, see
    [Slanted sheets](#slanted-sheets). The next step is a probe that counts the bands and names the
    operation that asks for `over-sweep-bands`.
-4. **The head of an arrow.** Whether it should grow with the thickness of the line, see
-   [Not covered](#not-covered). To do: compare `draw-arrow*` with Franz and Genera.
-5. **`draw-design` of patterns, and `make-design-from-output-record`.** Read, not measured:
+4. **`draw-design` of patterns, and `make-design-from-output-record`.** Read, not measured:
    - A pattern uses only the clipping region and the transformation of the drawing options.
    - The design of a record is a pattern of pixels, made from the record moved to (0, 0), so it does
      not keep its place. Without a raster port it is the bounding rectangle. The specification wants
@@ -214,11 +225,6 @@ Five pieces of work that are begun and not finished. Each needs a decision befor
   `frame-standard-output` methods and command parsers.
 - `shrink-frame`, and faults while a window is hidden.
 - Which references apply to a lost connection and a refused window: Genera was not asked.
-- The head of an unfilled arrow is longer than `:head-length` when it is narrow and the line thick,
-  about 12 instead of 8 for a length of 8, a width of 2 and a thickness of 1: the tip is moved back
-  so that the joint ends at the point. An arrow with two heads that is shorter than both is a
-  rhombus, whose points lie about two pixels beyond the ends. The law `drawing.shape.arrow` bounds
-  both. Franz and Genera were not compared.
 - The deep budget.
 
 ## Effects on in-tree applications

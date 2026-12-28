@@ -216,6 +216,19 @@
     drawing.shape.arrow
   (12 32) (52 32) nil t (:head-length 6 :head-width 10 :head-filled nil :line-thickness 1))
 
+;;; Tests/parity/genera/expected/layout.sexp: the head is as wide as the default width.
+(define-regression drawing.shape.arrow.default-head
+    drawing.shape.arrow
+  (10 30) (60 30) nil t (:head-length 10 :head-width 5 :head-filled nil :line-thickness 1))
+
+(define-regression drawing.shape.arrow.head-too-narrow-for-its-strokes
+    drawing.shape.arrow
+  (10 30) (60 30) nil t (:head-length 8 :head-width 2 :head-filled nil :line-thickness 4))
+
+(define-regression drawing.shape.arrow.wide-head-of-thick-strokes
+    drawing.shape.arrow
+  (10 10) (50 50) t t (:head-length 12 :head-width 12 :head-filled nil :line-thickness 3))
+
 (define-regression drawing.shape.arrow.filled-heads
     drawing.shape.arrow
   (32 12) (32 52) t t (:head-length 6 :head-width 10 :head-filled t :line-thickness 2))

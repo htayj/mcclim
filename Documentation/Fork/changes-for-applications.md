@@ -422,6 +422,8 @@ and raster images are for output.
   blue without the keyboard. Now a blue one means that another program has the keyboard. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
+- The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the
+  thickness of the line. Do: give larger values if you want the old size with thick lines.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
 
 ## Input and gestures
