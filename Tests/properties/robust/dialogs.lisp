@@ -337,7 +337,7 @@ Return what each dialog returned, the outermost first."
                                              (when inner
                                                (press-dialog-button dialog 'more))
                                              (press-dialog-button
-                                              dialog (if inner '(av :exit) `(av ,end))))))
+                                              dialog (if inner '(climi::av :exit) `(climi::av ,end))))))
                           (accept-values-command-button (dialog :query-identifier 'more) "More"
                             (when inner (ask inner dialog)))
                           (nth-value 0 (accept 'integer :stream dialog :prompt "A" :default 1
@@ -397,7 +397,7 @@ Return what each dialog returned, the outermost first."
      (let ((manager (frame-manager *application-frame*)) (outer nil) (left nil))
        (queue-in-pane pane (lambda ()
                              (press-dialog-button outer 'more)
-                             (press-dialog-button outer '(av :exit))))
+                             (press-dialog-button outer '(climi::av :exit))))
        (holds (listp (ending-dialog
                        (accepting-values (pane)
                          (setf outer pane)
