@@ -24,6 +24,12 @@
   (dolist (path '((:null) (:raster :width 640 :height 480)))
     (finishes (exercise-on-port path 'label-stack:label-stack #'label-stack:exercise-stack))))
 
+(test ledger.print-order
+  (finishes (sb-ext:with-timeout 10
+              (exercise-on-port '(:null) 'print-order:print-order #'print-order:exercise-order)))
+  (dolist (path '((:null) (:raster :width 640 :height 480)))
+    (finishes (exercise-on-port path 'print-order:print-proof #'print-order:exercise-fields))))
+
 (define-application-frame replacement-frame () ()
   (:panes (catalog :list-pane :items '("old") :value "old")
           (choice :option-pane :items '("old") :value "old"))
