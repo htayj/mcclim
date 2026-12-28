@@ -76,6 +76,19 @@
   formatting.indenting.needs-no-final-newline
   2 (:words "a"))
 
+(define-regression formatting.grid-keeps-its-place-when-a-cell-grows.rows
+    formatting.grid-keeps-its-place-when-a-cell-grows :rows 28 21)
+(define-regression formatting.grid-keeps-its-place-when-a-cell-grows.columns
+    formatting.grid-keeps-its-place-when-a-cell-grows :columns 28 21)
+(define-regression formatting.grid-keeps-its-place-when-a-cell-grows.gap
+    formatting.grid-keeps-its-place-when-a-cell-grows :gap 28 21)
+(define-regression formatting.grid-keeps-its-place-when-a-cell-grows.initial
+    formatting.grid-keeps-its-place-when-a-cell-grows :initial 28 21)
+(define-regression formatting.grid-keeps-its-place-when-a-cell-grows.automatic
+    formatting.grid-keeps-its-place-when-a-cell-grows :automatic 28 21)
+(define-regression formatting.grid-keeps-its-place-when-a-cell-grows.table
+    formatting.grid-keeps-its-place-when-a-cell-grows :table 28 21)
+
 (define-regression formatting.item-list.columns-align.pin-1
   formatting.item-list.columns-align
   (:boxes (:box 1 1) (:box 1 1) (:box 2 1) (:box 1 1)) 2)
