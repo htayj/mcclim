@@ -40,16 +40,16 @@ end, and a repaint that begins during a copy could do so with the clip of the co
 
 - A copy of a recording stream has the lock of the output history from the first assignment to the last. It is
   short and runs no code of the program. The rule for what it puts back is in `locks.md`.
-- A copy between two streams takes both locks before it sets anything, always that of the older history first.
-  Otherwise two copies in opposite directions would wait for each other. A process that already has the lock of
-  the younger history can still close a ring, which signals `climi::output-history-deadlock`.
+- A copy between two streams never waits for a history while it has another one, so it cannot be part of a
+  deadlock. If the second one is busy, it copies without that lock. It can then take the region of a repaint that is
+  running away for a moment, but nothing stays.
 - A copy inside a recording body, which is itself inside a body that does not record, puts back the options of the
   outer body.
 - A copy between two media of the raster backends no longer waits until the window shows the source. It reads the
   image and not the window. On SDL2 that was a request to the process of the port, with the lock held.
 
 `Tests/properties/robust/thread-copies.lisp` stops one process inside a copy or a repaint while the other one
-begins, in both orders, and checks the order of the two locks.
+begins, in both orders, and copies to a stream whose history is busy.
 
 ## Left
 

@@ -168,17 +168,11 @@ or (SLOT-NAME SLOT-P)."
                                               :expected-type ',type)))))))
            ,@body)))))
 
-(defvar *output-history-count* 0)
-
 ;;; Forward definition
 (defclass stream-output-history-mixin ()
   ((stream
     :initarg :stream
     :reader output-history-stream)
-   (number
-    :initform (clim-sys:atomic-incf *output-history-count*)
-    :reader output-history-number
-    :documentation "The order in which a process takes the locks of two histories for a copy.")
    (lock
     :initform (clim-sys:make-recursive-lock "Output History Lock")
     :reader output-history-lock)
