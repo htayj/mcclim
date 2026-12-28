@@ -44,7 +44,7 @@ does not any more.
 | Test | Result |
 | --- | --- |
 | Lint | PASS, 564 known findings |
-| 15 new unit tests in `Tests/ledger` | not run |
+| 13 new unit tests in `Tests/ledger` | not run |
 | Properties `layout.setter.scroller-contents`, `scroll-bars`, `viewport-region`, `window-label` and `layout.state.setter-does-it`, with pins | not run |
 | Six planted defects for them | not run |
 | Replay `scroller-contents`, and `minimise-restore` with states set from another process, CLX and SDL2 | not run |
