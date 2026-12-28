@@ -450,6 +450,8 @@ layout."
   (:panes (first :application :scroll-bars nil :borders nil :width 200 :height 300)
           (second :application :scroll-bars nil :borders nil :width 90 :height 400
                                :display-time t :display-function 'display-exchanged)
+          (each-time :application :scroll-bars nil :borders nil :width 90 :height 90
+                                  :display-function 'display-exchanged)
           (prompt :interactor :scroll-bars nil :borders nil :width 100 :height 40))
   (:layouts (default (vertically ()
                        (scrolling (:scroll-bars t :width 100 :height 50) first)
@@ -502,6 +504,21 @@ layout."
         (setf (frame-standard-output frame) other
               (silica:pane-contents scroller) second)
         (is (eq second (frame-standard-output frame)))))))
+
+(test ledger.set-scroller-contents.displayed-by-the-command-loop
+  "Such a pane does not open empty, and keeps its output until the command loop displays it."
+  (with-ledger-frame (frame 'exchange-frame)
+    (let* ((first (find-pane-named frame 'first))
+           (pane (cdr (assoc 'each-time (climi::frame-panes-for-layout frame))))
+           (scroller (pane-scroller first)))
+      (setf (silica:pane-contents scroller) pane)
+      (is (equal "displayed" (history-text pane)))
+      (setf (silica:pane-contents scroller) first)
+      (write-string " while away" pane)
+      (setf (silica:pane-contents scroller) pane)
+      (is (equal "displayed while away" (history-text pane)))
+      (redisplay-frame-panes frame)
+      (is (equal "displayed" (history-text pane))))))
 
 (test ledger.set-scroller-contents.other-streams-stay
   "A stream that the program gave the frame stays when unnamed panes are exchanged."

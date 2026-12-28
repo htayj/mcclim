@@ -499,11 +499,16 @@ program may have set the streams of the frame."
           (update-frame-pane-lists frame))))))
 
 (defun display-stream-panes (frame root)
-  "Run the display functions of the stream panes in ROOT that need it."
+  "Run the display functions of the stream panes in ROOT that need it. A pane that the command
+loop displays each time keeps the output that it has until then."
   (let ((*application-frame* frame))
     (map-over-sheets (lambda (sheet)
                        (when (typep sheet 'clim-stream-pane)
-                         (redisplay-frame-pane frame sheet)))
+                         (force-output sheet)
+                         (when (or (not (member (pane-needs-redisplay sheet)
+                                                '(:command-loop :no-clear)))
+                                   (zerop (output-record-count (stream-output-history sheet))))
+                           (redisplay-frame-pane frame sheet))))
                      root)))
 
 (defgeneric relayout-frame (frame)
