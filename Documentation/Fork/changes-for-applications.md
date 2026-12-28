@@ -358,6 +358,10 @@ and raster images are for output.
   does nothing. It closed the menu. (own)
 - `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
   beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
+- A submenu of a menu bar opens on the other side of its item when the screen ends there. An item is
+  highlighted only while a release or Return would choose it, and a key closes the menus before the
+  command runs. (own)
+- `disarm-gadget` also disarms a gadget that is not active, and calls its disarmed callback. (own)
 - An empty line takes the default for most types. (G)
 - Only `COM-` is removed when a command gets its name from a symbol. `cmd-show` is "Cmd Show". (S, G)
 - An error in a display function offers a restart that returns to the command loop. (G, F)
