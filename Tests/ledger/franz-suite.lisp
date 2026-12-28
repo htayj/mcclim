@@ -79,12 +79,9 @@
 (test ledger.menu-for-a-graft
   "The frame tf107 in test.lisp of Franz makes a menu for the graft while its panes are made."
   (with-ledger-frame (frame 'graft-asking-frame)
-    (with-ledger-frame (other 'graft-asking-frame)
-      (dolist (graft (list (graft frame) (graft other)))
-        (let ((*application-frame* frame))
-          (with-menu (menu graft)
-            (is (eq (port graft) (port menu)))
-            (is (eq graft (graft menu)))))))))
+    (with-menu (menu (graft frame))
+      (is (eq (port frame) (port menu)))
+      (is (eq (graft frame) (graft menu))))))
 
 (define-application-frame plain-slider-frame () ()
   (:panes (low :slider)

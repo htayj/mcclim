@@ -583,6 +583,9 @@ All are in `CLIM` unless a package is named.
   as `(setf pane-text-style)` does. (F)
 - **Command table of a frame:** `(:command-table name)` is short for `(:command-table (name))`. (F)
 - **`graft` of a frame** answers while the panes of the frame are being made. It was `nil`. (F)
+- **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and
+  `with-sheet-medium` take it as any sheet, and it can be the associated window of `with-menu` and
+  `menu-choose`. All of these were errors. (S, F)
 - **`:key` and `:test` of `format-graph-from-root`** are `:duplicate-key` and `:duplicate-test` of
   `format-graph-from-roots`. (G, F)
 - **`:store-objects nil` in `format-graph-from-root` and `format-graph-from-roots`:** the nodes do not
