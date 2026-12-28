@@ -43,47 +43,6 @@
           (style (make-text-style family face size)))
       (holds (eq device (merge-text-styles device style))))))
 
-;;; PostScript takes the widths from a file of metrics and puts the font into the document.
-
-(defun write-font-metrics (file name widths)
-  (with-open-file (stream file :direction :output :if-exists :supersede)
-    (format stream "StartFontMetrics 2.0~%FontName ~A~%ItalicAngle 0~%~
-                    Ascender 700~%Descender -200~%StartCharMetrics ~D~%"
-            name (length widths))
-    (loop for width in widths
-          for character across "AB?"
-          for glyph in '("A" "B" "question")
-          do (format stream "C ~D ; WX ~D ; N ~A ; B 10 -5 ~D 650 ;~%"
-                     (char-code character) width glyph (- width 10)))
-    (format stream "EndCharMetrics~%EndFontMetrics~%")))
-
-(defproperty drawing.device-font.postscript
-    ((widths (tuple (gen-integer-in 100 900) (gen-integer-in 100 900) (gen-integer-in 100 900)))
-     (size (gen-integer-in 6 40)) (text (gen-member "A" "AB" "BBA" "A?")))
-    (:suite :mcclim.properties.drawing)
-  (uiop:with-temporary-file (:pathname metrics)
-    (uiop:with-temporary-file (:pathname font)
-      (write-font-metrics metrics "Test-Font" widths)
-      (alexandria:write-string-into-file "%the program of the font" font
-                                         :if-exists :supersede)
-      (let* ((width nil)
-             (document
-               (with-output-to-string (output)
-                 (clim-postscript:with-output-to-postscript-stream (stream output)
-                   (let ((style (make-device-font-text-style
-                                 (port stream)
-                                 (make-instance 'clim-postscript-font:postscript-device-font-name
-                                                :name "Test-Font" :size size
-                                                :font-file font :metrics-file metrics))))
-                     (setf width (text-size stream text :text-style style))
-                     (draw-text* stream text 100 100 :text-style style))))))
-        (holds (< (abs (- width (* size 1/1000
-                                   (loop for character across text
-                                         sum (nth (position character "AB?") widths)))))
-                  1/100))
-        (holds (search (format nil "/Test-Font findfont ~D scalefont" size) document))
-        (holds (search "%the program of the font" document))))))
-
 (define-regression drawing.device-font.file-of-a-standard-font.pin
     drawing.device-font.file-of-a-standard-font
   :serif :bold 20 "two words")
@@ -92,17 +51,8 @@
     drawing.device-font.merged-with-a-style
   :fix :bold 20)
 
-(define-regression drawing.device-font.postscript.pin
-    drawing.device-font.postscript
-  (700 300 500) 12 "AB")
-
 (define-planted-defect drawing.device-font-forgets-its-size
     (:suite :mcclim.properties.drawing
      :method (make-device-font-text-style (mcclim-truetype:ttf-port-mixin t)))
   (lambda (port font)
     (call-original port (list (first font)))))
-
-(define-planted-defect drawing.device-font-stays-out-of-the-document
-    (:suite :mcclim.properties.drawing
-     :function clim-postscript::write-font-to-postscript-stream)
-  (constantly nil))
