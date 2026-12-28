@@ -1723,12 +1723,27 @@ and RADIUS2-DY"
             cx2 cy2
             qx2 qy2)))
 
+(defun near-segment-p (point start end)
+  "Whether POINT is at most a quarter of a unit away from the line segment from START to END."
+  (multiple-value-bind (x y) (point-position point)
+    (multiple-value-bind (x1 y1) (point-position start)
+      (multiple-value-bind (x2 y2) (point-position end)
+        (let* ((dx (- x2 x1)) (dy (- y2 y1))
+               (length (+ (square dx) (square dy)))
+               (along (if (zerop length)
+                          0
+                          (clamp (/ (+ (* (- x x1) dx) (* (- y y1) dy)) length) 0 1))))
+          (<= (+ (square (- x (+ x1 (* along dx)))) (square (- y (+ y1 (* along dy)))))
+              1/16))))))
+
 (defun polygonalize-bezigon (coords &key (precision *polygonalize-precision*))
   (labels ((%polygonalize (p0 p1 p2 p3)
              "Convert a cubic bezier segment to a list of line segments."
              (if (and (colinear-approximate-p p0 p1 p2 precision)
                       (colinear-approximate-p p1 p2 p3 precision)
-                      (colinear-approximate-p p0 p1 p3 precision))
+                      (colinear-approximate-p p0 p1 p3 precision)
+                      (near-segment-p p1 p0 p3)
+                      (near-segment-p p2 p0 p3))
                  (list p3)
                  (let* ((p01 (part-way p0 p1 0.5))
                         (p12 (part-way p1 p2 0.5))

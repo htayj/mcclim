@@ -204,3 +204,7 @@
     (:suite :mcclim.properties.drawing :function climi::draw-output-record-picture)
   (lambda (record)
     (transformed-design-design (call-original record))))
+
+(define-planted-defect drawing.curves-on-a-line-end-at-their-last-point
+    (:suite :mcclim.properties.drawing :function climi::near-segment-p)
+  (constantly t))

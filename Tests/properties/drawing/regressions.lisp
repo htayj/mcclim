@@ -252,6 +252,14 @@
     drawing.design.bezier-curve
   ((60 10 60 50 30 50)) :path (:rgb 0 0 0) 4 (:tr 1 0 0 1 4 4))
 
+(define-regression drawing.design.bezier-curve.out-and-back
+    drawing.design.bezier-curve
+  ((0 0 1 7 0 0)) :path (:rgb 0 0 0) 3 (:tr 1 0 0 1 0 0))
+
+(define-regression drawing.design.bezier-curve.beyond-its-end
+    drawing.design.bezier-curve
+  ((60 0 60 0 10 0)) :path (:rgb 0 0 0) 4 (:tr 1 0 0 1 0 8))
+
 (define-regression drawing.design.ink-out-of-region-paints-the-rest.polygon
     drawing.design.ink-out-of-region-paints-the-rest
   (:polygon (10 10) (50 10) (10 50)) (:rgb 0 0 1) (:tr 1 0 0 1 8 0))
