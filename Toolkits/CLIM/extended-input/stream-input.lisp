@@ -355,6 +355,10 @@ keys read."))
   (or (slot-value stream 'pointer)
       (port-pointer (port stream))))
 
+(defun (setf stream-primary-pointer) (pointer stream)
+  (check-type pointer (or null pointer))
+  (setf (slot-value stream 'pointer) pointer))
+
 (defmethod handle-event :after
     ((client standard-extended-input-stream) (event keyboard-event))
   (stream-append-gesture client event))

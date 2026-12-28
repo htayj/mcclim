@@ -478,6 +478,41 @@ disowns the frame if the value is :DESTROY.")
             (frame-standard-input frame) input-pane
             (frame-pointer-documentation-output frame) pdoc-pane))))
 
+(defun note-panes-exchanged (parent old new)
+  "NEW took the place of OLD inside PARENT. Output to OLD is recorded until it is shown again. A
+new layout finds the panes of the frame anew; here that is done only if they are concerned, as the
+program may have set the streams of the frame."
+  (flet ((set-waiting (pane waiting-p)
+           (map-over-sheets (lambda (sheet)
+                              (when (typep sheet 'basic-pane)
+                                (setf (pane-awaits-layout-p sheet) waiting-p)))
+                            pane))
+         (concerned-p (pane)
+           (and (sheetp pane)
+                (or (sheet-ancestor-p pane old) (sheet-ancestor-p pane new)))))
+    (set-waiting new (pane-awaits-layout-p parent))
+    (when (sheet-grafted-p parent)
+      (set-waiting old t)
+      (let ((frame (pane-frame parent)))
+        (when (and (typep frame 'standard-application-frame)
+                   (or (concerned-p (frame-standard-output frame))
+                       (concerned-p (frame-standard-input frame))
+                       (some #'concerned-p (mapcar #'cdr (frame-panes-for-layout frame)))))
+          (update-frame-pane-lists frame))))))
+
+(defun display-stream-panes (frame root)
+  "Run the display functions of the stream panes in ROOT that need it. A pane that the command
+loop displays each time keeps the output that it has until then."
+  (let ((*application-frame* frame))
+    (map-over-sheets (lambda (sheet)
+                       (when (typep sheet 'clim-stream-pane)
+                         (force-output sheet)
+                         (when (or (not (member (pane-needs-redisplay sheet)
+                                                '(:command-loop :no-clear)))
+                                   (zerop (output-record-count (stream-output-history sheet))))
+                           (redisplay-frame-pane frame sheet))))
+                     root)))
+
 (defgeneric relayout-frame (frame)
   (:method ((frame standard-application-frame))
     (when-let ((sheet (frame-top-level-sheet frame)))
@@ -1386,6 +1421,18 @@ accept this one as input."))
     (setf (slot-value frame 'state) :shrunk)
     (note-frame-iconified (frame-manager frame) frame))
   (frame-state frame))
+
+(defmethod (setf frame-state) (state (frame application-frame))
+  (check-type state (member :enabled :disabled :shrunk :disowned))
+  (unless (eq state (frame-state frame))
+    (when (eq (frame-state frame) :disowned)
+      (error "The frame ~S has no frame manager and cannot be ~(~A~)." frame state))
+    (ecase state
+      (:enabled (enable-frame frame))
+      (:disabled (disable-frame frame))
+      (:shrunk (shrink-frame frame))
+      (:disowned (disown-frame (frame-manager frame) frame))))
+  state)
 
 (defgeneric iconify-frame (frame)
   (:method ((frame standard-application-frame))
