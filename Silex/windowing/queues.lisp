@@ -415,16 +415,6 @@ sheet is not grafted: then only a scheduled event can still arrive."
                                          :key #'wakeup-process)))
     (nconc private (if drainp (%queue-drain queue) (copy-list (queue-head queue))))))
 
-(defun wait-for-queue-change (queue delay)
-  (let ((returned nil))
-    (incf (queue-waiters queue))
-    (unwind-protect
-         (progn
-           (condition-wait (queue-processes queue) (queue-lock queue) delay)
-           (setf returned t))
-      (when (and (plusp (decf (queue-waiters queue))) (not returned))
-        (condition-notify (queue-processes queue))))))
-
 (defmethod queue-drain ((queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
@@ -457,10 +447,16 @@ sheet is not grafted: then only a scheduled event can still arrive."
              (let ((delay (compute-decay deadline (event-schedule-time queue))))
                (when (and wait-function (not readp))
                  (setf delay (min 0.01 (or delay 0.01))))
-               (wait-for-queue-change queue delay)
-               (setf pass-wakeup (plusp (queue-waiters queue))))))
+               (incf (queue-waiters queue))
+               (setf pass-wakeup :waiting)
+               (condition-wait (queue-processes queue) lock delay)
+               (setf pass-wakeup (plusp (decf (queue-waiters queue)))))))
+      ;; CONDITION-WAIT can unwind with or without the lock. Leave the lock
+      ;; scope before taking it again to withdraw an interrupted waiter.
       (when pass-wakeup
         (with-lock-held (lock)
+          (when (eq pass-wakeup :waiting)
+            (decf (queue-waiters queue)))
           (when (plusp (queue-waiters queue))
             (condition-notify (queue-processes queue))))))))
 
