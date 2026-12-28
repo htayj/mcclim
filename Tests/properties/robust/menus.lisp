@@ -382,6 +382,18 @@ and the keyboard where it was."
 
 ;;; A menu is painted once
 
+(defun point-at-menu-item (port index)
+  "Move the pointer to the item at INDEX of the last menu, which shows it."
+  (setf (robust-port-calls port) 0)
+  (let* ((pane (menu-window-pane (alexandria:lastcar (open-menu-windows port))))
+         (record (fault-find-presentation
+                  pane (lambda (record)
+                         (equal (menu-label (list index))
+                                (first (presentation-object record)))))))
+    (holds record)
+    (multiple-value-bind (x y) (fault-center record)
+      (apply #'sheets-server-move-pointer port (window-position-at port pane x y)))))
+
 (defvar *menu-paintings*)
 
 (defmethod handle-repaint :before ((pane climi::menu-pane) region)
@@ -393,7 +405,8 @@ and the keyboard where it was."
     ((count (gen-integer-in 1 60)) (below (gen-boolean)) (spacing (gen-member 0 5/2 1/3))
      (x (gen-integer-in 0 900)) (y (gen-integer-in 0 900)))
     (:suite :mcclim.properties.robust :cost :stateful)
-  "A menu and the one below it are painted once each until they wait for input, whatever the size."
+  "A menu and the one below it are painted once each until they wait for input, whatever the size.
+The item under the pointer is painted once more, and so it is each time the pointer leaves it or comes back."
   (robust-call-with-port
    '(:robust-null)
    (lambda (port)
@@ -414,7 +427,18 @@ and the keyboard where it was."
                         (append (when below
                                   (list (list :paced #'look)
                                         (reach-menu-item port 1000 (constantly nil))))
-                                (list (list :paced #'look)
+                                (list (list :paced #'look))
+                                (unless below
+                                  (list (list :paced (lambda () (point-at-menu-item port 0)))
+                                        (list :paced #'look)
+                                        (list :paced
+                                              (lambda ()
+                                                (setf (robust-port-calls port) 0)
+                                                (sheets-server-move-pointer port 990 990)))
+                                        (list :paced #'look)
+                                        (list :paced (lambda () (point-at-menu-item port 0)))
+                                        (list :paced #'look)))
+                                (list
                                       (list :paced
                                             (lambda ()
                                               (robust-send-key
@@ -425,7 +449,7 @@ and the keyboard where it was."
                  :associated-window pane :y-spacing spacing :x-position x :y-position y))))
        (holds (not (eq :exhausted (catch 'sheets-script-exhausted
                                     (run-frame-top-level frame)))))
-       (holds (equal (if below '(1 1) '(1)) seen))
+       (holds (equal (if below '(1 1) '(1 2 3 4)) (reverse seen)))
        (layout-disown frame)))))
 
 (define-regression robust.null.menus-are-painted-once.short
@@ -436,6 +460,78 @@ and the keyboard where it was."
 
 (define-regression robust.null.menus-are-painted-once.below
   robust.null.menus-are-painted-once 5 t 5/2 100 100)
+
+;;; A window is asked for several geometries, and the reports of the first ones can come after the
+;;; last request.
+
+(defproperty robust.null.menus-pass-over-older-reports
+    ((places (list (tuple (gen-integer-in 0 400) (gen-integer-in 0 400)
+                          (gen-integer-in 50 300) (gen-integer-in 50 300))
+                   :min-length 2 :max-length 5)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "A report of an older request does not move a menu, a report of a foreign change does."
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let ((seen '()))
+       (flet ((window () (alexandria:lastcar (open-menu-windows port)))
+              (paced (function)
+                (list :paced (lambda ()
+                               (setf (robust-port-calls port) 0)
+                               (funcall function)))))
+         (flet ((report (x y width height)
+                  (sheets-send-server-event port :configure (window)
+                                            :x x :y y :width width :height height))
+                (look ()
+                  (let ((sheet (sheets-window-sheet (window))))
+                    (multiple-value-bind (x y)
+                        (transform-position (sheet-transformation sheet) 0 0)
+                      (push (list* x y (multiple-value-list (bounding-rectangle-size sheet)))
+                            seen)))))
+           (let* ((frame (make-application-frame 'menu-model-frame
+                                                 :frame-manager (find-frame-manager :port port)))
+                  (*menu-model-body*
+                    (lambda (pane)
+                      (sheets-server-move-pointer port 990 990)
+                      (setf (sheets-port-script port)
+                            (list (paced
+                                   (lambda ()
+                                     (setf (sheets-port-echo-p port) nil)
+                                     (loop for place in places
+                                           do (apply #'move-and-resize-sheet
+                                                     (sheets-window-sheet (window)) place))
+                                     (apply #'report (first places))))
+                                  (paced #'look)
+                                  (paced (lambda ()
+                                           (apply #'report (alexandria:lastcar places))
+                                           (report 7 9 77 99)))
+                                  (paced #'look)
+                                  (paced
+                                   (lambda ()
+                                     (setf (sheets-port-echo-p port) t)
+                                     (robust-send-key
+                                      port (sheet-mirror (frame-top-level-sheet frame))
+                                      :escape)))))
+                      (menu-choose '("one" "two") :associated-window pane))))
+             (holds (not (eq :exhausted (catch 'sheets-script-exhausted
+                                          (run-frame-top-level frame)))))
+             (holds (every (lambda (place other) (every #'= place other))
+                           (list (alexandria:lastcar places) '(7 9 77 99))
+                           (reverse seen)))
+             (holds (= 2 (length seen)))
+             (layout-disown frame))))))))
+
+(define-regression robust.null.menus-pass-over-older-reports.moved
+  robust.null.menus-pass-over-older-reports ((100 100 80 80) (50 40 80 80)))
+
+(define-regression robust.null.menus-pass-over-older-reports.sized
+  robust.null.menus-pass-over-older-reports ((100 100 200 200) (100 100 80 80) (50 40 80 80)))
+
+(define-planted-defect robust.older-reports-move-a-menu
+    (:suite :mcclim.properties.robust :function climi::%report-of-older-request-p)
+  (lambda (sheet region)
+    (and (not (typep sheet 'climi::unmanaged-sheet-mixin))
+         (call-original sheet region))))
 
 (define-planted-defect robust.enabled-menu-paints-itself
     (:suite :mcclim.properties.robust
