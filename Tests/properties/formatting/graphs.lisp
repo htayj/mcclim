@@ -418,6 +418,28 @@ separation and the nodes of a generation by at least theirs."
         (holds (formatting-graph-nodes-p (third found)))
         (holds (equal expected found))))))
 
+(defproperty formatting.graph.one-root-has-key-and-test
+    ((graph (gen-formatting-graph :max-nodes 6)))
+    (:suite :mcclim.properties.formatting)
+  (let ((children (formatting-graph-children graph :dag)))
+    (flet ((objects (function root &rest options)
+             (loop for node in (formatting-graph-nodes
+                                (formatting-capture (stream)
+                                  (apply function root
+                                         (lambda (object stream)
+                                           (declare (ignore object))
+                                           (draw-rectangle* stream 0 0 5 5))
+                                         (lambda (object)
+                                           (mapcar #'list (aref children (first object))))
+                                         :stream stream :merge-duplicates t options)))
+                   collect (first (graph-node-object node))))
+           (name (object) (format nil "~D" (first object))))
+      (let ((found (objects #'format-graph-from-root (list 0) :key #'name :test #'equal)))
+        (holds (equal (objects #'format-graph-from-roots (list (list 0))
+                               :duplicate-key #'name :duplicate-test #'equal)
+                      found))
+        (holds (= (length found) (length (remove-duplicates found))))))))
+
 (defun formatting-graph-nodes-p (parts)
   (some (lambda (part) (subtypep (first part) 'graph-node-output-record)) parts))
 

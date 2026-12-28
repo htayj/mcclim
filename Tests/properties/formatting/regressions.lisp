@@ -300,3 +300,7 @@
 (define-regression formatting.graph.one-root-is-a-list-of-one.options-are-passed-on
     formatting.graph.one-root-is-a-list-of-one
   (:graph (:node 10 5) (:node 20 8 0) (:node 7 9 0)) :tree :vertical t 33 2 nil)
+
+(define-regression formatting.graph.one-root-has-key-and-test.two-ways-to-a-node
+    formatting.graph.one-root-has-key-and-test
+  (:graph (:node 1 1 0 1) (:node 1 1 0) (:node 1 1)))

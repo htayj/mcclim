@@ -104,8 +104,14 @@
 
 ;;;; Entry
 
-(defun format-graph-from-root (root-object object-printer inferior-producer &rest options)
-  (apply #'format-graph-from-roots (list root-object) object-printer inferior-producer options))
+(defun format-graph-from-root (root-object object-printer inferior-producer
+                               &rest options &key key test &allow-other-keys)
+  "Like FORMAT-GRAPH-FROM-ROOTS with one root. KEY and TEST are its DUPLICATE-KEY and DUPLICATE-TEST."
+  (with-keywords-removed (options (:key :test))
+    (apply #'format-graph-from-roots (list root-object) object-printer inferior-producer
+           (append (and key (list :duplicate-key key))
+                   (and test (list :duplicate-test test))
+                   options))))
 
 (defun format-graph-from-roots (root-objects object-printer inferior-producer
                                 &rest rest-args
