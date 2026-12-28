@@ -26,8 +26,8 @@
                  :initform (gensym "CLX-")
                  :reader class-gensym)))
 
-(defmethod climb:make-frame-manager ((port clx-basic-port))
-  (apply #'make-instance 'clx-frame-manager :port port
+(defmethod climb:make-frame-manager ((port clx-basic-port) &key palette)
+  (apply #'make-instance 'clx-frame-manager :port port :palette palette
          (cdr (port-server-path port))))
 
 ;;; We use &ALLOW-OTHER-KEYS since the INITIALIZE-INSTANCE for

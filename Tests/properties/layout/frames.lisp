@@ -329,6 +329,32 @@
                  (:adopt (holds (equal original (layout-frame-geometry frame))))))))
       (layout-discard-frame frame))))
 
+(defproperty layout.state.setter-does-it
+    ((steps (list (tuple (gen-member :enabled :disabled :shrunk) (gen-boolean)) :max-length 8)))
+    (:suite :mcclim.properties.layout :cost :stateful)
+  "(SETF FRAME-STATE) leaves the frame and its window as the function for the state does, also
+when another process calls it."
+  (flet ((states (function)
+           (let ((frame (layout-make-frame '(:leaf 0 5 9 0 5 9))))
+             (unwind-protect
+                  (progn
+                    (adopt-frame (layout-null-manager) frame)
+                    (loop for (state other-process) in steps
+                          do (if other-process
+                                 (call-in-own-process (lambda () (funcall function frame state)))
+                                 (funcall function frame state))
+                          collect (list (frame-state frame)
+                                        (and (sheet-enabled-p (frame-top-level-sheet frame)) t))))
+               (layout-discard-frame frame)))))
+    (holds (equal (states (lambda (frame state)
+                            (unless (eq state (frame-state frame))
+                              (ecase state
+                                (:enabled (enable-frame frame))
+                                (:disabled (disable-frame frame))
+                                (:shrunk (shrink-frame frame))))))
+                  (states (lambda (frame state)
+                            (holds (eq state (setf (frame-state frame) state)))))))))
+
 (defun layout-check-stays-disowned (operation used)
   (let ((frame (layout-make-frame '(:leaf 0 5 9 0 5 9))))
     (when used

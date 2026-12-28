@@ -599,3 +599,31 @@
 
 (define-regression layout.gadget.value-stays-in-its-range.new-maximum
   layout.gadget.value-stays-in-its-range :slider ((:value 20) (:max 5)))
+
+(define-regression layout.setter.scroller-contents.larger layout.setter.scroller-contents
+  :row t (push-button :label "abc")
+  ((push-button :label "abc") (push-button :label "abc" :width 250 :height 300)) nil nil)
+
+(define-regression layout.setter.scroller-contents.smaller layout.setter.scroller-contents
+  :column :vertical (push-button :label "abc" :width 250 :height 300)
+  ((push-button :label "abc") (list-pane :items ("ab" "cdefg" "h") :value "h")) t t)
+
+(define-regression layout.setter.window-label.longer layout.setter.window-label
+  "a" "abcabcabcabcabcabc" t t)
+
+(define-regression layout.setter.window-label.same layout.setter.window-label
+  "abc" "abc" nil nil)
+
+(define-regression layout.setter.scroll-bars.taken-away layout.setter.scroll-bars
+  :row t :vertical nil (push-button :label "abc" :width 250 :height 300))
+
+(define-regression layout.setter.scroll-bars.exchanged layout.setter.scroll-bars
+  :column t t t (push-button :label "abc" :width 250 :height 300))
+
+(define-regression layout.setter.scroll-bars.added layout.setter.scroll-bars
+  :row nil t nil (push-button :label "abc" :width 250 :height 300))
+
+(define-regression layout.setter.viewport-region.inside layout.setter.viewport-region 40 30 10)
+
+(define-regression layout.state.setter-does-it.in-another-process layout.state.setter-does-it
+  ((:enabled t) (:shrunk t) (:enabled t) (:shrunk nil) (:disabled t) (:enabled nil)))

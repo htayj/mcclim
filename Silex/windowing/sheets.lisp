@@ -76,6 +76,10 @@
    (pointer-cursor :accessor sheet-pointer-cursor
                    :initarg  :pointer-cursor
                    :initform nil)
+   (grabbed-pointer-cursor :accessor sheet-grabbed-pointer-cursor
+                           :initform nil
+                           :documentation "The cursor while the sheet has grabbed the pointer,
+or NIL if that is the usual one.")
    (enabled-p :type boolean
               :initarg :enabled-p
               :initform t
@@ -609,9 +613,13 @@ infinite recursion on (setf sheet-*).")
 
 (defmethod (setf sheet-pointer-cursor) :after (cursor (sheet basic-sheet))
   (declare (ignore cursor))
-  (let* ((port (port sheet))
-         (pointer (port-pointer port)))
-    (port-refresh-current-pointer-cursor port pointer)))
+  (when-let ((port (port sheet)))
+    (port-refresh-current-pointer-cursor port (port-pointer port))))
+
+(defmethod (setf sheet-grabbed-pointer-cursor) :after (cursor (sheet basic-sheet))
+  (declare (ignore cursor))
+  (when-let ((port (port sheet)))
+    (port-refresh-current-pointer-cursor port (port-pointer port))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
@@ -1063,6 +1071,13 @@ that its mirror was mapped or unmapped.")
   (if (typep sheet '(or top-level-sheet-mixin null))
       sheet
       (get-top-level-sheet (sheet-parent sheet))))
+
+(defun sheet-cursor (sheet)
+  "The pointer cursor over SHEET, or NIL if that of its parent counts."
+  (sheet-pointer-cursor sheet))
+
+(defun (setf sheet-cursor) (cursor sheet)
+  (setf (sheet-pointer-cursor sheet) cursor))
 
 (defun sheet-top-level-sheet (sheet)
   "The window that SHEET is in, or NIL."

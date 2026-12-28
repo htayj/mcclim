@@ -699,7 +699,7 @@ these processes."
                     (old-pointer-cursor
                       (port-lookup-current-pointer-cursor port event-sheet))
                     (new-pointer-cursor
-                      (port-lookup-sheet-pointer-cursor port cursor-sheet)))
+                      (sheet-pointer-cursor-now port cursor-sheet)))
                (unless (eql old-pointer-cursor new-pointer-cursor)
                  (set-sheet-pointer-cursor port event-sheet new-pointer-cursor))))))
     (when-let ((grabbed-sheet (port-grabbed-sheet port)))
@@ -980,12 +980,20 @@ Return NIL if that is not possible.")
         (port-lookup-sheet-pointer-cursor port parent)
         (pointer-cursor (port-pointer port)))))
 
+(defun sheet-pointer-cursor-now (port sheet)
+  "The cursor for the pointer over SHEET, or anywhere if SHEET has grabbed it."
+  (or (and (eq sheet (port-grabbed-sheet port))
+           (sheet-grabbed-pointer-cursor sheet))
+      (port-lookup-sheet-pointer-cursor port sheet)))
+
 (defun port-refresh-current-pointer-cursor (port pointer)
   (when-let* ((event (synthesize-pointer-motion-event port pointer))
               (esheet (event-sheet event))
               (msheet (sheet-mirrored-ancestor esheet)))
-    (let ((old-cursor (port-lookup-current-pointer-cursor port msheet))
-          (new-cursor (port-lookup-sheet-pointer-cursor port esheet)))
+    (let* ((grabbed-sheet (port-grabbed-sheet port))
+           (cursor-sheet (if (sheetp grabbed-sheet) grabbed-sheet esheet))
+           (old-cursor (port-lookup-current-pointer-cursor port msheet))
+           (new-cursor (sheet-pointer-cursor-now port cursor-sheet)))
       (unless (eql old-cursor new-cursor)
         (set-sheet-pointer-cursor port msheet new-cursor)))))
 
