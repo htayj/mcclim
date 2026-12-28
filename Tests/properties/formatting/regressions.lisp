@@ -402,3 +402,15 @@
 (define-regression formatting.filling.breaks-between-words-of-two-sizes.large-word-breaks-the-line
     formatting.filling.breaks-between-words-of-two-sizes
   130 ((:text "aaaaaa bbbbbb ") (:large "aa ") (:text "c ")))
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-table.table
+  formatting.table.lines-follow-the-text-inside-a-table
+  :underline :table ("ab" "cde") 10)
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-table.nested
+  formatting.table.lines-follow-the-text-inside-a-table
+  :crossout :nested ("ab" "cde") 10)
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-table.column
+  formatting.table.lines-follow-the-text-inside-a-table
+  :underline :column ("ab" "cde") 10)

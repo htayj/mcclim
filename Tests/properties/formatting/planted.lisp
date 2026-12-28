@@ -250,3 +250,12 @@
            :fill-width (- (climi::parse-space stream fill-width :horizontal)
                           (climi::stream-cursor-initial-position stream))
            options)))
+
+(define-planted-defect formatting.borders-around-a-table-are-not-drawn-again
+    (:suite :mcclim.properties.formatting :function climi::renew-borders-around)
+  (lambda (record) (declare (ignore record))))
+
+(define-planted-defect formatting.tables-move-back-in-silence
+    (:suite :mcclim.properties.formatting :function climi::move-formatted-record)
+  (lambda (record x y)
+    (setf (output-record-position record) (values x y))))
