@@ -1551,8 +1551,8 @@ frames and will not have focus.
 
 (defmethod reset-frame (frame &rest client-settings)
   (loop for (setting value) on client-settings by #'cddr
-        do (setf (client-setting frame setting) value)))
-
+        do (setf (client-setting frame setting) value))
+  (note-client-settings-changed (frame-manager frame) frame client-settings))
 
 (defmethod frame-document-highlighted-presentation
     ((frame standard-application-frame) presentation input-context

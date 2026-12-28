@@ -310,6 +310,9 @@ and raster images are for output.
 - `destroy-frame` does nothing for a frame without a frame manager. It was an error.
 - `notify-user`, `frame-manager-select-file` and `accepting-values` with a `:frame-manager` leave no
   frame behind. Each call kept its closed window for as long as the program ran.
+- `reset-frame` with `:width`, `:height` or `:title` changes the window at once, within the limits of
+  the layout. Nothing was to be seen of it. Before the frame has a frame manager, and for every other
+  setting, the value is only stored. (S)
 - The menu bar does nothing while a dialog in its own window is open. (F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
   Genera the menu stays)
