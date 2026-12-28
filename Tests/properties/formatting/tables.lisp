@@ -494,9 +494,13 @@ cell or, if EQUALIZE, of the widest cell of the table."
             (clear-output-record cell)
             (with-output-to-output-record (stream nil nil :parent cell)
               (draw-rectangle* stream 47 30 52 38)))
-          (let ((x (formatting-left cell)) (y (formatting-top cell)))
-            (with-output-to-output-record (stream nil nil :parent cell)
-              (draw-rectangle* stream x y (+ x width 10) (+ y 12)))))
+          ;; Record at zero, as in the fresh cell. Drawing at a half pixel
+          ;; rounds the two edges outwards and makes a wider record.
+          (let ((drawing (with-output-to-output-record (stream)
+                           (draw-rectangle* stream 0 0 (+ width 10) 12))))
+            (setf (output-record-position drawing) (output-record-position cell))
+            (add-output-record drawing cell)
+            (holds (= (bounding-rectangle-width cell) (+ width 10)))))
       (climi::format-output-record table stream)
       (setf (stream-cursor-position stream) (values 35 30))
       (let* ((fresh (formatting-table-with-gap stream kind (if shrink width (+ width 10))))

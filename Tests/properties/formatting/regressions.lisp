@@ -129,6 +129,8 @@
     formatting.table.adjusting-again-keeps-the-cells-in-place :right 21)
 (define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.center
     formatting.table.adjusting-again-keeps-the-cells-in-place :center 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.half-pixel
+    formatting.table.adjusting-again-keeps-the-cells-in-place :center 24)
 (define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.narrower
     formatting.table.adjusting-again-keeps-the-cells-in-place :narrower 21)
 (define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.empty-column
