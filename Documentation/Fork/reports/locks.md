@@ -167,9 +167,11 @@ the mirror must be allowed to request a flush without waiting for its owner.
 
 A deferred force used to call `seos-paint-now` even without a finish request. It now calls
 `stream-force-output`, unless the batch also contains a finish for that stream. One failed
-flush used to leave the other streams untouched. Each stream now gets its turn, and the
-first error is signalled again after the last one. This handles errors, not an arbitrary
-nonlocal exit from a flush method.
+flush used to leave the other streams untouched. Catching and re-signalling the first
+error after the last flush lost the failing drawing function's bindings and restarts on
+`b419442e2`. Each flush now runs the rest in its `unwind-protect` cleanup. A handler
+can resume drawing, and even a throw runs the remaining flushes. A second error during
+cleanup can supersede the first.
 
 ## Nested displays
 

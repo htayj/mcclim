@@ -307,7 +307,8 @@ and raster images are for output.
 - **Inside `updating-output` or another operation holding an output history**, `finish-output`
   takes effect when the outermost history lock is released. Previously that request was lost.
   A deferred `force-output` stays a force unless the same stream also had a `finish-output`.
-  If a flush fails, McCLIM tries the other streams before signalling the first error. (own)
+  A failed flush keeps its restarts. The other streams are flushed on exit, even by a throw.
+  As with any `unwind-protect`, an error during cleanup can replace an earlier one. (own)
 - **If another flush is active on the pane**, a flush requested from inside any flush or while
   holding a mirror or history leaves work for the active flush instead of waiting for it.
   If the owner leaves abnormally, a waiter retries. When another process left work and no

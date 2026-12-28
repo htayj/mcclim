@@ -49,12 +49,13 @@
   (with-flush-frame (frame near far)
     (dolist (both-fail '(nil t))
       (let ((first (make-condition 'simple-error :format-control "First finish failed"))
+            (second (make-condition 'simple-error :format-control "Second finish failed"))
             (panes '()))
         (flet ((paint (function stream)
                  (when (member stream (list near far))
                    (push stream panes)
                    (when (null (rest panes)) (error first))
-                   (when both-fail (error "Second finish failed")))
+                   (when both-fail (error second)))
                  (funcall function stream)))
           (sb-int:encapsulate 'climi::seos-paint-now 'deferred-error #'paint)
           (unwind-protect
@@ -65,10 +66,56 @@
                                     (finish-output near)
                                     (finish-output far))
                                 (error (condition) condition))))
-                 (is (eq first failure))
+                 (is (eq (if both-fail second first) failure))
                  (is (= 2 (length (remove-duplicates panes))))
                  (unless both-fail
                    (is (not (and (pending-p near) (pending-p far))))))
             (sb-int:unencapsulate 'climi::seos-paint-now 'deferred-error)))
         (finish-output near)
         (finish-output far)))))
+
+(defvar *drawing-pane* nil)
+
+(test locks.deferred-finish-keeps-the-drawing-restart
+  (with-flush-frame (frame near far)
+    (let ((failure (make-condition 'simple-error :format-control "Drawing failed"))
+          (seen nil)
+          (resumed nil))
+      (flet ((paint (function stream)
+               (when (eq stream near)
+                 (let ((*drawing-pane* stream))
+                   (restart-case (error failure)
+                     (resume-drawing () (setf resumed t)))))
+               (funcall function stream))
+             (recover (condition)
+               (when (eq condition failure)
+                 (setf seen *drawing-pane*)
+                 (let ((restart (find-restart 'resume-drawing condition)))
+                   (if restart (invoke-restart restart) (throw 'missing nil))))))
+        (sb-int:encapsulate 'climi::seos-paint-now 'drawing-restart #'paint)
+        (unwind-protect
+             (catch 'missing
+               (handler-bind ((error #'recover))
+                 (climi::with-stream-history-locked (near :test)
+                   (draw-box near)
+                   (finish-output near))))
+          (sb-int:unencapsulate 'climi::seos-paint-now 'drawing-restart))
+        (is (eq seen near))
+        (is (and resumed (not (pending-p near))))))))
+
+(test locks.deferred-finish-continues-after-throw
+  (with-flush-frame (frame near far)
+    (let ((calls 0))
+      (flet ((paint (function stream)
+               (when (and (member stream (list near far)) (= 1 (incf calls)))
+                 (throw 'leave :left))
+               (funcall function stream)))
+        (sb-int:encapsulate 'climi::seos-paint-now 'drawing-throw #'paint)
+        (unwind-protect
+             (is (eq :left
+                     (catch 'leave
+                       (climi::with-stream-history-locked (near :test)
+                         (finish-output near)
+                         (finish-output far)))))
+          (sb-int:unencapsulate 'climi::seos-paint-now 'drawing-throw))
+        (is (= 2 calls))))))
