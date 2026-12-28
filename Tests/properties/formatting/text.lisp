@@ -487,8 +487,7 @@ look inside a match unless INSIDE-MATCHES."
     ((inner (gen-member nil 0 16)) (before (gen-formatting-word))
      (inside (gen-formatting-items)))
     (:suite :mcclim.properties.formatting :max-size 12)
-  (let ((inside (remove-if (lambda (item) (member (first item) '(:newline :fresh :large)))
-                           inside)))
+  (let ((inside (remove-if (lambda (item) (member (first item) '(:newline :fresh))) inside)))
     (flet ((end-position (indentation)
              (nth-value 1 (formatting-capture (stream)
                             (write-string before stream)
@@ -575,12 +574,11 @@ look inside a match unless INSIDE-MATCHES."
     (formatting-write-piece stream piece)))
 
 (defun formatting-text-places (record)
-  "The string, the left edge and the baseline of each text in RECORD."
+  "The string, the left edge and the top of each text in RECORD."
   (loop for text in (formatting-find-records #'formatting-text-record-p record)
         for string = (formatting-text-string text)
         unless (string= string "")
-          collect (list string (formatting-left text)
-                        (nth-value 1 (climi::output-record-offset text)))))
+          collect (list string (formatting-left text) (formatting-top text))))
 
 (defproperty formatting.filling.indentation-moves-the-lines
     ((indentation (gen-integer-in 0 60)) (width (gen-integer-in 130 260))
@@ -601,10 +599,10 @@ look inside a match unless INSIDE-MATCHES."
                            (formatting-write-pieces stream pieces))))))))
     (holds (equal (mapcar #'first expected) (mapcar #'first places)))
     (loop for (string x y) in expected
-          for (nil left baseline) in places
+          for (nil left top) in places
           do (holds (formatting-close-p (+ x indentation) left 1/100)
                     "the left edge of ~S" string)
-             (holds (formatting-close-p y baseline 1/100) "the baseline of ~S" string))))
+             (holds (formatting-close-p y top 1/100) "the top of ~S" string))))
 
 (defproperty formatting.filling.breaks-between-words-of-two-sizes
     ((width (gen-integer-in 130 260))
@@ -641,6 +639,58 @@ look inside a match unless INSIDE-MATCHES."
                  (when more
                    (holds (> (+ line-width (first widths) slack) width)
                           "~S has room for another word" words)))))))
+
+(defproperty formatting.indenting.lines-have-the-height-of-their-text
+    ((wrappers (list (gen-member :indented :presented) :max-length 3))
+     (before (gen-formatting-pieces :kinds '(:text :large :presented-large :newline) :max-length 4))
+     (inside (gen-formatting-pieces :kinds '(:text :large :presented-large :newline)
+                                    :max-length 4))
+     (after (gen-formatting-pieces :kinds '(:text :large :presented-large :newline) :max-length 4)))
+    (:suite :mcclim.properties.formatting :max-size 6)
+  (labels ((write-wrapped (stream wrappers)
+             (if (null wrappers)
+                 (formatting-write-pieces stream inside)
+                 (ecase (first wrappers)
+                   (:indented (indenting-output (stream 7)
+                                (write-wrapped stream (rest wrappers))))
+                   (:presented (with-output-as-presentation (stream 1 'integer)
+                                 (write-wrapped stream (rest wrappers))))))))
+    (multiple-value-bind (record small large spacing)
+        (formatting-capture (stream)
+          (with-end-of-line-action (stream :allow)
+            (formatting-write-pieces stream before)
+            (write-wrapped stream wrappers)
+            (formatting-write-pieces stream after)
+            (finish-output stream))
+          (flet ((metrics (large-p)
+                   (with-formatting-size (stream large-p)
+                     (multiple-value-bind (width height right descent)
+                         (climi::text-metrics stream "a")
+                       (declare (ignore width right))
+                       (list (- height descent) descent)))))
+            (values (metrics nil) (metrics t) (stream-vertical-spacing stream))))
+      (let* ((lines (loop with pieces = (append before inside after)
+                          for end = (position :newline pieces :key #'first)
+                          collect (subseq pieces 0 end)
+                          while end
+                          do (setf pieces (nthcdr (1+ end) pieces))))
+             (expected
+               (loop with top = 0
+                     for line in lines
+                     for (ascent descent) = (if (some #'formatting-piece-large-p line) large small)
+                     append (loop for piece in line
+                                  for (own-ascent) = (if (formatting-piece-large-p piece)
+                                                         large
+                                                         small)
+                                  append (make-list (length (second piece))
+                                                    :initial-element
+                                                    (- (+ top ascent) own-ascent)))
+                     do (incf top (+ ascent descent spacing))))
+             (tops (loop for (string nil top) in (formatting-text-places record)
+                         append (make-list (length string) :initial-element top))))
+        (classify (min 4 (length lines)))
+        (holds (= (length expected) (length tops)))
+        (holds (every (lambda (a b) (formatting-close-p a b 1/100)) expected tops))))))
 
 ;;; Textual lists
 

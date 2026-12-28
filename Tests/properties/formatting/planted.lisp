@@ -259,3 +259,7 @@
     (:suite :mcclim.properties.formatting :function climi::move-formatted-record)
   (lambda (record x y)
     (setf (output-record-position record) (values x y))))
+
+(define-planted-defect formatting.earlier-text-stays-high
+    (:suite :mcclim.properties.formatting :function climi::raise-texts)
+  (lambda (stream texts baseline) (declare (ignore stream texts baseline))))

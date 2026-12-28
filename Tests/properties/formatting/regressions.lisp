@@ -418,3 +418,7 @@
 (define-regression formatting.table.lines-follow-the-text-inside-a-table.column
   formatting.table.lines-follow-the-text-inside-a-table
   :underline :column ("ab" "cde") 10)
+
+(define-regression formatting.indenting.lines-have-the-height-of-their-text.large-letters-inside
+    formatting.indenting.lines-have-the-height-of-their-text
+  (:indented :presented) ((:text "a ")) ((:large "b ") (:newline)) ((:text "c ") (:newline)))
