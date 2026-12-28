@@ -180,15 +180,44 @@ function takes it under a history, the application itself must change the order.
   The second history registered no wait when free and one when busy; both the two-
   and three-process cycles identified all the panes and processes. `scripts/lint`:
   `PASS: 1253 files, 564 known findings`.
-- Both focused runs loaded `mcclim/test` and checked its source directory. No new
+- With the six follow-up cases added to `9aeec2427`, 64 of 75 checks passed. Both
+  finish cycles, both repetition checks and both deferred-finish cases failed. On
+  `bb77ce235` all 75 checks passed, none skipped; `scripts/lint` reported `PASS: 1255
+  files, 564 known findings`. This tests the three changes together.
+- The focused runs loaded `mcclim/test` and checked its source directory. No new
   properties or GUI replays. No full suites, GUI, timing or second Lisp implementation
-  run here on `e806fa115`.
+  run here on these changes.
+
+## Cost with one process
+
+`55f1fcc1` (the base when the measurement began) against `bb77ce235`. SBCL 2.6.8,
+CLX with TrueType, private Xvfb, `Tests/speed/run.lisp` with the port's own process
+switched off. Eight rounds on the same machine, one checkout after the other, alternating
+which went first. Both used the same actions; for the second action only, a temporary
+copy of `actions.lisp` changed the row count and its label from 300 to 500.
+
+Milliseconds per action, medians across rounds of the harness's median fields. The last
+two columns instead take the median of each round's fastest time. This distinction matters
+for lines: there are only two timed repetitions and the harness puts the slower one in the
+median field. Redisplay has six timed repetitions. Processor time excludes the X server.
+
+| Action | Elapsed, before → after | Processor, before → after | Fastest elapsed, before → after | Fastest processor, before → after |
+|---|---:|---:|---:|---:|
+| Write 200 lines singly | 191.91 → 186.88 | 278.72 → 270.32 | 77.17 → 75.88 | 76.49 → 75.30 |
+| Redisplay 500 rows, one changed | 31.28 → 32.44 | 30.09 → 31.08 | 28.34 → 27.65 | 27.32 → 26.55 |
+
+No clear change against the spread: for instance the median elapsed fields for redisplay
+ranged from 22.05 to 38.57 ms before and 24.63 to 40.03 ms after. Median allocation changed
+by −0.02% for lines and +0.09% for rows. The first round counted X requests, bytes sent,
+records visited, repaints and layouts separately: all five counts matched for both actions.
 
 ## Limits of the audit
 
 These are source paths, not a proof that arbitrary methods, handlers or foreign libraries cannot
 add other edges. In particular a lock around a user-supplied body is not permission to wait for
-a process that needs that lock. The restricted input, dialog, gesture, presentation, command,
+a process that needs that lock. A pass requested during a flush runs in the owner's process:
+its dynamic bindings, including the choice to keep the scroll position, apply, and an error
+in the pass goes to that process. The restricted input, dialog, gesture, presentation, command,
 composition, menu, notification, pointer documentation and backend pixel-reading paths were not
 inspected. Neither were library-internal locks. No build, test, replay or benchmark for this
 initial table.
