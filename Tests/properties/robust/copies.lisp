@@ -169,11 +169,19 @@ Nothing else in the target changes, and nothing is recorded."
 
 (define-regression robust.raster.copies-carry-the-pixels.medium-to-its-moved-sheet
     robust.raster.copies-carry-the-pixels
-  left left nil (:medium :sheet) (:moved :moved) (12 5 3 14) (25 17))
+  left left nil (:medium :sheet) (:moved :moved) (1 2 15 14) (25 17))
+
+(define-regression robust.raster.copies-carry-the-pixels.medium-to-its-scaled-sheet
+    robust.raster.copies-carry-the-pixels
+  left left nil (:medium :sheet) (:scaled :scaled) (1 2 15 14) (25 17))
 
 (define-regression robust.raster.copies-carry-the-pixels.moved-sheet-to-its-medium
     robust.raster.copies-carry-the-pixels
-  left left nil (:sheet :medium) (:moved :moved) (12 5 3 14) (25 17))
+  left left nil (:sheet :medium) (:moved :moved) (1 2 15 14) (25 17))
+
+(define-regression robust.raster.copies-carry-the-pixels.scaled-sheet-to-its-medium
+    robust.raster.copies-carry-the-pixels
+  left left nil (:sheet :medium) (:scaled :scaled) (1 2 15 14) (25 17))
 
 (define-planted-defect robust.a-medium-is-not-copied-to-a-sheet
     (:suite :mcclim.properties.robust
