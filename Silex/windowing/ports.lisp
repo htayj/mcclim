@@ -314,6 +314,8 @@ these processes."
         (let* ((published (port-keyboard-input-focus port))
                (old (unless (port-keyboard-away-p port) published))
                (pending (port-pending-window port)))
+          (when (and (null new-sheet) (null event-window) (port-keyboard-here-p port))
+            (return-from focus-sheet))
           (when event-window
             (unless (and (port-keyboard-here-p port)
                          (or (eq event-window pending) (not (or pending published))))
