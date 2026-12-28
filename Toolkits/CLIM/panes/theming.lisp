@@ -177,7 +177,7 @@ stands for something inactive."
     (t (values (pixmap-width label) (pixmap-height label)))))
 
 (defun draw-label-picture (sheet label x y)
-  (if (patternp label)
+  (if (typep label 'pattern)
       (draw-pattern* sheet label x y)
       (copy-from-pixmap label 0 0 (pixmap-width label) (pixmap-height label) sheet x y)))
 
