@@ -400,14 +400,14 @@ other lines start at the margin, so it can not move as a whole."
 
 (defun first-line-metrics (record stream)
   "The ascent and the descent of the first line of RECORD, or NIL if they are not known."
-  (let* ((text-style (medium-merged-text-style stream))
-         (ascent (text-style-ascent text-style stream))
-         (descent (text-style-descent text-style stream)))
+  (let ((ascent 0) (descent 0))
     (labels ((visit (child)
                (typecase child
                  (updating-output-record
                   (return-from first-line-metrics nil))
                  (standard-text-displayed-output-record
+                  (maxf ascent (text-output-record-opening-ascent child))
+                  (maxf descent (text-output-record-opening-descent child))
                   (map-over-text-chunks
                    (lambda (chunk start end index)
                      (declare (ignore start end index))
@@ -420,10 +420,13 @@ other lines start at the margin, so it can not move as a whole."
                          (return-from first-line-metrics nil))
                         ((text-output-record-closed child)
                          (return-from first-line-metrics (values ascent descent)))))
-                 (displayed-output-record
-                  (return-from first-line-metrics nil))
+                 (presentation
+                  (map-over-output-records #'visit child))
                  (t
-                  (map-over-output-records #'visit child)))))
+                  ;; Tables, graphs and the like do not stand on the baseline of the line.
+                  (if (eq (type-of child) 'standard-sequence-output-record)
+                      (map-over-output-records #'visit child)
+                      (return-from first-line-metrics nil))))))
       (map-over-output-records #'visit record))
     (values ascent descent)))
 

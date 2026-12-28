@@ -2008,6 +2008,13 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
    (length
     :accessor text-output-record-length
     :initform 0)
+   (opening-ascent
+    :reader text-output-record-opening-ascent
+    :initarg :opening-ascent :initform 0
+    :documentation "The ascent and the descent that the line had from the record before any text.")
+   (opening-descent
+    :reader text-output-record-opening-descent
+    :initarg :opening-descent :initform 0)
    ;; All objects making the output record.
    (records
     :accessor text-output-record-chunks

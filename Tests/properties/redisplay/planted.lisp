@@ -216,3 +216,18 @@
 (define-planted-defect redisplay.kept-body-ignores-its-baseline
     (:suite :mcclim.properties.redisplay :function climi::first-line-shift)
   (constantly 0))
+
+(define-planted-defect redisplay.every-kept-body-stands-on-the-baseline
+    (:suite :mcclim.properties.redisplay :function climi::first-line-metrics)
+  (lambda (record stream)
+    (multiple-value-bind (ascent descent) (call-original record stream)
+      (values (or ascent 0) (or descent 0)))))
+
+(define-planted-defect redisplay.kept-body-has-the-height-of-the-style-around-it
+    (:suite :mcclim.properties.redisplay :function climi::first-line-metrics)
+  (lambda (record stream)
+    (multiple-value-bind (ascent descent) (call-original record stream)
+      (when ascent
+        (let ((text-style (medium-merged-text-style stream)))
+          (values (max ascent (text-style-ascent text-style stream))
+                  (max descent (text-style-descent text-style stream))))))))

@@ -584,10 +584,14 @@ add output recording facilities. It is not instantiable."))
         (declare (ignore dx dy fx fy))
         (setf (cursor-offset cursor) (values bx by)
               (cursor-extent cursor) (values ex ey))))
-    (make-instance 'standard-text-displayed-output-record
-                   :stream stream
-                   :recording-p (stream-recording-p stream)
-                   :drawing-p (stream-drawing-p stream))))
+    (multiple-value-bind (width height after below) (text-metrics stream " ")
+      (declare (ignore width after))
+      (make-instance 'standard-text-displayed-output-record
+                     :stream stream
+                     :recording-p (stream-recording-p stream)
+                     :drawing-p (stream-drawing-p stream)
+                     :opening-ascent (- height below)
+                     :opening-descent below))))
 
 (defun text-output-record-wrapped-p (record)
   "Whether the record was closed because its text continues on the next line."

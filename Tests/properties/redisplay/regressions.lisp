@@ -285,3 +285,11 @@
 (define-regression redisplay.line.kept-layout-keeps-its-place.graph
     redisplay.line.kept-layout-keeps-its-place
   :graph nil (30 40 34))
+
+(define-regression redisplay.line.kept-text-has-the-height-of-its-own-style.small-in-large
+    redisplay.line.kept-text-has-the-height-of-its-own-style
+  (16 28 20) 48 8)
+
+(define-regression redisplay.line.kept-text-has-the-height-of-its-own-style.empty-body
+    redisplay.line.kept-text-has-the-height-of-its-own-style
+  (16 28 20) 48 nil)
