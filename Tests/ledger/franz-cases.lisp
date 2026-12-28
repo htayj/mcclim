@@ -3,6 +3,23 @@
 (def-suite* :mcclim.ledger.franz-cases
   :in :mcclim.ledger)
 
+(defun exercise-on-port (path name exercise)
+  (let* ((port (find-port :server-path path))
+         (manager (find-frame-manager :port port)))
+    (unwind-protect
+         (with-frame-manager (manager)
+           (let ((*application-frame* (make-application-frame name :frame-manager manager)))
+             (unwind-protect
+                  (progn
+                    (unless (eq :raster (first path)) (enable-frame *application-frame*))
+                    (funcall exercise *application-frame*))
+               (destroy-frame *application-frame*))))
+      (destroy-port port))))
+
+(test ledger.bordered-button
+  (dolist (path '((:null) (:raster :width 640 :height 480)))
+    (finishes (exercise-on-port path 'parcel-desk:parcel-desk #'parcel-desk:exercise-desk))))
+
 (define-application-frame replacement-frame () ()
   (:panes (catalog :list-pane :items '("old") :value "old")
           (choice :option-pane :items '("old") :value "old"))
