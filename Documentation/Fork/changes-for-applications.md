@@ -367,6 +367,11 @@ and raster images are for output.
 - A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
 - `text-size` gives the width by which the cursor moves. (G, S)
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
+  It now also works on ordinary character output streams, including string streams. (F)
+  Width there is in characters, not pixels. A stream wrapped around a pane still uses
+  the pane's font metrics. `indenting-output`, `formatting-table`, `formatting-item-list`
+  and `format-items` require an output recording stream; passing an ordinary stream now
+  signals a `type-error` that names `output-recording-stream`.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
   half as thick again, which is their right thickness. SVG text has the size it is measured in.
