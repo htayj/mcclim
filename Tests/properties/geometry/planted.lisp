@@ -107,3 +107,10 @@
     (when (zerop (min (climi::ellipse-radius-x arc) (climi::ellipse-radius-y arc)))
       (error 'division-by-zero))
     (call-original arc x y)))
+
+(define-planted-defect geometry.printed-objects-lose-their-first-slot
+    (:suite :mcclim.properties.geometry :method (climi::simple-pprint-object-args (t t)))
+  (lambda (stream object)
+    (let ((text (with-output-to-string (arguments) (call-original arguments object))))
+      (write-string text stream :start (or (position #\: text :start (1+ (position #\: text)))
+                                           (length text))))))
