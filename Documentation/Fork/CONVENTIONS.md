@@ -49,6 +49,7 @@ decisions and the phases.
   seconds; `.mallet.lisp` says which rules hold where. Suppress a finding in place,
   with a reason, only if the code is right. `scripts/lint-known.txt` lists what
   upstream left behind and only shrinks. Never run `mallet --fix` unchecked.
+- `nix develop .#manual -c make -C Documentation/Manual` builds the manual as PDF, Info and HTML.
 - GUI cases follow `Tests/gui/README.md` (`app.lisp`, `input.lisp` defining
   `exercise`).
 - `/tmp` is RAM-backed and small. Keep scratch files, build output and logs

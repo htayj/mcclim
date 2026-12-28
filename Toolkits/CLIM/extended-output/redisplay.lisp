@@ -162,13 +162,15 @@
               (rectangle-edges* sub-record))
         (delete-output-record sub-record record)
         (push sub-record *discarded-output-records*)))
-    (setf (output-record-complete-p record) nil)
+    (setf (output-record-complete-p record) nil
+          (output-record-start-line-size record) (line-size stream))
     (tracking-cursor (stream cursor record)
       (with-stream-draw-record (stream record)
         (with-new-output-record (stream 'standard-sequence-output-record r)
           (setf (new-record record) r)
           (funcall (output-record-displayer record) stream)))))
-  (setf (output-record-complete-p record) t))
+  (setf (output-record-end-line-size record) (line-size stream)
+        (output-record-complete-p record) t))
 
 (defmethod compute-difference-set ((record standard-updating-output-record)
                                    &optional (check-overlapping t)
@@ -392,6 +394,20 @@ other lines start at the margin, so it can not move as a whole."
     (and (< 1/100 (abs (- (stream-cursor-position stream) start-x)))
          (< 1/100 (abs (- (nth-value 1 (output-record-end-cursor-position record)) start-y))))))
 
+(defun line-size-changed-p (record stream)
+  "Whether the line on which RECORD starts was or is higher than text, and is not as before."
+  (let ((old (output-record-start-line-size record))
+        (new (line-size stream)))
+    (and (< 1/100 (abs (- new old)))
+         (< (text-style-height (medium-merged-text-style stream) stream) (max old new)))))
+
+(defun restore-end-cursor (record stream)
+  (let ((used-p (line-used-p stream)))
+    (setf (stream-cursor-position stream) (output-record-end-cursor-position record))
+    (keep-line-size stream (output-record-end-line-size record))
+    (when (and used-p (plusp (output-record-end-line-size record)))
+      (note-line-used stream))))
+
 (defun update-output-record (record stream cache-value all-new)
   (let ((fixed-position (output-record-fixed-position record)))
     ;; INV when there is a sub-record then it is not the first invocation. During
@@ -399,7 +415,8 @@ other lines start at the margin, so it can not move as a whole."
     (when (and fixed-position (sub-record record)
                (not (stream-redisplaying-p stream)))
       (setf (stream-cursor-position stream)
-            (output-record-start-cursor-position record)))
+            (output-record-start-cursor-position record))
+      (keep-line-size stream (output-record-start-line-size record)))
     (cond
       ((or all-new
            (not (output-record-complete-p record))
@@ -408,7 +425,8 @@ other lines start at the margin, so it can not move as a whole."
                          cache-value
                          (output-record-cache-value record)))
            (and (not fixed-position)
-                (first-line-moves-sideways-p record stream)))
+                (or (first-line-moves-sideways-p record stream)
+                    (line-size-changed-p record stream))))
        (let ((*current-updating-output* record))
          (setf (output-record-cache-value record) cache-value)
          (compute-new-output-records/update-parent record stream)
@@ -419,8 +437,7 @@ other lines start at the margin, so it can not move as a whole."
       (fixed-position
        (set-updating-output-status record :select)
        (compute-new-output-records/update-parent record stream)
-       (setf (stream-cursor-position stream)
-             (output-record-end-cursor-position record)))
+       (restore-end-cursor record stream))
       ;; It doesn't need to be updated, but it does go into the parent's
       ;; sequence of records. The record also needs to be moved.
       (t
@@ -433,8 +450,7 @@ other lines start at the margin, so it can not move as a whole."
           ;; The distance is that of the start. The origin of a row of a table is at its
           ;; cells, which the table has put somewhere else.
           (compute-new-output-records/update-parent record stream dx dy)
-          (setf (stream-cursor-position stream)
-                (output-record-end-cursor-position record))))))))
+          (restore-end-cursor record stream)))))))
 
 ;;; The Franz user guide says that updating-output does &allow-other-keys, and
 ;;; some code I've encountered does mention other magical arguments, so we'll
@@ -667,8 +683,10 @@ somewhere else gets a new outline there."
                                    (record-page-layout record))
     (let ((*current-updating-output* record)
           (stream-cursor (stream-text-cursor stream)))
+      (empty-stream-cursor stream stream-cursor)
       (setf (cursor-position stream-cursor)
             (redisplay-start-position record x y parent-x parent-y))
+      (keep-line-size stream (output-record-start-line-size record))
       (when (stream-redisplaying-p stream)
         (compute-new-output-records/invoke-displayer record stream)
         (set-updating-output-status record :update)

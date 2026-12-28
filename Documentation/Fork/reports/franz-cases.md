@@ -129,7 +129,35 @@ uses a text cursor; its tables and item lists use records. Keep these last three
 operations for recording streams. Filling alone assumes a medium where the
 contract does not require one.
 
-## Verification
+## Follow-up checks
 
-Source comparison only. No build, suite, replay, benchmark, Genera or Franz run
-for this inventory. No application change in this step.
+`Tests/ledger/franz-cases.lisp` adds one case each for replacing items before
+making a choice in both pane kinds, editing independent unlabelled table cells,
+growing and shrinking a bordered label, adding and removing a graph branch,
+finding a presentation at successive wrap positions, and nested manager bindings.
+The radio/check selection case belongs to `layout.gadget.box-value-is-its-selection`
+in the separate gadget work. The border and presentation cases need real font
+metrics: on the null medium text advances the cursor but has zero ink width.
+The first border check there measured 10 both times. With raster metrics both
+border checks and all 18 presentation checks passed in the comparison run.
+
+`Tests/text-formatting.lisp` checks the ordinary-stream boundary above. Before
+the fix all five checks failed: filling reached `after-line-break`, indentation
+reached `stream-close-text-output-record` and the three table/list operations
+reached `text-size`, each with no applicable method. On `6d72e05a` the focused
+FiveAM suite passed 14 checks, none skipped. A subsequent test of the four
+prefix policies exposed one difference: initially on and subsequent off still
+requires a prefix after an explicit newline. The two paths now use the same
+rule. A flush cannot add a break inside a word.
+
+For comparison, reloading the two formatting files from `55f1fcc1a` and the new
+wrapper test in the same disposable image gave 4 passes and 2 failures out of 6.
+Tables agreed; on a standard encapsulating stream filling failed at
+`after-line-break` and indentation at `stream-text-margins`. The first character
+fallback instead produced different records for wrapped filling. With the
+accessor forwarding in `fa6043db6`, select the fill protocol of the innermost
+stream but keep the wrapper as the stream of the body. The test compares the
+text and its bounds, not just whether the operation returned.
+
+Only focused FiveAM checks, no full suite, warning gate, lint, GUI replay,
+benchmark, Genera or Franz run.

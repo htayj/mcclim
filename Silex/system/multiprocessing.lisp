@@ -69,10 +69,10 @@ true. REASON is a reason for waiting, usually a string. On systems
 that do not support multi-processing, process-wait will loop until
 predicate returns true."
   (declare (ignore reason))
-  (loop (when (funcall predicate)
-          (return))
-     ;; (sleep 0.1)
-     (process-yield)))
+  (loop for value = (funcall predicate)
+        until value
+        do (process-yield)
+        finally (return value)))
 
 (defun process-wait-with-timeout (reason timeout predicate)
   "Causes the current process to wait until either predicate returns
@@ -80,13 +80,15 @@ true, or the number of seconds specified by timeout has
 elapsed. reason is a \"reason\" for waiting, usually a string. On
 systems that do not support multi-processing,
 process-wait-with-timeout will loop until predicate returns true or
-the timeout has elapsed."
-  (declare (ignore reason))
-  (let ((end-time (+ (get-universal-time) timeout)))
-    (loop (when (or (funcall predicate)
-                    (> (get-universal-time) end-time))
-            (return))
-       (process-yield))))
+the timeout has elapsed. A timeout of nil is no limit. Returns the value of
+predicate, which is nil after the timeout."
+  (if (null timeout)
+      (process-wait reason predicate)
+      (loop with end = (+ (get-internal-real-time) (* timeout internal-time-units-per-second))
+            for value = (funcall predicate)
+            until (or value (>= (get-internal-real-time) end))
+            do (process-yield)
+            finally (return value))))
 
 (defun process-yield ()
   "Allows other processes to run. On systems that do not support

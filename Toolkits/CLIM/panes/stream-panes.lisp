@@ -45,7 +45,8 @@
       (let ((cursor (stream-text-cursor pane)))
         (letf (((cursor-position cursor) (cursor-position cursor))
                ((cursor-offset cursor) (cursor-offset cursor))
-               ((cursor-extent cursor) (cursor-extent cursor)))
+               ((cursor-extent cursor) (cursor-extent cursor))
+               ((cursor-line-size cursor) (cursor-line-size cursor)))
           (call-next-method)))
       (call-next-method)))
 

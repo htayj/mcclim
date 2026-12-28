@@ -1,5 +1,19 @@
 (cl:in-package #:clim-properties)
 
+(define-planted-defect redisplay.table-follows-the-cursor
+    (:suite :mcclim.properties.redisplay :function climi::table-anchor)
+  (lambda (table stream)
+    (if (output-record-parent table)
+        (stream-cursor-position stream)
+        (call-original table stream))))
+
+(define-planted-defect redisplay.table-starts-at-zero
+    (:suite :mcclim.properties.redisplay :function climi::format-insert-table)
+  (lambda (record stream move-cursor)
+    (when (table-output-record-p record)
+      (setf (output-record-position record) (values 0 0)))
+    (call-original record stream move-cursor)))
+
 (define-planted-defect redisplay.cache-always-valid
     (:suite :mcclim.properties.redisplay
      :method (climi::output-record-cache-test (standard-updating-output-record)))
@@ -187,9 +201,13 @@
      :method (clear-output-record :after (stream-output-history-mixin)))
   (constantly nil))
 
-(define-planted-defect redisplay.table-is-a-word-of-its-line
-    (:suite :mcclim.properties.redisplay :function climi::format-insert-table)
-  (lambda (record stream move-cursor)
-    (if move-cursor
-        (climi::format-insert-record record stream t)
-        (call-original record stream move-cursor))))
+(define-planted-defect redisplay.cursor-stays-before-a-kept-body
+    (:suite :mcclim.properties.redisplay :function climi::restore-end-cursor)
+  (lambda (record stream)
+    (setf (stream-cursor-position stream) (output-record-start-cursor-position record))))
+
+(define-planted-defect redisplay.line-break-forgets-the-line
+    (:suite :mcclim.properties.redisplay :function climi::keep-line-size)
+  (lambda (stream size)
+    (declare (ignore stream size))
+    0))

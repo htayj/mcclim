@@ -200,6 +200,8 @@ interface management system."
                                            (:file "motion-translators")
                                            (:file "input-cursor")
                                            (:file "franz-names")
+                                           (:file "franz-button")
+                                           (:file "franz-cases")
                                            (:file "silica-names"))))))
   :perform (test-op (operation component)
              (uiop:symbol-call '#:clim-tests '#:run-tests)))
@@ -251,6 +253,7 @@ interface management system."
                               :components ((:file "model")
                                            (:file "transforms")
                                            (:file "regions")
+                                           (:file "curves")
                                            (:file "bounding-rectangles")
                                            (:file "planted")
                                            (:file "regressions")))
@@ -359,7 +362,8 @@ interface management system."
                                            (:file "thread-repaint")
                                            (:file "layouts")
                                            (:file "redefinition")
-                                           (:file "dialogs")))
+                                           (:file "dialogs")
+                                           (:file "processes")))
                              (:module "backend"
                               :serial t
                               :components ((:file "subjects")

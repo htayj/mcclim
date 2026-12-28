@@ -18,7 +18,7 @@
 ;;; making top level sheet descendants DELEGATE-SHEET-INPUT-MIXIN; to account
 ;;; for that we need to track who is the event queue owner, so that we don't
 ;;; prematurely set the queue port to NIL. -- jd 2026-08-14
-(defclass standard-sheet-input-mixin ()
+(defclass sheet-event-queue-mixin ()
   ((event-queue
     :reader sheet-event-queue
     :initarg :%event-queue
@@ -30,13 +30,15 @@
     :initarg :%event-queue-owner-p
     :initform t)))
 
+(defclass standard-sheet-input-mixin (sheet-event-queue-mixin) ())
+
 (defmethod note-sheet-grafted-internal :after
-    (port (sheet standard-sheet-input-mixin))
+    (port (sheet sheet-event-queue-mixin))
   (when (%sheet-event-queue-owner-p sheet)
     (setf (queue-port (sheet-event-queue sheet)) port)))
 
 (defmethod note-sheet-degrafted-internal :after
-    (port (sheet standard-sheet-input-mixin))
+    (port (sheet sheet-event-queue-mixin))
   (when (%sheet-event-queue-owner-p sheet)
     (setf (queue-port (sheet-event-queue sheet)) nil)))
 
@@ -94,7 +96,7 @@
 (defclass no-event-queue-mixin ()
   ())
 
-(defclass immediate-sheet-input-mixin (no-event-queue-mixin)
+(defclass immediate-sheet-input-mixin (sheet-event-queue-mixin)
   ())
 
 (defmethod dispatch-event ((sheet immediate-sheet-input-mixin) event)
@@ -152,7 +154,8 @@
              :accessor delegate-sheet-delegate)))
 
 (defmethod dispatch-event ((sheet delegate-sheet-input-mixin) event)
-  (dispatch-event (delegate-sheet-delegate sheet) event))
+  (when-let ((delegate (delegate-sheet-delegate sheet)))
+    (dispatch-event delegate event)))
 
 (defmethod queue-event ((sheet delegate-sheet-input-mixin) event)
   (queue-event (delegate-sheet-delegate sheet) event))
@@ -161,7 +164,8 @@
   (schedule-event (delegate-sheet-delegate sheet) event delay))
 
 (defmethod handle-event ((sheet delegate-sheet-input-mixin) event)
-  (handle-event (delegate-sheet-delegate sheet) event))
+  (let ((*forwarded-event* event))
+    (handle-event (delegate-sheet-delegate sheet) event)))
 
 (defmethod event-read ((sheet delegate-sheet-input-mixin))
   (event-read (delegate-sheet-delegate sheet)))

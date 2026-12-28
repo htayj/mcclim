@@ -17,10 +17,32 @@
            (every (lambda (a b) (<= (abs (- a b)) 3)) margin other))
          margins others))
 
-(defun check-size (name margins width height)
-  "Return true if the panes keep MARGINS when the window gets a new size."
-  (resize width height)
-  (snap (format nil "~A-~D" (substitute #\- #\: name) width))
+(defun size-limits ()
+  "The smallest width and height of the window and the largest ones, as its hints say."
+  (let ((lines (uiop:run-program (list "xprop" "-id" *win* "WM_NORMAL_HINTS") :output :lines)))
+    (loop for name in '("minimum size: " "maximum size: ")
+          for line = (or (find name lines :test #'search)
+                         (error "The window has no ~A~A" name lines))
+          for start = (+ (search name line) (length name))
+          append (list (parse-integer line :start start :junk-allowed t)
+                       (parse-integer line :start (+ (search " by " line :start2 start) 4)
+                                           :junk-allowed t)))))
+
+(defun allowed-size (width height)
+  "The size that the window gets when the user asks for WIDTH and HEIGHT."
+  (destructuring-bind (min-width min-height max-width max-height) (size-limits)
+    (if (window-manager)
+        (values (max min-width (min max-width width)) (max min-height (min max-height height)))
+        (values width height))))
+
+(defun check-size (name margins wanted-width wanted-height)
+  "Return true if the panes keep MARGINS when the user asks for a new size of the window."
+  (multiple-value-bind (width height) (allowed-size wanted-width wanted-height)
+    (resize wanted-width wanted-height)
+    (check-margins name margins width height)))
+
+(defun check-margins (name margins width height)
+  (snap (format nil "~A-~Dx~D" (substitute #\- #\: name) width height))
   (destructuring-bind (new-width new-height new-margins) (last-layout)
     (assert (and (= new-width width) (= new-height height)))
     (let ((kept (same-margins-p margins new-margins)))

@@ -486,13 +486,36 @@ before this one, which keeps the menus acyclic."
     ((forest (gen-commands-forest)))
     (:suite :mcclim.properties.commands)
   (commands-with-forest (models forest)
-    (dolist (model models)
-      (let ((visited '()))
-        (do-command-table-inheritance (table (commands-model-table model))
-          (push table visited))
-        (holds (equal (reverse visited)
-                      (mapcar #'commands-model-table
-                              (commands-model-preorder model))))))))
+    (let ((translators (make-hash-table)))
+      (dolist (model models)
+        (let ((translator (realize '(:ptranslator (:ptype :integer) (:ptype :real)
+                                                  0 :select t t 1))))
+          (setf (gethash model translators) translator)
+          (add-presentation-translator-to-command-table (commands-model-table model) translator)))
+      (dolist (model models)
+        (let ((visited '())
+              (table (commands-model-table model))
+              (order (commands-model-preorder model)))
+          (do-command-table-inheritance (current table)
+            (push current visited))
+          (holds (equal (reverse visited) (mapcar #'commands-model-table order)))
+          (dolist (inherit '(nil t))
+            (let ((seen '()))
+              (map-over-command-table-translators
+               (lambda (translator) (push translator seen)) table :inherited inherit)
+              (holds (equal (reverse seen)
+                            (loop for owner in (if inherit order (list model))
+                                  collect (gethash owner translators)))))))))))
+
+(defclass commands-protocol-only-frame (application-frame) ())
+
+(defproperty commands.frame.applies-the-command
+    ((arguments (list (gen-member 0 1 nil :keyword "text") :max-length 8)))
+    (:suite :mcclim.properties.commands)
+  (let ((frame (make-instance 'commands-protocol-only-frame)))
+    (holds (not (typep frame 'standard-application-frame)))
+    (holds (equal arguments
+                  (multiple-value-list (execute-frame-command frame (cons 'values arguments)))))))
 
 ;;; An entry of a table shadows an inherited one with the same name
 
