@@ -368,6 +368,7 @@ interface management system."
                                            (:file "lock-order")
                                            (:file "shown")
                                            (:file "thread-repaint")
+                                           (:file "thread-copies")
                                            (:file "layouts")
                                            (:file "redefinition")
                                            (:file "dialogs")

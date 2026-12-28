@@ -183,6 +183,32 @@ Nothing else in the target changes, and nothing is recorded."
     robust.raster.copies-carry-the-pixels
   left left nil (:sheet :medium) (:scaled :scaled) (1 2 15 14) (25 17))
 
+(defproperty robust.raster.copies-keep-the-options-of-an-unrecorded-body
+    ((kind (gen-member :identity :moved :scaled)) (inner (gen-member :identity :moved :scaled)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "A copy while the stream records, inside of a body that does not, leaves the options of that
+body as they are."
+  (copy-call-with-frames
+   (lambda (frame other-frame)
+     (declare (ignore other-frame))
+     (let ((stream (find-pane-named frame 'stream))
+           (region (make-rectangle* 10 10 50 50)))
+       (flet ((state ()
+                (list (medium-transformation stream) (climi::medium-region stream))))
+         (with-output-recording-options (stream :record nil :draw t)
+           (copy-with-options
+            stream (copy-user-transformation kind) region
+            (lambda ()
+              (let ((before (state)))
+                (with-output-recording-options (stream :record t)
+                  (copy-with-options stream (copy-user-transformation inner) nil
+                                     (lambda () (copy-area stream 0 0 5 5 20 20))))
+                (holds (every #'eql before (state)) "The options have changed"))))))))))
+
+(define-regression robust.raster.copies-keep-the-options-of-an-unrecorded-body.pin-1
+    robust.raster.copies-keep-the-options-of-an-unrecorded-body
+  :moved :scaled)
+
 (define-planted-defect robust.a-medium-is-not-copied-to-a-sheet
     (:suite :mcclim.properties.robust
      :method (medium-copy-area (climi::basic-medium t t t t sheet t t)))
@@ -420,3 +446,9 @@ clipping region of the target contains changes, also while a stream records."
   (lambda (from from-x from-y width height to to-x to-y)
     (when (medium-sheet to)
       (call-original from from-x from-y width height to to-x to-y))))
+
+(define-planted-defect robust.a-copy-takes-the-options-of-an-unrecorded-body
+    (:suite :mcclim.properties.robust :function climi::call-with-window-options)
+  (lambda (function stream options)
+    (let ((climi::*streams-with-window-options* '()))
+      (call-original function stream options))))

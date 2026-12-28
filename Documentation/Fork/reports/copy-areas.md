@@ -32,6 +32,25 @@ the two, and a run has 25.
 The law itself was blind for sources that are streams. Their pattern was recorded but not yet painted, so white
 was copied to white. It waits for the output now and fails if the source is empty.
 
+## Several processes
+
+All processes share the medium of the window. A copy sets its transformation and region and puts them back, and
+a repaint does the same. A copy that begins during a repaint could put the region of the repaint back after its
+end, and a repaint that begins during a copy could do so with the clip of the copy. The window then stayed clipped.
+
+- A copy of a recording stream has the lock of the output history from the first assignment to the last. It is
+  short and runs no code of the program. The rule for what it puts back is in `locks.md`.
+- A copy between two streams takes both locks before it sets anything, always that of the older history first.
+  Otherwise two copies in opposite directions would wait for each other. A process that already has the lock of
+  the younger history can still close a ring, which signals `climi::output-history-deadlock`.
+- A copy inside a recording body, which is itself inside a body that does not record, puts back the options of the
+  outer body.
+- A copy between two media of the raster backends no longer waits until the window shows the source. It reads the
+  image and not the window. On SDL2 that was a request to the process of the port, with the lock held.
+
+`Tests/properties/robust/thread-copies.lisp` stops one process inside a copy or a repaint while the other one
+begins, in both orders, and checks the order of the two locks.
+
 ## Left
 
 - **On CLX, copies into a plain pane do not arrive** when a stream in the same window was drawn before. The cause

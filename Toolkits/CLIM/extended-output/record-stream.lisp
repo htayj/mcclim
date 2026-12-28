@@ -1036,17 +1036,51 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
+(defvar *unrecorded-streams* '()
+  "The streams for which this process is inside of a body that does not record.")
+
+(defmethod invoke-with-output-recording-options :around
+    ((stream standard-output-recording-stream) continuation save draw)
+  (declare (ignore continuation draw))
+  (if save
+      (call-next-method)
+      (let ((*unrecorded-streams* (cons stream *unrecorded-streams*)))
+        (call-next-method))))
+
+(defun invoke-with-copying-medium (continuation stream)
+  (if (and (stream-drawing-p stream) (not (stream-recording-p stream)))
+      (funcall continuation)
+      (with-stream-history-locked (stream :copy)
+        (let ((options (window-options stream stream))
+              ;; What an unrecorded body has set belongs to the program and comes back.
+              (*streams-with-window-options*
+                (if (member stream *unrecorded-streams*)
+                    (cons stream *streams-with-window-options*)
+                    *streams-with-window-options*)))
+          (flet ((copy ()
+                   (with-output-recording-options (stream :record nil :draw t)
+                     (funcall continuation))))
+            (declare (dynamic-extent #'copy))
+            (call-with-window-options #'copy stream options))))))
+
 (defmacro with-copying-medium ((stream) &body body)
   "Evaluate BODY with the medium of the window in place of the one that records. It has the
-transformation and the clipping region of STREAM."
-  (check-type stream symbol)
-  (with-gensyms (transformation region)
-    `(let ((,transformation (medium-transformation ,stream))
-           (,region (medium-region ,stream)))
-       (with-output-recording-options (,stream :record nil :draw t)
-         (letf (((medium-transformation ,stream) ,transformation)
-                ((medium-region ,stream) ,region))
-           ,@body)))))
+transformation and the clipping region of STREAM. A repaint sets them on the same medium, so
+the lock of the history keeps it out."
+  (with-gensyms (continuation)
+    `(flet ((,continuation () ,@body))
+       (declare (dynamic-extent #',continuation))
+       (invoke-with-copying-medium #',continuation ,stream))))
+
+(defun call-with-two-histories-locked (stream-1 stream-2 continuation)
+  "Take the locks in the order of the histories, so that two copies in opposite directions
+do not wait for each other."
+  (when (> (output-history-number (stream-output-history stream-1))
+           (output-history-number (stream-output-history stream-2)))
+    (rotatef stream-1 stream-2))
+  (with-stream-history-locked (stream-1 :copy)
+    (with-stream-history-locked (stream-2 :copy)
+      (funcall continuation))))
 
 (defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
                              (self standard-output-recording-stream)
@@ -1094,9 +1128,12 @@ transformation and the clipping region of STREAM."
                              (self2 standard-output-recording-stream)
                              dst-x dst-y)
   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
-  (with-copying-medium (self1)
-    (with-copying-medium (self2)
-      (call-next-method))))
+  (flet ((copy ()
+           (with-copying-medium (self1)
+             (with-copying-medium (self2)
+               (call-next-method)))))
+    (declare (dynamic-extent #'copy))
+    (call-with-two-histories-locked self1 self2 #'copy)))
 
 (defmethod medium-clear-area ((stream output-recording-stream) left top right bottom)
   (declare (ignore left top right bottom))
