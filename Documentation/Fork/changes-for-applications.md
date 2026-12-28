@@ -443,8 +443,8 @@ and raster images are for output.
 - A press on the button of a radio box that is on already calls no callback of the box, because the
   box does not change. (F)
 - A slider shows a new minimum or maximum at once. (own)
-- A slider without `:value` starts at its minimum. The value was `nil`, and drawing the slider was an
-  error. (own; Franz starts at 0)
+- A slider without `:value` starts at 0, or at the end of its range that is nearer to 0. The value was
+  `nil`, and drawing the slider was an error. (own; Genera and Franz start at 0 also outside the range)
 - A label of `nil` is no label, and a tab page with the title `nil` has none. (F) Both showed `NIL`.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.

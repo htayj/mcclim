@@ -60,13 +60,15 @@
 (define-application-frame plain-slider-frame () ()
   (:panes (low :slider)
           (high :slider :min-value 50 :max-value 60 :show-value-p t)
+          (below :slider :min-value -60 :max-value -50)
+          (around :slider :min-value -10 :max-value 10)
           (set :slider :min-value 50 :max-value 60 :value 57))
-  (:layouts (default (vertically () low high set))))
+  (:layouts (default (vertically () low high below around set))))
 
 (test ledger.slider-without-a-value
   "The sliders in test.lisp of Franz have a range and no value."
   (with-ledger-frame (frame 'plain-slider-frame)
-    (loop for (name value) in '((low 0) (high 50) (set 57))
+    (loop for (name value) in '((low 0) (high 50) (below -50) (around 0) (set 57))
           for pane = (find-pane-named frame name)
           do (is (eql value (gadget-value pane)))
              (finishes (handle-repaint pane +everywhere+)))))

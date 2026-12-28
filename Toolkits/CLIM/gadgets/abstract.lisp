@@ -164,7 +164,7 @@ and must never be nil.")
 (defmethod initialize-instance :after ((pane slider) &key)
   (with-slots (value) pane
     (unless value
-      (setf value (gadget-min-value pane)))))
+      (setf value (clamp 0 (gadget-min-value pane) (gadget-max-value pane))))))
 
 (defmethod drag-callback ((pane slider) client gadget-id value)
   (declare (ignore client gadget-id))
