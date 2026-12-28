@@ -261,6 +261,21 @@ because it may not come to its children again. Nothing can be known in the first
      (holds (equalp (covered-picture window nil attempts) (covered-picture window t attempts))
             "Another picture after ~D attempts" attempts))))
 
+(defproperty repaint.panes-beside-a-failed-one-are-painted
+    ((attempts (gen-integer-in 3 4)) (failing-first (gen-boolean)) (depth (gen-integer-in 1 2)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "A pane whose handler does not return is left out after two attempts, and then the panes that
+come after it are painted. Until then their place shows what lies below."
+  (covered-call-with-panes
+   :plain depth
+   (lambda (pane boards window)
+     (declare (ignore boards))
+     (let ((children '((covered-failing-pane (0 0 30 30)) (covered-pane (40 40 30 30)))))
+       (loop for (class place) in (if failing-first children (reverse children))
+             do (covered-add-child pane class place)))
+     (holds (equalp (covered-picture window nil attempts) (covered-picture window t attempts))
+            "Another picture after ~D attempts" attempts))))
+
 (defun covered-leftover (kind)
   (ecase kind
     (:moved (make-translation-transformation 15 10))
@@ -350,6 +365,14 @@ leaves another transformation."
     repaint.failed-panes-paint-their-background
   2 1)
 
+(define-regression repaint.panes-beside-a-failed-one-are-painted.failing-first
+    repaint.panes-beside-a-failed-one-are-painted
+  3 t 1)
+
+(define-regression repaint.panes-beside-a-failed-one-are-painted.failing-last
+    repaint.panes-beside-a-failed-one-are-painted
+  3 nil 1)
+
 (define-regression repaint.covered-panes-paint-no-background.drawing
     repaint.covered-panes-paint-no-background
   :drawing 4 0)
@@ -412,6 +435,12 @@ leaves another transformation."
   (lambda (sheet area)
     (let ((climi::*failed-repaints* '()))
       (call-original sheet area))))
+
+(define-planted-defect repaint.failed-panes-are-never-left-out
+    (:suite :mcclim.properties.repaint :function climi::repaint-one-sheet)
+  (lambda (sheet region)
+    (let ((climi::*failed-repaints* '()))
+      (call-original sheet region))))
 
 (define-planted-defect repaint.the-background-is-drawn-through-the-medium
     (:suite :mcclim.properties.repaint

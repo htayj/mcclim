@@ -106,6 +106,8 @@ Two ways to save it were not taken:
 - `repaint.covered-panes-look-as-if-all-were-painted`: the window is filled with garbage and repainted, once
   with the rule and once with all backgrounds, and shows the same pixels.
 - `repaint.failed-panes-paint-their-background`: the same after 2 to 4 attempts with a handler that throws.
+- `repaint.panes-beside-a-failed-one-are-painted`: a pane that throws before its neighbour is reached. After the
+  third attempt the picture is the same as with all backgrounds.
 - `repaint.covered-panes-paint-no-background`: fails without the change.
 - `repaint.background-ignores-the-state-of-the-medium`: a transformation and a clipping region on the medium
   change nothing in the background.
@@ -113,5 +115,5 @@ Two ways to save it were not taken:
   the medium is where it was.
 - Planted defects: `repaint.backgrounds-below-children-are-painted`, `repaint.own-methods-are-taken-for-ours`,
   `repaint.parts-of-pixels-are-covered`, `repaint.parents-are-taken-to-paint-their-children`,
-  `repaint.failed-parents-leave-out-their-background`, `repaint.the-background-is-drawn-through-the-medium`,
+  `repaint.failed-parents-leave-out-their-background`, `repaint.failed-panes-are-never-left-out`, `repaint.the-background-is-drawn-through-the-medium`,
   `repaint.the-clip-of-a-repaint-goes-through-the-medium`, `repaint.the-clip-is-given-back-through-the-medium`.
