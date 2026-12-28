@@ -507,10 +507,9 @@ maximum size according to `frame')."
            (handler-case
                (with-input-focus (menu)
                  (let ((*press-beside-menu* (lambda () (return-from choice nil))))
-                   (with-input-context (`(or ,presentation-type blank-area) :override t)
+                   (with-input-context (presentation-type :override t)
                        (object type event)
                        (prog1 nil (loop (read-gesture :stream menu)))
-                     (blank-area nil)
                      (t (values object event)))))
              (abort-gesture () nil)))
       (unless leave-menu-visible

@@ -22,8 +22,9 @@
    (frequency
     (8 (tuple :hover (gen-integer-in 0 3) (gen-integer-in 0 4)))
     (8 (tuple :click (gen-integer-in 0 3) (gen-integer-in 0 4)))
+    (2 (tuple :release (gen-integer-in 0 3) (gen-integer-in 0 4)))
     (2 (tuple :leave))
-    (1 (tuple (gen-member :escape :beside :error :exit :destroy))))))
+    (1 (tuple (gen-member :escape :abort :beside :error :exit :destroy))))))
 
 (defun menu-label (path)
   (format nil "Item~{ ~D~}" (reverse path)))
@@ -46,10 +47,12 @@
 (defun menu-items-at (items path)
   (reduce (lambda (items index) (second (nth index items))) (reverse path) :initial-value items))
 
+;;; OPEN has the paths of the open menus, the first menu first.
+
 (defstruct (menu-model (:copier nil))
   items
   hierarchical
-  (open (list '()) :documentation "The paths of the open menus, the first menu first.")
+  (open (list '()))
   (hovered :unknown)
   (outcome nil))
 
@@ -140,8 +143,7 @@
                     (menu-model-open model)
                     (append (when (menu-model-hierarchical model)
                               (subseq (menu-model-open model) 0 (1+ level)))
-                            (list path))))
-             (t (setf (menu-model-outcome model) '(:value nil))))))))
+                            (list path)))))))))
 
 (defun perform-menu-step (port model step)
   (let* ((frame *application-frame*)
@@ -151,11 +153,15 @@
     (ecase (first step)
       (:hover (move-to-menu-item port model (second step) (third step)))
       (:click (click-in-menu-model port model (second step) (third step)))
+      (:release
+       (when (move-to-menu-item port model (second step) (third step))
+         (sheets-server-release port +pointer-left-button+)))
       (:leave
        (sheets-server-move-pointer port 990 990)
        (setf (menu-model-hovered model) nil))
-      (:escape
-       (robust-send-key port (sheet-mirror sheet) :escape)
+      ((:escape :abort)
+       (robust-send-key port (sheet-mirror sheet)
+                        (if (eq :escape (first step)) :escape :control-c))
        (setf (menu-model-outcome model) '(:value nil)))
       (:beside
        (alexandria:when-let ((position (uncovered-position port sheet)))
@@ -221,8 +227,11 @@
         :abort *abort-gestures*))
 
 (defun run-menu-model (port pane model steps)
-  "Open the menu of MODEL for PANE and perform STEPS. The last way out is the key Escape."
+  "Open the menu of MODEL for PANE and perform STEPS. The last way out is the key Escape. The
+button that opened the menu is still down."
   (let ((before (menu-surroundings port)))
+    (setf (sheets-port-held-buttons port) +pointer-left-button+
+          (sheets-port-button-window port) (sheet-mirror pane))
     (setf (sheets-port-script port)
           (loop for step in (append steps '((:escape)))
                 collect (let ((step step))
@@ -259,8 +268,9 @@
      (x (gen-integer-in 0 999)) (y (gen-integer-in 0 999))
      (steps (list (gen-menu-step) :max-length 8)))
     (:suite :mcclim.properties.robust :cost :stateful)
-  "The highlighted item is the one that a click chooses, and every way out leaves no window, no
-grab and the keyboard where it was."
+  "The highlighted item is the one that a click chooses. A click on something else in a menu, or
+the release of the button that opened it, does nothing. Every way out leaves no window, no grab
+and the keyboard where it was."
   (classify context)
   (robust-call-with-port
    '(:robust-null)
@@ -281,6 +291,28 @@ grab and the keyboard where it was."
        (holds (null (sheets-port-live-windows port)))
        (holds (null (climi::port-grabbed-sheet port)))
        (holds (null (sheets-port-faults port)))))))
+
+(define-regression robust.null.menus-follow-the-model.press-on-no-item
+  robust.null.menus-follow-the-model (:off :label :divider (:shut (:leaf)) :leaf) nil :command
+  400 400 ((:click 0 0) (:click 0 1) (:click 0 2) (:click 0 3) (:click 0 4)))
+
+(define-regression robust.null.menus-follow-the-model.release-on-no-item
+  robust.null.menus-follow-the-model (:off :label :divider :leaf) nil :command
+  400 400 ((:release 0 0) (:release 0 1) (:release 0 2) (:click 0 3)))
+
+(define-regression robust.null.menus-follow-the-model.press-on-no-item-of-the-first-menu
+  robust.null.menus-follow-the-model ((:branch (:off :leaf)) :divider :leaf) t :command
+  400 400 ((:click 0 0) (:click 0 1) (:click 1 0) (:click 1 1)))
+
+(define-regression robust.null.menus-follow-the-model.press-beside-the-chain
+  robust.null.menus-follow-the-model ((:branch (:off :leaf)) :leaf) t :command
+  400 400 ((:click 0 0) (:beside)))
+
+(define-regression robust.null.menus-follow-the-model.escape-after-presses
+  robust.null.menus-follow-the-model (:off) nil :command 400 400 ((:click 0 0) (:escape)))
+
+(define-regression robust.null.menus-follow-the-model.abort-after-presses
+  robust.null.menus-follow-the-model (:off) nil :dialog 400 400 ((:click 0 0) (:abort)))
 
 ;;; A menu that is higher than the screen
 
@@ -419,10 +451,13 @@ grab and the keyboard where it was."
       (apply #'sheets-server-move-pointer port position)
       button)))
 
+;;; HIGHLIGHTED is the leaf that must be highlighted, NIL or :UNKNOWN. CLOSED is true if the
+;;; menus must be closed.
+
 (defstruct (bar-model (:copier nil))
   (choices '())
-  (highlighted :unknown :documentation "The leaf that must be highlighted, NIL or :UNKNOWN.")
-  (closed nil :documentation "Whether the menus must be closed."))
+  (highlighted :unknown)
+  (closed nil))
 
 (defun tracking-menus-p (port)
   (and (climi::port-grabbed-sheet port) t))

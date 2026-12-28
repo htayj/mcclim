@@ -354,7 +354,8 @@ and raster images are for output.
   only stored. (S)
 - The menu bar does nothing while a dialog in its own window is open. (F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
-  Genera the menu stays)
+  Genera the menu stays) A press in the menu on no item, a label, a divider or an inactive item
+  does nothing. It closed the menu. (own)
 - `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
   beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
 - An empty line takes the default for most types. (G)
