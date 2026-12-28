@@ -638,6 +638,177 @@ if the caller gives the frame manager."
     (:suite :mcclim.properties.robust :function climi::place-dialog-window)
   (constantly nil))
 
+;;; Notices
+
+(defun gen-notice-boxes ()
+  (generator (list (gen-member :exit :abort '(:exit) '(:exit "Yes") '(:abort "No") '(:abort)
+                               '(retry "Again") 'retry nil :help)
+                   :max-length 4)))
+
+(defun notice-box-label (box)
+  (destructuring-bind (name &optional label) (alexandria:ensure-list box)
+    (or label (ecase name (:exit "OK") (:abort "Cancel") (retry "Retry")))))
+
+(defun button-labels (frame)
+  (let ((labels '()))
+    (map-over-sheets (lambda (sheet)
+                       (when (typep sheet 'push-button)
+                         (push (gadget-label sheet) labels)))
+                     (frame-top-level-sheet frame))
+    labels))
+
+(defun call-with-notice-frame (function &rest options)
+  "Call FUNCTION with an open frame whose manager can answer dialogs."
+  (robust-call-with-port
+   '(:robust-raster)
+   (lambda (port)
+     (let* ((manager (make-instance 'answering-frame-manager :port port))
+            (climi::*default-frame-manager* manager)
+            (frame (apply #'make-application-frame 'inline-dialog-frame
+                          :frame-manager manager options))
+            (*application-frame* frame))
+       (unwind-protect (progn (enable-frame frame)
+                              (funcall function frame))
+         (layout-disown frame))))))
+
+(defun press-key-in-window (window key modifiers)
+  (distribute-event (port window)
+                    (make-instance 'key-press-event
+                                   :sheet window :modifier-state modifiers
+                                   :key-name (if (characterp key) :|a| key)
+                                   :key-character (when (characterp key) key))))
+
+(defproperty robust.raster.keys-answer-a-notice
+    ((exit-boxes (gen-notice-boxes))
+     (key (gen-member :end :abort :escape :return :newline :tab #\a))
+     (modifiers (gen-member 0 0 0 +control-key+)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "NOTIFY-USER returns the name of the box that the key stands for. After another key the notice
+stays open. A box may be only a name."
+  (classify key)
+  (call-with-notice-frame
+   (lambda (frame)
+     (let* ((boxes (remove nil (remove :help exit-boxes)))
+            (names (mapcar #'alexandria:ensure-car boxes))
+            (expected (cond ((plusp modifiers) nil)
+                            ((member key '(:abort :escape)) (find :abort names))
+                            ((member key '(:end :return :newline))
+                             (first (remove :abort names)))))
+            (labels '())
+            (stayed nil))
+       (setf (dialog-answer (frame-manager frame))
+             (lambda (notice)
+               (let ((window (frame-top-level-sheet notice)))
+                 (setf labels (button-labels notice))
+                 (press-key-in-window window key modifiers)
+                 (queue-in-pane window (lambda ()
+                                         (setf stayed t)
+                                         (frame-exit notice))))))
+       (let ((outcome (ending-dialog (notify-user frame "message" :exit-boxes exit-boxes))))
+         (holds (equal (list (or expected :abort)) outcome) "the answer is ~S" outcome)
+         (holds (eq stayed (null expected)))
+         (holds (equal (sort (mapcar #'notice-box-label boxes) #'string<)
+                       (sort labels #'string<))))))))
+
+(define-regression robust.raster.keys-answer-a-notice.return
+  robust.raster.keys-answer-a-notice ((:abort "No") (retry "Again") :exit) :return 0)
+
+(define-regression robust.raster.keys-answer-a-notice.escape
+  robust.raster.keys-answer-a-notice ((:exit "Yes") (:abort "No")) :escape 0)
+
+(define-regression robust.raster.keys-answer-a-notice.no-such-box
+  robust.raster.keys-answer-a-notice ((:exit "Yes")) :escape 0)
+
+(define-regression robust.raster.keys-answer-a-notice.names
+  robust.raster.keys-answer-a-notice (:exit :abort :help) :tab 0)
+
+(define-planted-defect robust.notice-ignores-its-keys
+    (:suite :mcclim.properties.robust :function climi::dialog-exit-box-for-gesture)
+  (constantly nil))
+
+(define-planted-defect robust.notice-shows-help-box
+    (:suite :mcclim.properties.robust :function climi::notice-exit-boxes)
+  (lambda (manager frame exit-boxes)
+    (call-original manager frame (substitute '(helping "Help") :help exit-boxes))))
+
+(defproperty robust.raster.notice-lies-over-its-window
+    ((left (gen-member 0 60 300 5000)) (top (gen-member 0 40 200 5000))
+     (over (gen-member :frame :pane :other-frame :screen :other-port :nothing)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "A notice opens over the middle of the associated window, else of its frame, else of the
+screen, and wholly on the screen."
+  (classify over)
+  (call-with-notice-frame
+   (lambda (frame)
+     (let* ((manager (frame-manager frame))
+            (graft (graft (frame-top-level-sheet frame)))
+            (other (case over
+                     (:other-frame
+                      (make-application-frame 'inline-dialog-frame
+                                              :left 150 :top 120 :frame-manager manager))
+                     (:other-port
+                      (make-application-frame
+                       'inline-dialog-frame
+                       :frame-manager (find-frame-manager
+                                       :port (find-port :server-path '(:null)))))))
+            (box nil))
+       (unwind-protect
+            (progn
+              (when other (enable-frame other))
+              (setf (dialog-answer manager) (lambda (notice)
+                                              (setf box (window-box notice))
+                                              (frame-exit notice)))
+              (ending-dialog
+                (climi::frame-manager-notify-user
+                 manager "message"
+                 :frame (unless (eq over :nothing) frame)
+                 :associated-window (ecase over
+                                      ((:frame :nothing) nil)
+                                      (:pane (find-pane-named frame 'out))
+                                      ((:other-frame :other-port)
+                                       (find-pane-named other 'out))
+                                      (:screen graft))))
+              (holds box)
+              (multiple-value-bind (graft-width graft-height) (bounding-rectangle-size graft)
+                (destructuring-bind (x1 y1 x2 y2) box
+                  (destructuring-bind (a1 b1 a2 b2)
+                      (ecase over
+                        ((:frame :pane :other-port) (window-box frame))
+                        (:other-frame (window-box other))
+                        ((:screen :nothing) (list 0 0 graft-width graft-height)))
+                    (flet ((expected (from to length limit)
+                             (max 0 (min (- (/ (+ from to) 2) (/ length 2))
+                                         (- limit length)))))
+                      (holds (near-p (list x1 y1)
+                                     (list (expected a1 a2 (- x2 x1) graft-width)
+                                           (expected b1 b2 (- y2 y1) graft-height))
+                                     2)
+                             "the notice is at ~S" box))))))
+         (when other (layout-disown other)))))
+   :left left :top top))
+
+(define-regression robust.raster.notice-lies-over-its-window.frame
+  robust.raster.notice-lies-over-its-window 300 200 :frame)
+
+(define-regression robust.raster.notice-lies-over-its-window.other-frame
+  robust.raster.notice-lies-over-its-window 300 200 :other-frame)
+
+(define-regression robust.raster.notice-lies-over-its-window.other-port
+  robust.raster.notice-lies-over-its-window 300 200 :other-port)
+
+(define-regression robust.raster.notice-lies-over-its-window.nothing
+  robust.raster.notice-lies-over-its-window 0 0 :nothing)
+
+(define-planted-defect robust.notice-stays-in-the-corner
+    (:suite :mcclim.properties.robust :function climi::place-notice)
+  (constantly nil))
+
+(define-planted-defect robust.notice-forgets-its-associated-window
+    (:suite :mcclim.properties.robust :function climi::place-notice)
+  (lambda (frame)
+    (setf (slot-value frame 'climi::associated-window) nil)
+    (call-original frame)))
+
 ;;; The input cursor of a text field
 
 (define-application-frame field-cursor-frame () ()

@@ -359,6 +359,10 @@ and raster images are for output.
 - Only `COM-` is removed when a command gets its name from a symbol. `cmd-show` is "Cmd Show". (S, G)
 - An error in a display function offers a restart that returns to the command loop. (G, F)
 - Input histories and the kill ring keep 40 elements. (G)
+- `notify-user` opens over the middle of its `:associated-window`, else of its frame. It opened in the
+  corner of the screen. Return and End answer with the first exit box that is not `:abort`, Escape and
+  Abort with `:abort` if there is that box. (own; S for the window) An exit box may be only a name, such
+  as `:exit`. (F) It was an error.
 - `accepting-values` with `:own-window t` opens its window as large as the dialog and over the middle
   of its frame, and the window grows if the dialog does. It was 480 by 360 unless you gave a size.
   Your `:width`, `:height`, `:x-position` and `:y-position` stay. The body runs before the window
