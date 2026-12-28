@@ -273,6 +273,13 @@
       (is (equal (if store '((0) (1) (2)) '(nil nil nil))
                  (mapcar #'sb-ext:weak-pointer-value pointers))))))
 
+(test ledger.arc-nodes-outside-of-an-arc-drawer
+  (signals error (clime:graph-arc-nodes))
+  (handler-case (graph-node-object '(1 2))
+    (error (condition)
+      (is (search "An arc drawer gets the objects" (princ-to-string condition))))
+    (:no-error (object) (fail "The object of a list is ~S" object))))
+
 (test ledger.gadget-readers
   (is (eql 3 (silica:gadget-visible-items (make-instance 'list-pane :visible-items 3))))
   (is (null (silica:gadget-visible-items (make-instance 'list-pane))))

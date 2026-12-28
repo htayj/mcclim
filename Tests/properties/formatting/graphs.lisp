@@ -455,8 +455,7 @@ separation and the nodes of a generation by at least theirs."
                       :store-objects store
                       :arc-drawer (lambda (stream from to x1 y1 x2 y2 &rest options)
                                     (declare (ignore options))
-                                    (push (list (graph-node-object from) (graph-node-object to))
-                                          drawn)
+                                    (push (list from to) drawn)
                                     (draw-line* stream x1 y1 x2 y2))))
                  (declare (ignore output))
                  (values (mapcar (lambda (part) (subseq part 0 2))
@@ -470,6 +469,60 @@ separation and the nodes of a generation by at least theirs."
           (holds (every #'integerp stored))
           (holds (= (length stored) (length objects)))
           (holds (every #'null objects)))))))
+
+;;; Arc drawers
+
+(defproperty formatting.graph.arc-drawer-gets-the-objects
+    ((graph (gen-formatting-graph :max-nodes 6)) (shape (gen-member :tree :dag :cyclic))
+     (orientation (gen-member :horizontal :vertical)) (depth (gen-integer-in 1 5))
+     (store (gen-boolean)))
+    (:suite :mcclim.properties.formatting)
+  (let* ((children (formatting-graph-children graph shape))
+         (arcs '())
+         (record (nth-value
+                  1 (formatting-capture (stream)
+                      (format-graph-from-root
+                       (list 0)
+                       (lambda (object stream)
+                         (declare (ignore object))
+                         (draw-rectangle* stream 0 0 5 5))
+                       (lambda (object) (mapcar #'list (aref children (first object))))
+                       :stream stream :orientation orientation :cutoff-depth depth
+                       :merge-duplicates (not (eq shape :tree)) :key #'first
+                       :store-objects store
+                       :arc-drawer
+                       (lambda (stream from to x1 y1 x2 y2)
+                         (multiple-value-bind (from-node to-node) (clime:graph-arc-nodes)
+                           (holds (eq from (graph-node-object from-node)))
+                           (holds (eq to (graph-node-object to-node)))
+                           (push (list from-node to-node) arcs))
+                         (draw-line* stream x1 y1 x2 y2)))))))
+    (let ((edges (formatting-graph-edges record)))
+      (holds (= (length edges) (length arcs)))
+      (holds (null (set-exclusive-or edges arcs :test #'equal))))))
+
+(defproperty formatting.graph.loops-join-a-node-with-itself
+    ((orientation (gen-member :horizontal :vertical)) (depth (gen-integer-in 1 4)))
+    (:suite :mcclim.properties.formatting)
+  (flet ((shapes (root successor merge)
+           (loop for (class edges)
+                   in (formatting-describe-graph
+                       (nth-value
+                        1 (formatting-capture (stream)
+                            (format-graph-from-root
+                             root (lambda (object stream)
+                                    (declare (ignore object))
+                                    (draw-rectangle* stream 0 0 30 20))
+                             (lambda (object) (list (funcall successor object)))
+                             :stream stream :graph-type :digraph :orientation orientation
+                             :cutoff-depth depth :merge-duplicates merge))))
+                 collect (list class edges))))
+    (let ((chain (shapes 0 #'1+ nil)))
+      (holds (equal chain (shapes :same #'identity nil)))
+      (holds (not (find 'climi::draw-ellipse-output-record chain :key #'first)))
+      (when (> depth 1)
+        (holds (find 'climi::draw-ellipse-output-record (shapes :same #'identity t)
+                     :key #'first))))))
 
 (defun formatting-graph-nodes-p (parts)
   (some (lambda (part) (subtypep (first part) 'graph-node-output-record)) parts))
