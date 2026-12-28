@@ -182,6 +182,7 @@ interface management system."
                                            (:file "compose")
                                            (:file "copy-area")
                                            (:file "documents")
+                                           (:file "device-fonts")
                                            (:file "streams")
                                            (:file "dialogs")
                                            (:file "genera-arguments")
@@ -263,6 +264,8 @@ interface management system."
                                            (:file "shapes")
                                            (:file "options")
                                            (:file "designs")
+                                           (:file "paths")
+                                           (:file "record-designs")
                                            (:file "planted")
                                            (:file "regressions")))
                              (:module "records"

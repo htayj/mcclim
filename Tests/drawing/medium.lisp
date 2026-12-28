@@ -29,6 +29,21 @@
       (is (eql family (text-style-family style)))
       (is (eql face (text-style-face style))))))
 
+(test medium.native-region
+  "Without a sheet it is the clipping region, moved like the drawing."
+  (let ((medium (make-instance 'basic-medium)))
+    (is (region-equal +everywhere+ (climb:medium-native-region medium)))
+    (with-translation (medium 10 20)
+      (with-scaling (medium 2 3)
+        (setf (medium-clipping-region medium) (make-rectangle* 1 1 5 4))
+        (is (region-equal (make-rectangle* 12 23 20 32) (climb:medium-native-region medium)))))
+    (is (region-equal +everywhere+ (climb:medium-native-region medium))))
+  (let* ((port (make-instance 'basic-port))
+         (graft (make-instance 'graft :port port :region (make-rectangle* 0 0 100 50)))
+         (medium (make-medium port graft)))
+    (is (region-equal (climb:sheet-native-region graft)
+                      (climb:medium-native-region medium)))))
+
 (defclass polygon-only-medium (basic-medium)
   ((polygons :initform nil :accessor drawn-polygons)
    (clip :accessor last-polygon-clip)))
