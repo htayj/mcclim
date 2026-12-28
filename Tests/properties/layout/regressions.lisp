@@ -563,3 +563,6 @@
    ((push-button :label "abc") nil nil nil)
    ((push-button :label "abc") nil nil (:fix :roman 5)))
   (nil nil nil) :flipping :foreground :setter)
+
+(define-regression layout.gadget.new-items-keep-only-available-values.pin-of-the-old-value
+  layout.gadget.new-items-keep-only-available-values :list-pane :nonexclusive list "b" nil)
