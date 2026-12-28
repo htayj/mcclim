@@ -92,7 +92,7 @@
    (10 (tuple :command
               (gen-member :forward :backward :bol :eol :bob :eob :next-line :previous-line
                           :delete :erase :erase-word :kill-line :newline :open-line
-                          :yank :scroll-forward :scroll-backward :transpose)))
+                          :yank :scroll-forward :scroll-backward :transpose :clear)))
    (4 (tuple :drag (gen-integer-in 0 99) (gen-integer-in 0 99)
              (gen-integer-in 0 99) (gen-integer-in 0 99)))
    (2 (tuple :compose (gen-member "" "x" "gjy")))
@@ -157,6 +157,18 @@
   3 ((:command :bob) (:type #\a) (:value 3) (:command :bob) (:type #\a) (:scroll 30)
      (:command :eob) (:type #\b)))
 
+(define-regression repaint.text-editor-equals-repaint.a-value-replaced-by-pre-edited-text
+    repaint.text-editor-equals-repaint
+  0 ((:compose "x") (:value 2) (:compose "x")))
+
+(define-regression repaint.text-editor-equals-repaint.a-new-value-is-cleared
+    repaint.text-editor-equals-repaint
+  0 ((:value 6) (:command :clear)))
+
+(define-regression repaint.text-editor-equals-repaint.lines-that-came-by-scrolling-are-cleared
+    repaint.text-editor-equals-repaint
+  30 ((:command :bob) (:scroll 30) (:command :clear)))
+
 (define-regression repaint.text-editor-draws-the-lines-that-change.motion
     repaint.text-editor-draws-the-lines-that-change
   :forward 60)
@@ -179,3 +191,9 @@
   (lambda (gadget line number)
     (let ((look (call-original gadget line number)))
       (list (first look) (second look) (fourth look)))))
+
+(define-planted-defect repaint.text-editor-leaves-the-lines-that-are-gone
+    (:suite :mcclim.properties.repaint :function climi::repaint-changed-lines)
+  (lambda (gadget)
+    (setf (climi::painted-line-count gadget) 0)
+    (call-original gadget)))

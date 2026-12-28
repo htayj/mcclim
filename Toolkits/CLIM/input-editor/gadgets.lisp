@@ -25,7 +25,11 @@
    (shown-lines :accessor shown-lines
                 :initform '()
                 :documentation "What the visible lines showed after the last event: a list
-of (number . look), see LINE-LOOK."))
+of (number . look), see LINE-LOOK.")
+   (painted-line-count :accessor painted-line-count
+                       :initform 0
+                       :documentation "How many lines may be in the window, counted from the
+first line of the buffer: those after the last event and those painted since."))
   (:default-initargs :allow-line-breaks t
                      :activation-gestures '()))
 
@@ -207,19 +211,26 @@ line draws can reach into the line above and the line below."
         (line-height (editor-line-height gadget))
         (old-lines (shown-lines gadget))
         (new-lines '())
+        (line-count (cluffer:line-count (editor-buffer gadget)))
+        (painted-count (painted-line-count gadget))
         (ranges '()))
     (map-over-lines-in-region
      (lambda (line number)
        (push (cons number (line-look gadget line number)) new-lines))
      gadget visible)
-    (setf (shown-lines gadget) new-lines)
+    (setf (shown-lines gadget) new-lines
+          (painted-line-count gadget) line-count)
     (flet ((note-change (number)
              (if (and ranges (<= (- number (cdr (first ranges))) 2))
                  (setf (cdr (first ranges)) number)
                  (push (cons number number) ranges))))
       (loop for number in (sort (union (mapcar #'car old-lines) (mapcar #'car new-lines)) #'<)
+            while (< number line-count)
             unless (equal (assoc number old-lines) (assoc number new-lines))
-              do (note-change number)))
+              do (note-change number))
+      (when (< line-count painted-count)
+        (note-change line-count)
+        (setf (cdr (first ranges)) (1- painted-count))))
     (unless (region-equal visible +nowhere+)
       (with-bounding-rectangle* (x1 nil x2 nil) visible
         (loop for (first . last) in ranges
@@ -357,6 +368,7 @@ line draws can reach into the line above and the line below."
                    (setf (shown-lines sheet) (remove shown (shown-lines sheet))))))
              (draw-line (line number)
                (note-look line number)
+               (maxf (painted-line-count sheet) (1+ number))
                (setf current-y (* number line-height))
                (let ((string (shown-line-string line)))
                  (and select-slide
