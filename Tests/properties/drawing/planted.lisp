@@ -80,6 +80,27 @@
              (if (< x-radius y-radius) (+ y-radius end) y-radius)
              options))))
 
+(define-planted-defect drawing.arrow-from-point-to-point-is-turned
+    (:suite :mcclim.properties.drawing :function draw-arrow)
+  (lambda (sheet from to &rest options)
+    (apply #'call-original sheet to from options)))
+
+(define-planted-defect drawing.oval-at-point-is-turned
+    (:suite :mcclim.properties.drawing :function draw-oval)
+  (lambda (sheet center x-radius y-radius &rest options)
+    (apply #'call-original sheet center y-radius x-radius options)))
+
+(define-planted-defect drawing.arrow-has-its-head-at-the-start
+    (:suite :mcclim.properties.drawing :function draw-arrow*)
+  (lambda (sheet x1 y1 x2 y2 &rest options &key from-head (to-head t) &allow-other-keys)
+    (apply #'call-original sheet x1 y1 x2 y2 :from-head to-head :to-head from-head options)))
+
+(define-planted-defect drawing.arrow-overshoots
+    (:suite :mcclim.properties.drawing :function draw-arrow*)
+  (lambda (sheet x1 y1 x2 y2 &rest options)
+    (apply #'call-original sheet x1 y1 (+ x2 (* 1/2 (- x2 x1))) (+ y2 (* 1/2 (- y2 y1)))
+           options)))
+
 (define-planted-defect drawing.painters-order-reversed
     (:suite :mcclim.properties.drawing :function draw-scene)
   (lambda (stream scene)

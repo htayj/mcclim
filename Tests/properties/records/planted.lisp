@@ -1,5 +1,41 @@
 (cl:in-package #:clim-properties)
 
+(define-planted-defect records.leaf-counts-itself
+    (:suite :mcclim.properties.records :method (output-record-count (displayed-output-record)))
+  (constantly 1))
+
+(define-planted-defect records.rebuild-loses-clip
+    (:suite :mcclim.properties.records
+     :method (climi::tree-recompute-extent-aux :after (climi::clipping-output-record)))
+  (constantly nil))
+
+(define-planted-defect records.clear-keeps-ids
+    (:suite :mcclim.properties.records
+     :method (clear-output-record :after (standard-updating-output-record)))
+  (constantly nil))
+
+(define-planted-defect records.character-changed
+    (:suite :mcclim.properties.records
+     :method (stream-add-character-output (standard-output-recording-stream t t t t t)))
+  (lambda (stream character style width height baseline)
+    (declare (ignore character))
+    (call-original stream #\? style width height baseline)))
+
+(define-planted-defect records.final-corner-is-initial
+    (:suite :mcclim.properties.records :function stream-cursor-final-position)
+  #'climi::stream-cursor-initial-position)
+
+(define-planted-defect records.wrapped-replay-loses-offset
+    (:suite :mcclim.properties.records
+     :method (replay-output-record (climi::compound-output-record encapsulating-stream)))
+  (lambda (record stream &optional region dx dy)
+    (declare (ignore dx dy))
+    (call-original record stream region 0 0)))
+
+(define-planted-defect records.recorded-pixmap-loses-alpha
+    (:suite :mcclim.properties.records :method (pixmap-depth (climi::recorded-pixmap)))
+  (constantly 24))
+
 (define-planted-defect records.extent-never-shrinks
     (:suite :mcclim.properties.records
      :method (recompute-extent-for-changed-child (climi::compound-output-record t t t t t)))

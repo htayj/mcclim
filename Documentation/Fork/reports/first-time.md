@@ -1137,6 +1137,93 @@ with a change on both backends. We compared window pixels for the initial
 table and after widening, swapping, removing and adding rows. All 30 pairs
 of RGB hashes matched.
 
+### What takes 50 ms when no row changes?
+
+At `e45560e6` none of the 500 cached row bodies ran. Reading a row's
+entry in the actual 500-key hash table, checking completeness and calling
+its cache test took 0.06 µs on CLX-TTF and 0.09 µs on SDL2. Reading the
+stream cursor and the saved start and end and advancing the cursor by the
+difference brought that to 0.51 and 0.61 µs. These are medians of three
+loops of 250,000 hits in the frame process. Neither loop allocated a
+measurable amount. This is a control, not a way to redisplay a document:
+it omits even attaching the rows to the new table. A full pass took about
+100 µs and 8.7 KB per row, including the work shared by all rows.
+
+We sampled the frame process with SBCL's statistical profiler on the same
+unchanged table. In 260 passes in CPU mode it collected 2,879 stacks on
+CLX-TTF and 3,656 on SDL2. In 160 passes in allocation mode it collected
+23,957 and 23,897. The table assigns each sample to one part of the call
+stack. The last column scales the mean CPU share to a 50 ms pass. It is
+not a separate timer. Allocation samples mark allocation region refills,
+not objects or exact byte counts.
+
+| Call and caller | CPU %, CLX / SDL2 | Allocation %, CLX / SDL2 | ms of 50 |
+|---|---:|---:|---:|
+| Move rows back in `update-parent` | 25.1 / 24.0 | 30.6 / 30.3 | 12.3 |
+| Move table forward in `format-insert-table` | 22.9 / 23.5 | 21.8 / 21.8 | 11.6 |
+| Position setters with the caller missing | 2.9 / 2.1 | 9.1 / 9.0 | 1.3 |
+| `map-over-updating-output` to mark old records and set the status of hits | 7.2 / 8.2 | 0.2 / 0.2 | 3.8 |
+| Other work in `invoke-updating-output`, including reparenting | 5.1 / 5.5 | 0.6 / 0.6 | 2.6 |
+| `make-table-array` and `layout-cell-grid` in `adjust-table-cells` | 5.9 / 5.7 | 6.7 / 6.5 | 2.9 |
+| `tree-recompute-extent-aux` after layout | 8.2 / 8.9 | 0 / 0 | 4.3 |
+| `shown-places` before and after computing the new output | 11.4 / 11.7 | 18.3 / 18.5 | 5.8 |
+| `changed-places` and `drawing-order-kept-p` in `compared-region` | 3.2 / 3.0 | 9.6 / 9.7 | 1.6 |
+| `incremental-redisplay`, mostly sheet notifications | 4.0 / 4.4 | 2.5 / 2.5 | 2.1 |
+| Other, including incomplete stacks | 4.1 / 3.0 | 0.7 / 1.0 | 1.8 |
+
+`map-over-output-records-1` for sequences appeared on 79% of CPU stacks,
+but only 7% ended there. Its callers included the compound position setter,
+the extent walk and both walks of the drawings. SBCL's PCL dispatch and
+slot routines in `dlisp3` and `braid` accounted for about 29% of CPU,
+17 percentage points under position setters. These shares overlap the table.
+Constructing translations accounted for 28% of allocation samples, growing
+hash tables for 11% and `same-place-p` for 8%. The latter used `every` on
+four coordinates for each of two directions and once more for drawing order.
+
+### Lay the table out at the cursor
+
+`122f849d1` starts the table body and the grid at the insertion point. A
+cached row now starts where it did on the preceding pass. The table still
+sets its final position, but no longer has to move every row to get there.
+In the 50-row example that leaves 201 position setters instead of 2,401
+and no page regions rebuilt for the moves, down from 100. Rows and cells
+still start with a local cursor. See the note on mixed text and graphics
+in [the differences from Genera](../parity/synthesis/divergences.md).
+
+Keeping only the table body's cursor at zero did not work. When a cached
+table moved down three units, a kept row's saved start and end read 0,3
+instead of the 0,0 of a fresh display. The regression for a cached table
+that moves caught it. With the body and grid at the same point, the new
+checks also cover a sideways move with a line break inside a kept row or
+cell, a nested table, `:move-cursor nil`, pending text and a slanted sheet.
+Before the change three rows made three unnecessary moves on insertion.
+
+One short pair per backend on a shared machine, with the two versions of
+`table-formatting.lisp` loaded from source in separate restarts of the same
+light image. CLX-TTF ran the old version first, SDL2 the new one first.
+These are means of 15 passes after three warmups, 500 rows, including
+collection. The row bodies ran zero times or once per pass as intended.
+
+| Backend | Changed rows | MB allocated | Process CPU, ms | Elapsed, ms |
+|---|---:|---:|---:|---:|
+| CLX-TTF | 0 | 4.35 → 1.80 | 49.5 → 22.5 | 48.9 → 21.8 |
+| CLX-TTF | 1 | 4.52 → 1.97 | 50.6 → 23.1 | 50.0 → 23.1 |
+| SDL2 | 0 | 4.36 → 1.80 | 54.1 → 26.8 | 53.7 → 26.1 |
+| SDL2 | 1 | 4.51 → 1.96 | 49.7 → 25.3 | 50.3 → 25.8 |
+
+The five comparisons on each backend matched for window pixels, record
+classes and edges, start and end cursors, saved margins and the final cursor.
+One pair does not measure the spread of the timings.
+
+Review found two more cases after this measurement. A narrow first cell
+aligned right in a column of width 21 left a gap of 16. Using the visible
+corner as the grid origin added another 16 on each adjustment. The table
+now remembers both the corner and the gap. It also moves both far margins
+with the page and finishes pending text there, so a border around a row or
+text between rows has the same space as before. One limitation remains:
+when a kept multiline body outside the rows moves with the table and is
+later redisplayed on its own, it can still use the old left margin.
+
 ## Opening a window that scrolls
 
 This is a separate test of opening and closing an **additional** window,

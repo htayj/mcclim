@@ -1,5 +1,9 @@
 (cl:in-package #:clim-properties)
 
+(define-regression commands.frame.applies-the-command.with-nil
+    commands.frame.applies-the-command
+  (1 nil :keyword))
+
 (define-regression commands.tables.visit-order.pin-1
     commands.tables.visit-order
   (:command-forest (:table nil nil) (:table (0) nil) (:table (0 1) nil)))

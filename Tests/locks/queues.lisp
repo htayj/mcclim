@@ -1,0 +1,103 @@
+(cl:in-package #:clim-tests)
+
+(in-suite :mcclim.locks)
+
+(defun peek-while-prepending (peek)
+  (let* ((queue (make-instance 'climi::concurrent-queue))
+         (inside (sb-thread:make-semaphore))
+         (producer (start-own-process
+                    (lambda ()
+                      (sb-thread:wait-on-semaphore inside)
+                      (climi::queue-prepend queue :new)
+                      :appended)))
+         (joined nil)
+         (seen nil))
+    (climi::queue-append queue :old)
+    (climi::queue-append queue :last)
+    (flet ((keep (item)
+             (unless seen
+               (sb-thread:signal-semaphore inside)
+               (setf joined (join-own-process producer :timeout 5)))
+             (push item seen)
+             (not (eq item :old))))
+      (unwind-protect
+           (let ((result (funcall peek #'keep queue)))
+             (is (eq :appended joined) "The producer could not enter the queue during the test")
+             (values result (climi::queue-drain queue)))
+        (sb-thread:signal-semaphore inside)
+        (join-own-process producer)))))
+
+(defclass observed-wait-queue (climi::concurrent-queue)
+  ((waiting :initform (bt:make-semaphore) :reader waiting-readers)))
+
+(defvar *schedule-reads* nil)
+
+;; The first look is in CHECK-SCHEDULE, the second under the queue lock just
+;; before CONDITION-WAIT releases it. A producer must take that same lock.
+(defmethod climi::event-schedule-time :after ((queue observed-wait-queue))
+  (when (and *schedule-reads* (= 2 (incf *schedule-reads*)))
+    (bt:signal-semaphore (waiting-readers queue))))
+
+(defun start-waiting-reader (queue function)
+  (let ((reader (start-own-process (lambda ()
+                                     (let ((*schedule-reads* 0))
+                                       (funcall function))))))
+    (unless (bt:wait-on-semaphore (waiting-readers queue) :timeout 5)
+      (climi::queue-append queue :stop)
+      (join-own-process reader :timeout 5)
+      (error "Reader did not reach the wait"))
+    reader))
+
+(defun check-shared-wakeup (listen)
+  (let* ((queue (make-instance 'observed-wait-queue))
+         (winner t)
+         (readers nil))
+    (labels ((first-woken ()
+               (clim-sys:with-lock-held ((climi::queue-lock queue))
+                 (when (climi::queue-head queue) (shiftf winner nil))))
+             (wait-for-input ()
+               (if listen
+                   (climi::queue-listen-or-wait queue nil nil)
+                   (multiple-value-bind (event reason)
+                       (climi::queue-read-or-wait queue nil #'first-woken)
+                     (or event reason)))))
+      (unwind-protect
+           (progn
+             (loop repeat 2 do (push (start-waiting-reader queue #'wait-for-input) readers))
+             (climi::queue-append queue :event)
+             (let ((results (loop for reader in readers collect (join-own-process reader :timeout 3))))
+               (if listen
+                   (progn
+                     (is (equal results '(t t)))
+                     (is (eq :event (climi::queue-read-no-hang queue))))
+                   (is (null (set-exclusive-or results '(:wait-function :event)))))))
+        (dolist (reader readers)
+          (climi::queue-append queue :stop)
+          (join-own-process reader :timeout 5))))))
+
+(test locks.both-listeners-wake
+  (check-shared-wakeup t))
+
+(test locks.predicate-passes-wakeup
+  (check-shared-wakeup nil))
+
+(test locks.peek-if
+  (multiple-value-bind (result items) (peek-while-prepending #'climi::queue-peek-if)
+    (is (eq :last result))
+    (is (equal '(:new :old :last) items))))
+
+(test locks.peek-discarding
+  (multiple-value-bind (result items) (peek-while-prepending #'climi::queue-peek-discarding)
+    (is (eq :new result))
+    (is (equal '(:new :old :last) items))))
+
+(test locks.peek-calls-the-same-queue
+  (let ((queue (make-instance 'climi::concurrent-queue)))
+    (climi::queue-append queue :discard)
+    (climi::queue-append queue :keep)
+    (flet ((keep (item)
+             (climi::queue-listen queue)
+             (eq item :keep)))
+      (is (eq :keep (climi::queue-peek-if #'keep queue)))
+      (is (eq :keep (climi::queue-peek-discarding #'keep queue)))
+      (is (equal '(:keep) (climi::queue-drain queue))))))
