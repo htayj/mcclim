@@ -279,3 +279,15 @@
     (:suite :mcclim.properties.robust :function climi::beside-menu-p)
   (lambda (sheet)
     (and climi::*press-beside-menu* (eq (pane-frame sheet) *application-frame*))))
+
+(define-planted-defect robust.missing-grab-is-told-in-the-pane
+    (:suite :mcclim.properties.robust :function climi::invoke-with-pointer-grabbed)
+  (lambda (function port sheet &key pointer multiple-window)
+    (let* ((port (or port (port sheet)))
+           (pointer (or pointer (port-pointer port))))
+      (cond ((climi::port-grab-pointer port pointer sheet :multiple-window multiple-window)
+             (unwind-protect (funcall function)
+               (climi::port-ungrab-pointer port pointer sheet)))
+            (t
+             (warn "Port ~A failed to grab a pointer." port)
+             (funcall function))))))
