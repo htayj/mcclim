@@ -778,8 +778,9 @@ the same text record."
   (classify shape)
   (check-after-display shape :cached-line document script))
 
-;;; Text stands on the baseline of its line, whatever begins there. A line begins with its
-;;; highest part here: text that is on the page already does not move for higher parts.
+;;; Text stands on the baseline of its line, whatever begins there. No part here reaches
+;;; higher above the baseline than one before it: what is on the page does not move for it.
+;;; A high border ends like a table, and the parts after it begin the last line of the border.
 
 (defun draw-line-part (stream part)
   (destructuring-bind (kind size around) part
@@ -796,6 +797,28 @@ the same text record."
         (:updating (updating-output (stream) (draw stream)))
         (:both (updating-output (stream)
                  (with-output-as-presentation (stream part 'expression) (draw stream))))))))
+
+(defun line-part-ascent (stream part)
+  (destructuring-bind (kind size around) part
+    (declare (ignore around))
+    (flet ((letters ()
+             (text-style-ascent (merge-text-styles (make-text-style nil nil size)
+                                                   *redisplay-text-style*)
+                                stream)))
+      (ecase kind
+        (:text (letters))
+        (:border (+ 5 (letters)))
+        (:box size)))))
+
+(defun line-without-higher-parts (stream first parts)
+  "FIRST and those of PARTS that reach no higher than what is before them on their line."
+  (let ((highest (if (eq (first first) :border) nil (line-part-ascent stream first))))
+    (cons first
+          (loop for part in parts
+                for ascent = (line-part-ascent stream part)
+                when (or (null highest) (<= ascent highest))
+                  collect part
+                  and do (setf highest (or highest ascent))))))
 
 (defun draw-line-parts (stream lines)
   "Return the cursor after each part."
@@ -849,9 +872,10 @@ the same text record."
      (parts (list (gen-line-part) :max-length 4)))
     (:suite :mcclim.properties.redisplay :cost :heavy)
   (climi::with-port (port :raster :width 1 :height 1)
-    (let ((lines (loop for part in highest collect (cons part parts)))
-          (stream (make-redisplay-stream port '(300 260)))
-          (plain (make-redisplay-stream port '(300 260))))
+    (let* ((stream (make-redisplay-stream port '(300 260)))
+           (plain (make-redisplay-stream port '(300 260)))
+           (lines (loop for part in highest
+                        collect (line-without-higher-parts stream part parts))))
       (let ((cursors (draw-line-parts stream lines))
             (expected (let ((*after-cached* nil)) (draw-line-parts plain lines))))
         (finish-output stream)
