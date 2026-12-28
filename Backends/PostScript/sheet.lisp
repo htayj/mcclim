@@ -37,7 +37,7 @@
                    :external-format :latin-1)
     (let ((font (make-string (file-length font-stream))))
       (read-sequence font font-stream)
-      (format (medium-drawable stream) "%%BeginResource: font ~A~%~A~&%%EndResource~%"
+      (format (sheet-mirror stream) "%%BeginResource: font ~A~%~A~&%%EndResource~%"
               (device-font-postscript-name text-style) font))))
 
 (defmethod invoke-with-output-to-drawing-stream
@@ -99,8 +99,7 @@
                          (if (listp paper) "Custom" paper)
                          width height)))
            (format file-stream "~@[%%DocumentSuppliedResources: ~{font ~A~%~^%%+ ~}~]"
-                   (mapcar #'device-font-postscript-name
-                           (clim-postscript-font:device-fonts stream)))
+                   (mapcar #'device-font-postscript-name (document-device-fonts stream)))
            (format file-stream "%%DocumentNeededResources: (atend)~@
                                            %%EndComments~%~%")
            (write-postscript-dictionary file-stream)
@@ -110,7 +109,7 @@
                                   %%EndSetup~%"
                      (graft-width (graft stream))
                      (graft-height (graft stream))))
-           (dolist (text-style (clim-postscript-font:device-fonts stream))
+           (dolist (text-style (document-device-fonts stream))
              (write-font-to-postscript-stream stream text-style))
            (start-page stream)
            (format file-stream "~@[~A ~]~@[~A translate~%~]" translate-x translate-y)
@@ -162,11 +161,21 @@
   (start-page stream)
   (postscript-save-graphics-state stream))
 
-(defmethod clim-postscript-font:device-fonts ((stream postscript-stream))
-  (with-output-recording-options (stream :draw t :record nil)
-    (with-sheet-medium (medium stream)
-      (remove-duplicates (clim-postscript-font:device-fonts medium)
-                         :key #'device-font-postscript-name :test #'string=))))
+(defun document-device-fonts (stream)
+  "A text style for each device font in the recorded output of STREAM. The fonts come before
+the pages in the document, so they must be known before the output is replayed."
+  (let ((text-styles '()))
+    (labels ((visit (record)
+               (when (typep record 'climi::gs-text-style-mixin)
+                 (let ((text-style (climi::graphics-state-text-style record)))
+                   (when (device-font-text-style-p text-style)
+                     (pushnew text-style text-styles
+                              :key #'device-font-postscript-name :test #'string=))))
+               (when (typep record 'climi::compound-output-record)
+                 (map-over-output-records #'visit record))))
+      (mapc #'visit (reverse (postscript-pages stream)))
+      (visit (stream-output-history stream)))
+    (nreverse text-styles)))
 
 
 ;;; Output Protocol

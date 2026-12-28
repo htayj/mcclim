@@ -266,6 +266,7 @@ interface management system."
                                            (:file "designs")
                                            (:file "paths")
                                            (:file "record-designs")
+                                           (:file "device-fonts")
                                            (:file "planted")
                                            (:file "regressions")))
                              (:module "records"
