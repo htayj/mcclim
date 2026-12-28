@@ -896,3 +896,53 @@ and near zero rounding decides whether they meet."
 (define-planted-defect repaint.records-beside-their-clip-have-an-extent
     (:suite :mcclim.properties.repaint :function climi::shows-pixels-of-p)
   (constantly t))
+
+(defun draw-beside-its-clip (stream)
+  (with-new-output-record (stream)
+    (with-drawing-options (stream :clipping-region (make-rectangle* 10 25.25 40 40))
+      (draw-polygon* stream '(10 10 40 10 40 25.25 10 25.25)))))
+
+(defproperty repaint.documents-have-no-shade-beside-a-clip
+    ((type (gen-member :pdf :ps :svg)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (classify type)
+  (uiop:with-temporary-file (:pathname file :type (string-downcase type))
+    (with-output-to-drawing-stream (stream type file)
+      (holds (climi::null-bounding-rectangle-p (draw-beside-its-clip stream)))
+      (draw-point* stream 5 5))))
+
+(define-regression repaint.documents-have-no-shade-beside-a-clip.pdf
+  repaint.documents-have-no-shade-beside-a-clip :pdf)
+
+(define-regression repaint.documents-have-no-shade-beside-a-clip.ps
+  repaint.documents-have-no-shade-beside-a-clip :ps)
+
+(define-regression repaint.documents-have-no-shade-beside-a-clip.svg
+  repaint.documents-have-no-shade-beside-a-clip :svg)
+
+(define-planted-defect repaint.documents-have-pixels
+    (:suite :mcclim.properties.repaint
+     :method (climi::pixel-transformation (climb:output-copying-stream-mixin)))
+  (lambda (stream)
+    (sheet-native-transformation stream)))
+
+(defproperty repaint.sheet-scaled-to-nothing-records-clips
+    ((x-scale (gen-member 0 1)))
+    (:suite :mcclim.properties.repaint)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (growth-session-pane session)))
+       (setf (sheet-enabled-p pane) nil
+             (sheet-transformation pane) (make-scaling-transformation x-scale 0))
+       (holds (climi::null-bounding-rectangle-p
+               (with-output-to-output-record (pane)
+                 (draw-beside-its-clip pane))))))))
+
+(define-regression repaint.sheet-scaled-to-nothing-records-clips.pin-1
+  repaint.sheet-scaled-to-nothing-records-clips 0)
+
+(define-planted-defect repaint.singular-transformations-are-inverted
+    (:suite :mcclim.properties.repaint :method (climi::pixel-transformation (t)))
+  (lambda (sheet)
+    (sheet-native-transformation sheet)))
