@@ -16,9 +16,16 @@ In that run the clipboard brought 524288 characters (one MiB of UTF-8) in
 owner took 1001 ms and yielded no text. The delay is inside SDL's X11 driver;
 see `backend-contract.md` §2.10. The replay uses a smaller transfer on CLX,
 whose property reader takes only the first part of a large property by default.
-The CLX window-to-window step with `café λ` returned U+001A instead of λ. The
-replay uses `café` for that step on CLX and still asks both backends for Greek
-letters and an emoji from the client that offers only `UTF8_STRING`.
+The CLX window-to-window step with `café λ` returned U+001A instead of λ.
+With the full sample restored, four checks failed: the paste, preferring UTF-8
+when it came first in `TARGETS`, advertising only lossless targets for λ, and
+refusing a direct `STRING` request for λ. Latin-1 for `café` worked.
+
+Silex used `intersection`, which does not preserve the requesting port's order.
+It now visits the preferred formats in order, retaining the owner's matching
+atoms. CLX offers and serves `STRING` and its Latin-1 `text/plain` only when
+all the characters fit. Both UTF-8 targets stay available. The backend has no
+`COMPOUND_TEXT` conversion.
 
 The extended replay failed on SDL2 with `Own snapshot`, `Empty mark` and
 `Kill containing NUL`. It stands in for a failing native reader, checks that an
