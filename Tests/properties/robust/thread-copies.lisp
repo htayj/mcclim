@@ -43,8 +43,9 @@
                      (sb-thread:signal-semaphore paint-done))
                    (copy ()
                      (with-drawing-options (stream :clipping-region (make-rectangle* 40 40 60 60))
-                       (medium-copy-area source 0 0 10 10 stream 0 0))
-                     (sb-thread:signal-semaphore copy-done)))
+                       (medium-copy-area source 0 0 10 10 stream 0 0)
+                       ;; The end of the drawing options needs the lock, which the repaint has.
+                       (sb-thread:signal-semaphore copy-done))))
               (destructuring-bind ((begin inside go-on done) (other-begin other-inside other-go-on))
                   (let ((paint (list #'paint paint-inside paint-go-on paint-done))
                         (copy (list #'copy (stopping-source-inside source)
