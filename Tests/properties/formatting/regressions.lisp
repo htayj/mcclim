@@ -297,6 +297,10 @@
   formatting.indenting.keeps-line-heights
   0 nil nil ((:large)) ((:text "a")))
 
+(define-regression formatting.indenting.keeps-line-heights.large-letters-after-small-ones
+    formatting.indenting.keeps-line-heights
+  0 nil ((:text "a")) ((:text "b") (:large)) ((:text "c")))
+
 (define-regression formatting.graph.one-root-is-a-list-of-one.options-are-passed-on
     formatting.graph.one-root-is-a-list-of-one
   (:graph (:node 10 5) (:node 20 8 0) (:node 7 9 0)) :tree :vertical t 33 2 nil)

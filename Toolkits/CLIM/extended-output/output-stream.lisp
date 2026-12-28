@@ -107,10 +107,11 @@
   (setf (cursor-position cursor) (stream-cursor-initial-position stream)
         (cursor-offset cursor) (values 0 0)
         (cursor-extent cursor) (values 0 0)
-        (cursor-line-size cursor) 0))
+        (cursor-line-size cursor) 0
+        (cursor-line-texts cursor) '()))
 
 (defun empty-stream-cursor (stream cursor)
-  (declare (ignore stream))
+  (settle-line stream cursor)
   (setf (cursor-offset cursor) (values 0 0)
         (cursor-extent cursor) (values 0 0)
         (cursor-line-size cursor) 0))

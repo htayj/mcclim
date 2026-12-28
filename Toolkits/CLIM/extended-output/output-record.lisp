@@ -2008,6 +2008,10 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
    (length
     :accessor text-output-record-length
     :initform 0)
+   (last-line
+    :accessor text-output-record-last-line
+    :initform 0
+    :documentation "The index of the first child on the last line.")
    (opening-ascent
     :reader text-output-record-opening-ascent
     :initarg :opening-ascent :initform 0
@@ -2678,6 +2682,12 @@ shape that covers it in part if the center of the pixel is in the clipping regio
    (end-line
     :accessor output-record-end-line :initform '(0 0 0 0 0)
     :documentation "The LINE-STATE where the body ends.")
+   (end-line-texts
+    :accessor output-record-end-line-texts :initform '()
+    :documentation "The text records of the body on the line where it ends, latest first.")
+   (first-baseline
+    :accessor output-record-first-baseline :initform nil
+    :documentation "The baseline of the first line that ended in the body, or NIL.")
    (first-line-text
     :accessor output-record-first-line-text :initform nil
     :documentation "The text record that is the whole first line of the body, or NIL.")

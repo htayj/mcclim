@@ -112,6 +112,8 @@ and raster images are for output.
   - Now: it stands on the baseline in both cases, so it can be lower than before.
     CLIM on Genera draws it there too, but moves text behind a presentation of larger letters up
     again when the window is repainted. Here a repaint changes nothing.
+    Text that is on the line already moves down when something higher follows it, also out of a
+    presentation or a body. That is a step beyond CLIM on Genera, where such text stays.
   - Do: nothing if your lines have one text size. If you moved the cursor up or down to correct the
     place of such text, take the correction out. Text that shall hang at the top needs a cell of a
     table with `:align-y :top`.
@@ -120,6 +122,8 @@ and raster images are for output.
   `graph-node-object` on them. If you need the records, for the edges of a node say, call
   `(clim-extensions:graph-arc-nodes)` in the drawer; it returns both. A drawer of `mcclim-dot` keeps
   its records: this holds for the methods of `draw-dot-arc`, `draw-dot-edge` and `draw-dot-label`.
+  Such a drawer asks for the records itself, so calling it as a function outside of a graph is an
+  error now. Do: call `mcclim-dot::draw-dot-arc` there, with the drawer first and with the two records.
   With `:store-objects nil` an arc that is drawn again after the graph was laid out gets `nil` for both
   objects.
 - **After a graph the text goes on at its last line,** as after a table. (G) This holds for

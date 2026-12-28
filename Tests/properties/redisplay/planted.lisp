@@ -211,7 +211,8 @@
 
 (define-planted-defect redisplay.cursor-stays-before-a-kept-body
     (:suite :mcclim.properties.redisplay :function climi::restore-end-cursor)
-  (lambda (record stream)
+  (lambda (record stream &optional shift)
+    (declare (ignore shift))
     (setf (stream-cursor-position stream) (output-record-start-cursor-position record))))
 
 (define-planted-defect redisplay.text-begins-a-baseline-of-its-own
@@ -224,6 +225,26 @@
 (define-planted-defect redisplay.kept-body-ignores-its-baseline
     (:suite :mcclim.properties.redisplay :function climi::first-line-shift)
   (constantly 0))
+
+(define-planted-defect redisplay.text-stays-for-a-higher-part
+    (:suite :mcclim.properties.redisplay :function climi::raise-line-texts)
+  (lambda (stream cursor)
+    (declare (ignore stream cursor))
+    nil))
+
+(define-planted-defect redisplay.text-stays-low-after-a-high-part
+    (:suite :mcclim.properties.redisplay :function climi::settle-line)
+  (lambda (stream cursor)
+    (climi::raise-line-texts stream cursor)
+    (setf (climi::cursor-line-texts cursor) '())))
+
+(define-planted-defect redisplay.text-moves-twice
+    (:suite :mcclim.properties.redisplay :function climi::move-last-line)
+  (lambda (stream record baseline)
+    (let* ((cursor (climi::record-text-cursor record))
+           (old-baseline (climi::cursor-offset-y cursor)))
+      (call-original stream record baseline)
+      (setf (climi::cursor-offset-y cursor) old-baseline))))
 
 (define-planted-defect redisplay.every-kept-body-stands-on-the-baseline
     (:suite :mcclim.properties.redisplay :function climi::first-line-metrics)
@@ -249,3 +270,19 @@
 (define-planted-defect redisplay.line-of-a-body-is-taken-on-trust
     (:suite :mcclim.properties.redisplay :function climi::only-line-known-p)
   (constantly t))
+
+(define-planted-defect redisplay.body-left-by-a-throw-forgets-the-lines-before-it
+    (:suite :mcclim.properties.redisplay
+     :function climi::compute-new-output-records/invoke-displayer)
+  (lambda (record stream)
+    (let ((ended-p nil))
+      (unwind-protect (multiple-value-prog1 (call-original record stream)
+                        (setf ended-p t))
+        (unless ended-p
+          (setf (climi::cursor-first-baseline (stream-text-cursor stream)) nil))))))
+
+(define-planted-defect redisplay.every-text-looks-at-the-whole-line
+    (:suite :mcclim.properties.redisplay :function climi::raise-line-texts)
+  (lambda (stream cursor)
+    (climi::raise-texts stream (rest (climi::cursor-line-texts cursor))
+                        (climi::cursor-offset-y cursor))))
