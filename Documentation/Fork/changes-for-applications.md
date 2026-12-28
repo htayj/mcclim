@@ -140,6 +140,15 @@ and raster images are for output.
   - Before: `accepting-values` returned to its caller.
   - Now: the command that opened the dialog is left. The code after `accepting-values` does not run.
   - Do: put `accepting-values` into `with-simple-restart` with `abort` if you need to go on.
+- **A menu item and an accelerator ask for every required argument.** (S, G, F)
+  - Before: a required argument with a `:default` was not asked for. A command whose required
+    arguments all have one ran at once.
+  - Now: a dialog asks for it, with the default filled in. Keyword arguments keep their defaults
+    unless you change them. A typed command takes the defaults as before.
+  - A frame without an interactor does not ask yet: it takes the defaults, and for an argument
+    without one it waits for a click on an object of that type.
+  - Do: to run at once, give the arguments in the item, as in `:command (com-save "name")`, or make
+    them keyword arguments.
 - **A click can run another translator.** (G, F)
   - Before: the innermost input context came first, and the identity translator had the priority 100.
   - Now: the smallest presentation under the pointer comes first, then the highest priority, then the
@@ -185,7 +194,19 @@ and raster images are for output.
 
 ## Panes, layout and gadgets
 
-- **A pane with a `:width` or a `:height` alone keeps that size.** (S, G, F)
+- **A stream pane with a `:width` or a `:height` alone is at least that large.** (G)
+  - Before: it grew and shrank with the window.
+  - Now: the size is the preferred and the least size, and the pane grows in a larger window. With
+    scroll bars the box around it can shrink down to the scroll bars, so in a window that is too
+    small such panes share what is there, each giving up in proportion to what it has above its
+    least size. Without scroll bars the pane keeps its size and what does not fit is cut off.
+  - Do: for a pane that never changes its size, give all three: `:height 60 :min-height 60
+    :max-height 60`. For a pane that may shrink without scroll bars, add `:min-height 0`. A pane
+    with `:height :compute` grows too; `:height :compute :max-height :compute` keeps it as high
+    as its output. A minimum that you give holds, also with scroll bars.
+  - A scrolled pane that gets room for all of its output shows it from the top, and stays there
+    when it gets smaller again. This can happen now when a layout with fewer panes is shown.
+- **A gadget or a box with a `:width` or a `:height` alone keeps that size.** (S, own)
   - Before: it grew and shrank with the window.
   - Do: add `:max-width +fill+` or `:min-width 0`, the same for the height, or write `(+fill+ pane)`.
 - **A stream pane without scroll bars does not grow with its output.** (G, F)

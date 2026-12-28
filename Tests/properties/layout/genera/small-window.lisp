@@ -1,0 +1,73 @@
+(defmacro sml-define (name layout &rest panes)
+  `(define-application-frame ,name () ()
+     (:panes ,@panes)
+     (:menu-bar nil)
+     (:layouts (only ,layout))))
+
+(sml-define sml-ledger (vertically () (horizontally () table summary) interactor)
+  (table :application :width 520 :height 380)
+  (summary :application :width 400 :height 380)
+  (interactor :interactor :height 170))
+(sml-define sml-ledger-bare (vertically () (horizontally () table summary) interactor)
+  (table :application :width 520 :height 380 :scroll-bars nil)
+  (summary :application :width 400 :height 380 :scroll-bars nil)
+  (interactor :interactor :height 170 :scroll-bars nil))
+(sml-define sml-heights (vertically () table summary interactor)
+  (table :application :height 380 :scroll-bars nil)
+  (summary :application :height 170 :scroll-bars nil)
+  (interactor :application :scroll-bars nil))
+(sml-define sml-widths (horizontally () table summary interactor)
+  (table :application :width 520 :scroll-bars nil)
+  (summary :application :width 400 :scroll-bars nil)
+  (interactor :application :scroll-bars nil))
+(sml-define sml-neither (vertically () table summary interactor)
+  (table :application :scroll-bars nil)
+  (summary :application :scroll-bars nil)
+  (interactor :application :scroll-bars nil))
+(sml-define sml-heights-bars (vertically () table summary interactor)
+  (table :application :height 380)
+  (summary :application :height 170)
+  (interactor :application))
+
+(defmacro sml-try (form)
+  `(handler-case ,form
+     (error (condition) (list :error (princ-to-string condition)))))
+
+(defun sml-in-window (sheet top)
+  "Left, top, width and height of SHEET in the coordinates of TOP."
+  (multiple-value-bind (left upper right lower) (bounding-rectangle* sheet)
+    (loop for each = sheet then (sheet-parent each)
+          until (or (null each) (eq each top))
+          do (multiple-value-setq (left upper)
+               (transform-position (sheet-transformation each) left upper))
+             (multiple-value-setq (right lower)
+               (transform-position (sheet-transformation each) right lower)))
+    (list left upper (- right left) (- lower upper))))
+
+(defun sml-chain (pane top)
+  "PANE and the sheets above it: class, what it asks for, where it is."
+  (loop for sheet = pane then (sheet-parent sheet)
+        until (or (null sheet) (eq sheet top))
+        collect (list (class-name (class-of sheet))
+                      :asks (sml-try (multiple-value-list
+                                      (space-requirement-components (compose-space sheet))))
+                      :at (sml-in-window sheet top))))
+
+(defun sml-state (frame)
+  (let ((top (frame-top-level-sheet frame)))
+    (cons (list :window (multiple-value-list (bounding-rectangle-size top)))
+          (loop for name in '(table summary interactor)
+                collect (cons name (sml-chain (get-frame-pane frame name) top))))))
+
+(defun sml-run (name)
+  (let ((frame (make-application-frame name :left 20 :top 20)))
+    (unwind-protect
+        (list name
+              :natural (sml-try (progn (enable-frame frame) (sml-state frame)))
+              :at-600x400 (sml-try (progn (layout-frame frame 600 400) (sml-state frame)))
+              :at-600x300 (sml-try (progn (layout-frame frame 600 300) (sml-state frame)))
+              :at-1100x800 (sml-try (progn (layout-frame frame 1100 800) (sml-state frame))))
+      (ignore-errors (disown-frame (frame-manager frame) frame)))))
+
+(mapcar #'(lambda (name) (sml-try (sml-run name)))
+        '(sml-ledger sml-ledger-bare sml-heights sml-widths sml-neither sml-heights-bars))

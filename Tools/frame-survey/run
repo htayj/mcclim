@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Tools/frame-survey/run OUTPUT: survey the frames of the tree this script is in and write OUTPUT.
+# Each tree compiles into a directory of its own, named after its path: a tree that is unpacked
+# beside another must not use the compiled files of that one, or both surveys show the same.
+set -euo pipefail
+[ $# -eq 1 ] || { sed -n 2,4p "$0" >&2; exit 2; }
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+root=$(cd "$here/../.." && pwd -P)
+export SURVEY_OUTPUT=$(realpath -m "$1")
+cd "$root"
+source scripts/environment.sh
+trap 'rm -rf "$scratch"' EXIT
+use_build_directory "$build_cache/frame-survey-$(printf %s "$root" | sha1sum | cut -c1-12)"
+sbcl --noinform --no-sysinit --no-userinit --non-interactive --load scripts/setup.lisp \
+     --eval '(asdf:load-system :mcclim/properties)' \
+     --eval '(fork-scripts:assert-loaded-from-checkout)' \
+     --load "$here/survey.lisp"
