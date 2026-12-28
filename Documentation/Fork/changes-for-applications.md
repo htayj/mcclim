@@ -355,6 +355,8 @@ and raster images are for output.
 - The menu bar does nothing while a dialog in its own window is open. (F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
   Genera the menu stays)
+- `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
+  beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
 - An empty line takes the default for most types. (G)
 - Only `COM-` is removed when a command gets its name from a symbol. `cmd-show` is "Cmd Show". (S, G)
 - An error in a display function offers a restart that returns to the command loop. (G, F)
