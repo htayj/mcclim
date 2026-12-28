@@ -60,10 +60,10 @@
     button-state))
 
 (defmethod pointer-screen-position ((pointer sdl2-pointer))
-  (destructuring-bind (x y button-state)
-      (sdl2-get-global-mouse-state :synchronize t)
-    (declare (ignore button-state))
-    (values x y)))
+  (when-let ((state (sdl2-get-global-mouse-state :synchronize t)))
+    (destructuring-bind (x y button-state) state
+      (declare (ignore button-state))
+      (values x y))))
 
 ;;; https://wiki.libsdl.org/SDL2/SDL_WarpMouseGlobal
 (define-sdl2-request sdl2-warp-mouse-global (x y)

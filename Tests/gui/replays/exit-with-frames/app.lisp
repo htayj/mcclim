@@ -51,6 +51,9 @@
     (check (left-by-itself-p process) (format nil "the event process left by itself, ~A" what))
     (check (left-by-itself-p user) (format nil "nobody waits for the port, ~A" what))))
 
+(open-frame)
+(wait-for (lambda ()
+            (probe-file (concatenate 'string (uiop:getenv "GUI_OUTPUT") "/seen.txt"))))
 (end-port "destroyed" #'destroy-port)
 (open-frame)
 (end-port "at the exit"
