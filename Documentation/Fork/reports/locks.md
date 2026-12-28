@@ -108,11 +108,148 @@ identity before committing. Yank also checks the two cursor positions. If a chec
 the operation starts again. Adding a separate kill must not hold an outer history lock
 around the push. Merging with the newest kill still runs under the lock.
 
+## A finish from within a finish
+
+`Tests/locks/finish.lisp` calls `finish-output` when the outer flush asks whether the
+output changes the space required. Before, this signalled “Recursive lock attempt” on
+the finish mutex. Now this mutex protects only the choice of owner, pending pass and
+waiters. History, layout and repaint run outside it.
+
+A new request during a pass belongs to the **next** pass. Even if the owner was deferring
+painting, an explicit request to paint is kept. A process flushing any pane or holding
+a mirror or history leaves its request and returns. Anyone else waits with the mutex released until
+the requested pass has ended. On a nonlocal exit, callers waiting for that or the next
+pass are woken to try again. The tests stop a second process at the wait, make the owner
+leave by a throw, and make a request with the history locked.
+
+### A mirror or a second flush
+
+The first version waited on a condition variable even while holding a mirror. The owner
+needed that mirror to repaint. SBCL could no longer identify this as a deadlock. There was
+also a cycle if each of two flushes asked for the other pane to be flushed. The tests in
+`Tests/locks/finish.lisp` start the owner's repaint only when the other process is about to
+wait or has made its request without waiting. On `9aeec2427` both joins timed out in each
+case. Two dynamic bindings now identify the critical regions. Neither process waits for
+the other while it holds a mirror or is itself performing a flush. The history cycle check
+below does not try to track the mirror mutex or waits on condition variables.
+
+### A request left to an owner that throws
+
+A process holding a mirror wrote to the pane, asked for a finish and returned. The owner
+then left by a throw. On `146c89bbd` no waiter took the request and the pane stayed dirty.
+Even with a waiter, `Tests/locks/finish-retry.lisp` found that a caller postponing its own
+paint could lose the other process's request to paint now.
+
+A waiter now inherits the paint request from either interrupted batch. If another process
+left work and neither batch has a waiter, the owner releases the finish mutex and queues
+one event on the pane, provided the frame has a running process. The event calls
+`finish-output` only if the pane is still grafted. This keeps application layout and repaint
+out of the owner's unwind. With no frame process, the next flush takes the pending output.
+The owner's own recursive requests alone never cause a retry event. Nor does a waiter
+that was ended while waiting. Its unwind cleanup removes its condition variable under
+the finish mutex. On `b419442e2` the stale entry suppressed the event for a request left
+by another process. The test stops a waiter after it has released the mutex to wait and
+joins it before the owner leaves.
+
+### A flush that keeps asking for another
+
+The owner can call a layout method that writes and flushes on every pass. On `9aeec2427`
+the guard in `Tests/locks/finish-limits.lisp` stopped that layout after 40 calls, and a
+flush that only asked for another empty flush went past 30. For a pass requested solely
+by the owner, the stream now checks whether it needs layout, scrolling or painting. No
+work ends the repetition. After 20 repeats with more work, `climi::endless-stream-finish`
+names the pane. Work requested by another process does not count towards this limit.
+
+### A finish deferred under a history
+
+`with-deferred-stream-changes` used to drain the list while `*changing-stream*` was still
+bound. The stream methods simply put each request back on a list nobody would read. On
+`9aeec2427`, `Tests/locks/deferred.lisp` found pending output after both a normal and an
+abnormal exit from the outer history lock and after an `updating-output` body that finished
+another pane. The binding now ends before draining the list. This is why a repaint holding
+the mirror must be allowed to request a flush without waiting for its owner.
+
+A deferred force used to call `seos-paint-now` even without a finish request. It now calls
+`stream-force-output`, unless the batch also contains a finish for that stream. One failed
+flush used to leave the other streams untouched. Catching and re-signalling the first
+error after the last flush lost the failing drawing function's bindings and restarts on
+`b419442e2`. Each flush now runs the rest in its `unwind-protect` cleanup. A handler
+can resume drawing, and even a throw runs the remaining flushes. A second error during
+cleanup can supersede the first.
+
+## Nested displays
+
+An `updating-output` body edits records that are still attached to a live tree. Unlocking
+the history there would expose the tree in the middle of the update. Two display functions
+that draw on each other's panes forced `SB-THREAD:THREAD-DEADLOCK` in one caller. This
+case is different from contention: a second history that is busy with a repaint must not
+cause an error.
+
+`Tests/locks/output.lisp` arranges rings of two and three displays. The caller closing a
+ring now gets `climi::output-history-deadlock` with the processes and panes. The check is
+only for a second history. On SBCL it first tries once without waiting. Only on failure
+does it take the short lock of the wait list to follow owners and register the wait. That
+lock is released before waiting, signalling or calling out. The waiting entry is removed
+before publishing the new owner, or on unwind. The test also counts wait registrations for
+an uncontended second history and for one held by a process doing no nested drawing.
+
+No such check can see an application mutex. If a process holds it and draws while a display
+function takes it under a history, the application itself must change the order.
+
+## Checks
+
+- At `4ac4e4a10` the focused FiveAM suite `:mcclim.locks` passed 34 checks, none
+  skipped, including the three input-history cases. The same cases passed in the unit
+  job on `f265c439`.
+- At `e806fa115` the same suite passed 60 checks, none skipped. This includes the
+  finish and display changes together, not an independent run on `198f69541`.
+  The second history registered no wait when free and one when busy; both the two-
+  and three-process cycles identified all the panes and processes. `scripts/lint`:
+  `PASS: 1253 files, 564 known findings`.
+- With the six follow-up cases added to `9aeec2427`, 64 of 75 checks passed. Both
+  finish cycles, both repetition checks and both deferred-finish cases failed. On
+  `bb77ce235` all 75 checks passed, none skipped; `scripts/lint` reported `PASS: 1255
+  files, 564 known findings`. This tests the three changes together.
+- On `146c89bbd` with the deferred force, failed flush and abandoned finish tests,
+  92 of 99 checks passed. On `ddbc428c0` with the waiter case added, 102 of 105
+  passed; only the abandoned finish and the waiter's inherited paint still failed.
+  On `37eef4cd8` all 105 passed, none skipped; `scripts/lint` reported `PASS: 1271
+  files, 564 known findings`. The Null frame test reads and dispatches the queued
+  event itself, with the test process registered as the frame process.
+- The focused runs loaded `mcclim/test` and checked its source directory. No full
+  suites, GUI replays or second Lisp implementation were run here. The two speed
+  measurements below are separate from these tests.
+
+## Cost with one process
+
+`55f1fcc1` (the base when the measurement began) against `bb77ce235`. SBCL 2.6.8,
+CLX with TrueType, private Xvfb, `Tests/speed/run.lisp` with the port's own process
+switched off. Eight rounds on the same machine, one checkout after the other, alternating
+which went first. Both used the same actions; for the second action only, a temporary
+copy of `actions.lisp` changed the row count and its label from 300 to 500.
+
+Milliseconds per action, medians across rounds of the harness's median fields. The last
+two columns instead take the median of each round's fastest time. This distinction matters
+for lines: there are only two timed repetitions and the harness puts the slower one in the
+median field. Redisplay has six timed repetitions. Processor time excludes the X server.
+
+| Action | Elapsed, before → after | Processor, before → after | Fastest elapsed, before → after | Fastest processor, before → after |
+|---|---:|---:|---:|---:|
+| Write 200 lines singly | 191.91 → 186.88 | 278.72 → 270.32 | 77.17 → 75.88 | 76.49 → 75.30 |
+| Redisplay 500 rows, one changed | 31.28 → 32.44 | 30.09 → 31.08 | 28.34 → 27.65 | 27.32 → 26.55 |
+
+No clear change against the spread: for instance the median elapsed fields for redisplay
+ranged from 22.05 to 38.57 ms before and 24.63 to 40.03 ms after. Median allocation changed
+by −0.02% for lines and +0.09% for rows. The first round counted X requests, bytes sent,
+records visited, repaints and layouts separately: all five counts matched for both actions.
+
 ## Limits of the audit
 
 These are source paths, not a proof that arbitrary methods, handlers or foreign libraries cannot
 add other edges. In particular a lock around a user-supplied body is not permission to wait for
-a process that needs that lock. The restricted input, dialog, gesture, presentation, command,
+a process that needs that lock. A pass requested during a flush runs in the owner's process:
+its dynamic bindings, including the choice to keep the scroll position, apply, and an error
+in the pass goes to that process. The restricted input, dialog, gesture, presentation, command,
 composition, menu, notification, pointer documentation and backend pixel-reading paths were not
 inspected. Neither were library-internal locks. No build, test, replay or benchmark for this
 initial table.

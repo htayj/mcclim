@@ -1529,6 +1529,14 @@ frames and will not have focus.
   (or (medium-buffering-output-p stream)
       (medium-buffering-output-p (sheet-medium stream))))
 
+(defun queue-finish-retry (stream)
+  "Leave the retry to the event loop rather than running layout or repaint during unwind."
+  (when-let ((frame (and (typep stream 'clim-stream-pane) (pane-frame stream))))
+    (when (frame-process frame)
+      (flet ((retry ()
+               (when (sheet-grafted-p stream) (finish-output stream))))
+        (queue-event stream (make-instance 'lambda-event :sheet stream :thunk #'retry))))))
+
 (defun force-frame-output (frame)
   (loop for waiting = frame then (frame-calling-frame waiting)
         while waiting
