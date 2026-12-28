@@ -46,50 +46,55 @@ geometry that all sheets below have stored.
 
 ## Measured
 
-Pixels of background painted, `:clx-ttf` at 96 dpi. The count is exact.
+Pixels of background painted, with the rule switched off and on in the same program. The count is exact.
 
-| | Before | After |
+| Backend | Action | Off | On |
+|---|---|---:|---:|
+| `:clx-ttf` | Window with two scrolled panes of 20 lines | 27,823,871 | 3,952,669 (14 %) |
+| | Window of gadgets | 3,016,323 | 616,711 (20 %) |
+| | 200 lines, one at a time | 14,900,244 | 3,320,868 (22 %) |
+| `:clx` | Window with two scrolled panes of 20 lines | 13,277,922 | 1,826,402 (14 %) |
+| | Window of gadgets | 1,126,832 | 226,200 (20 %) |
+| | 200 lines, one at a time | 13,532,388 | 3,006,324 (22 %) |
+| `:sdl2` | Window with two scrolled panes of 20 lines | 18,602,420 | 2,635,807 (14 %) |
+| | Window of gadgets | 2,869,351 | 588,316 (21 %) |
+| | 200 lines, one at a time | 14,810,876 | 3,301,132 (22 %) |
+
+The other tables compare the change with the version before it: `scripts/compare-speed`, 8 rounds in turn, 96 dpi.
+On CLX the program sends less:
+
+| Action, `:clx-ttf` | X requests | Sent, kB |
 |---|---:|---:|
-| Window with two scrolled panes, 20 lines | 26,644,234 | 3,807,009 (14 %) |
-| 200 lines, one at a time | 14,848,124 | 3,301,132 (22 %) |
-| Window of gadgets | 2,837,713 | 580,124 (20 %) |
+| Open and close a window | 1,968 to 1,768 | 67.3 to 62.3 |
+| Open and close a window of gadgets | 967 to 960 | 41.3 to 41.5 |
+| Resize a window | 1,140 to 1,098 | 29.7 to 29.0 |
+| Write 200 lines, one at a time | 8,285 to 7,038 | 211 to 186 |
+| Scroll by a page, five times | 654 to 594 | 41.1 to 39.9 |
+| Move the pointer over 10,000 presentations | 306 to 186 | 7.2 to 4.3 |
 
-In the first window 2.2 million of the remaining pixels are painted by viewports; see the next section.
+Processor time, the middle of the 8 rounds, with the fastest and the slowest:
 
-On CLX the X server fills, so the program sends less but is not measurably faster:
+| Action | `:clx-ttf` before, ms | After, ms | `:sdl2` before, ms | After, ms |
+|---|---:|---:|---:|---:|
+| Open and close a window | 24.6 (20.7-26.2) | 26.0 (22.5-28.2) | 41.5 (40.6-46.1) | 39.0 (37.7-50.1) |
+| Open and close a window of gadgets | 8.1 (7.7-10.9) | 8.7 (8.0-9.8) | 17.1 (16.3-19.1) | 17.1 (16.6-18.0) |
+| Resize a window | 6.0 (5.8-6.5) | 6.4 (6.0-8.1) | 12.5 (11.7-14.7) | 11.7 (11.2-15.2) |
+| Write 200 lines, one at a time | 60.7 (58.4-64.7) | 61.3 (56.2-67.3) | 118.1 (108.8-122.7) | 113.9 (109.4-135.0) |
+| Scroll by a page, five times | 3.9 (3.7-4.2) | 3.8 (3.7-3.9) | 13.7 (13.3-14.9) | 12.3 (11.9-12.5) |
+| Move the pointer over 10,000 presentations | 6.9 (6.5-9.4) | 6.8 (6.1-8.5) | 5.6 (5.1-5.9) | 5.2 (4.8-5.8) |
 
-| Action | X requests | Sent, kB |
-|---|---:|---:|
-| Open and close a window | 2,025 to 1,826 | 67.6 to 62.6 |
-| Write 200 lines, one at a time | 8,693 to 7,446 | 213 to 187 |
-| Scroll by a page, five times | 674 to 614 | 40.0 |
-| Move the pointer over 10,000 presentations | 346 to 226 | 7.3 to 4.4 |
-
-Over a line of 2 Mbit/s with 20 ms each way the time hardly changes either, 3 rounds each:
-
-| Action | Elapsed before, ms | After, ms |
-|---|---:|---:|
-| Open and close a window | 3,328 | 3,313 |
-| Write 200 lines, one at a time | 17,981 | 17,876 |
-| Scroll by a page, five times | 1,243 | 1,237 |
-| Move the pointer over 10,000 presentations | 2,544 | 2,537 |
-
-There the program waits for answers of the server. 18 seconds for 200 lines are about 450 round trips of
-40 ms, more than two for each line.
-
-On SDL2 the program fills itself. The middle of 5 rounds is 2 to 14 percent less processor time (200 lines:
-351 to 303 ms), but the rounds overlap, so this is no proof.
+Only the scrolling is faster beyond the spread: by 10 percent on SDL2, and on `:clx-ttf` in elapsed time, from
+5.9 (5.7-6.6) to 5.4 ms (5.1-5.5). All other rounds overlap. On CLX the X server fills, and what the program saves in requests it may spend on finding out what is covered: three actions have a
+middle that is 6 to 7 percent higher, within the spread. The machine had other work, with a load of about 3.
 
 ## Moves in a display function on CLX: left as they are
 
-12 moves of the stream pane while the first window opens copied no pixels on CLX. 2 of them go by 15.8
-pixels, which cannot be copied on any backend. SDL2 copies the other 10. CLX refuses them because
-`redisplay-frame-pane` runs the display function with a buffer, and `move-mirror-pixels` returns false for a
-buffered window. Lines that a command writes are not buffered, and are copied.
+A move of the stream pane in its display function copies no pixels on CLX. `redisplay-frame-pane` runs the
+display function with a buffer, and `move-mirror-pixels` returns false for a buffered window. Lines that a
+command writes are not buffered, and are copied. This was read from the code.
 
 A refused move costs little: the stream is painted later, so it only becomes dirty and draws its text
-once at the end. What is painted is the background of the viewport, one rectangle for each move. This was
-read from the code and the count of pixels; a version without it was not measured.
+once at the end. What is painted is the background of the viewport, one rectangle for each move.
 
 Two ways to save it were not taken:
 
