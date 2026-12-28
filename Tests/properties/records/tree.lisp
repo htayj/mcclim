@@ -189,12 +189,14 @@
            (render (record)
              (with-raster-image (target)
                (replay-output-record record target +everywhere+))))
-      (let* ((root (make-instance 'standard-tree-output-record))
+      (let* ((history (make-instance 'standard-tree-output-record))
+             (root (make-instance 'standard-tree-output-record))
              (clipped (make-clipped 0 0))
              (leaf (elt (output-record-children clipped) 0))
              (fresh (make-clipped dx dy))
              (expected (records-edges fresh)))
         (add-output-record clipped root)
+        (add-output-record root history)
         (setf (output-record-position leaf) (values dx dy))
         (holds (records-same-edges-p expected (records-edges clipped)))
         (tree-recompute-extent clipped)
@@ -202,6 +204,16 @@
         (tree-recompute-extent root)
         (holds (records-same-edges-p expected (records-edges clipped)))
         (holds (records-same-edges-p expected (records-edges root)))
+        (when (eq kind :rectangle)
+          (flet ((hits (x y)
+                   (let ((found nil))
+                     (map-over-output-records-containing-position
+                      (lambda (record) (push record found)) history x y)
+                     found)))
+            (holds (null (hits (+ dx (if (< dx 8) 1 31)) (+ dy 14))))
+            (unless (records-empty-edges-p expected)
+              (destructuring-bind (left top right bottom) expected
+                (holds (equal (list root) (hits (/ (+ left right) 2) (/ (+ top bottom) 2))))))))
         (holds (images-equal (render fresh) (render root)))))))
 
 ;;; Only a change of the own extent reaches the ancestors

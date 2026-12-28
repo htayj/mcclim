@@ -6,8 +6,7 @@ bodies by hand. Three entries are shadowed on SBCL: `presentation-type-of` on
 `number`, `real` and `rational`. Every actual number dispatches to `integer`,
 `ratio`, `float` or `complex` first. The law checks those answers against
 `presentations/genera/75-types-of-objects.expected`. It calls the otherwise
-inline `presentation-type-name` out of line. No new coverage percentage was
-measured.
+inline `presentation-type-name` out of line.
 
 ## Changes for applications
 
@@ -50,4 +49,9 @@ stream uses for `write-char`.
   three warm-up calls, ten calls to `tree-recompute-extent` made **0** calls
   counted by a `region-intersection` before method and allocated **0** bytes
   by `sb-ext:get-bytes-consed`, both before and after. No timing measurement.
+- `8ee1015b3` also checks hits on the enclosing record inside and beside a
+  rectangular clip. **56 passed, 0 failed**: eight pins with temporary call
+  counters and six offsets per clip kind without counters. The pins entered
+  **31 of 34** targets, counting the moved clipping hook under its new name.
+  Only the three numeric fallback methods above had zero calls.
 - Not run here: whole suites, lint, GUI replays, SB-COVER or live Genera.
