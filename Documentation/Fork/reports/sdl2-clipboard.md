@@ -25,13 +25,15 @@ The extended replay failed on SDL2 with `Own snapshot`, `Empty mark` and
 empty mark leaves a foreign primary selection alone and checks that the whole
 kill stays on the ring without replacing the desktop text. It now starts
 `destroy-port` when the silent client receives the request, then waits for both
-frame processes and the destroyer to return.
+frame processes and the destroyer to return. At `819cefc55` all three checks
+passed, the silent paste returned no text after 1001 ms, and SDL2 exited 0.
 
 CLX exit observation at `dbddfc7d`: run `copy-from` in another thread, exit only
 `paste-into` in the main thread and let Lisp exit. After `Clipboard checks passed`
 the log had `SB-SYS:MEMORY-FAULT-ERROR` in the CLX I/O process at `SB-C:UNWIND`,
 `XLIB::EVENT-LOOP-STEP-BEFORE`, though the status was 0. Not known to reproduce
-every time. The extended replay closes the port explicitly.
+every time. Closing the port explicitly after the transfers at `819cefc55`
+also faulted there, status 1. This is listed in `scripts/clx-known-failures.txt`.
 
 Not covered: Wayland, a clipboard manager that saves data across process exit,
 or a Listener session. The Listener

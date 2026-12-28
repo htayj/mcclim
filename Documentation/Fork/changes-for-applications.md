@@ -378,7 +378,9 @@ and raster images are for output.
   Listener, text fields and text editors. SDL takes a copy at publication. Closing the pane or
   releasing the selection does not erase the desktop copy. Use `:local-selection` for private
   data. Empty text and text containing a null character do not replace the desktop copy; a kill
-  still puts the whole text on the kill ring. A paste from a slow X client can pause all SDL2
+  still puts the whole text on the kill ring. After a kill containing a null, Control-Y pastes
+  the older clipboard text first; the next yank command brings back the kill.
+  A paste from a slow X client can pause all SDL2
   frames for a second per chunk. On timeout SDL takes over the selection, so the other
   program's copy is no longer available for paste.
 - The screensaver can start. `SDL_VIDEO_ALLOW_SCREENSAVER=0` in the environment prevents it.
