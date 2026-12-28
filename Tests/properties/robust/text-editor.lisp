@@ -109,10 +109,15 @@
              (gen-integer-in 1 100) (gen-integer-in 1 100)))))
 
 (defun editor-check-extent (pane)
-  "Compare the extent of the text with the one of a text that was not measured before."
-  (let ((extent (multiple-value-list (climi::edward-buffer-extent pane))))
-    (setf (climi::measured-style pane) nil)
-    (holds (equal extent (multiple-value-list (climi::edward-buffer-extent pane))))))
+  "Compare the extent of the text with the sizes of its lines, measured here."
+  (let ((widest 0) (count 0))
+    (climi::map-over-lines (lambda (line)
+                             (setf widest (max widest (text-size pane (climi::shown-line-string line))))
+                             (incf count))
+                           (climi::editor-buffer pane))
+    (multiple-value-bind (width height) (climi::edward-buffer-extent pane)
+      (holds (= width widest))
+      (holds (= height (* count (text-style-height (medium-text-style pane) pane)))))))
 
 (defproperty repaint.text-editor-equals-repaint
     ((count (gen-integer-in 0 30))
@@ -567,7 +572,26 @@
     (or (string= text "")
         (call-original editor text))))
 
-(define-planted-defect repaint.text-editor-marks-a-part-that-is-none
-    (:suite :mcclim.properties.repaint :function climi::marked-part)
+;;; A part that is drawn wrong is drawn as wrong by a full repaint, so this looks at the part.
+(defproperty input.gadget.marks-only-a-part-that-is-there
+    ((start (gen-integer-in -1 3)) (end (gen-integer-in -1 3)))
+    (:suite :mcclim.properties.input)
+  (editor-call-with-pane
+   0
+   (lambda (pane window)
+     (declare (ignore window))
+     (editor-compose pane "gjy" start end)
+     (let ((properties (climi::mark-properties (climi::find-slide pane :pre-edit))))
+       (holds (equal (list (getf properties :cursor-start) (getf properties :cursor-end))
+                     (if (< -1 start end)
+                         (list start end)
+                         (list nil nil))))))))
+
+(define-regression input.gadget.marks-only-a-part-that-is-there.pin
+    input.gadget.marks-only-a-part-that-is-there
+  -1 -1)
+
+(define-planted-defect input.gadget.marks-a-part-that-is-none
+    (:suite :mcclim.properties.input :function climi::marked-part)
   (lambda (start end)
     (values start end)))

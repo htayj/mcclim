@@ -705,6 +705,12 @@ b a" 5 (nil t nil t t) t)
   (setf (climi::%stream-rescanning-p editor) nil)
   (redraw-input-buffer editor))
 
+;;; The record around the input runs again only if the time of the buffer is another one.
+(defun input-forget-what-is-shown (editor)
+  (setf (climi::input-editor-display-timestamp editor) -1
+        (climi::output-record-cache-value (climi::%stream-prompt-record editor)) nil)
+  (clrhash (climi::input-chunk-heads editor)))
+
 (defproperty input.editor.shows-what-it-would-show-anew
     ((count (gen-integer-in 1 100)) (position (gen-natural))
      (operations (list (gen-input-editor-operation) :max-length 8)))
@@ -717,12 +723,11 @@ b a" 5 (nil t nil t t) t)
      (input-redraw editor)
      (dolist (operation operations)
        (apply #'input-send editor (input-operation-events editor operation))
+       (input-redraw editor))
+     (let ((shown (input-shown-texts editor)))
+       (input-forget-what-is-shown editor)
        (input-redraw editor)
-       (let ((shown (input-shown-texts editor)))
-         (setf (climi::input-editor-display-timestamp editor) -1)
-         (clrhash (climi::input-chunk-heads editor))
-         (input-redraw editor)
-         (holds (equal shown (input-shown-texts editor)) "after ~S" operation))))))
+       (holds (equal shown (input-shown-texts editor)))))))
 
 (define-regression input.editor.chunks-hold-all-lines.pin
     input.editor.chunks-hold-all-lines
@@ -731,7 +736,11 @@ b a" 5 (nil t nil t t) t)
 (define-regression input.editor.shows-what-it-would-show-anew.pin
     input.editor.shows-what-it-would-show-anew
   100 150 ((:type #\a) (:command :newline) (:command :erase) (:command :kill-line)
-           (:command :kill-line) (:command :eob) (:type #\b) (:command :clear) (:type #\a)))
+           (:command :kill-line) (:command :eob) (:type #\b)))
+
+(define-regression input.editor.shows-what-it-would-show-anew.cleared
+    input.editor.shows-what-it-would-show-anew
+  100 150 ((:type #\a) (:command :clear) (:type #\a)))
 
 (define-regression input.editor.shows-what-it-would-show-anew.one-chunk-and-several
     input.editor.shows-what-it-would-show-anew

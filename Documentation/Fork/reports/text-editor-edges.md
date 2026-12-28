@@ -44,4 +44,4 @@ No input method was run: the tests send the events in the orders above.
 | Property | Planted defect |
 |---|---|
 | `input.gadget.composed-text-comes-out-once`, `input.editor.composed-text-comes-out-once` | `input.composed-text-stays-when-the-method-ends` |
-| `repaint.text-editor-equals-repaint`, with texts without a marked part | `repaint.text-editor-marks-a-part-that-is-none` |
+| `input.gadget.marks-only-a-part-that-is-there` | `input.gadget.marks-a-part-that-is-none` |
