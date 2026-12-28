@@ -116,3 +116,6 @@ a process that needs that lock. The restricted input, dialog, gesture, presentat
 composition, menu, notification, pointer documentation and backend pixel-reading paths were not
 inspected. Neither were library-internal locks. No build, test, replay or benchmark for this
 initial table.
+
+`destroy-mirror` takes the lock of the mirror for at most two seconds, and only tries it while an
+output history is held, so it cannot close a circle (`call-between-repaints`).

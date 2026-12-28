@@ -65,6 +65,13 @@ and then nothing is destroyed."
                       (reverse (gethash window *painted-windows*)))
                "the mirror went during the repaint, or never")))))
 
+(define-planted-defect robust.mirrors-go-during-a-repaint
+    (:suite :mcclim.properties.robust :function climi::call-between-repaints)
+  (lambda (sheet function)
+    (declare (ignore sheet))
+    (funcall function)
+    t))
+
 (define-regression robust.window-stays-while-it-is-painted.disowned
     robust.window-stays-while-it-is-painted :disown-frame :draws)
 

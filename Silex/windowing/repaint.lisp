@@ -262,6 +262,14 @@ repaint and a list of the sheets that are shown whole after it.")
        (declare (dynamic-extent #',continuation))
        (invoke-with-deferred-repaints #',continuation))))
 
+(defun call-between-repaints (sheet function)
+  "Call FUNCTION and return true, unless another process repaints the mirrored SHEET for longer than
+*PORT-RELEASE-SECONDS*. The holder of an output history must not wait for a mirror and only tries."
+  (sb-thread:with-recursive-lock ((slot-value sheet 'lock)
+                                  :timeout (if *deferred-repaints* 0 *port-release-seconds*))
+    (funcall function)
+    t))
+
 (defun repaint-from-mirror (sheet region)
   (if *deferred-repaints*
       (defer-repaint sheet region)
