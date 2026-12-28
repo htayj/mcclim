@@ -1,4 +1,8 @@
-(cl:in-package #:clim-test-util)
+;;; The replays load this file alone, without the test libraries.
+(cl:defpackage #:clim-binding-check
+  (:use #:cl))
+
+(cl:in-package #:clim-binding-check)
 
 ;;; A function that SBCL compiles wrongly can remove more special bindings than it made. The thread
 ;;; then faults much later, far from that function. See Documentation/Fork/reports/sbcl-bindings.md.
