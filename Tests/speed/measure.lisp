@@ -275,7 +275,7 @@ only those that are for it."
     (cond ((eq backend :sdl2)
            (set (uiop:find-symbol* "*MULTIPROCESSING-P*" "MCCLIM-SDL2") nil)
            ;; As in the thread that the backend starts otherwise.
-           (float-features:with-float-traps-masked t
+           (sb-int:with-float-traps-masked (:invalid :divide-by-zero :overflow :underflow :inexact)
              (measure-backend backend)))
           (t
            (measure-backend backend)))))
