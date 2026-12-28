@@ -269,3 +269,19 @@
 (define-regression redisplay.line.parts-stand-on-its-baseline.behind-a-border
     redisplay.line.parts-stand-on-its-baseline
   ((:border 34 nil)) ((:box 8 nil) (:text 13 :presentation)))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.table
+    redisplay.line.kept-layout-keeps-its-place
+  :table nil (30 40 34))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.item-list
+    redisplay.line.kept-layout-keeps-its-place
+  :item-list nil (30 40 34))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.border
+    redisplay.line.kept-layout-keeps-its-place
+  :border nil (30 40 34))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.graph
+    redisplay.line.kept-layout-keeps-its-place
+  :graph nil (30 40 34))
