@@ -65,17 +65,24 @@
   (update-menu-bar menu-bar (pane-frame menu-bar) command-table)
   command-table)
 
-(defun menu-children (client)
+(defun menu-buttons (client)
   (when-let ((rack (typecase client
                      (application-frame (frame-menu-bar-pane client))
                      (menu-button-submenu-pane (submenu-pane client))
                      (otherwise nil))))
-    (remove-if-not (lambda (elt)
-                     (and (typep elt 'menu-button-pane)
-                          (gadget-active-p elt)))
-                   ;; Composite panes adopt children in
-                   ;; order, so they are in reverse order.
+    ;; Composite panes adopt children in order, so they are in reverse order.
+    (remove-if-not (lambda (elt) (typep elt 'menu-button-pane))
                    (reverse (sheet-children rack)))))
+
+(defun menu-children (client)
+  (remove-if-not #'gadget-active-p (menu-buttons client)))
+
+(defun next-menu-button (button &key backwards)
+  "The next active button of the menu of BUTTON, which can be BUTTON itself, or NIL."
+  (let* ((buttons (menu-buttons (gadget-client button)))
+         (ordered (if backwards (reverse buttons) buttons))
+         (rest (member button ordered)))
+    (find-if #'gadget-active-p (append (rest rest) (ldiff ordered (rest rest))))))
 
 ;;; This function is called when a command has been enabled or disabled for the
 ;;; frame. -- jd 2021-03-03
@@ -133,7 +140,10 @@
                               (arm-gadget window))
                              (t
                               (arm-menu-button-callback window)))
-                       (setf active-button window)))
+                       (setf active-button window))
+                     (when (and (not (typep window 'menu-button-pane))
+                                (typep active-button 'menu-button-leaf-pane))
+                       (disarm-gadget active-button)))
                     (:keyboard
                      (event)
                      (labels ((go-top ()
@@ -162,28 +172,20 @@
                                     (go-top)
                                     (go-next))))
                               (go-next ()
-                                (when-let* ((client (gadget-client active-button))
-                                            (siblings (menu-children client))
-                                            (remainder (member active-button siblings)))
-                                  (setf active-button
-                                        (if (null (cdr remainder))
-                                            (first siblings)
-                                            (second remainder)))
-                                  (arm-gadget active-button)))
+                                (when-let ((next (next-menu-button active-button)))
+                                  (setf active-button next)
+                                  (arm-gadget next)))
                               (go-previous ()
-                                (when-let* ((client (gadget-client active-button))
-                                            (siblings (reverse (menu-children client)))
-                                            (remainder (member active-button siblings)))
-                                  (setf active-button
-                                        (if (null (cdr remainder))
-                                            (first siblings)
-                                            (second remainder)))
-                                  (arm-gadget active-button)))
+                                (when-let ((next (next-menu-button active-button
+                                                                   :backwards t)))
+                                  (setf active-button next)
+                                  (arm-gadget next)))
                               (enter ()
                                 (etypecase active-button
                                   (menu-button-leaf-pane
-                                   (with-slots (label client id) active-button
-                                     (value-changed-callback active-button client id label)))
+                                   (if (gadget-armed-p active-button)
+                                       (throw 'button-pressed active-button)
+                                       (arm-gadget active-button)))
                                   (menu-button-submenu-pane
                                    (when-let ((child (first (menu-children active-button))))
                                      (arm-gadget child)
@@ -336,23 +338,37 @@
     (call-next-method)
     (let ((fm (frame-manager (pane-frame button)))
           (sf (submenu-frame button)))
-      (let ((bottomp (typep (sheet-parent button) 'hrack-pane)))
-        (with-bounding-rectangle* (xmin ymin xmax ymax) (sheet-region button)
-          (multiple-value-bind (x y)
-              (transform-position (sheet-delta-transformation button nil)
-                                  (if bottomp xmin xmax)
-                                  (if bottomp ymax ymin))
-            (setf (slot-value sf 'left) x)
-            (setf (slot-value sf 'top) y))))
       (adopt-frame fm sf)
+      (place-submenu button (frame-top-level-sheet sf))
       (enable-frame sf))))
+
+(defun place-submenu (button window)
+  "Put the WINDOW of a submenu below BUTTON or right of it, or on its other side if there is no
+room, and on the screen as far as possible."
+  (let* ((graft (graft window))
+         (max-x (graft-width graft))
+         (max-y (graft-height graft)))
+    (with-bounding-rectangle* (x1 y1 x2 y2)
+        (transform-region (sheet-delta-transformation button nil) (sheet-region button))
+      (multiple-value-bind (width height) (bounding-rectangle-size window)
+        (flet ((beside (before after length limit)
+                 (if (or (<= (+ after length) limit) (< before length))
+                     after
+                     (- before length)))
+               (on-screen (start length limit)
+                 (max 0 (min start (- limit length)))))
+          (multiple-value-bind (x y)
+              (if (typep (sheet-parent button) 'hrack-pane)
+                  (values x1 (beside y1 y2 height max-y))
+                  (values (beside x1 x2 width max-x) y1))
+            (move-sheet window (on-screen x width max-x) (on-screen y height max-y))))))))
 
 (defgeneric disarm-menu-button-callback (button)
   (:method ((button menu-button-pane)))
   ;; Show sub-menu frames
   (:method ((button menu-button-submenu-pane))
     ;; Disarm all children.
-    (mapc #'disarm-gadget (menu-children button))
+    (mapc #'disarm-gadget (menu-buttons button))
     ;; Hide the sub-menu frame.
     (let* ((sf (submenu-frame button))
            (fm (frame-manager sf)))

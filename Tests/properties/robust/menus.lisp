@@ -420,7 +420,7 @@ and the keyboard where it was."
 (defun armed-buttons (rack)
   "All buttons in RACK and the menus below it that are armed, the outermost first."
   (loop for button in (rack-buttons rack)
-        when (gadget-armed-p button)
+        when (climi::gadget-armed-p button)
           collect button
         when (typep button 'climi::menu-button-submenu-pane)
           append (armed-buttons (climi::submenu-pane button))))
@@ -452,12 +452,13 @@ and the keyboard where it was."
       button)))
 
 ;;; HIGHLIGHTED is the leaf that must be highlighted, NIL or :UNKNOWN. CLOSED is true if the
-;;; menus must be closed.
+;;; menus must be closed, DISABLED if a menu has been disabled while it was open.
 
 (defstruct (bar-model (:copier nil))
   (choices '())
   (highlighted :unknown)
-  (closed nil))
+  (closed nil)
+  (disabled nil))
 
 (defun tracking-menus-p (port)
   (and (climi::port-grabbed-sheet port) t))
@@ -470,7 +471,7 @@ and the keyboard where it was."
     (when (bar-model-closed model)
       (holds (not (tracking-menus-p port)) "the menus are still open"))
     (cond ((tracking-menus-p port)
-           (holds (every #'gadget-active-p armed))
+           (holds (or (bar-model-disabled model) (every #'gadget-active-p armed)))
            (loop for (button next) on armed
                  while next
                  do (holds (eq (sheet-parent next)
@@ -495,6 +496,7 @@ and the keyboard where it was."
     (5 (tuple :click (gen-integer-in 0 3) (gen-integer-in 0 4)))
     (10 (tuple :key (gen-member :left :right :up :down :return :space)))
     (2 (tuple :leave))
+    (1 (tuple :disable))
     (1 (tuple (gen-member :escape :beside :error :exit :destroy))))))
 
 (defun button-path (button)
@@ -539,13 +541,17 @@ and the keyboard where it was."
            (sheets-server-press port +pointer-left-button+)
            (sheets-server-release port +pointer-left-button+)
            (setf (bar-model-closed model) t)))
+        (:disable
+         (alexandria:when-let ((rack (first (last (rest (open-racks frame))))))
+           (setf (command-menu-enabled (climi::menu-bar-command-table rack) frame) nil
+                 (bar-model-disabled model) t)))
         (:error (queue-in-pane sheet (lambda () (error 'client-failure))))
         (:exit (queue-in-pane sheet (lambda () (frame-exit frame))))
         (:destroy (queue-in-pane sheet (lambda () (destroy-frame frame))))))))
 
 (defproperty robust.null.menu-bars-follow-the-model
     ((items (gen-menu-items 2))
-     (left (gen-integer-in 0 690)) (top (gen-integer-in 0 850))
+     (left (gen-integer-in 0 690)) (top (gen-integer-in 0 980))
      (steps (list (gen-bar-step) :max-length 10)))
     (:suite :mcclim.properties.robust :cost :stateful)
   "The highlighted item is the one that a release or a key chooses, one path of items is
@@ -577,3 +583,70 @@ highlighted and open, all of it on the screen, and every way out leaves no windo
        (layout-disown frame)
        (holds (null (sheets-port-live-windows port)))
        (holds (null (sheets-port-faults port)))))))
+
+(define-regression robust.null.menu-bars-follow-the-model.right-edge
+  robust.null.menu-bars-follow-the-model
+  (:leaf :leaf :leaf :leaf (:branch (:leaf (:branch (:leaf))))) 690 0
+  ((:click 0 4) (:hover 1 1) (:click 2 0)))
+
+(define-regression robust.null.menu-bars-follow-the-model.bottom-edge
+  robust.null.menu-bars-follow-the-model
+  ((:branch (:leaf :leaf :leaf :leaf :leaf))) 0 960 ((:click 1 3)))
+
+(define-regression robust.null.menu-bars-follow-the-model.divider
+  robust.null.menu-bars-follow-the-model ((:branch (:leaf :divider))) 0 0
+  ((:hover 1 0) (:hover 1 1) (:key :return)))
+
+(define-regression robust.null.menu-bars-follow-the-model.pointer-away
+  robust.null.menu-bars-follow-the-model ((:branch (:leaf))) 0 0 ((:hover 1 0) (:leave)))
+
+(define-regression robust.null.menu-bars-follow-the-model.key-after-inactive-item
+  robust.null.menu-bars-follow-the-model ((:branch (:leaf :off :leaf))) 0 0
+  ((:click 1 1) (:key :return) (:key :down) (:key :return)))
+
+(define-regression robust.null.menu-bars-follow-the-model.disabled-while-open
+  robust.null.menu-bars-follow-the-model ((:branch (:leaf))) 0 0 ((:disable)))
+
+(define-regression robust.null.menu-bars-follow-the-model.destroyed-while-open
+  robust.null.menu-bars-follow-the-model ((:branch (:leaf (:branch (:leaf))))) 0 0
+  ((:hover 1 1) (:destroy)))
+
+(define-regression robust.null.long-menus-reach-every-item.last-of-many
+  robust.null.long-menus-reach-every-item 150 149 nil 500 500)
+
+(define-regression robust.null.long-menus-reach-every-item.last-of-many-below
+  robust.null.long-menus-reach-every-item 150 149 t 990 990)
+
+(define-planted-defect robust.press-anywhere-closes-a-menu
+    (:suite :mcclim.properties.robust :function climi::beside-menu-p)
+  (lambda (sheet)
+    (declare (ignore sheet))
+    (and climi::*press-beside-menu* t)))
+
+(define-planted-defect robust.next-menu-covers-the-first
+    (:suite :mcclim.properties.robust :function climi::place-beside-open-menu)
+  (lambda (width max-left)
+    (declare (ignore width max-left))
+    (values 0 0)))
+
+(define-planted-defect robust.long-menu-leaves-the-screen
+    (:suite :mcclim.properties.robust :function climi::menu-size)
+  (lambda (menu frame)
+    (declare (ignore frame))
+    (with-bounding-rectangle* (:x2 x2 :y2 y2) menu
+      (values x2 y2))))
+
+(define-planted-defect robust.submenu-leaves-the-screen
+    (:suite :mcclim.properties.robust :function climi::place-submenu)
+  (lambda (button window)
+    (with-bounding-rectangle* (x1 y1 x2 y2)
+        (transform-region (sheet-delta-transformation button nil) (sheet-region button))
+      (if (typep (sheet-parent button) 'hrack-pane)
+          (move-sheet window x1 y2)
+          (move-sheet window x2 y1)))))
+
+(define-planted-defect robust.disabled-menu-stays-open
+    (:suite :mcclim.properties.robust :method (climi::disarm-gadget (climi::basic-gadget)))
+  (lambda (gadget)
+    (when (gadget-active-p gadget)
+      (call-original gadget))))
