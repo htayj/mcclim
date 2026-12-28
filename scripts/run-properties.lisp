@@ -13,12 +13,15 @@
              *warnings* :test #'string=)))
 
 (defun build ()
-  (mapc #'asdf:load-system (asdf:system-depends-on (asdf:find-system "mcclim/properties")))
+  (dolist (system (asdf:system-depends-on (asdf:find-system "mcclim/properties")))
+    (if (equal system "mcclim/test-util")
+        (load-test-system system)
+        (asdf:load-system system)))
   (assert-loaded-from-checkout)
   (let ((library (definitions))
         (replaced '()))
     (handler-bind ((warning #'record-warning))
-      (asdf:load-system "mcclim/properties" :force '("mcclim/properties")))
+      (load-test-system "mcclim/properties"))
     (setf replaced (replaced-definitions library))
     (uiop:symbol-call "CLIM-PROPERTIES" "BACKEND-LOAD-SYSTEMS")
     (format t "~&Warnings in the property system: ~D~%~{  ~A~%~}"
@@ -26,7 +29,7 @@
     (format t "~&Definitions of the library that the property system replaces: ~D~%~
                ~:{  ~S (~(~A~))~%~}"
             (length replaced) replaced)
-    (and (null *warnings*) (null replaced))))
+    (and (check-test-definitions) (null *warnings*) (null replaced))))
 
 (defun run ()
   (let ((*standard-output* (make-broadcast-stream))
