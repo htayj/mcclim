@@ -180,8 +180,11 @@ Pieces of work that were begun and not finished. Each open one needs a decision 
    part if the center of the pixel is in the clipping region. The renderer had it; the bounds of a
    clipping record were only geometry, so a shape beside its clipping region was not replayed. Now
    `shade-in-clip` gives such a record the part of the clipping region that may show the shape. It
-   uses the transformation that the sheet has when the bounds are computed: if the sheet is turned
-   later, a record that was empty stays empty. On whole pixels it is always empty.
+   uses the transformation that the sheet has when the bounds are computed. On whole pixels the
+   record is always empty, and also in documents, which have no pixels. A record that was empty stays
+   empty, and its shade is missing from a repaint, if afterwards
+   - the pane is turned or scaled, or moved or scrolled by a part of a pixel, or
+   - the record is moved by a part of a pixel.
 2. **`disable-process`, `enable-process`, `restart-process`.** Not built, see
    [Disabling and restarting processes](#disabling-and-restarting-processes).
 3. **Slow region algebra on slanted sheets.** Nested clipping regions with recording, see
