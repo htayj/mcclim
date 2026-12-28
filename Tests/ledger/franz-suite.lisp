@@ -1,0 +1,205 @@
+(cl:in-package #:clim-tests)
+
+(def-suite* :mcclim.ledger.franz-suite
+  :in :mcclim.ledger)
+
+(define-application-frame listed-style-frame () ()
+  (:menu-bar nil)
+  (:panes (notes :application :text-style '(:serif :italic 18) :scroll-bars nil)
+          (title :label-pane :label "title" :text-style '(:sans-serif :bold 14))
+          (apply-button :push-button :label "apply" :text-style '(:fix nil 12)))
+  (:layouts (default (vertically () notes title apply-button))))
+
+(test ledger.pane-text-style-as-a-list
+  "The panes of clim-tests in test-suite.lisp of Franz give their text style as a list."
+  (with-ledger-frame (frame 'listed-style-frame)
+    (flet ((style (name) (pane-text-style (find-pane-named frame name))))
+      (is (eq (make-text-style :serif :italic 18) (style 'notes)))
+      (is (eq (make-text-style :sans-serif :bold 14) (style 'title)))
+      (is (eq (make-text-style :fix nil 12) (style 'apply-button))))
+    (is (eq (make-text-style :serif :italic 18)
+            (medium-text-style (find-pane-named frame 'notes)))))
+  (signals error (make-pane 'label-pane :label "title" :text-style '(:serif :italic)))
+  (signals error (make-pane 'label-pane :label "title" :text-style :serif)))
+
+(define-command-table shared-by-name)
+
+(define-command (com-shared-by-name :command-table shared-by-name) () 'shared)
+
+(define-application-frame named-table-frame () ()
+  (:command-table shared-by-name)
+  (:pane (make-pane 'label-pane :label "")))
+
+(define-application-frame listed-table-frame () ()
+  (:command-table (shared-by-name))
+  (:pane (make-pane 'label-pane :label "")))
+
+(test ledger.command-table-by-name
+  "Most frames in test.lisp of Franz name the command table of another frame without a list."
+  (dolist (name '(named-table-frame listed-table-frame))
+    (with-ledger-frame (frame name)
+      (is (eq (find-command-table 'shared-by-name) (frame-command-table frame)))
+      (is (eq 'shared (execute-frame-command frame '(com-shared-by-name)))))))
+
+(defvar *graft-of-new-panes*)
+
+(define-application-frame graft-asking-frame () ()
+  (:pane (progn (setf *graft-of-new-panes* (graft *application-frame*))
+                (make-pane 'label-pane :label ""))))
+
+(test ledger.graft-while-panes-are-made
+  "The first frame in test.lisp of Franz draws a label for the graft of the frame it is in."
+  (let ((*graft-of-new-panes* nil))
+    (with-ledger-frame (frame 'graft-asking-frame)
+      (is (not (null *graft-of-new-panes*)))
+      (is (eq (find-graft :port (port frame)) *graft-of-new-panes*))
+      (is (eq (graft frame) *graft-of-new-panes*))
+      (disown-frame (frame-manager frame) frame)
+      (is (null (graft frame))))))
+
+(define-application-frame plain-slider-frame () ()
+  (:panes (low :slider)
+          (high :slider :min-value 50 :max-value 60 :show-value-p t)
+          (set :slider :min-value 50 :max-value 60 :value 57))
+  (:layouts (default (vertically () low high set))))
+
+(test ledger.slider-without-a-value
+  "The sliders in test.lisp of Franz have a range and no value."
+  (with-ledger-frame (frame 'plain-slider-frame)
+    (loop for (name value) in '((low 0) (high 50) (set 57))
+          for pane = (find-pane-named frame name)
+          do (is (eql value (gadget-value pane)))
+             (finishes (handle-repaint pane +everywhere+)))))
+
+(defmacro with-raster-record ((record stream) form &body body)
+  "Evaluate BODY with what FORM records on STREAM, a raster image."
+  `(with-output-to-drawing-stream (,stream :raster :pattern :width 400 :height 400)
+     (let ((,record (with-output-to-output-record (,stream) ,form)))
+       ,@body)))
+
+(defun leaf-rectangles (record)
+  (let ((leaves '()))
+    (labels ((visit (child)
+               (if (displayed-output-record-p child)
+                   (push (map 'list #'rational
+                              (multiple-value-list (bounding-rectangle* child)))
+                         leaves)
+                   (map-over-output-records #'visit child))))
+      (visit record))
+    (sort leaves (lambda (one other)
+                   (loop for a in one for b in other
+                         do (cond ((< a b) (return t)) ((> a b) (return nil))))))))
+
+(test ledger.single-box-decides-where-a-presentation-is
+  "The highlighting tests in test-suite.lisp of Franz: two marks with a gap between them."
+  (loop for (single-box gap-p) in '((nil nil) (t t) (:position t) (:highlighting nil))
+        do (with-raster-record (root stream)
+               (with-output-as-presentation (stream :marks 'symbol :single-box single-box)
+                 (draw-rectangle* stream 20 20 40 40)
+                 (draw-rectangle* stream 90 50 110 70 :filled nil))
+             (flet ((there-p (x y) (and (climi::sensitive-presentations root x y) t)))
+               (is (there-p 30 30) "On the first mark, ~S" single-box)
+               (is (there-p 91 51) "On the second mark, ~S" single-box)
+               (is (eq gap-p (there-p 65 45)) "Between the marks, ~S" single-box)
+               (is (not (there-p 130 45)) "Beside the marks, ~S" single-box)))))
+
+(defun measured-frame (stream writer)
+  (let ((record (with-new-output-record (stream) (funcall writer stream))))
+    (with-bounding-rectangle* (left top right bottom) record
+      (multiple-value-bind (x y)
+          (convert-from-absolute-to-relative-coordinates stream (output-record-parent record))
+        (draw-rectangle* stream (- left x) (- top y) (- right x) (- bottom y) :filled nil)))))
+
+(defparameter *cell-writers*
+  (list :square (lambda (s) (draw-rectangle* s 0 0 24 18))
+        :overlap (lambda (s) (draw-rectangle* s 0 0 24 18) (draw-circle* s 24 18 9))
+        :negative (lambda (s) (draw-rectangle* s -15 -7 12 11))
+        :text-and-square (lambda (s) (write-string "ab" s) (draw-rectangle* s 30 22 44 31))
+        :border (lambda (s) (surrounding-output-with-border (s) (write-string "inside" s)))
+        :cursor (lambda (s)
+                  (multiple-value-bind (x y) (stream-cursor-position s)
+                    (draw-rectangle* s x y (+ x 13) (+ y 17))))
+        :framed-text (lambda (s) (measured-frame s (lambda (s) (write-string "words" s))))
+        :framed-circle (lambda (s) (measured-frame s (lambda (s) (draw-circle* s 14 14 14))))
+        :moved-cursor (lambda (s)
+                        (setf (stream-cursor-position s) (values 35 41))
+                        (write-string "low" s))))
+
+(defun write-cell-around (stream writer row column)
+  (formatting-cell (stream :align-y (case column (0 :bottom) (2 :top)))
+    (if (= 1 row column)
+        (funcall writer stream)
+        (format stream "~D-~D" row column))))
+
+(test ledger.cells-alike-by-rows-and-by-columns
+  "The table tests in test-suite.lisp of Franz: nine kinds of contents in the middle cell."
+  (loop for (name writer) on *cell-writers* by #'cddr
+        do (with-output-to-drawing-stream (stream :raster :pattern :width 400 :height 400)
+             (setf (stream-cursor-position stream) (values 30 30))
+             (let ((by-rows (with-output-to-output-record (stream)
+                              (formatting-table (stream)
+                                (dotimes (row 3)
+                                  (formatting-row (stream)
+                                    (dotimes (column 3)
+                                      (write-cell-around stream writer row column)))))))
+                   (by-columns (with-output-to-output-record (stream)
+                                 (formatting-table (stream)
+                                   (dotimes (column 3)
+                                     (formatting-column (stream)
+                                       (dotimes (row 3)
+                                         (write-cell-around stream writer row column))))))))
+               (is (<= 9 (length (leaf-rectangles by-rows))) "~A" name)
+               (is (equal (leaf-rectangles by-rows) (leaf-rectangles by-columns)) "~A" name)))))
+
+(test ledger.checkerboard-of-empty-cells
+  "The checkerboard in test-suite.lisp of Franz: no spacing, and every other cell is empty."
+  (with-raster-record (root stream)
+      (formatting-table (stream :x-spacing 0 :y-spacing 0)
+        (dotimes (row 4)
+          (formatting-row (stream)
+            (dotimes (column 4)
+              (formatting-cell (stream)
+                (when (oddp (+ row column))
+                  (draw-rectangle* stream -15 -15 15 15)))))))
+    (is (equal (loop for column below 4
+                     nconc (loop for row below 4
+                                 when (oddp (+ row column))
+                                   collect (list (* 30 column) (* 30 row)
+                                                 (* 30 (1+ column)) (* 30 (1+ row)))))
+               (leaf-rectangles root)))))
+
+(test ledger.picked-cell-is-updated
+  "The first redisplay test in test-suite.lisp of Franz: pick a cell, count it up, repeat."
+  (with-output-to-drawing-stream (stream :raster :pattern :width 400 :height 100)
+    (let* ((counts (vector 0 0 0 0))
+           (written '())
+           (record (updating-output (stream)
+                     (formatting-table (stream :x-spacing 12)
+                       (formatting-row (stream)
+                         (dotimes (index 4)
+                           (formatting-cell (stream)
+                             (updating-output (stream :unique-id index
+                                                      :cache-value (aref counts index))
+                               (push index written)
+                               (with-output-as-presentation (stream index 'integer
+                                                                    :single-box t)
+                                 (format stream "~D:~D" index (aref counts index)))))))))))
+      (flet ((presentation-of (index)
+               (let ((found '()))
+                 (labels ((visit (child)
+                            (cond ((not (presentationp child))
+                                   (map-over-output-records #'visit child))
+                                  ((eql index (presentation-object child))
+                                   (push child found)))))
+                   (visit record))
+                 (is (= 1 (length found)))
+                 (first found))))
+        (dolist (index '(2 0 2 3 2))
+          (multiple-value-bind (x y) (bounding-rectangle-center* (presentation-of index))
+            (let ((picked (first (climi::sensitive-presentations record x y))))
+              (is (eql index (presentation-object picked)))
+              (incf (aref counts (presentation-object picked)))))
+          (setf written '())
+          (redisplay record stream)
+          (is (equal (list index) written))))
+      (is (equalp #(1 0 3 1) counts)))))
