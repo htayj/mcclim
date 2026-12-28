@@ -104,7 +104,7 @@ recording stream. If it is T, *STANDARD-OUTPUT* is used.")
                                          (or region (sheet-visible-region stream))))))))
       (declare (dynamic-extent #'draw))
       (if (typep stream 'standard-output-recording-stream)
-          (call-with-history-locked stream #'draw)
+          (call-with-window-history stream #'draw)
           (draw)))))
 
 (defmethod replay-output-record
@@ -448,19 +448,23 @@ add output recording facilities. It is not instantiable."))
       (run)
       t)
     #-(and sb-thread clim-mp)
-    (progn (run) t)))
+    (when (member (output-history-lock-owner history) (list nil (current-process)))
+      (with-recursive-lock-held ((output-history-lock history))
+        (run))
+      t)))
 
 (defun call-with-history-if-possible (history function)
   "Call FUNCTION, with HISTORY locked unless another process has it and this one may not wait: it
 has another history, for which that process may wait. This never signals a deadlock."
-  (cond (*deferred-repaints*
-         (unless (call-with-free-history history function)
-           (funcall function)))
-        (t
-         (with-recursive-lock-held ((output-history-lock history))
-           (call-with-free-history history function))))
-  (when (output-history-window-to-reset-p history)
-    (reset-window-options history)))
+  (unwind-protect
+       (cond (*deferred-repaints*
+              (unless (call-with-free-history history function)
+                (funcall function)))
+             (t
+              (with-recursive-lock-held ((output-history-lock history))
+                (call-with-free-history history function))))
+    (when (output-history-window-to-reset-p history)
+      (reset-window-options history))))
 
 (defun window-options (medium stream)
   (let ((text-style (medium-text-style medium)))
@@ -517,6 +521,29 @@ has another history, for which that process may wait. This never signals a deadl
 (defvar *streams-with-window-options* '()
   "The streams for which this process has set the options of the window's medium.")
 
+(defun call-with-window-history (stream function)
+  "Call FUNCTION, which draws on the window of STREAM and undoes what it sets there. No other
+process repaints meanwhile. If this one has another history and that of STREAM is busy, it only
+draws and does not wait, because the two could wait for each other."
+  (let ((history (stream-output-history stream)))
+    (if (or (null *deferred-repaints*)
+            (eq (output-history-lock-owner history) (current-process)))
+        (with-stream-history-locked (stream :window)
+          (funcall function))
+        (unwind-protect
+             (unless (call-with-free-history history function)
+               (unwind-protect (funcall function)
+                 (unless (member stream *streams-with-window-options*)
+                   (leave-window-plain history))))
+          (when (output-history-window-to-reset-p history)
+            (reset-window-options history))))))
+
+(defmacro with-window-history ((stream) &body body)
+  (with-gensyms (continuation)
+    `(flet ((,continuation () ,@body))
+       (declare (dynamic-extent #',continuation))
+       (call-with-window-history ,stream #',continuation))))
+
 (defun call-with-window-options (function stream options)
   "Call FUNCTION, which may be of the program, while the window's medium of STREAM has OPTIONS, a
 list as from WINDOW-OPTIONS. All processes share this medium, but the history is locked only
@@ -531,10 +558,12 @@ one inside of it puts back what it found."
         (unwind-protect
              (let ((*streams-with-window-options* (cons stream *streams-with-window-options*)))
                (flet ((enter ()
+                        ;; Once FOUND is set, this call cleans up, also for the one that left
+                        ;; the mark.
+                        (setf found (window-options medium stream))
                         (when outermost-p
                           (setf (output-history-window-to-reset-p (stream-output-history stream))
                                 nil))
-                        (setf found (window-options medium stream))
                         (set-window-options medium stream options)))
                  (call-with-history-if-possible (stream-output-history stream) #'enter))
                (funcall function))
@@ -561,10 +590,6 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
                       (funcall function))
             (set-window-options medium stream found)))
         (funcall function)))))
-
-(defun call-with-history-locked (stream function)
-  (with-stream-history-locked (stream :window)
-    (funcall function)))
 
 (defun stream-add-dirty-region (self dirty-region)
   (with-stream-history-locked (self :dirty-region)
@@ -1084,7 +1109,7 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
   (when (stream-drawing-p stream)
     ;; Under the lock this would be deferred, and paint the old output over what is cleared.
     (force-output stream)
-    (with-stream-history-locked (stream :clear-area)
+    (with-window-history (stream)
       (let ((transformation (medium-transformation stream)))
         (with-output-recording-options (stream :record nil)
           (letf (((medium-transformation stream) transformation))
