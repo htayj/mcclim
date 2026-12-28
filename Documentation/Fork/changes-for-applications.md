@@ -301,7 +301,8 @@ and raster images are for output.
   and panes. Do not draw while holding an application lock that a display function needs:
   McCLIM cannot see or break that cycle.
 - **Inside `updating-output` or another operation holding an output history**, `finish-output`
-  takes effect when the outermost history lock is released. Previously that request was lost. (own)
+  takes effect when the outermost history lock is released. Previously that request was lost.
+  A deferred `force-output` stays a force unless the same stream also had a `finish-output`. (own)
 - **If another flush is active on the pane**, a flush requested from inside any flush or while
   holding a mirror or history leaves work for the active flush instead of waiting for it. (own)
 - **A flush that keeps requesting another flush** stops if there is nothing to do, and signals

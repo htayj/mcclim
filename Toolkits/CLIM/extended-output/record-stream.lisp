@@ -341,10 +341,9 @@ add output recording facilities. It is not instantiable."))
              (*deferred-stream-finishes* '()))
          (unwind-protect (let ((*changing-stream* ,stream)) ,@body)
            (loop for stream in (remove-duplicates *deferred-stream-changes*) do
-             (if (and (painted-later-p stream)
-                      (not (member stream *deferred-stream-finishes*)))
-                 (stream-force-output stream)
-                 (stream-finish-output stream)))))))
+             (if (member stream *deferred-stream-finishes*)
+                 (stream-finish-output stream)
+                 (stream-force-output stream)))))))
 
 (defmethod stream-force-output :around ((stream standard-output-recording-stream))
   (if *changing-stream*
