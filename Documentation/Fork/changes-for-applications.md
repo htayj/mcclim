@@ -526,6 +526,10 @@ All are in `CLIM` unless a package is named.
 - **Colors and text style of a frame:** the options `:foreground`, `:background` and `:text-style` of
   `make-application-frame`, and `frame-foreground`, `frame-background` and `frame-text-style` with
   setters that show at once. Menus and dialogs of the frame follow. (S, F)
+- **`:key` and `:test` of `format-graph-from-root`** are `:duplicate-key` and `:duplicate-test` of
+  `format-graph-from-roots`. (G, F)
+- **`:store-objects nil` in `format-graph-from-root` and `format-graph-from-roots`:** the nodes do not
+  keep your objects once the graph is drawn, and `graph-node-object` gives `nil`. (G, F)
 - **Setters that store:** `(setf pane-name)`, `(setf frame-name)`, `(setf graph-node-object)`,
   `(setf cell-min-width)`.
 - **Callbacks:** a callback can be a list of a function and more arguments; `command-callback` runs a

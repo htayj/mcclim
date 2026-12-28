@@ -173,3 +173,18 @@
     (if move-cursor
         (climi::format-insert-record record stream t)
         (call-original record stream move-cursor))))
+
+(define-planted-defect formatting.one-root-forgets-the-orientation
+    (:suite :mcclim.properties.formatting :function format-graph-from-root)
+  (lambda (root printer producer &rest options)
+    (apply #'call-original root printer producer :orientation :horizontal options)))
+
+(define-planted-defect formatting.one-root-ignores-key-and-test
+    (:suite :mcclim.properties.formatting :function format-graph-from-root)
+  (lambda (root printer producer &rest options)
+    (apply #'call-original root printer producer
+           (alexandria:remove-from-plist options :key :test))))
+
+(define-planted-defect formatting.graph-keeps-its-objects
+    (:suite :mcclim.properties.formatting :function climi::forget-node-objects)
+  (lambda (graph) (declare (ignore graph))))
