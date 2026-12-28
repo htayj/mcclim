@@ -479,9 +479,12 @@ not return, nobody gets the pixmap, and it is deallocated."
 (defmethod medium-copy-area :around ((from-drawable transform-coordinates-mixin)
                                      from-x from-y width height
                                      (to-drawable transform-coordinates-mixin) to-x to-y)
-  (with-identity-transformation* (from-drawable from-x from-y)
-    (with-identity-transformation* (to-drawable to-x to-y)
-      (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y))))
+  (if (eq from-drawable to-drawable)
+      (with-identity-transformation* (from-drawable from-x from-y to-x to-y)
+        (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y))
+      (with-identity-transformation* (from-drawable from-x from-y)
+        (with-identity-transformation* (to-drawable to-x to-y)
+          (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y)))))
 
 (defmethod medium-copy-area :around ((from-drawable transform-coordinates-mixin)
                                      from-x from-y width height

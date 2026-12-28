@@ -270,6 +270,12 @@ and raster images are for output.
   point.
 - **`medium-clear-area` follows the transformation of the medium.** Do: do not transform the corners
   yourself.
+- **`copy-area` moves the target with the transformation, too.** (S)
+  - Before: inside `with-translation` or `with-scaling`, `copy-area` on a pane or its medium transformed
+    the position of the source, but not that of the target. So did `medium-copy-area` within one medium.
+  - Now: both positions are transformed. Width and height are not. On a stream that records output,
+    `copy-area` still ignores the transformation.
+  - Do: do not add the transformation to the position of the target yourself.
 - **A raster image begins at 0,0 and has the `:width` and `:height` that you give.** Output at negative
   coordinates made it larger before. Do: move such output, or it is cut off.
 

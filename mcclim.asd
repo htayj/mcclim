@@ -352,6 +352,7 @@ interface management system."
                                            (:file "ended-ports")
                                            (:file "growth")
                                            (:file "text-editor")
+                                           (:file "copies")
                                            (:file "command-loop")
                                            (:file "threads")
                                            (:file "thread-planted")
