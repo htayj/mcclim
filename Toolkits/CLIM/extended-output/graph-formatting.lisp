@@ -104,8 +104,14 @@
 
 ;;;; Entry
 
-(defun format-graph-from-root (root-object &rest other-args)
-  (apply #'format-graph-from-roots (list root-object) other-args))
+(defun format-graph-from-root (root-object object-printer inferior-producer
+                               &rest options &key key test &allow-other-keys)
+  "Like FORMAT-GRAPH-FROM-ROOTS with one root. KEY and TEST are its DUPLICATE-KEY and DUPLICATE-TEST."
+  (with-keywords-removed (options (:key :test))
+    (apply #'format-graph-from-roots (list root-object) object-printer inferior-producer
+           (append (and key (list :duplicate-key key))
+                   (and test (list :duplicate-test test))
+                   options))))
 
 (defun format-graph-from-roots (root-objects object-printer inferior-producer
                                 &rest rest-args
@@ -115,13 +121,14 @@
                                   within-generation-separation
                                   center-nodes
                                   arc-drawer arc-drawing-options
-                                  graph-type maximize-generations (move-cursor t)
+                                  graph-type maximize-generations (store-objects t)
+                                  (move-cursor t)
                                 &allow-other-keys)
   (declare (ignore generation-separation within-generation-separation center-nodes
                    maximize-generations arc-drawer arc-drawing-options))
   ;; don't destructively modify the &rest arg
   (with-keywords-removed (rest-args (:stream :duplicate-key :duplicate-test
-                                             :graph-type :move-cursor)
+                                             :graph-type :store-objects :move-cursor)
                           graph-options)
     ;; munge some of the arguments
     (check-type cutoff-depth (or null integer))
@@ -140,6 +147,8 @@
                                                :duplicate-key duplicate-key
                                                :duplicate-test duplicate-test)
                          (format-output-record graph-output-record stream)
+                         (unless store-objects
+                           (forget-node-objects graph-output-record))
                          (setf (output-record-position graph-output-record)
                                (values cursor-old-x cursor-old-y))))
                 (apply #'invoke-with-new-output-record stream
@@ -317,6 +326,13 @@
                  (setf (gethash node hash) t)
                  (funcall continuation node (graph-node-children node) #'walk))))
       (funcall continuation graph (graph-root-nodes graph) #'walk))))
+
+(defun forget-node-objects (graph)
+  (traverse-graph-nodes graph
+                        (lambda (node children continuation)
+                          (unless (eq node graph)
+                            (setf (graph-node-object node) nil))
+                          (map nil continuation children))))
 
 (defmethod generate-graph-nodes ((graph-output-record tree-graph-output-record)
                                  stream root-objects

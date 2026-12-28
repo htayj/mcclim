@@ -1,5 +1,6 @@
 # Causes and locations are in Documentation/Fork/reports/app-audit2.md and
 # Documentation/Fork/reports/robust-faults.md.
 
-# Closing the port faults in XLIB::EVENT-LOOP-STEP-BEFORE after the transfers.
-may-fail | external-clipboard | SB-SYS:MEMORY-FAULT-ERROR
+# Documentation/Fork/reports/franz-cases.md
+fail | dialog-in-button cancel | The inner dialog stayed open after Cancel
+fail | dialog-in-button ok | The inner dialog stayed open after OK

@@ -482,11 +482,17 @@ and raster images are for output.
 
 ## CLX
 
+- A program that has pasted from another program can end its port without a memory fault.
 - Pasting between windows prefers UTF-8 even if the owner lists Latin-1 first. Copying text
   outside Latin-1 no longer offers `STRING` or sends it with replacement characters.
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
   That is one `climi::frame-port-terminated`, also when a command is drawing at that moment. Frames
   that do not run are disowned.
+- A program can end while its frames still run. Before that, the ports end: requests do nothing any
+  more, and `pointer-position` gives no position. The program could wait for ever instead, in about
+  1 of 100 ends while it was drawing. The ports delay the end by two seconds at most, or by four
+  if another process than the main one calls `exit`, for example if the server does not answer. A
+  frame that calls `exit` leaves its top level before that, without this limit.
 - A window that gets a new width and height is laid out once. It had the new width with the old height
   in between.
 - The window manager hears the limits of a new layout at once. It kept to those of the old one, unless
@@ -514,6 +520,10 @@ All are in `CLIM` unless a package is named.
 - **Colors and text style of a frame:** the options `:foreground`, `:background` and `:text-style` of
   `make-application-frame`, and `frame-foreground`, `frame-background` and `frame-text-style` with
   setters that show at once. Menus and dialogs of the frame follow. (S, F)
+- **`:key` and `:test` of `format-graph-from-root`** are `:duplicate-key` and `:duplicate-test` of
+  `format-graph-from-roots`. (G, F)
+- **`:store-objects nil` in `format-graph-from-root` and `format-graph-from-roots`:** the nodes do not
+  keep your objects once the graph is drawn, and `graph-node-object` gives `nil`. (G, F)
 - **Setters that store:** `(setf pane-name)`, `(setf frame-name)`, `(setf graph-node-object)`,
   `(setf cell-min-width)`.
 - **Callbacks:** a callback can be a list of a function and more arguments; `command-callback` runs a
@@ -542,5 +552,26 @@ All are in `CLIM` unless a package is named.
 - **Light systems:** `mcclim/light-clx` and `mcclim/light-sdl2` load one display backend with fonts
   and icons. You can load `mcclim` afterwards for the full set of extensions.
 - **Saved images:** load your program first. `mcclim/prepare-image` no longer brings in the full
-  `mcclim` system. Load `mcclim/prepare-image` and call `clime:prepare-for-save` before you save; the
-  first window then opens sooner. (own)
+  `mcclim` system. Prepare the program before you save it, or its first window makes SBCL compile
+  what the generic functions need, each time the program starts. (own)
+
+  ```lisp
+  (asdf:load-system "mcclim/prepare-image")
+  (clime:prepare-for-save :server-path '(:clx-ttf) :frame-class 'my-frame)
+  (sb-ext:save-lisp-and-die "my-program.core")
+  ```
+
+  The second line opens a window of `my-frame` and closes it, so it needs a display. Without the
+  arguments it needs none, but helps less. Milliseconds from opening the port until the first window
+  is shown:
+
+  | Program | CLX | SDL2 |
+  |---|---|---|
+  | loaded, not saved | 357 | 373 |
+  | saved without preparation | 368 | 407 |
+  | saved after `(clime:prepare-for-save)` | 103 | 139 |
+  | saved after the lines above | 8 | 47 |
+
+  Medians of three runs on one laptop (Intel Core i7-8665U, SBCL 2.6.8), with an X server without a
+  screen and without a window manager; for SDL2 with `'(:sdl2)`. The frame has a text field and an
+  application pane.

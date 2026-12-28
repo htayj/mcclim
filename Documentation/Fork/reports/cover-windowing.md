@@ -64,21 +64,43 @@ different processes can also share a queue. The queue did not distinguish those 
 - Clearing the frame process retires just its reader under the queue lock. A late publisher
   checks the same reader under the same lock. A new run in the same process has a fresh reader;
   a nested run cannot clear its caller's wakeups.
+- When an event opens a dialog during a command read, the dialog can receive either the
+  caller's command or its private notification. It remembers the presentation types for
+  the suspended read. On return one notice checks the caller's command queue and compares
+  those types with the restored input context. An unrelated presentation does not end the read.
 
 With an empty schedule, an ordinary append or prepend still takes the queue lock once. A read
 of an available event takes the schedule lock once and the queue lock once, as before. Waiting
-counts sleepers while already under the queue lock. A shared non-consuming return can take that
+registers a sleeper under that lock, one cons per actual wait. A shared non-consuming return can take that
 lock once more. A private notification takes the queue lock once and notifies once per current
 waiter before any can re-enter. The version 1 Bordeaux Threads condition API has no broadcast.
 Retiring a reader takes one queue lock at the end of a run. These are source counts, not timings.
 
-Two limits remain. Typed `event-peek` discards preceding nonmatches and does not reserve the
-match for a later read. A different reader may take it. Without multiprocessing a shared queue
-pumps its own port, not a different port chosen for a separate dialog window.
+Typed `event-peek` skips private nonmatches without consuming them. The next `event-read` can
+return a skipped private notice instead of the match, so dispatch the event you actually read.
+The peek still discards preceding ordinary nonmatches and does not reserve the match for a later read. A different reader may take
+an ordinary match. Without multiprocessing a shared queue pumps its own port, not a different
+port chosen for a separate dialog window. Scheduling a timer notifies one waiter to recompute
+its deadline. Condition variables do not promise which waiter that will be. No missed alarm
+from waiter order was demonstrated.
 
 `mcclim.locks` on SBCL: the two lost-wakeup tests failed before the change (27/29), then
 passed on `aa2d9cc1b` (29/29). Unwinding in the wait lost the wake in all three cases (29/32).
 With the cleanup fixed and the frame tests added, only the frame tests failed (33/39).
 `d8eb26784` passed 39/39. Adding a throw from a nested run, a failed reader process and a
 publisher stopped across a restart gave 46/49: the inner event survived, the dead thread was
-retained and the restarted frame saw its old end. CCL was not run.
+retained and the restarted frame saw its old end. `b7562d6fc` passed 50/50, including a
+foreign drain. CCL was not run.
+
+The next five cases gave 56/64 before the fixes. Both dialog deliveries left the caller
+waiting. A second process could take the lock during the waiter decrement after an unlocked
+unwind. An ordinary read that unwound on the next schedule check left a second reader asleep.
+A typed peek lost the end before a timer. Ordinary and timed reads now use the same loop. An
+interrupted wait leaves the lock scope and takes the lock again before changing the count,
+whether the wait unwound holding the lock or not. `3bd5bd201` passed 75/75, including a
+nonmatching input context and the new checks from the main branch.
+
+Interrupting the reader just after incrementing or decrementing the count gave 79/81. The
+empty queue reported one sleeper or minus one. A list now identifies each sleeping process.
+Cleanup can withdraw a process before it was added or after it was removed without changing
+anyone else's registration. A read of an available event does not allocate a registration.

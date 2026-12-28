@@ -24,8 +24,7 @@
                       (handler-case (multiple-value-list
                                         (clim:accept-from-string type string))
                         (error (condition)
-                          (list :error (type-of condition)
-                                (princ-to-string condition)))))))))
+                          (list :error (type-of condition)))))))))
     (dotimes (i 20)
       (when (eq answer :no-answer)
         (sleep 1/10)))

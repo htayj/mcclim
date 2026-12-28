@@ -6,6 +6,27 @@
                     basic-pane)
   ())
 
+(defun refusal (condition)
+  "The reason of CONDITION as keywords, without the text of the message."
+  (let ((text (substitute #\Space #\Newline (princ-to-string condition))))
+    (labels ((after (mark)
+               (let ((place (search mark text)))
+                 (and place (+ place (length mark)))))
+             (key (thing)
+               (if (and thing (symbolp thing)) (intern (symbol-name thing) :keyword) thing))
+             (word (mark)
+               (key (read-from-string text t nil :start (after mark))))
+             (all (mark)
+               (mapcar #'key (read-from-string text t nil :start (after mark)))))
+      (cond ((after "No applicable method for ")
+             (list* :no-method (word "No applicable method for ") (all "with arguments ")))
+            ((after "to be too small ")
+             (let ((size (substitute #\Space #\x (subseq text (after "to be too small ")))))
+               (cons :too-small (read-from-string size))))
+            ((after "Invalid box child") (list :invalid-box-child))
+            ((after "The class ") (list :undefined-class (word "The class ")))
+            (t (list (type-of condition)))))))
+
 (defmacro lay-probe (&rest cases)
   `(list ,@(loop for (name form) in cases
                  collect `(list ,name
@@ -13,8 +34,7 @@
                                                   ((find-frame-manager) nil)
                                                 ,form)
                                   (error (condition)
-                                    (list :error (type-of condition)
-                                          (princ-to-string condition))))))))
+                                    (cons :error (refusal condition))))))))
 
 (defun lay-pane (min-width width max-width min-height height max-height)
   (lay-make 'lay-leaf :min-width min-width :width width :max-width max-width

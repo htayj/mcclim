@@ -60,10 +60,10 @@
     button-state))
 
 (defmethod pointer-screen-position ((pointer sdl2-pointer))
-  (destructuring-bind (x y button-state)
-      (sdl2-get-global-mouse-state :synchronize t)
-    (declare (ignore button-state))
-    (values x y)))
+  (alx:when-let ((state (sdl2-get-global-mouse-state :synchronize t)))
+    (destructuring-bind (x y button-state) state
+      (declare (ignore button-state))
+      (values x y))))
 
 ;;; https://wiki.libsdl.org/SDL2/SDL_WarpMouseGlobal
 (define-sdl2-request sdl2-warp-mouse-global (x y)
@@ -174,16 +174,19 @@
                   (cffi:null-pointer) (cffi:null-pointer) event)
         (call-x11 "XSync" display)))))
 
+(defun mirror-pointer (mirror)
+  "The pointer of the port that MIRROR belongs to."
+  (port-pointer (port (sdl2-mirror-sheet mirror))))
+
 ;;; When a window goes while a button is held in it, the X server gives the release to what is
 ;;; then under the pointer, perhaps to no window of ours. SDL2 would take the button for held
 ;;; and ignore the next press. So the release comes before the window goes.
 (defun release-held-buttons (mirror)
   (let ((window (sdl2-mirror-window mirror))
-        (pointer (and (boundp '*sdl2-port*) (port-pointer *sdl2-port*)))
+        (pointer (mirror-pointer mirror))
         (held (cffi:foreign-funcall "SDL_GetMouseState" :pointer (cffi:null-pointer)
                                                         :pointer (cffi:null-pointer) :uint32)))
-    (when (and pointer
-               (plusp held)
+    (when (and (plusp held)
                (or (eq mirror (first (last-position pointer)))
                    (cffi:pointer-eq (autowrap:ptr window)
                                     (cffi:foreign-funcall "SDL_GetMouseFocus" :pointer))))
@@ -192,6 +195,12 @@
               do (send-button-release window button))
       (cffi:foreign-funcall "SDL_PumpEvents" :void)
       (setf (held-buttons pointer) 0))))
+
+(defun forget-last-position (mirror)
+  "Let the frame of MIRROR go. The pointer may never move over another window."
+  (let ((pointer (mirror-pointer mirror)))
+    (when (eq mirror (first (last-position pointer)))
+      (setf (last-position pointer) nil))))
 
 (defvar *ignore-touch-events* t)
 

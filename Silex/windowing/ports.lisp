@@ -816,10 +816,18 @@ these processes."
                 (call-next-method))))
         (t t)))
 
+(defgeneric wake-event-process (port)
+  (:documentation "Make PROCESS-NEXT-EVENT return in the event process of PORT, which has ended.
+Return NIL if that is not possible.")
+  (:method ((port basic-port))
+    nil))
+
 (defun stop-event-process (port)
   "End the event process of PORT, unless it is the current one, before the connection is closed."
   (when-let ((process (port-event-process port)))
     (unless (eq process (current-process))
+      (when (and (process-state process) (wake-event-process port))
+        (sb-thread:join-thread process :timeout *port-release-seconds* :default nil))
       (when (process-state process)
         (destroy-process process))
       (sb-thread:join-thread process :timeout *port-release-seconds* :default nil))
@@ -827,6 +835,12 @@ these processes."
 
 (defmethod destroy-port ((port basic-port))
   t)
+
+(defun quiet-port (port)
+  "End PORT, but leave its sheets to the processes that use them. Their requests do nothing then."
+  (setf (port-destroyed-p port) t)
+  (terminate-port port (make-condition 'port-is-destroyed))
+  (stop-event-process port))
 
 ;;; Graft
 

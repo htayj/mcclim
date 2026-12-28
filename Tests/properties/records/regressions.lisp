@@ -230,6 +230,14 @@
     records.every-way-tells-the-parent
   ((:gadget 2 2) (:gadget 2 2) (:size-gadget 0 12 12) (:size-gadget 1 12 12)))
 
+(define-regression records.scrolling-brings-the-gadget-to-its-record.offscreen-button
+    records.scrolling-brings-the-gadget-to-its-record 274 174)
+
+(define-regression records.every-way-tells-the-parent.gadget-after-graphs
+    records.every-way-tells-the-parent
+  ((:gadget 1 1) (:graph 1 1) (:gadget 1 1) (:redisplay 1 1) (:gadget 1 1)
+   (:add-string 0) (:graph 1 1) (:delete 7) (:gadget 1 1) (:move 37 0 -1)))
+
 (define-regression records.every-way-tells-the-parent.gadget-follows-its-record
     records.every-way-tells-the-parent
   ((:gadget 1 1) (:move 0 0 -1)))

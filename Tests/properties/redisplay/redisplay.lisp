@@ -2,7 +2,8 @@
 
 (defun redisplay-check-records (session)
   (with-full-display (full session)
-    (holds (equal (redisplay-flat-records session) (redisplay-flat-records full)))))
+    (holds (redisplay-equal (redisplay-flat-records session)
+                            (redisplay-flat-records full)))))
 
 (defun redisplay-check-image (session)
   (with-full-display (full session)
@@ -77,8 +78,24 @@
       (holds (null (set-exclusive-or ran-again
                                      (redisplay-uncached-parts (session-rows session))
                                      :test #'equal)))
-      (holds (equal records (redisplay-flat-records session)))
+      (holds (redisplay-equal records (redisplay-flat-records session)))
       (holds (images-equal image (redisplay-image (session-stream session)))))))
+
+(defproperty redisplay.many-redisplays-without-a-change-move-nothing
+    ((document (gen-redisplay-document :kinds '(:text :rectangle :overhang :nested :table)))
+     (script (gen-redisplay-script :kinds '(:text :rectangle :overhang :nested :table))))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((session (redisplay-start port (realize document) (first *redisplay-sizes*))))
+      (dolist (step (realize script))
+        (redisplay-edit session step)
+        (redisplay-update session))
+      (let ((records (redisplay-flat-records session)))
+        (dotimes (count 50)
+          (redisplay-update session))
+        (holds (redisplay-equal records (redisplay-flat-records session))
+               "~S" (first-difference (redisplay-flat-records session) records)))
+      (destroy-redisplay-stream (session-stream session)))))
 
 ;;; Fixed positions
 
@@ -103,7 +120,7 @@
               for old = (assoc id before)
               when (and old (not (member (list id) ran :test #'equal)))
                 do (classify :kept)
-                   (holds (equal rectangle (rest old)) "row ~D" id))
+                   (holds (redisplay-equal rectangle (rest old)) "row ~D" id))
         (setf before after)))))
 
 ;;; CLIM on Genera returns to where the cursor was after a fixed body when it last
@@ -118,7 +135,7 @@
           for cached = (not (member (list id) ran :test #'equal))
           for old = (third (assoc id (session-previous-fixed-cursors session)))
           do (classify (if cached :cached :ran))
-             (holds (equal found (if cached old expected)) "row ~D" id))))
+             (holds (redisplay-equal found (if cached old expected)) "row ~D" id))))
 
 (defproperty redisplay.fixed-last.records-match-full-display
     ((document (gen-redisplay-document :kinds '(:fixed :rectangle :text)))
@@ -144,8 +161,8 @@
     (:suite :mcclim.properties.redisplay :cost :heavy)
   (do-redisplay-steps (session ran document script)
     (with-full-display (full session)
-      (holds (equal (mapcar #'redisplay-round (session-cursor session))
-                    (mapcar #'redisplay-round (session-cursor full)))))))
+      (holds (redisplay-equal (mapcar #'redisplay-round (session-cursor session))
+                              (mapcar #'redisplay-round (session-cursor full)))))))
 
 (defproperty redisplay.stream-cursor-is-preserved
     ((document (gen-redisplay-document :kinds '(:text :rectangle :overhang :nested :table)))
@@ -431,10 +448,11 @@ to the right and lower side."
   "Each record of the redisplay is as large as its children together."
   (when (member (class-name (class-of record))
                 '(climi::standard-sequence-output-record climi::standard-updating-output-record))
-    (holds (equal (mapcar #'redisplay-round
-                          (multiple-value-list (climi::%tree-recompute-extent* record)))
-                  (mapcar #'redisplay-round
-                          (multiple-value-list (bounding-rectangle* record))))
+    (holds (redisplay-equal
+            (mapcar #'redisplay-round
+                    (multiple-value-list (climi::%tree-recompute-extent* record)))
+            (mapcar #'redisplay-round
+                    (multiple-value-list (bounding-rectangle* record))))
            "record ~S" record))
   (map-over-output-records #'check-extents record))
 
@@ -583,7 +601,7 @@ to the right and lower side."
          (gen-redisplay-value)))
 
 (defun first-difference (new expected)
-  (let ((index (mismatch new expected :test #'equal)))
+  (let ((index (mismatch new expected :test #'redisplay-equal)))
     (when index
       (list index (nth index new) :instead-of (nth index expected)))))
 
@@ -620,7 +638,7 @@ to the right and lower side."
                              (updating-output (full :unique-id :document)
                                (long-display full layout head rows)))))
               (destroy-redisplay-stream full)
-              (holds (equal new expected) "redisplay ~D: ~S" (1+ step)
+              (holds (redisplay-equal new expected) "redisplay ~D: ~S" (1+ step)
                      (first-difference new expected)))))
         (destroy-redisplay-stream stream)))))
 
@@ -745,7 +763,7 @@ the same text record."
                       (plain (make-redisplay-stream port '(200 200)))
                       (expected (after-display plain shape following rows)))
                  (finish-output plain)
-                 (holds (equal cursors expected) "~A: ~S instead of ~S" what cursors expected)
+                 (holds (redisplay-equal cursors expected) "~A: ~S instead of ~S" what cursors expected)
                  (holds (zerop (image-diff-count (redisplay-image stream)
                                                  (redisplay-image plain)))
                         "~A: another picture" what)

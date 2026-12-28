@@ -362,7 +362,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
    (processes :initform (make-condition-variable)
               :accessor queue-processes
               :documentation "Condition variable for waiting processes")
-   (waiters :initform 0 :accessor queue-waiters)
+   (waiters :initform nil :accessor queue-waiters)
    (wakeups :initform nil :accessor queue-wakeups
             :documentation "Pairs of reader and event, newest first. One process may run nested readers.")
    (schedule-lock :initform (make-lock "Event queue schedule")
@@ -385,7 +385,9 @@ sheet is not grafted: then only a scheduled event can still arrive."
           (push (list reader event) (queue-wakeups queue))
           ;; Only one reader can use this wakeup. Notify all current waiters before
           ;; any can reacquire the lock and go back to sleep.
-          (loop repeat (queue-waiters queue) do (condition-notify (queue-processes queue)))))
+          (dolist (waiter (queue-waiters queue))
+            (declare (ignore waiter))
+            (condition-notify (queue-processes queue)))))
       (queue-prepend queue event)))
 
 (defun wakeup-process (entry)
@@ -415,25 +417,6 @@ sheet is not grafted: then only a scheduled event can still arrive."
                                          :key #'wakeup-process)))
     (nconc private (if drainp (%queue-drain queue) (copy-list (queue-head queue))))))
 
-(defun wait-for-queue-change (queue delay)
-  (let ((returned nil))
-    (incf (queue-waiters queue))
-    (unwind-protect
-         (progn
-           (condition-wait (queue-processes queue) (queue-lock queue) delay)
-           (setf returned t))
-      (when (and (plusp (decf (queue-waiters queue))) (not returned))
-        (condition-notify (queue-processes queue))))))
-
-(defmethod queue-read ((queue concurrent-queue))
-  (do-port-force-output queue)
-  (loop
-    (check-schedule queue)
-    (with-lock-held ((queue-lock queue))
-      (if-let ((result (read-for-current-process queue)))
-        (return result)
-        (wait-for-queue-change queue (compute-decay nil (event-schedule-time queue)))))))
-
 (defmethod queue-drain ((queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
@@ -445,6 +428,11 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (check-schedule queue)
   (with-lock-held ((queue-lock queue))
     (read-for-current-process queue)))
+
+(defun withdraw-queue-waiter (queue)
+  ;; The cleanup can run just before the push or just after this deletion.
+  ;; A process can be asleep in only one wait at a time.
+  (setf (queue-waiters queue) (delete (current-process) (queue-waiters queue) :count 1)))
 
 (defun wait-for-queued-event (queue timeout wait-function readp)
   (do-port-force-output queue)
@@ -459,19 +447,28 @@ sheet is not grafted: then only a scheduled event can still arrive."
            (with-lock-held (lock)
              (when (reader-head queue)
                (unless readp (return t))
-               (setf pass-wakeup nil)
-               (return (read-for-current-process queue)))
+               (return (prog1 (read-for-current-process queue)
+                         (setf pass-wakeup nil))))
              (when (and deadline (> (now) deadline))
                (return (values nil :timeout)))
              (let ((delay (compute-decay deadline (event-schedule-time queue))))
                (when (and wait-function (not readp))
                  (setf delay (min 0.01 (or delay 0.01))))
-               (wait-for-queue-change queue delay)
-               (setf pass-wakeup (plusp (queue-waiters queue))))))
+               (setf pass-wakeup :waiting)
+               (push (current-process) (queue-waiters queue))
+               (condition-wait (queue-processes queue) lock delay)
+               (setf pass-wakeup (not (null (withdraw-queue-waiter queue)))))))
+      ;; CONDITION-WAIT can unwind with or without the lock. Leave the lock
+      ;; scope before taking it again to withdraw an interrupted waiter.
       (when pass-wakeup
         (with-lock-held (lock)
-          (when (plusp (queue-waiters queue))
+          (when (eq pass-wakeup :waiting)
+            (withdraw-queue-waiter queue))
+          (when (queue-waiters queue)
             (condition-notify (queue-processes queue))))))))
+
+(defmethod queue-read ((queue concurrent-queue))
+  (wait-for-queued-event queue nil nil t))
 
 (defmethod queue-read-or-wait ((queue concurrent-queue) timeout wait-function)
   (wait-for-queued-event queue timeout wait-function t))
@@ -503,19 +500,28 @@ sheet is not grafted: then only a scheduled event can still arrive."
 (defmethod queue-peek-discarding (predicate (queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  ;; A predicate can itself read or prepend. Only discard the head we tested.
-  (loop
-    (multiple-value-bind (head item)
-        (with-lock-held ((queue-lock queue))
-          (let ((head (reader-head queue)))
-            (values head (first head))))
-      (unless head (return nil))
-      (let ((keep (funcall predicate item)))
-        (with-lock-held ((queue-lock queue))
-          (when (and (eq head (reader-head queue)) (eq item (first head)))
-            (if keep
-                (return item)
-                (read-for-current-process queue))))))))
+  ;; Skip private wakeups without consuming them. A predicate can itself read
+  ;; or prepend, so discard only the ordinary head we actually tested.
+  (let ((skipped nil))
+    (flet ((next-head ()
+             (or (when-let ((wakeups (queue-wakeups queue)))
+                   (loop with process = (current-process)
+                         for entry in wakeups
+                         when (and (eq process (wakeup-process entry))
+                                   (not (member (cdr entry) skipped)))
+                           return (cdr entry)))
+                 (queue-head queue))))
+      (loop
+        (multiple-value-bind (head item)
+            (with-lock-held ((queue-lock queue))
+              (let ((head (next-head))) (values head (first head))))
+          (unless head (return nil))
+          (let ((keep (funcall predicate item)))
+            (with-lock-held ((queue-lock queue))
+              (when (and (eq head (next-head)) (eq item (first head)))
+                (cond (keep (return item))
+                      ((eq head (queue-head queue)) (%queue-read queue))
+                      (t (push head skipped)))))))))))
 
 (defmethod queue-listen-or-wait ((queue concurrent-queue) timeout wait-function)
   (wait-for-queued-event queue timeout wait-function nil))

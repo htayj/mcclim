@@ -137,6 +137,7 @@ interface management system."
                              (:file "setf-star")
                              (:file "dynamic-vars")
                              (:file "classes")
+                             (:file "compiler")
                              (:module "geometry"
                               :depends-on ("package")
                               :serial t
@@ -203,6 +204,7 @@ interface management system."
                                            (:file "franz-names")
                                            (:file "franz-button")
                                            (:file "franz-overlap")
+                                           (:file "franz-dialog")
                                            (:file "franz-cases")
                                            (:file "silica-names"))))))
   :perform (test-op (operation component)
@@ -226,6 +228,7 @@ interface management system."
                 :serial t
                 :components ((:file "package")
                              (:file "processes")
+                             (:file "bindings")
                              (:file "test-page")))))
 
 (defsystem "mcclim/properties"

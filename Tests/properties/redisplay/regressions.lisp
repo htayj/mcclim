@@ -257,3 +257,17 @@
 (define-regression redisplay.after-high-line.equals-plain-output.graphics
     redisplay.after-high-line.equals-plain-output
   :graphics (:document (:row 0 :text 2)) (:script ((:set 0 1)) ((:set 0 3))))
+
+(define-regression redisplay.idempotent.last-digits redisplay.idempotent
+  (:document (:row 10 :rectangle 3) (:row 4 :text 3) (:row 5 :nested 0) (:row 1
+    :nested 2) (:row 6 :table 0) (:row 0 :nested 2) (:row 7 :nested 0) (:row 8 :text
+    3) (:row 2 :nested 3) (:row 3 :text 0) (:row 9 :text 3) (:row 11 :text 0) (:row 12
+    :rectangle 0))
+  (:script ((:insert 0 (:row 0 :table 0)) (:set 3 2)) ((:insert 0 (:row 0 :rectangle
+    0)) (:insert 0 (:row 0 :rectangle 3)) (:set 7 3)) ((:insert 0 (:row 0 :text 0))
+    (:insert 0 (:row 0 :rectangle 0)))))
+
+(define-regression redisplay.many-redisplays-without-a-change-move-nothing.kept-rows
+    redisplay.many-redisplays-without-a-change-move-nothing
+  (:document (:row 0 :rectangle 0) (:row 1 :text 1) (:row 2 :table 2))
+  (:script ((:set 1 3)) ((:insert 0 (:row 5 :text 3)))))

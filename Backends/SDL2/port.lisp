@@ -73,6 +73,15 @@
 (define-condition sdl2-error (sdl2-clim simple-error) ())
 (define-condition sdl2-exit-port (sdl2-clim) ())
 
+(defun call-with-port (function)
+  "Call FUNCTION with a port for *SDL2-PORT*. Without a thread for SDL2, a request runs outside
+the event processing. One port then stands for all, as in the loop."
+  (if (boundp '*sdl2-port*)
+      (funcall function)
+      (let ((*sdl2-port* (alx:lastcar (sdl2-clients (sb-mop:class-prototype
+                                                     (find-class 'sdl2-port))))))
+        (funcall function))))
+
 (defun maybe-funcall (fn)
   (and fn (funcall fn)))
 

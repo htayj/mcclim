@@ -29,5 +29,9 @@
       (disable-frame frame))))
 (mapcar #'(lambda (name)
             (handler-case (tp-run name)
-              (error (condition) (list name :error (princ-to-string condition)))))
+              (error (condition)
+                (list name :error
+                      (if (search "fit character" (princ-to-string condition))
+                          :character-does-not-fit
+                          (type-of condition))))))
         '(tp-usual tp-low tp-one tp-narrow))
