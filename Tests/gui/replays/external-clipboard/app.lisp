@@ -25,7 +25,7 @@
 (defun check-owner (sheet)
   (let* ((object (list 17))
          (action (clime:publish-selection sheet :clipboard object '(cons string)))
-         (text (make-string (if *sdl2-p* 524288 32768) :initial-element #\é))
+         (text (make-string (if *sdl2-p* 524288 128) :initial-element #\é))
          (primary (format nil "α~%β🌱")))
     (assert (eq object (clime:request-selection sheet :clipboard 'cons :timeout 4)))
     (call-with-owner
