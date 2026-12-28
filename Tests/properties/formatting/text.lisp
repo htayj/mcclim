@@ -669,8 +669,11 @@ look inside a match unless INSIDE-MATCHES."
                        (list (text-style-ascent style stream)
                              (text-style-descent style stream))))))
             (values (metrics nil) (metrics t) (stream-vertical-spacing stream))))
-      (let* ((lines (split-sequence:split-sequence :newline (append before inside after)
-                                                   :key #'first))
+      (let* ((lines (loop with pieces = (append before inside after)
+                          for end = (position :newline pieces :key #'first)
+                          collect (subseq pieces 0 end)
+                          while end
+                          do (setf pieces (nthcdr (1+ end) pieces))))
              (expected
                (loop with top = 0
                      for line in lines
