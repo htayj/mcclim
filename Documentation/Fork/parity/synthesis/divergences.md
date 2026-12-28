@@ -42,6 +42,12 @@ notes for applications are in `../../reports/missing-names.md`.
   A new display has the second line at the margin, and here a redisplay gives the picture of a new
   display. So a body with a line break runs once more in this case.
   Measured with `Tests/properties/formatting/genera/moved-lines.lisp`.
+- **Text behind something larger in a presentation stays on the baseline of the line when it is
+  replayed.** Drawn live, CLIM 72.0 puts a small letter behind very large ones on their baseline, with and
+  without a presentation around the large ones, and so does the fork. A replay of the plain line shows all
+  of it on one baseline. But a replay of the line with the presentation puts each text record on a baseline
+  of its own there, and the small letter moves up by 6. Here a replay shows what was drawn.
+  Measured from the pixels, with `Tests/properties/formatting/genera/baselines.lisp`.
 
 ## As on Genera, unlike the specification and Franz
 

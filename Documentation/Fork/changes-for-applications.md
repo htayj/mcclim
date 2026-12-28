@@ -94,6 +94,8 @@ and raster images are for output.
     larger letters, a border or a drawing in `with-room-for-graphics`, it hung at the top of the line.
     Without the presentation or the body it stood on the baseline.
   - Now: it stands on the baseline in both cases, so it can be lower than before.
+    CLIM on Genera draws it there too, but moves text behind a presentation of larger letters up
+    again when the window is repainted. Here a repaint changes nothing.
   - Do: nothing if your lines have one text size. If you moved the cursor up or down to correct the
     place of such text, take the correction out. Text that shall hang at the top needs a cell of a
     table with `:align-y :top`.
