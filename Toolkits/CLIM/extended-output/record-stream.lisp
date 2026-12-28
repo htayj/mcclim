@@ -641,7 +641,10 @@ add output recording facilities. It is not instantiable."))
       (cond ((stream-recording-p stream)
              (stream-add-output-record stream record))
             ((stream-drawing-p stream)
-             (stream-draw-output-record stream record))))
+             (stream-draw-output-record stream record)))
+      ;; Nothing in the output tells later why the cursor is where it is.
+      (unless (stream-recording-p stream)
+        (setf (cursor-placed-p stream-cursor) t)))
     (setf (needs-scroll-p stream) t)))
 
 (defmacro with-stream-text-output-record ((record stream) &body body)

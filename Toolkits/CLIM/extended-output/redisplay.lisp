@@ -175,7 +175,9 @@
       (when placed-p
         (setf (cursor-placed-p cursor) t))))
   (setf (output-record-end-line record) (line-state stream)
-        (output-record-complete-p record) t))
+        (output-record-complete-p record) t)
+  (unless (or (line-break-p record) (only-line-known-p record stream))
+    (setf (output-record-first-line-text record) nil)))
 
 (defmethod compute-difference-set ((record standard-updating-output-record)
                                    &optional (check-overlapping t)
@@ -434,6 +436,25 @@ in the body is text that was written from its start on, and with PLACED-P that i
        text)
       (values ascent descent))))
 
+(defun line-with-text (state ascent descent)
+  "The baseline of a line that was in STATE before text with ASCENT and DESCENT, its height, what
+is below the baseline, and what a line break passes at least."
+  (destructuring-bind (offset-x offset-y extent-x extent-y size) state
+    (declare (ignore offset-x extent-x))
+    (let ((baseline (max offset-y ascent)) (below (max extent-y descent)))
+      (values baseline (max size (+ baseline below)) below size))))
+
+(defun only-line-known-p (record stream)
+  "Whether the line of the body that has just run is what its first line text makes of it."
+  (multiple-value-bind (ascent descent) (first-line-metrics record stream)
+    (when ascent
+      (multiple-value-bind (baseline height below size)
+          (line-with-text (output-record-start-line record) ascent descent)
+        (declare (ignore height))
+        (every (lambda (a b) (<= (abs (- a b)) 1/100))
+               (list 0 baseline 0 below size)
+               (output-record-end-line record))))))
+
 (defun first-line-shift (record stream)
   "How far RECORD moves down because its first line has another baseline than before, or NIL if
 its lines do not move by the same distance."
@@ -448,10 +469,7 @@ its lines do not move by the same distance."
        (multiple-value-bind (ascent descent) (first-line-metrics record stream)
          (when ascent
            (flet ((line (state)
-                    (destructuring-bind (offset-x offset-y extent-x extent-y size) state
-                      (declare (ignore offset-x extent-x))
-                      (let ((baseline (max offset-y ascent)) (below (max extent-y descent)))
-                        (values baseline (max size (+ baseline below)) below size)))))
+                    (line-with-text state ascent descent)))
              (multiple-value-bind (old-baseline old-height) (line old)
                (multiple-value-bind (baseline height below size) (line new)
                  (let ((shift (- baseline old-baseline)))

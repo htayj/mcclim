@@ -333,3 +333,15 @@
 (define-regression redisplay.line.kept-layout-keeps-its-place.baseline
     redisplay.line.kept-layout-keeps-its-place
   :baseline nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.baseline-of-the-cursor
+    redisplay.line.kept-layout-keeps-its-place
+  :baseline-of-the-cursor nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.unrecorded-after
+    redisplay.line.kept-layout-keeps-its-place
+  :unrecorded-after nil (10 40 25 40))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.unrecorded-before
+    redisplay.line.kept-layout-keeps-its-place
+  :unrecorded-before nil (10 40 25 40))

@@ -1524,6 +1524,11 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
 ;;; What is laid out on its own does not stand on the baseline of the line around it, and of
 ;;; several text records on a line not all move by the same distance.
 
+(defun write-unrecorded (stream)
+  (with-output-recording-options (stream :record nil :draw nil)
+    (with-text-size (stream 40)
+      (write-string "BIG" stream))))
+
 (defun draw-line-layout (stream kind)
   (flet ((lines (stream)
            (format stream "one~%two")))
@@ -1569,6 +1574,13 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
             (setf (stream-cursor-position stream) (values (+ x 60) y))))))
       (:baseline (setf (stream-baseline stream) 60)
        (write-string "one" stream))
+      (:baseline-of-the-cursor (write-string "one" stream)
+       (stream-close-text-output-record stream)
+       (setf (climi::cursor-offset-y (stream-text-cursor stream)) 60))
+      (:unrecorded-after (write-string "one" stream)
+       (write-unrecorded stream))
+      (:unrecorded-before (write-unrecorded stream)
+       (format stream "one~%two"))
       (:graph (format-graph-from-roots '(1) (lambda (node stream)
                                               (declare (ignore node))
                                               (lines stream))
@@ -1577,7 +1589,8 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
 (defproperty redisplay.line.kept-layout-keeps-its-place
     ((kind (gen-member :table :item-list :border :graph :records :presented :large-then-small
                        :graphics :placed :drawing-below :drawing-from-start :column
-                       :first-line-again :baseline))
+                       :first-line-again :baseline :baseline-of-the-cursor
+                       :unrecorded-after :unrecorded-before))
      (around (gen-member nil :presentation))
      (heights (list (gen-integer-in 4 48) :min-length 2 :max-length 4)))
     (:suite :mcclim.properties.redisplay :cost :heavy)

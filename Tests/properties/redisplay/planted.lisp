@@ -237,3 +237,7 @@
   (lambda (record placed-p)
     (declare (ignore placed-p))
     (call-original record nil)))
+
+(define-planted-defect redisplay.line-of-a-body-is-taken-on-trust
+    (:suite :mcclim.properties.redisplay :function climi::only-line-known-p)
+  (constantly t))
