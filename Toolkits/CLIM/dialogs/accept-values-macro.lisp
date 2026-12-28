@@ -532,8 +532,7 @@ before it runs would only be disabled."
             (run-aligned)))
       (values-list result))))
 
-(defmacro with-aligned-prompts ((stream &rest args &key align-prompts) &body body)
-  (declare (ignore align-prompts))
+(defmacro with-aligned-prompts ((stream &rest args) &body body)
   (with-stream-designator (stream '*standard-input*)
     (with-gensyms (continuation)
       `(flet ((,continuation (,stream) ,@body))

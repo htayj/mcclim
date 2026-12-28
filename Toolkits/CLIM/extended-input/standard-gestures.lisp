@@ -59,9 +59,9 @@
 
 ;;; Extension: support for handling abort gestures as in CLIM on Genera
 
-(defmacro catch-abort-gestures (format-args &body body)
+(defmacro catch-abort-gestures ((format-string &rest format-args) &body body)
   (with-gensyms (condition)
-    `(with-simple-restart (abort ,@format-args)
+    `(with-simple-restart (abort ,format-string ,@format-args)
        (handler-bind ((abort-gesture (lambda (,condition)
                                        (abort ,condition))))
          ,@body))))
