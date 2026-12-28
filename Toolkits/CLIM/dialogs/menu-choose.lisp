@@ -228,6 +228,8 @@
                (setf (stream-end-of-line-action menu-stream) :allow
                      (stream-end-of-page-action menu-stream) :allow)
                (funcall continuation menu-stream))
+          (when (eq menu-stream (cdr (frame-highlited-presentation associated-frame)))
+            (set-highlighted-presentation menu-stream nil))
           (when deexpose ; Checkme as well.
             (disown-frame fm frame)))))))
 
