@@ -316,3 +316,7 @@
 (define-regression formatting.graph.loops-join-a-node-with-itself.same-object-twice
     formatting.graph.loops-join-a-node-with-itself
   :horizontal 2)
+
+(define-regression formatting.graph.objects-need-not-be-stored.own-child
+    formatting.graph.objects-need-not-be-stored
+  (:graph (:node 10 5 0 1) (:node 20 8 1)) :cyclic :vertical 3)

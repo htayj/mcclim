@@ -36,7 +36,7 @@
 
 (test list.graph.arcs
   "A list shown as a graph has an arc to each cons in its cars and cdrs."
-  (clim:with-output-to-drawing-stream (stream :raster :pattern :width 400 :height 400)
+  (clime:with-output-to-drawing-stream (stream :raster :pattern :width 400 :height 400)
     (let ((state (make-instance 'clouseau::inspector-state
                                 :root-object (list (list 1) (list 2 3)) :handle-errors nil))
           (edges 0))

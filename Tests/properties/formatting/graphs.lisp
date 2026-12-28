@@ -514,7 +514,8 @@ separation and the nodes of a generation by at least theirs."
                                     (declare (ignore object))
                                     (draw-rectangle* stream 0 0 30 20))
                              (lambda (object) (list (funcall successor object)))
-                             :stream stream :graph-type :digraph :orientation orientation
+                             :stream stream :graph-type (if merge :digraph :tree)
+                             :arc-drawer #'climi::arrow-arc-drawer :orientation orientation
                              :cutoff-depth depth :merge-duplicates merge))))
                  collect (list class edges))))
     (let ((chain (shapes 0 #'1+ nil)))
