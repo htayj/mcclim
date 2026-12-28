@@ -174,16 +174,19 @@
                   (cffi:null-pointer) (cffi:null-pointer) event)
         (call-x11 "XSync" display)))))
 
+(defun mirror-pointer (mirror)
+  "The pointer of the port that MIRROR belongs to."
+  (port-pointer (port (sdl2-mirror-sheet mirror))))
+
 ;;; When a window goes while a button is held in it, the X server gives the release to what is
 ;;; then under the pointer, perhaps to no window of ours. SDL2 would take the button for held
 ;;; and ignore the next press. So the release comes before the window goes.
 (defun release-held-buttons (mirror)
   (let ((window (sdl2-mirror-window mirror))
-        (pointer (and (boundp '*sdl2-port*) (port-pointer *sdl2-port*)))
+        (pointer (mirror-pointer mirror))
         (held (cffi:foreign-funcall "SDL_GetMouseState" :pointer (cffi:null-pointer)
                                                         :pointer (cffi:null-pointer) :uint32)))
-    (when (and pointer
-               (plusp held)
+    (when (and (plusp held)
                (or (eq mirror (first (last-position pointer)))
                    (cffi:pointer-eq (autowrap:ptr window)
                                     (cffi:foreign-funcall "SDL_GetMouseFocus" :pointer))))
@@ -195,8 +198,8 @@
 
 (defun forget-last-position (mirror)
   "Let the frame of MIRROR go. The pointer may never move over another window."
-  (let ((pointer (and (boundp '*sdl2-port*) (port-pointer *sdl2-port*))))
-    (when (and pointer (eq mirror (first (last-position pointer))))
+  (let ((pointer (mirror-pointer mirror)))
+    (when (eq mirror (first (last-position pointer)))
       (setf (last-position pointer) nil))))
 
 (defvar *ignore-touch-events* t)
