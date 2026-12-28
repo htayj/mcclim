@@ -1560,7 +1560,7 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
        (write-string "x" stream))
       (:drawing-below (format stream "one~%")
        (draw-rectangle* stream 150 150 200 180))
-      ((:drawing-from-start :column :first-line-again)
+      ((:drawing-from-start :column :first-line-again :far-below)
        (multiple-value-bind (x y) (stream-cursor-position stream)
          (write-string "one" stream)
          (ecase kind
@@ -1571,7 +1571,10 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
             (setf (stream-cursor-position stream) (values (+ x 60) y)))
            (:first-line-again
             (format stream "~%two")
-            (setf (stream-cursor-position stream) (values (+ x 60) y))))))
+            (setf (stream-cursor-position stream) (values (+ x 60) y)))
+           (:far-below
+            (format stream "~%two")
+            (setf (stream-cursor-position stream) (values (+ x 60) (+ y 100)))))))
       (:baseline (setf (stream-baseline stream) 60)
        (write-string "one" stream))
       (:baseline-of-the-cursor (write-string "one" stream)
@@ -1589,7 +1592,7 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
 (defproperty redisplay.line.kept-layout-keeps-its-place
     ((kind (gen-member :table :item-list :border :graph :records :presented :large-then-small
                        :graphics :placed :drawing-below :drawing-from-start :column
-                       :first-line-again :baseline :baseline-of-the-cursor
+                       :first-line-again :far-below :baseline :baseline-of-the-cursor
                        :unrecorded-after :unrecorded-before))
      (around (gen-member nil :presentation))
      (heights (list (gen-integer-in 4 48) :min-length 2 :max-length 4)))
