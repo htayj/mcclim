@@ -302,7 +302,8 @@ and raster images are for output.
   McCLIM cannot see or break that cycle.
 - **Inside `updating-output` or another operation holding an output history**, `finish-output`
   takes effect when the outermost history lock is released. Previously that request was lost.
-  A deferred `force-output` stays a force unless the same stream also had a `finish-output`. (own)
+  A deferred `force-output` stays a force unless the same stream also had a `finish-output`.
+  If a flush fails, McCLIM tries the other streams before signalling the first error. (own)
 - **If another flush is active on the pane**, a flush requested from inside any flush or while
   holding a mirror or history leaves work for the active flush instead of waiting for it. (own)
 - **A flush that keeps requesting another flush** stops if there is nothing to do, and signals

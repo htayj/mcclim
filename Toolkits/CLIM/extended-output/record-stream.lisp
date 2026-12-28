@@ -334,16 +334,25 @@ add output recording facilities. It is not instantiable."))
 (defvar *deferred-stream-changes* nil)
 (defvar *deferred-stream-finishes* nil
   "The streams of *DEFERRED-STREAM-CHANGES* for which FINISH-OUTPUT was called.")
+
+(defun flush-deferred-streams ()
+  (let ((first-error nil))
+    (dolist (stream (remove-duplicates *deferred-stream-changes*))
+      (handler-case
+          (if (member stream *deferred-stream-finishes*)
+              (stream-finish-output stream)
+              (stream-force-output stream))
+        (error (condition)
+          (unless first-error (setf first-error condition)))))
+    (when first-error (error first-error))))
+
 (defmacro with-deferred-stream-changes ((stream) &body body)
   `(if *changing-stream*
        (progn ,@body)
        (let ((*deferred-stream-changes* '())
              (*deferred-stream-finishes* '()))
          (unwind-protect (let ((*changing-stream* ,stream)) ,@body)
-           (loop for stream in (remove-duplicates *deferred-stream-changes*) do
-             (if (member stream *deferred-stream-finishes*)
-                 (stream-finish-output stream)
-                 (stream-force-output stream)))))))
+           (when *deferred-stream-changes* (flush-deferred-streams))))))
 
 (defmethod stream-force-output :around ((stream standard-output-recording-stream))
   (if *changing-stream*

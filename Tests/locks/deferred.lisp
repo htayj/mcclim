@@ -44,3 +44,31 @@
                  (force-output near))
                (is (= 1 finishes)))
           (sb-int:unencapsulate 'climi::seos-paint-now 'deferred-force))))))
+
+(test locks.deferred-finish-continues-after-error
+  (with-flush-frame (frame near far)
+    (dolist (both-fail '(nil t))
+      (let ((first (make-condition 'simple-error :format-control "First finish failed"))
+            (panes '()))
+        (flet ((paint (function stream)
+                 (when (member stream (list near far))
+                   (push stream panes)
+                   (when (null (rest panes)) (error first))
+                   (when both-fail (error "Second finish failed")))
+                 (funcall function stream)))
+          (sb-int:encapsulate 'climi::seos-paint-now 'deferred-error #'paint)
+          (unwind-protect
+               (let ((failure (handler-case
+                                  (climi::with-stream-history-locked (near :test)
+                                    (draw-box near)
+                                    (draw-box far)
+                                    (finish-output near)
+                                    (finish-output far))
+                                (error (condition) condition))))
+                 (is (eq first failure))
+                 (is (= 2 (length (remove-duplicates panes))))
+                 (unless both-fail
+                   (is (not (and (pending-p near) (pending-p far))))))
+            (sb-int:unencapsulate 'climi::seos-paint-now 'deferred-error)))
+        (finish-output near)
+        (finish-output far)))))
