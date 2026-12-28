@@ -389,12 +389,13 @@ Return what each dialog returned, the outermost first."
   (:command-table (left-by-button-frame :inherit-from (climi::accept-values-pane)))
   (:panes (fields climi::accept-values-pane
                   :display-function '(climi::accept-values-pane-displayer
-                                      :displayer show-leave-button)))
-  (:layouts (default fields)))
+                                      :displayer show-leave-button))
+          (box :push-button :label "Box" :height 20 :min-height 20 :max-height 20))
+  (:layouts (default (vertically (:width 200 :height 200) box (+fill+ fields)))))
 
-(defproperty robust.raster.frame-of-a-dialog-button-has-its-own-dialogs ()
-    (:suite :mcclim.properties.robust :cost :heavy)
-  "A button of a dialog runs a frame, and a button of a dialog pane in that frame ends it."
+(defun run-frame-from-dialog-button (function)
+  "Run a frame from a button of a dialog, call FUNCTION with it, and press its button to leave it.
+Return true if it was left."
   (call-with-inline-dialog-pane
    (lambda (pane window)
      (declare (ignore window))
@@ -409,10 +410,32 @@ Return what each dialog returned, the outermost first."
                            (let* ((frame (make-application-frame 'left-by-button-frame
                                                                  :frame-manager manager))
                                   (fields (find-pane-named frame 'fields)))
-                             (queue-in-pane fields (lambda () (press-dialog-button fields 'leave)))
+                             (queue-in-pane fields (lambda ()
+                                                     (funcall function frame)
+                                                     (press-dialog-button fields 'leave)))
                              (ending-dialog (run-frame-top-level frame)
                                             (setf left t))))))))
-       (holds left)))))
+       left))))
+
+(defproperty robust.raster.frame-of-a-dialog-button-has-its-own-dialogs ()
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "A button of a dialog runs a frame, and a button of a dialog pane in that frame ends it."
+  (holds (run-frame-from-dialog-button #'identity)))
+
+(defproperty robust.raster.frame-of-a-dialog-button-lays-itself-out ((height (gen-integer-in 30 90)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "A gadget that asks for more space gets it while the frame still runs."
+  (let ((heights '()))
+    (run-frame-from-dialog-button
+     (lambda (frame)
+       (let ((box (find-pane-named frame 'box)))
+         (push (bounding-rectangle-height box) heights)
+         (change-space-requirements box :height height :min-height height :max-height height)
+         (push (bounding-rectangle-height box) heights))))
+    (holds (equalp (list 20 height) (reverse heights)))))
+
+(define-regression robust.raster.frame-of-a-dialog-button-lays-itself-out.pin
+  robust.raster.frame-of-a-dialog-button-lays-itself-out 60)
 
 (define-regression robust.raster.frame-of-a-dialog-button-has-its-own-dialogs.pin
   robust.raster.frame-of-a-dialog-button-has-its-own-dialogs)
