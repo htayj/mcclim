@@ -820,6 +820,43 @@ queue has no port, and only a scheduled event can reach it."
   (classify request)
   (fault-run '(:robust-null) request (rest (assoc request *fault-requests*))))
 
+(defvar *fault-grab-is-refused* nil)
+
+(defmethod climi::port-grab-pointer ((port robust-port-mixin) pointer sheet
+                                     &key multiple-window)
+  (declare (ignore pointer sheet multiple-window))
+  (and (not *fault-grab-is-refused*) (call-next-method)))
+
+(defproperty robust.null.missing-grab-is-told-outside
+    ((reason (gen-member :nested :refused)) (multiple-window (gen-boolean)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  (robust-run
+   '(:robust-null) :document '()
+   :finish
+   (lambda (session)
+     (let* ((pane (find-pane-named (robust-frame session) 'document))
+            (port (robust-port session))
+            (climi::*outer-error-output* (make-string-output-stream))
+            (*error-output* pane)
+            (calls 0))
+       (flet ((text ()
+                (with-output-to-string (stream)
+                  (copy-textual-output-history pane stream)))
+              (grab ()
+                (climb:with-pointer-grabbed (pane :multiple-window multiple-window)
+                  (incf calls))))
+         (let ((text (text)))
+           (ecase reason
+             (:nested (climb:with-pointer-grabbed (pane)
+                        (grab)
+                        (holds (eq (climi::port-grabbed-sheet port) pane))))
+             (:refused (let ((*fault-grab-is-refused* t)) (grab))))
+           (holds (= calls 1))
+           (holds (null (climi::port-grabbed-sheet port)))
+           (holds (equal (text) text)))
+         (holds (eq (plusp (length (get-output-stream-string climi::*outer-error-output*)))
+                    (eq reason :refused))))))))
+
 ;;; Restarts
 
 (defproperty robust.null.display-offers-abort

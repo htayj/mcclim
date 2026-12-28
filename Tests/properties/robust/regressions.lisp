@@ -117,3 +117,7 @@
 
 (define-regression robust.measuring-after-closing-names-the-pane.ascent
   robust.measuring-after-closing-names-the-pane :ascent "")
+
+(define-regression robust.raster.document-equals-fresh-display.press-inside-a-press
+  robust.raster.document-equals-fresh-display
+  (((:type 2) nil) ((:press (10 5 0) :left) nil) ((:click (4 0 -2) :left) t)))

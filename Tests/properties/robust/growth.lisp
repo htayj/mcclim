@@ -947,3 +947,33 @@ and near zero rounding decides whether they meet."
     (:suite :mcclim.properties.repaint :method (climi::pixel-transformation (t)))
   (lambda (sheet)
     (sheet-native-transformation sheet)))
+
+(defproperty repaint.pieces-on-a-rotated-sheet-become-one
+    ((pieces (list (tuple (gen-integer-in 0 60) (gen-integer-in 0 60)
+                          (gen-integer-in 1 9) (gen-integer-in 1 9))
+                   :min-length 1 :max-length 6)))
+    (:suite :mcclim.properties.repaint)
+  "To unite many slanted rectangles takes longer than to paint what is between them."
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (growth-session-pane session)))
+       (setf (sheet-transformation pane) (growth-transformation :rotation))
+       (let* ((rectangles (loop for (x y width height) in pieces
+                                collect (make-rectangle* x y (+ x width) (+ y height))))
+              (grown (climi::region-of-whole-pixels pane (reduce #'region-union rectangles))))
+         (holds (typep grown 'polygon))
+         (holds (= 4 (length (polygon-points grown))))
+         (dolist (rectangle rectangles)
+           (with-bounding-rectangle* (x1 y1 x2 y2) rectangle
+             (loop for (x y) in (list (list x1 y1) (list x2 y1) (list x2 y2) (list x1 y2))
+                   do (holds (region-contains-position-p grown x y))))))))))
+
+(define-regression repaint.pieces-on-a-rotated-sheet-become-one.pin-1
+  repaint.pieces-on-a-rotated-sheet-become-one ((0 0 5 5) (40 10 5 5) (10 50 5 5)))
+
+(define-planted-defect repaint.slanted-pieces-are-united-one-by-one
+    (:suite :mcclim.properties.repaint :function climi::region-of-whole-pixels)
+  (lambda (sheet region)
+    (reduce #'region-union
+            (mapcar (lambda (part) (call-original sheet part)) (region-set-regions region)))))
