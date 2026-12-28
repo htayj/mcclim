@@ -120,3 +120,15 @@
 (define-regression commands.parser.keyword-after-defaulted-arguments.typed
     commands.parser.keyword-after-defaulted-arguments
   (0 2 7) nil t)
+
+(define-regression commands.strings.default-at-a-delimiter.member
+    commands.strings.default-at-a-delimiter
+  2 " x")
+
+(define-regression commands.strings.default-at-a-delimiter.expression
+    commands.strings.default-at-a-delimiter
+  7 " x")
+
+(define-regression commands.parser.argument-without-default-is-required.member
+    commands.parser.argument-without-default-is-required
+  2 "  :Style List")

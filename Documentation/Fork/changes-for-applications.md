@@ -172,8 +172,8 @@ and raster images are for output.
 - **`accept-from-string` refuses more.** (G)
   - Before: `1 x` was read as 1 for an `integer`.
   - Now: text after the object is a `parse-error`.
-  - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`; it was an
-    error.
+  - Do: cut the text yourself, or handle `parse-error`. Empty text now takes the `:default`, also
+    before a delimiter; it was an error. So does an argument of a command that is read from a string.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not

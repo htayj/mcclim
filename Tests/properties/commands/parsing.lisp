@@ -247,6 +247,34 @@ user to correct the line."
                     `(,name ,@(when first '(3)) ,@(mapcar #'second arguments) :style :list))
              "text ~S" text))))
 
+(defproperty commands.strings.default-at-a-delimiter
+    ((index (gen-integer-in 0 9)) (rest (gen-member "" " " " x" "  " " 5 6")))
+    (:suite :mcclim.properties.commands)
+  "Genera gives the empty string for a string, everything else as here."
+  (destructuring-bind (type default)
+      (nth index (append *commands-argument-defaults* '(((sequence integer) (1 2)))))
+    (multiple-value-bind (object returned-type position)
+        (accept-from-string type rest :default default :delimiter-gestures '(#\Space))
+      (holds (equal object default))
+      (holds (presentation-subtypep returned-type type))
+      (holds (eql position 0)))))
+
+(defproperty commands.parser.argument-without-default-is-required
+    ((index (gen-member 0 1 2 3 5 6 7)) (rest (gen-member "" " " "  " "  :Style List")))
+    (:suite :mcclim.properties.commands :cost :stateful)
+  "The empty text is a string and a pathname, so these two are left out."
+  (commands-with-package ()
+    (let ((table (make-command-table (commands-symbol "TABLE")))
+          (type (first (nth index *commands-argument-defaults*))))
+      (eval `(define-command (,(commands-command 0) :command-table ,(command-table-name table)
+                                                    :name "Do Thing")
+                 ((value ',type) &key (style '(member :items :list) :default :items))
+               (list value style)))
+      (holds (eq :rejected
+                 (handler-case (accept-from-string `(command :command-table ,table)
+                                                   (concatenate 'string "Do Thing" rest))
+                   (parse-error () :rejected)))))))
+
 ;;; ACCEPT on an extended input stream that is not interactive
 
 (defclass commands-input-stream (standard-extended-input-stream) ())
