@@ -139,8 +139,9 @@ end of the connection first, as when the server is lost."
   "How long the ports together may delay the exit.")
 
 ;;; Another process can keep a lock that this needs. The exit goes on without the port then. SBCL
-;;; calls this in the process that exits and again in the main one, so it must not wait for a
-;;; process of its own, which could wait for the one that exits. DEADLINE-TIMEOUT is no ERROR.
+;;; calls this in the process that exits and again in the main one. A process that is made in the
+;;; second call holds up the exit until its time limit, so this makes none. DEADLINE-TIMEOUT is no
+;;; ERROR.
 (defun quiet-ports-at-exit ()
   (let ((ports (remove-if-not (lambda (port) (typep port 'clx-basic-port)) climi::*all-ports*)))
     (dolist (port ports)
