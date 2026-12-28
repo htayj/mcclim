@@ -368,10 +368,14 @@ sheet is not grafted: then only a scheduled event can still arrive."
                   :documentation "Protects SCHEDULE-TIME and SCHEDULE slots.")))
 
 (defun wait-for-queue-change (queue delay)
-  (incf (queue-waiters queue))
-  (unwind-protect
-       (condition-wait (queue-processes queue) (queue-lock queue) delay)
-    (decf (queue-waiters queue))))
+  (let ((returned nil))
+    (incf (queue-waiters queue))
+    (unwind-protect
+         (progn
+           (condition-wait (queue-processes queue) (queue-lock queue) delay)
+           (setf returned t))
+      (when (and (plusp (decf (queue-waiters queue))) (not returned))
+        (condition-notify (queue-processes queue))))))
 
 (defmethod queue-read ((queue concurrent-queue))
   (do-port-force-output queue)
