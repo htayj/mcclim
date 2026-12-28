@@ -923,8 +923,24 @@ Another error stays with the program, but the window that shows errors is gone w
 (defmacro until-port-ends ((frame) &body body)
   `(call-until-port-ends ,frame (lambda () ,@body)))
 
+;; A nested event loop can receive a command or its wakeup while the caller's
+;; input context is suspended. Remember the types until the dialog returns.
+(defvar *suspended-command-readers* nil)
+
 (defun run-taken-frame (frame port continuation)
   "Open FRAME, call CONTINUATION until the top level returns, and close FRAME."
+  (let* ((caller (frame-calling-frame frame))
+         (waiting (and caller (eq (current-process) (frame-process caller))
+                       (frame-reading-command-p caller) (list caller)))
+         (*suspended-command-readers* (if waiting
+                                         (cons waiting *suspended-command-readers*)
+                                         *suspended-command-readers*)))
+    (unwind-protect (run-frame-with-input-context frame port continuation)
+      (when (cdr waiting)
+        (when-let ((reader (frame-queue-reader caller)))
+          (wake-command-reader caller reader (cdr waiting)))))))
+
+(defun run-frame-with-input-context (frame port continuation)
   (let ((*application-frame* frame)
         (*top-level-frame* frame)
         (*input-context* nil)
@@ -1205,11 +1221,22 @@ accept this one as input."))
                      `(command :command-table ,(frame-command-table frame)))))
 
 (defun note-command-ready (frame ptype)
-  (when (and (eq frame *application-frame*)
-             (some (lambda (context)
-                     (presentation-subtypep ptype (input-context-type context)))
-                   *input-context*))
-    (signal 'frame-command-queued :frame frame)))
+  (if-let ((waiting (assoc frame *suspended-command-readers*)))
+    (pushnew ptype (cdr waiting) :test #'equal)
+    (when (and (eq frame *application-frame*)
+               (some (lambda (context)
+                       (presentation-subtypep ptype (input-context-type context)))
+                     *input-context*))
+      (signal 'frame-command-queued :frame frame))))
+
+(defun wake-command-reader (frame reader types)
+  (let ((window (frame-top-level-sheet frame)))
+    (wake-queue-reader
+     (sheet-event-queue window) reader
+     (make-instance 'lambda-event :sheet window
+                    :thunk (lambda ()
+                             (when (queue-listen (frame-command-queue frame))
+                               (dolist (type types) (note-command-ready frame type))))))))
 
 (defgeneric deliver-command (sheet frame command ptype)
   (:method (sheet (frame standard-application-frame) command ptype)
@@ -1226,18 +1253,12 @@ accept this one as input."))
     (queue-append (frame-command-queue frame) command)
     ;; A disabled command does not match, but a frame that waits for a command
     ;; executes it at once.
-    (if (eq frame *application-frame*)
+    (if (or (eq frame *application-frame*) (assoc frame *suspended-command-readers*))
         (note-command-ready frame ptype)
         (when-let* ((reader (frame-queue-reader frame))
                     (process (frame-process frame)))
           (unless (eq process (current-process))
-            (let ((window (frame-top-level-sheet frame)))
-              (wake-queue-reader
-               (sheet-event-queue window) reader
-               (make-instance 'lambda-event :sheet window
-                              :thunk (lambda ()
-                                       (when (queue-listen (frame-command-queue frame))
-                                         (note-command-ready frame ptype)))))))))))
+            (wake-command-reader frame reader (list ptype)))))))
 
 (defmethod execute-frame-command ((frame standard-application-frame) command)
   (check-type command cons)
