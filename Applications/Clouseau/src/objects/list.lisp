@@ -324,33 +324,33 @@
                    ((consp car)                   (list car))
                    ((consp cdr)                   (list cdr))
                    (t                             '()))))
-         (draw-arc (stream node1 node2 x1 y1 x2 y2)
-           (let* ((backp      (< x2 x1))
-                  (cdrp       (eq (graph-node-object node2)
-                                  (cdr (graph-node-object node1))))
-                  ;; This X1 offset attaches the start of back-arcs to
-                  ;; right side of NODE1.
-                  (x1         (+ x1 (if backp
-                                        (bounding-rectangle-width node2)
-                                        0)))
-                  ;; This Y1 offset attaches the start of the arc to
-                  ;; either the upper (car) or the lower (cdr) box.
-                  (y1         (+ y1 (* (if cdrp 1/4 -1/4)
-                                       (bounding-rectangle-height node1))))
-                  ;; Elevate the middle of back-arcs to reduce the
-                  ;; probability of overlapping nodes and arcs.
-                  (arc-height (if backp
-                                  (* 2/10 (- x2 x1))
-                                  0))
-                  (design     (clime:make-polybezier*
-                               (list x1              y1
-                                     (lerp .3 x1 x2) (+ (lerp .3 y1 y2) arc-height)
-                                     (lerp .7 x1 x2) (+ (lerp .7 y1 y2) arc-height)
-                                     x2              y2))))
-             (draw-design stream design)
-             (draw-arrow* stream
-                          (lerp .99 x1 x2) (lerp .99 y1 y2)
-                          x2               y2))))
+         (draw-arc (stream object1 object2 x1 y1 x2 y2)
+           (multiple-value-bind (node1 node2) (clime:graph-arc-nodes)
+             (let* ((backp      (< x2 x1))
+                    (cdrp       (eq object2 (cdr object1)))
+                    ;; This X1 offset attaches the start of back-arcs to
+                    ;; right side of NODE1.
+                    (x1         (+ x1 (if backp
+                                          (bounding-rectangle-width node2)
+                                          0)))
+                    ;; This Y1 offset attaches the start of the arc to
+                    ;; either the upper (car) or the lower (cdr) box.
+                    (y1         (+ y1 (* (if cdrp 1/4 -1/4)
+                                         (bounding-rectangle-height node1))))
+                    ;; Elevate the middle of back-arcs to reduce the
+                    ;; probability of overlapping nodes and arcs.
+                    (arc-height (if backp
+                                    (* 2/10 (- x2 x1))
+                                    0))
+                    (design     (clime:make-polybezier*
+                                 (list x1              y1
+                                       (lerp .3 x1 x2) (+ (lerp .3 y1 y2) arc-height)
+                                       (lerp .7 x1 x2) (+ (lerp .7 y1 y2) arc-height)
+                                       x2              y2))))
+               (draw-design stream design)
+               (draw-arrow* stream
+                            (lerp .99 x1 x2) (lerp .99 y1 y2)
+                            x2               y2)))))
     (format-graph-from-root
      object #'format-node #'node-children
      :stream stream :graph-type :digraph :merge-duplicates t

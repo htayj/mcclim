@@ -189,3 +189,16 @@
 (define-planted-defect formatting.graph-keeps-its-objects
     (:suite :mcclim.properties.formatting :function climi::forget-node-objects)
   (lambda (graph) (declare (ignore graph))))
+
+(define-planted-defect formatting.arc-drawer-gets-the-records
+    (:suite :mcclim.properties.formatting :function climi::call-arc-drawer)
+  (lambda (arc-drawer stream from-node to-node x1 y1 x2 y2 options)
+    (let ((climi::*arc-from-node* from-node) (climi::*arc-to-node* to-node))
+      (apply arc-drawer stream from-node to-node x1 y1 x2 y2 options))))
+
+(define-planted-defect formatting.loops-are-found-by-object
+    (:suite :mcclim.properties.formatting :function climi::arrow-arc-drawer)
+  (lambda (stream from to &rest arguments)
+    (let* ((climi::*arc-from-node* (or climi::*arc-from-node* t))
+           (climi::*arc-to-node* (if (eq from to) climi::*arc-from-node* t)))
+      (apply #'call-original stream from to arguments))))

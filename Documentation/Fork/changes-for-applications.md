@@ -115,6 +115,11 @@ and raster images are for output.
   - Do: nothing if your lines have one text size. If you moved the cursor up or down to correct the
     place of such text, take the correction out. Text that shall hang at the top needs a cell of a
     table with `:align-y :top`.
+- **An arc drawer gets the objects of the two nodes,** not their output records. (G, S, F) This is the
+  `:arc-drawer` of `format-graph-from-roots`. Do: use the arguments as they are where you called
+  `graph-node-object` on them. If you need the records, for the edges of a node say, call
+  `(clim-extensions:graph-arc-nodes)` in the drawer; it returns both. A drawer of `mcclim-dot` keeps
+  its records: this holds for the methods of `draw-dot-arc`, `draw-dot-edge` and `draw-dot-label`.
 - **After a graph the text goes on at its last line,** as after a table. (G) This holds for
   `format-graph-from-roots` and `format-graph-from-root`.
   - Before: the cursor was at the lower right corner. Text written at once stood below the graph, and

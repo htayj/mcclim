@@ -5,7 +5,7 @@ The forms behind `Documentation/Fork/reports/fix-formatting.md`, and what CLIM
 
     cd Tools/genera-oracle
     ./oracle.sh up
-    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells graph-from-root store-objects baselines stop; do
+    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells graph-from-root store-objects baselines arc-objects stop; do
       ./oracle.sh eval ../../Tests/properties/formatting/genera/$f.lisp
     done
     ./oracle.sh down
@@ -44,7 +44,12 @@ names `:key` and `:test` where the other one has `:duplicate-key` and `:duplicat
 `store-objects`: a graph of three nodes with and without `:store-objects`. The edges are the same. With
 `nil`, `graph-node-object` gives `nil` afterwards, from both functions; without the option it gives the
 object. The arc drawer gets the objects of the two nodes there and not their records, so
-`graph-node-object` signals an error in it. Here the arc drawer gets the records.
+`graph-node-object` signals an error in it.
+
+`arc-objects`: a graph whose two paths lead to a node D, which the inferior producer makes anew each time.
+The arc drawer gets the objects and not their keys. Merged by `:key`, or by `:duplicate-key` in
+`format-graph-from-roots`, both arcs to D get the object that was made first. Without a key that makes them
+equal, nothing is merged.
 
 `baselines`: small letters x and z around very large letters "ag" at 50 30, plain, in a presentation,
 in `updating-output` and in borders. The edges of the records do not show where the letters stand, so

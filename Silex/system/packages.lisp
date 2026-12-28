@@ -2196,6 +2196,7 @@
    #:medium-draw-bezigon*
 
    #:highlight-output-record-tree
+   #:graph-arc-nodes                    ;function
    #:text-selection-mixin
    #:mouse-wheel-scroll-mixin
    ;; page abstraction (seos mixin)
