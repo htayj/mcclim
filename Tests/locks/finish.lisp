@@ -77,3 +77,57 @@
 
 (test locks.finish-does-not-wait-under-a-history
   (check-competing-finish :history))
+
+(defun check-finish-cycle (kind)
+  (with-flush-frame (frame near far)
+    (let ((window (frame-top-level-sheet frame))
+          (flushing (sb-thread:make-semaphore))
+          (requested (sb-thread:make-semaphore))
+          (lock (climi::immediate-repainiting-mixin-lock near))
+          (first-pass t)
+          (a nil)
+          (b nil))
+      (labels ((waiting (function cv mutex &rest args)
+                 (when (eq mutex lock)
+                   (sb-thread:signal-semaphore requested))
+                 (apply function cv mutex args))
+               (request ()
+                 (finish-output near)
+                 (sb-thread:signal-semaphore requested))
+               (hold ()
+                 (let ((*application-frame* frame))
+                   (unless (sb-thread:wait-on-semaphore flushing :timeout 5)
+                     (error "The first flush never began"))
+                   (ecase kind
+                     (:mirror (climi::with-mirror-locked (window :test) (request)))
+                     (:finish (climi::call-with-stream-finish far #'request)))
+                   :done))
+               (paint ()
+                 (when (shiftf first-pass nil)
+                   (sb-thread:signal-semaphore flushing)
+                   (unless (sb-thread:wait-on-semaphore requested :timeout 5)
+                     (error "The other process never asked for a flush"))
+                   (ecase kind
+                     (:mirror (repaint-sheet window +everywhere+))
+                     (:finish (finish-output far)))))
+               (flush ()
+                 (let ((*application-frame* frame))
+                   (climi::call-with-stream-finish near #'paint)
+                   :done)))
+        (sb-int:encapsulate 'clim-sys:condition-wait 'finish-cycle #'waiting)
+        (unwind-protect
+             (progn
+               (setf a (start-own-process #'flush)
+                     b (start-own-process #'hold))
+               (is (eq :done (join-own-process a :timeout 5)) "The owner is blocked by ~S" kind)
+               (is (eq :done (join-own-process b :timeout 5)) "The requester is waiting for the owner"))
+          (sb-int:unencapsulate 'clim-sys:condition-wait 'finish-cycle)
+          (dolist (thread (remove nil (list a b)))
+            (when (sb-thread:thread-alive-p thread) (sb-thread:terminate-thread thread))
+            (sb-thread:join-thread thread :default nil)))))))
+
+(test locks.finish-under-a-mirror
+  (check-finish-cycle :mirror))
+
+(test locks.finishing-in-opposite-orders
+  (check-finish-cycle :finish))

@@ -847,10 +847,13 @@ mirror and not reported yet, the oldest first.")
 (defmethod sheet-native-region* ((sheet mirrored-sheet-mixin))
   (bounding-rectangle* (sheet-native-region sheet)))
 
+(defvar *holding-mirror* nil)
+
 (defmacro with-mirror-locked ((sheet state) &body body)
   `(with-recursive-lock-held
        ((mirrored-sheet-lock (sheet-mirrored-ancestor ,sheet)) ,state)
-     ,@body))
+     (let ((*holding-mirror* t))
+       ,@body)))
 
 (defmethod repaint-sheet :around ((self mirrored-sheet-mixin) region)
   (declare (ignore region))

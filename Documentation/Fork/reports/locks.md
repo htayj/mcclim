@@ -116,11 +116,22 @@ the finish mutex. Now this mutex protects only the choice of owner, pending pass
 waiters. History, layout and repaint run outside it.
 
 A new request during a pass belongs to the **next** pass. Even if the owner was deferring
-painting, an explicit request to paint is kept. A recursive caller and a caller holding
-a history leave their request and return. Anyone else waits with the mutex released until
+painting, an explicit request to paint is kept. A process flushing any pane or holding
+a mirror or history leaves its request and returns. Anyone else waits with the mutex released until
 the requested pass has ended. On a nonlocal exit, callers waiting for that or the next
 pass are woken to try again. The tests stop a second process at the wait, make the owner
 leave by a throw, and make a request with the history locked.
+
+### A mirror or a second flush
+
+The first version waited on a condition variable even while holding a mirror. The owner
+needed that mirror to repaint. SBCL could no longer identify this as a deadlock. There was
+also a cycle if each of two flushes asked for the other pane to be flushed. The tests in
+`Tests/locks/finish.lisp` start the owner's repaint only when the other process is about to
+wait or has made its request without waiting. On `9aeec2427` both joins timed out in each
+case. Two dynamic bindings now identify the critical regions. Neither process waits for
+the other while it holds a mirror or is itself performing a flush. The history cycle check
+below does not try to track the mirror mutex or waits on condition variables.
 
 ## Nested displays
 

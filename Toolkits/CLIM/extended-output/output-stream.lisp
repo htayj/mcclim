@@ -168,6 +168,8 @@
     (setf (finish-pass-result pass) result)
     (mapc #'condition-notify (finish-pass-waiters pass))))
 
+(defvar *finishing-stream* nil)
+
 (defun call-with-stream-finish (stream function)
   ;; The owner takes the next batch only after finishing the current one. Each
   ;; caller waits for its own batch, not for all later writers to become idle.
@@ -183,7 +185,8 @@
                  (let ((next (or pending-finish (setf pending-finish (make-finish-pass)))))
                    (unless (painted-later-p stream)
                      (setf (finish-pass-paint-p next) t))
-                   (when (or (eq process finish-owner) *deferred-repaints*)
+                   (when (or (eq process finish-owner) *deferred-repaints*
+                             *holding-mirror* *finishing-stream*)
                      (return-from call-with-stream-finish (values)))
                    (let ((cv (make-condition-variable)))
                      (push cv (finish-pass-waiters next))
@@ -192,7 +195,8 @@
                        (return-from call-with-stream-finish (values))))))
                (setf mine t finish-owner process))
              (loop
-               (let ((*streams-painted-later*
+               (let ((*finishing-stream* stream)
+                     (*streams-painted-later*
                        (if (and pass (finish-pass-paint-p pass))
                            (remove stream *streams-painted-later*)
                            *streams-painted-later*)))
@@ -211,8 +215,8 @@
               (finish-pass-ended (shiftf pending-finish nil) :retry))))))))
 
 (defgeneric seos-finish-output (stream)
-  (:documentation "A recursive finish or one under a history lock leaves work for an active
-owner instead of waiting; other callers wait for a pass begun after their request.")
+  (:documentation "A process flushing any stream or holding a mirror or history leaves work for
+an active owner instead of waiting; other callers wait for a pass begun after their request.")
   (:method :around ((stream immediate-repainting-mixin))
     (call-with-stream-finish stream #'call-next-method))
   (:method ((stream standard-extended-output-stream))

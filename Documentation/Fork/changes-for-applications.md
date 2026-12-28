@@ -272,9 +272,9 @@ and raster images are for output.
   close a cycle of history waits signals `climi::output-history-deadlock` naming the processes
   and panes. Do not draw while holding an application lock that a display function needs:
   McCLIM cannot see or break that cycle.
-- **A `finish-output` inside a flush of the same pane**, or under a history lock when another
-  process is flushing that pane, leaves the work for the active flush and returns before the
-  new output is shown. (own)
+- **If another flush is active on the pane**, a `finish-output` from inside any flush or
+  while holding a mirror or output history leaves work for that flush rather than waiting
+  for the new output to be shown. (own)
 - **One process at a time lays out a frame.** (own)
   - Before: two processes could do it at once and mix up the sizes.
   - Now: if another process is at it, `change-space-requirements` returns at once, and the new size
