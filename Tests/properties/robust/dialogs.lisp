@@ -372,6 +372,9 @@ Return what each dialog returned, the outermost first."
 (define-regression robust.raster.dialog-of-a-button-ends.outer-changes
   robust.raster.dialog-of-a-button-ends (:own-window :pane :pane) :exit t)
 
+(define-regression robust.raster.dialog-of-a-button-ends.equal-fields-in-one-pane
+  robust.raster.dialog-of-a-button-ends (:pane :pane :pane) :exit t)
+
 (define-planted-defect robust.inner-dialog-waits-for-the-outer-one
     (:suite :mcclim.properties.robust :function climi::call-beside-av-actions)
   (lambda (function)

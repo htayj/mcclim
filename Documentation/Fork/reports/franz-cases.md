@@ -206,6 +206,10 @@ A click in the outer dialog meanwhile is kept and done after the inner one. The 
 `robust.raster.dialog-of-a-button-ends` and `robust.raster.frame-of-a-dialog-button-has-its-own-dialogs`
 nest dialogs in the pane and in windows of their own.
 
+The display record of a field was found in the pane by its query identifier alone. A dialog inside
+another one in the same pane, with an equal field, took the record of the outer field and showed none.
+The identity of the record now has the dialog in it.
+
 ### Where the application checks stop
 
 On an adopted raster frame, with `pane` an application pane, even

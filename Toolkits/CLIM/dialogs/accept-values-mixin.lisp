@@ -299,7 +299,7 @@
          (invalidp (query-invalid-p query))
          (selected (av-query-selected-p query))
          (cache-value (list ptype view value invalidp selected)))
-    (updating-output (real-stream :unique-id query-identifier
+    (updating-output (real-stream :unique-id (cons stream query-identifier)
                                   :id-test #'equal
                                   :cache-value cache-value
                                   :cache-test #'equal
