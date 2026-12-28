@@ -6,6 +6,21 @@
 (define-regression records.rebuilding-preserves-clips.pin-1
     records.rebuilding-preserves-clips :rectangle 1 2)
 
+(define-regression records.clear-forgets-updating-children.pin-1
+    records.clear-forgets-updating-children 4)
+
+(define-regression records.character-output-obeys-recording.pin-1
+    records.character-output-obeys-recording "Ab" #\X)
+
+(define-regression records.page-corners-and-baseline.pin-1
+    records.page-corners-and-baseline nil t t 24 15)
+
+(define-regression records.wrapped-replay-is-drawing-the-design.pin-1
+    records.wrapped-replay-is-drawing-the-design 5 6 3 4)
+
+(define-regression records.pixmap-copy-bypasses-history.pin-1
+    records.pixmap-copy-bypasses-history 4 8)
+
 (define-regression records.add-rejects-distant-ancestor.pin-1
     records.add-rejects-distant-ancestor
   ((:add-compound 0 :sequence) (:add-compound 1 :sequence)) 0)

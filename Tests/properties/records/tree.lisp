@@ -299,6 +299,23 @@
            (funcall function (find-pane-named frame 'pane)))
       (destroy-frame frame))))
 
+(defproperty records.clear-forgets-updating-children
+    ((size (gen-integer-in 1 10)))
+    (:suite :mcclim.properties.records :cost :heavy)
+  (records-call-with-pane
+   (lambda (stream)
+     (holds (redisplayable-stream-p stream))
+     (holds (not (stream-redisplaying-p stream)))
+     (holds (not (stream-rescanning-p stream)))
+     (let ((record (updating-output (stream :unique-id :document)
+                     (records-draw-document stream (list size 1)))))
+       (holds (climi::get-from-map record 0 #'eql))
+       (clear-output-record record)
+       (holds (zerop (output-record-count record)))
+       (holds (zerop (climi::element-count record)))
+       (dotimes (id 3)
+         (holds (not (climi::get-from-map record id #'eql))))))))
+
 (defun records-make-gadget (stream width height)
   (with-output-as-gadget (stream)
     (make-pane 'push-button :label "a" :width (* 10 width) :height (* 5 height))))
