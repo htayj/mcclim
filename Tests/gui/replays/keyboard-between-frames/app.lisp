@@ -5,6 +5,9 @@
   (:panes (field :text-field))
   (:layouts (default field)))
 
+(when (string= (uiop:getenv "GUI_BACKEND") "sdl2")
+  (load (merge-pathnames "check-ports.lisp" *load-truename*)))
+
 (defvar *typed* (sb-thread:make-semaphore))
 
 (defmethod distribute-event :after ((port climi::basic-port) (event key-release-event))
@@ -39,5 +42,7 @@
       (let ((a (queued-input first)) (b (queued-input second)))
         (gui-log:note "QUEUED ~S ~S" a b)
         (assert (string= "" a))
-        (assert (string= (format nil "ab~C" #\Return) b)))))
+        (assert (string= (format nil "ab~C" #\Return) b)))
+      (when (fboundp 'check-ports)
+        (check-ports first second))))
   (destroy-port port))
