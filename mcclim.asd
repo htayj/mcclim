@@ -361,6 +361,7 @@ interface management system."
                                            (:file "painted-windows")
                                            (:file "window-streams")
                                            (:file "growth")
+                                           (:file "covered")
                                            (:file "text-editor")
                                            (:file "command-loop")
                                            (:file "threads")

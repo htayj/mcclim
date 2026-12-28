@@ -550,6 +550,18 @@
    ((option-pane :items ("ab" "cdefg" "h") :value "h") nil nil nil))
   (nil nil nil) (nil nil (:fix :roman 14)) t nil)
 
+(define-regression layout.setter.text-style.list-beside-a-rounded-width
+    layout.setter.text-style
+  :row (toggle-button :label "abc" :value t)
+  ((toggle-button :label "abc" :value t)
+   (slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc")
+   (list-pane :items ("ab" "cdefg" "h") :value "h"))
+  ((:fix :roman 5) (:fix :roman 9)) 14 nil)
+
+(define-regression layout.setter.gadget-setting.box-below-its-buttons
+    layout.setter.gadget-setting
+  :orientation 2 1 (0 0) :row nil nil)
+
 (define-regression layout.colors.setters-show-at-once.cursor-of-a-field
     layout.colors.setters-show-at-once
   (((push-button :label "abc") nil nil nil)
