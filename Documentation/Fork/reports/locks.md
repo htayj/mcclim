@@ -142,7 +142,9 @@ paint could lose the other process's request to paint now.
 
 A waiter now inherits the paint request from either interrupted batch. If another process
 left work and neither batch has a waiter, the owner releases the finish mutex and queues
-one event on the pane, provided the frame has a running process. The event calls
+one event on the pane, provided a process reads the events of the frame. That is the process of the
+frame, or for a window stream its event loop or the process of the frame whose input buffer it takes.
+Neither sets the process of the window stream's own frame. The event calls
 `finish-output` only if the pane is still grafted. This keeps application layout and repaint
 out of the owner's unwind. With no frame process, the next flush takes the pending output.
 The owner's own recursive requests alone never cause a retry event. Nor does a waiter

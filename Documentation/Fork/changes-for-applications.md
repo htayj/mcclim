@@ -120,6 +120,8 @@ and raster images are for output.
   `graph-node-object` on them. If you need the records, for the edges of a node say, call
   `(clim-extensions:graph-arc-nodes)` in the drawer; it returns both. A drawer of `mcclim-dot` keeps
   its records: this holds for the methods of `draw-dot-arc`, `draw-dot-edge` and `draw-dot-label`.
+  With `:store-objects nil` an arc that is drawn again after the graph was laid out gets `nil` for both
+  objects.
 - **After a graph the text goes on at its last line,** as after a table. (G) This holds for
   `format-graph-from-roots` and `format-graph-from-root`.
   - Before: the cursor was at the lower right corner. Text written at once stood below the graph, and
