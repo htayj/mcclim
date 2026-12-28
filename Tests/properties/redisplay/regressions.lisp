@@ -399,3 +399,7 @@
 (define-regression redisplay.line.looks-at-every-text-equally-often.redisplayed
     redisplay.line.looks-at-every-text-equally-often
   :redisplayed 5)
+
+(define-regression redisplay.shows-what-a-repaint-shows.other-record-erased-with-a-change
+    redisplay.shows-what-a-repaint-shows
+  ((:piece 1 :solid 1 5 5)) ((:piece-edit :stray-and-value 0 1 0)) 5 t)

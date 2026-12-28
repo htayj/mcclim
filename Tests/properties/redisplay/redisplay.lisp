@@ -1280,7 +1280,7 @@ the same text record."
          (gen-redisplay-value) (gen-integer-in 0 40) (gen-integer-in 0 40)))
 
 (defparameter *piece-edits*
-  '(:value :place :swap :hide :highlight :highlight-group :mark :stray :nothing))
+  '(:value :place :swap :hide :highlight :highlight-group :mark :stray :stray-and-value :nothing))
 
 (define-descriptor :piece-edit (kind index a b)
   :valid (and (member kind *piece-edits*) (typep index '(integer 0 5))
@@ -1290,7 +1290,7 @@ the same text record."
 (define-generator gen-piece-edit () (lambda (value) (descriptor-kind-p value :piece-edit))
   (tuple :piece-edit
          (gen-member :value :value :place :place :swap :swap :hide :highlight
-                     :highlight-group :mark :stray :nothing)
+                     :highlight-group :mark :stray :stray-and-value :nothing)
          (gen-integer-in 0 5) (gen-integer-in 0 40) (gen-integer-in 0 40)))
 
 (defun piece-record (root id)
@@ -1306,7 +1306,8 @@ the same text record."
     (let* ((pieces (copy-tree pieces))
            (piece (nth (mod index (length pieces)) pieces)))
       (case kind
-        (:value (setf (third piece) (mod (+ (third piece) a) *redisplay-values*)))
+        ((:value :stray-and-value)
+         (setf (third piece) (mod (+ (third piece) a) *redisplay-values*)))
         (:place (setf (fourth piece) a (fifth piece) b))
         (:swap (rotatef (nth (mod index (length pieces)) pieces)
                         (nth (mod a (length pieces)) pieces))))
@@ -1347,6 +1348,9 @@ the same text record."
                         (id (first (nth (mod (second edit) (length pieces)) pieces)))
                         (piece (piece-record record id)))
                    (classify (first edit))
+                   (when (and (member (first edit) '(:stray :stray-and-value))
+                              (output-record-parent stray))
+                     (setf erase-stray-p t))
                    (case (first edit)
                      (:hide (setf hidden (if (member id hidden)
                                              (remove id hidden)
@@ -1361,8 +1365,6 @@ the same text record."
                       ;; The next redisplay makes a new group and keeps the pieces in it.
                       (highlight-output-record (climi::sub-record record) stream :highlight))
                      (:mark (setf *mark-value* (mod (third edit) *redisplay-values*)))
-                     (:stray (when (output-record-parent stray)
-                               (setf erase-stray-p t)))
                      (t (setf pieces (edit-pieces pieces edit))))
                    (when (member (first edit) '(:highlight :highlight-group))
                      (let ((shown (redisplay-image stream)))
