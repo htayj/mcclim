@@ -376,6 +376,8 @@ and raster images are for output.
 - A press on the button of a radio box that is on already calls no callback of the box, because the
   box does not change. (F)
 - A slider shows a new minimum or maximum at once. (own)
+- A slider without `:value` starts at its minimum. The value was `nil`, and drawing the slider was an
+  error. (own; Franz starts at 0)
 - A label of `nil` is no label, and a tab page with the title `nil` has none. (F) Both showed `NIL`.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
@@ -503,6 +505,10 @@ All are in `CLIM` unless a package is named.
 - **Colors and text style of a frame:** the options `:foreground`, `:background` and `:text-style` of
   `make-application-frame`, and `frame-foreground`, `frame-background` and `frame-text-style` with
   setters that show at once. Menus and dialogs of the frame follow. (S, F)
+- **Text style of a pane:** the option `:text-style` also takes a list such as `'(:serif :roman 14)`,
+  as `(setf pane-text-style)` does. (F)
+- **Command table of a frame:** `(:command-table name)` is short for `(:command-table (name))`. (F)
+- **`graft` of a frame** answers while the panes of the frame are being made. It was `nil`. (F)
 - **`:key` and `:test` of `format-graph-from-root`** are `:duplicate-key` and `:duplicate-test` of
   `format-graph-from-roots`. (G, F)
 - **`:store-objects nil` in `format-graph-from-root` and `format-graph-from-roots`:** the nodes do not

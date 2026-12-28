@@ -274,8 +274,8 @@ disowns the frame if the value is :DESTROY.")
     nil))
 
 (defmethod graft ((frame application-frame))
-  (when-let ((tls (frame-top-level-sheet frame)))
-    (graft tls)))
+  (cond ((frame-top-level-sheet frame) (graft (frame-top-level-sheet frame)))
+        ((frame-manager frame) (find-graft :port (port frame)))))
 
 (defmethod (setf frame-manager)
     (new-manager (frame standard-application-frame))
