@@ -122,6 +122,25 @@ the requested pass has ended. On a nonlocal exit, callers waiting for that or th
 pass are woken to try again. The tests stop a second process at the wait, make the owner
 leave by a throw, and make a request with the history locked.
 
+## Nested displays
+
+An `updating-output` body edits records that are still attached to a live tree. Unlocking
+the history there would expose the tree in the middle of the update. Two display functions
+that draw on each other's panes forced `SB-THREAD:THREAD-DEADLOCK` in one caller. This
+case is different from contention: a second history that is busy with a repaint must not
+cause an error.
+
+`Tests/locks/output.lisp` arranges rings of two and three displays. The caller closing a
+ring now gets `climi::output-history-deadlock` with the processes and panes. The check is
+only for a second history. On SBCL it first tries once without waiting. Only on failure
+does it take the short lock of the wait list to follow owners and register the wait. That
+lock is released before waiting, signalling or calling out. The waiting entry is removed
+before publishing the new owner, or on unwind. The test also counts wait registrations for
+an uncontended second history and for one held by a process doing no nested drawing.
+
+No such check can see an application mutex. If a process holds it and draws while a display
+function takes it under a history, the application itself must change the order.
+
 ## Limits of the audit
 
 These are source paths, not a proof that arbitrary methods, handlers or foreign libraries cannot

@@ -267,6 +267,11 @@ and raster images are for output.
 
 ## Threads
 
+- **An incremental display holds its pane's output history.** (own) Write to other panes after
+  the display function returns, or always take panes in the same order. A process about to
+  close a cycle of history waits signals `climi::output-history-deadlock` naming the processes
+  and panes. Do not draw while holding an application lock that a display function needs:
+  McCLIM cannot see or break that cycle.
 - **A `finish-output` inside a flush of the same pane**, or under a history lock when another
   process is flushing that pane, leaves the work for the active flush and returns before the
   new output is shown. (own)
