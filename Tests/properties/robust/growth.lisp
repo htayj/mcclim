@@ -898,9 +898,10 @@ and near zero rounding decides whether they meet."
   (constantly t))
 
 (defun draw-beside-its-clip (stream)
+  "A line that ends at 25.25. The bounds of a filled shape would be rounded to whole units."
   (with-new-output-record (stream)
     (with-drawing-options (stream :clipping-region (make-rectangle* 10 25.25 40 40))
-      (draw-polygon* stream '(10 10 40 10 40 25.25 10 25.25)))))
+      (draw-line* stream 10 24.75 40 24.75))))
 
 (defproperty repaint.documents-have-no-shade-beside-a-clip
     ((type (gen-member :pdf :ps :svg)))
