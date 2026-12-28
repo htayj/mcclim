@@ -154,8 +154,10 @@ The memory, one run on another machine, growth in the second hour of work in kB,
 | clx-ttf | Other memory | -352 | -108 | 66,524 |
 | sdl2 | Lisp heap | 276 | 21 | 115,627 |
 | sdl2 | Other memory | 512 | -2,392 | 78,564 |
+| clx-fb | Lisp heap | - | 38 | 102,004 |
+| clx-fb | Other memory | - | -144 | 67,732 |
 
-The memory of the X server is not measured.
+The memory of the X server is not measured. The base with clx-fb was too slow to finish this work in the 20 minutes it has.
 
 ## The checks
 
