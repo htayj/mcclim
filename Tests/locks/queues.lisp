@@ -298,6 +298,31 @@
   (when (and *changing-waiter-count* (zerop value))
     (funcall *changing-waiter-count*)))
 
+(defvar *abort-on-waiter-change* nil)
+
+(defmethod (setf climi::queue-waiters) :after (value (queue observed-wait-queue))
+  (declare (ignore value))
+  (when (and *abort-on-waiter-change* (zerop (decf *abort-on-waiter-change*)))
+    (throw 'abort-wait :aborted)))
+
+(defun interrupt-waiter-change (change)
+  (let* ((queue (make-instance 'observed-wait-queue))
+         (empty (climi::queue-waiters queue))
+         (reader (start-waiting-reader
+                  queue (lambda ()
+                          (let ((*abort-on-waiter-change* change))
+                            (catch 'abort-wait (climi::queue-read queue)))))))
+    (climi::queue-append queue :event)
+    (is (eq :aborted (join-own-process reader :timeout 5)))
+    (is (eql empty (climi::queue-waiters queue)))
+    (is (eq :event (climi::queue-read-no-hang queue)))))
+
+(test locks.interrupted-registration
+  (interrupt-waiter-change 1))
+
+(test locks.interrupted-withdrawal
+  (interrupt-waiter-change 2))
+
 (test locks.wait-unwinds-without-lock
   (let* ((queue (make-instance 'observed-wait-queue))
          (unlocked nil)
