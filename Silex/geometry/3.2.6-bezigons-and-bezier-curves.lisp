@@ -53,7 +53,7 @@
 
 (defun make-polybezier (point-seq)
   (assert (= (mod (length point-seq) 3) 1))
-  (make-instance 'standard-polybezier :points point-seq))
+  (make-instance 'standard-polybezier :points (coerce point-seq 'list)))
 
 (defun make-polybezier* (coord-seq)
   (assert (= (mod (length coord-seq) 6) 2))
@@ -61,7 +61,7 @@
 
 (defun make-bezigon (point-seq)
   (assert (region-equal (elt point-seq 0) (last-elt point-seq)))
-  (make-instance 'standard-bezigon :points point-seq))
+  (make-instance 'standard-bezigon :points (coerce point-seq 'list)))
 
 (defun make-bezigon* (coord-seq)
   (make-bezigon (coord-seq->point-seq coord-seq)))
@@ -90,6 +90,55 @@
      object)
     (values minx miny maxx maxy)))
 
+(defun curve-crossed-p (x y tolerance x0 y0 x1 y1 x2 y2 x3 y3)
+  "Whether a ray from X, Y to the right crosses a Bezier curve an odd number of times, or :ON if
+the curve goes through X, Y. The curve is halved where the box around its control points holds
+the position; elsewhere its ends decide."
+  (declare (type double-float x y tolerance x0 y0 x1 y1 x2 y2 x3 y3))
+  (let ((left (min x0 x1 x2 x3)) (right (max x0 x1 x2 x3))
+        (top (min y0 y1 y2 y3)) (bottom (max y0 y1 y2 y3)))
+    (cond ((or (< (+ right tolerance) x) (< (+ bottom tolerance) y) (< y (- top tolerance)))
+           nil)
+          ((< x (- left tolerance))
+           (not (eq (> y0 y) (> y3 y))))
+          ((and (<= (- right left) tolerance) (<= (- bottom top) tolerance))
+           :on)
+          (t
+           (flet ((middle (a b)
+                    (declare (type double-float a b))
+                    (/ (+ a b) 2)))
+             (declare (inline middle))
+             (let* ((x01 (middle x0 x1)) (x12 (middle x1 x2)) (x23 (middle x2 x3))
+                    (y01 (middle y0 y1)) (y12 (middle y1 y2)) (y23 (middle y2 y3))
+                    (x012 (middle x01 x12)) (x123 (middle x12 x23))
+                    (y012 (middle y01 y12)) (y123 (middle y12 y23))
+                    (xm (middle x012 x123)) (ym (middle y012 y123))
+                    (first (curve-crossed-p x y tolerance x0 y0 x01 y01 x012 y012 xm ym)))
+               (if (eq first :on)
+                   :on
+                   (let ((second (curve-crossed-p x y tolerance
+                                                  xm ym x123 y123 x23 y23 x3 y3)))
+                     (if (eq second :on)
+                         :on
+                         (not (eq first second)))))))))))
+
+(defun position-and-curves (x y region)
+  "Like CURVE-CROSSED-P for all the curves of REGION: true inside of a bezigon."
+  (multiple-value-bind (x1 y1 x2 y2) (bounding-rectangle* region)
+    (let ((tolerance (float (position-tolerance x y x1 y1 x2 y2) 1d0))
+          (crossed nil))
+      (when (and (<= (- x1 tolerance) x (+ x2 tolerance))
+                 (<= (- y1 tolerance) y (+ y2 tolerance)))
+        (map-over-bezigon-segments
+         (lambda (&rest coordinates)
+           (let ((result (apply #'curve-crossed-p (float x 1d0) (float y 1d0) tolerance
+                                (mapcar (lambda (c) (float c 1d0)) coordinates))))
+             (when (eq result :on)
+               (return-from position-and-curves :on))
+             (setf crossed (not (eq crossed result)))))
+         region))
+      crossed)))
+
 #+ (or)
 ;;; Here be dragons. Basically this means: don't mix bezier things with other
 ;;; regions until the following methods are implemented. The existing
@@ -97,15 +146,6 @@
 ;;; the specialized methods below is not exhaustive, i.e it is possible to
 ;;; represent a rectangle with a bezigon (or a polyline with a polybezier).
 (progn
-  ;; Check whether x/y meets the equation of any segment.
-  (defmethod region-contains-position-p ((r polybezier) x y)
-    (error "IMPLEMENT ME!"))
-
-  ;; See "Inclusion test for curved-edge polygons" by J. Ruiz De Miras and
-  ;; F. R. Feito.
-  (defmethod region-contains-position-p ((r bezigon) x y)
-    (error "IMPLEMENT ME!"))
-
   ;; A default method based on region-difference should do.
   (defmethod region-equal ((r1 polybezier) (r2 polybezier))
     (error "IMPLEMENT ME!"))
@@ -170,8 +210,11 @@
                (setf result (make-polyline* coords :closed nil))))
             (setf (getf (%bezier-thing-plist region) :polygon) result)))))
 
+  (defmethod region-contains-position-p ((region standard-polybezier) x y)
+    (eq (position-and-curves x y region) :on))
+
   (defmethod region-contains-position-p ((region standard-bezigon) x y)
-    (region-contains-position-p (polything<-bezierthing region) x y))
+    (and (position-and-curves x y region) t))
 
   (define-commutative-method region-intersection
       ((a bounding-rectangle) (b standard-bezigon))

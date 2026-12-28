@@ -76,3 +76,27 @@
     (:suite :mcclim.properties.geometry :function climi::slice-contains-line-p)
   (lambda (slice line)
     (region-equal line (region-intersection line slice))))
+
+(define-planted-defect geometry.arcs-contain-what-is-near-them
+    (:suite :mcclim.properties.geometry :method (region-contains-position-p (elliptical-arc t t)))
+  (lambda (arc x y)
+    (multiple-value-bind (x y) (untransform-position (climi::polar->screen arc) x y)
+      (<= 9/10 (+ (* x x) (* y y)) 11/10))))
+
+(define-planted-defect geometry.bezigons-are-coarse-polygons
+    (:suite :mcclim.properties.geometry
+     :method (region-contains-position-p (climi::standard-bezigon t t)))
+  (lambda (bezigon x y)
+    (region-contains-position-p (climi::polything<-bezierthing bezigon) x y)))
+
+(define-planted-defect geometry.curves-are-their-chords
+    (:suite :mcclim.properties.geometry
+     :method (region-contains-position-p (climi::standard-polybezier t t)))
+  (lambda (curve x y)
+    (region-contains-position-p (climi::polything<-bezierthing curve) x y)))
+
+(define-planted-defect geometry.rectangles-of-an-application-are-open
+    (:suite :mcclim.properties.geometry :method (region-contains-position-p (rectangle t t)))
+  (lambda (rectangle x y)
+    (multiple-value-bind (x1 y1 x2 y2) (rectangle-edges* rectangle)
+      (and (<= x1 x) (< x x2) (<= y1 y) (< y y2)))))

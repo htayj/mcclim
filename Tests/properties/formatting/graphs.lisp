@@ -344,7 +344,11 @@ separation and the nodes of a generation by at least theirs."
         (holds (formatting-close-p y (formatting-top record)))
         (multiple-value-bind (cursor-x cursor-y) (stream-cursor-position stream)
           (holds (formatting-close-p cursor-x (if move (formatting-right record) x)))
-          (holds (formatting-close-p cursor-y (if move (formatting-bottom record) y))))))))
+          (holds (formatting-close-p
+                  (if move
+                      (+ cursor-y (text-style-height (medium-merged-text-style stream) stream))
+                      cursor-y)
+                  (if move (formatting-bottom record) y))))))))
 
 (defproperty formatting.graph.duplicates-follow-key-and-test
     ((graph (gen-formatting-graph :max-nodes 6)))

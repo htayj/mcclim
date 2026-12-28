@@ -532,7 +532,7 @@
   (let ((old-transformation (transformed-design-transformation design)))
     (make-instance 'transformed-design
                    :design (transformed-design-design design)
-                   :transformation (compose-transformations old-transformation transformation))))
+                   :transformation (compose-transformations transformation old-transformation))))
 
 (defun effective-transformed-design (design) design) ;obsolete
 (defmethod transformed-design-transformation ((design design)) +identity-transformation+)

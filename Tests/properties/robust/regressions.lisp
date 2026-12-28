@@ -89,3 +89,25 @@
 
 (define-regression robust.null.drag-belongs-to-the-frame-of-its-window.pin-1
   robust.null.drag-belongs-to-the-frame-of-its-window 0)
+
+(define-regression robust.frame.lookup.at-the-origin
+    robust.frame.lookup-controls-hover-and-press
+  ((:ptranslator (:ptype :integer) (:ptype :integer) 0 :select t nil 0))
+  ((:integer 4)) (:integer) 1 1 0)
+
+(define-regression robust.frame.lookup.higher-priority-outside
+    robust.frame.lookup-controls-hover-and-press
+  ((:ptranslator (:ptype :integer) (:ptype :rational) 0 :select t t 0)
+   (:ptranslator (:ptype :integer) (:ptype :real) 1 :select t t 1))
+  ((:integer 12)) (:rational :real) 3 7 0)
+
+(define-regression robust.frame.lookup.size-before-priority
+    robust.frame.lookup-controls-hover-and-press
+  ((:ptranslator (:ptype :rational) (:ptype :rational) 10 :select t t 0)
+   (:ptranslator (:ptype :integer) (:ptype :integer) 1 :select t t 1))
+  ((:integer 8) (:rational 16)) (:rational :integer) 6 4 0)
+
+(define-regression robust.frame.lookup.shift
+    robust.frame.lookup-controls-hover-and-press
+  ((:ptranslator (:ptype :integer) (:ptype :real) 1 :select t t 0))
+  ((:integer 16)) (:real) 3 7 #.+shift-key+)

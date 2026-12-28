@@ -100,6 +100,35 @@
   formatting.line-breaks.no-margin-breaks-at-newlines
   " a" t)
 
+(define-regression formatting.table.keeps-the-page-width.bordered-rows
+    formatting.table.keeps-the-page-width nil 175 nil)
+(define-regression formatting.table.keeps-the-page-width.intervening-text
+    formatting.table.keeps-the-page-width nil 135 t)
+(define-regression formatting.table.keeps-the-page-width.nested
+    formatting.table.keeps-the-page-width t 175 t)
+
+(define-regression formatting.table.graphics-outside-the-rows.at-zero
+    formatting.table.graphics-outside-the-rows nil 50 30)
+(define-regression formatting.table.graphics-outside-the-rows.at-the-cursor
+    formatting.table.graphics-outside-the-rows t 50 30)
+
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.right
+    formatting.table.adjusting-again-keeps-the-cells-in-place :right 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.center
+    formatting.table.adjusting-again-keeps-the-cells-in-place :center 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.half-pixel
+    formatting.table.adjusting-again-keeps-the-cells-in-place :center 24)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.narrower
+    formatting.table.adjusting-again-keeps-the-cells-in-place :narrower 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.empty-column
+    formatting.table.adjusting-again-keeps-the-cells-in-place :empty-column 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.empty-row
+    formatting.table.adjusting-again-keeps-the-cells-in-place :empty-row 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.empty-cell
+    formatting.table.adjusting-again-keeps-the-cells-in-place :empty-cell 21)
+(define-regression formatting.table.adjusting-again-keeps-the-cells-in-place.minimum
+    formatting.table.adjusting-again-keeps-the-cells-in-place :minimum 21)
+
 (define-regression formatting.table.graphics-align-at-the-bottom.pin-1
   formatting.table.graphics-align-at-the-bottom
   ((:box 1 1) (:box 1 2)))
@@ -226,3 +255,31 @@
   (:table (:options 5 5 nil)
    (:row (:cell (:box 10 10) :left :top)) (:row (:cell (:box 20 30) :left :top)))
   1)
+
+(define-regression formatting.indenting.keeps-line-heights.text-ends-at-the-margin
+  formatting.indenting.keeps-line-heights
+  2 16 ((:large) (:text "a")) nil ((:large)))
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-at-the-margin
+  formatting.indenting.keeps-line-heights
+  18 nil ((:large) (:text "a")) ((:large)) ())
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-in-two-indentations
+  formatting.indenting.keeps-line-heights
+  18 16 ((:large) (:text "a")) ((:large)) ((:large)))
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-after-a-table
+  formatting.indenting.keeps-line-heights
+  4 nil ((:table 1)) ((:large)) nil)
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-after-text-and-a-table
+  formatting.indenting.keeps-line-heights
+  11 16 ((:text "aaca")) ((:table 1) (:large)) nil)
+
+(define-regression formatting.indenting.keeps-line-heights.fresh-line-after-text-and-four-rows
+  formatting.indenting.keeps-line-heights
+  11 16 ((:text "aaca")) ((:table 4) (:large)) nil)
+
+(define-regression formatting.indenting.keeps-line-heights.small-letters-after-large-ones-inside
+  formatting.indenting.keeps-line-heights
+  0 nil nil ((:large)) ((:text "a")))

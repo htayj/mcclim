@@ -19,6 +19,10 @@
              (cons (member :character :line :point :pixel :mm)
                    null))))
 
+(defun require-recording-stream (stream)
+  (unless (output-recording-stream-p stream)
+    (error 'type-error :datum stream :expected-type 'output-recording-stream)))
+
 (defun parse-space (stream specification direction)
   "Returns the amount of space given by SPECIFICATION relating to the
 STREAM in the direction DIRECTION."

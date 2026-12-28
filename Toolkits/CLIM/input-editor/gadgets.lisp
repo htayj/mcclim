@@ -288,6 +288,11 @@ line draws can reach into the line above and the line below."
   (declare (ignore state))
   (dispatch-repaint sheet (sheet-region sheet)))
 
+(defun edited-gadget-p (gadget)
+  "Whether the keys go to GADGET, or will when the keyboard comes back from another program."
+  (when-let ((port (port gadget)))
+    (eq gadget (port-keyboard-input-focus port))))
+
 (defmethod handle-repaint ((sheet text-editing-gadget) region)
   (place-edit-cursor sheet)
   (let* ((edit-cursor (edit-cursor sheet))
@@ -304,6 +309,7 @@ line draws can reach into the line above and the line below."
       (setf pre-edit-slide nil))
     (labels ((draw-cursor (line)
                (when (and (cursor-active edit-cursor)
+                          (edited-gadget-p sheet)
                           (eq line (cluffer:line edit-cursor)))
                  (draw-design sheet edit-cursor)))
              (fix-select (slide line text draw-fun)

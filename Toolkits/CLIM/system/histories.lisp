@@ -4,7 +4,7 @@
 ;;;
 ;;; Histories of input, as in CLIM 2 on Genera. The kill ring and the history
 ;;; of a presentation type are both histories. Processes may share a history, so
-;;; every operation holds its lock.
+;;; changes hold its lock. A test runs on the list as it was before the test.
 ;;;
 
 (in-package #:clim-internals)
@@ -58,16 +58,21 @@ one is counted.")
       (setf (history-elements history) (cons element (rest (history-elements history)))))
     element))
 
+(defun record-history-push (history element duplicate)
+  (setf (history-position history) nil
+        (history-last-yanked history) nil)
+  (unless duplicate
+    (push element (history-elements history))
+    (trim-history history)))
+
 (defgeneric push-history-element (history element)
   (:method ((history basic-history) element)
-    (with-history-locked (history)
-      (setf (history-position history) nil
-            (history-last-yanked history) nil)
-      (unless (and (history-elements history)
-                   (history-elements-equal history element (history-top-element history)))
-        (push element (history-elements history))
-        (trim-history history)))
-    nil))
+    (loop for elements = (with-history-locked (history) (history-elements history))
+          for duplicate = (and elements (history-elements-equal history element (first elements)))
+          do (with-history-locked (history)
+               (when (eq elements (history-elements history))
+                 (record-history-push history element duplicate)
+                 (return nil))))))
 
 (defgeneric pop-history-element (history)
   (:method ((history basic-history))
@@ -127,39 +132,51 @@ element.")
   (when (eql index 0)
     (error "An element of a history can not be yanked with the index 0.")))
 
+(defun choose-history-element (history choose next-p)
+  (loop
+    (multiple-value-bind (elements position last)
+        (with-history-locked (history)
+          (values (history-elements history) (history-position history) (history-last-yanked history)))
+      (let ((chosen (funcall choose elements position last)))
+        (with-history-locked (history)
+          (when (and (eq elements (history-elements history))
+                     (eql position (history-position history))
+                     (eql last (history-last-yanked history)))
+            (return (when chosen
+                      (if next-p
+                          (yank-history-position history chosen)
+                          (progn
+                            (setf (history-last-yanked history) chosen)
+                            (nth chosen elements)))))))))))
+
 (defgeneric yank-from-history (history &key index test)
   (:documentation "Returns the element that YANK-NEXT-FROM-HISTORY came to, or the newest one, or
 with INDEX the one that is so many from the newest, which is 1.")
   (:method ((history basic-history) &key index test)
     (check-history-index index)
-    (with-history-locked (history)
-      (let* ((last (1- (history-length history)))
-             (start (if index
-                        (1- index)
-                        (or (history-position history) 0)))
-             (position (if (minusp last)
-                           nil
-                           (min (max start 0) last))))
-        (when (and position test)
-          (setf position (position-if test (history-elements history) :start position)))
-        (when position
-          (setf (history-last-yanked history) position)
-          (nth position (history-elements history)))))))
+    (flet ((choose (elements position last)
+             (declare (ignore last))
+             (when elements
+               (let* ((start (if index (1- index) (or position 0)))
+                      (place (min (max start 0) (1- (length elements)))))
+                 (if test (position-if test elements :start place) place)))))
+      (choose-history-element history #'choose nil))))
 
 (defgeneric yank-next-from-history (history &key index test)
   (:documentation "Returns the element that is INDEX older than the one yanked last. After
 the oldest comes the newest.")
   (:method ((history basic-history) &key (index 1) test)
     (check-history-index index)
-    (with-history-locked (history)
-      (let* ((elements (coerce (history-elements history) 'vector))
-             (length (length elements))
-             (position (or (history-last-yanked history) (history-position history) 0)))
-        (when (< 1 length)
-          (loop repeat length
-                do (setf position (mod (+ position index) length))
-                when (or (null test) (funcall test (aref elements position)))
-                  return (yank-history-position history position)))))))
+    (flet ((choose (elements position last)
+             (let* ((items (coerce elements 'vector))
+                    (length (length items))
+                    (place (or last position 0)))
+               (when (< 1 length)
+                 (loop repeat length
+                       do (setf place (mod (+ place index) length))
+                       when (or (null test) (funcall test (aref items place)))
+                         return place)))))
+      (choose-history-element history #'choose t))))
 
 (defgeneric print-history-element (history element stream))
 
@@ -182,17 +199,19 @@ the oldest comes the newest.")
       (coerce items 'vector)))
 
 (defun add-kill (history items merge)
-  (with-history-locked (history)
-    (let ((top (history-top-element history)))
-      (ecase (and top merge)
-        ((nil)
-         (push-history-element history (kill-ring-element items)))
-        (:front
-         (setf (history-top-element history)
-               (kill-ring-element (concatenate 'vector items top))))
-        (:back
-         (setf (history-top-element history)
-               (kill-ring-element (concatenate 'vector top items))))))))
+  (if (null merge)
+      (push-history-element history (kill-ring-element items))
+      (with-history-locked (history)
+        (let ((top (history-top-element history)))
+          (ecase (and top merge)
+            ((nil)
+             (record-history-push history (kill-ring-element items) nil))
+            (:front
+             (setf (history-top-element history)
+                   (kill-ring-element (concatenate 'vector items top))))
+            (:back
+             (setf (history-top-element history)
+                   (kill-ring-element (concatenate 'vector top items)))))))))
 
 (defun text-of-input-items (items)
   "Returns ITEMS, or their text if some of them mean something to the input editor only."

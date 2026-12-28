@@ -80,6 +80,18 @@ and raster images are for output.
   the end of the text. With `:force-p t` the pane begins again at the end, or with
   `:end-of-page-action :allow` at the top. Do: call `scroll-extent` after the redisplay if new lines
   at the end shall be seen.
+- **The body of `formatting-table` starts at the insertion point.** Before,
+  `stream-cursor-position` returned 0,0 on entry to the table, row and cell bodies.
+  Now, with the cursor at 50,30 before the table, it reads 50,30 at the start of
+  the table body and still reads 0,0 at the start of each `formatting-row` and
+  `formatting-cell` body. This holds with `:move-cursor nil` too. Outside the
+  rows, add the position at entry to any coordinates you draw at or set the
+  cursor to. Otherwise a drawing at 0,0 can leave an extra gap before the rows.
+  For example, to draw a box at the start of the table:
+
+      (multiple-value-bind (x y) (stream-cursor-position stream)
+        (draw-rectangle* stream x y (+ x 5) (+ y 5)))
+
 - **After a table the text goes on at its last row.** (G, S) This holds for `formatting-table`,
   `formatting-item-list` and several lines inside `surrounding-output-with-border`.
   - Before: the cursor stayed on the line of the first row. A line break in the same text passed the
@@ -89,6 +101,11 @@ and raster images are for output.
   - Do: nothing if a line break or `fresh-line` follows the table. A program that sets only the x of
     the cursor to begin a new line now writes over the last row: use `fresh-line`. Text that shall stand beside the
     first row needs a cell of its own, or `:move-cursor nil` and a cursor that you set.
+- **After a graph the text goes on at its last line,** as after a table. (G) This holds for
+  `format-graph-from-roots` and `format-graph-from-root`.
+  - Before: the cursor was at the lower right corner. Text written at once stood below the graph, and
+    `fresh-line` left an empty line.
+  - Do: nothing if a line break or `fresh-line` follows the graph. Otherwise add `fresh-line`.
 - **`replay` does not record what it draws.** (S, F) Do: add the record to the history yourself if
   you used `replay` to copy it.
 - **A record whose edges you set yourself.** Before, the parent found the new size by a walk over all
@@ -179,6 +196,10 @@ and raster images are for output.
 
 ## Input and gestures
 
+- **`frame-find-innermost-applicable-presentation` now controls both highlighting and clicks.**
+  A method you supply runs once per handled pointer motion, so keep it quick. Its `:event` can be
+  a motion event, not just a button event. Check the type before reading the button. The default
+  method matches modifiers alone on motion and the full gesture on a button press.
 - **`pointer-position` counts in the sheet under the pointer,** and so does its setter. (G) Before, it
   counted from the corner of the screen. A backend implements `climb:pointer-screen-position`.
 - **`read-gesture` returns only characters, keys and presses of a pointer button.** (G)
@@ -229,6 +250,13 @@ and raster images are for output.
   `with-translation` or `with-scaling` write at the cursor. Do: use `draw-text*`, or move the cursor.
 - **What the body of `with-drawing-options` sets on the medium is undone at its end.** Do: set it
   outside if it shall last.
+- **`draw-design` applies `:transformation` after the design's own transformation.** (S)
+  Moving a design right by 3 and drawing it at twice the scale now moves it right by 6, not 3.
+  The drawing option also transforms `:clipping-region`; the design's own transformation does not.
+  Do: remove any adjustment that compensated for the old order.
+- **A transformed masked pattern moves and scales with its mask.** (S) `draw-design` used to
+  transform the mask alone. Do not move the pattern separately to compensate. SVG now also
+  renders a transformed composite used as ink instead of substituting pink.
 - **`draw-oval*` draws a shorter oval.** (G, F) The radii are half of the whole width and height; the
   round ends came on top before. Do: do not make up for the ends any more.
 - **Graphs without separations are laid out with 20 and 10 units.** (G) They depended on the text
@@ -291,10 +319,16 @@ and raster images are for output.
 - After a redisplay was left early, the bodies that did not finish run again.
 - `redisplay` of a record that `updating-output` has not made replays it. (S) It was an error.
 - After `clear-output-record`, output with the same `:unique-id` is made new.
+- After a layout change, a click beside nested clipped output no longer hits its enclosing record.
 - The body inside one with `:all-new t` is kept if its `:cache-value` is the same, as before. (G; S and
   F let it run) Do: give it a new `:cache-value`.
 - An `updating-output` body with a line break runs again, also with the same `:cache-value`, if its
-  first line starts at another column than before. Its text moved sideways as a whole.
+  first line starts at another column than before. Its text moved sideways as a whole. A body runs
+  again too if something higher than text stands before it on its line and has another height now.
+- A line break in `updating-output` or in a presentation passes all that is on the line, also a border,
+  graphics or larger text. It passed one line of text, and the next line was drawn over the rest.
+- After `indenting-output`, text goes on where it was, also if it ended exactly at the indentation. It
+  went back to the margin and was drawn over the line.
 - A pane shows its output before the frame waits, also without `finish-output`. Use
   `with-output-buffered` to hold it back.
 - What a display function draws without recording stays on an incremental pane until that place is
@@ -331,6 +365,8 @@ and raster images are for output.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
 - A text field keeps the newlines of its value and shows them as blanks. (G, F)
+- A text field shows its input cursor only if the keys go to it. Before, every field showed one,
+  blue without the keyboard. Now a blue one means that another program has the keyboard. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
@@ -357,6 +393,11 @@ and raster images are for output.
 - A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
 - `text-size` gives the width by which the cursor moves. (G, S)
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
+  It now also works on ordinary character output streams, including string streams. (F)
+  Width there is in characters, not pixels. A stream wrapped around a pane still uses
+  the pane's font metrics. `indenting-output`, `formatting-table`, `formatting-item-list`
+  and `format-items` require an output recording stream; passing an ordinary stream now
+  signals a `type-error` that names `output-recording-stream`.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
   half as thick again, which is their right thickness. SVG text has the size it is measured in.
@@ -390,6 +431,10 @@ and raster images are for output.
 - A window appears straight in the place its frame gives. It appeared at 0 0 before and then moved.
   Under a window manager the place is that of the whole window with its title bar, as on CLX, no
   longer that of its contents.
+- `raise-frame` brings a window to the front and leaves the keyboard where it is, as on CLX. Under a
+  window manager it took the keyboard from the window that the user worked in.
+- The window manager holds a window to the smallest and the largest size of the layout, as on CLX. A
+  frame whose panes give a fixed width can no longer be made wider by the user.
 - A program ends while frames still run in other processes. It could hang before.
 - A request after the last port is gone signals `mcclim-sdl2::sdl2-loop-ended`. It was a plain error.
 
@@ -398,6 +443,10 @@ and raster images are for output.
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
   That is one `climi::frame-port-terminated`, also when a command is drawing at that moment. Frames
   that do not run are disowned.
+- A window that gets a new width and height is laid out once. It had the new width with the old height
+  in between.
+- The window manager hears the limits of a new layout at once. It kept to those of the old one, unless
+  the window changed its size.
 - Pixmaps of patterns that are collected are freed.
 - Clipping to a rectangle covers the same pixels as filling it.
 - A program can give its window any size, also under a window manager that keeps to limits.
@@ -406,6 +455,8 @@ and raster images are for output.
 
 - Frames may be started and ended in several processes at once.
 - A predicate used by `event-peek` may itself use the queue. If the head changes, the test may run again.
+- An input history no longer holds its lock while comparing entries or testing what to yank.
+  The comparison or test may run again if another process changes the history.
 - A new text style, foreground or output history of a stream counts for all processes.
 
 # Part 3: new functions and options

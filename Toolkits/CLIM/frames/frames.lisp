@@ -70,6 +70,17 @@
                       (and geometry-bottom (- geometry-bottom geometry-height)))))
         (values width height left top)))))
 
+(defun window-size-limits (pane width height)
+  "The smallest width and height and the largest ones that the user can give to the window of
+the top-level sheet PANE. They include WIDTH and HEIGHT, the size that the program asks for,
+because a window manager may refuse any other size."
+  (let ((largest 65535)
+        (space (compose-space pane :width width :height height)))
+    (values (min width (space-requirement-min-width space))
+            (min height (space-requirement-min-height space))
+            (min largest (max width (space-requirement-max-width space)))
+            (min largest (max height (space-requirement-max-height space))))))
+
 (defclass standard-application-frame (application-frame
                                       properties-mixin
                                       frame-geometry-mixin
@@ -499,7 +510,10 @@ disowns the frame if the value is :DESTROY.")
 (defmethod layout-frame ((frame application-frame) &optional width height)
   (when (alexandria:xor width height)
     (error "LAYOUT-FRAME must be called with both WIDTH and HEIGHT or neither"))
-  (%layout-sheet (frame-top-level-sheet frame) width height))
+  (let ((sheet (frame-top-level-sheet frame)))
+    (%layout-sheet sheet width height)
+    (when (and (sheet-direct-mirror sheet) (not (typep sheet 'unmanaged-sheet-mixin)))
+      (note-size-limits-changed (port sheet) sheet))))
 
 (defun find-pane-of-type (parent type)
   "Returns a pane of `type' in the forest growing from `parent'."
@@ -1450,20 +1464,20 @@ frames and will not have focus.
 (defmethod frame-find-innermost-applicable-presentation
     ((frame standard-application-frame) input-context stream x y
      &key event)
-  (find-innermost-applicable-presentation input-context stream
-                                          x y
-                                          :frame frame :event event))
+  (if (typep event '(and device-event (not pointer-button-event)))
+      (find-innermost-applicable-presentation input-context stream x y
+                                             :frame frame :modifier-state (event-modifier-state event))
+      (find-innermost-applicable-presentation input-context stream x y
+                                             :frame frame :event event)))
 
 (defmethod frame-input-context-button-press-handler
     ((frame standard-application-frame)
      (stream output-recording-stream)
      button-press-event)
-  (let ((presentation (find-innermost-applicable-presentation
-                       *input-context*
-                       stream
+  (let ((presentation (frame-find-innermost-applicable-presentation
+                       frame *input-context* stream
                        (pointer-event-x button-press-event)
                        (pointer-event-y button-press-event)
-                       :frame frame
                        :event button-press-event)))
     (when presentation
       (throw-highlighted-presentation presentation
@@ -1490,13 +1504,10 @@ frames and will not have focus.
      (stream output-recording-stream)
      event)
   (let* ((input-context *input-context*)
-         (modifier (event-modifier-state event))
          (x (device-event-x event))
          (y (device-event-y event))
-         (presentation (find-innermost-applicable-presentation
-                        input-context stream x y
-                        :frame frame
-                        :modifier-state modifier)))
+         (presentation (frame-find-innermost-applicable-presentation
+                        frame input-context stream x y :event event)))
     (set-highlighted-presentation stream presentation)
     (frame-document-highlighted-presentation frame presentation input-context stream x y
                                              (frame-pointer-documentation-output frame))))

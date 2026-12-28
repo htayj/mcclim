@@ -95,6 +95,19 @@ methods used for event data and region arithmetic there must not wait for a prod
 
 The first combined run, including the queue cases, passed all 15 checks.
 
+## Input history while a program presents an object
+
+`Tests/locks/input.lisp` stops `present-to-string` in the comparison of a new entry
+with the previous one, or stops the predicate of either yank. Another process resets
+the history. Before, all three joins timed out. The comparison suppressed a push and
+the yanks returned entries the other process wanted to remove.
+
+The list of entries is not changed in place. Push and yank now take its head under the
+history lock, run the comparison or test **without** that lock, then check the head by
+identity before committing. Yank also checks the two cursor positions. If a check fails
+the operation starts again. Adding a separate kill must not hold an outer history lock
+around the push. Merging with the newest kill still runs under the lock.
+
 ## Limits of the audit
 
 These are source paths, not a proof that arbitrary methods, handlers or foreign libraries cannot

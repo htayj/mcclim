@@ -33,50 +33,139 @@
         (multiple-value-prog1 (funcall continuation stream)
           (stream-close-text-output-record stream))))))
 
+(defclass column-filling-stream (fundamental-character-output-stream)
+  ((target :initarg :target)
+   (width :initarg :width)
+   (breaks :initarg :breaks)
+   (hard-prefix :initarg :hard-prefix)
+   (soft-prefix :initarg :soft-prefix)
+   (column :initarg :column)
+   (separator :initform nil)
+   (word :initform (make-array 32 :element-type 'character :adjustable t :fill-pointer 0))))
+
+(defun column-fill-width (spec)
+  (etypecase spec
+    (real spec)
+    (character 1)
+    (string (length spec))
+    (function (length (with-output-to-string (out) (funcall spec out))))
+    (cons (destructuring-bind (amount unit) spec
+            (ecase unit
+              (:character amount)
+              (:line (* 80 amount)))))))
+
+(defun write-column-prefix (stream soft-p)
+  (with-slots (target hard-prefix soft-prefix column) stream
+    (let* ((prefix (if soft-p soft-prefix hard-prefix))
+           (text (etypecase prefix
+                   (null "")
+                   (string prefix)
+                   (function (with-output-to-string (out) (funcall prefix out soft-p))))))
+      (write-string text target)
+      (incf column (length text)))))
+
+(defun flush-column-word (stream)
+  (with-slots (target column word separator) stream
+    (when separator
+      (write-char separator target)
+      (incf column)
+      (setf separator nil))
+    (unless (zerop (length word))
+      (write-string word target)
+      (incf column (length word))
+      (setf (fill-pointer word) 0))))
+
+(defmethod stream-line-column ((stream column-filling-stream))
+  (with-slots (column word separator) stream
+    (+ column (length word) (if separator 1 0))))
+
+(defmethod stream-write-char ((stream column-filling-stream) char)
+  (with-slots (target column width breaks separator word) stream
+    (cond ((char= char #\Newline)
+           (flush-column-word stream)
+           (terpri target)
+           (setf column 0)
+           (write-column-prefix stream nil))
+          ((member char breaks)
+           (flush-column-word stream)
+           (setf separator char))
+          ;; Only the word after a separator can still move to the next line.
+          (separator
+           (vector-push-extend char word)
+           (when (> (+ column 1 (length word)) width)
+             (setf separator nil)
+             (terpri target)
+             (setf column 0)
+             (write-column-prefix stream t)
+             (flush-column-word stream)))
+          (t (write-char char target)
+             (incf column))))
+  char)
+
+(defmethod stream-finish-output ((stream column-filling-stream))
+  (flush-column-word stream)
+  (finish-output (slot-value stream 'target)))
+
+(defmethod stream-force-output ((stream column-filling-stream))
+  (flush-column-word stream)
+  (force-output (slot-value stream 'target)))
+
+(defmethod stream-clear-output ((stream column-filling-stream))
+  (with-slots (target word separator) stream
+    (setf (fill-pointer word) 0 separator nil)
+    (clear-output target)))
+
+(defun call-with-filled-output (stream continuation
+                                &key (fill-width '(80 :character)) (break-characters '(#\Space))
+                                  after-line-break (after-line-break-composed t)
+                                  after-line-break-initially (after-line-break-subsequent t))
+  (let ((target (encapsulating-stream-stream* stream))
+        (hard-prefix (and (or after-line-break-initially after-line-break-subsequent)
+                          after-line-break))
+        (soft-prefix (and after-line-break-subsequent after-line-break)))
+    (if (typep target 'filling-output-mixin)
+        (let ((old (after-line-break target))
+              (ink (medium-ink target))
+              (style (medium-text-style target)))
+          (labels ((write-prefix (out soft-p)
+                     (let ((prefix (if soft-p soft-prefix hard-prefix)))
+                       (when prefix
+                         (with-end-of-line-action (out :allow)
+                           (with-drawing-options (out :ink ink :text-style style)
+                             (etypecase prefix
+                               (string (write-string prefix out))
+                               (function (funcall prefix out soft-p))))))))
+                   (fresh (out soft-p)
+                     (when (and after-line-break-composed old) (funcall old out soft-p))
+                     (write-prefix out soft-p))
+                   (body (out)
+                     (when after-line-break-initially (write-prefix out nil))
+                     (funcall continuation stream)))
+            (declare (dynamic-extent #'body #'fresh))
+            (invoke-with-filling-output target #'body #'fresh
+                                        :fill-width fill-width :break-characters break-characters)))
+        (let* ((column (and (typep target 'fundamental-stream) (stream-line-column stream)))
+               (out (make-instance 'column-filling-stream
+                                   :target stream :width (column-fill-width fill-width)
+                                   :column (or column 0) :breaks break-characters
+                                   :hard-prefix hard-prefix :soft-prefix soft-prefix)))
+          (when after-line-break-initially (write-column-prefix out nil))
+          (unwind-protect (funcall continuation out)
+            (flush-column-word out))))))
+
 (defmacro filling-output ((&optional (stream t) &rest args
-                                  &key
-                                  fill-width
-                                  break-characters
-                                  after-line-break
-                                  (after-line-break-composed t)
-                                  (after-line-break-initially nil)
-                                  (after-line-break-subsequent t))
+                           &key fill-width break-characters after-line-break
+                             after-line-break-composed after-line-break-initially
+                             after-line-break-subsequent)
                           &body body)
-  (declare (ignore fill-width break-characters)
+  (declare (ignore fill-width break-characters after-line-break after-line-break-composed
+                   after-line-break-initially after-line-break-subsequent)
            #+sbcl (sb-ext:muffle-conditions sb-kernel:&optional-and-&key-in-lambda-list))
   (with-stream-designator (stream '*standard-output*)
-    (with-keywords-removed (args (:after-line-break
-                                  :after-line-break-composed
-                                  :after-line-break-initially
-                                  :after-line-break-subsequent))
-      (with-gensyms (continuation old-fresh-line-fn fresh-line-fn write-prefix ink text-style)
-        (once-only (after-line-break
-                    after-line-break-composed
-                    after-line-break-initially
-                    after-line-break-subsequent)
-          `(let ((,old-fresh-line-fn (after-line-break ,stream))
-                 (,ink (medium-ink ,stream))
-                 (,text-style (medium-text-style ,stream)))
-             (labels ((,write-prefix (,stream soft-newline-p)
-                        (with-end-of-line-action (,stream :allow) ; prevent infinite recursion
-                          (with-drawing-options (,stream :ink ,ink :text-style ,text-style)
-                            (etypecase ,after-line-break
-                              (null)
-                              (string   (write-string ,after-line-break ,stream))
-                              (function (funcall ,after-line-break ,stream soft-newline-p))))))
-                      (,continuation (,stream)
-                        (when ,after-line-break-initially
-                          (,write-prefix ,stream nil))
-                        (let ((,stream ,stream))
-                          ,@body))
-                      (,fresh-line-fn (,stream soft-newline-p)
-                        (when (and ,after-line-break-composed ,old-fresh-line-fn)
-                          (funcall ,old-fresh-line-fn ,stream soft-newline-p))
-                        (when (or ,after-line-break-subsequent
-                                  (and ,after-line-break-initially (null soft-newline-p)))
-                          (,write-prefix ,stream soft-newline-p))))
-               (declare (dynamic-extent #',continuation #',fresh-line-fn))
-               (invoke-with-filling-output ,stream #',continuation #',fresh-line-fn ,@args))))))))
+    (with-gensyms (continuation)
+      `(flet ((,continuation (,stream) ,@body))
+         (declare (dynamic-extent #',continuation))
+         (call-with-filled-output ,stream #',continuation ,@args)))))
 
 (defun stream-split-text-output-record (stream)
   "Close the text output record of STREAM and continue its line in a new one."
@@ -93,6 +182,7 @@
 (defgeneric invoke-with-indenting-output
     (stream continuation &key indent move-cursor)
   (:method (stream continuation &key indent (move-cursor t))
+    (require-recording-stream stream)
     (stream-split-text-output-record stream)
     (let ((left-margin (copy-list (getf (stream-text-margins stream) :left)))
           (line-beginning (stream-cursor-initial-position stream)))
@@ -101,15 +191,23 @@
                (parse-space stream indent :horizontal)))
       (with-temporary-margins (stream :left left-margin :move-cursor move-cursor)
         (flet ((fix-cursor-position (from-value to-value)
+                 "Whether the cursor was at FROM-VALUE and has moved."
                  ;; We purposefully bypass the protocol to adjust
                  ;; cursor-position. Roundabout way with accessors is
                  ;; possible but obfuscates the intent. -- jd 2019-03-07
                  (when (= (stream-cursor-position stream) from-value)
-                   (setf (slot-value (stream-text-cursor stream) 'x) to-value))))
-          (fix-cursor-position line-beginning (second left-margin))
-          (unwind-protect (multiple-value-prog1 (funcall continuation stream)
-                            (stream-split-text-output-record stream))
-            (fix-cursor-position (second left-margin) line-beginning)))))))
+                   (setf (slot-value (stream-text-cursor stream) 'x) to-value)
+                   t))
+               (line () (nth-value 1 (stream-cursor-position stream))))
+          (letf (((cursor-used-line (stream-text-cursor stream))
+                  (if (and (not (line-used-p stream))
+                           (fix-cursor-position line-beginning (second left-margin)))
+                      nil
+                      (line))))
+            (unwind-protect (multiple-value-prog1 (funcall continuation stream)
+                              (stream-split-text-output-record stream))
+              (unless (line-used-p stream)
+                (fix-cursor-position (second left-margin) line-beginning)))))))))
 
 (defmacro indenting-output ((stream indentation &rest args &key move-cursor) &body body)
   (declare (ignore move-cursor))
