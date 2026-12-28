@@ -78,7 +78,7 @@ method of its own is in appendix A and not repeated here.
 | `destroy-port (port)` | an `:around` method of the core forgets the port, ends its frames while the connection still works, marks the port dead and waits for the end of the event process. Then it calls the methods of the backend, which close the connection. In the event process itself they are called after its loop. A backend whose events arrive in a process of its own adds it to `port-processes`. Frames are disowned, as in Franz | may | any |
 | `process-next-event (port &key wait-function timeout)` | `t` after one event was distributed; `nil :timeout`; `nil :wait-function` when the function returned true. `timeout` is in seconds. For each event it calls `distribute-event`. An `:around` method of `basic-port` turns a lost connection into `port-terminated` | must for input | E; the reading process when `*multiprocessing-p*` is false |
 | `port-connection-lost-p (port condition)` | whether the condition means the connection is gone. Default `nil`. An internal name | may | E and any |
-| `port-force-output (port)` | flush. Default nothing. Called before every read of an event queue | may | any |
+| `port-force-output (port)` | flush. Default nothing. Called before every read of an event queue, and after a repaint in a process that does not read the queue of the window | may | any |
 | `port-modifier-state (port)` | the modifier bits now | must for input | any |
 | `port-pointer`, initarg `:pointer` | the one pointer of the port | must for input | any |
 | `port-all-font-families (port &key invalidate-cache)` and the `font-family-*`, `font-face-*` readers | default: three families of fixed sizes | may | F |
