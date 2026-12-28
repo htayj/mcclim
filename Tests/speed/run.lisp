@@ -12,5 +12,10 @@
   (with-compilation-unit ()
     (dolist (name '("measure.lisp" "actions.lisp" "limits.lisp"))
       (load (merge-pathnames name *load-truename*))))
+  (let ((image (uiop:getenvp "MCCLIM_SPEED_SAVE")))
+    (when image
+      (handler-bind ((warning #'muffle-warning))
+        (asdf:load-system "mcclim/prepare-image"))
+      (uiop:symbol-call "CLIM-SPEED" "SAVE-IMAGE" image)))
   (uiop:symbol-call "CLIM-SPEED" "MAIN"))
 (end-run t)

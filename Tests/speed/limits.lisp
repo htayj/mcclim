@@ -11,6 +11,10 @@ next picture lags behind the hand.")
 (defconstant +answers-command+ 100
   "Up to a tenth of a second an answer seems to come from the user's own action.")
 
+(defconstant +adds-to-start+ 400
+  "Loading McCLIM takes 2 s or more. A wait that becomes longer by less than a fifth seems the
+same.")
+
 (defvar *when-dialog-waits* nil)
 
 ;;; Windows
@@ -29,9 +33,20 @@ next picture lags behind the hand.")
       (destroy-frame frame))))
 
 ;;; This is the first action, as it must find a fresh Lisp.
-(define-action "Open the first window of a program"
-    (:limit +answers-command+ :hourly 1 :repetitions 1 :warm-up 0)
+(define-action "Open the first window of a program in a fresh Lisp"
+    (:limit +adds-to-start+ :hourly 1 :repetitions 1 :warm-up 0)
   (open-windows))
+
+(define-action "Open the first window of a program in a saved image"
+    (:limit +answers-command+ :hourly 1 :repetitions 1 :warm-up 0 :saved t)
+  (open-windows))
+
+(defun save-image (file)
+  "Save an image that has opened the window before, as Documentation/Fork/reports/first-time.md
+recommends to programs."
+  (uiop:symbol-call "CLIM-EXTENSIONS" "PREPARE-FOR-SAVE"
+                    :server-path (list (chosen-backend)) :frame-class 'speed-command)
+  (sb-ext:save-lisp-and-die file))
 
 (define-action "Open another window"
     (:limit +answers-command+ :hourly 10 :repetitions 12)
@@ -248,7 +263,8 @@ more, less than the libraries and the image that it began with.")
 only take longer."
   (let ((*long-text* 1000))
     (dolist (action (remove-if-not #'action-limit *actions*))
-      (unless (or (zerop (action-warm-up action))
+      (unless (or (action-saved action)
+                  (zerop (action-warm-up action))
                   (search " 1000 " (action-name action)))
         (let* ((action (make-action :name (action-name action)
                                     :function (action-function action)

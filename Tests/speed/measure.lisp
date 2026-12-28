@@ -17,7 +17,7 @@
   name function repetitions
   (warm-up +warm-up+)
   ;; Those of limits.lisp only
-  limit hourly)
+  limit hourly saved)
 
 (defmacro define-action (name (&rest options &key (repetitions 10) &allow-other-keys)
                          &body body)
@@ -242,10 +242,16 @@
                                  (substitute #\Space #\Newline (princ-to-string condition)))))))
 
 (defun chosen-actions ()
-  "Those of actions.lisp to compare two checkouts, or those of limits.lisp."
-  (let ((actions (remove-if-not (if (uiop:getenvp "MCCLIM_SPEED_LIMITS")
-                                    #'action-limit
-                                    (complement #'action-limit))
+  "Those of actions.lisp to compare two checkouts, or those of limits.lisp. In a saved image
+only those that are for it."
+  (let ((actions (remove-if-not (cond ((uiop:getenvp "MCCLIM_SPEED_SAVED")
+                                       #'action-saved)
+                                      ((uiop:getenvp "MCCLIM_SPEED_LIMITS")
+                                       (lambda (action)
+                                         (and (action-limit action)
+                                              (not (action-saved action)))))
+                                      (t
+                                       (complement #'action-limit)))
                                 *actions*))
         (names (remove "" (uiop:split-string (or (uiop:getenv "MCCLIM_SPEED_ACTIONS") "")
                                              :separator ";")
@@ -256,13 +262,16 @@
                        actions)
         actions)))
 
+(defun chosen-backend ()
+  (alexandria:make-keyword (string-upcase (uiop:getenv "MCCLIM_SPEED_BACKEND"))))
+
 (defun main ()
   ;; What a user feels includes the garbage collector as SBCL sets it up.
   (unless (uiop:getenvp "MCCLIM_SPEED_LIMITS")
     (setf (sb-ext:bytes-consed-between-gcs) (* 200 1024 1024)))
   (setf clim-sys:*multiprocessing-p* nil)
   (setf mcclim-truetype::*dpi* 96)
-  (let ((backend (alexandria:make-keyword (string-upcase (uiop:getenv "MCCLIM_SPEED_BACKEND")))))
+  (let ((backend (chosen-backend)))
     (cond ((eq backend :sdl2)
            (set (uiop:find-symbol* "*MULTIPROCESSING-P*" "MCCLIM-SDL2") nil)
            ;; As in the thread that the backend starts otherwise.
