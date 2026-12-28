@@ -234,8 +234,8 @@
                           (/ (gethash measure **counts** 0) +counted+ 1.0))))
 
 (defun call-reporting-failure (action stream function)
-  (handler-case (funcall function action stream)
-    (error (condition)
+  (handler-case (sb-ext:with-timeout 300 (funcall function action stream))
+    ((or error sb-ext:timeout) (condition)
       (format t "~&~A failed: ~A~%" (action-name action) condition)
       (write-measure stream action "failed"
                      (substitute #\Space #\Tab
@@ -263,10 +263,17 @@
   (setf clim-sys:*multiprocessing-p* nil)
   (setf mcclim-truetype::*dpi* 96)
   (let ((backend (alexandria:make-keyword (string-upcase (uiop:getenv "MCCLIM_SPEED_BACKEND")))))
-    (when (eq backend :sdl2)
-      (set (uiop:find-symbol* "*MULTIPROCESSING-P*" "MCCLIM-SDL2") nil))
-    (setf climi::*default-server-path* (list backend)
-          *port* (find-port :server-path (list backend))))
+    (cond ((eq backend :sdl2)
+           (set (uiop:find-symbol* "*MULTIPROCESSING-P*" "MCCLIM-SDL2") nil)
+           ;; As in the thread that the backend starts otherwise.
+           (float-features:with-float-traps-masked t
+             (measure-backend backend)))
+          (t
+           (measure-backend backend)))))
+
+(defun measure-backend (backend)
+  (setf climi::*default-server-path* (list backend)
+        *port* (find-port :server-path (list backend)))
   (with-open-file (stream (uiop:getenv "MCCLIM_SPEED_RESULT")
                           :direction :output :if-exists :supersede)
     (dolist (action (chosen-actions))

@@ -20,7 +20,10 @@
 (defun show-frame (frame)
   "What the command loop does after each command."
   (redisplay-frame-panes frame)
-  (climi::force-frame-output frame))
+  (map-over-sheets (lambda (sheet)
+                     (when (typep sheet 'clim-stream-pane)
+                       (force-output sheet)))
+                   (frame-top-level-sheet frame)))
 
 (define-application-frame speed-pane ()
   ((display :initarg :display :initform nil :reader speed-display)
@@ -273,7 +276,7 @@
 
 (defun move-pointer (pane x y)
   "Move the pointer of the server, as the handler of a motion asks for its place."
-  (stream-set-pointer-position pane x y)
+  (climi::set-sheet-pointer-position pane (port-pointer (port pane)) x y)
   (finish-requests)
   (loop while (read-gesture :stream pane :timeout 0)))
 

@@ -11,6 +11,8 @@ next picture lags behind the hand.")
 (defconstant +answers-command+ 100
   "Up to a tenth of a second an answer seems to come from the user's own action.")
 
+(defvar *when-dialog-waits* nil)
+
 ;;; Windows
 
 (defun open-windows ()
@@ -62,54 +64,48 @@ next picture lags behind the hand.")
   (with-frame (frame 'speed-pane)
     (catch 'dialog-left
       (let ((*when-dialog-waits* #'type-into-dialog))
-        (ask-questions (find-pane-named frame 'output) :initially-select-query-identifier 0)))))
+        (ask-questions (find-pane-named frame 'output))))))
 
 ;;; Dialogs and menus
-
-(defvar *when-dialog-waits* nil)
 
 (defmethod read-frame-command :before ((frame climi::accept-values) &key &allow-other-keys)
   "The dialog has been drawn."
   (when *when-dialog-waits*
     (funcall *when-dialog-waits* frame)))
 
-(defun ask-questions (pane &rest options)
-  (apply #'climi::invoke-accepting-values pane
-         (lambda (stream)
-           (dotimes (index 8)
-             (accept 'string :stream stream :prompt (format nil "Question ~D" index)
-                             :default "an answer" :query-identifier index)
-             (terpri stream)))
-         :own-window t options))
+(defun ask-questions (pane)
+  (accepting-values (pane :own-window t)
+    (dotimes (index 8)
+      (accept 'string :stream pane :prompt (format nil "Question ~D" index)
+                      :default "an answer" :query-identifier index)
+      (terpri pane))))
 
-(defun dialog-text ()
-  "What is in the field that has the keyboard."
-  (let ((stream climi::*accepting-values-stream*))
-    (when stream
-      (let ((editor (climi::av-query-prompt (climi::selected-query stream))))
-        (when editor
-          (coerce (stream-input-buffer editor) 'string))))))
+(defun first-text-field (frame)
+  (map-over-sheets (lambda (sheet)
+                     (when (typep sheet 'text-field)
+                       (return-from first-text-field sheet)))
+                   (frame-top-level-sheet frame)))
 
 (defun type-into-dialog (frame)
-  "The field asks for the keyboard by an event that is in the queue already. So what is
-queued now runs while the field reads its input."
+  "The loop of the dialog reads each key, and after it the event that ends the repetition."
   (setf *when-dialog-waits* nil)
-  (let ((sheet (frame-standard-output frame))
+  (let ((field (first-text-field frame))
         (index -1))
     (labels ((next ()
                (when (>= index 0)
                  (end-repetition index))
                (incf index)
                (when (= index (wanted-repetitions))
-                 (assert (search (make-string index :initial-element #\a) (dialog-text)))
+                 (assert (search (make-string index :initial-element #\a)
+                                 (gadget-value field)))
                  (throw 'dialog-left nil))
                (settle)
                (begin-repetition index)
-               (queue-event sheet (make-key-press sheet :a #\a))
+               (queue-event field (make-key-press field :a #\a))
                (queue-next))
              (queue-next ()
-               (queue-event sheet (make-instance 'climi::lambda-event
-                                                 :sheet sheet :thunk #'next))))
+               (queue-event field (make-instance 'climi::lambda-event
+                                                 :sheet field :thunk #'next))))
       (queue-next))))
 
 (define-action "Open a dialog of 8 questions"
@@ -132,8 +128,11 @@ queued now runs while the field reads its input."
       (dotimes (index (wanted-repetitions))
         (settle)
         (begin-repetition index)
-        (let ((*when-menu-shown* (lambda () (end-repetition index))))
-          (menu-choose items :associated-window (find-pane-named frame 'output)))))))
+        (catch 'menu-left
+          (let ((*when-menu-shown* (lambda ()
+                                     (end-repetition index)
+                                     (throw 'menu-left nil))))
+            (menu-choose items :associated-window (find-pane-named frame 'output))))))))
 
 ;;; The pointer
 
@@ -171,15 +170,17 @@ queued now runs while the field reads its input."
 
 ;;; Scrolling
 
+(defvar *long-text* 10000 "Lines")
+
 (defun display-long-text (frame pane)
   (declare (ignore frame))
-  (write-lines pane 10000))
+  (write-lines pane *long-text*))
 
 (defun scroll-in-steps (display step)
   (with-frame (frame 'speed-pane :display display)
     (let ((pane (find-pane-named frame 'output)))
       (repeat (index)
-        (scroll-to pane (* step (1+ index)))))))
+        (scroll-to pane (mod (* step (1+ index)) 12000))))))
 
 (define-action "Scroll 10,000 lines by a line"
     (:limit +follows-hand+ :hourly 1000 :repetitions 60)
@@ -243,21 +244,22 @@ queued now runs while the field reads its input."
 more, less than the libraries and the image that it began with.")
 
 (defun work-for-an-hour ()
-  "Do each action as often as a user does, 200 times in a window at most. The large variants
+  "Do each action as often as a user does, 500 times in a window at most. The large variants
 only take longer."
-  (dolist (action (remove-if-not #'action-limit *actions*))
-    (unless (or (zerop (action-warm-up action))
-                (search " 1000 " (action-name action)))
-      (let* ((action (make-action :name (action-name action)
-                                  :function (action-function action)
-                                  :hourly (action-hourly action)))
-             (*action* action)
-             (*mode* :time))
-        (loop for left = (action-hourly action) then (- left 200)
-              while (plusp left)
-              do (setf (action-repetitions action) (min left 200)
-                       *times* '() *processor-times* '())
-                 (funcall (action-function action)))))))
+  (let ((*long-text* 1000))
+    (dolist (action (remove-if-not #'action-limit *actions*))
+      (unless (or (zerop (action-warm-up action))
+                  (search " 1000 " (action-name action)))
+        (let* ((action (make-action :name (action-name action)
+                                    :function (action-function action)
+                                    :hourly (action-hourly action)))
+               (*action* action)
+               (*mode* :time))
+          (loop for left = (action-hourly action) then (- left 500)
+                while (plusp left)
+                do (setf (action-repetitions action) (min left 500)
+                         *times* '() *processor-times* '())
+                   (funcall (action-function action))))))))
 
 (defun lisp-memory ()
   (sb-ext:gc :full t)
@@ -291,6 +293,7 @@ only take longer."
              (write-measure stream action "total" after))))
     (with-frame (frame 'speed-command)
       (work-for-an-hour)
+      (format t "~&The first hour of work is over~%")
       (let ((lisp (lisp-memory)) (other (other-memory)))
         (work-for-an-hour)
         (write-growth "Lisp heap" lisp (lisp-memory))

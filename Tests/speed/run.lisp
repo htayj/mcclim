@@ -3,6 +3,7 @@
 
 (handler-bind ((warning #'muffle-warning))
   (asdf:load-system "mcclim")
+  (asdf:load-system "mcclim-raster-image")
   (when (equal (uiop:getenv "MCCLIM_SPEED_BACKEND") "sdl2")
     (asdf:load-system "mcclim-sdl2")))
 (assert-loaded-from-checkout)
