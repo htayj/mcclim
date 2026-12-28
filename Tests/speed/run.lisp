@@ -9,7 +9,7 @@
 
 (unless (uiop:getenvp "MCCLIM_SPEED_BUILD")
   (with-compilation-unit ()
-    (dolist (name '("measure.lisp" "actions.lisp"))
+    (dolist (name '("measure.lisp" "actions.lisp" "limits.lisp"))
       (load (merge-pathnames name *load-truename*))))
   (uiop:symbol-call "CLIM-SPEED" "MAIN"))
 (end-run t)

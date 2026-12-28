@@ -192,8 +192,12 @@
       (menu-choose (loop for index below 40 collect (format nil "item ~D" index))
                    :associated-window (find-pane-named frame 'output)))))
 
+(defvar *when-menu-shown* nil)
+
 (defmethod climi::enable-menu :after ((pane climi::menu-pane))
   "Nobody is there to close the menu."
+  (when *when-menu-shown*
+    (funcall *when-menu-shown*))
   (queue-event pane (make-key-press pane :escape #\Escape)))
 
 (defun make-key-press (sheet name character)

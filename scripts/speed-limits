@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/speed-limits [--rounds N] [--backends LIST] [--actions LIST]
+                            [--no-memory] [--results DIR] [--summary FILE] [BASE]
+
+Measures what a user feels, the actions in Tests/speed/limits.lisp, and compares each
+with the time that it may take: 16 ms for what follows the mouse or a key, 100 ms for a
+command. Prints which limits do not hold, those that a user notices most first. Exits 1 if
+one does not hold or an action fails, and 2 if a build or a measurement stopped.
+
+BASE, a commit or a directory with a checkout, is measured in turn with this checkout and
+shown beside it. Without BASE only this checkout is measured.
+
+  --rounds N       measure each side in N fresh Lisps, 5 by default
+  --backends LIST  some of clx-ttf, clx-fb and sdl2, separated by spaces; all by default.
+                   clx-fb draws into a raster image and shows that
+  --actions LIST   only the actions with these names, separated by semicolons
+  --no-memory      leave out the two hours of work after which the memory is measured
+  --results DIR    keep the numbers of each round in DIR, which must be empty
+  --summary FILE   append the report to FILE as well
+
+The times are those of this machine. Nothing else should run on it.
+USAGE
+}
+
+rounds=5 backends="clx-ttf sdl2 clx-fb" memory=1 results= summary=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --rounds) rounds=${2:?--rounds needs a number}; shift 2 ;;
+    --backends) backends=${2:?--backends needs names}; shift 2 ;;
+    --actions) export MCCLIM_SPEED_ACTIONS=${2:?--actions needs names}; shift 2 ;;
+    --no-memory) memory=; shift ;;
+    --results) results=${2:?--results needs a directory}; shift 2 ;;
+    --summary) summary=${2:?--summary needs a file}; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    -*) usage >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+[ $# -le 1 ] || { usage >&2; exit 2; }
+[[ $rounds =~ ^[1-9][0-9]*$ ]] || { echo "--rounds needs a positive number" >&2; exit 2; }
+for backend in $backends; do
+  case "$backend" in
+    clx-ttf|clx-fb|sdl2) ;;
+    *) echo "Unknown backend $backend" >&2; exit 2 ;;
+  esac
+done
+
+source "$(dirname "${BASH_SOURCE[0]}")/environment.sh"
+
+speed=$MCCLIM_ROOT/Tests/speed
+declare -A tree fasls
+sides=(candidate)
+tree[candidate]=$MCCLIM_ROOT
+fasls[candidate]=$build_cache/speed-$(printf %s "$MCCLIM_ROOT" | sha256sum | cut -c1-16)
+if [ $# -eq 1 ]; then
+  sides=(base candidate)
+  if [ -d "$1" ]; then
+    tree[base]=$(cd "$1" && pwd -P)
+    fasls[base]=$build_cache/speed-$(printf %s "${tree[base]}" | sha256sum | cut -c1-16)
+  else
+    commit=$(git -C "$MCCLIM_ROOT" rev-parse --verify "$1^{commit}") || exit 2
+    fasls[base]=$build_cache/speed-$commit
+    tree[base]=$scratch/base
+    mkdir "${tree[base]}"
+    git -C "$MCCLIM_ROOT" archive "$commit" | tar -x -C "${tree[base]}"
+  fi
+fi
+
+results=${results:-$scratch/results}
+mkdir -p "$results"
+[ -z "$(ls -A "$results")" ] || { echo "$results is not empty" >&2; exit 2; }
+results=$(cd "$results" && pwd -P)
+export MCCLIM_SPEED_LIMITS=1
+
+# SIDE NAME COMMAND...: load run.lisp with the McCLIM of SIDE
+lisp() {
+  local side=$1 end=$scratch/end-$2
+  shift 2
+  MCCLIM_ROOT=${tree[$side]} CL_SOURCE_REGISTRY="${tree[$side]}//" MCCLIM_RUN_END=$end \
+    ASDF_OUTPUT_TRANSLATIONS="${tree[$side]}:${fasls[$side]}" \
+    "$@" sbcl --noinform --no-sysinit --no-userinit --non-interactive \
+    --load "$speed/run.lisp" && [ -s "$end" ]
+}
+
+for side in "${sides[@]}"; do
+  mkdir -p "${fasls[$side]}"
+  # That of SDL2 loads the systems of all three.
+  MCCLIM_SPEED_BACKEND=sdl2 MCCLIM_SPEED_BUILD=1 \
+    lisp "$side" "build-$side" env > "$scratch/build-$side.log" 2>&1 || {
+    tail -n 40 "$scratch/build-$side.log"
+    echo "The build of the $side failed"
+    exit 2
+  }
+done
+
+measure() {
+  local backend=$1 side=$2 round=$3 log=$results/$1/$2-$3.log
+  MCCLIM_SPEED_BACKEND=$backend MCCLIM_SPEED_RESULT="$results/$backend/$side-$round.tsv" \
+    MCCLIM_SPEED_COUNT=$([ "$round" -gt 1 ] || echo "$memory") \
+    lisp "$side" "$backend-$side-$round" \
+    xvfb-run -a -s '-r -noreset -nolisten tcp -screen 0 1280x900x24' > "$log" 2>&1 || {
+    tail -n 40 "$log"
+    echo "The measurement of the $side with $backend stopped before its end"
+    exit 2
+  }
+}
+
+for backend in $backends; do
+  mkdir "$results/$backend"
+  for round in $(seq "$rounds"); do
+    # The side that goes first changes, so that a machine that slows down harms both.
+    if [ $((round % 2)) -eq 1 ]; then order=("${sides[@]}"); else order=(candidate "${sides[@]:0:${#sides[@]}-1}"); fi
+    for side in "${order[@]}"; do
+      measure "$backend" "$side" "$round"
+    done
+  done
+done
+
+status=0
+MCCLIM_SPEED_BACKENDS=$backends MCCLIM_SPEED_RESULTS=$results run_to_end \
+  sbcl --noinform --no-sysinit --no-userinit --non-interactive \
+  --load "$speed/report-limits.lisp" > "$results/report.md" || status=$?
+cat "$results/report.md"
+[ -s "$MCCLIM_RUN_END" ] || { echo "The report failed"; exit 2; }
+if [ -n "$summary" ]; then
+  cat "$results/report.md" >> "$summary"
+fi
+exit "$status"

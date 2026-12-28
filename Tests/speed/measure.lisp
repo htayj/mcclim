@@ -11,15 +11,21 @@
 (defvar *port* nil)
 (defvar *actions* '())
 
-(defstruct (action (:copier nil))
-  name function repetitions)
+(defconstant +warm-up+ 2)
 
-(defmacro define-action (name (&key (repetitions 10)) &body body)
+(defstruct (action (:copier nil))
+  name function repetitions
+  (warm-up +warm-up+)
+  ;; Those of limits.lisp only
+  limit hourly)
+
+(defmacro define-action (name (&rest options &key (repetitions 10) &allow-other-keys)
+                         &body body)
   "BODY prepares what is needed and calls REPEAT, which measures its own body."
   `(setf *actions*
          (append (remove ,name *actions* :key #'action-name :test #'string=)
-                 (list (make-action :name ,name :repetitions ,repetitions
-                                    :function (lambda () ,@body))))))
+                 (list (make-action ,@options :name ,name :repetitions ,repetitions
+                                              :function (lambda () ,@body))))))
 
 ;;; Input and output
 
@@ -125,7 +131,8 @@
 (defvar *processor-times* '())
 (defvar *processor-time-before* 0)
 
-(defconstant +warm-up+ 2)
+(defvar *first-time* nil)
+
 (defconstant +counted+ 2)
 
 (defun clock (name)
@@ -142,12 +149,13 @@
   (clock sb-unix:clock-process-cputime-id))
 
 (defun wanted-repetitions ()
-  (+ +warm-up+ (ecase *mode*
-                 (:time (action-repetitions *action*))
-                 (:count +counted+))))
+  (+ (action-warm-up *action*)
+     (ecase *mode*
+       (:time (action-repetitions *action*))
+       (:count +counted+))))
 
 (defun begin-repetition (index)
-  (when (>= index +warm-up+)
+  (when (>= index (action-warm-up *action*))
     (setf **counting** (eq *mode* :count)))
   (setf *bytes-before* (sb-ext:get-bytes-consed)
         *processor-time-before* (processor-time)
@@ -159,7 +167,9 @@
         (processor-time (- (processor-time) *processor-time-before*))
         (bytes (- (sb-ext:get-bytes-consed) *bytes-before*)))
     (setf **counting** nil)
-    (when (>= index +warm-up+)
+    (when (zerop index)
+      (setf *first-time* time))
+    (when (>= index (action-warm-up *action*))
       (push time *times*)
       (push processor-time *processor-times*)
       (incf *bytes* bytes))))
@@ -195,7 +205,7 @@
     (clrhash **counts**)
     (sb-ext:gc)
     (funcall (action-function action))
-    (assert (= (length *times*) (- (wanted-repetitions) +warm-up+)) ()
+    (assert (= (length *times*) (- (wanted-repetitions) (action-warm-up action))) ()
             "~A was measured ~D times" (action-name action) (length *times*))
     (values *times* *processor-times* *bytes*)))
 
@@ -207,6 +217,15 @@
              (write-measure stream action (format nil "median ~A" name)
                             (milliseconds (median values))))
     (write-measure stream action "bytes" (round bytes (length times)))))
+
+(defun measure-against-limit (action stream)
+  "Write each time by itself: the report wants the slow ones too."
+  (write-measure stream action "limit" (action-limit action))
+  (write-measure stream action "hourly" (action-hourly action))
+  (let ((times (run-action action :time)))
+    (write-measure stream action "first" (milliseconds *first-time*))
+    (dolist (time (reverse times))
+      (write-measure stream action "value" (milliseconds time)))))
 
 (defun count-action (action stream)
   (run-action action :count)
@@ -223,17 +242,24 @@
                                  (substitute #\Space #\Newline (princ-to-string condition)))))))
 
 (defun chosen-actions ()
-  (let ((names (remove "" (uiop:split-string (or (uiop:getenv "MCCLIM_SPEED_ACTIONS") "")
+  "Those of actions.lisp to compare two checkouts, or those of limits.lisp."
+  (let ((actions (remove-if-not (if (uiop:getenvp "MCCLIM_SPEED_LIMITS")
+                                    #'action-limit
+                                    (complement #'action-limit))
+                                *actions*))
+        (names (remove "" (uiop:split-string (or (uiop:getenv "MCCLIM_SPEED_ACTIONS") "")
                                              :separator ";")
                        :test #'string=)))
     (if names
         (remove-if-not (lambda (action)
                          (member (action-name action) names :test #'string=))
-                       *actions*)
-        *actions*)))
+                       actions)
+        actions)))
 
 (defun main ()
-  (setf (sb-ext:bytes-consed-between-gcs) (* 200 1024 1024))
+  ;; What a user feels includes the garbage collector as SBCL sets it up.
+  (unless (uiop:getenvp "MCCLIM_SPEED_LIMITS")
+    (setf (sb-ext:bytes-consed-between-gcs) (* 200 1024 1024)))
   (setf clim-sys:*multiprocessing-p* nil)
   (setf mcclim-truetype::*dpi* 96)
   (let ((backend (alexandria:make-keyword (string-upcase (uiop:getenv "MCCLIM_SPEED_BACKEND")))))
@@ -245,10 +271,15 @@
                           :direction :output :if-exists :supersede)
     (dolist (action (chosen-actions))
       (let ((start (elapsed-time)))
-        (call-reporting-failure action stream #'measure-action)
+        (call-reporting-failure action stream (if (action-limit action)
+                                                  #'measure-against-limit
+                                                  #'measure-action))
         (format t "~&~A: ~,1F s~%" (action-name action)
                 (/ (milliseconds (- (elapsed-time) start)) 1000))))
     (when (uiop:getenvp "MCCLIM_SPEED_COUNT")
-      (install-counters)
-      (dolist (action (chosen-actions))
-        (call-reporting-failure action stream #'count-action)))))
+      (cond ((uiop:getenvp "MCCLIM_SPEED_LIMITS")
+             (measure-memory stream))
+            (t
+             (install-counters)
+             (dolist (action (chosen-actions))
+               (call-reporting-failure action stream #'count-action)))))))
