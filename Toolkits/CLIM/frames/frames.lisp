@@ -575,9 +575,10 @@ it."
   (leave-ended-frame (pane-frame sheet)))
 
 (defun wake-ended-frame (frame)
-  (when (frame-process frame)
+  (when-let ((process (frame-process frame)))
     (let ((sheet (frame-top-level-sheet frame)))
-      (event-unread sheet (make-instance 'frame-ended-event :sheet sheet)))))
+      (wake-queue-reader (sheet-event-queue sheet) process
+                         (make-instance 'frame-ended-event :sheet sheet)))))
 
 (defmethod frame-error-output ((frame application-frame))
   (or (slot-value frame 'error-pane)

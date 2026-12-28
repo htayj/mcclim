@@ -363,9 +363,36 @@ sheet is not grafted: then only a scheduled event can still arrive."
               :accessor queue-processes
               :documentation "Condition variable for waiting processes")
    (waiters :initform 0 :accessor queue-waiters)
+   (wakeups :initform nil :accessor queue-wakeups
+            :documentation "An alist of processes and their private wakeups, newest first.")
    (schedule-lock :initform (make-lock "Event queue schedule")
                   :reader schedule-queue-lock
                   :documentation "Protects SCHEDULE-TIME and SCHEDULE slots.")))
+
+(defun wake-queue-reader (queue process event)
+  (if (typep queue 'concurrent-queue)
+      (with-lock-held ((queue-lock queue))
+        (if-let ((entry (assoc process (queue-wakeups queue))))
+          (push event (cdr entry))
+          (push (list process event) (queue-wakeups queue)))
+        ;; Only one reader can use this wakeup. Notify all current waiters before
+        ;; any can reacquire the lock and go back to sleep.
+        (loop repeat (queue-waiters queue) do (condition-notify (queue-processes queue))))
+      (queue-prepend queue event)))
+
+(defun reader-wakeups (queue)
+  (when-let ((wakeups (queue-wakeups queue)))
+    (assoc (current-process) wakeups)))
+
+(defun reader-head (queue)
+  (or (cdr (reader-wakeups queue)) (queue-head queue)))
+
+(defun read-for-current-process (queue)
+  (if-let ((entry (reader-wakeups queue)))
+    (prog1 (pop (cdr entry))
+      (unless (cdr entry)
+        (setf (queue-wakeups queue) (delete entry (queue-wakeups queue)))))
+    (%queue-read queue)))
 
 (defun wait-for-queue-change (queue delay)
   (let ((returned nil))
@@ -382,7 +409,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (loop
     (check-schedule queue)
     (with-lock-held ((queue-lock queue))
-      (if-let ((result (%queue-read queue)))
+      (if-let ((result (read-for-current-process queue)))
         (return result)
         (wait-for-queue-change queue (compute-decay nil (event-schedule-time queue)))))))
 
@@ -390,13 +417,17 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (do-port-force-output queue)
   (check-schedule queue)
   (with-lock-held ((queue-lock queue))
-    (%queue-drain queue)))
+    (if-let ((entry (reader-wakeups queue)))
+      (progn
+        (setf (queue-wakeups queue) (delete entry (queue-wakeups queue)))
+        (nconc (cdr entry) (%queue-drain queue)))
+      (%queue-drain queue))))
 
 (defmethod queue-read-no-hang ((queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
   (with-lock-held ((queue-lock queue))
-    (%queue-read queue)))
+    (read-for-current-process queue)))
 
 (defun wait-for-queued-event (queue timeout wait-function readp)
   (do-port-force-output queue)
@@ -409,10 +440,10 @@ sheet is not grafted: then only a scheduled event can still arrive."
            (when (maybe-funcall wait-function)
              (return (values nil :wait-function)))
            (with-lock-held (lock)
-             (when (queue-head queue)
+             (when (reader-head queue)
                (unless readp (return t))
                (setf pass-wakeup nil)
-               (return (%queue-read queue)))
+               (return (read-for-current-process queue)))
              (when (and deadline (> (now) deadline))
                (return (values nil :timeout)))
              (let ((delay (compute-decay deadline (event-schedule-time queue))))
@@ -444,13 +475,13 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (do-port-force-output queue)
   (check-schedule queue)
   (with-lock-held ((queue-lock queue))
-    (first (queue-head queue))))
+    (first (reader-head queue))))
 
 (defmethod queue-peek-if (predicate (queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
   (find-if predicate (with-lock-held ((queue-lock queue))
-                       (copy-list (queue-head queue)))))
+                       (append (cdr (reader-wakeups queue)) (copy-list (queue-head queue))))))
 
 (defmethod queue-peek-discarding (predicate (queue concurrent-queue))
   (do-port-force-output queue)
@@ -459,15 +490,15 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (loop
     (multiple-value-bind (head item)
         (with-lock-held ((queue-lock queue))
-          (let ((head (queue-head queue)))
+          (let ((head (reader-head queue)))
             (values head (first head))))
       (unless head (return nil))
       (let ((keep (funcall predicate item)))
         (with-lock-held ((queue-lock queue))
-          (when (and (eq head (queue-head queue)) (eq item (first head)))
+          (when (and (eq head (reader-head queue)) (eq item (first head)))
             (if keep
                 (return item)
-                (%queue-read queue))))))))
+                (read-for-current-process queue))))))))
 
 (defmethod queue-listen-or-wait ((queue concurrent-queue) timeout wait-function)
   (wait-for-queued-event queue timeout wait-function nil))
@@ -476,7 +507,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (do-port-force-output queue)
   (check-schedule queue)
   (with-lock-held ((queue-lock queue))
-    (not (null (queue-head queue)))))
+    (not (null (reader-head queue)))))
 
 (defmethod check-schedule :around ((queue concurrent-queue))
   (with-lock-held ((schedule-queue-lock queue))
