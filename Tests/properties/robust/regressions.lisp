@@ -111,3 +111,7 @@
     robust.frame.lookup-controls-hover-and-press
   ((:ptranslator (:ptype :integer) (:ptype :real) 1 :select t t 0))
   ((:integer 16)) (:real) 3 7 #.+shift-key+)
+
+(define-regression robust.raster.document-equals-fresh-display.press-inside-a-press
+  robust.raster.document-equals-fresh-display
+  (((:type 2) nil) ((:press (10 5 0) :left) nil) ((:click (4 0 -2) :left) t)))

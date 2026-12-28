@@ -358,3 +358,7 @@
 (define-regression robust.null.menu-returns-the-chosen-item.pin-1
     robust.null.menu-returns-the-chosen-item
   2 1)
+(define-regression robust.null.missing-grab-is-told-outside.nested
+  robust.null.missing-grab-is-told-outside :nested t)
+(define-regression robust.null.missing-grab-is-told-outside.refused
+  robust.null.missing-grab-is-told-outside :refused nil)
