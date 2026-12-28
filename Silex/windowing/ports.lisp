@@ -106,8 +106,8 @@
    (focused-sheet :initform nil :accessor port-focused-sheet
                   :reader port-keyboard-input-focus
                   :documentation "The sheet for the keyboard events, if any")
-   (pending-focus :initform nil :accessor port-pending-focus
-                  :documentation "Where to send keys before the frame handles its focus event.")
+   (pending-window :initform nil :accessor port-pending-window
+                   :documentation "The window to receive keys before its frame handles focus.")
    (keyboard-here-p :initform t :accessor port-keyboard-here-p
                     :documentation "False from the time the window system reports that no window
 of this port has the keyboard until it reports the return.")
@@ -297,34 +297,44 @@ these processes."
   (when-let ((window (get-top-level-sheet sheet)))
     (not (sheet-grafted-p window))))
 
+(defun window-keyboard-target (window)
+  (let ((sheet (focused-sheet window)))
+    (if (and sheet (sheet-ancestor-p sheet window)) sheet window)))
+
 (defun keyboard-input-target (port)
   "Where keys and input method text go. A repaint still sees the last published focus."
-  (or (port-pending-focus port) (port-keyboard-input-focus port)))
+  (if-let ((window (port-pending-window port)))
+    (window-keyboard-target window)
+    (port-keyboard-input-focus port)))
 
-(defun focus-sheet (port new-sheet)
-  "Publish a program's choice of NEW-SHEET, or the port's latest report if NEW-SHEET is NIL."
+(defun focus-sheet (port new-sheet &optional event-window)
+  "Publish a program's choice of NEW-SHEET, or the port's report for EVENT-WINDOW."
   (multiple-value-bind (old new)
       (with-port-locked (port)
-        (let ((old (unless (port-keyboard-away-p port) (port-keyboard-input-focus port))))
+        (let* ((published (port-keyboard-input-focus port))
+               (old (unless (port-keyboard-away-p port) published))
+               (pending (port-pending-window port)))
+          (when event-window
+            (unless (and (port-keyboard-here-p port)
+                         (or (eq event-window pending) (not (or pending published))))
+              (return-from focus-sheet))
+            (setf new-sheet (window-keyboard-target event-window)))
           (when new-sheet
             (when (in-closed-window-p new-sheet)
               (return-from focus-sheet))
+            (setf (port-focused-sheet port) new-sheet)
             (when-let ((window (get-top-level-sheet new-sheet)))
               (unless (eq new-sheet window)
-                (setf (focused-sheet window) new-sheet))))
-          (when (or new-sheet (port-keyboard-here-p port))
-            (setf (port-focused-sheet port) (or new-sheet (keyboard-input-target port))
-                  (port-pending-focus port) nil))
+                (setf (focused-sheet window) new-sheet))
+              (when (eq window pending)
+                (setf (port-pending-window port) nil))))
           (setf (port-keyboard-away-p port) (not (port-keyboard-here-p port)))
           (values old (and (port-keyboard-here-p port) (port-keyboard-input-focus port)))))
     (unless (eq old new)
       (when old (note-input-focus-changed old nil))
       (when (and new (eq new (port-keyboard-input-focus port)) (not (port-keyboard-away-p port)))
-        (note-input-focus-changed new t)))))
-
-(defun window-keyboard-target (window)
-  (let ((sheet (focused-sheet window)))
-    (if (and sheet (sheet-ancestor-p sheet window)) sheet window)))
+        (note-input-focus-changed new t)))
+    t))
 
 (defmethod (setf port-keyboard-input-focus)
     ((top-sheet top-level-sheet-mixin) (port basic-port))
@@ -595,7 +605,7 @@ these processes."
     (with-port-locked (port)
       (when (and (typep window 'top-level-sheet-mixin) (sheet-grafted-p window))
         (setf (port-keyboard-here-p port) t
-              (port-pending-focus port) (window-keyboard-target window))))))
+              (port-pending-window port) window)))))
 
 (defmethod distribute-event ((port basic-port) (event window-manager-unfocus-event))
   (when-let* ((sheet (with-port-locked (port)
@@ -617,8 +627,7 @@ these processes."
 (defmethod handle-event ((sheet top-level-sheet-mixin)
                          (event window-manager-focus-event))
   (when-let ((port (port sheet)))
-    (when (eq sheet (get-top-level-sheet (keyboard-input-target port)))
-      (focus-sheet port nil)
+    (when (focus-sheet port nil sheet)
       (update-keyboard-ime port sheet))))
 
 (defmethod handle-event ((sheet top-level-sheet-mixin)
@@ -937,8 +946,8 @@ these processes."
     (with-port-locked (port)
       (when (in-window-p (port-focused-sheet port))
         (setf (port-focused-sheet port) nil))
-      (when (in-window-p (port-pending-focus port))
-        (setf (port-pending-focus port) nil))
+      (when (eq window (port-pending-window port))
+        (setf (port-pending-window port) nil))
       (when-let ((pointer (port-pointer port)))
         (when (in-window-p (pointer-sheet pointer))
           (setf (pointer-sheet pointer) nil))))))
