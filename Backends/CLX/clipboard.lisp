@@ -396,58 +396,58 @@
       (sel:port-cancel-selection-request port box action :failure :degrafted))
     t))
 
-(defun process-selection-notify (port window target property box time)
-  (when-let ((action (if (member property '(nil :none))
-                         (find-oldest-refused-request port box time)
-                         (find-outstanding-request port property))))
-    (labels ((clx-request-none-selection-target (&optional (failure :unavailable))
-               (let ((event (make-instance 'sel:selection-abort-event
+(defun abort-outstanding-request (port box action failure)
+  (kill-outstanding-request port box action
+                            (make-instance 'sel:selection-abort-event
                                            :sheet (sel:selection-sheet action)
                                            :action action
                                            :failure failure)))
-                 (kill-outstanding-request port box action event)
-                 (return-from process-selection-notify)))
-             (clx-request-done-selection-target (value format)
-               (let ((event (make-instance 'sel:selection-paste-event
-                                           :sheet (sel:selection-sheet action)
-                                           :action action
-                                           :value value
-                                           :format format)))
-                 (kill-outstanding-request port box action event)
-                 (return-from process-selection-notify)))
-             (clx-request-next-selection-target ()
-               (if-let ((format (pop (selection-token-remaining action))))
-                 (xlib:convert-selection box format window
-                                         (selection-token-property action)
-                                         (selection-token-timestamp action))
-                 (clx-request-none-selection-target)))
-             (clx-selection-targets ()
-               (let* ((display (xlib:window-display window))
-                      (sheet (sel:selection-sheet action))
-                      (formats (sel:selection-formats action))
-                      (targets (mapcar (climi::curry #'xlib:atom-name display)
-                                       (xlib:get-property window property)))
-                      (negotiated (sel:compute-requested-wire-formats port box sheet formats targets)))
-                 (setf (selection-token-remaining action) negotiated)
-                 (clx-request-next-selection-target)))
-             (clx-selection-convert ()
-               (let ((wire-object (xlib:get-property window property))
-                     (wire-format target)
-                     (lisp-formats (sel:selection-formats action))
-                     (sheet (sel:selection-sheet action)))
-                 (dolist (format lisp-formats)
-                   (when-let ((value (sel:port-internalize-selection
-                                      port box sheet
-                                      wire-object wire-format format)))
-                     (clx-request-done-selection-target value format)))
-                 (clx-request-next-selection-target))))
-      (when (member property '(nil :none))
-        ;; This means that the peer can't return a requested type. This
-        ;; should not happen when we negotiate types. -- jd 2019-06-05
-        (clx-request-none-selection-target))
-      (handler-case (if (eql target :targets)
-                        (clx-selection-targets)
-                        (clx-selection-convert))
+
+(defun request-next-target (port window box action)
+  (if-let ((format (pop (selection-token-remaining action))))
+    (xlib:convert-selection box format window
+                            (selection-token-property action)
+                            (selection-token-timestamp action))
+    (abort-outstanding-request port box action :unavailable)))
+
+(defun negotiate-targets (port window property box action)
+  (let ((targets (mapcar (climi::curry #'xlib:atom-name (xlib:window-display window))
+                         (xlib:get-property window property))))
+    (setf (selection-token-remaining action)
+          (sel:compute-requested-wire-formats port box (sel:selection-sheet action)
+                                              (sel:selection-formats action) targets))
+    (request-next-target port window box action)))
+
+(defun internalize-target (port window target property box action)
+  (loop with wire-object = (xlib:get-property window property)
+        with sheet = (sel:selection-sheet action)
+        for format in (sel:selection-formats action)
+        for value = (sel:port-internalize-selection port box sheet wire-object target format)
+        when value
+          do (kill-outstanding-request port box action
+                                       (make-instance 'sel:selection-paste-event
+                                                      :sheet sheet
+                                                      :action action
+                                                      :value value
+                                                      :format format))
+             (return)
+        finally (request-next-target port window box action)))
+
+;;; With the steps as local functions that leave this one, SBCL 2.6.8 removes the binding of the
+;;; handlers twice, which ends the event process in a memory fault when it leaves its loop.
+(defun process-selection-notify (port window target property box time)
+  (let ((refusedp (member property '(nil :none))))
+    (when-let ((action (if refusedp
+                           (find-oldest-refused-request port box time)
+                           (find-outstanding-request port property))))
+      (handler-case
+          (cond (refusedp
+                 ;; This means that the peer can't return a requested type. This
+                 ;; should not happen when we negotiate types. -- jd 2019-06-05
+                 (abort-outstanding-request port box action :unavailable))
+                ((eql target :targets)
+                 (negotiate-targets port window property box action))
+                (t
+                 (internalize-target port window target property box action)))
         (xlib:window-error ()
-          (clx-request-none-selection-target :degrafted)))
-      t)))
+          (abort-outstanding-request port box action :degrafted))))))
