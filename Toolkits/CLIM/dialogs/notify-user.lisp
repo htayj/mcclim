@@ -101,20 +101,23 @@ box may be only a name, and NIL is none. There is no help to a notice, so that :
                              (string-capitalize (princ-to-string name)))
                          arguments)))
 
+(defmethod frame-owner-window ((frame generic-notify-user-frame))
+  "The window that holds the associated window, if that is on the display of FRAME. The screen as
+associated window is no owner."
+  (let* ((associated (slot-value frame 'associated-window))
+         (window (and (sheetp associated) (get-top-level-sheet associated))))
+    (cond ((and window (sheet-grafted-p window)
+                (eq (port window) (port (frame-manager frame))))
+           window)
+          ((not (graftp associated))
+           (call-next-method)))))
+
 (defun place-notice (frame)
-  "Put the window of the notice FRAME over the middle of its associated window, else of the frame
-that waits for it, else of the screen."
-  (let ((associated (slot-value frame 'associated-window))
-        (caller (frame-calling-frame frame))
-        (graft (graft (frame-top-level-sheet frame))))
-    (center-dialog-window
-     frame
-     (cond ((eq associated graft)
-            graft)
-           ((find-if (lambda (window) (and window (window-beside-dialog-p window frame)))
-                     (list (and (sheetp associated) (get-top-level-sheet associated))
-                           (and caller (frame-top-level-sheet caller)))))
-           (t graft)))))
+  "Put the window of the notice FRAME over the middle of its owner, or of the screen."
+  (let ((owner (frame-owner-window frame)))
+    (center-dialog-window frame (if (and owner (window-beside-dialog-p owner frame))
+                                    owner
+                                    (graft (frame-top-level-sheet frame))))))
 
 (defmethod open-frame :before ((frame generic-notify-user-frame))
   (place-notice frame))
