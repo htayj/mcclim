@@ -5,7 +5,7 @@ The forms behind `Documentation/Fork/reports/fix-formatting.md`, and what CLIM
 
     cd Tools/genera-oracle
     ./oracle.sh up
-    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells stop; do
+    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells baselines stop; do
       ./oracle.sh eval ../../Tests/properties/formatting/genera/$f.lisp
     done
     ./oracle.sh down
@@ -27,3 +27,26 @@ table began, also in a table inside a cell, and stands at the right edge of the 
 10 10, in both orders. The letter is written at the cursor, which is at 50 30 in the cell too, and
 the rectangle at 0 0 of the cell. So the cell is 58 by 42, with the rectangle at its top left and
 the letter at its bottom right.
+
+`baselines`: small letters x and z around very large letters "ag" at 50 30, plain, in a presentation,
+in `updating-output` and in borders. The edges of the records do not show where the letters stand, so
+the rows of their ink were read from the pixels, drawn live and after a replay. The baseline is the row
+after the last one of x, a and z: 40 for small letters on a line of their own, 46 for large ones.
+
+| Form | Cursor | x | large a | z live | z replayed |
+|---|---|---|---|---|---|
+| `plain` | 90 30 | 34-39, replayed 40-45 | 36-45 | 40-45 | 40-45 |
+| `presented` | 90 30 | 34-39 | 36-45 | 40-45 | 34-39 |
+| `updating` | 90 30 | 34-39 | 36-45 | 40-45 | 34-39 |
+| `updating-after`, z and then x behind the large letters | 90 30 | 40-45, replayed 34-39 | 36-45 | 40-45 | 34-39 |
+| `border` | 93 30 | 34-39 | 36-45 | 40-45 | 34-39 |
+| `border-of-two-lines`, the second line small at y 52 | 93 52 | 34-39 | 36-45 | 56-61 | 56-61 |
+| `border-of-two-lines-large-last`, the second line at y 44 | 77 44 | 34-39 | 50-59 | 54-59 | 48-53 |
+| `border-of-a-box`, 10 high at y 0 | 21 -2 | 34-39 | | 2-7 | 2-7 |
+| `border-of-a-high-box`, 40 high at y 0 | 21 28 | 34-39 | | 32-37 | 32-37 |
+
+So text drawn live stands on the baseline of its line, whatever is around the parts of the line. In a
+replay each text record has a baseline of its own. Letters that are on the page do not move for larger
+ones after them, except in the replay of the plain line, which is one record. After a border the cursor
+is at its right edge on the last line of the body, and that line goes on with its baseline. After a
+body without text it is one line above the lower edge of the body.
