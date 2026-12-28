@@ -119,3 +119,35 @@
                          (finish-output far)))))
           (sb-int:unencapsulate 'climi::seos-paint-now 'drawing-throw))
         (is (= 2 calls))))))
+
+(test locks.redisplay-flushes-once-after-its-body
+  "A body that is new in a redisplay ends with a flush before the changes are known."
+  (with-flush-frame (frame near far)
+    (dolist (request '(:nothing-else :force :finish :other-pane))
+      (let* ((size 5)
+             (paints '())
+             (record (updating-output (near :unique-id request)
+                       (draw-rectangle* near 0 0 size size)
+                       (when (= size 9)
+                         (updating-output (near :unique-id 'new-body)
+                           (draw-rectangle* near 0 0 3 3)))
+                       (ecase request
+                         (:nothing-else)
+                         (:force (force-output near))
+                         (:finish (finish-output near))
+                         (:other-pane (draw-box far) (finish-output far))))))
+        (finish-output near)
+        (flet ((paint (function sheet region)
+                 (when (eq sheet near)
+                   (push region paints))
+                 (funcall function sheet region)))
+          (sb-int:encapsulate 'climi::dispatch-repaint 'count-paints #'paint)
+          (unwind-protect
+               (progn
+                 (setf size 9)
+                 (redisplay record near)
+                 (finish-output near))
+            (sb-int:unencapsulate 'climi::dispatch-repaint 'count-paints)))
+        (is (= 1 (length paints)) "~S painted ~S" request paints)
+        (is (not (pending-p near)))
+        (is (not (pending-p far)))))))

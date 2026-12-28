@@ -691,17 +691,18 @@ somewhere else gets a new outline there."
         (compute-new-output-records/invoke-displayer record stream)
         (set-updating-output-status record :update)
         (return-from redisplay-output-record))
-      (with-redisplay-comparison (record stream)
-        (with-stream-redisplaying (stream)
-          (compute-new-output-records record stream))
-        (multiple-value-bind (erases moves draws erase-overlapping move-overlapping)
-            (compute-difference-set record check-overlapping)
-          (note-compared-sets erases moves draws erase-overlapping move-overlapping)
-          (let ((*stream-to-flush* stream))
-            (note-output-record-child-changed
-             (output-record-parent record) record :change
-             nil (old-bounds record) stream
-             erases moves draws erase-overlapping move-overlapping))))))
+      (with-deferred-stream-changes (stream)
+        (with-redisplay-comparison (record stream)
+          (with-stream-redisplaying (stream)
+            (compute-new-output-records record stream))
+          (multiple-value-bind (erases moves draws erase-overlapping move-overlapping)
+              (compute-difference-set record check-overlapping)
+            (note-compared-sets erases moves draws erase-overlapping move-overlapping)
+            (let ((*stream-to-flush* stream))
+              (note-output-record-child-changed
+               (output-record-parent record) record :change
+               nil (old-bounds record) stream
+               erases moves draws erase-overlapping move-overlapping)))))))
   (force-output stream))
 
 (defmethod redisplay-output-record ((record output-record)

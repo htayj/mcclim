@@ -177,6 +177,20 @@ error after the last flush lost the failing drawing function's bindings and rest
 can resume drawing, and even a throw runs the remaining flushes. A second error during
 cleanup can supersede the first.
 
+### A flush in the middle of a redisplay
+
+Every `updating-output` ends with `force-output`. For a body inside a redisplayed record that
+request waits for the history lock of `compute-new-output-records`. Once deferred requests
+were no longer lost, the pane was flushed there, before the difference set was known. A body
+that is new in the redisplay has marked its record, still empty, as dirty. That empty
+rectangle grows to one whole pixel, so the pane was painted twice: `0 0 1 1` and then the
+true region. Dirt from before the redisplay was painted early in the same way.
+
+`redisplay-output-record` now holds all requests until the changes have been reported, also
+those for other panes, and flushes then. `Tests/locks/deferred.lisp` redisplays a record with
+a new body that asks for nothing else, forces, finishes, or finishes another pane. On
+`ca6cdf824` each of the four painted twice.
+
 ## Nested displays
 
 An `updating-output` body edits records that are still attached to a live tree. Unlocking
@@ -216,6 +230,11 @@ function takes it under a history, the application itself must change the order.
   On `37eef4cd8` all 105 passed, none skipped; `scripts/lint` reported `PASS: 1271
   files, 564 known findings`. The Null frame test reads and dispatches the queued
   event itself, with the test process registered as the frame process.
+- With the redisplay change on `ca6cdf824` all 152 checks of `:mcclim.locks` passed, none
+  skipped; with the old `redisplay.lisp` loaded over it, four of the 12 checks of the new
+  test failed. The replays `redisplay.paints-its-region-once:2553:1:2` and
+  `repaint.a-command-paints-a-pane-once:2553:7:10` failed before and pass, and the planted
+  run of the redisplay suite passes.
 - The focused runs loaded `mcclim/test` and checked its source directory. No full
   suites, GUI replays or second Lisp implementation were run here. The two speed
   measurements below are separate from these tests.
