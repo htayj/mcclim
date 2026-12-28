@@ -33,6 +33,36 @@
                   (values :done 42)))))
     (is (equal (format nil "~%gh") (get-output-stream-string output)))))
 
+(test text-formatting.prefix-breaks
+  (dolist (row '((nil nil ()) (t nil (nil nil)) (nil t (t nil)) (t t (nil t nil))))
+    (destructuring-bind (initially subsequent expected) row
+      (let ((calls '()))
+        (flet ((sample (out)
+                 (setf calls nil)
+                 (filling-output (out :fill-width '(7 :character)
+                                      :after-line-break-initially initially
+                                      :after-line-break-subsequent subsequent
+                                      :after-line-break (lambda (stream soft-p)
+                                                          (push (not (null soft-p)) calls)
+                                                          (write-char #\> stream)))
+                   (write-line "MMMM MMMM" out)
+                   (write-string "end" out))
+                 (nreverse calls)))
+          (is (equal expected (sample (make-string-output-stream))) "String: ~S" row)
+          (with-output-to-drawing-stream (out :raster :pattern :width 300 :height 120)
+            (is (equal expected (sample out)) "Drawing: ~S" row)))))))
+
+(test text-formatting.whole-words
+  (is (equal (format nil "unbroken~%road~%bridge~%end")
+             (with-output-to-string (out)
+               (filling-output (out :fill-width 4)
+                 (write-string "unbroken ro" out)
+                 (force-output out)
+                 (write-line "ad" out)
+                 (write-string "br" out)
+                 (finish-output out)
+                 (write-string "idge end" out))))))
+
 (test text-formatting.requires-recording
   (let ((out (make-string-output-stream)))
     (flet ((check (fn)
