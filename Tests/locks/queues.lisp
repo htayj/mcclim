@@ -119,8 +119,9 @@
 (defmethod climi::frame-query-io ((frame waiting-frame)) nil)
 (defmethod climi::frame-stays-open-p ((frame waiting-frame)) t)
 
-(defun make-waiting-frame (queue)
+(defun make-waiting-frame (queue &optional caller)
   (let ((frame (make-instance 'waiting-frame :name 'waiting-frame :state :enabled
+                              :calling-frame caller
                               :command-table (find-command-table 'global-command-table))))
     (setf (slot-value frame 'climi::top-level-sheet)
           (make-instance 'waiting-window :frame frame :%event-queue queue))
@@ -175,6 +176,45 @@
       (queue-event sheet (make-instance 'climi::lambda-event :sheet sheet
                                         :thunk (lambda () (throw 'stop-reader nil))))
       (join-own-process reader :timeout 5))))
+
+(defun check-command-during-dialog (foreignp)
+  (let* ((queue (make-instance 'observed-wait-queue))
+         (outer (make-waiting-frame queue))
+         (inner (make-waiting-frame queue outer))
+         (sheet (frame-top-level-sheet outer))
+         (command '(com-after-dialog))
+         (event (make-instance 'climi::execute-command-event
+                               :sheet sheet :frame outer :command command))
+         (opened (bt:make-semaphore))
+         (reader nil))
+    (flet ((post (thunk)
+             (queue-event sheet (make-instance 'climi::lambda-event :sheet sheet :thunk thunk)))
+           (dialog ()
+             (bt:signal-semaphore opened)
+             (catch 'close-dialog (climi::simple-event-loop inner)))
+           (read-one ()
+             (catch 'stop-reader (read-frame-command outer :stream nil))))
+      (unwind-protect
+           (progn
+             (post (lambda () (climi::run-taken-frame inner nil #'dialog)))
+             (setf reader (start-own-process
+                           (lambda () (climi::run-taken-frame outer nil #'read-one))))
+             (is (bt:wait-on-semaphore opened :timeout 5))
+             (if foreignp
+                 (let ((*application-frame* nil)) (handle-event sheet event))
+                 (queue-event sheet event))
+             (post (lambda () (throw 'close-dialog nil)))
+             (post (lambda () (throw 'stop-reader :still-waiting)))
+             (is (equal command (join-own-process reader :timeout 5)))
+             (is (not (climi::queue-listen (climi::frame-command-queue outer)))))
+        (post (lambda () (throw 'stop-reader nil)))
+        (when reader (join-own-process reader :timeout 5))))))
+
+(test locks.dialog-handles-callers-command
+  (check-command-during-dialog nil))
+
+(test locks.dialog-handles-callers-notice
+  (check-command-during-dialog t))
 
 (define-condition reader-ended (error) ())
 
@@ -242,6 +282,78 @@
            (is (null (climi::queue-drain queue))))
       (bt:signal-semaphore resume)
       (when publisher (join-own-process publisher :timeout 5))
+      (setf (climi::frame-process frame) nil))))
+
+(defvar *changing-waiter-count* nil)
+
+(defmethod (setf climi::queue-waiters) :before (value (queue observed-wait-queue))
+  (when (and *changing-waiter-count* (zerop value))
+    (funcall *changing-waiter-count*)))
+
+(test locks.wait-unwinds-without-lock
+  (let* ((queue (make-instance 'observed-wait-queue))
+         (unlocked nil)
+         (lock (climi::queue-lock queue))
+         (*changing-waiter-count*
+           (lambda ()
+             (setf unlocked
+                   (call-in-own-process
+                    (lambda ()
+                      (when (bt:acquire-lock lock nil)
+                        (bt:release-lock lock)
+                        t)))))))
+    (flet ((abort-unlocked (function cv mutex &rest options)
+             (if (eq mutex lock)
+                 (progn (bt:release-lock mutex) (throw 'abort-wait :aborted))
+                 (apply function cv mutex options))))
+      (sb-int:encapsulate 'clim-sys:condition-wait 'abort-wait #'abort-unlocked)
+      (unwind-protect
+           (is (eq :aborted (catch 'abort-wait (climi::queue-read queue))))
+        (sb-int:unencapsulate 'clim-sys:condition-wait 'abort-wait)))
+    (is (not unlocked))
+    (is (zerop (climi::queue-waiters queue)))))
+
+(defvar *before-recheck* nil)
+
+(defmethod climi::event-schedule-time :before ((queue observed-wait-queue))
+  (when (and *before-recheck* (eql *schedule-reads* 2))
+    (funcall *before-recheck*)))
+
+(test locks.abort-before-read
+  (let ((queue (make-instance 'observed-wait-queue))
+        (abort-first t)
+        (readers nil))
+    (flet ((read-one ()
+             (let ((*before-recheck* (lambda ()
+                                       (when (shiftf abort-first nil)
+                                         (throw 'abort-wait :aborted)))))
+               (catch 'abort-wait (climi::queue-read queue)))))
+      (unwind-protect
+           (progn
+             (loop repeat 2 do (push (start-waiting-reader queue #'read-one) readers))
+             (climi::queue-append queue :event)
+             (let ((results (loop for reader in readers collect (join-own-process reader :timeout 3))))
+               (is (null (set-exclusive-or results '(:aborted :event))))))
+        (dolist (reader readers)
+          (climi::queue-append queue :stop)
+          (join-own-process reader :timeout 5))))))
+
+(test locks.typed-peek-keeps-frame-end
+  (let* ((queue (make-instance 'observed-wait-queue))
+         (frame (make-waiting-frame queue))
+         (sheet (frame-top-level-sheet frame))
+         (timer (make-instance 'timer-event :sheet sheet)))
+    (setf (climi::frame-process frame) (clim-sys:current-process))
+    (unwind-protect
+         (progn
+           (climi::wake-ended-frame frame)
+           (let ((end (event-peek sheet)))
+             (is (typep end 'climi::frame-ended-event))
+             (queue-event sheet (make-instance 'climi::lambda-event :sheet sheet :thunk #'identity))
+             (queue-event sheet timer)
+             (is (eq timer (event-peek sheet 'timer-event)))
+             (is (eq end (event-read-no-hang sheet)))
+             (is (eq timer (event-read-no-hang sheet)))))
       (setf (climi::frame-process frame) nil))))
 
 (test locks.peek-if
