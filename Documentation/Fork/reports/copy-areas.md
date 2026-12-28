@@ -21,6 +21,10 @@ not, and that a copy affects only the display and not the output history.
 | A copy from or to a stream that records ignored the transformation and the clipping region. They are kept on the medium that records, and the copy uses the medium of the window. The copy methods of the stream hand them over now, by assignment | `Toolkits/CLIM/extended-output/record-stream.lisp` |
 | Between a moved sheet and its own medium only one of the two positions was transformed. The step for the medium put the identity in place before the sheet had been replaced by the same medium | `Silex/drawing/medium.lisp` |
 
+On the raster backends a copy of a pixmap to the medium of `with-output-to-pixmap` did nothing, and one from a
+sheet signaled an error: both asked for the transformation of the sheet of that medium, and it has none
+(`Extensions/render/backend/pixmap.lisp`).
+
 The law below, made for the first three, meets both: it was green with the seeds 3327 and 2564, and red with
 2561, 2562, 2563, 2565, 2566 and 3331. By the choices of its generator about one trial in ten meets one of
 the two, and a run has 25.
@@ -68,11 +72,15 @@ with `(setf medium-transformation)`.
 `robust.raster.copies-follow-the-drawing-options` copies inside `with-drawing-options`, with recording on and
 off, by `copy-area`, by `medium-copy-area` and through a pixmap, with a transformation and a clipping region.
 
+`robust.raster.copies-reach-the-medium-of-a-pixmap` copies from sheets and from pixmaps to the medium of a new
+pixmap.
+
 Planted defects: `robust.a-medium-is-not-copied-to-a-sheet`,
 `robust.a-copy-to-a-recording-stream-is-refused`, `robust.the-target-is-not-moved-within-a-medium`,
 `robust.copy-area-while-recording-forgets-the-options`,
-`robust.a-copy-from-a-sheet-forgets-the-options-of-the-stream` and
-`robust.only-the-source-is-moved-from-a-medium-to-its-sheet`.
+`robust.a-copy-from-a-sheet-forgets-the-options-of-the-stream`,
+`robust.only-the-source-is-moved-from-a-medium-to-its-sheet` and
+`robust.a-pixmap-is-not-copied-to-the-medium-of-a-pixmap`.
 
 The replay `copies-with-options` draws the same copies on a stream that records and on one that does not, and
 checks the colors at the edges of each copy.

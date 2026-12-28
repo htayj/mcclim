@@ -360,3 +360,63 @@ clipping region of the target contains changes, also while a stream records."
   (lambda (from from-x from-y width height to to-x to-y)
     (climi::with-identity-transformation* (from from-x from-y)
       (call-original from from-x from-y width height to to-x to-y))))
+
+;;; Copies to the medium of a pixmap
+
+(defproperty robust.raster.copies-reach-the-medium-of-a-pixmap
+    ((from (gen-copy-pane)) (as (gen-member :sheet :pixmap))
+     (kind (gen-member :identity :moved :scaled))
+     (places (tuple (gen-integer-in 0 20) (gen-integer-in 0 20)
+                    (gen-integer-in 0 20) (gen-integer-in 0 20)))
+     (size (tuple (gen-integer-in 1 30) (gen-integer-in 1 30))))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "Inside of WITH-OUTPUT-TO-PIXMAP a sheet and another pixmap can be copied to the new pixmap."
+  (classify as)
+  (copy-call-with-frames
+   (lambda (frame other-frame)
+     (let ((source (find-pane-named frame from))
+           (target (find-pane-named other-frame 'left))
+           (transformation (copy-user-transformation kind)))
+       (copy-show-pattern source)
+       (draw-rectangle* target 0 0 80 80 :ink +white+)
+       (medium-finish-output target)
+       (let ((source-pixels (copy-sheet-pixels source))
+             (expected (copy-sheet-pixels target)))
+         (destructuring-bind ((from-x from-y to-x to-y) (width height)) (list places size)
+           (multiple-value-bind (left top) (transform-position transformation to-x to-y)
+             (dotimes (y height)
+               (dotimes (x width)
+                 (when (and (< (+ left x) 80) (< (+ top y) 80))
+                   (setf (aref expected (+ top y) (+ left x))
+                         (aref source-pixels (+ from-y y) (+ from-x x)))))))
+           (let ((pixmap (with-output-to-pixmap (medium source :width 80 :height 80)
+                           (draw-rectangle* medium 0 0 80 80 :ink +white+)
+                           (with-drawing-options (medium :transformation transformation)
+                             (ecase as
+                               (:sheet
+                                (medium-copy-area source from-x from-y width height
+                                                  medium to-x to-y))
+                               (:pixmap
+                                (let ((part (copy-to-pixmap source from-x from-y width height)))
+                                  (copy-from-pixmap part 0 0 width height medium to-x to-y)
+                                  (deallocate-pixmap part))))))))
+             (copy-from-pixmap pixmap 0 0 80 80 target 0 0)
+             (deallocate-pixmap pixmap)))
+         (medium-finish-output target)
+         (holds (equalp (copy-sheet-pixels target) expected) "Other pixels in the pixmap"))))))
+
+(define-regression robust.raster.copies-reach-the-medium-of-a-pixmap.from-a-sheet
+    robust.raster.copies-reach-the-medium-of-a-pixmap
+  left :sheet :moved (12 5 3 14) (25 17))
+
+(define-regression robust.raster.copies-reach-the-medium-of-a-pixmap.from-a-pixmap
+    robust.raster.copies-reach-the-medium-of-a-pixmap
+  left :pixmap :moved (12 5 3 14) (25 17))
+
+(define-planted-defect robust.a-pixmap-is-not-copied-to-the-medium-of-a-pixmap
+    (:suite :mcclim.properties.robust
+     :method (medium-copy-area (mcclim-render::image-pixmap-mixin
+                                t t t t mcclim-render::render-medium-mixin t t)))
+  (lambda (from from-x from-y width height to to-x to-y)
+    (when (medium-sheet to)
+      (call-original from from-x from-y width height to to-x to-y))))
