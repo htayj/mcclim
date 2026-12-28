@@ -73,7 +73,10 @@
     passed))
 
 (defun load-and-run-suite (system package)
-  (let ((start (get-internal-real-time)))
+  "Files that the tests write without a directory go to that of the run."
+  (let ((start (get-internal-real-time))
+        (*default-pathname-defaults*
+          (uiop:pathname-directory-pathname (uiop:getenv "MCCLIM_WARNINGS"))))
     (asdf:load-system system)
     (assert-loaded-from-checkout)
     (format t "~&Build of ~A: ~,1F s~%" system (seconds-since start))
@@ -81,10 +84,14 @@
 
 (record-skips)
 
+;;; The suite mcclim-raster-image/test is left out, because writing to an image file fails: see
+;;; the known failure commands.destination.image.
 ;;; Drei adds methods to ACCEPT, so the suites that test the toolkit without it come first.
 ;;; The examples of the manual define classes and commands, so they come last.
 (let ((passed (list (run-suite "SILEX/TESTS")
                     (run-suite "CLIM-TESTS")
+                    (load-and-run-suite "clim-postscript/test" "CLIM-POSTSCRIPT.TEST")
+                    (load-and-run-suite "clim-pdf/test" "CLIM-PDF.TEST")
                     (load-and-run-suite "drei-mcclim/test" "DREI-TESTS")
                     (load-and-run-suite "scigraph/test" "SCIGRAPH.TEST")
                     (load-and-run-suite "clouseau/test" "CLOUSEAU.TEST")

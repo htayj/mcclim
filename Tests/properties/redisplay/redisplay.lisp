@@ -760,6 +760,138 @@ the same text record."
             (check step))))
       (destroy-redisplay-stream stream))))
 
+(defproperty redisplay.table-with-no-rows-at-first
+    ((x (gen-integer-in 5 50)) (y (gen-integer-in 5 30)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(200 200)))
+          (rows nil) (body nil) (table nil))
+      (unwind-protect
+           (progn
+             (setf (stream-cursor-position stream) (values x y))
+             (setf table (formatting-table (stream)
+                           (setf body (updating-output (stream :unique-id :rows)
+                                        (when rows
+                                          (dotimes (i 2)
+                                            (formatting-row (stream)
+                                              (formatting-cell (stream)
+                                                (draw-rectangle* stream 0 0 10 8)))))))))
+             (write-string "after" stream)
+             (finish-output stream)
+             (setf rows t)
+             (redisplay body stream)
+             (let ((corner (multiple-value-list (output-record-position table))))
+               (holds (equalp corner (list x y))))
+             (holds (>= (bounding-rectangle-height table) 16)))
+        (destroy-redisplay-stream stream)))))
+
+;;; A table at a nonzero cursor should not move each cached row to the
+;;; origin and back. Count moves of the rows, not the placement of cells.
+
+(defclass counted-table-row (standard-row-output-record) ())
+
+(defvar *table-row-moves* nil)
+(defvar *table-bodies-drawn*)
+(defvar *moving-table* nil)
+
+(climi::defmethod* (setf output-record-position) :before (x y (row counted-table-row))
+  (when *table-row-moves*
+    (multiple-value-bind (old-x old-y) (output-record-position row)
+      (unless (and (= x old-x) (= y old-y))
+        (incf *table-row-moves*)))))
+
+(defun origin-table-cell (stream kind)
+  (holds (equal (redisplay-cursor stream) '(0 0)))
+  (formatting-cell (stream :align-y (if (eq kind :baseline) :baseline :top))
+    (holds (equal (redisplay-cursor stream) '(0 0)))
+    (case kind
+      (:nested (formatting-table (stream)
+                 (formatting-row (stream)
+                   (formatting-cell (stream) (write-string "inner" stream)))))
+      (:offset (draw-rectangle* stream 7 9 18 21))
+      ((:kept-row :kept-cell) (write-line "one" stream) (write-string "two" stream))
+      (otherwise (write-string "A" stream)))))
+
+(defun origin-table (stream kind)
+  (let* ((before (redisplay-cursor stream))
+         (stay (eq kind :stay))
+         (*table-row-moves* 0)
+         (table
+           (formatting-table (stream :move-cursor (not stay)
+                                     :multiple-columns (and (eq kind :columns) 2))
+             (holds (equal (redisplay-cursor stream) before))
+             (dotimes (i 3)
+               (if (eq kind :kept-cell)
+                   (formatting-row (stream :record-type 'counted-table-row)
+                     (updating-output (stream :unique-id i :cache-value i)
+                       (incf *table-bodies-drawn*)
+                       (origin-table-cell stream kind)))
+                   (updating-output (stream :unique-id i :cache-value i)
+                     (incf *table-bodies-drawn*)
+                     (formatting-row (stream :record-type 'counted-table-row)
+                       (origin-table-cell stream kind)
+                       (formatting-cell (stream) (write-string "second" stream)))))))))
+    (let ((position (multiple-value-list (output-record-position table))))
+      (holds (equal before (mapcar #'redisplay-round position))))
+    (when stay (holds (equal before (redisplay-cursor stream))))
+    ;; An enclosing object can itself have moved the rows after layout.
+    (unless (member kind '(:items :border :graph))
+      (holds (<= *table-row-moves* (if *moving-table* 3 0))
+             "~D moves of three rows" *table-row-moves*))))
+
+(defun display-origin-table (stream kind x y)
+  (setf (stream-cursor-position stream) (values x y))
+  (flet ((table (stream) (origin-table stream kind)))
+    (case kind
+      (:line (write-string "before" stream) (table stream))
+      (:indent (indenting-output (stream 22) (table stream)))
+      (:items (formatting-item-list (stream :n-columns 2)
+                (formatting-cell (stream) (write-string "item" stream))
+                (formatting-cell (stream) (table stream))))
+      (:border (surrounding-output-with-border (stream :shape :rectangle) (table stream)))
+      (:graph (format-graph-from-roots '(1) (lambda (node stream)
+                                              (declare (ignore node))
+                                              (table stream))
+                                       (constantly nil) :stream stream))
+      (otherwise (table stream))))
+  (write-string "after" stream))
+
+(defproperty redisplay.table-lays-out-rows-in-place
+    ((kind (gen-member :plain :stay :line :indent :columns :baseline :offset
+                       :items :border :graph :nested :slanted :kept-row :kept-cell))
+     (x (gen-integer-in 1 40)) (y (gen-integer-in 1 30)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (classify kind)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(320 180)))
+          (*table-bodies-drawn* 0))
+      (unwind-protect
+           (progn
+             (when (eq kind :slanted)
+               (setf (sheet-transformation stream) (make-transformation 1 1/4 0 1 0 0)))
+             (let* ((record (updating-output (stream :unique-id :document)
+                              (display-origin-table stream kind x y)))
+                    (picture (redisplay-image stream))
+                    (description (long-description record)))
+               (redisplay record stream)
+               (holds (= 3 *table-bodies-drawn*))
+               (holds (zerop (image-diff-count picture (redisplay-image stream))))
+               (holds (equal description (long-description record)))
+               (when (member kind '(:nested :kept-row :kept-cell))
+                 (incf x 13)
+                 (let ((*moving-table* t))
+                   (redisplay record stream))
+                 (holds (= 3 *table-bodies-drawn*))
+                 (let ((fresh (make-redisplay-stream port '(320 180))))
+                   (unwind-protect
+                        (let ((new (updating-output (fresh :unique-id :document)
+                                     (display-origin-table fresh kind x y))))
+                          (holds (equal (long-description record) (long-description new)))
+                          (holds (zerop (image-diff-count (redisplay-image stream)
+                                                          (redisplay-image fresh)))))
+                     (destroy-redisplay-stream fresh))))))
+        (destroy-redisplay-stream stream)))))
+
 (defproperty redisplay.after-table.equals-plain-output
     ((shape (gen-member :rows :columns :cells :whole :item-list :table-in-table :border
                         :whole-border :graph :lines))

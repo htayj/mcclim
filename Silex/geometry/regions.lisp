@@ -175,7 +175,7 @@
 
 (defmethod map-over-region-set-regions
     (fun (region region-set) &key normalize)
-  (mapc fun (region-set-regions region :normalize normalize)))
+  (map nil fun (region-set-regions region :normalize normalize)))
 
 (defmethod map-over-region-set-regions (fun (region region) &key normalize)
   (declare (ignorable normalize))

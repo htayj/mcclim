@@ -1,5 +1,17 @@
 (cl:in-package #:clim-properties)
 
+(define-planted-defect commands.translators-skip-parents
+    (:suite :mcclim.properties.commands :function map-over-command-table-translators)
+  (lambda (function table &key inherited)
+    (declare (ignore inherited))
+    (call-original function table :inherited nil)))
+
+(define-planted-defect commands.frame-passes-a-list
+    (:suite :mcclim.properties.commands :method (execute-frame-command (application-frame t)))
+  (lambda (frame command)
+    (declare (ignore frame))
+    (funcall (first command) (rest command))))
+
 (define-planted-defect commands.inheritance-depth-one
     (:suite :mcclim.properties.commands
      :function command-accessible-in-command-table-p)

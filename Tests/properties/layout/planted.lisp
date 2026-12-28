@@ -374,6 +374,45 @@
     (declare (ignore value min-value max-value))
     1))
 
+(define-planted-defect layout.icon-only-on-the-frame
+    (:suite :mcclim.properties.layout
+     :method (note-frame-icon-changed (standard-frame-manager standard-application-frame t)))
+  (lambda (manager frame icon)
+    (declare (ignore manager frame icon))
+    nil))
+
+(define-planted-defect layout.drag-forgets-the-offset
+    (:suite :mcclim.properties.layout
+     :method (frame-drag-and-drop-feedback
+              (standard-application-frame t encapsulating-stream t t t t t)))
+  (lambda (frame item wrapper initial-x initial-y x y state)
+    (declare (ignore initial-x initial-y))
+    (call-original frame item wrapper 0 0 x y state)))
+
+(define-planted-defect layout.help-drops-secondary-values
+    (:suite :mcclim.properties.layout :method (frame-manager-display-help (t t t t)))
+  (lambda (manager frame stream continuation)
+    (values (call-original manager frame stream continuation))))
+
+(define-planted-defect layout.preedit-never-ends
+    (:suite :mcclim.properties.layout
+     :method (handle-event :after (clim-stream-pane window-ime-preedit-event)))
+  (lambda (pane event)
+    (unless (zerop (length (ime-text event)))
+      (call-original pane event))))
+
+(define-planted-defect layout.scroll-bottom-goes-to-the-top
+    (:suite :mcclim.properties.layout :method (scroll-to-bottom-callback (scroll-bar t t)))
+  (lambda (bar client id)
+    (scroll-to-top-callback bar client id)))
+
+(define-planted-defect layout.new-items-leave-stale-values
+    (:suite :mcclim.properties.layout
+     :method ((setf list-pane-items) :after (t climi::meta-list-pane)))
+  (lambda (items pane &key invoke-callback)
+    (declare (ignore items pane invoke-callback))
+    nil))
+
 (define-planted-defect layout.wheel-stops-beside-the-end
     (:suite :mcclim.properties.layout :function climi::slider-value-in-range)
   (lambda (value min-value max-value tolerance)

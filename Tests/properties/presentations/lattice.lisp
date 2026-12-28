@@ -314,6 +314,32 @@ only ratios lie in the range. DIRECTION points into the range."
       (holds (presentation-type-specifier-p type))
       (holds (presentation-typep value type)))))
 
+(defclass presentations-left () ())
+(defclass presentations-right () ())
+(defclass presentations-pair (presentations-left presentations-right) ())
+
+(defproperty presentations.type-of.names-and-parents
+    ((n (gen-integer-in -1000 1000)) (base (gen-integer-in 2 36)))
+    (:suite :mcclim.properties.presentations)
+  (declare (notinline presentation-type-name))
+  (flet ((check (object name type parents)
+           (holds (eq name (presentation-type-of object)))
+           (holds (eq name (presentation-type-name type)))
+           (holds (eq name (class-presentation-type-name (find-presentation-type-class name))))
+           (let ((direct (coerce (presentation-type-direct-supertypes type) 'list)))
+             (holds (= (length parents) (length direct)) "~S: ~S" type direct)
+             (holds (null (set-difference parents direct)) "~S: ~S" type direct)
+             (dolist (parent direct)
+               (holds (eq :yes (presentations-relation type parent)) "~S: ~S" type parent)))))
+    (check n 'integer `((integer ,n ,n) :base ,base) '(rational))
+    (check (+ n 1/2) 'ratio 'ratio '(rational))
+    (check (complex n 1) 'complex '(complex integer) '(number))
+    (holds (eq 'float (presentation-type-of (float n))))
+    (holds (member 'presentations-left (presentation-type-direct-supertypes 'presentations-pair)))
+    (let ((object (make-instance 'presentations-pair)))
+      (dolist (type (list 'presentations-pair (class-of object)))
+        (check object 'presentations-pair type '(presentations-left presentations-right))))))
+
 ;;; Specifiers
 
 (defun presentations-reassemble (type)

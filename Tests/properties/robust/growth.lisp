@@ -311,6 +311,14 @@
                        "the repaint of ~S changes pixels" (list x y part-width part-height)))))
    #'growth-draw))
 
+(defun growth-overlap (a b)
+  "How wide or high, whichever is less, the bounds of A and B overlap. Below zero they are apart,
+and near zero rounding decides whether they meet."
+  (with-bounding-rectangle* (ax1 ay1 ax2 ay2) a
+    (with-bounding-rectangle* (bx1 by1 bx2 by2) b
+      (min (- (min ax2 bx2) (max ax1 bx1))
+           (- (min ay2 by2) (max ay1 by1))))))
+
 (defproperty repaint.rotated-sheet-gets-the-repaint-region-uncut
     ((part (tuple (gen-integer-in 0 190) (gen-integer-in 0 190)
                   (gen-integer-in 1 90) (gen-integer-in 1 90))))
@@ -325,12 +333,18 @@
          (let* ((native (sheet-native-transformation pane))
                 (window-part (make-rectangle* x y (+ x width) (+ y height)))
                 (region (untransform-region native window-part))
-                (apart (not (region-intersects-region-p
-                             (bounding-rectangle (transform-region native (sheet-region pane)))
-                             window-part))))
-           (classify (if apart :elsewhere :inside))
-           (holds (eq (if apart +nowhere+ region)
-                      (climi::sheet-repaint-region pane region)))))))))
+                (overlap (growth-overlap (transform-region native (sheet-region pane))
+                                         window-part))
+                (repainted (climi::sheet-repaint-region pane region)))
+           (cond ((< (abs overlap) 1/256)
+                  (classify :at-the-edge)
+                  (holds (member repainted (list region +nowhere+))))
+                 ((plusp overlap)
+                  (classify :inside)
+                  (holds (eq region repainted)))
+                 (t
+                  (classify :elsewhere)
+                  (holds (eq +nowhere+ repainted))))))))))
 
 (defproperty repaint.nested-clips-on-a-rotated-sheet-stay-simple
     ((rectangles (list (tuple (gen-integer-in 0 40) (gen-integer-in 0 40)
@@ -593,6 +607,15 @@
 
 (define-regression repaint.rotated-sheet-gets-the-repaint-region-uncut.pin-1
   repaint.rotated-sheet-gets-the-repaint-region-uncut (60 20 40 40))
+
+(define-regression repaint.rotated-sheet-gets-the-repaint-region-uncut.at-the-corner
+  repaint.rotated-sheet-gets-the-repaint-region-uncut (58 5 11 5))
+
+(define-regression repaint.rotated-sheet-gets-the-repaint-region-uncut.pin-2
+  repaint.rotated-sheet-gets-the-repaint-region-uncut (50 6 19 4))
+
+(define-regression repaint.rotated-sheet-gets-the-repaint-region-uncut.beside
+  repaint.rotated-sheet-gets-the-repaint-region-uncut (58 4 11 5))
 
 (define-regression repaint.nested-clips-on-a-rotated-sheet-stay-simple.pin-1
   repaint.nested-clips-on-a-rotated-sheet-stay-simple

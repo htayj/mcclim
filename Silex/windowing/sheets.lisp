@@ -36,6 +36,7 @@
 
 (define-condition sheet-is-not-child (error) ())
 (define-condition sheet-is-top-level (error) ())
+(define-condition sheet-is-not-top-level (error) ())
 (define-condition sheet-ordering-underspecified (error) ())
 (define-condition sheet-is-not-ancestor (error) ())
 (define-condition sheet-already-has-parent (error) ())
@@ -656,13 +657,23 @@ infinite recursion on (setf sheet-*).")
 (defmethod map-sheet-position-to-child ((sheet sheet-parent-mixin) x y)
   (untransform-position (sheet-transformation sheet) x y))
 
+(defun transformed-sheet-bounds (transformation x1 y1 x2 y2)
+  (if (rectilinear-transformation-p transformation)
+      (transform-rectangle* transformation x1 y1 x2 y2)
+      (multiple-value-bind (ax ay) (transform-position transformation x1 y1)
+        (multiple-value-bind (bx by) (transform-position transformation x2 y1)
+          (multiple-value-bind (cx cy) (transform-position transformation x2 y2)
+            (multiple-value-bind (dx dy) (transform-position transformation x1 y2)
+              (values (min ax bx cx dx) (min ay by cy dy)
+                      (max ax bx cx dx) (max ay by cy dy))))))))
+
 (defmethod map-sheet-rectangle*-to-parent
     ((sheet sheet-parent-mixin) x1 y1 x2 y2)
-  (transform-rectangle* (sheet-transformation sheet) x1 y1 x2 y2))
+  (transformed-sheet-bounds (sheet-transformation sheet) x1 y1 x2 y2))
 
 (defmethod map-sheet-rectangle*-to-child
     ((sheet sheet-parent-mixin) x1 y1 x2 y2)
-  (untransform-rectangle* (sheet-transformation sheet) x1 y1 x2 y2))
+  (transformed-sheet-bounds (invert-transformation (sheet-transformation sheet)) x1 y1 x2 y2))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;

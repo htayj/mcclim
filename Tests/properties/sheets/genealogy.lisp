@@ -206,6 +206,16 @@ one on top."
                                                   :region (list 0 0 width height)
                                                   :enabled (not disabled))))
 
+(defun sheets-check-allocation (parent child)
+  (when (sheets-node-enabled child)
+    (let ((region (sheet-allocated-region (sheets-node-sheet parent) (sheets-node-sheet child))))
+      ;; Placements have even edges, so one odd point per cell avoids boundary conventions.
+      (loop for x from 1 below 34 by 2 do
+        (loop for y from 1 below 34 by 2 do
+          (holds (eq (not (null (region-contains-position-p region x y)))
+                     (eq child (sheets-child-at parent x y)))
+                 "allocation disagrees with stacking at (~D, ~D)" x y))))))
+
 (defproperty sheets.genealogy.occluding-sheets
     ((placements (gen-sheets-placements)))
     (:suite :mcclim.properties.sheets)
@@ -213,6 +223,7 @@ one on top."
     (let* ((parent (sheets-node-in world t :top))
            (child (first (sheets-place-children world parent :leaf placements)))
            (box (sheets-node-region child)))
+      (sheets-check-allocation parent child)
       (multiple-value-bind (dx dy) (sheets-offset child parent)
         (destructuring-bind (x1 y1 x2 y2) box
           (holds (equal (sheet-occluding-sheets (sheets-node-sheet parent)
@@ -304,6 +315,48 @@ process has overtaken is refused."
 (defclass sheets-affine (sheet-parent-mixin sheet-multiple-child-mixin
                          sheet-transformation-mixin basic-sheet)
   ())
+
+(defclass sheets-inverted (sheet-parent-mixin sheet-y-inverting-transformation-mixin
+                           basic-sheet) ())
+
+(defun sheets-check-rectangle (sheet rectangle-mapper point-mapper x y)
+  (let (xs ys)
+    (dolist (u (list x 0))
+      (dolist (v (list y 0))
+        (multiple-value-bind (a b) (funcall point-mapper sheet u v)
+          (push a xs)
+          (push b ys))))
+    (holds (equal (multiple-value-list (funcall rectangle-mapper sheet x y 0 0))
+                  (list (apply #'min xs) (apply #'min ys) (apply #'max xs) (apply #'max ys))))))
+
+(defproperty sheets.geometry.rectangle-bounds
+    ((skew (gen-integer-in -2 2)) (dx (gen-integer-in -5 5)) (dy (gen-integer-in -5 5))
+     (x (gen-integer-in -8 8)) (y (gen-integer-in -8 8)))
+    (:suite :mcclim.properties.sheets)
+  (let ((child (make-instance (if (zerop skew) 'sheets-inverted 'sheets-affine))))
+    (sheet-adopt-child (make-instance 'sheets-affine) child)
+    (setf (sheet-transformation child) (make-transformation 1 skew 0 -1 dx dy))
+    (when (zerop skew)
+      (sheets-attempt '(error) (lambda () (setf (sheet-transformation child)
+                                                 +identity-transformation+))))
+    (sheets-check-rectangle child #'map-sheet-rectangle*-to-parent #'map-sheet-position-to-parent x y)
+    (sheets-check-rectangle child #'map-sheet-rectangle*-to-child #'map-sheet-position-to-child x y)))
+
+(5am:def-test sheets.geometry.bare-sheet (:suite :mcclim.properties.sheets)
+  (let ((sheet (make-instance 'basic-sheet))
+        (child (make-instance 'sheets-affine)))
+    (5am:signals simple-error (sheet-adopt-child sheet child))
+    (5am:is (null (sheet-parent child)))
+    (5am:signals climi::sheet-is-not-child (raise-sheet sheet))
+    (5am:signals climi::sheet-is-not-child (bury-sheet sheet))
+    (5am:signals simple-error (sheet-transformation sheet))
+    (5am:signals simple-error (setf (sheet-transformation sheet) +identity-transformation+))
+    (5am:signals simple-error (map-sheet-position-to-child sheet 0 0))
+    (5am:signals simple-error (map-sheet-position-to-parent sheet 0 0))
+    (5am:signals simple-error (map-sheet-rectangle*-to-child sheet 0 0 1 1))
+    (5am:signals simple-error (map-sheet-rectangle*-to-parent sheet 0 0 1 1))
+    (5am:is (eq 'climi::sheet-is-not-top-level
+                (handler-case (shrink-sheet sheet) (error (condition) (type-of condition)))))))
 
 (defproperty sheets.geometry.delta-transformation
     ((outer (gen-invertible-transformation)) (inner (gen-invertible-transformation))
