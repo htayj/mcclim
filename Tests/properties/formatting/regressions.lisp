@@ -366,3 +366,15 @@
   (:table (:options 5 5 nil)
           (:row (:cell "ab" :left :top) (:cell (:box 9 20) :right :center))
           (:row (:cell (:box 30 8) :left :bottom) (:cell "abc" :center :top))))
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-table.table
+  formatting.table.lines-follow-the-text-inside-a-table
+  :underline :table ("ab" "cde") 10)
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-table.nested
+  formatting.table.lines-follow-the-text-inside-a-table
+  :crossout :nested ("ab" "cde") 10)
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-table.column
+  formatting.table.lines-follow-the-text-inside-a-table
+  :underline :column ("ab" "cde") 10)

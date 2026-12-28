@@ -223,3 +223,12 @@
       (setf (slot-value row 'climi::in-moving-p) t)
       (unwind-protect (setf (output-record-position cell) (values x y))
         (setf (slot-value row 'climi::in-moving-p) nil)))))
+
+(define-planted-defect formatting.borders-around-a-table-are-not-drawn-again
+    (:suite :mcclim.properties.formatting :function climi::renew-borders-around)
+  (lambda (record) (declare (ignore record))))
+
+(define-planted-defect formatting.tables-move-back-in-silence
+    (:suite :mcclim.properties.formatting :function climi::move-formatted-record)
+  (lambda (record x y)
+    (setf (output-record-position record) (values x y))))

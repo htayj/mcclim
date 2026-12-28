@@ -1101,6 +1101,64 @@ cell or, if EQUALIZE, of the widest cell of the table."
         (holds (eq drawn (slot-value border 'climi::over))
                "the border was drawn again although nothing moved")))))
 
+;;; A border around a whole table, or around more than that
+
+(defun formatting-draw-moving-table (stream words boxes)
+  "A row of WORDS over a row of three boxes, which are pushed on the vector BOXES."
+  (formatting-table (stream :x-spacing 5 :y-spacing 5)
+    (formatting-row (stream)
+      (dolist (word words)
+        (formatting-cell (stream) (when word (write-string word stream)))))
+    (formatting-row (stream)
+      (dotimes (i 3)
+        (vector-push (formatting-cell (stream) (draw-rectangle* stream 0 0 100 10))
+                     boxes)))))
+
+(defproperty formatting.table.lines-follow-the-text-inside-a-table
+    ((shape (gen-member :underline :crossout)) (change (gen-member :table :nested :column))
+     (words (tuple (gen-formatting-word) (gen-formatting-word)))
+     (difference (gen-integer-in 3 30)))
+    (:suite :mcclim.properties.formatting)
+  (classify change)
+  (formatting-capture (stream)
+    (let* ((boxes (make-array 3 :fill-pointer 0))
+           (words (cons nil words))
+           (table nil)
+           (border
+             (surrounding-output-with-border (stream :shape shape :move-cursor nil)
+               (ecase change
+                 (:table (setf table (formatting-draw-moving-table stream words boxes)))
+                 (:nested
+                  (formatting-table (stream)
+                    (formatting-row (stream)
+                      (formatting-cell (stream)
+                        (setf table (formatting-draw-moving-table stream words boxes))))))
+                 (:column
+                  (draw-rectangle* stream 0 0 600 60 :filled nil)
+                  (setf table (formatting-draw-moving-table stream words boxes))))))
+           (contents (climi::inner-record border))
+           (before (formatting-edges contents)))
+      (flet ((lay-out ()
+               (if (eq change :column)
+                   (climi::format-output-record table stream)
+                   (adjust-table-cells table stream))))
+        (formatting-check-text-lines border)
+        (cond ((eq change :column)
+               ;; Nothing is left at the edge of the table, which moves back to its place.
+               (clear-output-record
+                (first (formatting-find-records #'cell-output-record-p table)))
+               (clear-output-record (aref boxes 0)))
+              (t
+               (formatting-replace-by-box stream (aref boxes 2) (+ 100 difference))
+               (formatting-replace-by-box stream (aref boxes 1) (- 100 difference))))
+        (lay-out)
+        (holds (every #'formatting-close-p before (formatting-edges contents)))
+        (formatting-check-text-lines border)
+        (let ((drawn (slot-value border 'climi::over)))
+          (lay-out)
+          (holds (eq drawn (slot-value border 'climi::over))
+                 "the border was drawn again although nothing moved"))))))
+
 ;;; A row that a program makes from the protocol class alone
 
 (defclass formatting-own-row (row-output-record)
