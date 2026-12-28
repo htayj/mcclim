@@ -33,15 +33,6 @@
 (defun values-of (side action measure)
   (gethash (list side action measure) *values*))
 
-(defun read-backend (backend)
-  "The rows of BACKEND: those with times and those of the memory."
-  (clrhash *values*)
-  (setf *actions* '())
-  (dolist (side '("base" "candidate"))
-    (read-results side (format nil "~A/~A/" (uiop:getenv "MCCLIM_SPEED_RESULTS") backend)))
-  (let ((rows (mapcar (lambda (action) (read-row backend action)) (reverse *actions*))))
-    (values (remove-if #'row-total rows) (remove-if-not #'row-total rows))))
-
 (defun read-row (backend action)
   (let ((memory (values-of "candidate" action "memory")))
     (make-row :backend backend :action action
@@ -53,6 +44,15 @@
               :first (values-of "candidate" action "first")
               :total (first (values-of "candidate" action "total"))
               :failure (failure "candidate" action))))
+
+(defun read-backend (backend)
+  "The rows of BACKEND: those with times and those of the memory."
+  (clrhash *values*)
+  (setf *actions* '())
+  (dolist (side '("base" "candidate"))
+    (read-results side (format nil "~A/~A/" (uiop:getenv "MCCLIM_SPEED_RESULTS") backend)))
+  (let ((rows (mapcar (lambda (action) (read-row backend action)) (reverse *actions*))))
+    (values (remove-if #'row-total rows) (remove-if-not #'row-total rows))))
 
 (defun verdict-text (row)
   (ecase (verdict row)
