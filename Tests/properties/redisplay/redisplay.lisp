@@ -1558,11 +1558,15 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
       ((:drawing-from-start :column :first-line-again)
        (multiple-value-bind (x y) (stream-cursor-position stream)
          (write-string "one" stream)
-         (when (eq kind :first-line-again)
-           (format stream "~%two"))
-         (if (eq kind :drawing-from-start)
-             (draw-rectangle* stream x (+ y 60) (+ x 20) (+ y 80))
-             (setf (stream-cursor-position stream) (values (+ x 60) y)))))
+         (ecase kind
+           (:drawing-from-start
+            (terpri stream)
+            (draw-rectangle* stream x (+ y 60) (+ x 20) (+ y 80)))
+           (:column
+            (setf (stream-cursor-position stream) (values (+ x 60) y)))
+           (:first-line-again
+            (format stream "~%two")
+            (setf (stream-cursor-position stream) (values (+ x 60) y))))))
       (:baseline (setf (stream-baseline stream) 60)
        (write-string "one" stream))
       (:graph (format-graph-from-roots '(1) (lambda (node stream)
