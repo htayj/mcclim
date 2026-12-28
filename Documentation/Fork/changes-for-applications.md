@@ -391,6 +391,8 @@ and raster images are for output.
   to be seen of it. Before the frame has a frame manager, and for every other setting, the value is
   only stored. (S)
 - The menu bar does nothing while a dialog in its own window is open. (F)
+- A dialog that a button of a dialog opens can be left with OK and Cancel. A click in the outer dialog
+  meanwhile is done after the inner one has ended. (S, F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
   Genera the menu stays)
 - An empty line takes the default for most types. (G)
