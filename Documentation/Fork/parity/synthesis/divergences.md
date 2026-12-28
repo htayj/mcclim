@@ -51,6 +51,18 @@ notes for applications are in `../../reports/missing-names.md`.
   on X. The specification says for all four copying functions that the positions are transformed. It
   does not mention the clipping region, which holds here for copies as for other output. Measured with
   `Tests/properties/robust/genera/copies.lisp`.
+- **A kept body runs again if its first line starts at another column.** On Genera a body of
+  `updating-output` with the same `:cache-value` does not run again here; it moves as a whole. Behind text
+  that grew by 40, its first line goes from x 28 to 68, and its second from the margin at x 0 to 40.
+  A new display has the second line at the margin, and here a redisplay gives the picture of a new
+  display. So a body with a line break runs once more in this case.
+  Measured with `Tests/properties/formatting/genera/moved-lines.lisp`.
+- **Text behind something larger in a presentation stays on the baseline of the line when it is
+  replayed.** Drawn live, CLIM 72.0 puts a small letter behind very large ones on their baseline, with and
+  without a presentation around the large ones, and so does the fork. A replay of the plain line shows all
+  of it on one baseline. But a replay of the line with the presentation puts each text record on a baseline
+  of its own there, and the small letter moves up by 6. Here a replay shows what was drawn.
+  Measured from the pixels, with `Tests/properties/formatting/genera/baselines.lisp`.
 
 ## As on Genera, unlike the specification and Franz
 

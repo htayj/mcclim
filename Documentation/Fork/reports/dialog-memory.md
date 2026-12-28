@@ -39,9 +39,9 @@ not grow with the number of dialogs.
 - A frame that leaves an activity is only disabled, as in Franz CLIM. A program can use it again.
 - The frames of Scigraph stay, because it uses them again.
 - The help windows of ESA stayed when the editor ended; it closes them now. The replay is
-  `editor-help-window`. Open: one that the user closes stays until then. `open-window-stream` with
-  an `:input-buffer` starts no process and shares only the gestures, so nobody reads the events of
-  the window.
+  `editor-help-window`. One that the user closed stayed until then, because nobody read the events
+  of a window stream with an `:input-buffer`. The process of the frame with that input buffer reads
+  them now, as in Franz CLIM.
 
 The property `robust.dialogs-leave-no-frame` opens a frame in nine ways, ends it normally, by a
 cancel and by an error, and compares the frames of the frame manager and the windows on the
