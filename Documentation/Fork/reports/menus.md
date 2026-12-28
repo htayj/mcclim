@@ -50,5 +50,6 @@ not run on the code before the change.
 - No whole suite and no other replay was run. Genera was not asked.
 - A menu of a menu bar that is higher than the screen does not scroll.
 - `menu-choose` has no arrow keys.
-- `:n-rows`, `:max-width` and `:max-height` of `menu-choose` still have no or little effect, only the text
-  of an item is sensitive in a wide menu, and a scroll bar shows where nothing can scroll.
+- From reading the code, not measured: `:n-rows`, `:max-width` and `:max-height` of `menu-choose` still
+  have no or little effect, only the text of an item is sensitive in a wide menu, and a scroll bar shows
+  where nothing can scroll.
