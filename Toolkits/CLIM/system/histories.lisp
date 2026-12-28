@@ -185,7 +185,10 @@ the oldest comes the newest.")
 
 (defclass kill-ring-history (basic-history)
   ((append-next-p :initform nil :accessor kill-ring-append-next-p
-                  :documentation "Is the next kill of Drei appended to the newest element?"))
+                  :documentation "Is the next kill of Drei appended to the newest element?")
+   (kill-count :initform 0 :accessor kill-ring-kill-count
+               :documentation "How many kills there were. An editor joins its kill to the one
+before only if no other editor killed something in between."))
   (:default-initargs :name "Kill ring"))
 
 (defvar *kill-ring* (make-instance 'kill-ring-history))
@@ -199,6 +202,8 @@ the oldest comes the newest.")
       (coerce items 'vector)))
 
 (defun add-kill (history items merge)
+  (with-history-locked (history)
+    (incf (kill-ring-kill-count history)))
   (if (null merge)
       (push-history-element history (kill-ring-element items))
       (with-history-locked (history)

@@ -13,12 +13,6 @@
 ;;; See http://openmap.bbn.com/hypermail/clim/0028.html for example usage.
 ;;;
 ;;; TODO:
-;;;   - associated-window argument?
-;;;   - What is the correct return value from notify-user? We currently return
-;;;     the name of the action given in the :exit-boxes argument.
-;;;   - Invoke abort restart? Not necessary as it is with accepting-values,
-;;;     but probably what "Classic CLIM" does.
-;;;   - What are the default exit boxes? Just "Okay"? Okay and cancel?
 ;;;   - Reimplement using accepting-values, if accepting-values is ever
 ;;;     improved to produce comparable dialogs.
 ;;;   - Should the user really be able to close the window from the WM?
@@ -35,22 +29,50 @@
 (define-application-frame generic-notify-user-frame ()
   ((message-string :initarg :message-string)
    (exit-boxes :initarg :exit-boxes)
+   (associated-window :initarg :associated-window :initform nil)
    (title :initarg :title)
    (style :initarg :style)
    (message-text-style :initarg :message-text-style)
-   (return-value :initarg nil :initform :abort))
-  (:pane (generate-notify-user-dialog *application-frame*)))
+   (notice-pane :initform nil)
+   (return-value :initform :abort))
+  (:pane (generate-notify-user-dialog *application-frame*))
+  (:top-level (simple-event-loop)))
+
+(defclass notice-pane (vrack-pane) ()
+  (:documentation "The contents of a notice. It has the keyboard while the notice is open."))
+
+(defmethod frame-query-io ((frame generic-notify-user-frame))
+  (slot-value frame 'notice-pane))
+
+(defmethod handle-event ((pane notice-pane) (event key-press-event))
+  (let* ((frame (pane-frame pane))
+         (action (dialog-exit-box-for-gesture event (slot-value frame 'exit-boxes))))
+    (if action
+        (choose-exit-box frame action)
+        (call-next-method))))
+
+(defun choose-exit-box (frame action)
+  ;; This is fboundp business is weird, and only implied by a random message on
+  ;; the old CLIM list. Does the user function take arguments?
+  (when (or (functionp action) (and (symbolp action) (fboundp action)))
+    (funcall action))
+  (setf (slot-value frame 'return-value) action)
+  (frame-exit frame))
 
 (defun generate-notify-user-dialog (frame)
-  (with-slots (message-string exit-boxes message-text-style) frame
-  (vertically ()
-    (spacing (:thickness 6)
-      (make-pane 'label-pane :label (or message-string "I'm speechless.")
-                             :text-style message-text-style))
-    (spacing (:thickness 4)
-      (make-pane 'hbox-pane :contents (cons '+fill+ (generate-exit-box-buttons exit-boxes)))))))
+  (with-slots (message-string exit-boxes message-text-style notice-pane) frame
+    (setf notice-pane
+          (make-pane 'notice-pane
+                     :contents
+                     (list (spacing (:thickness 6)
+                             (make-pane 'label-pane :label (or message-string "I'm speechless.")
+                                                    :text-style message-text-style))
+                           (spacing (:thickness 4)
+                             (make-pane 'hbox-pane
+                                        :contents (cons '+fill+ (generate-exit-box-buttons
+                                                                 frame exit-boxes)))))))))
 
-(defun generate-exit-box-buttons (specs)
+(defun generate-exit-box-buttons (frame specs)
   (mapcar
    (lambda (spec)
      (destructuring-bind (action string &rest args) spec
@@ -62,20 +84,40 @@
                 :activate-callback
                 (lambda (gadget)
                   (declare (ignore gadget))
-                  ;; This is fboundp business is weird, and only implied by a
-                  ;; random message on the old CLIM list. Does the user function
-                  ;; take arguments?
-                  (when (or (typep action 'function) (fboundp action))
-                    (funcall action))
-                  (setf (slot-value *application-frame* 'return-value) action)
-                  ;; This doesn't work:
-                  #+NIL
-                  (when (eql action :abort)
-                    (and (find-restart 'abort)
-                         (invoke-restart 'abort)))
-                  (frame-exit *application-frame*))
+                  (choose-exit-box frame action))
                 args))))
    specs))
+
+(defun notice-exit-boxes (frame-manager frame exit-boxes)
+  "EXIT-BOXES as lists of a name, a label and arguments for the button. As in ACCEPTING-VALUES a
+box may be only a name, and NIL is none. There is no help to a notice, so that :HELP is none."
+  (loop with labels = (frame-manager-exit-box-labels frame-manager frame
+                                                     (frame-manager-dialog-view frame-manager))
+        for (name label . arguments) in (mapcar #'ensure-list exit-boxes)
+        unless (member name '(nil :help))
+          collect (list* name
+                         (or label
+                             (second (assoc name labels))
+                             (string-capitalize (princ-to-string name)))
+                         arguments)))
+
+(defun place-notice (frame)
+  "Put the window of the notice FRAME over the middle of its associated window, else of the frame
+that waits for it, else of the screen."
+  (let ((associated (slot-value frame 'associated-window))
+        (caller (frame-calling-frame frame))
+        (graft (graft (frame-top-level-sheet frame))))
+    (center-dialog-window
+     frame
+     (cond ((eq associated graft)
+            graft)
+           ((find-if (lambda (window) (and window (window-beside-dialog-p window frame)))
+                     (list (and (sheetp associated) (get-top-level-sheet associated))
+                           (and caller (frame-top-level-sheet caller)))))
+           (t graft)))))
+
+(defmethod open-frame :before ((frame generic-notify-user-frame))
+  (place-notice frame))
 
 (defmethod frame-manager-notify-user
     (frame-manager message-string &key frame associated-window
@@ -88,15 +130,15 @@
                    name
                    style
                    (text-style (make-text-style :sans-serif :roman :small)))
-  (declare (ignore associated-window documentation))
-  ;; Keywords from notify-user:
-  ;; associated-window title documentation exit-boxes name style text-style
+  (declare (ignore documentation))
   (let ((frame (make-application-frame 'generic-notify-user-frame
                                        :calling-frame frame
                                        :pretty-name title
                                        :message-string message-string
                                        :frame-manager frame-manager
-                                       :exit-boxes exit-boxes
+                                       :exit-boxes (notice-exit-boxes frame-manager frame
+                                                                      exit-boxes)
+                                       :associated-window associated-window
                                        :title (or name title)
                                        :style style
                                        :message-text-style text-style)))

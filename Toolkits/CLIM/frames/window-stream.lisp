@@ -22,6 +22,11 @@
                                            fundamental-character-output-stream)
   ((initargs :initform '()
              :initarg :initargs)
+   (reader :initform nil
+           :initarg :reader
+           :documentation "The top level sheet whose process reads the events of this frame, or NIL.")
+   (loop-running-p :initform nil
+                   :documentation "Whether the frame has an event loop of its own that runs now.")
    stream
    pane)
   (:pane
@@ -34,22 +39,43 @@
                                       initargs))
      pane)))
 
+(defmethod frame-event-queue ((frame a-window-stream))
+  (if-let ((reader (slot-value frame 'reader)))
+    (sheet-event-queue reader)
+    (call-next-method)))
+
+(defmethod frame-events-read-p ((frame a-window-stream))
+  (with-slots (reader loop-running-p) frame
+    (if reader
+        (frame-events-read-p (pane-frame reader))
+        loop-running-p)))
+
+(defun find-reader (input-buffer frame-manager)
+  "The top level sheet of the frame with INPUT-BUFFER, if FRAME-MANAGER has one."
+  (when-let ((frame (find-if (lambda (frame)
+                               (and (typep frame 'standard-application-frame)
+                                    (eq (frame-input-buffer frame) input-buffer)))
+                             (frame-manager-frames frame-manager))))
+    (frame-top-level-sheet frame)))
+
 (defmethod close ((stream window-stream) &key abort)
   (declare (ignore abort))
   (when-let* ((frame (pane-frame stream))
               (fm (frame-manager frame)))
     (disown-frame fm frame)
     (let ((sheet (frame-top-level-sheet frame)))
-      (event-unread sheet (make-instance 'lambda-event
-                                         :sheet sheet
-                                         :thunk (lambda () (frame-exit frame))))))
+      (unless (slot-value frame 'reader)
+        (event-unread sheet (make-instance 'lambda-event
+                                           :sheet sheet
+                                           :thunk (lambda () (frame-exit frame)))))))
   (when (next-method-p)
     (call-next-method)))
 
-;;; The process of the stream reads events without running the frame.
+;;; The process of the stream reads events without running the frame. If a caller reads them, its own
+;;; frame reports the lost port.
 (defmethod end-frame-with-port ((frame a-window-stream) condition)
   (when (frame-manager frame)
-    (if condition
+    (if (and condition (null (slot-value frame 'reader)))
         (let ((sheet (frame-top-level-sheet frame)))
           (disown-frame (frame-manager frame) frame)
           (event-unread sheet (make-instance 'lambda-event
@@ -88,6 +114,7 @@
                          :width width
                          :height height
                          :initargs args
+                         :reader (and input-buffer (find-reader input-buffer fm))
                          (if (null input-buffer)
                              '()
                              (list :frame-input-buffer input-buffer)))))
@@ -107,7 +134,8 @@
           (redisplay-frame-panes frame :force-p t)
           (clim-sys:make-process (lambda ()
                                    (let ((*application-frame* frame))
-                                     (standalone-event-loop)))
+                                     (letf (((slot-value frame 'loop-running-p) t))
+                                       (standalone-event-loop))))
                                  :name "Window Stream event loop")))
       (encapsulating-stream-stream frame))))
 
@@ -115,16 +143,18 @@
   "An simple event loop for applications that want all events to be handled by
  handle-event methods, which also handles FRAME-EXIT."
   (with-application-frame (frame)
-    (handler-case
+    (block nil
+      (handler-bind ((frame-exit (lambda (condition)
+                                   (when (eq (frame-exit-frame condition) frame)
+                                     (return)))))
         (when-let* ((sheet (frame-top-level-sheet frame))
                     (queue (sheet-event-queue sheet)))
           ;; QUEUE-READ in single-process mode calls PROCESS-NEXT-EVENT itself.
           (loop (force-frame-output frame)
                 (let ((event (queue-read queue)))
-                  (handle-event (event-sheet event) event))))
-      (frame-exit ()
-        (when-let ((fm (frame-manager frame)))
-          (disown-frame fm frame))))))
+                  (handle-event (event-sheet event) event))))))
+    (when-let ((fm (frame-manager frame)))
+      (disown-frame fm frame))))
 
 (defmethod invoke-with-output-to-drawing-stream (continuation backend (window null) &rest args)
   (let* ((port (find-port :server-path backend))

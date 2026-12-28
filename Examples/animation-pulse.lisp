@@ -139,7 +139,7 @@ Animation is synchronous with the event queue.")
                  (make-pane 'my-rapp :display-function 'paint-3))))
            
              (make-pane :application
-                        :height :compute
+                        :height :compute :max-height :compute
                         :display-time t
                         :display-function 'explanation-display
                         :background +beige+))))

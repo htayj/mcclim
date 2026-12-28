@@ -928,6 +928,154 @@ the same text record."
   (classify shape)
   (check-after-display shape :cached-line document script))
 
+;;; Text stands on the baseline of its line, whatever begins there. No part here reaches
+;;; higher above the baseline than one before it: what is on the page does not move for it.
+;;; A border can end like a table, and then the parts after it begin the last line of the border.
+
+(defun draw-line-part (stream part)
+  (destructuring-bind (kind size around) part
+    (flet ((draw (stream)
+             (ecase kind
+               (:text (with-text-size (stream size) (write-string "ag" stream)))
+               (:border (surrounding-output-with-border (stream)
+                          (with-text-size (stream size) (write-string "ag" stream))))
+               (:box (with-room-for-graphics (stream)
+                       (draw-rectangle* stream 0 0 8 size :ink +blue+))))))
+      (ecase (and *after-cached* around)
+        ((nil) (draw stream))
+        (:presentation (with-output-as-presentation (stream part 'expression) (draw stream)))
+        (:updating (updating-output (stream) (draw stream)))
+        (:both (updating-output (stream)
+                 (with-output-as-presentation (stream part 'expression) (draw stream))))))))
+
+(defun line-part-ascent (stream part)
+  (destructuring-bind (kind size around) part
+    (declare (ignore around))
+    (flet ((letters ()
+             (text-style-ascent (merge-text-styles (make-text-style nil nil size)
+                                                   *redisplay-text-style*)
+                                stream)))
+      (ecase kind
+        (:text (letters))
+        (:border (+ 5 (letters)))
+        (:box size)))))
+
+(defun line-without-higher-parts (stream first parts)
+  "FIRST and those of PARTS that reach no higher than what is before them on their line."
+  (let* ((border-p (eq (first first) :border))
+         (highest (if border-p nil (line-part-ascent stream first)))
+         (new-p border-p))
+    (cons first
+          (loop for part in parts
+                for ascent = (line-part-ascent stream part)
+                when (or (null highest) (<= ascent highest))
+                  collect part
+                  and do (when new-p
+                           (setf highest ascent))
+                         (setf new-p (eq (first part) :border))))))
+
+(defun draw-line-parts (stream lines)
+  "Return the cursor after each part."
+  (with-drawing-options (stream :text-style *redisplay-text-style*)
+    (loop for (first . parts) in lines
+          append (loop for part in (cons first parts)
+                       do (draw-line-part stream part)
+                       collect (redisplay-cursor stream))
+          do (terpri stream))))
+
+(defun join-neighbours (places)
+  "Strings that touch are one string if nothing begins between them."
+  (let ((joined '()))
+    (dolist (place places (reverse joined))
+      (destructuring-bind (x1 y1 x2 y2 type) place
+        (let ((last (first joined)))
+          (if (and last (eq type 'climi::draw-text-output-record)
+                   (equal (rest last) (list y1 x1 y2 type)))
+              (setf (third last) x2)
+              (push (list x1 y1 x2 y2 type) joined)))))))
+
+(defun line-part-places (stream)
+  "What the stream holds, each with its place, from top to bottom and left to right."
+  (let ((places '()))
+    (labels ((visit (record)
+               (cond ((or (not (displayed-output-record-p record))
+                          (text-displayed-output-record-p record))
+                      (map-over-output-records #'visit record))
+                     ;; A line break can leave an empty string.
+                     ((plusp (bounding-rectangle-width record))
+                      (push (append (mapcar #'redisplay-round
+                                            (multiple-value-list (bounding-rectangle* record)))
+                                    (list (type-of record)))
+                            places)))))
+      (visit (stream-output-history stream)))
+    (join-neighbours (sort places (lambda (a b)
+                                    (or (< (second a) (second b))
+                                        (and (= (second a) (second b))
+                                             (< (first a) (first b)))))))))
+
+(define-generator gen-line-part () (lambda (part) (and (consp part) (symbolp (first part))))
+  (tuple (gen-member :text :border :box) (gen-integer-in 8 16)
+         (gen-member nil :presentation :updating :both)))
+
+(define-generator gen-high-line-part () (lambda (part) (and (consp part) (symbolp (first part))))
+  (tuple (gen-member :text :border :box) (gen-integer-in 34 48)
+         (gen-member nil :presentation :updating :both)))
+
+(defproperty redisplay.line.parts-stand-on-its-baseline
+    ((highest (list (gen-high-line-part) :min-length 1 :max-length 3))
+     (parts (list (gen-line-part) :max-length 4)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((stream (make-redisplay-stream port '(300 260)))
+           (plain (make-redisplay-stream port '(300 260)))
+           (lines (loop for part in highest
+                        collect (line-without-higher-parts stream part parts))))
+      (let ((cursors (draw-line-parts stream lines))
+            (expected (let ((*after-cached* nil)) (draw-line-parts plain lines))))
+        (finish-output stream)
+        (finish-output plain)
+        (holds (equal cursors expected) "~S instead of ~S" cursors expected)
+        (holds (equal (line-part-places stream) (line-part-places plain))))
+      (destroy-redisplay-stream stream)
+      (destroy-redisplay-stream plain))))
+
+(defproperty redisplay.line.kept-body-moves-with-its-baseline
+    ((before (gen-integer-in 4 48)) (after (gen-integer-in 4 48))
+     (lines (gen-integer-in 1 3)) (size (gen-integer-in 8 20)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(200 200)))
+          (fresh (make-redisplay-stream port '(200 200)))
+          (runs 0))
+      (flet ((display (stream height)
+               (with-drawing-options (stream :text-style *redisplay-text-style*)
+                 (setf (stream-cursor-position stream) (values 20 30))
+                 (updating-output (stream :unique-id :box :cache-value height)
+                   (with-room-for-graphics (stream)
+                     (draw-rectangle* stream 0 0 30 height)))
+                 (updating-output (stream :unique-id :body :cache-value 1)
+                   (incf runs)
+                   (with-text-size (stream size)
+                     (write-string "one" stream)
+                     (loop repeat (1- lines)
+                           do (terpri stream)
+                              (write-string "two" stream))))
+                 (write-string "end" stream))))
+        (let* ((height before)
+               (record (updating-output (stream :unique-id :all) (display stream height))))
+          (dolist (next (list after before))
+            (setf height next)
+            (redisplay record stream)
+            (holds (= 1 runs) "The body ran ~D times." runs)
+            (window-clear fresh)
+            (updating-output (fresh :unique-id :all) (display fresh height))
+            (finish-output fresh)
+            (setf runs 1)
+            (holds (zerop (image-diff-count (redisplay-image stream) (redisplay-image fresh)))
+                   "Another picture with ~D" height))))
+      (destroy-redisplay-stream stream)
+      (destroy-redisplay-stream fresh))))
+
 ;;; How often a redisplay paints
 
 (defvar *redisplay-painted* '()
@@ -1390,3 +1538,144 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
                   (stream-output-history stream) nil)
                  (holds (= count shown))))
           (destroy-redisplay-stream full))))))
+
+;;; What is laid out on its own does not stand on the baseline of the line around it, and of
+;;; several text records on a line not all move by the same distance.
+
+(defun write-unrecorded (stream)
+  (with-output-recording-options (stream :record nil :draw nil)
+    (with-text-size (stream 40)
+      (write-string "BIG" stream))))
+
+(defun draw-line-layout (stream kind)
+  (flet ((lines (stream)
+           (format stream "one~%two")))
+    (ecase kind
+      (:table (formatting-table (stream :move-cursor nil)
+                (formatting-row (stream)
+                  (formatting-cell (stream) (lines stream)))))
+      (:item-list (formatting-item-list (stream :move-cursor nil)
+                    (formatting-cell (stream) (lines stream))))
+      (:border (surrounding-output-with-border (stream :move-cursor nil) (lines stream)))
+      ((:records :presented)
+       (with-text-size (stream 8)
+         (write-string "x" stream))
+       (if (eq kind :records)
+           (stream-close-text-output-record stream)
+           (with-output-as-presentation (stream 2 'integer)
+             (write-string "p" stream)))
+       (with-text-size (stream 48)
+         (write-string "Y" stream)))
+      (:large-then-small
+       (with-text-size (stream 48)
+         (write-string "" stream)
+         (with-text-size (stream 8)
+           (write-string "x" stream))))
+      (:graphics (write-string "x" stream)
+       (with-room-for-graphics (stream)
+         (draw-rectangle* stream 0 0 8 40)))
+      (:placed (stream-increment-cursor-position stream 0 20)
+       (write-string "x" stream))
+      (:drawing-below (format stream "one~%")
+       (draw-rectangle* stream 150 150 200 180))
+      ((:drawing-from-start :column :first-line-again :far-below)
+       (multiple-value-bind (x y) (stream-cursor-position stream)
+         (write-string "one" stream)
+         (ecase kind
+           (:drawing-from-start
+            (terpri stream)
+            (draw-rectangle* stream x (+ y 60) (+ x 20) (+ y 80)))
+           (:column
+            (setf (stream-cursor-position stream) (values (+ x 60) y)))
+           (:first-line-again
+            (format stream "~%two")
+            (setf (stream-cursor-position stream) (values (+ x 60) y)))
+           (:far-below
+            (format stream "~%two")
+            (setf (stream-cursor-position stream) (values (+ x 60) (+ y 100)))))))
+      (:baseline (setf (stream-baseline stream) 60)
+       (write-string "one" stream))
+      (:baseline-of-the-cursor (write-string "one" stream)
+       (stream-close-text-output-record stream)
+       (setf (climi::cursor-offset-y (stream-text-cursor stream)) 60))
+      (:unrecorded-after (write-string "one" stream)
+       (write-unrecorded stream))
+      (:unrecorded-before (write-unrecorded stream)
+       (format stream "one~%two"))
+      (:graph (format-graph-from-roots '(1) (lambda (node stream)
+                                              (declare (ignore node))
+                                              (lines stream))
+                                       (constantly '()) :stream stream :move-cursor nil)))))
+
+(defproperty redisplay.line.kept-layout-keeps-its-place
+    ((kind (gen-member :table :item-list :border :graph :records :presented :large-then-small
+                       :graphics :placed :drawing-below :drawing-from-start :column
+                       :first-line-again :far-below :baseline :baseline-of-the-cursor
+                       :unrecorded-after :unrecorded-before))
+     (around (gen-member nil :presentation))
+     (heights (list (gen-integer-in 4 48) :min-length 2 :max-length 4)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (classify kind)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(200 200)))
+          (fresh (make-redisplay-stream port '(200 200))))
+      (flet ((display (stream height)
+               (with-drawing-options (stream :text-style *redisplay-text-style*)
+                 (updating-output (stream :unique-id :box :cache-value height)
+                   (with-room-for-graphics (stream)
+                     (draw-rectangle* stream 0 0 30 height)))
+                 (updating-output (stream :unique-id :layout :cache-value 1)
+                   (if around
+                       (with-output-as-presentation (stream 1 'integer)
+                         (draw-line-layout stream kind))
+                       (draw-line-layout stream kind)))
+                 (format stream "end~%next"))))
+        (let* ((height (first heights))
+               (record (updating-output (stream :unique-id :all) (display stream height))))
+          (dolist (next (rest heights))
+            (setf height next)
+            (redisplay record stream)
+            (window-clear fresh)
+            (updating-output (fresh :unique-id :all) (display fresh height))
+            (finish-output fresh)
+            (holds (zerop (image-diff-count (redisplay-image stream) (redisplay-image fresh)))
+                   "Another picture with ~D" height))))
+      (destroy-redisplay-stream stream)
+      (destroy-redisplay-stream fresh))))
+
+(defproperty redisplay.line.kept-text-has-the-height-of-its-own-style
+    ((sizes (list (gen-integer-in 8 30) :min-length 2 :max-length 4))
+     (style-around (gen-integer-in 8 48))
+     (size (gen-member nil 8 14 24)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(200 200)))
+          (fresh (make-redisplay-stream port '(200 200)))
+          (runs 0))
+      (flet ((display (stream before)
+               (with-drawing-options (stream :text-style *redisplay-text-style*)
+                 (with-text-size (stream before)
+                   (write-string "ag" stream))
+                 (with-text-size (stream style-around)
+                   (updating-output (stream :unique-id :kept :cache-value 1)
+                     (incf runs)
+                     (when size
+                       (with-text-size (stream size)
+                         (write-string "x" stream)))))
+                 (write-string "end" stream)
+                 (terpri stream)
+                 (write-string "next" stream))))
+        (let* ((before (first sizes))
+               (record (updating-output (stream :unique-id :all) (display stream before))))
+          (dolist (next (rest sizes))
+            (setf before next
+                  runs 0)
+            (redisplay record stream)
+            (holds (or (null size) (zerop runs)) "The body ran for ~D." before)
+            (window-clear fresh)
+            (updating-output (fresh :unique-id :all) (display fresh before))
+            (finish-output fresh)
+            (holds (zerop (image-diff-count (redisplay-image stream) (redisplay-image fresh)))
+                   "Another picture with ~D" before))))
+      (destroy-redisplay-stream stream)
+      (destroy-redisplay-stream fresh))))

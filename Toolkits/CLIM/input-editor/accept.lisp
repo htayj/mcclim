@@ -86,6 +86,8 @@
 (defvar *accept-inside-editor-p* nil
   "True if the stream given to ACCEPT is an input editor.")
 (defvar *active-type-history* nil)
+(defvar *active-type-stream* nil
+  "The stream whose ACCEPT has bound *ACTIVE-TYPE-HISTORY*.")
 (defvar *active-type-buffer-start* nil)
 
 (defun accept (type &rest rest-args &key
@@ -528,6 +530,7 @@ object in the stream."
   (if-let ((history (and (null *recursive-accept-p*)
                          (presentation-type-history type))))
     (let ((*active-type-history* history)
+          (*active-type-stream* stream)
           (*active-type-buffer-start* (stream-scan-pointer stream))
           result-object
           result-type)
@@ -566,16 +569,22 @@ object in the stream."
      stream (presentation-history-element-items
              (yank-history-position history (+ position step))))))
 
+;;; The loop of an ACCEPT also handles the keys of other editors, such as a text field.
+(defun editor-type-history (editor)
+  "The history of the ACCEPT that reads from EDITOR. Without one, beep and return NIL."
+  (or (and (eq editor *active-type-stream*) *active-type-history*)
+      (progn (beep editor) nil)))
+
 (defun history-yank-next (stream input-buffer gesture numeric-argument)
   (declare (ignore input-buffer gesture numeric-argument))
-  (when-let* ((history *active-type-history*)
+  (when-let* ((history (editor-type-history stream))
               (position (history-position history)))
     (when (plusp position)
       (history-move stream history -1))))
 
 (defun history-yank-prev (stream input-buffer gesture numeric-argument)
   (declare (ignore input-buffer gesture numeric-argument))
-  (when-let ((history *active-type-history*))
+  (when-let ((history (editor-type-history stream)))
     (let ((position (history-position history))
           (newest (history-top-element history)))
       (cond (position
