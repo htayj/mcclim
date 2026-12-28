@@ -28,10 +28,30 @@
     (gui-log:note "~A CLOSED, ~:[FORGOTTEN~;REMEMBERED~]" name
                   (eq mirror (mirror-under-pointer port)))))
 
+(defvar *half-open* nil "The mirror of a frame whose adoption fails.")
+
+(defclass refusing-pane (application-pane) ())
+
+(defmethod note-sheet-grafted ((sheet refusing-pane))
+  (setf *half-open* (sheet-mirror sheet))
+  (error "This pane refuses to be opened"))
+
+(define-application-frame half-open () ()
+  (:menu-bar nil)
+  (:pane (make-pane 'refusing-pane :width 300 :height 200)))
+
+(defun fail-half-open (port)
+  (handler-case
+      (make-application-frame 'half-open :enable t :frame-manager (find-frame-manager :port port))
+    (error (condition) (gui-log:note "~A" condition)))
+  (gui-log:note "HALF OPEN, ~:[LEFT~;CLOSED~]"
+                (mcclim-sdl2::sdl2-resource-deallocated-p *half-open*)))
+
 (defun close-on-both-ports ()
   (loop until (eq (frame-state *first*) :enabled) do (sleep .05))
   (let ((port (port *first*)))
     (wait-for-pointer port (mirror-of *first*))
+    (fail-half-open port)
     (close-under-pointer "SECOND" port))
   (close-under-pointer "THIRD" (find-port :server-path '(:sdl2 :version :second)))
   (frame-exit *first*))

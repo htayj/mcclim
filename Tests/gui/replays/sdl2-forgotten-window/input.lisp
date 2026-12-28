@@ -2,6 +2,7 @@
 
 (defun exercise ()
   (xd "mousemove" 100 80 "mousemove" 105 85)
+  (wait-for-log "HALF OPEN, CLOSED")
   (dolist (name '("SECOND" "THIRD"))
     (wait-for-log (format nil "~A OPEN" name))
     (settle)
