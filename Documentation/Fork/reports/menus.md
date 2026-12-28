@@ -47,7 +47,9 @@ not run on the code before the change.
 
 ## Not done, not tested
 
-- No whole suite and no other replay was run. Genera was not asked.
+- No whole suite and no other replay was run.
+- Not asked on Genera, as it needs the mouse there: does a press on an inactive item or a divider leave
+  a menu open?
 - A menu of a menu bar that is higher than the screen does not scroll.
 - `menu-choose` has no arrow keys.
 - From reading the code, not measured: `:n-rows`, `:max-width` and `:max-height` of `menu-choose` still
