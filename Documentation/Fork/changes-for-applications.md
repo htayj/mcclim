@@ -272,6 +272,9 @@ and raster images are for output.
   yourself.
 - **A raster image begins at 0,0 and has the `:width` and `:height` that you give.** Output at negative
   coordinates made it larger before. Do: move such output, or it is cut off.
+- **`make-design-from-output-record` returns a design that replays the record at its place.** (S, G)
+  It was a pattern that began at 0,0. Do: do not move it to the place of the record any more. The design
+  keeps the record, not a copy: do not change the record while you use the design.
 
 ## SDL2
 
@@ -414,6 +417,10 @@ and raster images are for output.
   and `format-items` require an output recording stream; passing an ordinary stream now
   signals a `type-error` that names `output-recording-stream`.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
+- A Bezier curve that goes beyond its end, or out and back on one line, is drawn whole. It could lose its
+  tip or vanish, except in SVG.
+- `:smaller` never makes a small text style larger, nor `:larger` a large one smaller. Without another size
+  they are relative to the default text style.
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
   half as thick again, which is their right thickness. SVG text has the size it is measured in.
 - **`cursor-visibility` is `:off` in a window of `open-window-stream`** unless you pass
@@ -428,6 +435,8 @@ and raster images are for output.
 - TrueType files are opened when they are needed, so the first window opens sooner.
 - The width of a character is its advance. In italic styles it was too small before.
 - A character without a glyph is a question mark and a warning in PDF and PostScript, not an error.
+- A PostScript document contains the fonts of `make-device-font-text-style` that its text uses. They were
+  only named before, so the text came out in another font.
 
 ## SDL2
 
