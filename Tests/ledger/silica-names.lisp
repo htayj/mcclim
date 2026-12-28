@@ -557,21 +557,12 @@ layout."
     (is (equal "a" (presentation-history-element-object element)))
     (is (eq 'string (presentation-history-element-type element)))))
 
-(defclass placed-pointer (standard-pointer)
-  ((place :initform '(30 40) :accessor pointer-place)))
-
-(defmethod climi::pointer-screen-position ((pointer placed-pointer))
-  (values-list (pointer-place pointer)))
-
-(defmethod* (setf climi::pointer-screen-position) (x y (pointer placed-pointer))
-  (setf (pointer-place pointer) (list x y))
-  (values x y))
-
 (test ledger.set-pointer-coordinates
   "Each setter moves the pointer in one direction and keeps the other coordinate."
   (let* ((port (find-port :server-path '(:null)))
          (pointer (make-instance 'placed-pointer :port port)))
     (find-graft :port port)
+    (setf (pointer-place pointer) '(30 40))
     (unwind-protect
          (progn
            (is (= 30 (silica:pointer-x-position pointer)))
