@@ -173,3 +173,8 @@
     (if move-cursor
         (climi::format-insert-record record stream t)
         (call-original record stream move-cursor))))
+
+(define-planted-defect formatting.one-root-forgets-the-orientation
+    (:suite :mcclim.properties.formatting :function format-graph-from-root)
+  (lambda (root printer producer &rest options)
+    (apply #'call-original root printer producer :orientation :horizontal options)))

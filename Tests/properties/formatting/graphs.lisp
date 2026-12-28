@@ -371,6 +371,56 @@ separation and the nodes of a generation by at least theirs."
                   (sort (loop for node in nodes collect (first (graph-node-object node)))
                         #'<)))))
 
+;;; One root
+
+(defun formatting-describe-graph (record)
+  "Class, edges and objects of RECORD and all records in it, in order of output."
+  (let ((parts '()))
+    (labels ((visit (record)
+               (push (list* (type-of record) (formatting-edges record)
+                            (typecase record
+                              (graph-node-output-record (list (graph-node-object record)))
+                              (climi::standard-edge-output-record
+                               (list (graph-node-object (climi::from-node record))
+                                     (graph-node-object (climi::to-node record))))))
+                     parts)
+               (when (output-record-p record)
+                 (map-over-output-records #'visit record))))
+      (visit record))
+    (nreverse parts)))
+
+(defproperty formatting.graph.one-root-is-a-list-of-one
+    ((graph (gen-formatting-graph :max-nodes 6)) (shape (gen-member :tree :dag :cyclic))
+     (orientation (gen-member :horizontal :vertical)) (center (gen-boolean))
+     (separation (gen-integer-in 1 40)) (depth (gen-integer-in 1 5)) (move (gen-boolean)))
+    (:suite :mcclim.properties.formatting)
+  (let ((children (formatting-graph-children graph shape)) (nodes (coerce (rest graph) 'vector)))
+    (flet ((parts (function root)
+             (multiple-value-bind (output record x y)
+                 (formatting-capture (stream)
+                   (setf (stream-cursor-position stream) (values 30 20))
+                   (let ((record (funcall function root
+                                          (lambda (node stream)
+                                            (draw-rectangle* stream 0 0
+                                                             (second (aref nodes node))
+                                                             (third (aref nodes node))))
+                                          (lambda (node) (aref children node))
+                                          :stream stream :orientation orientation
+                                          :center-nodes center :cutoff-depth depth
+                                          :merge-duplicates (not (eq shape :tree))
+                                          :generation-separation separation
+                                          :move-cursor move)))
+                     (multiple-value-call #'values record (stream-cursor-position stream))))
+               (declare (ignore output))
+               (list x y (formatting-describe-graph record)))))
+      (let ((expected (parts #'format-graph-from-roots (list 0)))
+            (found (parts #'format-graph-from-root 0)))
+        (holds (formatting-graph-nodes-p (third found)))
+        (holds (equal expected found))))))
+
+(defun formatting-graph-nodes-p (parts)
+  (some (lambda (part) (subtypep (first part) 'graph-node-output-record)) parts))
+
 ;;; Bordered output
 
 (defun formatting-border-parts (shape content &rest options)
