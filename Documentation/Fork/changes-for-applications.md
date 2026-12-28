@@ -80,6 +80,18 @@ and raster images are for output.
   the end of the text. With `:force-p t` the pane begins again at the end, or with
   `:end-of-page-action :allow` at the top. Do: call `scroll-extent` after the redisplay if new lines
   at the end shall be seen.
+- **The body of `formatting-table` starts at the insertion point.** Before,
+  `stream-cursor-position` returned 0,0 on entry to the table, row and cell bodies.
+  Now, with the cursor at 50,30 before the table, it reads 50,30 at the start of
+  the table body and still reads 0,0 at the start of each `formatting-row` and
+  `formatting-cell` body. This holds with `:move-cursor nil` too. Outside the
+  rows, add the position at entry to any coordinates you draw at or set the
+  cursor to. Otherwise a drawing at 0,0 can leave an extra gap before the rows.
+  For example, to draw a box at the start of the table:
+
+      (multiple-value-bind (x y) (stream-cursor-position stream)
+        (draw-rectangle* stream x y (+ x 5) (+ y 5)))
+
 - **After a table the text goes on at its last row.** (G, S) This holds for `formatting-table`,
   `formatting-item-list` and several lines inside `surrounding-output-with-border`.
   - Before: the cursor stayed on the line of the first row. A line break in the same text passed the
@@ -356,6 +368,11 @@ and raster images are for output.
 - A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
 - `text-size` gives the width by which the cursor moves. (G, S)
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
+  It now also works on ordinary character output streams, including string streams. (F)
+  Width there is in characters, not pixels. A stream wrapped around a pane still uses
+  the pane's font metrics. `indenting-output`, `formatting-table`, `formatting-item-list`
+  and `format-items` require an output recording stream; passing an ordinary stream now
+  signals a `type-error` that names `output-recording-stream`.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are
   half as thick again, which is their right thickness. SVG text has the size it is measured in.
