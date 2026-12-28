@@ -273,9 +273,14 @@ and raster images are for output.
 - **`copy-area` moves the target with the transformation, too.** (S)
   - Before: inside `with-translation` or `with-scaling`, `copy-area` on a pane or its medium transformed
     the position of the source, but not that of the target. So did `medium-copy-area` within one medium.
-  - Now: both positions are transformed. Width and height are not. On a stream that records output,
-    `copy-area` still ignores the transformation.
+  - Now: both positions are transformed. Width and height are not.
   - Do: do not add the transformation to the position of the target yourself.
+- **Copies on a stream that records follow the drawing options.** (S)
+  - Before: `copy-area`, `copy-from-pixmap`, `copy-to-pixmap` and `medium-copy-area` ignored the
+    transformation and the clipping region while the stream recorded, which is the normal state of an
+    application pane.
+  - Now: both positions are transformed, and only what is inside the clipping region of the target changes.
+  - Do: remove what you added to the positions for this reason.
 - **A raster image begins at 0,0 and has the `:width` and `:height` that you give.** Output at negative
   coordinates made it larger before. Do: move such output, or it is cut off.
 

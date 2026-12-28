@@ -102,3 +102,10 @@ the keyboard, and reading a gesture from it changes nothing.
 
 `processes.lisp` can be evaluated alone and takes about ten seconds. It disables, interrupts,
 restarts and ends a process that counts. `processes.expected` holds the answers.
+
+## Copies with drawing options
+
+The forms behind `Documentation/Fork/reports/copy-areas.md`. Genera has not answered yet. `copies`
+draws into the pane that `start` of `Tests/properties/render/genera` opens. For each copy, with
+recording off and on, it returns the edges of the ink of the pattern, to the right of it and below it,
+and the number of inked pixels.

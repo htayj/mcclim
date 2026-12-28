@@ -28,6 +28,13 @@
       (draw-rectangle* sheet (* 10 column) (* 10 row) (* 10 (1+ column)) (* 10 (1+ row))
                        :ink (copy-pattern-color column row)))))
 
+(defun copy-show-pattern (sheet)
+  "Draw the pattern on SHEET and wait until its window shows it."
+  (copy-draw-pattern sheet)
+  (when (output-recording-stream-p sheet)
+    (finish-output sheet))
+  (medium-finish-output sheet))
+
 (defun copy-call-with-frames (function)
   "Call FUNCTION with two frames in windows of their own."
   (robust-call-with-port
@@ -90,12 +97,12 @@ Nothing else in the target changes, and nothing is recorded."
             (source-transformation (if (eq source target)
                                        target-transformation
                                        (copy-user-transformation (first transformations)))))
-       (copy-draw-pattern source)
-       (medium-finish-output source)
+       (copy-show-pattern source)
        (let ((source-pixels (copy-sheet-pixels source))
              (expected (copy-sheet-pixels target))
              (records (when (output-recording-stream-p target)
                         (output-record-count (stream-output-history target)))))
+         (holds (/= (aref source-pixels 5 5) (aref source-pixels 75 75)) "The source is empty")
          (destructuring-bind (from-x from-y to-x to-y) places
            (destructuring-bind (width height) size
              (multiple-value-bind (x1 y1) (transform-position source-transformation from-x from-y)
@@ -156,6 +163,18 @@ Nothing else in the target changes, and nothing is recorded."
     robust.raster.copies-carry-the-pixels
   stream stream nil (:medium :medium) (:scaled :scaled) (0 0 5 4) (25 17))
 
+(define-regression robust.raster.copies-carry-the-pixels.sheet-to-a-moved-stream
+    robust.raster.copies-carry-the-pixels
+  left stream nil (:sheet :sheet) (:identity :moved) (12 5 3 14) (25 17))
+
+(define-regression robust.raster.copies-carry-the-pixels.medium-to-its-moved-sheet
+    robust.raster.copies-carry-the-pixels
+  left left nil (:medium :sheet) (:moved :moved) (12 5 3 14) (25 17))
+
+(define-regression robust.raster.copies-carry-the-pixels.moved-sheet-to-its-medium
+    robust.raster.copies-carry-the-pixels
+  left left nil (:sheet :medium) (:moved :moved) (12 5 3 14) (25 17))
+
 (define-planted-defect robust.a-medium-is-not-copied-to-a-sheet
     (:suite :mcclim.properties.robust
      :method (medium-copy-area (climi::basic-medium t t t t sheet t t)))
@@ -179,4 +198,157 @@ Nothing else in the target changes, and nothing is recorded."
         (if (eq from to)
             (untransform-position (medium-transformation to) to-x to-y)
             (values to-x to-y))
+      (call-original from from-x from-y width height to to-x to-y))))
+
+;;; Copies follow the drawing options of the sheet, whether it records or not
+
+(defun copy-with-options (sheet transformation clip function)
+  "Call FUNCTION in the scope of TRANSFORMATION and then of CLIP, a region or NIL."
+  (with-drawing-options (sheet :transformation transformation)
+    (if clip
+        (with-drawing-options (sheet :clipping-region clip)
+          (funcall function))
+        (funcall function))))
+
+(defun copy-by-route (route source target from-x from-y width height to-x to-y)
+  (ecase route
+    (:copy-area
+     (copy-area source from-x from-y width height to-x to-y))
+    (:medium-copy-area
+     (medium-copy-area source from-x from-y width height target to-x to-y))
+    (:pixmap
+     (let ((pixmap (copy-to-pixmap source from-x from-y width height)))
+       (copy-from-pixmap pixmap 0 0 width height target to-x to-y)
+       (deallocate-pixmap pixmap)))
+    (:part-of-a-pixmap
+     (let ((pixmap (allocate-pixmap source (+ width 5) (+ height 4))))
+       (medium-copy-area source from-x from-y width height pixmap 5 4)
+       (medium-copy-area pixmap 5 4 width height target to-x to-y)
+       (deallocate-pixmap pixmap)))))
+
+(defun copy-expected-pixels (source-pixels target-pixels transformation clip
+                             from-x from-y width height to-x to-y)
+  (let ((expected (alexandria:copy-array target-pixels))
+        (region (if clip (transform-region transformation clip) +everywhere+)))
+    (multiple-value-bind (x1 y1) (transform-position transformation from-x from-y)
+      (multiple-value-bind (x2 y2) (transform-position transformation to-x to-y)
+        (dotimes (y height expected)
+          (dotimes (x width)
+            (when (and (< (+ x1 x) 80) (< (+ y1 y) 80) (< (+ x2 x) 80) (< (+ y2 y) 80)
+                       (region-contains-position-p region (+ x2 x 1/2) (+ y2 y 1/2)))
+              (setf (aref expected (+ y2 y) (+ x2 x))
+                    (aref source-pixels (+ y1 y) (+ x1 x))))))))))
+
+(defproperty robust.raster.copies-follow-the-drawing-options
+    ((from (gen-copy-pane)) (to (gen-copy-pane)) (recording (gen-boolean))
+     (route (gen-member :copy-area :medium-copy-area :pixmap :part-of-a-pixmap))
+     (kind (gen-member :identity :moved :scaled))
+     (clipped (gen-boolean))
+     (clip (tuple (gen-integer-in 0 25) (gen-integer-in 0 25)
+                  (gen-integer-in 1 30) (gen-integer-in 1 30)))
+     (places (tuple (gen-integer-in 0 20) (gen-integer-in 0 20)
+                    (gen-integer-in 0 20) (gen-integer-in 0 20)))
+     (size (tuple (gen-integer-in 1 30) (gen-integer-in 1 30))))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "Inside WITH-DRAWING-OPTIONS both positions of a copy are transformed and only what the
+clipping region of the target contains changes, also while a stream records."
+  (classify route)
+  (classify (if recording :recording :not-recording))
+  (copy-call-with-frames
+   (lambda (frame other-frame)
+     (declare (ignore other-frame))
+     (let* ((source (find-pane-named frame from))
+            (target (if (eq route :copy-area) source (find-pane-named frame to)))
+            (transformation (copy-user-transformation kind))
+            (region (when clipped
+                      (destructuring-bind (x y width height) clip
+                        (make-rectangle* x y (+ x width) (+ y height))))))
+       (copy-show-pattern source)
+       (let ((source-pixels (copy-sheet-pixels source))
+             (target-pixels (copy-sheet-pixels target))
+             (arguments (list (first places) (second places) (first size) (second size)
+                              (third places) (fourth places))))
+         (holds (/= (aref source-pixels 5 5) (aref source-pixels 75 75)) "The source is empty")
+         (labels ((recording-if-asked (sheet function)
+                    (if (output-recording-stream-p sheet)
+                        (with-output-recording-options (sheet :record recording :draw t)
+                          (funcall function))
+                        (funcall function)))
+                  (copy ()
+                    (apply #'copy-by-route route source target arguments))
+                  (copy-with-target-options ()
+                    (recording-if-asked
+                     target
+                     (lambda () (copy-with-options target transformation region #'copy)))))
+           (if (eq source target)
+               (copy-with-target-options)
+               (recording-if-asked
+                source
+                (lambda ()
+                  (copy-with-options source transformation nil #'copy-with-target-options)))))
+         (medium-finish-output target)
+         (holds (equalp (copy-sheet-pixels target)
+                        (apply #'copy-expected-pixels source-pixels target-pixels
+                               transformation region arguments))
+                "Other pixels in the target"))))))
+
+(define-regression robust.raster.copies-follow-the-drawing-options.moved
+    robust.raster.copies-follow-the-drawing-options
+  stream stream t :copy-area :moved nil (0 0 1 1) (12 5 3 14) (25 17))
+
+(define-regression robust.raster.copies-follow-the-drawing-options.clipped
+    robust.raster.copies-follow-the-drawing-options
+  stream stream t :copy-area :identity t (8 18 10 9) (12 5 3 14) (25 17))
+
+(define-regression robust.raster.copies-follow-the-drawing-options.through-a-pixmap
+    robust.raster.copies-follow-the-drawing-options
+  stream other-stream t :pixmap :scaled t (4 15 10 9) (12 5 3 14) (25 17))
+
+(define-regression robust.raster.copies-follow-the-drawing-options.part-of-a-pixmap
+    robust.raster.copies-follow-the-drawing-options
+  stream left t :part-of-a-pixmap :moved t (8 18 10 9) (12 5 3 14) (25 17))
+
+(define-regression robust.raster.copies-follow-the-drawing-options.between-streams
+    robust.raster.copies-follow-the-drawing-options
+  stream other-stream t :medium-copy-area :moved t (8 18 10 9) (12 5 3 14) (25 17))
+
+(define-regression robust.raster.copies-follow-the-drawing-options.onto-a-stream
+    robust.raster.copies-follow-the-drawing-options
+  left stream t :medium-copy-area :moved t (8 18 10 9) (12 5 3 14) (25 17))
+
+(define-regression robust.raster.copies-follow-the-drawing-options.not-recording
+    robust.raster.copies-follow-the-drawing-options
+  stream stream nil :copy-area :moved t (8 18 10 9) (12 5 3 14) (25 17))
+
+(defun copy-forgetting-options (stream function)
+  "Call FUNCTION with the medium of the window of STREAM in its plain state."
+  (with-output-recording-options (stream :record nil :draw t)
+    (climi::letf (((medium-transformation stream) +identity-transformation+)
+                  ((climi::medium-region stream) +everywhere+))
+      (with-sheet-medium (medium stream)
+        (funcall function medium)))))
+
+(define-planted-defect robust.copy-area-while-recording-forgets-the-options
+    (:suite :mcclim.properties.robust
+     :method (copy-area (climi::standard-output-recording-stream t t t t t t)))
+  (lambda (stream from-x from-y width height to-x to-y &optional (function boole-1))
+    (copy-forgetting-options
+     stream
+     (lambda (medium)
+       (copy-area medium from-x from-y width height to-x to-y function)))))
+
+(define-planted-defect robust.a-copy-from-a-sheet-forgets-the-options-of-the-stream
+    (:suite :mcclim.properties.robust
+     :method (medium-copy-area (sheet t t t t climi::standard-output-recording-stream t t)))
+  (lambda (from from-x from-y width height to to-x to-y)
+    (copy-forgetting-options
+     to
+     (lambda (medium)
+       (medium-copy-area from from-x from-y width height medium to-x to-y)))))
+
+(define-planted-defect robust.only-the-source-is-moved-from-a-medium-to-its-sheet
+    (:suite :mcclim.properties.robust
+     :method (medium-copy-area :around (climi::transform-coordinates-mixin t t t t t t t)))
+  (lambda (from from-x from-y width height to to-x to-y)
+    (climi::with-identity-transformation* (from from-x from-y)
       (call-original from from-x from-y width height to to-x to-y))))

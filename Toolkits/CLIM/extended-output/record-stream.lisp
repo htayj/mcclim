@@ -837,11 +837,23 @@ add output recording facilities. It is not instantiable."))
   (with-output-recording-options (self :record nil :draw t)
     (call-next-method)))
 
+(defmacro with-copying-medium ((stream) &body body)
+  "Evaluate BODY with the medium of the window in place of the one that records. It has the
+transformation and the clipping region of STREAM."
+  (check-type stream symbol)
+  (with-gensyms (transformation region)
+    `(let ((,transformation (medium-transformation ,stream))
+           (,region (medium-region ,stream)))
+       (with-output-recording-options (,stream :record nil :draw t)
+         (letf (((medium-transformation ,stream) ,transformation)
+                ((medium-region ,stream) ,region))
+           ,@body)))))
+
 (defmethod copy-from-pixmap (pixmap pixmap-x pixmap-y width height
                              (self standard-output-recording-stream)
                              sheet-x sheet-y &optional (function boole-1))
   (declare (ignore pixmap pixmap-x pixmap-y width height sheet-x sheet-y function))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 (defmethod copy-to-pixmap ((self standard-output-recording-stream)
@@ -849,20 +861,20 @@ add output recording facilities. It is not instantiable."))
                            &optional pixmap (pixmap-x 0) (pixmap-y 0)
                                      (function boole-1))
   (declare (ignore sheet-x sheet-y width height pixmap pixmap-x pixmap-y function))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 ;;; Self-copy
 (defmethod copy-area ((self standard-output-recording-stream) src-x src-y
                       copy-ws copy-hs dst-x dst-y &optional (function boole-1))
   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y function))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 (defmethod medium-copy-area ((self standard-output-recording-stream) src-x src-y
                              copy-ws copy-hs destination dst-x dst-y)
   (declare (ignore src-x src-y copy-ws copy-hs destination dst-x dst-y))
-  (with-output-recording-options (self :record nil :draw t)
+  (with-copying-medium (self)
     (call-next-method)))
 
 (macrolet ((define-copy-to-stream (&rest source-classes)
@@ -872,7 +884,7 @@ add output recording facilities. It is not instantiable."))
                                      ((source ,class) src-x src-y copy-ws copy-hs
                                       (self standard-output-recording-stream) dst-x dst-y)
                                    (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
-                                   (with-output-recording-options (self :record nil :draw t)
+                                   (with-copying-medium (self)
                                      (call-next-method)))))))
   ;; The class of the source decides before that of the target, so a method for any source
   ;; would come after those for a sheet and a medium.
@@ -883,8 +895,8 @@ add output recording facilities. It is not instantiable."))
                              (self2 standard-output-recording-stream)
                              dst-x dst-y)
   (declare (ignore src-x src-y copy-ws copy-hs dst-x dst-y))
-  (with-output-recording-options (self1 :record nil :draw t)
-    (with-output-recording-options (self2 :record nil :draw t)
+  (with-copying-medium (self1)
+    (with-copying-medium (self2)
       (call-next-method))))
 
 (defmethod medium-clear-area ((stream output-recording-stream) left top right bottom)
