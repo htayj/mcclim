@@ -159,11 +159,9 @@ force the window into the new limits before it hears of the new size."
         (:dock (set-window-type window :_NET_WM_WINDOW_TYPE_DOCK)))
       ;; Set the size limits based on space requirements.
       (tell-window-manager-about-space-requirements top-level-sheet)
-      ;; Care for calling-frame, be careful not to trip on missing bits
-      (when-let* ((calling-frame (frame-calling-frame frame))
-                  (tls (frame-top-level-sheet calling-frame))
-                  (calling-mirror (sheet-mirror tls)))
-        (setf (xlib:transient-for window) (window calling-mirror)))
+      (when-let* ((owner (climi::frame-owner-window frame))
+                  (owner-mirror (sheet-mirror owner)))
+        (setf (xlib:transient-for window) (window owner-mirror)))
       ;;
       (when (sheet-enabled-p sheet)
         (xlib:map-window window)))))

@@ -828,6 +828,13 @@ and leave FRAME and the frames that called it."))
                    (display pane))
           (lay-out))))))
 
+(defgeneric frame-owner-window (frame)
+  (:documentation "The window that the window manager is told the window of FRAME belongs to, or
+NIL. A window manager puts a dialog over its owner, whatever place the program wants.")
+  (:method (frame)
+    (when-let ((caller (frame-calling-frame frame)))
+      (frame-top-level-sheet caller))))
+
 (defgeneric open-frame (frame)
   (:documentation "Enable FRAME, which is adopted, when its window has its size."))
 
