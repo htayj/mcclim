@@ -574,12 +574,11 @@ look inside a match unless INSIDE-MATCHES."
     (formatting-write-piece stream piece)))
 
 (defun formatting-text-places (record)
-  "The string, the left edge and the baseline of each text in RECORD."
+  "The string, the left edge and the top of each text in RECORD."
   (loop for text in (formatting-find-records #'formatting-text-record-p record)
         for string = (formatting-text-string text)
         unless (string= string "")
-          collect (list string (formatting-left text)
-                        (nth-value 1 (climi::output-record-offset text)))))
+          collect (list string (formatting-left text) (formatting-top text))))
 
 (defproperty formatting.filling.indentation-moves-the-lines
     ((indentation (gen-integer-in 0 60)) (width (gen-integer-in 130 260))
@@ -600,10 +599,10 @@ look inside a match unless INSIDE-MATCHES."
                            (formatting-write-pieces stream pieces))))))))
     (holds (equal (mapcar #'first expected) (mapcar #'first places)))
     (loop for (string x y) in expected
-          for (nil left baseline) in places
+          for (nil left top) in places
           do (holds (formatting-close-p (+ x indentation) left 1/100)
                     "the left edge of ~S" string)
-             (holds (formatting-close-p y baseline 1/100) "the baseline of ~S" string))))
+             (holds (formatting-close-p y top 1/100) "the top of ~S" string))))
 
 (defproperty formatting.filling.breaks-between-words-of-two-sizes
     ((width (gen-integer-in 130 260))
@@ -678,15 +677,19 @@ look inside a match unless INSIDE-MATCHES."
                (loop with top = 0
                      for line in lines
                      for (ascent descent) = (if (some #'formatting-piece-large-p line) large small)
-                     append (loop for (nil contents) in line
-                                  append (make-list (length contents)
-                                                    :initial-element (+ top ascent)))
+                     append (loop for piece in line
+                                  for (own-ascent) = (if (formatting-piece-large-p piece)
+                                                         large
+                                                         small)
+                                  append (make-list (length (second piece))
+                                                    :initial-element
+                                                    (- (+ top ascent) own-ascent)))
                      do (incf top (+ ascent descent spacing))))
-             (baselines (loop for (string nil baseline) in (formatting-text-places record)
-                              append (make-list (length string) :initial-element baseline))))
+             (tops (loop for (string nil top) in (formatting-text-places record)
+                         append (make-list (length string) :initial-element top))))
         (classify (min 4 (length lines)))
-        (holds (= (length expected) (length baselines)))
-        (holds (every (lambda (a b) (formatting-close-p a b 1/100)) expected baselines))))))
+        (holds (= (length expected) (length tops)))
+        (holds (every (lambda (a b) (formatting-close-p a b 1/100)) expected tops))))))
 
 ;;; Textual lists
 
