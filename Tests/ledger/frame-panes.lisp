@@ -258,3 +258,57 @@
       (format pane "written by a command~%")
       (redisplay-frame-pane frame pane)
       (is (eq :end (shown-place pane))))))
+
+(defvar *replayed-regions* '())
+
+(defclass region-noting-record (standard-sequence-output-record) ())
+
+(defmethod replay-output-record ((record region-noting-record) stream
+                                 &optional region x-offset y-offset)
+  (declare (ignore stream x-offset y-offset))
+  (push region *replayed-regions*))
+
+(test ledger.frame-replay
+  "Without a region it is the visible part of the stream that is replayed."
+  (with-ledger-frame (frame 'genera-scrolling-frame)
+    (let ((canvas (find-pane-named frame 'canvas))
+          (part (make-rectangle* 10 1010 60 1040))
+          (record (make-instance 'region-noting-record)))
+      (draw-line* canvas 0 0 0 3000)
+      (change-space-requirements canvas :height 3000)
+      (setf (rectangle-edges* record) (values 0 0 100 3000))
+      (stream-add-output-record canvas record)
+      (scroll-extent canvas 0 1000)
+      (flet ((replayed (&rest region)
+               (let ((*replayed-regions* '()))
+                 (apply #'frame-replay frame canvas region)
+                 (first *replayed-regions*))))
+        (is (region-equal (climi::sheet-visible-region canvas) (replayed)))
+        (is (region-equal part (replayed part)))))))
+
+(define-application-frame resettable-frame () ()
+  (:menu-bar nil)
+  (:panes (canvas :application :scroll-bars nil :width 300 :height 200
+                               :min-width 200 :max-width 600 :min-height 100 :max-height 400))
+  (:layouts (default canvas)))
+
+(test ledger.reset-frame
+  "Title, width and height take effect at once, the others are only stored."
+  (with-ledger-frame (frame 'resettable-frame :pretty-name "Before")
+    (flet ((state ()
+             (multiple-value-bind (width height)
+                 (bounding-rectangle-size (frame-top-level-sheet frame))
+               (list (frame-pretty-name frame) width height))))
+      (destructuring-bind (title width height) (state)
+        (reset-frame frame)
+        (reset-frame frame :no-such-setting 7)
+        (is (eql 7 (getf (climi::client-settings frame) :no-such-setting)))
+        (is (equal (list title width height) (state)))
+        (reset-frame frame :title "After")
+        (is (equal (list "After" width height) (state)))
+        (reset-frame frame :width (+ width 50))
+        (is (equal (list "After" (+ width 50) height) (state)))
+        (reset-frame frame :height (+ height 30))
+        (is (equal (list "After" (+ width 50) (+ height 30)) (state)))
+        (reset-frame frame :width 5000 :height 1)
+        (is (equal (list "After" 600 100) (state)))))))

@@ -315,10 +315,17 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
              '((text-editor :value "abc" :nlines 2))))
     (:lines
      (values #'(setf silica:gadget-lines) :nlines '(1 2 5 nil)
-             '((text-editor :value "abc" :ncolumns 9))))))
+             '((text-editor :value "abc" :ncolumns 9))))
+    ((:min-value :max-value)
+     (values (if (eq name :min-value) #'(setf gadget-min-value) #'(setf gadget-max-value))
+             name (if (eq name :min-value) '(0 1 -20) '(9 4 1000))
+             '((slider :value 3 :min-value 0 :max-value 9)
+               (slider :value 3 :min-value 0 :max-value 9 :show-value-p t)
+               (scroll-bar :value 3 :min-value 0 :max-value 9 :thumb-size 2))))))
 
 (defun gen-gadget-setting ()
-  (gen-member :active :orientation :alignment :indicator-type :columns :lines))
+  (gen-member :active :orientation :alignment :indicator-type :columns :lines
+              :min-value :max-value))
 
 (defproperty layout.setter.gadget-setting
     ((name (gen-gadget-setting))

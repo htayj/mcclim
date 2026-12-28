@@ -434,6 +434,12 @@ RELEASE-P is true, call the callback that a release of the button would call.")
   ;; Try to be compatible with Lispworks' CLIM.
   ())
 
+(defmethod (setf gadget-min-value) :around (value (gadget range-gadget))
+  (call-changing-gadget gadget (gadget-min-value gadget) value #'call-next-method))
+
+(defmethod (setf gadget-max-value) :around (value (gadget range-gadget))
+  (call-changing-gadget gadget (gadget-max-value gadget) value #'call-next-method))
+
 (defmethod (setf gadget-min-value) :after ((new-value t) (gadget range-gadget))
   (when (< (gadget-value gadget) new-value)
     (setf (gadget-value gadget :invoke-callback t) new-value)))

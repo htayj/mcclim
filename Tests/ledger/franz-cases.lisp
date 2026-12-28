@@ -20,6 +20,10 @@
   (dolist (path '((:null) (:raster :width 640 :height 480)))
     (finishes (exercise-on-port path 'parcel-desk:parcel-desk #'parcel-desk:exercise-desk))))
 
+(test ledger.overlapping-labels
+  (dolist (path '((:null) (:raster :width 640 :height 480)))
+    (finishes (exercise-on-port path 'label-stack:label-stack #'label-stack:exercise-stack))))
+
 (define-application-frame replacement-frame () ()
   (:panes (catalog :list-pane :items '("old") :value "old")
           (choice :option-pane :items '("old") :value "old"))
