@@ -544,6 +544,29 @@
   (handler-case (progn (funcall function) nil)
     (error () t)))
 
+(defproperty records.graphics-leaves-stay-childless
+    ((x (gen-records-coordinate)) (y (gen-records-coordinate)))
+    (:suite :mcclim.properties.records)
+  (with-records-stream (stream)
+    (let* ((leaf (records-make-leaf stream x y (+ x 8) (+ y 5)))
+           (other (make-instance 'standard-sequence-output-record))
+           (parent (make-instance 'standard-tree-output-record))
+           (before (records-edges leaf)))
+      (add-output-record leaf parent)
+      (holds (records-signals-error-p (lambda () (add-output-record other leaf))))
+      (holds (records-signals-error-p (lambda () (delete-output-record other leaf))))
+      (delete-output-record other leaf nil)
+      (clear-output-record leaf)
+      (holds (zerop (output-record-count leaf)))
+      (holds (zerop (length (output-record-children leaf))))
+      (holds (null (records-visited #'map-over-output-records-overlapping-region
+                                    leaf +everywhere+ 0 0)))
+      (holds (equal '(nil nil) (multiple-value-list (output-record-end-cursor-position leaf))))
+      (holds (null (output-record-parent other)))
+      (holds (eq parent (output-record-parent leaf)))
+      (holds (records-same-edges-p before (records-edges leaf)))
+      (holds (records-same-edges-p before (records-edges parent))))))
+
 (defun records-check-rejected (root function)
   "FUNCTION signals an error and leaves the forest as it was."
   (let ((before (records-snapshot root)))

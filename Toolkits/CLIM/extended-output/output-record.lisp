@@ -397,7 +397,7 @@ the associated sheet can be determined."
       (note-output-record-lost-sheet child sheet))))
 
 (defmethod clear-output-record ((record basic-output-record))
-  (error "Cannot clear ~S." record))
+  (values))
 
 ;;; Design sub-protocol (is this all?)
 

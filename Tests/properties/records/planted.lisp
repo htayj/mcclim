@@ -1,5 +1,9 @@
 (cl:in-package #:clim-properties)
 
+(define-planted-defect records.leaf-counts-itself
+    (:suite :mcclim.properties.records :method (output-record-count (displayed-output-record)))
+  (constantly 1))
+
 (define-planted-defect records.extent-never-shrinks
     (:suite :mcclim.properties.records
      :method (recompute-extent-for-changed-child (climi::compound-output-record t t t t t)))

@@ -1,5 +1,8 @@
 (cl:in-package #:clim-properties)
 
+(define-regression records.graphics-leaves-stay-childless.pin-1
+    records.graphics-leaves-stay-childless 3 5)
+
 (define-regression records.add-rejects-distant-ancestor.pin-1
     records.add-rejects-distant-ancestor
   ((:add-compound 0 :sequence) (:add-compound 1 :sequence)) 0)
