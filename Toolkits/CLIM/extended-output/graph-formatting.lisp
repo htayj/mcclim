@@ -544,6 +544,24 @@ Assumes that GENERATE-GRAPH-NODES has generated only nodes up to the cutoff-dept
   (dolist (k (graph-node-children node))
     (layout-edge graph node k stream arc-drawer arc-drawing-options)))
 
+(defvar *arc-from-node* nil)
+(defvar *arc-to-node* nil)
+
+(defun graph-arc-nodes ()
+  "The output records of the two nodes whose arc an arc drawer is drawing."
+  (unless *arc-from-node*
+    (error "~S was called outside of an arc drawer." 'graph-arc-nodes))
+  (values *arc-from-node* *arc-to-node*))
+
+(defmethod graph-node-object (object)
+  (error "~S is not the output record of a graph node. An arc drawer gets the objects of the two ~
+          nodes; ~S gives their output records." object 'graph-arc-nodes))
+
+(defun call-arc-drawer (arc-drawer stream from-node to-node x1 y1 x2 y2 options)
+  (let ((*arc-from-node* from-node) (*arc-to-node* to-node))
+    (apply arc-drawer stream (graph-node-object from-node) (graph-node-object to-node)
+           x1 y1 x2 y2 options)))
+
 (defun ensure-edge-record (graph major-node minor-node)
   (let ((edges-from (slot-value major-node 'edges-from))
         (edges-to   (slot-value minor-node 'edges-to)))
@@ -569,18 +587,18 @@ Assumes that GENERATE-GRAPH-NODES has generated only nodes up to the cutoff-dept
                (multiple-value-bind (from to) (if (< x1 u1)
                                                   (values x2 u1)
                                                   (values x1 u2))
-                 (apply arc-drawer stream major-node minor-node
-                        from (/ (+ y1 y2) 2)
-                        to   (/ (+ v1 v2) 2)
-                        arc-drawing-options)))
+                 (call-arc-drawer arc-drawer stream major-node minor-node
+                                  from (/ (+ y1 y2) 2)
+                                  to   (/ (+ v1 v2) 2)
+                                  arc-drawing-options)))
               ((:vertical)
                (multiple-value-bind (from to) (if (< y1 v1)
                                                   (values y2 v1)
                                                   (values y1 v2))
-                 (apply arc-drawer stream major-node minor-node
-                        (/ (+ x1 x2) 2) from
-                        (/ (+ u1 u2) 2) to
-                        arc-drawing-options))))))))))
+                 (call-arc-drawer arc-drawer stream major-node minor-node
+                                  (/ (+ x1 x2) 2) from
+                                  (/ (+ u1 u2) 2) to
+                                  arc-drawing-options))))))))))
 
 (defun layout-edge (graph major-node minor-node stream arc-drawer arc-drawing-options)
   (let ((edge-record (ensure-edge-record graph major-node minor-node)))
@@ -613,16 +631,17 @@ Assumes that GENERATE-GRAPH-NODES has generated only nodes up to the cutoff-dept
   (setf arc-drawer (or arc-drawer #'arrow-arc-drawer))
   (call-next-method graph-output-record stream arc-drawer arc-drawing-options))
 
-(defun standard-arc-drawer (stream from-node to-node x1 y1 x2 y2
+(defun standard-arc-drawer (stream from-object to-object x1 y1 x2 y2
                             &rest drawing-options
                             &key &allow-other-keys)
-  (declare (ignore from-node to-node))
+  (declare (ignore from-object to-object))
   (apply #'draw-line* stream x1 y1 x2 y2 drawing-options))
 
-(defun arrow-arc-drawer (stream from-node to-node x1 y1 x2 y2
+(defun arrow-arc-drawer (stream from-object to-object x1 y1 x2 y2
                          &rest drawing-options
                          &key &allow-other-keys)
-  (if (eq from-node to-node)
+  (declare (ignore from-object to-object))
+  (if (multiple-value-call #'eq (graph-arc-nodes))
       (let ((rad 8))
         (apply #'draw-circle*
                stream (- x1 rad -2) (- y1 rad) rad

@@ -105,6 +105,23 @@ and raster images are for output.
   - Do: nothing if a line break or `fresh-line` follows the table. A program that sets only the x of
     the cursor to begin a new line now writes over the last row: use `fresh-line`. Text that shall stand beside the
     first row needs a cell of its own, or `:move-cursor nil` and a cursor that you set.
+- **Text stands on the baseline of its line, also in a presentation or an `updating-output` body.** (G)
+  - Before: such text began a baseline of its own. Behind something higher on the same line, such as
+    larger letters, a border or a drawing in `with-room-for-graphics`, it hung at the top of the line.
+    Without the presentation or the body it stood on the baseline.
+  - Now: it stands on the baseline in both cases, so it can be lower than before.
+    CLIM on Genera draws it there too, but moves text behind a presentation of larger letters up
+    again when the window is repainted. Here a repaint changes nothing.
+  - Do: nothing if your lines have one text size. If you moved the cursor up or down to correct the
+    place of such text, take the correction out. Text that shall hang at the top needs a cell of a
+    table with `:align-y :top`.
+- **An arc drawer gets the objects of the two nodes,** not their output records. (G, S, F) This is the
+  `:arc-drawer` of `format-graph-from-roots`. Do: use the arguments as they are where you called
+  `graph-node-object` on them. If you need the records, for the edges of a node say, call
+  `(clim-extensions:graph-arc-nodes)` in the drawer; it returns both. A drawer of `mcclim-dot` keeps
+  its records: this holds for the methods of `draw-dot-arc`, `draw-dot-edge` and `draw-dot-label`.
+  With `:store-objects nil` an arc that is drawn again after the graph was laid out gets `nil` for both
+  objects.
 - **After a graph the text goes on at its last line,** as after a table. (G) This holds for
   `format-graph-from-roots` and `format-graph-from-root`.
   - Before: the cursor was at the lower right corner. Text written at once stood below the graph, and
@@ -125,6 +142,15 @@ and raster images are for output.
   - Before: `accepting-values` returned to its caller.
   - Now: the command that opened the dialog is left. The code after `accepting-values` does not run.
   - Do: put `accepting-values` into `with-simple-restart` with `abort` if you need to go on.
+- **A menu item and an accelerator ask for every required argument.** (S, G, F)
+  - Before: a required argument with a `:default` was not asked for. A command whose required
+    arguments all have one ran at once.
+  - Now: a dialog asks for it, with the default filled in. Keyword arguments keep their defaults
+    unless you change them. A typed command takes the defaults as before.
+  - A frame without an interactor does not ask yet: it takes the defaults, and for an argument
+    without one it waits for a click on an object of that type.
+  - Do: to run at once, give the arguments in the item, as in `:command (com-save "name")`, or make
+    them keyword arguments.
 - **A click can run another translator.** (G, F)
   - Before: the innermost input context came first, and the identity translator had the priority 100.
   - Now: the smallest presentation under the pointer comes first, then the highest priority, then the
@@ -170,7 +196,19 @@ and raster images are for output.
 
 ## Panes, layout and gadgets
 
-- **A pane with a `:width` or a `:height` alone keeps that size.** (S, G, F)
+- **A stream pane with a `:width` or a `:height` alone is at least that large.** (G)
+  - Before: it grew and shrank with the window.
+  - Now: the size is the preferred and the least size, and the pane grows in a larger window. With
+    scroll bars the box around it can shrink down to the scroll bars, so in a window that is too
+    small such panes share what is there, each giving up in proportion to what it has above its
+    least size. Without scroll bars the pane keeps its size and what does not fit is cut off.
+  - Do: for a pane that never changes its size, give all three: `:height 60 :min-height 60
+    :max-height 60`. For a pane that may shrink without scroll bars, add `:min-height 0`. A pane
+    with `:height :compute` grows too; `:height :compute :max-height :compute` keeps it as high
+    as its output. A minimum that you give holds, also with scroll bars.
+  - A scrolled pane that gets room for all of its output shows it from the top, and stays there
+    when it gets smaller again. This can happen now when a layout with fewer panes is shown.
+- **A gadget or a box with a `:width` or a `:height` alone keeps that size.** (S, own)
   - Before: it grew and shrank with the window.
   - Do: add `:max-width +fill+` or `:min-width 0`, the same for the height, or write `(+fill+ pane)`.
 - **A stream pane without scroll bars does not grow with its output.** (G, F)
@@ -299,6 +337,23 @@ and raster images are for output.
 
 ## Threads
 
+- **An incremental display holds its pane's output history.** (own) Write to other panes after
+  the display function returns, or always take panes in the same order. A process about to
+  close a cycle of history waits signals `climi::output-history-deadlock` naming the processes
+  and panes. Do not draw while holding an application lock that a display function needs:
+  McCLIM cannot see or break that cycle.
+- **Inside `updating-output` or another operation holding an output history**, `finish-output`
+  takes effect when the outermost history lock is released. Previously that request was lost.
+  A deferred `force-output` stays a force unless the same stream also had a `finish-output`.
+  A failed flush keeps its restarts. The other streams are flushed on exit, even by a throw.
+  As with any `unwind-protect`, an error during cleanup can replace an earlier one. (own)
+- **If another flush is active on the pane**, a flush requested from inside any flush or while
+  holding a mirror or history leaves work for the active flush instead of waiting for it.
+  If the owner leaves abnormally, a waiter retries. When another process left work and no
+  waiter remains, the frame's event loop retries `finish-output` if the pane is still grafted.
+  Without a running frame process, pending output waits for the next flush. (own)
+- **A flush that keeps requesting another flush** stops if there is nothing to do, and signals
+  `climi::endless-stream-finish` if it needs more than 20 consecutive repeats of its own. (own)
 - **One process at a time lays out a frame.** (own)
   - Before: two processes could do it at once and mix up the sizes.
   - Now: if another process is at it, `change-space-requirements` returns at once, and the new size
@@ -327,8 +382,10 @@ and raster images are for output.
 - The body inside one with `:all-new t` is kept if its `:cache-value` is the same, as before. (G; S and
   F let it run) Do: give it a new `:cache-value`.
 - An `updating-output` body with a line break runs again, also with the same `:cache-value`, if its
-  first line starts at another column than before. Its text moved sideways as a whole. A body runs
-  again too if something higher than text stands before it on its line and has another height now.
+  first line starts at another column than before. Its text moved sideways as a whole.
+  If only the baseline of its line changes, a body that writes nothing but text moves and does not
+  run. A body runs again if it draws, sets the cursor or the baseline, holds a presentation, a
+  table or another body, or if its lines would not all move by the same distance.
 - A line break in `updating-output` or in a presentation passes all that is on the line, also a border,
   graphics or larger text. It passed one line of text, and the next line was drawn over the rest.
 - After `indenting-output`, text goes on where it was, also if it ended exactly at the indentation. It
@@ -340,6 +397,10 @@ and raster images are for output.
 
 ## Commands and dialogs
 
+- `open-window-stream` with the input buffer of a frame: the process of that frame also reads the
+  events of the window, so the window is painted again and the user can close it. Nobody read them.
+  (F) When the frame ends, the window stays open and nobody reads its events until the frame runs
+  again, as in Franz CLIM. A program that does not want this closes the window with `close`.
 - Prompts are longer, because types name their range or choices. Lists print as `a, b`; keywords print
   without the colon; `nil` prints as `None`. (G)
 - An emptied field keeps its value; an emptied string field is `""`. (G)
@@ -353,12 +414,18 @@ and raster images are for output.
   to be seen of it. Before the frame has a frame manager, and for every other setting, the value is
   only stored. (S)
 - The menu bar does nothing while a dialog in its own window is open. (F)
+- A dialog that a button of a dialog opens can be left with OK and Cancel. A click in the outer dialog
+  meanwhile is done after the inner one has ended. (S, F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
   Genera the menu stays)
 - An empty line takes the default for most types. (G)
 - Only `COM-` is removed when a command gets its name from a symbol. `cmd-show` is "Cmd Show". (S, G)
 - An error in a display function offers a restart that returns to the command loop. (G, F)
 - Input histories and the kill ring keep 40 elements. (G)
+- `notify-user` opens over the middle of its `:associated-window`, else of its frame. It opened in the
+  corner of the screen. Return and End answer with the first exit box that is not `:abort`, Escape and
+  Abort with `:abort` if there is that box. (own; S for the window) An exit box may be only a name, such
+  as `:exit`. (F) It was an error.
 - `accepting-values` with `:own-window t` opens its window as large as the dialog and over the middle
   of its frame, and the window grows if the dialog does. It was 480 by 360 unless you gave a size.
   Your `:width`, `:height`, `:x-position` and `:y-position` stay. The body runs before the window
@@ -477,6 +544,9 @@ and raster images are for output.
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
   That is one `climi::frame-port-terminated`, also when a command is drawing at that moment. Frames
   that do not run are disowned.
+- A pane that draws after another pane of the same window, with no repaint between, shows all of its
+  drawing. It could be cut off at the edges of the other pane. The same holds for `copy-area` to a pane
+  and for a second medium of a sheet.
 - A program can end while its frames still run. Before that, the ports end: requests do nothing any
   more, and `pointer-position` gives no position. The program could wait for ever instead, in about
   1 of 100 ends while it was drawing. The ports delay the end by two seconds at most, or by four

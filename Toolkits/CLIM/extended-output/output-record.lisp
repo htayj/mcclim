@@ -434,20 +434,25 @@ the associated sheet can be determined."
          self)))))
 
 (defun region-of-whole-pixels (sheet region)
-  "REGION grown to cover every pixel of the mirror that drawing in it may touch."
+  "REGION grown to cover every pixel of the mirror that drawing in it may touch. On a slanted
+sheet it is one rectangle of the mirror: uniting many slanted ones takes too long."
   (if (typep region '(or everywhere-region nowhere-region))
       region
-      (let ((native (sheet-native-transformation sheet))
-            (pixels +nowhere+))
+      (let* ((native (sheet-native-transformation sheet))
+             (slanted (sheet-slanted-p sheet))
+             (pixels +nowhere+))
         (map-over-region-set-regions
          (lambda (part)
-           (let ((bounds (transform-region native (bounding-rectangle part))))
+           (let ((whole (rounded-bounding-rectangle
+                         (transform-region native (bounding-rectangle part)))))
              (setf pixels
-                   (region-union pixels
-                                 (untransform-region
-                                  native (rounded-bounding-rectangle bounds))))))
+                   (region-union pixels (if slanted
+                                            whole
+                                            (untransform-region native whole))))))
          region)
-        pixels)))
+        (if slanted
+            (untransform-region native (bounding-rectangle pixels))
+            pixels))))
 
 ;;; X rounds coordinates to whole pixels, so a shape may paint one pixel outside its extent.
 ;;; A record next to a repainted region may have ink in it: a replay clips to the region, but
@@ -2008,6 +2013,13 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
    (length
     :accessor text-output-record-length
     :initform 0)
+   (opening-ascent
+    :reader text-output-record-opening-ascent
+    :initarg :opening-ascent :initform 0
+    :documentation "The ascent and the descent that the line had from the record before any text.")
+   (opening-descent
+    :reader text-output-record-opening-descent
+    :initarg :opening-descent :initform 0)
    ;; All objects making the output record.
    (records
     :accessor text-output-record-chunks
@@ -2390,7 +2402,17 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
 
 (defclass clipping-output-record (standard-tree-output-record)
   ((clipping-region :initarg :clipping-region :type region
-                    :accessor graphics-state-clip)))
+                    :accessor graphics-state-clip)
+   (recorded-native :initarg :recorded-native :initform nil :reader recorded-native
+                    :documentation "PIXEL-TRANSFORMATION of the stream when it was recorded.")))
+
+(defgeneric pixel-transformation (sheet)
+  (:documentation "The transformation from SHEET to its pixels, or NIL if it has none.")
+  (:method (sheet)
+    (when (and (typep sheet 'basic-sheet) (sheet-mirrored-ancestor sheet))
+      (let ((native (sheet-native-transformation sheet)))
+        (when (invertible-transformation-p native)
+          native)))))
 
 (defmethod replay-output-record ((record clipping-output-record) stream
                                  &optional region (x-offset 0) (y-offset 0))
@@ -2412,12 +2434,42 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
     ((record clipping-output-record) x y)
   (region-contains-position-p (graphics-state-clip record) x y))
 
+(defun shows-pixels-of-p (clip shape native)
+  "Whether a pixel that SHAPE covers in part may have its center in CLIP. Both are rectangles,
+less than a pixel apart, and NATIVE takes them to the window."
+  (or (not (rectilinear-transformation-p native))
+      (with-bounding-rectangle* (cx1 cy1 cx2 cy2) (transform-region native clip)
+        (with-bounding-rectangle* (sx1 sy1 sx2 sy2) (transform-region native shape)
+          (flet ((common-p (clip-start clip-end shape-start shape-end)
+                   (< (max (ceiling (- clip-start 1/2)) (floor (+ shape-start 1/256)))
+                      (min (ceiling (- clip-end 1/2)) (ceiling (- shape-end 1/256))))))
+            (and (common-p cx1 cx2 sx1 sx2) (common-p cy1 cy2 sy1 sy2)))))))
+
+(defun shade-in-clip (clip shape native)
+  "The part of CLIP where pixels of SHAPE may show, which lies outside of CLIP. A pixel shows a
+shape that covers it in part if the center of the pixel is in the clipping region."
+  (multiple-value-bind (mxx mxy myx myy) (get-transformation (invert-transformation native))
+    (let* ((dx (/ (+ (abs mxx) (abs mxy)) 2))
+           (dy (/ (+ (abs myx) (abs myy)) 2))
+           (shade (with-bounding-rectangle* (x1 y1 x2 y2) shape
+                    (region-intersection clip (make-bounding-rectangle
+                                               (- x1 dx) (- y1 dy) (+ x2 dx) (+ y2 dy))))))
+      (if (and (not (region-equal shade +nowhere+))
+               (shows-pixels-of-p clip (bounding-rectangle shape) native))
+          shade
+          +nowhere+))))
+
 (defun fixup-clip-rectangle-edges* (self)
   (let ((clip (graphics-state-clip self)))
     (when (bounding-rectangle-p clip)
-      (setf (rectangle-edges* self)
-            (bounding-rectangle*
-             (region-intersection (bounding-rectangle clip) self))))))
+      (let* ((clip (bounding-rectangle clip))
+             (visible (region-intersection clip self)))
+        (when (and (region-equal visible +nowhere+) (not (null-bounding-rectangle-p self)))
+          (when-let ((native (if-let ((sheet (find-output-record-sheet self)))
+                               (pixel-transformation sheet)
+                               (recorded-native self))))
+            (setf visible (shade-in-clip clip self native))))
+        (setf (rectangle-edges* self) (bounding-rectangle* visible))))))
 
 (defmethod recompute-extent-for-new-child :after
     ((self clipping-output-record) child)
@@ -2625,12 +2677,15 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
     :accessor output-record-complete-p
     :initform nil
     :documentation "False while the displayer runs and after it was left early.")
-   (start-line-size
-    :accessor output-record-start-line-size :initform 0
-    :documentation "The size of the line around the body where it starts.")
-   (end-line-size
-    :accessor output-record-end-line-size :initform 0
-    :documentation "The size of the line around the body where it ends.")
+   (start-line
+    :accessor output-record-start-line :initform '(0 0 0 0 0)
+    :documentation "The LINE-STATE where the body starts.")
+   (end-line
+    :accessor output-record-end-line :initform '(0 0 0 0 0)
+    :documentation "The LINE-STATE where the body ends.")
+   (first-line-text
+    :accessor output-record-first-line-text :initform nil
+    :documentation "The text record that is the whole first line of the body, or NIL.")
    (parent-cache
     :accessor parent-cache :initarg :parent-cache
     :documentation "The parent cache in which this updating output record is

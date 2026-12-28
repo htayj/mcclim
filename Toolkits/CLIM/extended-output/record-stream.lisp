@@ -334,18 +334,24 @@ add output recording facilities. It is not instantiable."))
 (defvar *deferred-stream-changes* nil)
 (defvar *deferred-stream-finishes* nil
   "The streams of *DEFERRED-STREAM-CHANGES* for which FINISH-OUTPUT was called.")
+
+(defun flush-deferred-streams (streams)
+  (when streams
+    (let ((stream (first streams)))
+      (unwind-protect
+           (if (member stream *deferred-stream-finishes*)
+               (stream-finish-output stream)
+               (stream-force-output stream))
+        (flush-deferred-streams (rest streams))))))
+
 (defmacro with-deferred-stream-changes ((stream) &body body)
   `(if *changing-stream*
        (progn ,@body)
-       (let ((*changing-stream* ,stream)
-             (*deferred-stream-changes* '())
+       (let ((*deferred-stream-changes* '())
              (*deferred-stream-finishes* '()))
-         (unwind-protect (progn ,@body)
-           (loop for stream in (remove-duplicates *deferred-stream-changes*) do
-             (if (and (painted-later-p stream)
-                      (not (member stream *deferred-stream-finishes*)))
-                 (stream-force-output stream)
-                 (stream-finish-output stream)))))))
+         (unwind-protect (let ((*changing-stream* ,stream)) ,@body)
+           (when *deferred-stream-changes*
+             (flush-deferred-streams (remove-duplicates *deferred-stream-changes*)))))))
 
 (defmethod stream-force-output :around ((stream standard-output-recording-stream))
   (if *changing-stream*
@@ -359,17 +365,66 @@ add output recording facilities. It is not instantiable."))
         (t
          (call-next-method))))
 
+(define-condition output-history-deadlock (error)
+  ((waits :initarg :waits :reader output-history-deadlock-waits))
+  (:report (lambda (condition stream)
+             (format stream "Deadlock between output histories:")
+             (loop for (process . history) in (output-history-deadlock-waits condition)
+                   do (format stream "~%  ~S wants the history of ~S"
+                              process (output-history-stream history))))))
+
+(defvar *history-waits* '())
+(defvar *history-waits-lock* (make-lock "Processes waiting for output histories"))
+
+(defun begin-history-wait (wait)
+  "Record WAIT, or return the cycle it would close."
+  (with-lock-held (*history-waits-lock*)
+    (loop with step = wait
+          while step
+          collect step into path
+          do (let ((owner (slot-value (cdr step) 'lock-owner)))
+               (when (eq owner (car wait)) (return path))
+               (setf step (assoc owner *history-waits*)))
+          finally (push wait *history-waits*) (return nil))))
+
+(defun end-history-wait (wait)
+  (with-lock-held (*history-waits-lock*)
+    (setf *history-waits* (delete wait *history-waits*))))
+
+(defun call-with-second-history (history function)
+  (let ((lock (output-history-lock history)))
+    #+(and sb-thread clim-mp)
+    (sb-thread:with-recursive-lock (lock :wait-p nil)
+      (return-from call-with-second-history (funcall function)))
+    ;; A waiter owns its other histories until it removes its entry. Remove it
+    ;; before publishing this process as the new owner of the requested one.
+    (let ((wait (cons (current-process) history)))
+      (unwind-protect
+           (progn
+             (when-let ((cycle (begin-history-wait wait)))
+               (error 'output-history-deadlock :waits cycle))
+             (with-recursive-lock-held (lock)
+               (end-history-wait wait)
+               (setf wait nil)
+               (funcall function)))
+        (when wait (end-history-wait wait))))))
+
 (defmacro with-stream-history-locked ((stream state) &body body)
   (check-type state keyword)
-  (let ((history (gensym)))
-    `(let ((,history (stream-output-history ,stream)))
+  (with-gensyms (history nested run)
+    `(let ((,history (stream-output-history ,stream))
+           (,nested *deferred-repaints*))
        (with-deferred-stream-changes (,stream)
          (with-deferred-repaints ()
-           (with-recursive-lock-held
-               ((output-history-lock ,history) ,state)
-             (letf (((output-history-lock-owner ,history) (clim-sys:current-process))
-                    ((output-history-lock-state ,history) ,state))
-               ,@body)))))))
+           (flet ((,run ()
+                    (letf (((output-history-lock-owner ,history) (current-process))
+                           ((output-history-lock-state ,history) ,state))
+                      ,@body)))
+             (declare (dynamic-extent #',run))
+             (if (and ,nested (not (eq (output-history-lock-owner ,history) (current-process))))
+                 (call-with-second-history ,history #',run)
+                 (with-recursive-lock-held ((output-history-lock ,history) ,state)
+                   (,run)))))))))
 
 (defun stream-add-dirty-region (self dirty-region)
   (with-stream-history-locked (self :dirty-region)
@@ -578,19 +633,20 @@ add output recording facilities. It is not instantiable."))
 (defgeneric stream-open-text-output-record (stream text-style)
   (:method ((stream standard-output-recording-stream) text-style)
     (declare (ignore text-style))
-    (let ((cursor (stream-text-cursor stream))
-          (size (line-size stream)))
-      (empty-stream-cursor stream cursor)
+    (let ((cursor (stream-text-cursor stream)))
       (multiple-value-bind (dx dy fx fy bx by ex ey)
           (stream-cursor-motion stream cursor " ")
         (declare (ignore dx dy fx fy))
         (setf (cursor-offset cursor) (values bx by)
-              (cursor-extent cursor) (values ex ey)))
-      (keep-line-size stream size))
-    (make-instance 'standard-text-displayed-output-record
-                   :stream stream
-                   :recording-p (stream-recording-p stream)
-                   :drawing-p (stream-drawing-p stream))))
+              (cursor-extent cursor) (values ex ey))))
+    (multiple-value-bind (width height after below) (text-metrics stream " ")
+      (declare (ignore width after))
+      (make-instance 'standard-text-displayed-output-record
+                     :stream stream
+                     :recording-p (stream-recording-p stream)
+                     :drawing-p (stream-drawing-p stream)
+                     :opening-ascent (- height below)
+                     :opening-descent below))))
 
 (defun text-output-record-wrapped-p (record)
   "Whether the record was closed because its text continues on the next line."
@@ -619,7 +675,7 @@ add output recording facilities. It is not instantiable."))
       (return-from stream-end-of-text-position
         (cursor-position stream-cursor)))
     (when (after-line-break stream)
-      (stream-split-text-output-record stream)
+      (stream-close-text-output-record stream)
       (return-from stream-end-of-text-position
         (cursor-position stream-cursor)))
     (let ((cursor (update-cursor (make-instance 'standard-text-cursor) stream-cursor)))
@@ -640,7 +696,10 @@ add output recording facilities. It is not instantiable."))
       (cond ((stream-recording-p stream)
              (stream-add-output-record stream record))
             ((stream-drawing-p stream)
-             (stream-draw-output-record stream record))))
+             (stream-draw-output-record stream record)))
+      ;; Nothing in the output tells later why the cursor is where it is.
+      (unless (stream-recording-p stream)
+        (setf (cursor-placed-p stream-cursor) t)))
     (setf (needs-scroll-p stream) t)))
 
 (defmacro with-stream-text-output-record ((record stream) &body body)
@@ -917,7 +976,8 @@ add output recording facilities. It is not instantiable."))
         (let* ((tr (medium-transformation medium))
                (clip (transform-region tr region)))
           (with-new-output-record (sheet 'clipping-output-record record
-                                         :clipping-region clip)
+                                         :clipping-region clip
+                                         :recorded-native (pixel-transformation sheet))
             (call-next-method))))
       (progn
         (stream-close-text-output-record sheet)
@@ -970,6 +1030,10 @@ add output recording facilities. It is not instantiable."))
   (with-stream-history-locked (stream :repaint-sheet)
     (with-output-recording-options (stream :record nil :draw t)
       (call-next-method))))
+
+(defmethod paints-its-region-p :around ((stream output-recording-stream))
+  (and (not (painted-later-p stream))
+       (call-next-method)))
 
 ;;; Check an invariant to avoid deadlocks: the lock of the mirror is taken before the lock
 ;;; of a history, never the other way round. See WITH-DEFERRED-REPAINTS for other sheets.

@@ -229,12 +229,19 @@ and linefeed are one character in SBCL."
 (defproperty input.gestures.other-key-names-mean-the-standard-ones
     ((names (apply #'gen-member *input-other-key-names*))
      (given (gen-member :other :standard))
+     (form (gen-member :keystroke :physical-gesture))
      (bits (gen-integer-in 0 31)))
     (:suite :mcclim.properties.input)
   (destructuring-bind (other standard) names
     (let* ((modifiers (input-modifier-names bits))
            (spec (cons (if (eq given :other) other standard) modifiers))
-           (same (cons (if (eq given :other) standard other) modifiers))
+           (keystroke (if (eq form :keystroke)
+                          spec
+                          (list :keyboard (first spec) (input-modifier-state bits))))
+           (same (if (eq form :keystroke)
+                     (cons (if (eq given :other) standard other) modifiers)
+                     (list :keyboard (if (eq given :other) standard other)
+                           (input-modifier-state bits))))
            (event (input-press nil standard nil (input-modifier-state bits)))
            (table (make-command-table nil)))
       (with-input-gesture-name (name)
@@ -243,11 +250,11 @@ and linefeed are one character in SBCL."
         (let ((key (gesture-name-keysym-and-modifiers name)))
           (holds (or (characterp key) (eq key standard)) "~S is written as ~S" spec key)))
       (holds (event-matches-gesture-name-p event spec))
-      (add-keystroke-to-command-table table spec :command '(com-input))
+      (add-keystroke-to-command-table table keystroke :command '(com-input))
       (holds (find-keystroke-item event table :errorp nil))
       (holds (nth-value 1 (ignore-errors
                            (add-keystroke-to-command-table table same :command '(com-input))))
-             "~S and ~S are two keystrokes" spec same)
+             "~S and ~S are two keystrokes" keystroke same)
       (remove-keystroke-from-command-table table same)
       (holds (not (find-keystroke-item event table :errorp nil))))))
 

@@ -169,6 +169,29 @@ notes for applications are in `../../reports/missing-names.md`.
   as on Genera, `:off` unless `:initial-cursor-visibility` says otherwise, but the cursor of a stream
   is never drawn, also when it is `:on`; only those of input lines and text fields are. Measured with
   `Tests/properties/robust/genera/window-cursor.lisp`.
+- **A kept body runs again if its first line starts at another column.** On Genera a body of
+  `updating-output` with the same `:cache-value` does not run again here; it moves as a whole. Behind text
+  that grew by 40, its first line goes from x 28 to 68, and its second from the margin at x 0 to 40.
+  A new display has the second line at the margin, and here a redisplay gives the picture of a new
+  display. So a body with a line break runs once more in this case.
+  Measured with `Tests/properties/formatting/genera/moved-lines.lisp`.
+- **Text behind something larger in a presentation stays on the baseline of the line when it is
+  replayed.** Drawn live, CLIM 72.0 puts a small letter behind very large ones on their baseline, with and
+  without a presentation around the large ones, and so does the fork. A replay of the plain line shows all
+  of it on one baseline. But a replay of the line with the presentation puts each text record on a baseline
+  of its own there, and the small letter moves up by 6. Here a replay shows what was drawn.
+  Measured from the pixels, with `Tests/properties/formatting/genera/baselines.lisp`.
+- **A size on a box counts.** `(vertically (:height 300) ...)` and the like give the box that size,
+  as the specification gives every pane these options. Genera ignores a size, a minimum and a
+  maximum on a box; the box asks what its contents ask. Measured with
+  `Tests/properties/layout/genera/small-window-more.lisp`.
+- **A gadget with a `:width` or `:height` alone has that size and no other.** On Genera the size is
+  only the preferred one and the gadget keeps its own least and greatest size, so a push button
+  with `:width 300` asks for 300 between 57 and 57. Stream panes follow Genera: the size is also
+  the least, and the pane may grow. Measured with the same probe.
+- **A `:min-width` or `:min-height` of a stream pane with scroll bars holds for the box around
+  it.** On Genera only the scroller's own minimum counts there, and a minimum that the program
+  gives has no effect. Measured with the same probe.
 
 ## As on Genera, unlike the specification and Franz
 

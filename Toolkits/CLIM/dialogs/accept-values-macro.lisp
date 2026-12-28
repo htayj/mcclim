@@ -130,22 +130,32 @@ A width or a height that the caller has given stays."
             (forget-space-requirements (frame-top-level-sheet frame))
             (multiple-value-call #'layout-frame frame (frame-size-on-screen frame))))))))
 
+(defun center-dialog-window (frame sheet)
+  "Put the window of the dialog FRAME over the middle of SHEET, a window or its graft."
+  (let ((window (frame-top-level-sheet frame)))
+    (multiple-value-bind (x y)
+        (bounding-rectangle-center* (if (graftp sheet)
+                                        (sheet-region sheet)
+                                        (transform-region (sheet-transformation sheet)
+                                                          (sheet-region sheet))))
+      (multiple-value-bind (width height) (bounding-rectangle-size window)
+        (position-sheet-carefully window
+                                  (round (- x (/ width 2))) (round (- y (/ height 2))))))))
+
+(defun window-beside-dialog-p (window frame)
+  "Whether WINDOW is on the display of the dialog FRAME."
+  (and (sheet-grafted-p window)
+       (eq (graft window) (graft (frame-top-level-sheet frame)))))
+
 (defun place-dialog-window (frame)
   "Put the window of the dialog FRAME over the middle of the frame that waits for it, unless the
 caller has given a place or that frame is on another display."
   (when-let* ((caller (frame-calling-frame frame))
-              (caller-window (frame-top-level-sheet caller))
-              (window (frame-top-level-sheet frame)))
+              (caller-window (frame-top-level-sheet caller)))
     (unless (or (slot-value frame 'geometry-left)
                 (slot-value frame 'geometry-top)
-                (not (sheet-grafted-p caller-window))
-                (not (eq (graft caller-window) (graft window))))
-      (multiple-value-bind (x y)
-          (bounding-rectangle-center*
-           (transform-region (sheet-transformation caller-window) (sheet-region caller-window)))
-        (multiple-value-bind (width height) (bounding-rectangle-size window)
-          (position-sheet-carefully window
-                                    (round (- x (/ width 2))) (round (- y (/ height 2)))))))))
+                (not (window-beside-dialog-p caller-window frame)))
+      (center-dialog-window frame caller-window))))
 
 ;;; The window opens with its contents, so that it has its size and its place at once.
 (defmethod open-frame :before ((frame accept-values))
@@ -460,9 +470,11 @@ before it runs would only be disabled."
                   (frame-top-level-sheet pane-frame))
             (orf view (ensure-dialog-view (stream-default-view stream)))
             (setf (stream-default-view frame) view)
-            (unwind-protect (call-with-dialog-in-frame (lambda ()
-                                                         (accept-values-top-level frame))
-                                                       pane-frame (frame-command-table frame))
+            (unwind-protect
+                 (call-with-dialog-in-frame
+                  (lambda ()
+                    (call-beside-av-actions (lambda () (accept-values-top-level frame))))
+                  pane-frame (frame-command-table frame))
               (erase-inline-dialog frame stream position)))))))
 
 
