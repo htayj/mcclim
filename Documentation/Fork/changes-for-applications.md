@@ -433,6 +433,7 @@ and raster images are for output.
 ## Threads
 
 - Frames may be started and ended in several processes at once.
+- A predicate used by `event-peek` may itself use the queue. If the head changes, the test may run again.
 - A new text style, foreground or output history of a stream counts for all processes.
 
 # Part 3: new functions and options

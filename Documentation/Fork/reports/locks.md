@@ -1,0 +1,105 @@
+# Which process can be waiting for which?
+
+Source audit at `29060c686`. The line numbers in the tables refer to that tree, before
+any repairs below. `W` is `Silex/windowing`, `T` is `Toolkits/CLIM`, `X` is
+`Backends/CLX` and `S` is `Backends/SDL2`. File names omit `.lisp`. An arrow means
+**still held** at the next acquisition or wait, not just that the two occur in that
+order. `loop` is the one SDL2 process shared by the ports, not a mutex. A wait for
+it matters just as much as a lock. A condition wait releases its own mutex, not
+any outer ones. A recursive lock helps only on the same object in the same process.
+
+## Frames, port and display
+
+| Held | Next lock, wait or call | Path |
+|---|---|---|
+| All ports | Port constructor, including any application initialization methods | `W/ports:41–73` parses first but searches by `port-server-path` and calls `make-instance` inside the registry lock. `X/basic:34–59` opens the display, makes a graft (takes port), then starts events. |
+| All ports → SDL2 main-thread lock | Join old loop or wait for initialization | `S/port:43–47,118–129`. The condition wait releases only the initialization mutex. `S/utilities:286–306` initializes SDL2 first, takes that mutex to publish the thread and notify. |
+| SDL2 loop | Port, **then separately** all ports, then frame cleanup and event queues | Disconnect: `S/port:207–211` → `W/ports:236–253,199–207` → `T/frames/frames:615–629`. This can be the very process the opener joins. See below. |
+| SDL2 main-thread lock | Loop reply, then join on last close; restart calls sheet methods | `S/port:49–70,131–143,216`. `sdl2-free-port` and `sdl2-exit-port` are synchronous. The self-join is skipped. The exit hook at `S/port:181–189` joins with a limit without taking this lock. |
+| Caller of synchronous SDL2 request | Loop, unless already on loop (direct call) | `S/utilities:407–449,487–495`. Reply or error through a private queue; a live, blocked loop does not count as an ended loop. Calls include realize/destroy `S/window:31,43,55`, screen `S/screen:42–49`, modifiers `S/keyboard:19`, pointer position/grab/cursor `S/pointer:54–130`, image `S/resources:283`. |
+| SDL2 loop | Port, event queue, or immediate sheet method | `S/port:92–100` → `W/ports:508,587–689` → `W/input:50–66,100`. For example a motion can change the pointer sheet under the port lock, then append an event. Do not wait for this loop under the port or queue lock. |
+| SDL2 resource table | `maphash` function | `S/resources:54–57`. The two callers at `S/window:121` and `S/pointer:218` inspect mirrors on the loop. Getting dimensions there does not queue a reply to itself. |
+| Port (recursive) | Focus, pointer and ancestry accessors; graft list search; palette constructor | `W/ports:302,318,508,931,795`; `T/frames/palettes:15`. Focus notifications at `W/ports:312–313,324` and the backend graft constructor at `W/ports:794` are **outside**. A notification may take a history and then repaint (`T/panes/stream-panes:154–163`). |
+| Port = selection box | Selection state and event construction, possibly timestamp lock; on CLX, display and server reply | `W/selections:62,155–157,173,205,227,242`; `X/clipboard:157–178,256–266,272,303,310`. Publishing sets and checks ownership under the lock. The server answers, not a CLIM frame. Distribution follows unlock. `X/input:305–311` runs selection handlers in the event handler; no explicit `with-display` surrounds these calls in the backend. |
+| CLX display | X requests or resource map | Explicit `with-display` for window creation `X/port:175`, late drawable `X/input:102`, scrolling `X/window:62` (under mirror). Shutdown `X/basic:92–108` shuts down the socket and waits for pending commands **before** trying the buffer lock to close. `X/input:359–384` distributes the returned event after `process-event`. Do not infer the locking of the CLX library from these sites. |
+| None of the registry or port locks taken by teardown | End frames, wait for other processes, stop and join event process, call backend | `W/ports:730–770`. Claim destruction under port; forget under registry; release both before waiting. An outer lock supplied by the caller is a different matter. |
+| Graft (recursive) | Body supplied by caller | `W/grafts:46–56`. Not a general sheet tree lock. Sibling order and children use atomic list replacement at `W/sheets:197,728–744`; the whole adopt/notify sequence is not one transaction. |
+| Frame manager / frame runner | No manager list mutex; separate runner lock only for testing and claiming the runner | `T/frames/frame-managers:117–121` atomically changes the list. `T/frames/frames:842–849` does not hold the runner lock across commands, display or input. |
+| Frame layout | One owner, not a lock around pane methods | `T/panes/layout-protocol:288–311` calls `call-with-only-layout`. For the top-level specialization see `robust-threads.md`, “Two processes lay out one frame”: requests are noted, not waited for; the owner may repaint and take histories. This part is from that report, not a fresh inspection of the specialization. |
+
+## Output, input and queues
+
+| Held | Next lock, wait or call | Path |
+|---|---|---|
+| Stream finish (not recursive) | History to collect pending work, release history, then layout, scroll or paint → mirror | `T/extended-output/output-stream:161–181`, `W/repaint:199–201,265–285,443–445`. Layout and repaint methods run under the finish lock. A method that flushes the same stream again can come back to this lock. |
+| Mirror (recursive) | Repaint and drawing methods → output history, display or backend requests | `W/sheets:850–859`, `W/repaint:134–173,279,445` → `T/extended-output/record-stream:955–970`. The mirror remains locked through the repaint, including application methods and replay of records. |
+| Output history (recursive) | Recording, replay, redisplay tests and incremental display body | `T/extended-output/record-stream:362–375,396,462,491,507,626,966`, `T/extended-output/redisplay:103,306,860`, `T/panes/stream-panes:111–134,154`. Writing to another history in the body can nest histories in either order. A plain display does not get this lock just because it is a display. |
+| Output history | Ordinary repaint and stream flush **deferred**, not a reverse edge | `W/repaint:230–268,443`; `T/extended-output/record-stream:333–373`. The test-only reader in `Tests/properties/robust/lock-order:15–19` rejects taking an unowned mirror here. This does not protect direct calls to other locking entry points or waits in user code. |
+| Schedule | Event queue on expiry | `W/queues:69–79,505–506` → `queue-append` at `440`. Inserting a timer at `510–513` releases schedule **before** locking queue to wake a reader. |
+| Event queue | Compression methods, event accessors and region operations; peek predicates | `W/queues:224–312,440–447,459–466`. `event-peek` at `W/input:82–85` can supply a type test. A predicate calling a queue operation can take schedule then queue, or wait for the very producer that needs queue. |
+| Waiting reader | Neither queue nor schedule during wait | `W/queues:392–403,417–436,468–496`: flush and check timers before queue; wait functions outside queue; condition wait drops queue. |
+| Input history (recursive, not output history) | Equality method or yank predicate | `T/system/histories:63–70,135–163,185`; `T/presentations/presentation-histories:52–63` can call `present-to-string`. `T/input-editor/edward:190–194` can convert items, including printing objects. Clipboard request at `168–177` precedes the short position adjustment. |
+
+## Smaller locks
+
+| Lock | What runs inside | Path |
+|---|---|---|
+| Class preparation | Walk and finalize classes, including metaclass methods; acquisition has a timeout | `T/frames/classes:130–151` |
+| Stream styles | Read and set pane and medium styles | `T/panes/stream-panes:92–102` |
+| Translator cache | Generation and cache operations, not translator tests | `T/presentations/translators:107,123,129` |
+| CLX designs, glyph set | Check and install; construction and discarding a loser outside | `X/port:60–74`, `X/fonts-truetype:18–32` |
+| Atomic operations | Read and write the place; e.g. glyph counter | `Silex/system/multiprocessing:170–191`, `X/fonts-truetype:35–36` |
+| Shared table | Add, replace, filter and rehash, including hash, equality and filter functions. Value built before insertion | `Silex/utilities/shared-tables:96–146`; examples `Silex/drawing/text-style:116–140,282` |
+| Resources | Counter lock and list lock separately. Constructor, matcher and initializer outside both | `Silex/utilities/resources:152–161,201–209,244–253,267–274,315` |
+| Thread-local bindings, timestamp | Publish bindings after filtering by process state; serialize timestamp | `Silex/system/dynamic-vars:153–157`, `W/events:52–68` |
+
+## Opening a port while the old event process ends
+
+`find-port` used to hold the registry across initialization. On SDL2, after loss of the
+connection, the opener joins the old loop. That loop has to forget the lost port before it
+can end. Neither could proceed. Now an opener reserves its parsed path, constructs outside
+the lock and publishes under the lock. Another opener of that path waits on a condition
+variable private to that reservation, releasing the mutex. A throw also removes the
+reservation. On either exit the opener wakes one waiter, which wakes the next before
+retrying. A new reservation or a different path cannot take away that wakeup.
+A recursive open of the identical path in the constructor signals an error. A port already
+lost or destroyed during construction is not put back on the list. The result and found
+flag for ordinary callers are unchanged. Initializers on different paths can now overlap.
+
+`Tests/locks/ports.lisp` uses a headless port whose initializer wakes and joins a process
+running the real `port-terminated`. The bounded join failed before the change: “The old loop
+could not forget its port during initialization”. This exercises the dependency, not SDL2
+itself. Also checked by this suite: competing openers, a throw and early loss of a port.
+
+The first port cases alone passed all 6 checks after the change. The follow-up uses the
+CLIM-SYS condition functions and stops three callers just as they wait on one reservation,
+with the first constructor either returning normally or signalling an error. A third case
+unwinds the first caller just after it wakes. The notification of the next waiter must be
+in the cleanup, or the remaining callers may never learn that the port is ready.
+
+## A queue predicate can wait for a producer
+
+The concurrent queue used to run both peek predicates under its nonrecursive lock. In
+`Tests/locks/queues.lisp` the predicate wakes a producer and joins it. Both joins timed
+out before the fix; calling `queue-listen` on the same queue also signalled “Recursive
+lock attempt”. `queue-peek-if` now tests a snapshot of the list. `queue-peek-discarding`
+tests one head outside the lock and rechecks the cell and item before keeping or removing
+it. A prepend during the test must not be lost or hidden by the previous answer.
+
+Neither peek holds **any queue or schedule lock** for the predicate. It may inspect the
+same queue or take an application lock. A non-discarding peek can report an item since
+removed. A discarding peek may retry a predicate if another process changes the head;
+a predicate that continually changes the head can prevent progress. The caller's own
+outer locks are still held. This change does not move event compression out of the lock:
+methods used for event data and region arithmetic there must not wait for a producer.
+
+The first combined run, including the queue cases, passed all 15 checks.
+
+## Limits of the audit
+
+These are source paths, not a proof that arbitrary methods, handlers or foreign libraries cannot
+add other edges. In particular a lock around a user-supplied body is not permission to wait for
+a process that needs that lock. The restricted input, dialog, gesture, presentation, command,
+composition, menu, notification, pointer documentation and backend pixel-reading paths were not
+inspected. Neither were library-internal locks. No build, test, replay or benchmark for this
+initial table.

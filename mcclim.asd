@@ -122,6 +122,10 @@ interface management system."
                              (:file "text-selection")
                              (:file "degraft-toolkit")
                              (:file "frame-flush")
+                             (:module "locks"
+                              :serial t
+                              :components ((:file "ports")
+                                           (:file "queues")))
                              (:file "text-formatting")
                              (:file "text-styles")
                              (:file "setf-star")
