@@ -16,7 +16,9 @@
   ((lbs :accessor line-break-strategy :initarg :line-break-strategy
         :documentation "T for a default word wrap or a list of break characters.")
    (alb :accessor after-line-break :initarg :after-line-break
-        :documentation "Function accepting stream to call after the line break."))
+        :documentation "Function accepting stream to call after the line break.")
+   (filling-p :initform nil :accessor stream-filling-p
+              :documentation "Whether the right margin is that of filled lines."))
   (:default-initargs :line-break-strategy t :after-line-break nil))
 
 (defgeneric invoke-with-filling-output (stream continuation fresh-line-fn
@@ -26,8 +28,11 @@
               (fill-width '(80 :character))
               (break-characters '(#\space)))
     (stream-close-text-output-record stream)
-    (with-temporary-margins (stream :right `(:absolute ,fill-width))
+    (with-temporary-margins
+        (stream :right `(:absolute ,(+ (bounding-rectangle-min-x (stream-page-region stream))
+                                       (parse-space stream fill-width :horizontal))))
       (letf (((stream-end-of-line-action stream) :wrap*)
+             ((stream-filling-p stream) t)
              ((line-break-strategy stream) break-characters)
              ((after-line-break stream) fresh-line-fn))
         (multiple-value-prog1 (funcall continuation stream)
@@ -185,13 +190,19 @@
     (require-recording-stream stream)
     (stream-split-text-output-record stream)
     (let ((left-margin (copy-list (getf (stream-text-margins stream) :left)))
+          (right-margin (copy-list (getf (stream-text-margins stream) :right)))
           (line-beginning (stream-cursor-initial-position stream))
-          (used-p (line-used-p stream)))
+          (used-p (line-used-p stream))
+          (indentation (parse-space stream indent :horizontal)))
       (setf (second left-margin)
-            (+ (parse-space stream (second left-margin) :horizontal)
-               (parse-space stream indent :horizontal)))
+            (+ (parse-space stream (second left-margin) :horizontal) indentation))
+      (when (and (stream-filling-p (encapsulating-stream-stream* stream))
+                 (eql (first right-margin) :absolute))
+        (setf (second right-margin)
+              (+ (parse-space stream (second right-margin) :horizontal) indentation)))
       (multiple-value-prog1
-          (with-temporary-margins (stream :left left-margin :move-cursor move-cursor)
+          (with-temporary-margins (stream :left left-margin :right right-margin
+                                          :move-cursor move-cursor)
             (flet ((fix-cursor-position (from-value to-value)
                      "Whether the cursor was at FROM-VALUE and has moved."
                      ;; We purposefully bypass the protocol to adjust

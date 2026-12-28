@@ -5,7 +5,7 @@ The forms behind `Documentation/Fork/reports/fix-formatting.md`, and what CLIM
 
     cd Tools/genera-oracle
     ./oracle.sh up
-    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells graph-from-root store-objects stop; do
+    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells graph-from-root store-objects mixed-sizes stop; do
       ./oracle.sh eval ../../Tests/properties/formatting/genera/$f.lisp
     done
     ./oracle.sh down
@@ -45,3 +45,16 @@ names `:key` and `:test` where the other one has `:duplicate-key` and `:duplicat
 `nil`, `graph-node-object` gives `nil` afterwards, from both functions; without the option it gives the
 object. The arc drawer gets the objects of the two nodes there and not their records, so
 `graph-node-object` signals an error in it. Here the arc drawer gets the records.
+
+`mixed-sizes`: small and very large letters, 8 and 12 wide and 12 and 20 high, in indented and filled output,
+with presentations and tables. A line is as high as its highest part and the next one follows 2 below it,
+whatever is around the parts. The width of filled lines counts from the indentation, also if the
+indentation is inside `filling-output`: with 80 and an indentation of 24 the lines reach to 96, and the next
+word would have ended at 136.
+
+What stands otherwise there and was left alone here:
+
+- A word that goes on in another size, or in a presentation, is broken where that begins, in
+  `fill-word-of-two-sizes` and `fill-word-that-ends-in-a-presentation`. Here a word of two sizes stays whole,
+  as in Franz CLIM, and a presentation is a place for a break.
+- In `fill-table` the text after a table goes past the width, to 120 with 80.

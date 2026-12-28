@@ -320,3 +320,15 @@
 (define-regression formatting.indenting.text-that-ends-at-the-margin-stays.after-a-table
     formatting.indenting.text-that-ends-at-the-margin-stays
   nil "a" ((:table 2)))
+
+(define-regression formatting.filling.indentation-moves-the-lines.fill-in-an-indentation
+    formatting.filling.indentation-moves-the-lines
+  1 154 t ((:large "ac a ") (:table 1) (:presented "aac aaa ") (:presented "aaaa aaa a ")))
+
+(define-regression formatting.filling.indentation-moves-the-lines.indentation-in-a-fill
+    formatting.filling.indentation-moves-the-lines
+  24 130 nil ((:large "a aa aa ") (:text "aaa ")))
+
+(define-regression formatting.filling.breaks-between-words-of-two-sizes.large-word-breaks-the-line
+    formatting.filling.breaks-between-words-of-two-sizes
+  130 ((:text "aaaaaa bbbbbb ") (:large "aa ") (:text "c ")))
