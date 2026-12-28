@@ -111,6 +111,65 @@
 (test locks.first-queue-waiter-unwinds
   (mapc #'check-aborted-wait '(:read :timed :listen)))
 
+(defclass waiting-window (climi::top-level-sheet-mixin standard-sheet-input-mixin basic-sheet)
+  ((frame :initarg :frame :reader pane-frame)))
+
+(defun make-waiting-frame (queue)
+  (let ((frame (make-instance 'standard-application-frame :name 'waiting-frame :state :enabled
+                              :command-table (find-command-table 'global-command-table))))
+    (setf (slot-value frame 'climi::top-level-sheet)
+          (make-instance 'waiting-window :frame frame :%event-queue queue))
+    frame))
+
+(test locks.frame-end-belongs-to-its-reader
+  (let* ((queue (make-instance 'observed-wait-queue))
+         (frame (make-waiting-frame queue))
+         (sheet (frame-top-level-sheet frame))
+         (other (frame-top-level-sheet (make-waiting-frame queue)))
+         (timer (make-instance 'timer-event :sheet sheet))
+         (ready (bt:make-semaphore))
+         (resume (bt:make-semaphore))
+         (reader (start-own-process
+                  (lambda ()
+                    (setf (climi::frame-process frame) (clim-sys:current-process))
+                    (bt:signal-semaphore ready)
+                    (bt:wait-on-semaphore resume)
+                    (handler-case (when (event-listen sheet)
+                                    (handle-event sheet (event-read-no-hang sheet)))
+                      (frame-exit (exit) (frame-exit-frame exit)))))))
+    (unwind-protect
+         (progn
+           (is (bt:wait-on-semaphore ready :timeout 5))
+           (frame-exit frame)
+           (queue-event sheet timer)
+           (is (eq timer (event-peek other)))
+           (is (eq timer (event-read-no-hang other)))
+           (is (not (event-listen other)))
+           (bt:signal-semaphore resume)
+           (is (eq frame (join-own-process reader :timeout 5))))
+      (bt:signal-semaphore resume)
+      (join-own-process reader :timeout 5))))
+
+(test locks.foreign-delivery-wakes-command-reader
+  (let* ((queue (make-instance 'observed-wait-queue))
+         (frame (make-waiting-frame queue))
+         (sheet (frame-top-level-sheet frame))
+         (command '(com-wake-reader))
+         (reader (start-waiting-reader
+                  queue (lambda ()
+                          (let ((*application-frame* frame))
+                            (setf (climi::frame-process frame) (clim-sys:current-process))
+                            (catch 'stop-reader (read-frame-command frame :stream nil)))))))
+    (unwind-protect
+         (let ((*application-frame* (make-waiting-frame queue)))
+           (handle-event sheet (make-instance 'climi::execute-command-event
+                                              :frame frame :sheet sheet :command command))
+           (is (equal command (join-own-process reader :timeout 3)))
+           (is (null (climi::queue-read-no-hang (climi::frame-command-queue frame)))))
+      (queue-event sheet (make-instance 'climi::lambda-event :sheet sheet
+                                        :thunk (lambda () (throw 'stop-reader nil))))
+      (join-own-process reader :timeout 5))))
+
 (test locks.peek-if
   (multiple-value-bind (result items) (peek-while-prepending #'climi::queue-peek-if)
     (is (eq :last result))
