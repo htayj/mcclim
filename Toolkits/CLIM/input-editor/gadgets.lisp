@@ -178,11 +178,12 @@ line draws can reach into the line above and the line below."
   (let ((region (region-intersection region (sheet-region gadget))))
     (unless (region-equal region +nowhere+)
       (with-bounding-rectangle* (nil y1 nil y2) region
-        (loop with buffer = (editor-buffer gadget)
-              with line-height = (editor-line-height gadget)
-              for number from (max 0 (1- (floor y1 line-height)))
-                below (min (cluffer:line-count buffer) (1+ (ceiling y2 line-height)))
-              do (funcall function (cluffer:find-line buffer number) number))))))
+        (let ((buffer (editor-buffer gadget))
+              (line-height (editor-line-height gadget)))
+          (map-over-numbered-lines function buffer
+                                   (max 0 (1- (floor y1 line-height)))
+                                   (min (cluffer:line-count buffer)
+                                        (1+ (ceiling y2 line-height)))))))))
 
 (defun line-look (gadget line number)
   "What LINE shows, to be compared with EQUAL."
