@@ -76,8 +76,9 @@ lock once more. A private notification takes the queue lock once and notifies on
 waiter before any can re-enter. The version 1 Bordeaux Threads condition API has no broadcast.
 Retiring a reader takes one queue lock at the end of a run. These are source counts, not timings.
 
-Typed `event-peek` skips private nonmatches without consuming them. It still discards preceding
-ordinary nonmatches and does not reserve the match for a later read. A different reader may take
+Typed `event-peek` skips private nonmatches without consuming them. The next `event-read` can
+return a skipped private notice instead of the match, so dispatch the event you actually read.
+The peek still discards preceding ordinary nonmatches and does not reserve the match for a later read. A different reader may take
 an ordinary match. Without multiprocessing a shared queue pumps its own port, not a different
 port chosen for a separate dialog window. Scheduling a timer notifies one waiter to recompute
 its deadline. Condition variables do not promise which waiter that will be. No missed alarm
