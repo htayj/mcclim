@@ -10,5 +10,7 @@
       (asdf:load-system system))))
 (assert-loaded-from-checkout)
 (load (merge-pathnames "log.lisp" *load-truename*))
+(load (merge-pathnames "../util/package.lisp" *load-truename*))
+(load (merge-pathnames "../util/bindings.lisp" *load-truename*))
 (finish-output)
 (in-package "COMMON-LISP-USER")
