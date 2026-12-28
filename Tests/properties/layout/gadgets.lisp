@@ -266,9 +266,8 @@
   "The part before the visible one, and the visible one, are what they were set to. The visible
 part does not go past the end."
   (layout-with-wrapped (frame :scroll-bar :min-value minimum :max-value (+ minimum range)
-                                          :value minimum :thumb-size (/ range 4)
-                                          :height 280)
-    (layout-frame frame 300 300)
+                                          :value minimum :thumb-size (/ range 4))
+    (layout-frame frame 20 300)
     (let ((pane (layout-wrapped-pane frame 'climi::scroll-bar-pane)) (value 0) (size 1/5))
       (loop for (kind tenths) in steps
             for fraction = (/ tenths 10)

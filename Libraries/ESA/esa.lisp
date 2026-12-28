@@ -761,7 +761,6 @@ corresponding commands in `command-table' and invoke them using
   ((windows :accessor windows)
    (help-streams :initform '() :accessor help-streams)))
 
-;;; The process of the editor reads the events of its help windows.
 (defmethod run-frame-top-level :around ((frame esa-frame-mixin) &key)
   (unwind-protect (call-next-method)
     (mapc #'close (shiftf (help-streams frame) '()))))
@@ -1053,7 +1052,6 @@ First ask if modified buffers should be saved. If you decide not to save a modif
          (stream (open-window-stream
                   :port (port editor)
                   :label title
-                  :input-buffer (climi::frame-input-buffer editor)
                   :width 400)))
     (when (typep editor 'esa-frame-mixin)
       (setf (help-streams editor)
