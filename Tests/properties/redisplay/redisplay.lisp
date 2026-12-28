@@ -912,7 +912,7 @@ the same text record."
 
 ;;; Text stands on the baseline of its line, whatever begins there. No part here reaches
 ;;; higher above the baseline than one before it: what is on the page does not move for it.
-;;; A high border ends like a table, and the parts after it begin the last line of the border.
+;;; A border can end like a table, and then the parts after it begin the last line of the border.
 
 (defun draw-line-part (stream part)
   (destructuring-bind (kind size around) part
@@ -944,13 +944,17 @@ the same text record."
 
 (defun line-without-higher-parts (stream first parts)
   "FIRST and those of PARTS that reach no higher than what is before them on their line."
-  (let ((highest (if (eq (first first) :border) nil (line-part-ascent stream first))))
+  (let* ((border-p (eq (first first) :border))
+         (highest (if border-p nil (line-part-ascent stream first)))
+         (new-p border-p))
     (cons first
           (loop for part in parts
                 for ascent = (line-part-ascent stream part)
                 when (or (null highest) (<= ascent highest))
                   collect part
-                  and do (setf highest (or highest ascent))))))
+                  and do (when new-p
+                           (setf highest ascent))
+                         (setf new-p (eq (first part) :border))))))
 
 (defun draw-line-parts (stream lines)
   "Return the cursor after each part."
