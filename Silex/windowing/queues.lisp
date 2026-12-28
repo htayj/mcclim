@@ -364,35 +364,56 @@ sheet is not grafted: then only a scheduled event can still arrive."
               :documentation "Condition variable for waiting processes")
    (waiters :initform 0 :accessor queue-waiters)
    (wakeups :initform nil :accessor queue-wakeups
-            :documentation "An alist of processes and their private wakeups, newest first.")
+            :documentation "Pairs of reader and event, newest first. One process may run nested readers.")
    (schedule-lock :initform (make-lock "Event queue schedule")
                   :reader schedule-queue-lock
                   :documentation "Protects SCHEDULE-TIME and SCHEDULE slots.")))
 
-(defun wake-queue-reader (queue process event)
+(defstruct (queue-reader (:constructor make-queue-reader (process)))
+  process)
+
+(defun retire-queue-reader (queue reader)
+  (when (typep queue 'concurrent-queue)
+    (with-lock-held ((queue-lock queue))
+      (setf (queue-reader-process reader) nil
+            (queue-wakeups queue) (delete reader (queue-wakeups queue) :key #'first)))))
+
+(defun wake-queue-reader (queue reader event)
   (if (typep queue 'concurrent-queue)
       (with-lock-held ((queue-lock queue))
-        (if-let ((entry (assoc process (queue-wakeups queue))))
-          (push event (cdr entry))
-          (push (list process event) (queue-wakeups queue)))
-        ;; Only one reader can use this wakeup. Notify all current waiters before
-        ;; any can reacquire the lock and go back to sleep.
-        (loop repeat (queue-waiters queue) do (condition-notify (queue-processes queue))))
+        (when (queue-reader-process reader)
+          (push (list reader event) (queue-wakeups queue))
+          ;; Only one reader can use this wakeup. Notify all current waiters before
+          ;; any can reacquire the lock and go back to sleep.
+          (loop repeat (queue-waiters queue) do (condition-notify (queue-processes queue)))))
       (queue-prepend queue event)))
 
-(defun reader-wakeups (queue)
+(defun wakeup-process (entry)
+  (queue-reader-process (first entry)))
+
+(defun reader-wakeup (queue)
   (when-let ((wakeups (queue-wakeups queue)))
-    (assoc (current-process) wakeups)))
+    (find (current-process) wakeups :key #'wakeup-process)))
 
 (defun reader-head (queue)
-  (or (cdr (reader-wakeups queue)) (queue-head queue)))
+  (or (cdr (reader-wakeup queue)) (queue-head queue)))
 
 (defun read-for-current-process (queue)
-  (if-let ((entry (reader-wakeups queue)))
-    (prog1 (pop (cdr entry))
-      (unless (cdr entry)
-        (setf (queue-wakeups queue) (delete entry (queue-wakeups queue)))))
+  (if-let ((entry (reader-wakeup queue)))
+    (progn
+      (setf (queue-wakeups queue) (delete entry (queue-wakeups queue)))
+      (second entry))
     (%queue-read queue)))
+
+(defun reader-events (queue drainp)
+  (let ((private (when-let ((wakeups (queue-wakeups queue)))
+                   (loop with process = (current-process)
+                         for entry in wakeups
+                         when (eq process (wakeup-process entry)) collect (second entry)))))
+    (when (and drainp private)
+      (setf (queue-wakeups queue) (delete (current-process) (queue-wakeups queue)
+                                         :key #'wakeup-process)))
+    (nconc private (if drainp (%queue-drain queue) (copy-list (queue-head queue))))))
 
 (defun wait-for-queue-change (queue delay)
   (let ((returned nil))
@@ -417,11 +438,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (do-port-force-output queue)
   (check-schedule queue)
   (with-lock-held ((queue-lock queue))
-    (if-let ((entry (reader-wakeups queue)))
-      (progn
-        (setf (queue-wakeups queue) (delete entry (queue-wakeups queue)))
-        (nconc (cdr entry) (%queue-drain queue)))
-      (%queue-drain queue))))
+    (reader-events queue t)))
 
 (defmethod queue-read-no-hang ((queue concurrent-queue))
   (do-port-force-output queue)
@@ -481,7 +498,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (do-port-force-output queue)
   (check-schedule queue)
   (find-if predicate (with-lock-held ((queue-lock queue))
-                       (append (cdr (reader-wakeups queue)) (copy-list (queue-head queue))))))
+                       (reader-events queue nil))))
 
 (defmethod queue-peek-discarding (predicate (queue concurrent-queue))
   (do-port-force-output queue)

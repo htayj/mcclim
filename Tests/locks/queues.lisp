@@ -114,8 +114,13 @@
 (defclass waiting-window (climi::top-level-sheet-mixin standard-sheet-input-mixin basic-sheet)
   ((frame :initarg :frame :reader pane-frame)))
 
+(defclass waiting-frame (standard-application-frame) ())
+
+(defmethod climi::frame-query-io ((frame waiting-frame)) nil)
+(defmethod climi::frame-stays-open-p ((frame waiting-frame)) t)
+
 (defun make-waiting-frame (queue)
-  (let ((frame (make-instance 'standard-application-frame :name 'waiting-frame :state :enabled
+  (let ((frame (make-instance 'waiting-frame :name 'waiting-frame :state :enabled
                               :command-table (find-command-table 'global-command-table))))
     (setf (slot-value frame 'climi::top-level-sheet)
           (make-instance 'waiting-window :frame frame :%event-queue queue))
@@ -145,6 +150,7 @@
            (is (eq timer (event-peek other)))
            (is (eq timer (event-read-no-hang other)))
            (is (not (event-listen other)))
+           (is (null (climi::queue-drain queue)))
            (bt:signal-semaphore resume)
            (is (eq frame (join-own-process reader :timeout 5))))
       (bt:signal-semaphore resume)
@@ -169,6 +175,74 @@
       (queue-event sheet (make-instance 'climi::lambda-event :sheet sheet
                                         :thunk (lambda () (throw 'stop-reader nil))))
       (join-own-process reader :timeout 5))))
+
+(define-condition reader-ended (error) ())
+
+(defun check-ended-run (throwp)
+  (let* ((queue (make-instance 'observed-wait-queue))
+         (outer (make-waiting-frame queue))
+         (inner (make-waiting-frame queue))
+         (ready (bt:make-semaphore))
+         (resume (bt:make-semaphore)))
+    (flet ((leave-without-reading ()
+             (bt:signal-semaphore ready)
+             (bt:wait-on-semaphore resume)
+             (if throwp (throw 'leave nil) (error 'reader-ended))))
+      (let ((reader (start-own-process
+                     (lambda ()
+                       (when throwp (setf (climi::frame-process outer) (clim-sys:current-process)))
+                       (catch 'leave (climi::run-taken-frame inner nil #'leave-without-reading))
+                       (climi::run-taken-frame inner nil (lambda () (climi::queue-drain queue)))))))
+        (unwind-protect
+             (progn
+               (is (bt:wait-on-semaphore ready :timeout 5))
+               (when throwp (climi::wake-ended-frame outer))
+               (climi::wake-ended-frame inner)
+               (bt:signal-semaphore resume)
+               (if throwp
+                   (let ((events (join-own-process reader :timeout 5)))
+                     (is (equal (list (frame-top-level-sheet outer)) (mapcar #'event-sheet events))))
+                   (signals reader-ended (join-own-process reader :timeout 5)))
+               (is (null (climi::frame-process inner)))
+               (is (null (climi::queue-wakeups queue))))
+          (bt:signal-semaphore resume)
+          (handler-case (join-own-process reader :timeout 5) (reader-ended () nil)))))))
+
+(test locks.throw-keeps-only-outer-wakeup
+  (check-ended-run t))
+
+(test locks.failed-reader-leaves-no-wakeup
+  (check-ended-run nil))
+
+(defvar *before-wakeup* nil)
+
+(defmethod sheet-event-queue :before ((window waiting-window))
+  (when *before-wakeup* (funcall *before-wakeup*)))
+
+(test locks.late-wakeup-does-not-cross-runs
+  (let* ((queue (make-instance 'observed-wait-queue))
+         (frame (make-waiting-frame queue))
+         (ready (bt:make-semaphore))
+         (resume (bt:make-semaphore))
+         (publisher nil))
+    (setf (climi::frame-process frame) (clim-sys:current-process))
+    (unwind-protect
+         (progn
+           (setf publisher (start-own-process
+                            (lambda ()
+                              (let ((*before-wakeup* (lambda ()
+                                                       (bt:signal-semaphore ready)
+                                                       (bt:wait-on-semaphore resume))))
+                                (climi::wake-ended-frame frame)))))
+           (is (bt:wait-on-semaphore ready :timeout 5))
+           (setf (climi::frame-process frame) nil
+                 (climi::frame-process frame) (clim-sys:current-process))
+           (bt:signal-semaphore resume)
+           (join-own-process publisher :timeout 5)
+           (is (null (climi::queue-drain queue))))
+      (bt:signal-semaphore resume)
+      (when publisher (join-own-process publisher :timeout 5))
+      (setf (climi::frame-process frame) nil))))
 
 (test locks.peek-if
   (multiple-value-bind (result items) (peek-while-prepending #'climi::queue-peek-if)

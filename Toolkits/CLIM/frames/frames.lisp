@@ -173,6 +173,9 @@
    (process
     :writer (setf frame-process)
     :initform nil)
+   (queue-reader
+    :accessor frame-queue-reader
+    :initform nil)
    (runner
     :accessor frame-runner
     :initform nil
@@ -557,6 +560,12 @@ disowns the frame if the value is :DESTROY.")
   (let ((process (slot-value frame 'process)))
     (and (process-running-p process) process)))
 
+(defmethod (setf frame-process) :before (process (frame standard-application-frame))
+  (when-let* ((reader (frame-queue-reader frame))
+              (sheet (frame-top-level-sheet frame)))
+    (retire-queue-reader (sheet-event-queue sheet) reader))
+  (setf (frame-queue-reader frame) (and process (make-queue-reader process))))
+
 (defun frame-ended-p (frame)
   "True if the top level of FRAME must return. A frame ends with the frame that called
 it."
@@ -575,10 +584,11 @@ it."
   (leave-ended-frame (pane-frame sheet)))
 
 (defun wake-ended-frame (frame)
-  (when-let ((process (frame-process frame)))
-    (let ((sheet (frame-top-level-sheet frame)))
-      (wake-queue-reader (sheet-event-queue sheet) process
-                         (make-instance 'frame-ended-event :sheet sheet)))))
+  (when-let ((reader (frame-queue-reader frame)))
+    (when (frame-process frame)
+      (let ((sheet (frame-top-level-sheet frame)))
+        (wake-queue-reader (sheet-event-queue sheet) reader
+                           (make-instance 'frame-ended-event :sheet sheet))))))
 
 (defmethod frame-error-output ((frame application-frame))
   (or (slot-value frame 'error-pane)
@@ -1204,11 +1214,12 @@ accept this one as input."))
     ;; executes it at once.
     (if (eq frame *application-frame*)
         (note-command-ready frame ptype)
-        (when-let ((process (frame-process frame)))
+        (when-let* ((reader (frame-queue-reader frame))
+                    (process (frame-process frame)))
           (unless (eq process (current-process))
             (let ((window (frame-top-level-sheet frame)))
               (wake-queue-reader
-               (sheet-event-queue window) process
+               (sheet-event-queue window) reader
                (make-instance 'lambda-event :sheet window
                               :thunk (lambda ()
                                        (when (queue-listen (frame-command-queue frame))
