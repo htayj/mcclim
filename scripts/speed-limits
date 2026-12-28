@@ -18,7 +18,8 @@ shown beside it. Without BASE only this checkout is measured.
   --backends LIST  some of clx-ttf, clx-fb and sdl2, separated by spaces; all by default.
                    clx-fb draws into a raster image and shows that
   --actions LIST   only the actions with these names, separated by semicolons
-  --no-saved       leave out the first window of a saved image, which only this checkout has
+  --no-saved       leave out the first window of a saved image, which only this checkout has,
+                   and not with clx-fb
   --no-memory      leave out the two hours of work after which the memory is measured
   --results DIR    keep the numbers of each round in DIR, which must be empty
   --summary FILE   append the report to FILE as well
@@ -143,14 +144,16 @@ measure_image() {
 
 for backend in $backends; do
   mkdir "$results/$backend"
-  [ -z "$saved" ] || save_image "$backend"
+  # PREPARE-FOR-SAVE takes the other two only.
+  image=
+  [ -z "$saved" ] || [ "$backend" = clx-fb ] || save_image "$backend"
   for round in $(seq "$rounds"); do
     # The side that goes first changes, so that a machine that slows down harms both.
     if [ $((round % 2)) -eq 1 ]; then order=("${sides[@]}"); else order=(candidate "${sides[@]:0:${#sides[@]}-1}"); fi
     for side in "${order[@]}"; do
       measure "$backend" "$side" "$round"
     done
-    [ -z "$saved" ] || measure_image "$backend" "$round"
+    [ -z "$image" ] || measure_image "$backend" "$round"
   done
 done
 
