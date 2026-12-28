@@ -2008,6 +2008,13 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
    (length
     :accessor text-output-record-length
     :initform 0)
+   (opening-ascent
+    :reader text-output-record-opening-ascent
+    :initarg :opening-ascent :initform 0
+    :documentation "The ascent and the descent that the line had from the record before any text.")
+   (opening-descent
+    :reader text-output-record-opening-descent
+    :initarg :opening-descent :initform 0)
    ;; All objects making the output record.
    (records
     :accessor text-output-record-chunks
@@ -2665,12 +2672,15 @@ shape that covers it in part if the center of the pixel is in the clipping regio
     :accessor output-record-complete-p
     :initform nil
     :documentation "False while the displayer runs and after it was left early.")
-   (start-line-size
-    :accessor output-record-start-line-size :initform 0
-    :documentation "The size of the line around the body where it starts.")
-   (end-line-size
-    :accessor output-record-end-line-size :initform 0
-    :documentation "The size of the line around the body where it ends.")
+   (start-line
+    :accessor output-record-start-line :initform '(0 0 0 0 0)
+    :documentation "The LINE-STATE where the body starts.")
+   (end-line
+    :accessor output-record-end-line :initform '(0 0 0 0 0)
+    :documentation "The LINE-STATE where the body ends.")
+   (first-line-text
+    :accessor output-record-first-line-text :initform nil
+    :documentation "The text record that is the whole first line of the body, or NIL.")
    (parent-cache
     :accessor parent-cache :initarg :parent-cache
     :documentation "The parent cache in which this updating output record is

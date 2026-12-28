@@ -105,6 +105,21 @@ and raster images are for output.
   - Do: nothing if a line break or `fresh-line` follows the table. A program that sets only the x of
     the cursor to begin a new line now writes over the last row: use `fresh-line`. Text that shall stand beside the
     first row needs a cell of its own, or `:move-cursor nil` and a cursor that you set.
+- **Text stands on the baseline of its line, also in a presentation or an `updating-output` body.** (G)
+  - Before: such text began a baseline of its own. Behind something higher on the same line, such as
+    larger letters, a border or a drawing in `with-room-for-graphics`, it hung at the top of the line.
+    Without the presentation or the body it stood on the baseline.
+  - Now: it stands on the baseline in both cases, so it can be lower than before.
+    CLIM on Genera draws it there too, but moves text behind a presentation of larger letters up
+    again when the window is repainted. Here a repaint changes nothing.
+  - Do: nothing if your lines have one text size. If you moved the cursor up or down to correct the
+    place of such text, take the correction out. Text that shall hang at the top needs a cell of a
+    table with `:align-y :top`.
+- **An arc drawer gets the objects of the two nodes,** not their output records. (G, S, F) This is the
+  `:arc-drawer` of `format-graph-from-roots`. Do: use the arguments as they are where you called
+  `graph-node-object` on them. If you need the records, for the edges of a node say, call
+  `(clim-extensions:graph-arc-nodes)` in the drawer; it returns both. A drawer of `mcclim-dot` keeps
+  its records: this holds for the methods of `draw-dot-arc`, `draw-dot-edge` and `draw-dot-label`.
 - **After a graph the text goes on at its last line,** as after a table. (G) This holds for
   `format-graph-from-roots` and `format-graph-from-root`.
   - Before: the cursor was at the lower right corner. Text written at once stood below the graph, and
@@ -299,6 +314,23 @@ and raster images are for output.
 
 ## Threads
 
+- **An incremental display holds its pane's output history.** (own) Write to other panes after
+  the display function returns, or always take panes in the same order. A process about to
+  close a cycle of history waits signals `climi::output-history-deadlock` naming the processes
+  and panes. Do not draw while holding an application lock that a display function needs:
+  McCLIM cannot see or break that cycle.
+- **Inside `updating-output` or another operation holding an output history**, `finish-output`
+  takes effect when the outermost history lock is released. Previously that request was lost.
+  A deferred `force-output` stays a force unless the same stream also had a `finish-output`.
+  A failed flush keeps its restarts. The other streams are flushed on exit, even by a throw.
+  As with any `unwind-protect`, an error during cleanup can replace an earlier one. (own)
+- **If another flush is active on the pane**, a flush requested from inside any flush or while
+  holding a mirror or history leaves work for the active flush instead of waiting for it.
+  If the owner leaves abnormally, a waiter retries. When another process left work and no
+  waiter remains, the frame's event loop retries `finish-output` if the pane is still grafted.
+  Without a running frame process, pending output waits for the next flush. (own)
+- **A flush that keeps requesting another flush** stops if there is nothing to do, and signals
+  `climi::endless-stream-finish` if it needs more than 20 consecutive repeats of its own. (own)
 - **One process at a time lays out a frame.** (own)
   - Before: two processes could do it at once and mix up the sizes.
   - Now: if another process is at it, `change-space-requirements` returns at once, and the new size
@@ -327,8 +359,10 @@ and raster images are for output.
 - The body inside one with `:all-new t` is kept if its `:cache-value` is the same, as before. (G; S and
   F let it run) Do: give it a new `:cache-value`.
 - An `updating-output` body with a line break runs again, also with the same `:cache-value`, if its
-  first line starts at another column than before. Its text moved sideways as a whole. A body runs
-  again too if something higher than text stands before it on its line and has another height now.
+  first line starts at another column than before. Its text moved sideways as a whole.
+  If only the baseline of its line changes, a body that writes nothing but text moves and does not
+  run. A body runs again if it draws, sets the cursor or the baseline, holds a presentation, a
+  table or another body, or if its lines would not all move by the same distance.
 - A line break in `updating-output` or in a presentation passes all that is on the line, also a border,
   graphics or larger text. It passed one line of text, and the next line was drawn over the rest.
 - After `indenting-output`, text goes on where it was, also if it ended exactly at the indentation. It
@@ -340,6 +374,10 @@ and raster images are for output.
 
 ## Commands and dialogs
 
+- `open-window-stream` with the input buffer of a frame: the process of that frame also reads the
+  events of the window, so the window is painted again and the user can close it. Nobody read them.
+  (F) When the frame ends, the window stays open and nobody reads its events until the frame runs
+  again, as in Franz CLIM. A program that does not want this closes the window with `close`.
 - Prompts are longer, because types name their range or choices. Lists print as `a, b`; keywords print
   without the colon; `nil` prints as `None`. (G)
 - An emptied field keeps its value; an emptied string field is `""`. (G)
