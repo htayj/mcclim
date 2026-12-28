@@ -250,3 +250,7 @@
            :fill-width (- (climi::parse-space stream fill-width :horizontal)
                           (climi::stream-cursor-initial-position stream))
            options)))
+
+(define-planted-defect formatting.earlier-text-stays-high
+    (:suite :mcclim.properties.formatting :function climi::raise-texts)
+  (lambda (stream texts baseline) (declare (ignore stream texts baseline))))

@@ -406,3 +406,7 @@
 (define-regression formatting.filling.breaks-between-words-of-two-sizes.large-word-breaks-the-line
     formatting.filling.breaks-between-words-of-two-sizes
   130 ((:text "aaaaaa bbbbbb ") (:large "aa ") (:text "c ")))
+
+(define-regression formatting.indenting.lines-have-the-height-of-their-text.large-letters-inside
+    formatting.indenting.lines-have-the-height-of-their-text
+  (:indented :presented) ((:text "a ")) ((:large "b ") (:newline)) ((:text "c ") (:newline)))

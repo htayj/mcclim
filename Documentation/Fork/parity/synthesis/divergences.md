@@ -35,6 +35,9 @@ notes for applications are in `../../reports/missing-names.md`.
   58 by 42. Here both start at the corner of the cell. Moving the table should not put empty
   space between the text and the rectangle or change the size of the cell.
   See `table-bodies.lisp` and `mixed-cells.lisp` in `Tests/properties/formatting/genera/`.
+- **A word of two text sizes stays whole in `filling-output`.** Genera breaks it where the size
+  changes. Franz keeps it whole too. See `mixed-sizes.lisp` in
+  `Tests/properties/formatting/genera/`.
 - **`command-callback` waits** until the frame reads its next command. In Franz the gadget beeps
   when the frame is busy.
 - **`display-invalid-queries` does nothing by default;** the fields turn red. Franz shows a
