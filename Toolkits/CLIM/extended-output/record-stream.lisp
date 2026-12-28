@@ -633,19 +633,20 @@ add output recording facilities. It is not instantiable."))
 (defgeneric stream-open-text-output-record (stream text-style)
   (:method ((stream standard-output-recording-stream) text-style)
     (declare (ignore text-style))
-    (let ((cursor (stream-text-cursor stream))
-          (size (line-size stream)))
-      (empty-stream-cursor stream cursor)
+    (let ((cursor (stream-text-cursor stream)))
       (multiple-value-bind (dx dy fx fy bx by ex ey)
           (stream-cursor-motion stream cursor " ")
         (declare (ignore dx dy fx fy))
         (setf (cursor-offset cursor) (values bx by)
-              (cursor-extent cursor) (values ex ey)))
-      (keep-line-size stream size))
-    (make-instance 'standard-text-displayed-output-record
-                   :stream stream
-                   :recording-p (stream-recording-p stream)
-                   :drawing-p (stream-drawing-p stream))))
+              (cursor-extent cursor) (values ex ey))))
+    (multiple-value-bind (width height after below) (text-metrics stream " ")
+      (declare (ignore width after))
+      (make-instance 'standard-text-displayed-output-record
+                     :stream stream
+                     :recording-p (stream-recording-p stream)
+                     :drawing-p (stream-drawing-p stream)
+                     :opening-ascent (- height below)
+                     :opening-descent below))))
 
 (defun text-output-record-wrapped-p (record)
   "Whether the record was closed because its text continues on the next line."
@@ -674,7 +675,7 @@ add output recording facilities. It is not instantiable."))
       (return-from stream-end-of-text-position
         (cursor-position stream-cursor)))
     (when (after-line-break stream)
-      (stream-split-text-output-record stream)
+      (stream-close-text-output-record stream)
       (return-from stream-end-of-text-position
         (cursor-position stream-cursor)))
     (let ((cursor (update-cursor (make-instance 'standard-text-cursor) stream-cursor)))
@@ -695,7 +696,10 @@ add output recording facilities. It is not instantiable."))
       (cond ((stream-recording-p stream)
              (stream-add-output-record stream record))
             ((stream-drawing-p stream)
-             (stream-draw-output-record stream record))))
+             (stream-draw-output-record stream record)))
+      ;; Nothing in the output tells later why the cursor is where it is.
+      (unless (stream-recording-p stream)
+        (setf (cursor-placed-p stream-cursor) t)))
     (setf (needs-scroll-p stream) t)))
 
 (defmacro with-stream-text-output-record ((record stream) &body body)

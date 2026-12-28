@@ -118,11 +118,12 @@
     (apply #'call-original stream continuation :padding 0
            (alexandria:remove-from-plist options :padding))))
 
-(define-planted-defect formatting.indentation-forgets-the-line-height
+(define-planted-defect formatting.text-begins-a-baseline-of-its-own
     (:suite :mcclim.properties.formatting
-     :function climi::stream-split-text-output-record)
-  (lambda (stream)
-    (stream-close-text-output-record stream)))
+     :method (climi::stream-open-text-output-record (standard-output-recording-stream t)))
+  (lambda (stream text-style)
+    (climi::empty-stream-cursor stream (stream-text-cursor stream))
+    (call-original stream text-style)))
 
 (define-planted-defect formatting.border-bounds-are-rounded
     (:suite :mcclim.properties.formatting

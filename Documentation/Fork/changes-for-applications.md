@@ -105,6 +105,16 @@ and raster images are for output.
   - Do: nothing if a line break or `fresh-line` follows the table. A program that sets only the x of
     the cursor to begin a new line now writes over the last row: use `fresh-line`. Text that shall stand beside the
     first row needs a cell of its own, or `:move-cursor nil` and a cursor that you set.
+- **Text stands on the baseline of its line, also in a presentation or an `updating-output` body.** (G)
+  - Before: such text began a baseline of its own. Behind something higher on the same line, such as
+    larger letters, a border or a drawing in `with-room-for-graphics`, it hung at the top of the line.
+    Without the presentation or the body it stood on the baseline.
+  - Now: it stands on the baseline in both cases, so it can be lower than before.
+    CLIM on Genera draws it there too, but moves text behind a presentation of larger letters up
+    again when the window is repainted. Here a repaint changes nothing.
+  - Do: nothing if your lines have one text size. If you moved the cursor up or down to correct the
+    place of such text, take the correction out. Text that shall hang at the top needs a cell of a
+    table with `:align-y :top`.
 - **After a graph the text goes on at its last line,** as after a table. (G) This holds for
   `format-graph-from-roots` and `format-graph-from-root`.
   - Before: the cursor was at the lower right corner. Text written at once stood below the graph, and
@@ -344,8 +354,10 @@ and raster images are for output.
 - The body inside one with `:all-new t` is kept if its `:cache-value` is the same, as before. (G; S and
   F let it run) Do: give it a new `:cache-value`.
 - An `updating-output` body with a line break runs again, also with the same `:cache-value`, if its
-  first line starts at another column than before. Its text moved sideways as a whole. A body runs
-  again too if something higher than text stands before it on its line and has another height now.
+  first line starts at another column than before. Its text moved sideways as a whole.
+  If only the baseline of its line changes, a body that writes nothing but text moves and does not
+  run. A body runs again if it draws, sets the cursor or the baseline, holds a presentation, a
+  table or another body, or if its lines would not all move by the same distance.
 - A line break in `updating-output` or in a presentation passes all that is on the line, also a border,
   graphics or larger text. It passed one line of text, and the next line was drawn over the rest.
 - After `indenting-output`, text goes on where it was, also if it ended exactly at the indentation. It
