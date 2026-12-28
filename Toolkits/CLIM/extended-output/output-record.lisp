@@ -439,20 +439,25 @@ the associated sheet can be determined."
          self)))))
 
 (defun region-of-whole-pixels (sheet region)
-  "REGION grown to cover every pixel of the mirror that drawing in it may touch."
+  "REGION grown to cover every pixel of the mirror that drawing in it may touch. On a slanted
+sheet it is one rectangle of the mirror: uniting many slanted ones takes too long."
   (if (typep region '(or everywhere-region nowhere-region))
       region
-      (let ((native (sheet-native-transformation sheet))
-            (pixels +nowhere+))
+      (let* ((native (sheet-native-transformation sheet))
+             (slanted (sheet-slanted-p sheet))
+             (pixels +nowhere+))
         (map-over-region-set-regions
          (lambda (part)
-           (let ((bounds (transform-region native (bounding-rectangle part))))
+           (let ((whole (rounded-bounding-rectangle
+                         (transform-region native (bounding-rectangle part)))))
              (setf pixels
-                   (region-union pixels
-                                 (untransform-region
-                                  native (rounded-bounding-rectangle bounds))))))
+                   (region-union pixels (if slanted
+                                            whole
+                                            (untransform-region native whole))))))
          region)
-        pixels)))
+        (if slanted
+            (untransform-region native (bounding-rectangle pixels))
+            pixels))))
 
 ;;; X rounds coordinates to whole pixels, so a shape may paint one pixel outside its extent.
 ;;; A record next to a repainted region may have ink in it: a replay clips to the region, but

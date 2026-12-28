@@ -1386,3 +1386,37 @@ value-changed callback.
 
 `robust.raster.window-equals-repaint` found this; its new pin has the two presses. Without the change 84
 pixels differ from a full repaint.
+
+## Notices
+
+`notify-user` opened its window at 0,0 of the screen, ignored `:associated-window`, and no key answered
+it.
+
+| | Specification | Franz CLIM 2 | Now |
+|---|---|---|---|
+| Place | belongs to `:associated-window` | a dialog in its own window for `:associated-window`, by default the window of the frame, without a frame the screen | over the middle of the window that holds `:associated-window`, else of the frame, else of the screen |
+| Exit boxes | as for `accepting-values` | `:exit`, `:abort` and `:help` by default | names or lists; `(:exit "OK")` by default, as before |
+| Keys | not said | those of the dialog | those of `dialog-exit-box-for-gesture` |
+| Value | not said | that of the dialog; `:abort` leaves it as a dialog is left | the name of the box, as before |
+
+Nothing about `notify-user` was found in the documentation of Genera. Genera itself was not asked.
+
+- Return and End answer with the first box that is not `:abort`, Escape and Abort with `:abort`. A key
+  that stands for no box leaves the notice open, so Escape does not close a notice with only "OK".
+- A box that is only a name gets the label of `frame-manager-exit-box-labels`, or its name. It was an
+  error. `:help` is left out, as in `frame-manager-select-file`, because a notice has no help.
+- A window on another display is not used for the place.
+- `:documentation` and `:style` still have no effect.
+
+Open: without a window manager, a program that opens a notice before its frame has handled the report
+that it got the keyboard loses the keyboard to the frame again. The replay met this on CLX when it opened
+the first notice by itself. It starts them with a key now.
+
+### What was run
+
+- The properties `robust.raster.keys-answer-a-notice` and `robust.raster.notice-lies-over-its-window` with
+  their pins and 4 planted defects, and the properties of the other dialogs.
+- The replay `notice-answers` on CLX and SDL2, three times each: Return, Escape, End and keys without a
+  box, and the place over the frame and over a window of another frame. No window manager ran.
+- The replays `frame-colors`, `keyboard-after-dialog` and `dialogs-leave-no-window` on both backends.
+- Not run: the whole suites, the unit tests and the other replays.

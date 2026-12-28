@@ -265,6 +265,20 @@
         (let ((y (* 10 (mod index 40))))
           (repaint pane (make-rectangle* 0 y 700 (+ y 20))))))))
 
+(define-action "Replay 400 shapes for a program" (:repetitions 12)
+  (with-frame (frame 'speed-pane :display 'display-shapes)
+    (let ((pane (find-pane-named frame 'output)))
+      (repeat () (replay (stream-output-history pane) pane)))))
+
+(define-action "Clear 200 small areas" (:repetitions 12)
+  (with-frame (frame 'speed-pane)
+    (let ((pane (find-pane-named frame 'output)))
+      (repeat ()
+        (dotimes (index 200)
+          (multiple-value-bind (row column) (floor index 20)
+            (let ((x (* 30 column)) (y (* 30 row)))
+              (medium-clear-area pane x y (+ x 20) (+ y 20)))))))))
+
 ;;; Pointer
 
 (defun move-pointer (pane x y)

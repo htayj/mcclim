@@ -326,8 +326,11 @@ when it paints, the second one lets it end."
     (locks.window-options.no-deadlock-at-the-end climi::call-with-free-history
      ,(lambda (function history continuation)
         (declare (ignore function))
-        (climi::with-stream-history-locked ((climi::output-history-stream history) :planted)
-          (funcall continuation))
+        (climi::call-with-second-history
+         history
+         (lambda ()
+           (climi::letf (((climi::output-history-lock-owner history) sb-thread:*current-thread*))
+             (funcall continuation))))
         t))
     (locks.repaint-paints-with-the-plain-options climi::invoke-with-repaint-state
      ,(lambda (function paint sheet)
