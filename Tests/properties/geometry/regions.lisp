@@ -1047,7 +1047,7 @@ may bound no area, in which case the region need not hold it."
   "PRESENT with :ACCEPTABLY prints an expression like this, in whatever package is current."
   (let ((object (realize object)))
     (when (or (eq object +nowhere+) (eq object +identity-transformation+)
-              (climi::translation-transformation-p object)
+              (and (transformationp object) (translation-transformation-p object))
               (and (region-set-p object) (null (rest (region-set-regions object)))))
       (discard))
     (classify (class-name (class-of object)))
