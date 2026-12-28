@@ -1180,6 +1180,13 @@ accept this one as input."))
                      (execute-command-event-command event)
                      `(command :command-table ,(frame-command-table frame)))))
 
+(defun note-command-ready (frame ptype)
+  (when (and (eq frame *application-frame*)
+             (some (lambda (context)
+                     (presentation-subtypep ptype (input-context-type context)))
+                   *input-context*))
+    (signal 'frame-command-queued :frame frame)))
+
 (defgeneric deliver-command (sheet frame command ptype)
   (:method (sheet (frame standard-application-frame) command ptype)
     (when (eq frame *application-frame*)
@@ -1195,11 +1202,17 @@ accept this one as input."))
     (queue-append (frame-command-queue frame) command)
     ;; A disabled command does not match, but a frame that waits for a command
     ;; executes it at once.
-    (when (and (eq frame *application-frame*)
-               (some (lambda (context)
-                       (presentation-subtypep ptype (input-context-type context)))
-                     *input-context*))
-      (signal 'frame-command-queued :frame frame))))
+    (if (eq frame *application-frame*)
+        (note-command-ready frame ptype)
+        (when-let ((process (frame-process frame)))
+          (unless (eq process (current-process))
+            (let ((window (frame-top-level-sheet frame)))
+              (wake-queue-reader
+               (sheet-event-queue window) process
+               (make-instance 'lambda-event :sheet window
+                              :thunk (lambda ()
+                                       (when (queue-listen (frame-command-queue frame))
+                                         (note-command-ready frame ptype)))))))))))
 
 (defmethod execute-frame-command ((frame standard-application-frame) command)
   (check-type command cons)
