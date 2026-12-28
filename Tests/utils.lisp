@@ -16,6 +16,33 @@
         (is (equal '(1 4) (funcall partial 4)))
         (is (= 2 (length calls)))))))
 
+(defclass degraft-observer (sheet-parent-mixin sheet-multiple-child-mixin basic-sheet)
+  ((ports :initform nil :accessor observed-ports)
+   (on-degraft :initform nil :initarg :on-degraft :reader on-degraft)))
+
+(defmethod climi::note-sheet-degrafted-internal :after (port (sheet degraft-observer))
+  (push port (observed-ports sheet))
+  (when (on-degraft sheet)
+    (funcall (on-degraft sheet))))
+
+(test utils.degraft-keeps-the-original-port
+  (let* ((port (make-instance 'basic-port))
+         (graft (make-instance 'graft :port port))
+         (parent (make-instance 'degraft-observer))
+         (root (make-instance 'degraft-observer
+                              :on-degraft (lambda () (sheet-disown-child graft parent))))
+         (child (make-instance 'degraft-observer))
+         (leaf (make-instance 'degraft-observer)))
+    (sheet-adopt-child child leaf)
+    (sheet-adopt-child root child)
+    (sheet-adopt-child parent root)
+    (sheet-adopt-child graft parent)
+    (is (eq port (port leaf)))
+    (sheet-disown-child parent root)
+    (is-false (port parent))
+    (dolist (sheet (list parent root child leaf))
+      (is (equal (list port) (observed-ports sheet))))))
+
 (test utils.optional-arguments
   (declare (notinline climi::ensure-list climi::ensure-car climi::maybe-funcall))
   (dolist (input '(nil :single (:first :second)))
