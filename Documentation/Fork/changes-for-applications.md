@@ -291,6 +291,7 @@ and raster images are for output.
 - After a redisplay was left early, the bodies that did not finish run again.
 - `redisplay` of a record that `updating-output` has not made replays it. (S) It was an error.
 - After `clear-output-record`, output with the same `:unique-id` is made new.
+- After a layout change, a click beside nested clipped output no longer hits its enclosing record.
 - The body inside one with `:all-new t` is kept if its `:cache-value` is the same, as before. (G; S and
   F let it run) Do: give it a new `:cache-value`.
 - An `updating-output` body with a line break runs again, also with the same `:cache-value`, if its
