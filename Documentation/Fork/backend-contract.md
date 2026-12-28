@@ -269,13 +269,16 @@ copying works inside one Lisp image on every backend [run]. CLX and SDL2 exchang
 text with other programs (`external-clipboard` replay).
 
 SDL2 copies `string` as UTF-8 to `:clipboard` and, since SDL 2.26, `:primary`.
-Other boxes stay local. An empty native selection gives no text. SDL uses C strings,
-so an embedded null is a publication error. Releasing the publication or closing
+Other boxes stay local. An empty native selection gives no text. Empty text and
+text containing a null character do not replace either selection; the publication
+ends with `selection-abort-event`. Releasing the publication or closing
 its sheet drops the Lisp object, not the native copy: SDL cannot conditionally
 release it without risking another client's data. Persistence after exit depends
 on the desktop.
 
-Every text paste reads SDL on its loop thread. A local object advertised along with
+Every text paste runs on the SDL thread. If X11 confirms that SDL still owns
+the selection, the paste uses the snapshot. Otherwise it asks SDL for fresh text.
+A local object advertised along with
 text is available while its snapshot is current. `SDL_CLIPBOARDUPDATE` does not
 identify the owner or box, and can follow our own write. On X11 the backend checks
 the owner on notification and on paste; elsewhere it can detect changed text only

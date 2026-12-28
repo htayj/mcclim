@@ -20,7 +20,20 @@ The CLX window-to-window step with `café λ` returned U+001A instead of λ. The
 replay uses `café` for that step on CLX and still asks both backends for Greek
 letters and an emoji from the client that offers only `UTF8_STRING`.
 
+The extended replay failed on SDL2 with `Own snapshot`, `Empty mark` and
+`Kill containing NUL`. It stands in for a failing native reader, checks that an
+empty mark leaves a foreign primary selection alone and checks that the whole
+kill stays on the ring without replacing the desktop text. It now starts
+`destroy-port` when the silent client receives the request, then waits for both
+frame processes and the destroyer to return.
+
+CLX exit observation at `dbddfc7d`: run `copy-from` in another thread, exit only
+`paste-into` in the main thread and let Lisp exit. After `Clipboard checks passed`
+the log had `SB-SYS:MEMORY-FAULT-ERROR` in the CLX I/O process at `SB-C:UNWIND`,
+`XLIB::EVENT-LOOP-STEP-BEFORE`, though the status was 0. Not known to reproduce
+every time. The extended replay closes the port explicitly.
+
 Not covered: Wayland, a clipboard manager that saves data across process exit,
-a Listener session, or a frame racing the last port's shutdown. The Listener
+or a Listener session. The Listener
 uses the same editor operations. SDL calls use the normal synchronized request
 path, including its handling of an ended loop.

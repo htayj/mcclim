@@ -375,7 +375,10 @@ and raster images are for output.
   and the middle button pastes the primary selection (SDL 2.26 or later). This includes the
   Listener, text fields and text editors. SDL takes a copy at publication. Closing the pane or
   releasing the selection does not erase the desktop copy. Use `:local-selection` for private
-  data. A paste from an unresponsive X client can pause all SDL2 frames for a second per chunk.
+  data. Empty text and text containing a null character do not replace the desktop copy; a kill
+  still puts the whole text on the kill ring. A paste from a slow X client can pause all SDL2
+  frames for a second per chunk. On timeout SDL takes over the selection, so the other
+  program's copy is no longer available for paste.
 - The screensaver can start. `SDL_VIDEO_ALLOW_SCREENSAVER=0` in the environment prevents it.
 - Fonts follow the resolution of the screen, or 96 dots per inch. It was fixed at 72.
 - Windows send map and unmap events, and `bury-frame` works on X11.

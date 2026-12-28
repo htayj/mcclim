@@ -40,6 +40,55 @@
     (dolist (box '(:clipboard :primary))
       (assert (null (clime:request-selection sheet box 'string :timeout 4))))))
 
+(defvar *destroyer* nil)
+(defvar *failures* nil)
+
+(defun check-copy (name success)
+  (gui-log:note "~A: ~:[failed~;passed~]" name success)
+  (unless success (push name *failures*)))
+
+(defun check-local-copies (sheet)
+  (let* ((reader (find-symbol "SDL2-PASTE-TEXT" "MCCLIM-SDL2"))
+         (text (copy-seq *sample*))
+         (action (clime:publish-selection sheet :clipboard text 'string)))
+    (fill text #\x)
+    (sb-int:encapsulate reader 'no-native-text
+      (lambda (function &rest arguments) (declare (ignore function arguments)) nil))
+    (unwind-protect
+         (check-copy "Own snapshot" (and (equal *sample* (clime:request-selection sheet :clipboard 'string))
+                                         (eq :published (clime:selection-state action))))
+      (sb-int:unencapsulate reader 'no-native-text)))
+  (with-x-client (window)
+    (offer-text window '(:primary))
+    (clime:publish-selection sheet :primary "" 'string)
+    (check-copy "Empty mark" (eq window (xlib:selection-owner (xlib:window-display window) :primary)))
+    (let ((line (format nil "left~Cright" #\Nul)))
+      (check-copy "Kill containing NUL"
+                  (handler-case
+                      (progn
+                        (climi::edward-kill-object sheet line nil)
+                        (and (equal line (climi::history-top-element climi::*kill-ring*))
+                             (equal *sample* (read-from-application window :clipboard))))
+                    (clime:selection-publish-error () nil))))))
+
+(defun destroy-during-paste (sheet)
+  (let ((ready (sb-thread:make-semaphore))
+        (port (port sheet)))
+    (setf *destroyer*
+          (sb-thread:make-thread
+           (lambda ()
+             (with-x-client (window)
+               (offer-text window '(:primary))
+               (sb-thread:signal-semaphore ready)
+               (let ((display (xlib:window-display window)))
+                 (assert (xlib:event-case (display :timeout 4 :discard-p t)
+                           (:selection-request (target) (eq target :utf8_string)))))
+               (gui-log:note "Destroying the port during paste")
+               (destroy-port port)
+               :done))))
+    (assert (sb-thread:wait-on-semaphore ready :timeout 4))
+    (assert (null (timed-paste sheet :primary "Silent owner")))))
+
 (defun check-paste (sheet value)
   (assert (equal value *sample*))
   (gui-log:note "Pasted in the other window")
@@ -47,16 +96,11 @@
     (dolist (box '(:clipboard :primary))
       (assert (equal *sample* (read-from-application window box)))))
   (check-owner sheet)
-  (when *sdl2-p*
-    (with-x-client (window)
-      (offer-text window '(:primary))
-      (assert (null (timed-paste sheet :primary "Silent owner"))))
-    (let ((text (copy-seq *sample*)))
-      (clime:publish-selection sheet :clipboard text 'string)
-      (fill text #\x)
-      (assert (equal *sample* (clime:request-selection sheet :clipboard 'string)))))
-  (gui-log:note "Clipboard checks passed")
-  (frame-exit *application-frame*))
+  (if *sdl2-p*
+      (progn
+        (check-local-copies sheet)
+        (destroy-during-paste sheet))
+      (frame-exit *application-frame*)))
 
 (define-application-frame paste-into () ()
   (:pretty-name "Paste here")
@@ -64,6 +108,13 @@
   (:pane :text-editor :value-changed-callback #'check-paste)
   (:geometry :left 400 :top 30 :width 300 :height 150))
 
-(let ((source (make-application-frame 'copy-from)))
-  (sb-thread:make-thread (lambda () (run-frame-top-level source)))
-  (run-frame-top-level (make-application-frame 'paste-into)))
+(let* ((source (make-application-frame 'copy-from))
+       (port (port source))
+       (thread (sb-thread:make-thread (lambda () (run-frame-top-level source) :done))))
+  (run-frame-top-level (make-application-frame 'paste-into))
+  (if *sdl2-p*
+      (assert (eq :done (sb-thread:join-thread *destroyer* :timeout 6 :default nil)))
+      (destroy-port port))
+  (assert (eq :done (sb-thread:join-thread thread :timeout 6 :default nil)))
+  (assert (null *failures*))
+  (gui-log:note "Clipboard checks passed"))
