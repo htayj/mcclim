@@ -163,7 +163,8 @@ The memory of the X server is not measured.
 
 Planted: `scroll-extent` waits 20 ms and keeps 4 kB each time. One round with CLX, two actions and
 the memory, on a slower machine. The command says that scrolling by a line (22.8 ms) and the Lisp
-heap (12,259 kB in an hour) do not hold, and that highlighting (6.9 ms) does.
+heap (12,259 kB in an hour) do not hold, and that highlighting (6.9 ms) does. Without the plant,
+in the same place, scrolling takes 2.9 ms, the heap grows by 49 kB, and the exit status is 0.
 
 ## What it does not see
 
