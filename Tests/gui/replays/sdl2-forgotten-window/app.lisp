@@ -14,10 +14,10 @@
   (sheet-direct-mirror (frame-top-level-sheet frame)))
 
 (defun wait-for-pointer (mirror)
-  (clim-sys:process-wait "the pointer" (lambda () (eq mirror (mirror-under-pointer)))))
+  (loop until (eq mirror (mirror-under-pointer)) do (sleep .05)))
 
 (defun close-under-pointer ()
-  (clim-sys:process-wait "the first frame" (lambda () (eq (frame-state *first*) :enabled)))
+  (loop until (eq (frame-state *first*) :enabled) do (sleep .05))
   (wait-for-pointer (mirror-of *first*))
   (let* ((second (make-application-frame 'remembered :pretty-name "Second" :left 500 :top 300
                                                      :enable t
