@@ -71,7 +71,7 @@ different processes can also share a queue. The queue did not distinguish those 
 
 With an empty schedule, an ordinary append or prepend still takes the queue lock once. A read
 of an available event takes the schedule lock once and the queue lock once, as before. Waiting
-counts sleepers while already under the queue lock. A shared non-consuming return can take that
+registers a sleeper under that lock, one cons per actual wait. A shared non-consuming return can take that
 lock once more. A private notification takes the queue lock once and notifies once per current
 waiter before any can re-enter. The version 1 Bordeaux Threads condition API has no broadcast.
 Retiring a reader takes one queue lock at the end of a run. These are source counts, not timings.
@@ -96,4 +96,10 @@ waiting. A second process could take the lock during the waiter decrement after 
 unwind. An ordinary read that unwound on the next schedule check left a second reader asleep.
 A typed peek lost the end before a timer. Ordinary and timed reads now use the same loop. An
 interrupted wait leaves the lock scope and takes the lock again before changing the count,
-whether the wait unwound holding the lock or not.
+whether the wait unwound holding the lock or not. `3bd5bd201` passed 75/75, including a
+nonmatching input context and the new checks from the main branch.
+
+Interrupting the reader just after incrementing or decrementing the count gave 79/81. The
+empty queue reported one sleeper or minus one. A list now identifies each sleeping process.
+Cleanup can withdraw a process before it was added or after it was removed without changing
+anyone else's registration. A read of an available event does not allocate a registration.

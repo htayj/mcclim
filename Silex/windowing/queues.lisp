@@ -362,7 +362,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
    (processes :initform (make-condition-variable)
               :accessor queue-processes
               :documentation "Condition variable for waiting processes")
-   (waiters :initform 0 :accessor queue-waiters)
+   (waiters :initform nil :accessor queue-waiters)
    (wakeups :initform nil :accessor queue-wakeups
             :documentation "Pairs of reader and event, newest first. One process may run nested readers.")
    (schedule-lock :initform (make-lock "Event queue schedule")
@@ -385,7 +385,9 @@ sheet is not grafted: then only a scheduled event can still arrive."
           (push (list reader event) (queue-wakeups queue))
           ;; Only one reader can use this wakeup. Notify all current waiters before
           ;; any can reacquire the lock and go back to sleep.
-          (loop repeat (queue-waiters queue) do (condition-notify (queue-processes queue)))))
+          (dolist (waiter (queue-waiters queue))
+            (declare (ignore waiter))
+            (condition-notify (queue-processes queue)))))
       (queue-prepend queue event)))
 
 (defun wakeup-process (entry)
@@ -427,6 +429,11 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (with-lock-held ((queue-lock queue))
     (read-for-current-process queue)))
 
+(defun withdraw-queue-waiter (queue)
+  ;; The cleanup can run just before the push or just after this deletion.
+  ;; A process can be asleep in only one wait at a time.
+  (setf (queue-waiters queue) (delete (current-process) (queue-waiters queue) :count 1)))
+
 (defun wait-for-queued-event (queue timeout wait-function readp)
   (do-port-force-output queue)
   (let ((deadline (and timeout (+ timeout (now))))
@@ -447,17 +454,17 @@ sheet is not grafted: then only a scheduled event can still arrive."
              (let ((delay (compute-decay deadline (event-schedule-time queue))))
                (when (and wait-function (not readp))
                  (setf delay (min 0.01 (or delay 0.01))))
-               (incf (queue-waiters queue))
                (setf pass-wakeup :waiting)
+               (push (current-process) (queue-waiters queue))
                (condition-wait (queue-processes queue) lock delay)
-               (setf pass-wakeup (plusp (decf (queue-waiters queue)))))))
+               (setf pass-wakeup (not (null (withdraw-queue-waiter queue)))))))
       ;; CONDITION-WAIT can unwind with or without the lock. Leave the lock
       ;; scope before taking it again to withdraw an interrupted waiter.
       (when pass-wakeup
         (with-lock-held (lock)
           (when (eq pass-wakeup :waiting)
-            (decf (queue-waiters queue)))
-          (when (plusp (queue-waiters queue))
+            (withdraw-queue-waiter queue))
+          (when (queue-waiters queue)
             (condition-notify (queue-processes queue))))))))
 
 (defmethod queue-read ((queue concurrent-queue))

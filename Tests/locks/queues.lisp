@@ -295,7 +295,7 @@
 (defvar *changing-waiter-count* nil)
 
 (defmethod (setf climi::queue-waiters) :before (value (queue observed-wait-queue))
-  (when (and *changing-waiter-count* (zerop value))
+  (when (and *changing-waiter-count* (null value))
     (funcall *changing-waiter-count*)))
 
 (defvar *abort-on-waiter-change* nil)
@@ -344,7 +344,7 @@
            (is (eq :aborted (catch 'abort-wait (climi::queue-read queue))))
         (sb-int:unencapsulate 'clim-sys:condition-wait 'abort-wait)))
     (is (not unlocked))
-    (is (zerop (climi::queue-waiters queue)))))
+    (is (null (climi::queue-waiters queue)))))
 
 (defvar *before-recheck* nil)
 
