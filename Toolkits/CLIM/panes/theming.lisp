@@ -171,10 +171,10 @@ stands for something inactive."
 
 (defun label-picture-size (label)
   "The width and height of LABEL if it is a pattern or a pixmap, else NIL."
-  (typecase label
-    ((or string symbol character) nil)
-    (pattern (values (pattern-width label) (pattern-height label)))
-    (t (values (pixmap-width label) (pixmap-height label)))))
+  (cond ((typep label '(or string symbol character)) nil)
+        ((typep label 'pattern) (values (pattern-width label) (pattern-height label)))
+        ((compute-applicable-methods #'pixmap-width (list label))
+         (values (pixmap-width label) (pixmap-height label)))))
 
 (defun draw-label-picture (sheet label x y)
   (if (typep label 'pattern)
