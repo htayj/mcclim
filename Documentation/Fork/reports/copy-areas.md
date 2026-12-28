@@ -37,7 +37,27 @@ was copied to white. It waits for the output now and fails if the source is empt
   to it or from it. In Franz it is the medium of the window.
 - The raster backends cut a copy to the bounding rectangle of a clipping region that is not a rectangle. CLX
   uses the region itself. Read, not tried.
-- Genera has not been asked yet. The probe is `Tests/properties/robust/genera/copies.lisp`.
+
+## Genera and Franz
+
+`Tests/properties/robust/genera/copies.lisp` on CLIM 72.0, Genera 8.5. The pattern has 20 by 10 pixels at 10, 10.
+Every answer was the same with recording on and off. The probe counts the frame of the window at the left and top
+edge of its boxes, 260 pixels; here it is subtracted.
+
+| Copy | Inked pixels of the copy | If positions are transformed and clipped |
+|---|---|---|
+| 10 10 to 100 10, no options | 200 | 200 |
+| 5 5 to 100 10 inside a translation by 5, 5 | 75 = 15 by 5 | 200 |
+| 5 5 to 50 5 inside a scaling by 2 | 65 | 200 |
+| 10 10 to 100 10 inside a clip of 10 by 5 | 200 | 50 |
+| through a pixmap, with translation and clip | an error; the probe does not say in which call | 50 |
+
+So `copy-area` takes its positions there as they are, without the transformation, and ignores the clipping region.
+The source of Franz, read only, does the same on X: `medium-copy-area` converts with the transformation of the
+sheets, and the graphics context for copies has no clip.
+
+The specification says for `copy-area`, `copy-to-pixmap`, `copy-from-pixmap` and `medium-copy-area` that the positions
+are transformed by the user transformation. It does not speak of the clipping region there.
 
 ## Tests
 
