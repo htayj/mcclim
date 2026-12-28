@@ -338,7 +338,7 @@ in the buffer of STREAM. To change the buffer set the place.")
              (with-text-style (stream (noise-string-text-style item))
                (write-noise-object item stream)))
            (replay-value-object (item stream)
-             (if (accept-result-acceptable-p item)
+             (if (accept-result-shows-itself-p item)
                  (present-value-object item stream)
                  (surrounding-output-with-border
                      (stream :padding-y -1 :padding-right -1 :filled t
@@ -858,6 +858,11 @@ that of a string has to deal with it. A blank that ends the input of TYPE stays.
    (acceptable-p :initarg :acceptable-p :reader accept-result-acceptable-p)
    (for-context-type :initarg :for-context-type :reader accept-result-for-context-type)
    (query-identifier :initarg :query-identifier :reader accept-result-query-identifier)))
+
+(defun accept-result-shows-itself-p (result)
+  "Whether RESULT needs no mark: its text can be accepted, and there is something of it to see."
+  (and (accept-result-acceptable-p result)
+       (notevery #'whitespace-character-p (accept-result-string result))))
 
 (defmethod equals ((a accept-result) (b accept-result))
   (and (equals (accept-result-object a) (accept-result-object b))

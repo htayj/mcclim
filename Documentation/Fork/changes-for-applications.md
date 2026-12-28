@@ -396,6 +396,8 @@ and raster images are for output.
   went back to the margin and was drawn over the line.
 - A pane shows its output before the frame waits, also without `finish-output`. Use
   `with-output-buffered` to hold it back.
+- A repaint has been sent to the window system, not yet shown, when it returns. `finish-output` waits
+  until it is shown.
 - What a display function draws without recording stays on an incremental pane until that place is
   painted. (G)
 
@@ -483,6 +485,12 @@ and raster images are for output.
 - A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
 - `text-size` gives the width by which the cursor moves. (G, S)
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
+- The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
+  - Before: it was the place of the right edge. Lines in an indentation were narrower by it, and all lines
+    by the left margin of the pane, which is 5 pixels by default.
+  - Now: it counts from where the lines begin, also if `indenting-output` is inside `filling-output`.
+  - Do: if you gave the width of a pane, give `(clim-extensions:stream-line-width pane)`. If you added
+    an indentation to the width, take it out.
   It now also works on ordinary character output streams, including string streams. (F)
   Width there is in characters, not pixels. A stream wrapped around a pane still uses
   the pane's font metrics. `indenting-output`, `formatting-table`, `formatting-item-list`

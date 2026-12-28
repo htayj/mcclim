@@ -62,10 +62,11 @@ Causes come from backtraces and reading the code. No fix was tried.
 
 A slanted sheet has a transformation that is not rectilinear, such as a rotation by 0.4.
 
-- Drawing through five nested clipping regions with output recording takes more than 24 s of CPU
-  time, without recording 0.24 s. The time goes into the region algebra, `over-sweep-bands`; the
-  operation that asks for it is not known yet. The replay `transformed-sheet` therefore does not
-  settle on SDL2 and is listed in `scripts/sdl2-known-failures.txt`. It passes on CLX.
+- Many shapes that are recorded and shown at once took more than 30 s of CPU time: the region to
+  repaint united one slanted rectangle for each shape. Now it is one rectangle of the window around
+  all of them, and the last picture of the replay `transformed-sheet` takes 0.45 s without a display.
+  Nested clipping regions were not the cause. A repaint of small places that lie far apart on a
+  slanted sheet therefore paints also what is between them; on an upright sheet it does not.
 - Two nested clips draw in about 10 ms instead of 6.4 ms, because both regions are tested for
   each pixel. Their common outline is no longer computed.
 - On CLX the edges of nested clips are off by less than a pixel. The X server draws the masks
@@ -188,9 +189,7 @@ Pieces of work that were begun and not finished. Each open one needs a decision 
    - the record is moved by a part of a pixel.
 2. **`disable-process`, `enable-process`, `restart-process`.** Not built, see
    [Disabling and restarting processes](#disabling-and-restarting-processes).
-3. **Slow region algebra on slanted sheets.** Nested clipping regions with recording, see
-   [Slanted sheets](#slanted-sheets). The next step is a probe that counts the bands and names the
-   operation that asks for `over-sweep-bands`.
+3. **Slow region algebra on slanted sheets.** Done, see [Slanted sheets](#slanted-sheets).
 4. **The head of an arrow.** Whether it should grow with the thickness of the line, see
    [Not covered](#not-covered). To do: compare `draw-arrow*` with Franz and Genera.
 5. **`draw-design` of patterns, and `make-design-from-output-record`.** Read, not measured:

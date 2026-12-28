@@ -162,11 +162,21 @@ input is most interesting."
         ;; This can leave by a throw.
         (setf (frame-current-layout frame) next)))))
 
+;;; The driver knows the second window by the beginning of its name. Some examples change the name.
+(defvar *second-frame* nil)
+
+(defmethod (setf frame-pretty-name) :around (name (frame standard-application-frame))
+  (if (and (eq frame *second-frame*) (not (uiop:string-prefix-p "Second window" name)))
+      (call-next-method (format nil "Second window ~A" name) frame)
+      (call-next-method)))
+
 (defun open-second-window (class)
   (clim-sys:make-process
    (lambda ()
      (report "SECOND OPEN")
-     (run-frame-top-level (make-application-frame class :left 640 :top 0))
+     (setf *second-frame* (make-application-frame class :left 640 :top 0
+                                                        :pretty-name "Second window"))
+     (run-frame-top-level *second-frame*)
      (report "SECOND CLOSED"))
    :name "second window"))
 

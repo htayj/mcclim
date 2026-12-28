@@ -121,7 +121,16 @@
          (invoke-surrounding-output-with-border ,stream (function ,cont) ,@args)))))
 
 
-(defclass bordered-output-record (bordered-output-record-mixin) ())
+(defclass bordered-output-record (bordered-output-record-mixin)
+  ((contents-moved-p :initform nil :accessor contents-moved-p)))
+
+(defgeneric note-contents-moved (record)
+  (:documentation "Something inside RECORD has moved and the records around it were not told.")
+  (:method (record)
+    (declare (ignore record))
+    nil)
+  (:method ((record bordered-output-record))
+    (setf (contents-moved-p record) t)))
 
 (defmethod recompute-extent-for-changed-child
     ((record bordered-output-record) child x1 y1 x2 y2)
@@ -135,6 +144,7 @@
 
 (defun renew-border (record)
   "Draw the border again around the contents of RECORD. The records around it hear nothing."
+  (setf (contents-moved-p record) nil)
   (letf (((output-record-parent record) nil))
     (clear-output-record record)
     (%prepare-bordered-output-record record))
@@ -146,7 +156,8 @@
     (with-bounding-rectangle* (ox1 oy1 ox2 oy2) contents
       (tree-recompute-extent-aux contents)
       (with-bounding-rectangle* (x1 y1 x2 y2) contents
-        (unless (and (= x1 ox1) (= y1 oy1) (= x2 ox2) (= y2 oy2))
+        (when (or (contents-moved-p record)
+                  (/= x1 ox1) (/= y1 oy1) (/= x2 ox2) (/= y2 oy2))
           (renew-border record))))))
 
 (defun %prepare-bordered-output-record (border)
