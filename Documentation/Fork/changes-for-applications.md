@@ -535,5 +535,26 @@ All are in `CLIM` unless a package is named.
 - **Light systems:** `mcclim/light-clx` and `mcclim/light-sdl2` load one display backend with fonts
   and icons. You can load `mcclim` afterwards for the full set of extensions.
 - **Saved images:** load your program first. `mcclim/prepare-image` no longer brings in the full
-  `mcclim` system. Load `mcclim/prepare-image` and call `clime:prepare-for-save` before you save; the
-  first window then opens sooner. (own)
+  `mcclim` system. Prepare the program before you save it, or its first window makes SBCL compile
+  what the generic functions need, each time the program starts. (own)
+
+  ```lisp
+  (asdf:load-system "mcclim/prepare-image")
+  (clime:prepare-for-save :server-path '(:clx-ttf) :frame-class 'my-frame)
+  (sb-ext:save-lisp-and-die "my-program.core")
+  ```
+
+  The second line opens a window of `my-frame` and closes it, so it needs a display. Without the
+  arguments it needs none, but helps less. Milliseconds from opening the port until the first window
+  is shown:
+
+  | Program | CLX | SDL2 |
+  |---|---|---|
+  | loaded, not saved | 357 | 373 |
+  | saved without preparation | 368 | 407 |
+  | saved after `(clime:prepare-for-save)` | 103 | 139 |
+  | saved after the lines above | 8 | 47 |
+
+  Medians of three runs on one laptop (Intel Core i7-8665U, SBCL 2.6.8), with an X server without a
+  screen and without a window manager; for SDL2 with `'(:sdl2)`. The frame has a text field and an
+  application pane.
