@@ -171,6 +171,39 @@ process:
 - A disabled process can be destroyed. A lock that it holds stays held, so to disable the event
   process of a port may stop every frame on it.
 
+## Open points
+
+Five pieces of work that are begun and not finished. Each needs a decision before it goes on.
+
+1. **A pixel beside a clipping region on a slanted sheet.** `w/common-edge` at `97bd21cd7`, not
+   merged. With recording, a shape that only touches its clipping region loses the shade of the
+   common edge: the bounds of the clipping record are empty, so nothing is repainted. Without
+   recording the pixel is there, and that is right, because its center is inside. Pinned cases are
+   seeds 2152, 3101, 3110 (half a unit apart) and 3312 of
+   `repaint.transformed-sheet-equals-transformed-medium`. Two earlier mends were not enough. The
+   third gives such a record the strip of the clipping region up to one unit beside the shape. It
+   was run once, with a result that nobody has read. Still to do: that result, 40 seeds of the law,
+   planted defects, `redisplay`, `formatting`, unit tests, lint and the replay `transformed-sheet`
+   on CLX. On an upright sheet such a record is up to one unit wide now, which could show in layouts.
+2. **`disable-process`, `enable-process`, `restart-process`.** Not built, see
+   [Disabling and restarting processes](#disabling-and-restarting-processes).
+3. **Slow region algebra on slanted sheets.** Nested clipping regions with recording, see
+   [Slanted sheets](#slanted-sheets). The next step is a probe that counts the bands and names the
+   operation that asks for `over-sweep-bands`.
+4. **The head of an arrow.** Whether it should grow with the thickness of the line, see
+   [Not covered](#not-covered). To do: compare `draw-arrow*` with Franz and Genera.
+5. **`draw-design` of patterns, and `make-design-from-output-record`.** Read, not measured:
+   - A pattern uses only the clipping region and the transformation of the drawing options.
+   - The design of a record is a pattern of pixels, made from the record moved to (0, 0), so it does
+     not keep its place. Without a raster port it is the bounding rectangle. The specification wants
+     a design that replays the record, and a transformed one like the same transformation before
+     recording.
+   - Genera (CLIM 72.0) composes the shapes of the record, each at its place, the later in front. It
+     has no `draw-design` for a pane, and no `transform-region` for such a design. The probe and the
+     answers are `designs.lisp` and `designs.expected` in `Tests/properties/render/genera`; `:clim`
+     there is the foreground ink.
+   - A proposal: a design that holds the record and replays it.
+
 ## Not covered
 
 - Refused requests and refused grabs on a real X server. The headless port covers them.
