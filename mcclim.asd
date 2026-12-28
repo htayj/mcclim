@@ -352,6 +352,7 @@ interface management system."
                                            (:file "fault-regressions")
                                            (:file "ended-ports")
                                            (:file "growth")
+                                           (:file "covered")
                                            (:file "text-editor")
                                            (:file "command-loop")
                                            (:file "threads")
