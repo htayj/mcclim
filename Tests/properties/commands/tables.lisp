@@ -507,12 +507,13 @@ before this one, which keeps the menus acyclic."
                             (loop for owner in (if inherit order (list model))
                                   collect (gethash owner translators)))))))))))
 
-(defclass commands-bare-frame (application-frame) ())
+(defclass commands-protocol-only-frame (application-frame) ())
 
 (defproperty commands.frame.applies-the-command
     ((arguments (list (gen-member 0 1 nil :keyword "text") :max-length 8)))
     (:suite :mcclim.properties.commands)
-  (let ((frame (make-instance 'commands-bare-frame)))
+  (let ((frame (make-instance 'commands-protocol-only-frame)))
+    (holds (not (typep frame 'standard-application-frame)))
     (holds (equal arguments
                   (multiple-value-list (execute-frame-command frame (cons 'values arguments)))))))
 

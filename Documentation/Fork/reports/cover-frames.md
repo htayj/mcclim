@@ -41,3 +41,11 @@ stream, a help continuation on a new window, preedit start and end, scroll
 callbacks and the default-button marker. These use the null port, not native
 window-manager, keyboard or pointer input. The option popup and pointer
 documentation are outside this pass.
+
+At seed 39271 all seven pins passed. The traversal, transfer and command
+laws each passed 100 trials and the other four passed 25 each. Six planted
+defects were caught. The first command stand-in survived: the parser tests
+later defined an application frame with the same class name. The standard
+frame method then ran before the fallback, even on a direct call. The test
+now uses a distinct class name and checks that it is not a standard frame.
+No full suites, lint, GUI replays or Genera runs were made for this pass.
