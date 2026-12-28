@@ -217,3 +217,12 @@
     redisplay.after-table.equals-plain-output
   :lines :cached-line (:document (:row 0 :text 0) (:row 1 :text 1))
   (:script ((:insert 0 (:row 5 :text 3)))))
+
+(define-regression redisplay.idempotent.last-digits redisplay.idempotent
+  (:document (:row 10 :rectangle 3) (:row 4 :text 3) (:row 5 :nested 0) (:row 1
+    :nested 2) (:row 6 :table 0) (:row 0 :nested 2) (:row 7 :nested 0) (:row 8 :text
+    3) (:row 2 :nested 3) (:row 3 :text 0) (:row 9 :text 3) (:row 11 :text 0) (:row 12
+    :rectangle 0))
+  (:script ((:insert 0 (:row 0 :table 0)) (:set 3 2)) ((:insert 0 (:row 0 :rectangle
+    0)) (:insert 0 (:row 0 :rectangle 3)) (:set 7 3)) ((:insert 0 (:row 0 :text 0))
+    (:insert 0 (:row 0 :rectangle 0)))))
