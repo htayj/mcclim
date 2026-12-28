@@ -448,6 +448,10 @@ and raster images are for output.
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
+- `gadget-value` of a text field or text editor returns a new string. It was the string of the buffer,
+  which changed with each key.
+- A new value for a text field or text editor ends what the user had begun: text of an input method,
+  a yank that `M-y` could replace, and a row of kills that make one entry of the kill ring.
 
 ## Input and gestures
 
