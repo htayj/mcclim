@@ -364,12 +364,13 @@
 
 (defun compute-requested-wire-format-paths (port box sheet requested-lisp-formats advertised-wire-formats)
   "Computes all wire formats achievable into lisp formats (lisp<-wire)."
-  (mapcar (lambda (lisp-format)
-            (cons lisp-format
-                  (intersection advertised-wire-formats
-                                (port-list-selection-wire-formats port box sheet lisp-format)
-                                :test (curry #'port-selection-format-equal-p port box sheet))))
-          requested-lisp-formats))
+  (let ((same (curry #'port-selection-format-equal-p port box sheet)))
+    (mapcar (lambda (lisp-format)
+              (cons lisp-format
+                    (loop for wanted in (port-list-selection-wire-formats port box sheet lisp-format)
+                          for offered = (find wanted advertised-wire-formats :test same)
+                          when offered collect offered)))
+            requested-lisp-formats)))
 
 ;;; This function computes the list of wire formats ready for the advertiser
 ;;; that preserves the correct order and deduplicates the result.

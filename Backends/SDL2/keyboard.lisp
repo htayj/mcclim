@@ -91,7 +91,7 @@
 (define-sdl2-handler (ev :textinput) (window-id text)
   (with-sdl2-window (mirror port) window-id
     (when (ime-enabled-p port)
-      (alx:when-let* ((focused-sheet (port-keyboard-input-focus port))
+      (alx:when-let* ((focused-sheet (climi::keyboard-input-target port))
                       (string (cffi:foreign-string-to-lisp
                                (plus-c:c-ref ev sdl2-ffi:sdl-event :text :text plus-c:&))))
         (distribute-event port
@@ -102,17 +102,17 @@
 ;;; NB: For desktop systems, text input is enabled by default in SDL2 but we
 ;;; also explicitly enable it in the IME flow.
 ;;; CMM 2026-10-18
-(define-sdl2-handler (ev :textediting) (text start length)
-  (alx:when-let* ((port *sdl2-port*)
-                  (focused-sheet (port-keyboard-input-focus port)))
-    (let ((string (cffi:foreign-string-to-lisp
-                   (plus-c:c-ref ev sdl2-ffi:sdl-event :text :text plus-c:&))))
-      (distribute-event port
-                        (make-instance 'window-ime-preedit-event
-                                       :sheet focused-sheet
-                                       :text string
-                                       :cursor-start start
-                                       :cursor-end (+ start length))))))
+(define-sdl2-handler (ev :textediting) (window-id text start length)
+  (with-sdl2-window (mirror port) window-id
+    (alx:when-let ((focused-sheet (climi::keyboard-input-target port)))
+      (let ((string (cffi:foreign-string-to-lisp
+                     (plus-c:c-ref ev sdl2-ffi:sdl-event :edit :text plus-c:&))))
+        (distribute-event port
+                          (make-instance 'window-ime-preedit-event
+                                         :sheet focused-sheet
+                                         :text string
+                                         :cursor-start start
+                                         :cursor-end (+ start length)))))))
 
 ;;; This event is useful for IME long text input between IME commit
 ;;; events. Unfortunately upstream cl-sdl2 doesn't generate access to it at
@@ -121,8 +121,8 @@
 #+(or)
 (define-sdl2-handler (ev :textediting-ext) (text start length)
   (alx:when-let* ((port *sdl2-port*)
-                  (focused-sheet (port-keyboard-input-focus port)))
-    (distribute-event *sdl2-port*
+                  (focused-sheet (climi::keyboard-input-target port)))
+    (distribute-event port
                       (make-instance 'window-ime-preedit-event
                                      :sheet focused-sheet
                                      :text text

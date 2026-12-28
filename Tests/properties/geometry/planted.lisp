@@ -100,3 +100,10 @@
   (lambda (rectangle x y)
     (multiple-value-bind (x1 y1 x2 y2) (rectangle-edges* rectangle)
       (and (<= x1 x) (< x x2) (<= y1 y) (< y y2)))))
+
+(define-planted-defect geometry.flat-arcs-divide-by-zero
+    (:suite :mcclim.properties.geometry :method (region-contains-position-p (elliptical-arc t t)))
+  (lambda (arc x y)
+    (when (zerop (min (climi::ellipse-radius-x arc) (climi::ellipse-radius-y arc)))
+      (error 'division-by-zero))
+    (call-original arc x y)))

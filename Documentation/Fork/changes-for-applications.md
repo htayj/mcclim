@@ -92,6 +92,10 @@ and raster images are for output.
       (multiple-value-bind (x y) (stream-cursor-position stream)
         (draw-rectangle* stream x y (+ x 5) (+ y 5)))
 
+- **An item list stays in place when a cell changes.** It used to jump to the
+  top left of the pane. When the number of columns is automatic, an item list
+  or a table with `:multiple-columns t` now measures the space from its own
+  left edge, not from wherever the cursor happens to be at the time.
 - **After a table the text goes on at its last row.** (G, S) This holds for `formatting-table`,
   `formatting-item-list` and several lines inside `surrounding-output-with-border`.
   - Before: the cursor stayed on the line of the first row. A line break in the same text passed the
@@ -344,6 +348,10 @@ and raster images are for output.
 - `destroy-frame` does nothing for a frame without a frame manager. It was an error.
 - `notify-user`, `frame-manager-select-file` and `accepting-values` with a `:frame-manager` leave no
   frame behind. Each call kept its closed window for as long as the program ran.
+- `reset-frame` with `:width`, `:height` or `:title` changes the window at once, within the limits of
+  the layout: a pane with a `:width` and no `:max-width` can keep the window at that width. Nothing was
+  to be seen of it. Before the frame has a frame manager, and for every other setting, the value is
+  only stored. (S)
 - The menu bar does nothing while a dialog in its own window is open. (F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
   Genera the menu stays)
@@ -361,6 +369,13 @@ and raster images are for output.
 ## Gadgets
 
 - A new label shows at once, and the gadget gets the space for it.
+- `radio-box-selections` and `check-box-selections` have the buttons in the order of the choices.
+  They were backwards. (F)
+- A check box calls its value-changed callback once for a new value, not again for each button that
+  changes, and its buttons have the value true or false. (own)
+- A press on the button of a radio box that is on already calls no callback of the box, because the
+  box does not change. (F)
+- A slider shows a new minimum or maximum at once. (own)
 - A label of `nil` is no label, and a tab page with the title `nil` has none. (F) Both showed `NIL`.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
@@ -416,6 +431,16 @@ and raster images are for output.
 
 ## SDL2
 
+- **Copy and paste now share text with other programs.** Control-C copies, Control-Y yanks,
+  and the middle button pastes the primary selection (SDL 2.26 or later). This includes the
+  Listener, text fields and text editors. SDL takes a copy at publication. Closing the pane or
+  releasing the selection does not erase the desktop copy. Use `:local-selection` for private
+  data. Empty text and text containing a null character do not replace the desktop copy; a kill
+  still puts the whole text on the kill ring. After a kill containing a null, Control-Y pastes
+  the older clipboard text first; the next yank command brings back the kill.
+  A paste from a slow X client can pause all SDL2
+  frames for a second per chunk. On timeout SDL takes over the selection, so the other
+  program's copy is no longer available for paste.
 - The screensaver can start. `SDL_VIDEO_ALLOW_SCREENSAVER=0` in the environment prevents it.
 - Fonts follow the resolution of the screen, or 96 dots per inch. It was fixed at 72.
 - Windows send map and unmap events, and `bury-frame` works on X11.
@@ -440,6 +465,8 @@ and raster images are for output.
 
 ## CLX
 
+- Pasting between windows prefers UTF-8 even if the owner lists Latin-1 first. Copying text
+  outside Latin-1 no longer offers `STRING` or sends it with replacement characters.
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
   That is one `climi::frame-port-terminated`, also when a command is drawing at that moment. Frames
   that do not run are disowned.
