@@ -130,6 +130,13 @@
   (is-true (region-contains-position-p +everywhere+ 10 -10))
   (is-false (region-contains-position-p +nowhere+ -10 10)))
 
+(test regions.unbounded-literals
+  (dolist (region (list +nowhere+ +everywhere+))
+    (is (eq region (eval (make-load-form region)))))
+  (let ((p (make-polygon* '(196 184 175 170 130 235 229 121 104 58))))
+    (is (region-equal p p))
+    (is (eq +nowhere+ (region-difference p p)))))
+
 (test regions.region-set
   (is (subtypep 'region-set 'region))
   (is (subtypep 'region-set 'bounding-rectangle))

@@ -197,6 +197,155 @@
               do (turn-wheel pane (wheel-distance tenths type)))
         (holds (eql pages (reduce #'+ (wheel-steps distances))))))))
 
+;;; Boxes of buttons
+
+(defun gen-box-step ()
+  "To select some of the buttons, with or without a callback, or to press one."
+  (generator (frequency (2 (tuple :select (list (gen-natural) :max-length 3) (gen-boolean)))
+                        (3 (tuple :press (gen-natural))))))
+
+(defun same-set-p (one other)
+  (null (set-exclusive-or one other)))
+
+(defproperty layout.gadget.box-and-buttons-agree
+    ((type (gen-member :radio-box :check-box)) (count (gen-integer-in 1 4))
+     (start (gen-natural)) (steps (list (gen-box-step) :max-length 6)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The selection of a box is the buttons that are on, and a change is told once."
+  (classify type)
+  (let* ((calls '())
+         (radiop (eq type :radio-box))
+         (choices (loop for i below count collect (format nil "choice ~D" i))))
+    (layout-with-wrapped (frame type :choices choices
+                                     :value-changed-callback
+                                     (lambda (gadget value)
+                                       (declare (ignore gadget))
+                                       (push value calls)))
+      (layout-frame frame 300 300)
+      (let* ((box (layout-wrapped-pane frame (if radiop 'radio-box 'check-box)))
+             (buttons (if radiop (radio-box-selections box) (check-box-selections box)))
+             (expected '()))
+        (holds (equal choices (mapcar #'gadget-label buttons)))
+        (flet ((button (index) (nth (mod index count) buttons))
+               (selection ()
+                 (if radiop
+                     (alexandria:ensure-list (radio-box-current-selection box))
+                     (check-box-current-selection box)))
+               (select (selection callback)
+                 (cond (callback
+                        (setf (gadget-value box :invoke-callback t)
+                              (if radiop (first selection) selection)))
+                       (radiop
+                        (setf (radio-box-current-selection box) (first selection)))
+                       (t
+                        (setf (check-box-current-selection box) selection)))))
+          (loop for (kind argument callback) in (cons (list :select (list start) nil) steps)
+                for before = expected
+                do (setf calls '())
+                   (ecase kind
+                     (:select
+                      (setf expected (remove-duplicates (mapcar #'button argument)))
+                      (when radiop
+                        (setf expected (when expected (list (first expected)))))
+                      (select expected callback)
+                      (holds (= (if callback 1 0) (length calls))
+                             "~D callbacks for one selection" (length calls)))
+                     (:press
+                      (let ((button (button argument)))
+                        (setf expected (cond (radiop (list button))
+                                             ((member button before) (remove button before))
+                                             (t (cons button before)))
+                              (gadget-value button :invoke-callback t)
+                              (not (gadget-value button)))
+                        (holds (= (if (same-set-p before expected) 0 1) (length calls))
+                               "~D callbacks for one press" (length calls)))))
+                   (holds (same-set-p expected (selection)))
+                   (when calls
+                     (holds (same-set-p expected (alexandria:ensure-list (first calls)))))
+                   (dolist (button buttons)
+                     (holds (eq (and (member button expected) t) (gadget-value button))))))))))
+
+(defproperty layout.gadget.box-value-is-its-selection
+    ((type (gen-member :radio-box :check-box)) (count (gen-integer-in 2 5))
+     (indices (list (gen-natural) :min-length 2 :max-length 5)) (invoke-callback (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The value given to a box is its current selection, the very buttons, and only they are on."
+  (classify type)
+  (let ((radiop (eq type :radio-box)))
+    (layout-with-wrapped (frame type :choices (loop for i below count
+                                                    collect (format nil "choice ~D" i)))
+      (layout-frame frame 300 300)
+      (let* ((box (layout-wrapped-pane frame (if radiop 'radio-box 'check-box)))
+             (buttons (if radiop (radio-box-selections box) (check-box-selections box))))
+        (holds (= count (length buttons)))
+        (dolist (index indices)
+          (let ((button (nth (mod index count) buttons)))
+            (setf (gadget-value box :invoke-callback invoke-callback)
+                  (if radiop button (list button)))
+            (if radiop
+                (holds (eq button (radio-box-current-selection box)))
+                (holds (equal (list button) (check-box-current-selection box))))
+            (holds (equal (list button) (remove nil buttons :key #'gadget-value)))))))))
+
+;;; Ranges
+
+(defun gen-range-step ()
+  (generator (frequency (1 (tuple :min (gen-integer-in 0 9)))
+                        (1 (tuple :max (gen-integer-in 10 20)))
+                        (1 (tuple :value (gen-integer-in 0 20))))))
+
+(defproperty layout.gadget.value-stays-in-its-range
+    ((type (gen-member :slider :scroll-bar)) (steps (list (gen-range-step) :max-length 8)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let ((minimum 0) (maximum 20) (value 10))
+    (layout-with-wrapped (frame type :min-value minimum :max-value maximum :value value)
+      (layout-frame frame 300 300)
+      (let ((pane (layout-wrapped-pane frame 'climi::range-gadget)))
+        (loop for (kind number) in steps
+              do (ecase kind
+                   (:min (setf minimum number
+                               (gadget-min-value pane) number))
+                   (:max (setf maximum number
+                               (gadget-max-value pane) number))
+                   (:value (setf value (alexandria:clamp number minimum maximum)
+                                 (gadget-value pane) value)))
+                 (setf value (alexandria:clamp value minimum maximum))
+                 (holds (= minimum (gadget-min-value pane)))
+                 (holds (= maximum (gadget-max-value pane)))
+                 (holds (= (- maximum minimum) (gadget-range pane)))
+                 (holds (= value (gadget-value pane))))))))
+
+(defun gen-fraction-step ()
+  (generator (frequency (1 (tuple :value (gen-integer-in 0 10)))
+                        (1 (tuple :size (gen-integer-in 1 9))))))
+
+(defproperty layout.gadget.scroll-bar-fractions
+    ((minimum (gen-integer-in -5 5)) (range (gen-member 1/2 1 3 100))
+     (steps (list (gen-fraction-step) :max-length 6)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The part before the visible one, and the visible one, are what they were set to. The visible
+part does not go past the end."
+  (layout-with-wrapped (frame :scroll-bar :min-value minimum :max-value (+ minimum range)
+                                          :value minimum :thumb-size (/ range 4))
+    (layout-frame frame 20 300)
+    (let ((pane (layout-wrapped-pane frame 'climi::scroll-bar-pane)) (value 0) (size 1/5))
+      (loop for (kind tenths) in steps
+            for fraction = (/ tenths 10)
+            do (if (eq kind :value)
+                   (setf value fraction
+                         (scroll-bar-current-value pane) fraction)
+                   (setf size fraction
+                         (scroll-bar-current-size pane) fraction))
+               (setf value (min value (- 1 size)))
+               (holds (= size (scroll-bar-current-size pane)))
+               (holds (= value (scroll-bar-current-value pane)))
+               (multiple-value-bind (y1 y2 y3) (climi::scroll-bar/thumb-bed* pane)
+                 (holds (< (* 5 climi::*minimum-thumb-size*) (- y3 y1)))
+                 (holds (<= (abs (- (- y3 y2)
+                                    (max climi::*minimum-thumb-size* (* size (- y3 y1)))))
+                            1)
+                        "the thumb is not as large as the visible part"))))))
+
 ;;; Dialogs in a pane
 
 (defvar *layout-fields*)

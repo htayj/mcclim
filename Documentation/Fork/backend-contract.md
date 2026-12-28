@@ -154,7 +154,7 @@ sheet with the mirror; the core finds the inner sheet. `:x :y` are in the mirror
 | `window-manager-iconify-event`, `window-manager-deiconify-event` | `:sheet` | the user minimised or restored the window |
 | `window-destroy-event` | `:sheet` | CLX only |
 | `window-ime-commit-event` | `:text`, `:sheet` (the focused sheet) | text from an input method (SDL2 only) |
-| selection events | see 2.10 | CLX only |
+| selection events | see 2.10 | CLX and SDL2 |
 
 `text-input-event` and `text-input-event-string` are exported from `CLIM-BACKEND`
 and defined nowhere [read].
@@ -266,8 +266,27 @@ of the port: `port-publish-selection`, `port-release-selection`,
 `port-materialize-selection`, `port-internalize-selection`,
 `port-list-selection-wire-formats`, `port-list-selection-lisp-formats`,
 `port-selection-format-equal-p`. The defaults keep the object in the port, so
-copying works inside one Lisp image on every backend [run]. Only CLX has methods,
-and only CLX exchanges text with other programs.
+copying works inside one Lisp image on every backend [run]. CLX and SDL2 exchange
+text with other programs (`external-clipboard` replay).
+
+SDL2 copies `string` as UTF-8 to `:clipboard` and, since SDL 2.26, `:primary`.
+Other boxes stay local. An empty native selection gives no text. Empty text and
+text containing a null character do not replace either selection; the publication
+ends with `selection-abort-event`. Releasing the publication or closing
+its sheet drops the Lisp object, not the native copy: SDL cannot conditionally
+release it without risking another client's data. Persistence after exit depends
+on the desktop.
+
+Every text paste runs on the SDL thread. If X11 confirms that SDL still owns
+the selection, the paste uses the snapshot. Otherwise it asks SDL for fresh text.
+A local object advertised along with
+text is available while its snapshot is current. `SDL_CLIPBOARDUPDATE` does not
+identify the owner or box, and can follow our own write. On X11 the backend checks
+the owner on notification and on paste; elsewhere it can detect changed text only
+on paste and cannot distinguish a new copy of the same text. An update never
+requests text. In the flake's SDL2 compatibility library on X11, a nonresponding
+owner can stall the loop for up to one second per chunk during a paste. SDL then
+takes over that selection. The CLIM request timeout cannot interrupt that call.
 
 ### 2.11 Output to a file
 
@@ -388,7 +407,6 @@ geometry and design helpers (`pattern-array`, `%rgba-value`, `uniform-compositum
 |---|---|---|---|
 | Size of the same frame on the same screen | 200 x 134.643 | 200 x 133.729: the fonts are scaled by 96 dpi, on CLX by the size the X server reports (100 dpi here) | [run] |
 | A fraction in a window size | rounded half up | position floored, size rounded up | [read] `Backends/CLX/window.lisp`, `Backends/SDL2/window.lisp` |
-| Text copied to and from other programs | yes | no | [read]; `fix-sdl2.md` |
 | Size limits, dialog type and transient parent for the window manager | set | not set: SDL2 has no frame manager of its own | [run] the class; [read] the rest |
 | A menu | an override-redirect window | a borderless window, which a window manager may place | `fix-sdl2.md` |
 | A letter typed without Control or Meta | a key event | text of the input method while one is enabled | `fix-port.md` |
@@ -599,7 +617,7 @@ A property suite `backend` in `Tests/properties/backend/`, in the existing harne
 (define-backend-subject :sdl2
   :server-path '(:sdl2)
   :systems '("mcclim-sdl2")
-  :lacks '(:inner-mirrors :external-clipboard :iconify-events :geometry-is-final)
+  :lacks '(:inner-mirrors :iconify-events :geometry-is-final)
   :pixels #'subject-pixels-of-image-mirror
   :input #'subject-input-by-xtest)
 ```
@@ -844,9 +862,9 @@ are internal names.
 | `clim-extensions:port-materialize-selection` | clime | own | clx | core | core | core | core | core | core |
 | `port-modifier-state` | clim | own | clx | own | own | - | - | - | - |
 | `port-pointer` | clim | core | core | own | core | core | core | core | core |
-| `clim-extensions:port-publish-selection` | clime | own | clx | core | core | core | core | core | core |
+| `clim-extensions:port-publish-selection` | clime | own | clx | own | core | core | core | core | core |
 | `clim-extensions:port-release-selection` | clime | own | clx | core | core | core | core | core | core |
-| `clim-extensions:port-request-selection` | clime | own | clx | core | core | core | core | core | core |
+| `clim-extensions:port-request-selection` | clime | own | clx | own | core | core | core | core | core |
 | `clim-extensions:port-selection-format-equal-p` | clime | own | clx | core | core | core | core | core | core |
 | `clim-backend:port-ungrab-pointer` | climb | own | clx | own | core | core | core | core | core |
 | `process-next-event` | clim | own | clx | own | own | core | core | core | core |
