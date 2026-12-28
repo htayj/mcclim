@@ -40,7 +40,7 @@
   (wait-for (lambda ()
               (probe-file (concatenate 'string (uiop:getenv "GUI_OUTPUT") "/seen.txt"))))
   (when (equal (uiop:getenv "GUI_BACKEND") "clx")
-    (let ((lock (uiop:symbol-call "XLIB" "DISPLAY-LOCK"
+    (let ((lock (uiop:symbol-call "XLIB" "BUFFER-LOCK"
                                   (uiop:symbol-call "CLIM-CLX" "CLX-PORT-DISPLAY" port))))
       (hold (lambda (wait) (sb-thread:with-recursive-lock (lock) (funcall wait)))))
     (check-hooks "the lock of the display is held"))
