@@ -352,6 +352,11 @@ b" :backward-word)
   "ab
 b")
 
+(define-regression input.editor.a-click-keeps-the-lines-of-a-result.only-a-newline
+    input.editor.a-click-keeps-the-lines-of-a-result
+  "
+")
+
 (define-regression input.editor.types-share-an-editor.default-of-keyword-alone
     input.editor.types-share-an-editor
   6 :alone t nil)
