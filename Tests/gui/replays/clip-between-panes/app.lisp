@@ -24,8 +24,10 @@
            (push child (children frame))))
 
 (defun draw-on-children (frame top)
+  "Each drawing has a clipping region of its own, so that the backend sets the clip each time."
   (dolist (child (children frame))
-    (draw-rectangle* child 40 top 60 (+ top 10) :ink +black+)))
+    (with-drawing-options (child :clipping-region (make-rectangle* 40 top 60 (+ top 10)))
+      (draw-rectangle* child 40 top 60 (+ top 10) :ink +black+))))
 
 (defun draw-in-turn (frame parent)
   (draw-rectangle* parent 10 10 30 30 :ink +red+)
@@ -38,7 +40,9 @@
     (medium-finish-output other-medium)))
 
 (defun copy-in-turn (frame parent)
-  (draw-rectangle* parent 80 90 120 110 :ink +red+)
+  (with-drawing-options (parent :clipping-region (make-rectangle* 80 90 120 110))
+    (draw-rectangle* parent 80 90 120 110 :ink +red+))
+  (draw-rectangle* parent 10 90 30 110 :ink +red+)
   (draw-on-children frame 90)
   (copy-area parent 80 90 40 20 80 120))
 

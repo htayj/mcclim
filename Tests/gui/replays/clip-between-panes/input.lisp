@@ -36,7 +36,7 @@ children, which is at column 100."
   (let ((failures (append (progn (next-picture "draw-in-turn")
                                  (wrong-colors "draw-in-turn" '(20 #x00FF00) '(60 #x0000FF)))
                           (progn (next-picture "copy-in-turn")
-                                 (wrong-colors "copy-in-turn" '(130 #xFF0000)))
+                                 (wrong-colors "copy-in-turn" '(100 #xFF0000) '(130 #xFF0000)))
                           (progn (next-picture "draw-around-a-repaint")
                                  (wrong-colors "draw-around-a-repaint" '(170 #x00FF00))))))
     (click 150 225)
