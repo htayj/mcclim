@@ -356,6 +356,11 @@ and raster images are for output.
   If the owner leaves abnormally, a waiter retries. When another process left work and no
   waiter remains, the frame's event loop retries `finish-output` if the pane is still grafted.
   Without a running frame process, pending output waits for the next flush. (own)
+- **A flush does one pass, and then a waiting process does the next.** (own)
+  - Before: a process flushed for the others as long as they asked for more, so a frame whose pane
+    two processes wrote to could stop reading events.
+  - Now: layout and repaint of a pane can run in any process that flushes it, one at a time.
+  - Do: nothing, unless a `handle-repaint` method relies on the variables of one process.
 - **A flush that keeps requesting another flush** stops if there is nothing to do, and signals
   `climi::endless-stream-finish` if it needs more than 20 consecutive repeats of its own. (own)
 - **One process at a time lays out a frame.** (own)

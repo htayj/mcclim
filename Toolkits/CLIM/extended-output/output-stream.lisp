@@ -201,7 +201,10 @@ where the indentation begins."
       (change-space-requirements stream)))
 
 (defstruct (finish-pass (:copier nil))
-  paint-p waiters result left-p)
+  paint-p left-p owner-asked-p owner-only-p waiters)
+
+(defstruct (finish-waiter (:copier nil))
+  process pass result (condition (make-condition-variable)))
 
 (defparameter *most-finishes-within-finishes* 20)
 
@@ -218,86 +221,128 @@ where the indentation begins."
         (and (not (painted-later-p stream))
              (not (region-equal (stream-dirty-region stream) +nowhere+))))))
 
-(defun finish-pass-ended (pass result)
-  (when pass
-    (setf (finish-pass-result pass) result)
-    (mapc #'condition-notify (finish-pass-waiters pass))))
+(defun end-waiting (waiter result)
+  (setf (finish-waiter-result waiter) result)
+  (condition-notify (finish-waiter-condition waiter)))
 
-(defun abandon-finish-passes (current next)
-  "Wake the waiters. Return true if another process left work and no waiter can take it."
-  (let* ((passes (remove nil (list current next)))
-         (retry (if (some #'finish-pass-paint-p passes) :retry-and-paint :retry)))
-    (dolist (pass passes) (finish-pass-ended pass retry))
-    (and (some #'finish-pass-left-p passes)
-         (notany #'finish-pass-waiters passes))))
+(defun hand-over-finish (stream pass)
+  "Make the process that has waited longest for PASS its owner. Return false if none waits."
+  (with-slots (finish-owner) stream
+    (let ((heir (first (last (finish-pass-waiters pass)))))
+      (cond (heir
+             (setf (finish-pass-waiters pass) (delete heir (finish-pass-waiters pass))
+                   (finish-pass-owner-only-p pass) nil
+                   finish-owner (finish-waiter-process heir))
+             (end-waiting heir :owner))
+            (t (setf finish-owner nil)))
+      heir)))
+
+(defun join-finish-passes (pass next)
+  (dolist (waiter (finish-pass-waiters next))
+    (setf (finish-waiter-pass waiter) pass))
+  (setf (finish-pass-waiters pass) (append (finish-pass-waiters next) (finish-pass-waiters pass))
+        (finish-pass-paint-p pass) (or (finish-pass-paint-p pass) (finish-pass-paint-p next))
+        (finish-pass-left-p pass) (or (finish-pass-left-p pass) (finish-pass-left-p next)))
+  pass)
+
+(defun abandon-finish (stream pass)
+  "Give PASS, which was not finished, and the next one to a process that waits for either. Return
+true if another process left work and none waits."
+  (with-slots (finish-owner pending-finish) stream
+    (let* ((next (shiftf pending-finish nil))
+           (rest (if (and pass next) (join-finish-passes pass next) (or pass next))))
+      (cond ((null rest) (setf finish-owner nil))
+            ((hand-over-finish stream rest) nil)
+            (t (finish-pass-left-p rest))))))
 
 (defvar *finishing-stream* nil)
 
+(defun may-wait-for-finish-p ()
+  (not (or *deferred-repaints* *holding-mirror* *finishing-stream*)))
+
 (defun call-with-stream-finish (stream function)
-  ;; The owner takes the next batch only after finishing the current one. Each
-  ;; caller waits for its own batch, not for all later writers to become idle.
+  "Call FUNCTION, or have the process that flushes STREAM now do another pass. The owner of the
+flush does one pass and gives the next one to a process that waits for it. So nobody flushes for
+others as long as they write."
   (let ((lock (immediate-repainiting-mixin-lock stream))
         (process (current-process))
-        (mine nil)
-        (waiting-for nil)
-        (cv nil)
-        (owner-only-p nil)
-        (paint-on-retry nil)
+        (waiter nil)
+        (owner-p nil)
         (pass nil)
+        (retry-p nil)
+        (own-repeats 0)
         (repeats 0))
     (with-slots (finish-owner pending-finish) stream
-      (unwind-protect
-           (progn
-             (with-lock-held (lock)
-               (loop while finish-owner do
+      (labels ((wait-for (next)
+                 "Return true when NEXT is done, and false if this process has to do it."
+                 (setf waiter (make-finish-waiter :process process :pass next))
+                 (push waiter (finish-pass-waiters next))
+                 (loop until (finish-waiter-result waiter)
+                       do (condition-wait (finish-waiter-condition waiter) lock))
+                 (when (eq :owner (finish-waiter-result waiter))
+                   (setf pass (finish-waiter-pass waiter) owner-p t))
+                 (setf waiter nil)
+                 (not owner-p))
+               (ask-owner ()
+                 "Return true if there is nothing left to do for this process."
                  (let ((next (or pending-finish (setf pending-finish (make-finish-pass)))))
-                   (when (or paint-on-retry (not (painted-later-p stream)))
+                   (unless (painted-later-p stream)
                      (setf (finish-pass-paint-p next) t))
-                   (when (eq process finish-owner)
-                     (return-from call-with-stream-finish (values)))
-                   (when (or *deferred-repaints* *holding-mirror* *finishing-stream*)
-                     (setf (finish-pass-left-p next) t)
-                     (return-from call-with-stream-finish (values)))
-                   (setf cv (make-condition-variable) waiting-for next)
-                   (push cv (finish-pass-waiters next))
-                   (loop until (finish-pass-result next) do (condition-wait cv lock))
-                   (setf waiting-for nil)
-                   (case (finish-pass-result next)
-                     (:done (return-from call-with-stream-finish (values)))
-                     (:retry-and-paint (setf paint-on-retry t)))))
-               (setf mine t finish-owner process))
-             (loop
-               (let* ((*finishing-stream* stream)
-                      (paint-p (if pass (finish-pass-paint-p pass) paint-on-retry))
-                      (*streams-painted-later*
-                        (if paint-p
-                            (remove stream *streams-painted-later*)
-                            *streams-painted-later*)))
-                 (cond ((not owner-only-p)
-                        (setf repeats 0)
-                        (funcall function))
-                       ((finish-work-p stream)
-                        (when (> (incf repeats) *most-finishes-within-finishes*)
-                          (error 'endless-stream-finish :stream stream))
-                        (funcall function))))
-               (with-lock-held (lock)
-                 (finish-pass-ended pass :done)
-                 (setf pass (shiftf pending-finish nil))
-                 (unless pass
-                   (setf finish-owner nil mine nil)
-                   (return (values)))
-                 (setf owner-only-p (not (or (finish-pass-left-p pass)
-                                             (finish-pass-waiters pass)))))))
-        (when waiting-for
-          (with-lock-held (lock)
-            (setf (finish-pass-waiters waiting-for)
-                  (delete cv (finish-pass-waiters waiting-for)))))
-        (when (and mine
-                   (with-lock-held (lock)
-                     (when (eq process finish-owner)
-                       (setf finish-owner nil)
-                       (abandon-finish-passes pass (shiftf pending-finish nil)))))
-          (queue-finish-retry stream))))))
+                   (cond ((eq process finish-owner)
+                          (setf (finish-pass-owner-asked-p next) t))
+                         ((may-wait-for-finish-p) (wait-for next))
+                         (t (setf (finish-pass-left-p next) t)))))
+               (paint ()
+                 (let ((*finishing-stream* stream)
+                       (*streams-painted-later* (if (and pass (finish-pass-paint-p pass))
+                                                    (remove stream *streams-painted-later*)
+                                                    *streams-painted-later*)))
+                   (cond ((or (null pass) (not (finish-pass-owner-only-p pass)))
+                          (setf own-repeats 0)
+                          (funcall function))
+                         ((finish-work-p stream)
+                          (when (> (incf own-repeats) *most-finishes-within-finishes*)
+                            (error 'endless-stream-finish :stream stream))
+                          (funcall function)))))
+               (end-pass ()
+                 "Return true if this process has nothing more to do."
+                 (when pass
+                   (dolist (waiter (shiftf (finish-pass-waiters pass) '()))
+                     (end-waiting waiter :done)))
+                 (let ((next (shiftf pending-finish nil)))
+                   (setf pass nil)
+                   (cond ((null next)
+                          (setf finish-owner nil owner-p nil)
+                          t)
+                         ((finish-pass-waiters next)
+                          (hand-over-finish stream next)
+                          (setf owner-p nil)
+                          (or (not (finish-pass-owner-asked-p next))
+                              (not (may-wait-for-finish-p))
+                              (wait-for next)))
+                         ((and (finish-pass-left-p next)
+                               (> (incf repeats) *most-finishes-within-finishes*))
+                          (setf finish-owner nil owner-p nil retry-p t))
+                         (t (setf (finish-pass-owner-only-p next) (not (finish-pass-left-p next))
+                                  pass next)
+                            nil)))))
+        (unwind-protect
+             (unless (with-lock-held (lock)
+                       (if finish-owner
+                           (ask-owner)
+                           (progn (setf owner-p t finish-owner process) nil)))
+               (loop do (paint)
+                     until (with-lock-held (lock) (end-pass))))
+          (when (or waiter owner-p)
+            (with-lock-held (lock)
+              (when waiter
+                (setf pass (finish-waiter-pass waiter)
+                      (finish-pass-waiters pass) (delete waiter (finish-pass-waiters pass))))
+              (when (eq process finish-owner)
+                (setf retry-p (abandon-finish stream pass)))))
+          (when retry-p
+            (queue-finish-retry stream)))))
+    (values)))
 
 ;;; New output lays the pane out and then scrolls it. Both move the thumb of the scroll bar.
 (defvar *changed-scroll-bars* nil
@@ -315,7 +360,8 @@ where the indentation begins."
 
 (defgeneric seos-finish-output (stream)
   (:documentation "A process flushing any stream or holding a mirror or history leaves work for
-an active owner instead of waiting; other callers wait for a pass begun after their request.")
+an active owner instead of waiting; other callers wait for a pass begun after their request, or
+do that pass for all who wait for it.")
   (:method :around ((stream immediate-repainting-mixin))
     (call-with-stream-finish stream #'call-next-method))
   (:method ((stream standard-extended-output-stream))
