@@ -364,6 +364,12 @@ FRAME, managed by FRAME-MANAGER, changed to NEW-COMMAND-TABLE."))
 
 (defgeneric (setf client-setting) (value frame setting))
 (defgeneric reset-frame (frame &rest client-settings))
+(defgeneric note-client-settings-changed (frame-manager frame client-settings)
+  (:documentation "McCLIM extension: RESET-FRAME has stored CLIENT-SETTINGS, a property list,
+for FRAME. FRAME-MANAGER, which may be NIL, applies those that it knows.")
+  (:method (frame-manager frame client-settings)
+    (declare (ignore frame-manager frame client-settings))
+    nil))
 
 
 ;;;; 29.2

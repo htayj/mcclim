@@ -2256,6 +2256,7 @@
    #:note-frame-pretty-name-changed
    #:note-frame-icon-changed
    #:note-frame-command-table-changed
+   #:note-client-settings-changed
    ;; images
    #:rgb-image
    #:xpm-parse-file

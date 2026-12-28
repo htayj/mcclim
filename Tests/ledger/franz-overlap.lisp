@@ -1,0 +1,51 @@
+(defpackage #:label-stack
+  (:use #:clim-lisp #:clim)
+  (:export #:label-stack #:exercise-stack))
+
+(in-package #:label-stack)
+
+(define-application-frame label-stack () ()
+  (:menu-bar nil)
+  (:panes (board :application :display-time nil :scroll-bars nil))
+  (:layouts (normal board))
+  (:geometry :width 360 :height 320))
+
+(defun print-labels (stream &key survivors-only)
+  (let ((removed '()))
+    (loop for ink in (list +blue+ +yellow+ +green+ +red+)
+          for x from 20 by 45
+          for number from 1
+          for temporary = (member number '(2 3))
+          unless (and survivors-only temporary)
+            do (let ((box (with-output-as-presentation (stream number 'integer)
+                            (draw-rectangle* stream x 30 (+ x 140) 130 :ink ink)))
+                     (seal (with-output-as-presentation (stream (+ number 10) 'integer)
+                             (draw-circle* stream (+ x 65) 220 64 :ink ink))))
+                 (when temporary
+                   (push box removed)
+                   (push seal removed))))
+    (draw-line* stream 12 105 310 105 :ink +black+ :line-thickness 3)
+    (finish-output stream)
+    removed))
+
+(defun pick-label (stream x y)
+  (with-input-context ('integer :override t) ()
+      (let ((record (find-innermost-applicable-presentation *input-context* stream x y)))
+        (and record (presentation-object record)))))
+
+(defun exercise-stack (frame)
+  (let* ((stream (find-pane-named frame 'board))
+         (removed (print-labels stream)))
+    (flet ((check (y answers)
+             (assert (equal answers (loop for x in '(40 90 130 180 270)
+                                          collect (pick-label stream x y))))))
+      (check 70 '(1 2 3 4 4))
+      (check 220 '(11 12 13 14 14))
+      (erase-output-record removed stream)
+      (finish-output stream)
+      (check 70 '(1 1 1 4 4))
+      (check 220 '(11 11 11 14 14))
+      (assert (not (pick-label stream 150 220)))
+      (stream-replay stream)
+      (check 70 '(1 1 1 4 4))
+      (check 220 '(11 11 11 14 14)))))

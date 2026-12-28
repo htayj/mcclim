@@ -93,6 +93,12 @@
       (list 'string)
       '()))
 
+(defun selection-text (object)
+  (if (stringp object) object (princ-to-string object)))
+
+(defun latin-1-text-p (text)
+  (every (lambda (character) (< (char-code character) 256)) text))
+
 (defmethod sel:port-materialize-selection ((port clx-basic-port) (box symbol)
                                            sheet lisp-object lisp-format wire-format)
   (unless (member box '(:primary :secondary :clipboard))
@@ -101,9 +107,7 @@
   (unless (eql lisp-format 'string)
     (return-from sel:port-materialize-selection
       (values nil nil)))
-  ;; Extra-sophisticated coercion technique(!).
-  (unless (stringp lisp-object)
-    (setf lisp-object (princ-to-string lisp-object)))
+  (setf lisp-object (selection-text lisp-object))
   (flet ((cmp (format-1 format-2)
            (sel:port-selection-format-equal-p port box sheet format-1 format-2)))
     (cond
@@ -111,10 +115,9 @@
        (if-let ((value (babel:string-to-octets lisp-object :errorp nil :encoding :utf-8)))
          (values value wire-format)
          (values nil nil)))
-      ((member wire-format *base-string-formats* :test #'cmp)
-       (if-let ((value (babel:string-to-octets lisp-object :errorp nil :encoding :iso-8859-1)))
-         (values value wire-format)
-         (values nil nil)))
+      ((and (member wire-format *base-string-formats* :test #'cmp)
+            (latin-1-text-p lisp-object))
+       (values (babel:string-to-octets lisp-object :encoding :iso-8859-1) wire-format))
       (t
        (values nil nil)))))
 
@@ -180,6 +183,14 @@
     (when abort-event
       (distribute-event port abort-event))))
 
+(defun selection-targets (port box item)
+  (let* ((formats (sel:selection-formats item))
+         (targets (sel:compute-published-wire-formats port box (sel:selection-sheet item) formats)))
+    (if (and (member 'string formats)
+             (not (latin-1-text-p (selection-text (sel:selection-value item)))))
+        (remove-if (lambda (target) (member target *base-string-formats*)) targets)
+        targets)))
+
 (defun process-selection-request (port window sheet target property
                                   requestor box time)
   (declare (ignorable sheet))
@@ -196,10 +207,8 @@
                                  :time time)
       (return-from process-selection-request))
     (flet ((clx-advertise-targets ()
-             (let* ((sheet (sel:selection-sheet item))
-                    (display (xlib:window-display window))
-                    (formats (sel:selection-formats item))
-                    (targets (sel:compute-published-wire-formats port box sheet formats))
+             (let* ((display (xlib:window-display window))
+                    (targets (selection-targets port box item))
                     (results (mapcar (climi::curry #'xlib:intern-atom display)
                                      (list* :targets targets))))
                (xlib:change-property requestor property results :atom 32)
@@ -241,7 +250,7 @@
                                             :event-window requestor
                                             :selection box
                                             :target target
-                                            :property :none ;failure
+                                            :property nil
                                             :time time)))))
       (case target
         (:targets   (clx-advertise-targets))

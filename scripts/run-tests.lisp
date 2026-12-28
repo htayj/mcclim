@@ -1,4 +1,5 @@
 (load (merge-pathnames "setup.lisp" *load-truename*))
+(load (merge-pathnames "library-guard.lisp" *load-truename*))
 (in-package "FORK-SCRIPTS")
 
 (defvar *this-file* *load-truename*)
@@ -44,8 +45,8 @@
 
 (let ((start (get-internal-real-time)))
   (handler-bind ((warning #'record-warning))
-    (asdf:load-system "mcclim/test")
-    (asdf:load-system "silex/tests"))
+    (load-test-system "mcclim/test" "mcclim/test-util")
+    (load-test-system "silex/tests"))
   (assert-loaded-from-checkout)
   (format t "~&Build: ~,1F s~%" (seconds-since start)))
 
@@ -77,7 +78,7 @@
   (let ((start (get-internal-real-time))
         (*default-pathname-defaults*
           (uiop:pathname-directory-pathname (uiop:getenv "MCCLIM_WARNINGS"))))
-    (asdf:load-system system)
+    (load-test-system system)
     (assert-loaded-from-checkout)
     (format t "~&Build of ~A: ~,1F s~%" system (seconds-since start))
     (run-suite package)))
@@ -101,4 +102,4 @@
                           :direction :output :if-exists :supersede)
     (format stream "~{~A~%~}" (reverse *skipped*)))
   (finish-output)
-  (end-run (every #'identity passed)))
+  (end-run (and (check-test-definitions) (every #'identity passed))))

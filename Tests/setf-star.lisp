@@ -96,6 +96,19 @@ RETURN-POLAR is true then return the polar coordinates."
         kaboom1 kaboom1-p kaboom2 kaboom2-p
         one duf-p two qux-p))
 
+(climi::defgeneric* (setf rest-arguments) (value object &rest arguments))
+
+(climi::defmethod* (setf rest-arguments) (value (object cons) &rest arguments)
+  (setf (car object) arguments)
+  value)
+
+(test rest-arguments-test
+  (let ((cell (list nil)) (order nil))
+    (flet ((note (x) (push x order) x))
+      (is (= 4 (setf (rest-arguments (progn (note 1) cell) (note 2) (note 3)) (note 4))))
+      (is (equal '(1 2 3 4) (reverse order)))
+      (is (equal '(2 3) (car cell))))))
+
 (test optional-arguments-test
   (macrolet ((test-case (arguments new-value expected)
                `(let ((result (setf (optional-arguments ,@arguments) ,new-value)))

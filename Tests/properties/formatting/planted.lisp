@@ -92,6 +92,14 @@
     (apply #'call-original sequence printer
            (alexandria:remove-from-plist options :conjunction))))
 
+(define-planted-defect formatting.item-list-jumps-to-zero
+    (:suite :mcclim.properties.formatting
+     :method (climi::format-output-record (climi::standard-item-list-output-record t)))
+  (lambda (record stream)
+    (prog1 (call-original record stream)
+      (when (output-record-parent record)
+        (setf (output-record-position record) (values 0 0))))))
+
 (define-planted-defect formatting.item-list-slices-too-long
     (:suite :mcclim.properties.formatting :function climi::adjust-item-list-1)
   (lambda (record cells columns rows)
