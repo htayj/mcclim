@@ -111,6 +111,7 @@ one third in the redisplay.
 - **Showing.** Each line has its own `updating-output`, and all of them ran for each key. Lines are now
   in chunks of about 32, with an `updating-output` around each, so a key runs one chunk. A chunk begins
   at a certain line, not at a certain number, so a new line changes only the chunk it is in.
+  Input that fits in one chunk has none around it.
 
 | Median of 10 keys, processor time in ms, profiled here with `:clx-ttf` | Before | Reading | Showing too |
 |---|---:|---:|---:|

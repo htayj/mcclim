@@ -733,6 +733,11 @@ b a" 5 (nil t nil t t) t)
   100 150 ((:type #\a) (:command :newline) (:command :erase) (:command :kill-line)
            (:command :kill-line) (:command :eob) (:type #\b) (:command :clear) (:type #\a)))
 
+(define-regression input.editor.shows-what-it-would-show-anew.one-chunk-and-several
+    input.editor.shows-what-it-would-show-anew
+  64 0 ((:type #\a) (:command :newline) (:type #\b) (:command :erase) (:command :erase)
+        (:type #\c) (:command :newline)))
+
 (define-planted-defect input.editor.never-divides-a-chunk
     (:suite :mcclim.properties.input :function climi::line-chunks)
   (lambda (count begins-chunk-p)

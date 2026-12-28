@@ -340,17 +340,21 @@ its line began a chunk before."
                           (replay-input-line self line)
                           (unless (cluffer:last-line-p line)
                             (terpri self)))))))
-      (loop for (start . end) in (line-chunks count (lambda (number)
-                                                      (gethash (aref lines number) old-heads)))
-            do (let ((start start) (end end))
-                 (setf (gethash (aref lines start) heads) t)
-                 (updating-output (stream :unique-id (aref lines start)
-                                          :cache-value (list (aref lines (1- end)) (- end start))
-                                          :cache-test #'equal
-                                          :all-new (loop for index from start below end
-                                                           thereis (line-modified-p
-                                                                    (aref lines index) time)))
-                   (replay-lines start end)))))
+      (let ((chunks (line-chunks count (lambda (number) (gethash (aref lines number) old-heads)))))
+        (loop for (start) in chunks
+              do (setf (gethash (aref lines start) heads) t))
+        (if (null (rest chunks))
+            (replay-lines 0 count)
+            (loop for chunk in chunks
+                  do (destructuring-bind (start . end) chunk
+                       (updating-output (stream :unique-id (aref lines start)
+                                                :cache-value (list (aref lines (1- end))
+                                                                   (- end start))
+                                                :cache-test #'equal
+                                                :all-new (loop for index from start below end
+                                                               thereis (line-modified-p
+                                                                        (aref lines index) time)))
+                         (replay-lines start end)))))))
     (setf (input-chunk-heads stream) heads)
     (smooth-set-position scan sp)))
 
