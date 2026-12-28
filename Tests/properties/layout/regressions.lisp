@@ -627,6 +627,10 @@
   :column :vertical (push-button :label "abc" :width 250 :height 300)
   ((push-button :label "abc") (list-pane :items ("ab" "cdefg" "h") :value "h")) t t)
 
+(define-regression layout.setter.scroller-contents.next-page layout.setter.scroller-contents
+  :row t (push-button :label "abc" :width 250 :height 300)
+  ((push-button :label "abc") (push-button :label "abc" :width 250 :height 300)) nil nil)
+
 (define-regression layout.setter.window-label.longer layout.setter.window-label
   "a" "abcabcabcabcabcabc" t t)
 
