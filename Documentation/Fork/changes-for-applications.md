@@ -511,6 +511,9 @@ and raster images are for output.
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
   That is one `climi::frame-port-terminated`, also when a command is drawing at that moment. Frames
   that do not run are disowned.
+- A pane that draws after another pane of the same window, with no repaint between, shows all of its
+  drawing. It could be cut off at the edges of the other pane. The same holds for `copy-area` to a pane
+  and for a second medium of a sheet.
 - A program can end while its frames still run. Before that, the ports end: requests do nothing any
   more, and `pointer-position` gives no position. The program could wait for ever instead, in about
   1 of 100 ends while it was drawing. The ports delay the end by two seconds at most, or by four
