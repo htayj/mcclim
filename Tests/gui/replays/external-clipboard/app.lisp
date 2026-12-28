@@ -109,12 +109,11 @@
   (:geometry :left 400 :top 30 :width 300 :height 150))
 
 (let* ((source (make-application-frame 'copy-from))
-       (port (port source))
        (thread (sb-thread:make-thread (lambda () (run-frame-top-level source) :done))))
   (run-frame-top-level (make-application-frame 'paste-into))
   (if *sdl2-p*
       (assert (eq :done (sb-thread:join-thread *destroyer* :timeout 6 :default nil)))
-      (destroy-port port))
+      (destroy-port (port source)))
   (assert (eq :done (sb-thread:join-thread thread :timeout 6 :default nil)))
   (assert (null *failures*))
   (gui-log:note "Clipboard checks passed"))
