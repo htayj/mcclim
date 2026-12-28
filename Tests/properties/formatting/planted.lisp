@@ -237,3 +237,16 @@
       (setf (slot-value row 'climi::in-moving-p) t)
       (unwind-protect (setf (output-record-position cell) (values x y))
         (setf (slot-value row 'climi::in-moving-p) nil)))))
+
+(define-planted-defect formatting.table-ends-the-line-in-use
+    (:suite :mcclim.properties.formatting :function climi::note-line-used)
+  (lambda (stream) (declare (ignore stream))))
+
+(define-planted-defect formatting.fill-width-is-an-edge
+    (:suite :mcclim.properties.formatting
+     :method (climi::invoke-with-filling-output (climi::filling-output-mixin t t)))
+  (lambda (stream continuation fresh-line-fn &rest options &key fill-width &allow-other-keys)
+    (apply #'call-original stream continuation fresh-line-fn
+           :fill-width (- (climi::parse-space stream fill-width :horizontal)
+                          (climi::stream-cursor-initial-position stream))
+           options)))
