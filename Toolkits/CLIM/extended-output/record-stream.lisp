@@ -976,7 +976,7 @@ add output recording facilities. It is not instantiable."))
         (let* ((tr (medium-transformation medium))
                (clip (transform-region tr region)))
           (with-new-output-record (sheet 'clipping-output-record record
-                                         :clipping-region clip)
+                                         :clipping-region clip :stream sheet)
             (call-next-method))))
       (progn
         (stream-close-text-output-record sheet)

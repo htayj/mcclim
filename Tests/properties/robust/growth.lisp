@@ -805,3 +805,94 @@ and near zero rounding decides whether they meet."
   (lambda (transformation &rest arguments)
     (declare (ignore transformation))
     (apply #'call-original +identity-transformation+ arguments)))
+
+;;; A pixel shows a shape that covers it in part if its center is in the clipping region, also
+;;; if the shape itself is outside of that region.
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.clip-at-a-common-edge
+  repaint.transformed-sheet-equals-transformed-medium
+  :rotation ((:draw-rectangle (:rect 0 0 40 1) t (:rgb 0 0 0) (:line-style 1 :butt :miter nil)))
+  (:rect 40 0 1 1))
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.clip-at-a-higher-edge
+  repaint.transformed-sheet-equals-transformed-medium
+  :rotation ((:draw-rectangle (:rect 0 0 15 2) t (:rgb 0 0 0) (:line-style 1 :butt :miter nil)))
+  (:rect 15 0 1 2))
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.clip-at-the-edge-of-a-line
+  repaint.transformed-sheet-equals-transformed-medium
+  :rotation ((:draw-line (:line 0 54 10 54) (:rgb 0 0 0) (:line-style 4 :square :miter nil)))
+  (:rect 0 56 2 1))
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.clip-half-a-unit-away
+  repaint.transformed-sheet-equals-transformed-medium
+  :rotation ((:draw-rectangle (:rect 0 0 31 39) nil (:rgb 0 0 0) (:line-style 5 :butt :miter nil)))
+  (:rect 0 42 3 2))
+
+(define-regression repaint.transformed-sheet-equals-transformed-medium.clip-between-two-pixels
+  repaint.transformed-sheet-equals-transformed-medium
+  :fraction ((:draw-polygon (:polygon (66 26) (18 42) (-6 42) (50 -7)) t (:rgb 1/2 1/2 1/2)
+                            (:line-style 5 :butt :miter 3)))
+  (:rect -4 42 66 18))
+
+(defproperty repaint.shape-beside-its-clip-keeps-its-shade
+    ((kind (gen-member :fraction :scaling :flip :rotation))
+     (shape (gen-member :draw-rectangle :draw-polygon))
+     (side (gen-member :left :right :above :below))
+     (place (tuple (gen-integer-in 20 40) (gen-integer-in 20 40)))
+     (size (tuple (gen-integer-in 1 15) (gen-integer-in 1 15))))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  (classify kind)
+  (destructuring-bind ((x y) (width height)) (list place size)
+    (holds (null (growth-operations-differences
+                  kind
+                  (list (list shape
+                              (if (eq shape :draw-rectangle)
+                                  (list :rect x y width height)
+                                  (list :polygon (list x y) (list (+ x width) y)
+                                        (list (+ x width) (+ y height)) (list x (+ y height))))
+                              t '(:rgb 0 0 0) '(:line-style 1 :butt :miter nil)))
+                  (ecase side
+                    (:left (list :rect (- x 5) y 5 height))
+                    (:right (list :rect (+ x width) y 5 height))
+                    (:above (list :rect x (- y 5) width 5))
+                    (:below (list :rect x (+ y height) width 5))))))))
+
+(define-regression repaint.shape-beside-its-clip-keeps-its-shade.turned
+  repaint.shape-beside-its-clip-keeps-its-shade :rotation :draw-rectangle :right (20 20) (15 2))
+
+(define-regression repaint.shape-beside-its-clip-keeps-its-shade.moved
+  repaint.shape-beside-its-clip-keeps-its-shade :fraction :draw-polygon :below (20 20) (15 2))
+
+(defproperty repaint.shape-beside-its-clip-has-no-extent-on-whole-pixels
+    ((kind (gen-member :move :flip :left)) (side (gen-member :left :right :above :below))
+     (size (tuple (gen-integer-in 1 30) (gen-integer-in 1 30))))
+    (:suite :mcclim.properties.repaint)
+  (classify kind)
+  (growth-call-with-pane
+   :plain
+   (lambda (session)
+     (let ((pane (growth-session-pane session)))
+       (setf (sheet-transformation pane) (growth-transformation kind))
+       (destructuring-bind (width height) size
+         (let ((record (with-new-output-record (pane)
+                         (with-drawing-options
+                             (pane :clipping-region
+                                   (ecase side
+                                     (:left (make-rectangle* 0 10 10 20))
+                                     (:right (make-rectangle* (+ 10 width) 10 80 20))
+                                     (:above (make-rectangle* 10 0 20 10))
+                                     (:below (make-rectangle* 10 (+ 10 height) 20 80))))
+                           (draw-rectangle* pane 10 10 (+ 10 width) (+ 10 height))))))
+           (holds (climi::null-bounding-rectangle-p record))))))))
+
+(define-regression repaint.shape-beside-its-clip-has-no-extent-on-whole-pixels.pin-1
+  repaint.shape-beside-its-clip-has-no-extent-on-whole-pixels :flip :left (5 5))
+
+(define-planted-defect repaint.records-beside-their-clip-are-empty
+    (:suite :mcclim.properties.repaint :function climi::shade-in-clip)
+  (constantly +nowhere+))
+
+(define-planted-defect repaint.records-beside-their-clip-have-an-extent
+    (:suite :mcclim.properties.repaint :function climi::shows-pixels-of-p)
+  (constantly t))

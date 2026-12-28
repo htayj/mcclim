@@ -174,18 +174,14 @@ process:
 
 ## Open points
 
-Five pieces of work that are begun and not finished. Each needs a decision before it goes on.
+Pieces of work that were begun and not finished. Each open one needs a decision before it goes on.
 
-1. **A pixel beside a clipping region on a slanted sheet.** `w/common-edge` at `97bd21cd7`, not
-   merged. With recording, a shape that only touches its clipping region loses the shade of the
-   common edge: the bounds of the clipping record are empty, so nothing is repainted. Without
-   recording the pixel is there, and that is right, because its center is inside. Pinned cases are
-   seeds 2152, 3101, 3110 (half a unit apart) and 3312 of
-   `repaint.transformed-sheet-equals-transformed-medium`. Two earlier mends were not enough. The
-   third gives such a record the strip of the clipping region up to one unit beside the shape. It
-   was run once, with a result that nobody has read. Still to do: that result, 40 seeds of the law,
-   planted defects, `redisplay`, `formatting`, unit tests, lint and the replay `transformed-sheet`
-   on CLX. On an upright sheet such a record is up to one unit wide now, which could show in layouts.
+1. **A pixel beside a clipping region.** Done. One rule: a pixel shows a shape that covers it in
+   part if the center of the pixel is in the clipping region. The renderer had it; the bounds of a
+   clipping record were only geometry, so a shape beside its clipping region was not replayed. Now
+   `shade-in-clip` gives such a record the part of the clipping region that may show the shape. It
+   uses the transformation that the sheet has when the bounds are computed: if the sheet is turned
+   later, a record that was empty stays empty. On whole pixels it is always empty.
 2. **`disable-process`, `enable-process`, `restart-process`.** Not built, see
    [Disabling and restarting processes](#disabling-and-restarting-processes).
 3. **Slow region algebra on slanted sheets.** Nested clipping regions with recording, see
