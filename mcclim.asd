@@ -126,7 +126,8 @@ interface management system."
                               :serial t
                               :components ((:file "ports")
                                            (:file "queues")
-                                           (:file "input")))
+                                           (:file "input")
+                                           (:file "finish")))
                              (:file "text-formatting")
                              (:file "text-styles")
                              (:file "setf-star")

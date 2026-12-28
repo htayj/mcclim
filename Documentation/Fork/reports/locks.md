@@ -108,6 +108,20 @@ identity before committing. Yank also checks the two cursor positions. If a chec
 the operation starts again. Adding a separate kill must not hold an outer history lock
 around the push. Merging with the newest kill still runs under the lock.
 
+## A finish from within a finish
+
+`Tests/locks/finish.lisp` calls `finish-output` when the outer flush asks whether the
+output changes the space required. Before, this signalled “Recursive lock attempt” on
+the finish mutex. Now this mutex protects only the choice of owner, pending pass and
+waiters. History, layout and repaint run outside it.
+
+A new request during a pass belongs to the **next** pass. Even if the owner was deferring
+painting, an explicit request to paint is kept. A recursive caller and a caller holding
+a history leave their request and return. Anyone else waits with the mutex released until
+the requested pass has ended. On a nonlocal exit, callers waiting for that or the next
+pass are woken to try again. The tests stop a second process at the wait, make the owner
+leave by a throw, and make a request with the history locked.
+
 ## Limits of the audit
 
 These are source paths, not a proof that arbitrary methods, handlers or foreign libraries cannot
