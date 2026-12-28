@@ -293,3 +293,15 @@
 (define-regression redisplay.line.kept-text-has-the-height-of-its-own-style.empty-body
     redisplay.line.kept-text-has-the-height-of-its-own-style
   (16 28 20) 48 nil)
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.records
+    redisplay.line.kept-layout-keeps-its-place
+  :records nil (20 30 24))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.presented
+    redisplay.line.kept-layout-keeps-its-place
+  :presented nil (20 30 24))
+
+(define-regression redisplay.line.kept-layout-keeps-its-place.placed
+    redisplay.line.kept-layout-keeps-its-place
+  :placed nil (20 30 24))

@@ -1517,7 +1517,8 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
                  (holds (= count shown))))
           (destroy-redisplay-stream full))))))
 
-;;; What is laid out on its own does not stand on the baseline of the line around it.
+;;; What is laid out on its own does not stand on the baseline of the line around it, and of
+;;; several text records on a line not all move by the same distance.
 
 (defun draw-line-layout (stream kind)
   (flet ((lines (stream)
@@ -1529,13 +1530,33 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
       (:item-list (formatting-item-list (stream :move-cursor nil)
                     (formatting-cell (stream) (lines stream))))
       (:border (surrounding-output-with-border (stream :move-cursor nil) (lines stream)))
+      ((:records :presented)
+       (with-text-size (stream 8)
+         (write-string "x" stream))
+       (if (eq kind :records)
+           (stream-close-text-output-record stream)
+           (with-output-as-presentation (stream 2 'integer)
+             (write-string "p" stream)))
+       (with-text-size (stream 48)
+         (write-string "Y" stream)))
+      (:large-then-small
+       (with-text-size (stream 48)
+         (write-string "" stream)
+         (with-text-size (stream 8)
+           (write-string "x" stream))))
+      (:graphics (write-string "x" stream)
+       (with-room-for-graphics (stream)
+         (draw-rectangle* stream 0 0 8 40)))
+      (:placed (stream-increment-cursor-position stream 0 20)
+       (write-string "x" stream))
       (:graph (format-graph-from-roots '(1) (lambda (node stream)
                                               (declare (ignore node))
                                               (lines stream))
                                        (constantly '()) :stream stream :move-cursor nil)))))
 
 (defproperty redisplay.line.kept-layout-keeps-its-place
-    ((kind (gen-member :table :item-list :border :graph))
+    ((kind (gen-member :table :item-list :border :graph :records :presented :large-then-small
+                       :graphics :placed))
      (around (gen-member nil :presentation))
      (heights (list (gen-integer-in 4 48) :min-length 2 :max-length 4)))
     (:suite :mcclim.properties.redisplay :cost :heavy)
@@ -1594,7 +1615,7 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
             (setf before next
                   runs 0)
             (redisplay record stream)
-            (holds (zerop runs) "The body ran for ~D." before)
+            (holds (or (null size) (zerop runs)) "The body ran for ~D." before)
             (window-clear fresh)
             (updating-output (fresh :unique-id :all) (display fresh before))
             (finish-output fresh)

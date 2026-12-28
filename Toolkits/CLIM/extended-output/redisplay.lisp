@@ -399,36 +399,30 @@ other lines start at the margin, so it can not move as a whole."
                    (nth-value 1 (output-record-start-cursor-position record))))))
 
 (defun first-line-metrics (record stream)
-  "The ascent and the descent of the first line of RECORD, or NIL if they are not known."
-  (let ((ascent 0) (descent 0))
-    (labels ((visit (child)
-               (typecase child
-                 (updating-output-record
-                  (return-from first-line-metrics nil))
-                 (standard-text-displayed-output-record
-                  (maxf ascent (text-output-record-opening-ascent child))
-                  (maxf descent (text-output-record-opening-descent child))
-                  (map-over-text-chunks
-                   (lambda (chunk start end index)
-                     (declare (ignore start end index))
-                     (multiple-value-bind (width height after below) (text-metrics stream chunk)
-                       (declare (ignore width after))
-                       (maxf ascent (- height below))
-                       (maxf descent below)))
-                   child)
-                  (cond ((text-output-record-wrapped-p child)
-                         (return-from first-line-metrics nil))
-                        ((text-output-record-closed child)
-                         (return-from first-line-metrics (values ascent descent)))))
-                 (presentation
-                  (map-over-output-records #'visit child))
-                 (t
-                  ;; Tables, graphs and the like do not stand on the baseline of the line.
-                  (if (eq (type-of child) 'standard-sequence-output-record)
-                      (map-over-output-records #'visit child)
-                      (return-from first-line-metrics nil))))))
-      (map-over-output-records #'visit record))
-    (values ascent descent)))
+  "The ascent and the descent of the first line of RECORD if that line is a single text record of
+characters only that begins where RECORD does, otherwise NIL."
+  (let* ((contents (sub-record record))
+         (children (and contents (output-record-children contents)))
+         (text (and (not (emptyp children)) (elt children 0))))
+    (when (and (typep text 'standard-text-displayed-output-record)
+               (not (text-output-record-wrapped-p text))
+               (or (text-output-record-closed text) (= 1 (length children)))
+               (every (lambda (chunk) (typep chunk 'draw-text-output-record))
+                      (text-output-record-chunks text))
+               (multiple-value-bind (x y) (output-record-origin record)
+                 (multiple-value-bind (text-x text-y) (output-record-origin text)
+                   (and (<= (abs (- x text-x)) 1/100) (<= (abs (- y text-y)) 1/100)))))
+      (let ((ascent (text-output-record-opening-ascent text))
+            (descent (text-output-record-opening-descent text)))
+        (map-over-text-chunks
+         (lambda (chunk start end index)
+           (declare (ignore start end index))
+           (multiple-value-bind (width height after below) (text-metrics stream chunk)
+             (declare (ignore width after))
+             (maxf ascent (- height below))
+             (maxf descent below)))
+         text)
+        (values ascent descent)))))
 
 (defun first-line-shift (record stream)
   "How far RECORD moves down because its first line has another baseline than before, or NIL if
