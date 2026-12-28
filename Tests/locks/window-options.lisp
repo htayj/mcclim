@@ -252,6 +252,53 @@ when it paints, the second one lets it end."
           (sb-int:unencapsulate 'replay-output-record 'stopped-clear)))
       (is (identity-transformation-p (medium-transformation medium))))))
 
+(test locks.window-options.throw-while-they-are-set
+  "The mark of another process is not lost when setting the options is interrupted."
+  (with-flush-frame (frame near far)
+    (let ((history (stream-output-history near))
+          (medium (climi::%sheet-medium near)))
+      (dolist (place '(climi::window-options climi::set-window-options))
+        (climi::set-window-options medium near *program-options*)
+        (setf (climi::output-history-window-to-reset-p history) t)
+        (let ((thrown nil))
+          (flet ((leave (function &rest arguments)
+                   (if thrown
+                       (apply function arguments)
+                       (throw 'leave (setf thrown t)))))
+            (sb-int:encapsulate place 'interrupted #'leave)
+            (unwind-protect
+                 (catch 'leave (draw-with-program-options (lambda ()) near))
+              (sb-int:unencapsulate place 'interrupted)))
+          (is-true thrown))
+        (is (plain-window-p near) "Options stay after a throw in ~S" place)))))
+
+(test locks.displays-clear-and-replay-each-other
+  "Each display has the history of its pane and only draws on the other one."
+  (with-flush-frame (frame near far)
+    (draw-box near)
+    (draw-box far)
+    (let ((near-ready (sb-thread:make-semaphore))
+          (far-ready (sb-thread:make-semaphore)))
+      (flet ((display (own other mine others)
+               (start-own-process
+                (lambda ()
+                  (let ((*application-frame* frame))
+                    (updating-output (own :unique-id 'clears-the-other)
+                      (signal-and-await mine others)
+                      (with-translation (other 7 3)
+                        (medium-clear-area other 0 0 20 20))
+                      (window-erase-viewport other)
+                      (replay (stream-output-history other) other)
+                      ;; Neither history is free before both are through.
+                      (signal-and-await mine others)))
+                  :done))))
+        (let ((workers (list (display near far near-ready far-ready)
+                             (display far near far-ready near-ready))))
+          (dolist (worker workers)
+            (is (eq :done (join-own-process worker :timeout 20 :default :hangs)))))))
+    (is (plain-window-p near))
+    (is (plain-window-p far))))
+
 ;;; What the tests above have to find
 
 (defun reset-window-now (history)

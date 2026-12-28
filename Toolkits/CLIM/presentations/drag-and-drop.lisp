@@ -239,7 +239,7 @@ outline.")
         (values nil nil)))))
 
 (defun draw-drag-outline (stream x1 y1 x2 y2)
-  (with-stream-history-locked (stream :drag-outline)
+  (with-window-history (stream)
     (with-identity-transformation (stream)
       (with-output-recording-options (stream :record nil)
         (draw-rectangle* stream x1 y1 x2 y2 :filled nil :line-dashes #(4 4))))))

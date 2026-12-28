@@ -356,6 +356,15 @@ and raster images are for output.
   close a cycle of history waits signals `climi::output-history-deadlock` naming the processes
   and panes. Do not draw while holding an application lock that a display function needs:
   McCLIM cannot see or break that cycle.
+- **Clearing and replaying take the output history of the pane.** (own) This concerns
+  `medium-clear-area` and `replay` on a stream pane, and `window-erase-viewport`. Another
+  process could leave its transformation or clipping region on the window before.
+  - A `replay-output-record` method that waits for a process which wants to write to the same
+    pane hangs, now also when the program calls `replay` itself. Do: do not wait there.
+- **A repaint of a stream pane starts with plain drawing options.** (own) A `handle-repaint`
+  method no longer finds a transformation, a clipping region, an ink, a line style or a text
+  style that the program left on the medium of the window. They are there again after the
+  repaint. Do: set what the method needs in the method.
 - **Inside `updating-output` or another operation holding an output history**, `finish-output`
   takes effect when the outermost history lock is released. Previously that request was lost.
   A deferred `force-output` stays a force unless the same stream also had a `finish-output`.

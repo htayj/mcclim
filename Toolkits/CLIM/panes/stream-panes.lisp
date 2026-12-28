@@ -317,7 +317,7 @@
 
 (defmethod window-erase-viewport ((pane clim-stream-pane))
   (when (stream-drawing-p pane)
-    (with-stream-history-locked (pane :erase-viewport)
+    (with-window-history (pane)
       (with-output-recording-options (pane :record nil)
         (with-sheet-medium (medium pane)
           (letf (((medium-transformation medium) +identity-transformation+)
