@@ -17,7 +17,9 @@
    "LINE"
    "LINE-MEASURE"
    "CURSOR"
-   "CURSOR-STICKINESS"))
+   "CURSOR-STICKINESS"
+   "NEXT-ITEM"
+   "PASS-ITEM"))
 (in-package "CLUFFER-CLIM")
 
 (defclass line (cluffer:line)
@@ -207,6 +209,23 @@ since they changed."))
                 position
                 (+ position (- (gap-end line) (gap-start line)))))
       (aref (contents line) position)))
+
+;;; Reading goes over all items after each key, so it does without the checks of Cluffer.
+(defgeneric next-item (cursor)
+  (:documentation "The item after CURSOR, or NIL at the end of the line.")
+  (:method ((cursor cursor))
+    (with-slots ((line %line) (position %cursor-position)) cursor
+      (let* ((contents (contents line))
+             (index (if (and (open-line-p line) (>= position (gap-start line)))
+                        (+ position (- (gap-end line) (gap-start line)))
+                        position)))
+        (and (< index (length contents))
+             (aref contents index))))))
+
+(defgeneric pass-item (cursor)
+  (:documentation "Move CURSOR over the item after it, which must be there.")
+  (:method ((cursor cursor))
+    (incf (slot-value cursor '%cursor-position))))
 
 (defmethod cluffer-internal:line-split-line ((line line) position)
   (setf (line-measure line) nil)

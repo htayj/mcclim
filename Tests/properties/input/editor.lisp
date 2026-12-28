@@ -601,6 +601,150 @@
                                 (input-type-with-mistakes text mistakes))
                   integers))))
 
+;;; Reading the input again
+
+(defun input-read-again (editor count &optional peeks)
+  "COUNT gestures from the start of the input. PEEKS says before which of them to peek."
+  (reset-scan-pointer editor 0)
+  (setf (climi::%stream-rescan-queued-p editor) nil)
+  (loop for index below count
+        for peeked = (and (nth index peeks) (read-gesture :stream editor :peek-p t))
+        for gesture = (read-gesture :stream editor)
+        do (when peeked (holds (eql peeked gesture)))
+        collect gesture))
+
+(defproperty input.editor.reads-again-what-is-before-the-cursor
+    ((text (gen-input-text)) (position (gen-natural))
+     (peeks (list (gen-boolean) :max-length 12)) (accelerator (gen-boolean)))
+    (:suite :mcclim.properties.input)
+  (when (find #\Newline text) (classify :several-lines))
+  (let ((position (mod position (1+ (length text)))) (signals 0))
+    (input-call-with-editor
+     (lambda (editor)
+       (input-send-text editor text)
+       (setf (stream-insertion-pointer editor) position)
+       (climi::with-accelerator-gestures ((if accelerator (list #\a) '()) :override t)
+         (handler-bind ((accelerator-gesture (lambda (condition)
+                                               (declare (ignore condition))
+                                               (incf signals))))
+           (holds (equal (coerce (input-read-again editor position peeks) 'string)
+                         (subseq text 0 position)))
+           (holds (= (stream-scan-pointer editor) position))
+           (holds (= signals (if accelerator (count #\a text :end position) 0)))
+           (holds (null (handler-case (read-gesture :stream editor :timeout 0)
+                          (climi::sheet-is-mute-for-input () nil))))))))))
+
+(defproperty input.editor.reading-again-looks-up-no-lines
+    ((count (gen-integer-in 2 80)))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (let ((text (input-text-of-lines count)))
+    (input-call-with-editor
+     (lambda (editor)
+       (input-send-text editor text)
+       (let ((*input-found-lines* 0))
+         (input-read-again editor (length text))
+         (holds (<= *input-found-lines* 4) "~D lookups for ~D lines"
+                *input-found-lines* count))))))
+
+(define-regression input.editor.reads-again-what-is-before-the-cursor.pin
+    input.editor.reads-again-what-is-before-the-cursor
+  "ab
+
+b a" 5 (nil t nil t t) t)
+
+(define-regression input.editor.reading-again-looks-up-no-lines.pin
+    input.editor.reading-again-looks-up-no-lines
+  60)
+
+(define-planted-defect input.editor.reads-again-the-long-way
+    (:suite :mcclim.properties.input :function climi::scan-plain-character)
+  (lambda (stream peek-p)
+    (declare (ignore stream peek-p))
+    nil))
+
+(define-planted-defect input.editor.reads-again-past-the-cursor
+    (:suite :mcclim.properties.input :function climi::scan-before-edit-p)
+  (lambda (stream scan edit)
+    (or (call-original stream scan edit)
+        (not (cluffer:end-of-line-p scan)))))
+
+;;; Showing the input in chunks of lines
+
+(defproperty input.editor.chunks-hold-all-lines
+    ((count (gen-integer-in 1 300))
+     (heads (list (gen-integer-in 0 299) :max-length 30)))
+    (:suite :mcclim.properties.input)
+  (let ((chunks (climi::line-chunks count (lambda (number) (member number heads)))))
+    (destructuring-bind (least new greatest) climi::*input-chunk-sizes*
+      (declare (ignore new))
+      (holds (eql 0 (car (first chunks))))
+      (holds (eql count (cdr (first (last chunks)))))
+      (loop for ((start . end) next) on chunks
+            do (holds (<= 1 (- end start) greatest))
+               (when next
+                 (holds (= end (car next)))
+                 (holds (<= least (- end start)))))
+      (holds (equal chunks (climi::line-chunks
+                            count (lambda (number) (assoc number chunks))))
+             "the chunks do not stay as they are"))))
+
+(defun input-shown-texts (editor)
+  (let ((texts '()))
+    (climi::map-over-text-records
+     (lambda (record start end index)
+       (declare (ignore start end))
+       (push (list index
+                   (when (typep record 'climi::draw-text-output-record)
+                     (copy-seq (slot-value record 'climi::string)))
+                   (multiple-value-list (output-record-position record)))
+             texts))
+     (climi::%stream-prompt-record editor))
+    (nreverse texts)))
+
+(defun input-redraw (editor)
+  (setf (climi::%stream-rescanning-p editor) nil)
+  (redraw-input-buffer editor))
+
+(defproperty input.editor.shows-what-it-would-show-anew
+    ((count (gen-integer-in 1 100)) (position (gen-natural))
+     (operations (list (gen-input-editor-operation) :max-length 8)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (input-call-with-editor
+   (lambda (editor)
+     (replace-input editor (input-text-of-lines count))
+     (setf (stream-insertion-pointer editor)
+           (mod position (1+ (climi::stream-fill-pointer editor))))
+     (input-redraw editor)
+     (dolist (operation operations)
+       (apply #'input-send editor (input-operation-events editor operation))
+       (input-redraw editor)
+       (let ((shown (input-shown-texts editor)))
+         (setf (climi::input-editor-display-timestamp editor) -1)
+         (clrhash (climi::input-chunk-heads editor))
+         (input-redraw editor)
+         (holds (equal shown (input-shown-texts editor)) "after ~S" operation))))))
+
+(define-regression input.editor.chunks-hold-all-lines.pin
+    input.editor.chunks-hold-all-lines
+  200 (3 40 150))
+
+(define-regression input.editor.shows-what-it-would-show-anew.pin
+    input.editor.shows-what-it-would-show-anew
+  100 150 ((:type #\a) (:command :newline) (:command :erase) (:command :kill-line)
+           (:command :kill-line) (:command :eob) (:type #\b) (:command :clear) (:type #\a)))
+
+(define-planted-defect input.editor.never-divides-a-chunk
+    (:suite :mcclim.properties.input :function climi::line-chunks)
+  (lambda (count begins-chunk-p)
+    (declare (ignore begins-chunk-p))
+    (list (cons 0 count))))
+
+(define-planted-defect input.editor.shows-old-lines
+    (:suite :mcclim.properties.input :function climi::line-modified-p)
+  (lambda (line time)
+    (and (minusp time)
+         (call-original line time))))
+
 ;;; Kill and yank
 
 (defun input-kill-then-yank (text position kill counted)
