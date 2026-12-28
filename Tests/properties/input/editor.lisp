@@ -829,6 +829,54 @@ b a" 5 (nil t nil t t) t)
     input.editor.shows-what-it-would-show-anew
   3 3 ((:command :newline) (:command :bob) (:command :delete-word) (:command :kill-line)))
 
+;;; An object in the input that edits the input when it is shown for the first time
+
+(defclass input-editing-item ()
+  ((edit :initarg :edit :accessor input-item-edit)))
+
+(defmethod print-object ((item input-editing-item) stream)
+  (alexandria:when-let ((edit (shiftf (input-item-edit item) nil)))
+    (funcall edit))
+  (write-string "item" stream))
+
+(defproperty input.editor.shows-a-text-that-gets-shorter
+    ((count (gen-integer-in 1 100)) (place (gen-natural)) (deletions (gen-integer-in 1 20)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (input-call-with-editor
+   (lambda (editor)
+     (replace-input editor (input-text-of-lines count))
+     (let* ((buffer (climi::editor-buffer editor))
+            (cursor (climi::find-cursor editor :edit))
+            (place (mod place count))
+            (item (make-instance 'input-editing-item
+                                 :edit (lambda ()
+                                         (loop repeat deletions
+                                               while (< (+ 2 place) (cluffer:line-count buffer))
+                                               do (climi::smooth-jump-line buffer cursor (1+ place))
+                                                  (climi::smooth-delete-line cursor))))))
+       (climi::smooth-jump-line buffer cursor place)
+       (climi::smooth-insert-item cursor item)
+       (input-redraw editor)
+       (holds (null (input-item-edit item)))
+       (let ((shown (input-shown-texts editor)))
+         (input-forget-what-is-shown editor)
+         (input-redraw editor)
+         (holds (equal shown (input-shown-texts editor))))))))
+
+(define-regression input.editor.shows-a-text-that-gets-shorter.one-chunk
+    input.editor.shows-a-text-that-gets-shorter
+  7 0 8)
+
+(define-regression input.editor.shows-a-text-that-gets-shorter.several-chunks
+    input.editor.shows-a-text-that-gets-shorter
+  100 3 20)
+
+(define-planted-defect input.editor.shows-lines-that-are-gone
+    (:suite :mcclim.properties.input :function climi::line-to-show)
+  (lambda (buffer lines number time)
+    (declare (ignore buffer time))
+    (aref lines number)))
+
 (define-planted-defect input.editor.never-divides-a-chunk
     (:suite :mcclim.properties.input :function climi::line-chunks)
   (lambda (count begins-chunk-p)

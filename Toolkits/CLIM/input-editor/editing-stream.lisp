@@ -318,6 +318,15 @@ its line began a chunk before. The last chunk can be smaller than the least size
 (defun line-modified-p (line time)
   (< time (cluffer-standard-buffer::modify-time (cluffer-internal:dock line))))
 
+;;; What shows an object of the input can edit the input.
+(defun line-to-show (buffer lines number time)
+  "The line with NUMBER, which is in LINES unless BUFFER was edited after TIME, or NIL if the
+text has become shorter."
+  (cond ((eql time (cluffer-standard-buffer::current-time buffer))
+         (aref lines number))
+        ((< number (cluffer:line-count buffer))
+         (cluffer:find-line buffer number))))
+
 (defun replay-input-buffer (stream &optional (start-position 0))
   (declare (ignore start-position))
   (let* ((self stream)
@@ -325,15 +334,16 @@ its line began a chunk before. The last chunk can be smaller than the least size
          (scan (find-cursor stream :scan))
          (ibuf (editor-buffer stream))
          (time (input-editor-display-timestamp stream))
+         (now (cluffer-standard-buffer::current-time ibuf))
          (count (cluffer:line-count ibuf))
          (lines (make-array count))
          (old-heads (input-chunk-heads stream))
          (heads (make-hash-table :test #'eq)))
     (map-over-numbered-lines (lambda (line number) (setf (aref lines number) line)) ibuf 0 count)
-    (setf (input-editor-display-timestamp stream) (cluffer-standard-buffer::current-time ibuf))
+    (setf (input-editor-display-timestamp stream) now)
     (flet ((replay-lines (start end)
              (loop for index from start below end
-                   do (let ((line (aref lines index)))
+                   do (when-let ((line (line-to-show ibuf lines index now)))
                         (updating-output (stream :unique-id line
                                                  :cache-value line
                                                  :all-new (line-modified-p line time))
