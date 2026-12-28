@@ -251,3 +251,61 @@ when it paints, the second one lets it end."
           (sb-int:unencapsulate 'medium-clear-area 'stopped-clear)
           (sb-int:unencapsulate 'replay-output-record 'stopped-clear)))
       (is (identity-transformation-p (medium-transformation medium))))))
+
+;;; What the tests above have to find
+
+(defun reset-window-now (history)
+  (let ((stream (climi::output-history-stream history)))
+    (climi::set-window-options (climi::%sheet-medium stream) stream
+                               (climi::plain-window-options))))
+
+(defun clear-without-lock (stream &rest edges)
+  (force-output stream)
+  (let ((transformation (medium-transformation stream)))
+    (with-output-recording-options (stream :record nil)
+      (climi::letf (((medium-transformation stream) transformation))
+        (apply 'medium-clear-area (climi::%sheet-medium stream) edges)))))
+
+(defparameter *window-option-defects*
+  `((locks.window-options.repaint-ends-last climi::leave-window-plain
+     ,(lambda (function history)
+        (declare (ignore function))
+        (climi::call-with-free-history history (lambda () (reset-window-now history)))))
+    (locks.window-options.wait-under-a-mirror climi::call-with-history-if-possible
+     ,(lambda (function history continuation)
+        (declare (ignore function))
+        (unless (climi::call-with-free-history history continuation)
+          (funcall continuation))))
+    (locks.window-options.no-deadlock-at-the-end climi::call-with-free-history
+     ,(lambda (function history continuation)
+        (declare (ignore function))
+        (climi::with-stream-history-locked ((climi::output-history-stream history) :planted)
+          (funcall continuation))
+        t))
+    (locks.repaint-paints-with-the-plain-options climi::invoke-with-repaint-state
+     ,(lambda (function paint sheet)
+        (declare (ignore function sheet))
+        (funcall paint)))
+    (locks.window-options.repaint-begins-and-ends-inside climi::invoke-with-repaint-state
+     ,(lambda (function paint sheet)
+        (funcall function paint sheet)
+        (when (output-recording-stream-p sheet)
+          (reset-window-now (stream-output-history sheet)))))
+    (locks.clearing-leaves-no-transformation medium-clear-area
+     ,(lambda (function medium &rest edges)
+        (if (output-recording-stream-p medium)
+            (apply #'clear-without-lock medium edges)
+            (apply function medium edges)))))
+  "Tests, each with a function and a defect of it that the test has to find.")
+
+(defun test-passes-p (name)
+  (let ((*test-dribble* (make-broadcast-stream)))
+    (results-status (run name))))
+
+(test locks.window-options.defects-are-found
+  (loop for (name function defect) in *window-option-defects*
+        do (is-true (test-passes-p name) "~S fails without a defect" name)
+           (sb-int:encapsulate function 'planted defect)
+           (unwind-protect
+                (is (not (test-passes-p name)) "~S does not find the defect of ~S" name function)
+             (sb-int:unencapsulate function 'planted))))

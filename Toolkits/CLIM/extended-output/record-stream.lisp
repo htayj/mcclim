@@ -1174,7 +1174,8 @@ do not wait for each other."
         (let* ((tr (medium-transformation medium))
                (clip (transform-region tr region)))
           (with-new-output-record (sheet 'clipping-output-record record
-                                         :clipping-region clip)
+                                         :clipping-region clip
+                                         :recorded-native (pixel-transformation sheet))
             (call-next-method))))
       (progn
         (stream-close-text-output-record sheet)
@@ -1227,6 +1228,10 @@ do not wait for each other."
   (with-stream-history-locked (stream :repaint-sheet)
     (with-output-recording-options (stream :record nil :draw t)
       (call-next-method))))
+
+(defmethod paints-its-region-p :around ((stream output-recording-stream))
+  (and (not (painted-later-p stream))
+       (call-next-method)))
 
 ;;; Check an invariant to avoid deadlocks: the lock of the mirror is taken before the lock
 ;;; of a history, never the other way round. See WITH-DEFERRED-REPAINTS for other sheets.

@@ -676,25 +676,53 @@ times as it finds something."
       (buffer-slide
        (map-over-slide #'map-slide slice)))))
 
+;;; The lines are in a binary tree. The one after a line is found from its node, whatever shape
+;;; the tree has got meanwhile, while a search from the root may pass all lines.
+(defun next-line-node (node)
+  (if-let ((right (clump-binary-tree:right node)))
+    (loop for next = right then left
+          for left = (clump-binary-tree:left next)
+          while left
+          finally (return next))
+    (loop for child = node then parent
+          for parent = (clump-binary-tree:parent child)
+          while parent
+          when (eq child (clump-binary-tree:left parent))
+            return parent)))
+
+(defun map-over-numbered-lines (function buffer start end)
+  "Call FUNCTION with each line from number START to below END, and its number. When FUNCTION
+edits the buffer, the next line is the one that has the next number then."
+  (loop with line = nil
+        with time = nil
+        for number from start below end
+        for now = (cluffer-standard-buffer::current-time buffer)
+        do (setf line (if (eql now time)
+                          (cluffer-internal:line (next-line-node (cluffer-internal:dock line)))
+                          (cluffer:find-line buffer number))
+                 time now)
+           (funcall function line number)))
+
 (defun map-over-lines (function buffer)
-  (loop with length = (cluffer:line-count buffer)
-        for lineno from 0 below length
-        for line = (cluffer:find-line buffer lineno)
-        do (funcall function line)))
+  (flet ((map-line (line number)
+           (declare (ignore number))
+           (funcall function line)))
+    (declare (dynamic-extent (function map-line)))
+    (map-over-numbered-lines #'map-line buffer 0 (cluffer:line-count buffer))))
 
 (defun map-over-slide (function slide)
   (when (mark-attached-p slide)
-    (loop with lcursor = (lcursor slide)
-          with llineno = (cluffer:line-number lcursor)
-          with lcurpos = (cluffer:cursor-position lcursor)
-          with rcursor = (rcursor slide)
-          with rlineno = (cluffer:line-number rcursor)
-          with rcurpos = (cluffer:cursor-position rcursor)
-          with buffer = (cluffer:buffer lcursor)
-          for lineno from llineno upto rlineno
-          for args = `(,@(and (= lineno llineno) `(:start ,lcurpos))
-                       ,@(and (= lineno rlineno) `(:end   ,rcurpos)))
-          do (apply function (cluffer:find-line buffer lineno) args))))
+    (let* ((lcursor (lcursor slide))
+           (rcursor (rcursor slide))
+           (first (cluffer:line-number lcursor))
+           (last (cluffer:line-number rcursor))
+           (start (cluffer:cursor-position lcursor))
+           (end (cluffer:cursor-position rcursor)))
+      (flet ((map-line (line number)
+               (apply function line `(,@(and (= number first) `(:start ,start))
+                                      ,@(and (= number last) `(:end ,end))))))
+        (declare (dynamic-extent (function map-line)))
+        (map-over-numbered-lines #'map-line (cluffer:buffer lcursor) first (1+ last))))))
 
 (defun string-from-items (items &key start end)
   (with-output-to-string (str)

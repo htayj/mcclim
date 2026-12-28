@@ -460,9 +460,11 @@ before it runs would only be disabled."
                   (frame-top-level-sheet pane-frame))
             (orf view (ensure-dialog-view (stream-default-view stream)))
             (setf (stream-default-view frame) view)
-            (unwind-protect (call-with-dialog-in-frame (lambda ()
-                                                         (accept-values-top-level frame))
-                                                       pane-frame (frame-command-table frame))
+            (unwind-protect
+                 (call-with-dialog-in-frame
+                  (lambda ()
+                    (call-beside-av-actions (lambda () (accept-values-top-level frame))))
+                  pane-frame (frame-command-table frame))
               (erase-inline-dialog frame stream position)))))))
 
 

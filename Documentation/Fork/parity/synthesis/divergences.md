@@ -63,6 +63,17 @@ notes for applications are in `../../reports/missing-names.md`.
   of it on one baseline. But a replay of the line with the presentation puts each text record on a baseline
   of its own there, and the small letter moves up by 6. Here a replay shows what was drawn.
   Measured from the pixels, with `Tests/properties/formatting/genera/baselines.lisp`.
+- **A size on a box counts.** `(vertically (:height 300) ...)` and the like give the box that size,
+  as the specification gives every pane these options. Genera ignores a size, a minimum and a
+  maximum on a box; the box asks what its contents ask. Measured with
+  `Tests/properties/layout/genera/small-window-more.lisp`.
+- **A gadget with a `:width` or `:height` alone has that size and no other.** On Genera the size is
+  only the preferred one and the gadget keeps its own least and greatest size, so a push button
+  with `:width 300` asks for 300 between 57 and 57. Stream panes follow Genera: the size is also
+  the least, and the pane may grow. Measured with the same probe.
+- **A `:min-width` or `:min-height` of a stream pane with scroll bars holds for the box around
+  it.** On Genera only the scroller's own minimum counts there, and a minimum that the program
+  gives has no effect. Measured with the same probe.
 
 ## As on Genera, unlike the specification and Franz
 

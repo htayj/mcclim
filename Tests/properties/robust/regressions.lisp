@@ -111,3 +111,9 @@
     robust.frame.lookup-controls-hover-and-press
   ((:ptranslator (:ptype :integer) (:ptype :real) 1 :select t t 0))
   ((:integer 16)) (:real) 3 7 #.+shift-key+)
+
+(define-regression robust.measuring-after-closing-names-the-pane.bounding-rectangle
+  robust.measuring-after-closing-names-the-pane :bounding-rectangle "a")
+
+(define-regression robust.measuring-after-closing-names-the-pane.ascent
+  robust.measuring-after-closing-names-the-pane :ascent "")

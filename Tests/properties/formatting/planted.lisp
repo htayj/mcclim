@@ -202,3 +202,21 @@
     (let* ((climi::*arc-from-node* (or climi::*arc-from-node* t))
            (climi::*arc-to-node* (if (eq from to) climi::*arc-from-node* t)))
       (apply #'call-original stream from to arguments))))
+
+(define-planted-defect formatting.cells-tell-the-table-when-they-move
+    (:suite :mcclim.properties.formatting :function climi::move-cell)
+  (lambda (cell x y)
+    (setf (output-record-position cell) (values x y))))
+
+(define-planted-defect formatting.table-keeps-its-first-extent
+    (:suite :mcclim.properties.formatting
+     :method (climi::tree-recompute-extent (climi::compound-output-record)))
+  #'identity)
+
+(define-planted-defect formatting.borders-stay-when-the-cells-move
+    (:suite :mcclim.properties.formatting
+     :method (climi::tree-recompute-extent-aux (climi::bordered-output-record)))
+  (lambda (record)
+    (climi::tree-recompute-extent-aux (climi::inner-record record))
+    (multiple-value-bind (x1 y1 x2 y2) (climi::%tree-recompute-extent* record)
+      (setf (climi::rectangle-edges* record) (values x1 y1 x2 y2)))))

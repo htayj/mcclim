@@ -32,11 +32,15 @@
   ((script :initform '() :accessor kept-script))
   (:menu-bar nil)
   (:pointer-documentation nil)
-  (:panes (talk :interactor :width 200 :height 60)
-          (out :application :width 200 :height 60 :display-time nil :end-of-line-action :allow)
-          (once :application :width 200 :height 40 :display-time t
+  (:panes (talk :interactor :width 200 :min-width 200 :max-width 200
+                :height 60 :min-height 60 :max-height 60)
+          (out :application :width 200 :min-width 200 :max-width 200
+                :height 60 :min-height 60 :max-height 60 :display-time nil :end-of-line-action :allow)
+          (once :application :width 200 :min-width 200 :max-width 200
+                :height 40 :min-height 40 :max-height 40 :display-time t
                              :display-function 'kept-display-once)
-          (rows :application :width 200 :height 60 :incremental-redisplay t
+          (rows :application :width 200 :min-width 200 :max-width 200
+                :height 60 :min-height 60 :max-height 60 :incremental-redisplay t
                              :display-time :command-loop :display-function 'kept-display-rows)
           (field (make-pane 'text-field :value "first" :focus-in-callback (kept-note-focus :in)
                                         :focus-out-callback (kept-note-focus :out)))

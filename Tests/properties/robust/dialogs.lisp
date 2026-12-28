@@ -310,6 +310,113 @@
     (apply #'call-original frame stream options)
     (terpri stream)))
 
+;;; Dialogs that the buttons of other dialogs open
+
+(defun press-dialog-button (dialog identifier)
+  (let ((button (climi::find-av-button identifier dialog)))
+    (climi::av-execute-action dialog (climi::av-command-button-action button)
+                              (climi::av-command-button-resynchronize button))))
+
+(defun run-nested-dialogs (pane kinds end changes)
+  "Run a dialog for each of KINDS, each opened by a button of the one before. The last one ends in
+the way END, the others with Exit. If CHANGES, the field of a dialog changes while it waits.
+Return what each dialog returned, the outermost first."
+  (let ((results '()))
+    (labels ((ask (kinds waiting)
+               (let ((opened nil) (kind (first kinds)) (inner (rest kinds)))
+                 (flet ((show (dialog)
+                          (unless opened
+                            (setf opened t)
+                            (queue-in-pane (if (eq kind :own-window)
+                                               (frame-standard-output dialog)
+                                               pane)
+                                           (lambda ()
+                                             (when (and changes waiting)
+                                               (climi::av-change-query
+                                                (climi::find-av-query 'a waiting) 9))
+                                             (when inner
+                                               (press-dialog-button dialog 'more))
+                                             (press-dialog-button
+                                              dialog
+                                              `(climi::av ,(if inner :exit end))))))
+                          (accept-values-command-button (dialog :query-identifier 'more) "More"
+                            (when inner (ask inner dialog)))
+                          (nth-value 0 (accept 'integer :stream dialog :prompt "A" :default 1
+                                                        :query-identifier 'a))))
+                   (push (ending-dialog
+                           (climi::invoke-accepting-values pane #'show
+                                                           :own-window (eq kind :own-window)))
+                         results)))))
+      (ask kinds nil))
+    results))
+
+(defproperty robust.raster.dialog-of-a-button-ends
+    ((kinds (list (gen-member :pane :own-window) :min-length 2 :max-length 3))
+     (end (gen-member :exit :abort)) (changes (gen-boolean)))
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "The buttons of the inner dialog answer. What happens to the outer one meanwhile is done later."
+  (call-with-inline-dialog-pane
+   (lambda (pane window)
+     (declare (ignore window))
+     (let ((outer (if changes '(9) '(1))))
+       (holds (equal (append (make-list (1- (length kinds)) :initial-element outer)
+                             (list (if (eq end :exit) '(1) :aborted)))
+                     (run-nested-dialogs pane kinds end changes)))))))
+
+(define-regression robust.raster.dialog-of-a-button-ends.exit
+  robust.raster.dialog-of-a-button-ends (:pane :pane) :exit nil)
+
+(define-regression robust.raster.dialog-of-a-button-ends.cancel
+  robust.raster.dialog-of-a-button-ends (:pane :own-window) :abort nil)
+
+(define-regression robust.raster.dialog-of-a-button-ends.outer-changes
+  robust.raster.dialog-of-a-button-ends (:own-window :pane :pane) :exit t)
+
+(define-regression robust.raster.dialog-of-a-button-ends.equal-fields-in-one-pane
+  robust.raster.dialog-of-a-button-ends (:pane :pane :pane) :exit t)
+
+(define-planted-defect robust.inner-dialog-waits-for-the-outer-one
+    (:suite :mcclim.properties.robust :function climi::call-beside-av-actions)
+  (lambda (function)
+    (funcall function)))
+
+(defun show-leave-button (frame stream)
+  (accept-values-command-button (stream :query-identifier 'leave) "Leave"
+    (frame-exit frame)))
+
+(define-application-frame left-by-button-frame () ()
+  (:menu-bar nil)
+  (:command-table (left-by-button-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (fields climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer show-leave-button)))
+  (:layouts (default fields)))
+
+(defproperty robust.raster.frame-of-a-dialog-button-has-its-own-dialogs ()
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "A button of a dialog runs a frame, and a button of a dialog pane in that frame ends it."
+  (call-with-inline-dialog-pane
+   (lambda (pane window)
+     (declare (ignore window))
+     (let ((manager (frame-manager *application-frame*)) (outer nil) (left nil))
+       (queue-in-pane pane (lambda ()
+                             (press-dialog-button outer 'more)
+                             (press-dialog-button outer '(climi::av :exit))))
+       (holds (listp (ending-dialog
+                       (accepting-values (pane)
+                         (setf outer pane)
+                         (accept-values-command-button (pane :query-identifier 'more) "More"
+                           (let* ((frame (make-application-frame 'left-by-button-frame
+                                                                 :frame-manager manager))
+                                  (fields (find-pane-named frame 'fields)))
+                             (queue-in-pane fields (lambda () (press-dialog-button fields 'leave)))
+                             (ending-dialog (run-frame-top-level frame)
+                                            (setf left t))))))))
+       (holds left)))))
+
+(define-regression robust.raster.frame-of-a-dialog-button-has-its-own-dialogs.pin
+  robust.raster.frame-of-a-dialog-button-has-its-own-dialogs)
+
 ;;; The keys that end a dialog
 
 (defun gen-exit-boxes ()

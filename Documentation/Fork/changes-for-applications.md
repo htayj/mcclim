@@ -120,6 +120,8 @@ and raster images are for output.
   `graph-node-object` on them. If you need the records, for the edges of a node say, call
   `(clim-extensions:graph-arc-nodes)` in the drawer; it returns both. A drawer of `mcclim-dot` keeps
   its records: this holds for the methods of `draw-dot-arc`, `draw-dot-edge` and `draw-dot-label`.
+  With `:store-objects nil` an arc that is drawn again after the graph was laid out gets `nil` for both
+  objects.
 - **After a graph the text goes on at its last line,** as after a table. (G) This holds for
   `format-graph-from-roots` and `format-graph-from-root`.
   - Before: the cursor was at the lower right corner. Text written at once stood below the graph, and
@@ -140,6 +142,15 @@ and raster images are for output.
   - Before: `accepting-values` returned to its caller.
   - Now: the command that opened the dialog is left. The code after `accepting-values` does not run.
   - Do: put `accepting-values` into `with-simple-restart` with `abort` if you need to go on.
+- **A menu item and an accelerator ask for every required argument.** (S, G, F)
+  - Before: a required argument with a `:default` was not asked for. A command whose required
+    arguments all have one ran at once.
+  - Now: a dialog asks for it, with the default filled in. Keyword arguments keep their defaults
+    unless you change them. A typed command takes the defaults as before.
+  - A frame without an interactor does not ask yet: it takes the defaults, and for an argument
+    without one it waits for a click on an object of that type.
+  - Do: to run at once, give the arguments in the item, as in `:command (com-save "name")`, or make
+    them keyword arguments.
 - **A click can run another translator.** (G, F)
   - Before: the innermost input context came first, and the identity translator had the priority 100.
   - Now: the smallest presentation under the pointer comes first, then the highest priority, then the
@@ -185,7 +196,19 @@ and raster images are for output.
 
 ## Panes, layout and gadgets
 
-- **A pane with a `:width` or a `:height` alone keeps that size.** (S, G, F)
+- **A stream pane with a `:width` or a `:height` alone is at least that large.** (G)
+  - Before: it grew and shrank with the window.
+  - Now: the size is the preferred and the least size, and the pane grows in a larger window. With
+    scroll bars the box around it can shrink down to the scroll bars, so in a window that is too
+    small such panes share what is there, each giving up in proportion to what it has above its
+    least size. Without scroll bars the pane keeps its size and what does not fit is cut off.
+  - Do: for a pane that never changes its size, give all three: `:height 60 :min-height 60
+    :max-height 60`. For a pane that may shrink without scroll bars, add `:min-height 0`. A pane
+    with `:height :compute` grows too; `:height :compute :max-height :compute` keeps it as high
+    as its output. A minimum that you give holds, also with scroll bars.
+  - A scrolled pane that gets room for all of its output shows it from the top, and stays there
+    when it gets smaller again. This can happen now when a layout with fewer panes is shown.
+- **A gadget or a box with a `:width` or a `:height` alone keeps that size.** (S, own)
   - Before: it grew and shrank with the window.
   - Do: add `:max-width +fill+` or `:min-width 0`, the same for the height, or write `(+fill+ pane)`.
 - **A stream pane without scroll bars does not grow with its output.** (G, F)
@@ -405,6 +428,8 @@ and raster images are for output.
   to be seen of it. Before the frame has a frame manager, and for every other setting, the value is
   only stored. (S)
 - The menu bar does nothing while a dialog in its own window is open. (F)
+- A dialog that a button of a dialog opens can be left with OK and Cancel. A click in the outer dialog
+  meanwhile is done after the inner one has ended. (S, F)
 - `menu-choose` puts the pointer on the `:default-item`. A press beside the menu closes it. (own; on
   Genera the menu stays)
 - An empty line takes the default for most types. (G)
@@ -437,6 +462,10 @@ and raster images are for output.
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
+- `gadget-value` of a text field or text editor returns a new string. It was the string of the buffer,
+  which changed with each key.
+- A new value for a text field or text editor ends what the user had begun: text of an input method,
+  a yank that `M-y` could replace, and a row of kills that make one entry of the kill ring.
 
 ## Input and gestures
 
@@ -523,6 +552,9 @@ and raster images are for output.
 - When the connection is lost, the frame gets an error and can end. It waited for ever before.
   That is one `climi::frame-port-terminated`, also when a command is drawing at that moment. Frames
   that do not run are disowned.
+- A pane that draws after another pane of the same window, with no repaint between, shows all of its
+  drawing. It could be cut off at the edges of the other pane. The same holds for `copy-area` to a pane
+  and for a second medium of a sheet.
 - A program can end while its frames still run. Before that, the ports end: requests do nothing any
   more, and `pointer-position` gives no position. The program could wait for ever instead, in about
   1 of 100 ends while it was drawing. The ports delay the end by two seconds at most, or by four
