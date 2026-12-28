@@ -337,7 +337,8 @@ Return what each dialog returned, the outermost first."
                                              (when inner
                                                (press-dialog-button dialog 'more))
                                              (press-dialog-button
-                                              dialog (if inner '(climi::av :exit) `(climi::av ,end))))))
+                                              dialog
+                                              `(climi::av ,(if inner :exit end))))))
                           (accept-values-command-button (dialog :query-identifier 'more) "More"
                             (when inner (ask inner dialog)))
                           (nth-value 0 (accept 'integer :stream dialog :prompt "A" :default 1
