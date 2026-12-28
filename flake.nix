@@ -64,6 +64,34 @@
         mallet = mallet pkgs;
       });
       devShells = forAllSystems (pkgs: {
+        ${if pkgs.stdenv.hostPlatform.system == "x86_64-linux" then "ccl" else null} =
+          let
+            # Use the same patched sources and generated Unicode data, not SBCL's FASLs.
+            deps = pkgs.lib.filter (p: p ? lispLibs) (
+              pkgs.lib.closePropagation (lispDependencies pkgs.sbcl.pkgs)
+            );
+            sources = pkgs.lib.unique (map (p: p.src) deps);
+            libraries = pkgs.lib.concatMap (p: p.nativeLibs) deps;
+          in
+          pkgs.mkShell {
+            packages = with pkgs; [
+              ccl
+              pkg-config
+              fontconfig
+              freetype
+              harfbuzz
+              xvfb-run
+              xdotool
+            ];
+            LANG = "C.UTF-8";
+            MCCLIM_FONTS_CONF = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
+            shellHook = ''
+              export CL_SOURCE_REGISTRY="$PWD//:${pkgs.lib.concatMapStringsSep ":" (src: "${src}//") sources}"
+              export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath (
+                libraries ++ [ pkgs.fontconfig pkgs.freetype pkgs.harfbuzz pkgs.libx11 ]
+              )}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+            '';
+          };
         lint = pkgs.mkShellNoCC {
           packages = [
             pkgs.coreutils

@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/fuzz-examples [--backend NAME] --output DIR SEED INPUTS EXAMPLE...
+       scripts/fuzz-examples --judge DIR...
+
+Runs the GUI case fuzz-examples: one round of INPUTS random inputs for each EXAMPLE.
+After a failure it goes on with the next example. Exits nonzero if an example failed.
+DIR gets one directory for each start of the application.
+
+  --judge  read what the applications in the DIRs of a series logged, and fail if an
+           action listed in Tests/gui/replays/fuzz-examples/actions happened in none
+USAGE
+}
+
+scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+actions="$scripts/../Tests/gui/replays/fuzz-examples/actions"
+
+judge() {
+  local logs action count missing=0
+  mapfile -t logs < <(find "$@" -name app.log)
+  [ "${#logs[@]}" -gt 0 ] || { echo "No app.log in $*" >&2; exit 2; }
+  while read -r action; do
+    count=$(cat "${logs[@]}" | grep -cxF "ACTION $action" || true)
+    printf '%6d  %s\n' "$count" "$action"
+    [ "$count" -gt 0 ] || missing=$((missing + 1))
+  done < "$actions"
+  if [ "$missing" -gt 0 ]; then
+    echo "FAIL: $missing actions never happened in ${#logs[@]} runs"
+    exit 1
+  fi
+  echo "PASS: every action happened in ${#logs[@]} runs"
+}
+
+backend=clx output=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --backend) backend=${2:?--backend needs a name}; shift 2 ;;
+    --output) output=${2:?--output needs a directory}; shift 2 ;;
+    --judge) shift; [ $# -gt 0 ] || { usage >&2; exit 2; }; judge "$@"; exit 0 ;;
+    -h|--help) usage; exit 0 ;;
+    -*) usage >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+[ $# -ge 3 ] && [ -n "$output" ] || { usage >&2; exit 2; }
+seed=$1 inputs=$2
+shift 2
+mkdir -p "$output"
+
+failures=0
+while [ $# -gt 0 ]; do
+  run=$(mktemp -d "$output/$backend-$seed.XXXX") status=0
+  "$scripts/gui-replay" --backend "$backend" --output "$run" \
+    fuzz-examples "$seed" 1 "$inputs" "$@" > "$run.txt" 2>&1 || status=$?
+  grep '^PICTURE' "$run.txt" || true
+  if [ "$status" -ne 0 ]; then
+    failures=$((failures + 1))
+  fi
+  if grep -q '^ALL CLOSED' "$run/app.log" 2> /dev/null; then
+    echo "END $backend $seed: exit $status, $run"
+    break
+  fi
+  last=$({ grep '^OPEN ' "$run/app.log" 2> /dev/null || true; } | tail -n 1 | cut -d' ' -f2)
+  echo "FAILED $backend $seed ${last:-before the first example}: exit $status, $run"
+  { grep -h '^UNHANDLED\|^Driver:' "$run/app.log" "$run.txt" || true; } | cut -c1-300
+  [ -n "$last" ] || break
+  while [ $# -gt 0 ]; do
+    first=$1
+    shift
+    [ "$first" != "$last" ] || break
+  done
+done
+[ "$failures" -eq 0 ] || exit 1

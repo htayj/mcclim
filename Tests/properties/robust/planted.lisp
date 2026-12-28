@@ -110,3 +110,14 @@
     (if (and climi::*dragged-presentation* (null presentation))
         (climi::unhighlight-highlighted-presentation stream)
         (apply #'call-original stream presentation arguments))))
+
+(define-planted-defect robust.closed-media-ask-no-port-for-fonts
+    (:suite :mcclim.properties.robust :function climi::medium-font-port)
+  (lambda (medium)
+    (port medium)))
+
+(define-planted-defect robust.closed-media-forget-their-pane
+    (:suite :mcclim.properties.robust :function climi::medium-font-port)
+  (lambda (medium)
+    (or (port medium)
+        (error 'climi::sheet-is-not-grafted :sheet nil))))

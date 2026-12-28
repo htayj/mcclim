@@ -25,23 +25,27 @@
 ;;; thanks to that we don't need to call FINISH-OUTPUT in other drawers to
 ;;; resize the sheet after each draw.
 (defun run-slip (stream iterations)  ; synchronous
-  (dotimes (i iterations)
-    (let* ((y1 (* i 50))
-           (y2 (+ y1 24)))
-      (draw-rectangle* stream 0 y1 400 y2 :ink +light-grey+)
-      (draw-text* stream (format nil "~4d" i) 350 (+ y1 12) :align-y :center)))
+  (loop with frame = (pane-frame stream)
+        for i below iterations
+        until (closing-p frame)
+        do (let* ((y1 (* i 50))
+                  (y2 (+ y1 24)))
+             (draw-rectangle* stream 0 y1 400 y2 :ink +light-grey+)
+             (draw-text* stream (format nil "~4d" i) 350 (+ y1 12) :align-y :center)))
   (finish-output stream))
 
 ;;; Prints a circle every second line. They are meant to be aligned with other
 ;;; drawers on each line, so we allow specifying the line offset.
 (defun run-draw (stream iterations line-offset ink)
-  (dotimes (i iterations)
-    (with-drawing-options (stream :ink ink)
-      (let* ((radius 12)
-             (height 50)                ; 2*line height (guessed)
-             (center-x (+ line-offset radius))
-             (center-y (+ (* i height) radius)))
-       (draw-circle* stream center-x center-y radius)))))
+  (loop with frame = (pane-frame stream)
+        for i below iterations
+        until (closing-p frame)
+        do (with-drawing-options (stream :ink ink)
+             (let* ((radius 12)
+                    (height 50)         ; 2*line height (guessed)
+                    (center-x (+ line-offset radius))
+                    (center-y (+ (* i height) radius)))
+               (draw-circle* stream center-x center-y radius)))))
 
 ;;; Prints text lines with a specified ink. It is important that inks are not
 ;;; mixed between lines and that they are not corrupted (i.e double newline).
@@ -51,20 +55,35 @@
                        (lambda (i) (setf (xxx frame) i)))
                       ((string= prefix "YYY")
                        (lambda (i) (setf (yyy frame) i))))))
-    (dotimes (i iterations)
-      (funcall incer i)
-      ;; It would be more efficient to set drawing options over the loop but
-      ;; setting it inside puts more stress on the stream.
-      (with-drawing-options (stream :ink ink)
-        (format stream "~a: ~5d~%" prefix i)))))
+    (loop for i below iterations
+          until (closing-p frame)
+          do (funcall incer i)
+             ;; It would be more efficient to set drawing options over the loop but
+             ;; setting it inside puts more stress on the stream.
+             (with-drawing-options (stream :ink ink)
+               (format stream "~a: ~5d~%" prefix i)))))
 
 (define-application-frame concurrent-text ()
   ((xxx :initform 0 :accessor xxx)
-   (yyy :initform 0 :accessor yyy))
+   (yyy :initform 0 :accessor yyy)
+   (closing-p :initform nil :accessor closing-p)
+   (processes :initform '() :accessor processes))
+  (:top-level (run-until-processes-end))
   (:pane :application :display-time nil
          :text-style (make-text-style :fix nil nil)
          :end-of-page-action :allow
          :width 600 :height 800 :scroll-bars :vertical))
+
+;;; A process must not draw on a pane whose window is closed. The window is still there when the
+;;; top level function ends, so this is the place to wait for the processes.
+(defun run-until-processes-end (frame &rest arguments)
+  (setf (closing-p frame) nil)
+  (unwind-protect (apply #'default-frame-top-level frame arguments)
+    (setf (closing-p frame) t)
+    (mapc #'clim-sys:join-process (shiftf (processes frame) '()))))
+
+(defun start-process (frame function)
+  (push (clim-sys:make-process function) (processes frame)))
 
 (define-concurrent-text-command (com-start :menu t) ()
   (let* ((frame *application-frame*)
@@ -75,7 +94,8 @@
          (spin-ink +deep-pink+))
     (setf (xxx frame) 0 (yyy frame) 0)
     (window-clear stream)
-    (clim-sys:make-process
+    (start-process
+     frame
      (lambda ()
        (flet ((progress-spinner ()
                 (updating-output (stream :unique-id :spinner)
@@ -91,13 +111,14 @@
                               :align-x :center
                               :align-y :center
                               :text-size :tiny))))
-         (loop until done-p do
+         (loop until (or done-p (closing-p frame)) do
            (progress-spinner)
            (incf spin-rot (/ pi 60))
            (sleep 1/30))
          (progress-spinner))))
     ;; We spin a thread so that the main thread is not blocked.
-    (clim-sys:make-process
+    (start-process
+     frame
      (lambda ()
        (time
         (flet ((spin-draw (offset ink)

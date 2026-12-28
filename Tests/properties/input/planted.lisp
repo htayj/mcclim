@@ -328,3 +328,7 @@
   (lambda (record)
     (declare (ignore record))
     nil))
+
+(define-planted-defect input.invisible-values-have-no-mark
+    (:suite :mcclim.properties.input :function climi::accept-result-shows-itself-p)
+  #'climi::accept-result-acceptable-p)
