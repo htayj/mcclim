@@ -107,7 +107,8 @@ one third in the redisplay.
   comparison of two lines that turned the tree of the lines, and at a newline a search from the root.
   A plain character before the edit cursor is now returned at once, and two lines are compared once
   for all of their characters. Accelerator gestures are signalled as before. Accept results, noise
-  strings and new input go the old way.
+  strings, new input and every subclass of the stream go the old way, so the methods of a program see
+  each character.
 - **Showing.** Each line has its own `updating-output`, and all of them ran for each key. Lines are now
   in chunks of about 32, with an `updating-output` around each, so a key runs one chunk. A chunk begins
   at a certain line, not at a certain number, so a new line changes only the chunk it is in.
@@ -127,5 +128,7 @@ way too. The time still grows with the text, because CLIM reads the input again 
 |---|---|
 | `input.editor.reads-again-what-is-before-the-cursor` | `input.editor.reads-again-past-the-cursor` |
 | `input.editor.reading-again-looks-up-no-lines` | `input.editor.reads-again-the-long-way` |
+| `input.editor.a-subclass-reads-each-character` | `input.editor.reads-past-the-methods-of-a-subclass` |
+| `input.editor.a-handler-may-edit-the-input` | `input.editor.goes-on-with-the-item-before-the-signal` |
 | `input.editor.chunks-hold-all-lines` | `input.editor.never-divides-a-chunk` |
 | `input.editor.shows-what-it-would-show-anew` | `input.editor.shows-old-lines` |

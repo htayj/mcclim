@@ -181,6 +181,59 @@
   (lambda (editor)
     (copy-list (call-original editor))))
 
+;;; The width of a text style is that of an m, so this font has the width and height of the one
+;;; that it stands in for.
+(defclass editor-wide-i-font (mcclim-truetype::cached-truetype-font) ())
+
+(defmethod mcclim-truetype::font-generate-glyph (port (font editor-wide-i-font) code direction)
+  (call-next-method port font
+                    (if (eql (mcclim-truetype::glyph-code-char code) #\i)
+                        (mcclim-truetype::char-glyph-code #\W nil)
+                        code)
+                    direction))
+
+(defun editor-wide-i-font (font)
+  (make-instance 'editor-wide-i-font
+                 :face (mcclim-truetype::font-face font)
+                 :size (mcclim-truetype::font-size font)
+                 :dpi (mcclim-truetype::font-dpi (robust-font-port))))
+
+(defproperty input.gadget.extent-follows-the-font
+    ((text (gen-member "i" "mi" "iii")))
+    (:suite :mcclim.properties.input)
+  (editor-call-with-pane
+   0
+   (lambda (pane window)
+     (declare (ignore window))
+     (setf (pane-text-style pane) (make-text-style :sans-serif :roman :normal)
+           (gadget-value pane) text)
+     (let* ((port (port pane))
+            (style (medium-merged-text-style (sheet-medium pane)))
+            (font (text-style-mapping port style))
+            (size (list (text-style-width style pane) (text-style-height style pane)))
+            (width (values (climi::edward-buffer-extent pane))))
+       (unwind-protect
+            (progn
+              (setf (text-style-mapping port style) (editor-wide-i-font font))
+              (holds (equal size (list (text-style-width style pane)
+                                       (text-style-height style pane))))
+              (editor-check-extent pane)
+              (holds (< width (values (climi::edward-buffer-extent pane)))))
+         (setf (text-style-mapping port style) font))))))
+
+(define-regression input.gadget.extent-follows-the-font.pin
+    input.gadget.extent-follows-the-font
+  "mi")
+
+(define-planted-defect input.gadget.keeps-the-widths-of-the-old-font
+    (:suite :mcclim.properties.input :function climi::text-measures)
+  (let ((kept '()))
+    (lambda (editor)
+      (let ((measures (call-original editor)))
+        (if (and kept (equal (butlast kept) (butlast measures)))
+            kept
+            (setf kept measures))))))
+
 (define-planted-defect input.gadget.keeps-the-first-width-of-a-line
     (:suite :mcclim.properties.input :function climi::edward-line-width)
   (let ((widths (make-hash-table :test #'eq)))
