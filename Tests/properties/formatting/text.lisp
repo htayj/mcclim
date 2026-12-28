@@ -634,3 +634,37 @@ CHARACTER-STYLE."
         (holds (<= top y (+ top (* (1+ (length string))
                                    (+ (stream-line-height stream)
                                       (stream-vertical-spacing stream))))))))))
+
+;;; The work for one piece of text
+
+(defun formatting-count-calls (name countp function)
+  "Call FUNCTION. Return how often NAME was called with arguments that satisfy COUNTP."
+  (let ((count 0))
+    (sb-int:encapsulate name 'formatting-count
+                        (lambda (original &rest arguments)
+                          (when (apply countp arguments) (incf count))
+                          (apply original arguments)))
+    (unwind-protect (funcall function)
+      (sb-int:unencapsulate name 'formatting-count))
+    count))
+
+(defproperty formatting.text.a-piece-is-measured-twice
+    ((words (list (gen-formatting-word) :min-length 1 :max-length 5)))
+    (:suite :mcclim.properties.formatting)
+  (formatting-capture (stream)
+    (setf (stream-end-of-line-action stream) :allow)
+    (flet ((draw ()
+             (with-output-to-output-record (stream)
+               (loop for word in words
+                     for face = :roman then (if (eq face :roman) :bold :roman)
+                     do (with-text-face (stream face)
+                          (write-string word stream))))))
+      (draw)
+      (let ((measured (formatting-count-calls 'climb:text-bounding-rectangle*
+                                              (lambda (medium &rest arguments)
+                                                (declare (ignore arguments))
+                                                (typep medium 'medium))
+                                              #'draw))
+            (pages (formatting-count-calls 'climi::recompute-page-region (constantly t) #'draw)))
+        (holds (<= measured (1+ (* 2 (length words)))) "~D for ~D pieces" measured (length words))
+        (holds (<= pages 2) "the page was computed ~D times" pages)))))

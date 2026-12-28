@@ -220,3 +220,16 @@
     (climi::tree-recompute-extent-aux (climi::inner-record record))
     (multiple-value-bind (x1 y1 x2 y2) (climi::%tree-recompute-extent* record)
       (setf (climi::rectangle-edges* record) (values x1 y1 x2 y2)))))
+
+(define-planted-defect formatting.text-is-measured-again-to-place-it
+    (:suite :mcclim.properties.formatting :function climi::stream-cursor-motion-by-metrics)
+  (lambda (sheet cursor record &rest metrics)
+    (climi::text-metrics sheet record)
+    (apply #'call-original sheet cursor record metrics)))
+
+(define-planted-defect formatting.new-margins-compute-the-page-twice
+    (:suite :mcclim.properties.formatting
+     :method ((setf climi::layout-text-margins) (t climi::standard-page-layout)))
+  (lambda (margins layout)
+    (call-original margins layout)
+    (climi::recompute-page-region (climi::layout-sheet layout))))

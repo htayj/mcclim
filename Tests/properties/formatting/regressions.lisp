@@ -364,3 +364,11 @@
           (:row (:cell "ab" :left :top) (:cell (:box 9 20) :right :center))
           (:row (:cell (:box 30 8) :left :bottom) (:cell "abc" :center :top)))
   :content nil)
+
+(define-regression formatting.text.a-piece-is-measured-twice.one-word
+  formatting.text.a-piece-is-measured-twice
+  ("abc"))
+
+(define-regression formatting.text.a-piece-is-measured-twice.three-pieces
+  formatting.text.a-piece-is-measured-twice
+  ("abc" "de" "f"))
