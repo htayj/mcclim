@@ -31,6 +31,66 @@
                      (holds calls "a new value calls nothing"))))
                type :value-changed-callback #'note options)))))
 
+(defproperty layout.gadget.new-items-keep-only-available-values
+    ((kind (gen-member :list-pane :option-pane))
+     (mode (gen-member :exclusive :nonexclusive))
+     (sequence-type (gen-member 'list 'vector 'string))
+     (letters (gen-string-of "abcd")) (invoke (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let* ((exclusive (eq mode :exclusive))
+         (selected (if exclusive '("B") '("B" "C")))
+         (items (map sequence-type #'identity letters))
+         (expected (loop for value in selected
+                         when (find (char value 0) letters :test #'char-equal)
+                           collect value))
+         (calls '()))
+    (flet ((note (pane value) (push (list pane value) calls)))
+      (layout-with-wrapped (frame kind :mode mode :items '(#\A #\B #\C)
+                                 :value (if exclusive (first selected) selected)
+                                 :value-key #'string :test #'string-equal
+                                 :value-changed-callback #'note)
+        (let ((pane (layout-wrapped-pane frame 'value-gadget)))
+          (layout-frame frame 300 300)
+          (setf (list-pane-items pane :invoke-callback invoke) items)
+          (holds (equalp (list-pane-items pane) items))
+          (let ((value (gadget-value pane)))
+            (if exclusive
+                (holds (equal (first expected) value))
+                (holds (alexandria:set-equal expected value :test #'equal)))
+            (holds (equal calls (when invoke (list (list pane value))))))
+          (when (typep pane 'list-pane)
+            (holds (equalp (map 'vector #'string letters)
+                           (climi::generic-list-pane-item-values pane)))))))))
+
+(defproperty layout.gadget.scroll-endpoints-call-the-right-client
+    ((ends (list (gen-member :top :bottom) :min-length 1 :max-length 8)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let ((calls nil))
+    (flet ((note (bar end) (push (list *application-frame* bar end) calls)))
+      (with-setter-frame (frame :row
+                                `((push-button :label "Go")
+                                  (scroll-bar :min-value 0 :max-value 10 :value 5
+                                   :scroll-to-top-callback (,#'note :top)
+                                   :scroll-to-bottom-callback (,#'note :bottom))))
+        (let ((button (setter-pane frame 0)) (bar (setter-pane frame 1)))
+          (dolist (end ends)
+            (let ((*application-frame* nil))
+              (funcall (ecase end
+                         (:top #'scroll-to-top-callback)
+                         (:bottom #'scroll-to-bottom-callback))
+                       bar (gadget-client bar) (gadget-id bar)))
+            (holds (equal calls (list (list frame bar end))))
+            (setf calls nil)
+            (let ((default (eq end :top)))
+              (unless (eq default (push-button-show-as-default button))
+                (holds (drawn-in-setter-frame
+                        (lambda () (setf (push-button-show-as-default button) default)))))
+              (window-clear button)
+              (holds (null (frame-input-context-button-press-handler
+                            frame button (make-instance 'pointer-button-press-event
+                                                        :sheet button :button +pointer-left-button+))))
+              (holds (eq default (push-button-show-as-default button))))))))))
+
 (defun turn-wheel (pane distance)
   (handle-event pane (make-instance 'climi::pointer-scroll-event
                                     :sheet pane :pointer nil :x 5 :y 5

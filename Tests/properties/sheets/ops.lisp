@@ -136,14 +136,14 @@ there are none. Return true if it returned."
     (when (and (sheets-attempt (unless (or parentp (not errorp))
                                  '(climi::sheet-is-not-child))
                                (lambda ()
-                                 (sheet-disown-child (sheets-node-sheet parent)
-                                                     (sheets-node-sheet child)
-                                                     :errorp errorp)))
+                                 (apply #'sheet-disown-child (sheets-node-sheet parent)
+                                        (sheets-node-sheet child)
+                                        (unless (eq errorp :default) (list :errorp errorp)))))
                parentp)
       (sheets-model-disown parent child))))
 
 (defmethod sheets-perform ((kind (eql :disown)) world &rest arguments)
-  (destructuring-bind (parent child errorp) arguments
+  (destructuring-bind (parent child &optional (errorp :default)) arguments
     (let ((parent (sheets-any-node world parent))
           (child (sheets-child-node world child)))
       (when child

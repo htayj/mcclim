@@ -796,11 +796,11 @@ real numbers, and default to 0."
 
 (defmethod transformation-equal ((t1 standard-identity-transformation)
                                  (t2 transformation))
-  nil)
+  (identity-transformation-p t2))
 
 (defmethod transformation-equal ((t2 transformation)
                                  (t1 standard-identity-transformation))
-  nil)
+  (identity-transformation-p t2))
 
 (defmethod transformation-equal ((t1 standard-translation)
                                  (t2 standard-translation))
@@ -811,8 +811,11 @@ real numbers, and default to 0."
 
 (defmethod transformation-equal ((t1 standard-translation)
                                  (t2 transformation))
-  nil)
+  (and (translation-transformation-p t2)
+       (multiple-value-bind (dx2 dy2) (transform-position t2 0 0)
+         (with-slots (dx dy) t1
+           (and (coordinate= dx dx2) (coordinate= dy dy2))))))
 
 (defmethod transformation-equal ((t2 transformation)
                                  (t1 standard-translation))
-  nil)
+  (transformation-equal t1 t2))

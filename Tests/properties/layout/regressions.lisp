@@ -95,6 +95,18 @@
 
 (define-regression layout.state.transfer-preserves.pin-1 layout.state.transfer-preserves :enabled)
 
+(define-regression layout.frame.drag-through-a-wrapper.pin-1
+    layout.frame.drag-through-a-wrapper 17 23)
+
+(define-regression layout.window.help-keeps-the-stream-and-values.pin-1
+    layout.window.help-keeps-the-stream-and-values 100 75)
+
+(define-regression layout.stream-pane.preedit-tracks-composition.pin-1
+    layout.stream-pane.preedit-tracks-composition ("a" "ab" "" "b"))
+
+(define-regression layout.gadget.scroll-endpoints-call-the-right-client.pin-1
+    layout.gadget.scroll-endpoints-call-the-right-client (:top :bottom))
+
 (define-regression layout.frame.resize-restores.pin-1 layout.frame.resize-restores
   (:restraining (:hbox 0 :left :top (:fill) (:fixed 1 (:leaf 0 0 0 0 0 0)))) 2 0)
 
@@ -461,6 +473,22 @@
 (define-regression layout.gadget.failing-client-leaves-no-old-look.radio-box
   layout.gadget.failing-client-leaves-no-old-look (radio-box :choices ("a" "bcd")) t)
 
+(define-regression layout.gadget.new-items.empty-vector
+    layout.gadget.new-items-keep-only-available-values
+  :option-pane :exclusive vector "" nil)
+
+(define-regression layout.gadget.new-items.drop-option
+    layout.gadget.new-items-keep-only-available-values
+  :option-pane :exclusive vector "a" t)
+
+(define-regression layout.gadget.new-items.keep-option
+    layout.gadget.new-items-keep-only-available-values
+  :option-pane :exclusive string "db" nil)
+
+(define-regression layout.gadget.new-items.keep-one-of-two
+    layout.gadget.new-items-keep-only-available-values
+  :list-pane :nonexclusive list "cd" t)
+
 (define-regression layout.gadget.wheel-moves-an-option-by-whole-steps.ten-small-parts
     layout.gadget.wheel-moves-an-option-by-whole-steps
   3 1 ((1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single) (1 :single)))
@@ -535,3 +563,6 @@
    ((push-button :label "abc") nil nil nil)
    ((push-button :label "abc") nil nil (:fix :roman 5)))
   (nil nil nil) :flipping :foreground :setter)
+
+(define-regression layout.gadget.new-items-keep-only-available-values.pin-of-the-old-value
+  layout.gadget.new-items-keep-only-available-values :list-pane :nonexclusive list "b" nil)

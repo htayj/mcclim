@@ -380,10 +380,79 @@
       (:enabled (enable-frame frame))
       (:shrunk (shrink-frame frame)))
     (let* ((port (port frame))
-           (manager (make-instance (class-of (frame-manager frame)) :port port)))
+           (manager (make-instance (class-of (frame-manager frame)) :port port))
+           (icon (make-pattern #2A((0 1)) (list +red+ +blue+)))
+           (sheet (frame-top-level-sheet frame)))
+      (setf (client-setting frame :state) state
+            (client-setting frame :icon) icon
+            (frame-icon frame) icon)
+      (holds (eq icon (sheet-icon sheet)))
       (setf (frame-manager frame) manager)
       (holds (eq manager (frame-manager frame)))
+      (holds (eq manager (frame-parent frame)))
+      (holds (eq (find-graft :port port) (graft frame)))
+      (holds (eq icon (sheet-icon (frame-top-level-sheet frame))))
+      (holds (eq icon (getf (climi::client-settings frame) :icon)))
+      (holds (eq state (getf (climi::client-settings frame) :state)))
       (holds (eq state (frame-state frame))))))
+
+(defproperty layout.frame.drag-through-a-wrapper
+    ((x (gen-integer-in 5 50)) (y (gen-integer-in 5 50)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (layout-with-wrapped (frame :application :scroll-bars nil)
+    (layout-frame frame 100 100)
+    (let* ((window (layout-wrapped-pane frame 'clim-stream-pane))
+           (wrapper (make-instance 'standard-encapsulating-stream :stream window))
+           (item (make-instance 'climi::ad-hoc-presentation :object 1 :type 'integer
+                                 :single-box t :x1 0 :y1 0 :x2 10 :y2 12))
+           (climi::*dragged-presentation* item)
+           (climi::*drag-outline* nil))
+      (multiple-value-bind (left top right bottom) (output-record-hit-detection-rectangle* item)
+        (holds (and (<= left x right) (<= top y bottom))))
+      (frame-drag-and-drop-feedback frame item wrapper 2 3 x y :highlight)
+      (holds (equalp climi::*drag-outline* (list window (- x 2) (- y 3) (+ x 8) (+ y 9))))
+      (with-output-to-string (plain)
+        (frame-drag-and-drop-feedback frame item plain 2 3 x y :unhighlight)
+        (holds climi::*drag-outline*))
+      (frame-drag-and-drop-feedback frame item wrapper 2 3 x y :unhighlight)
+      (holds (null climi::*drag-outline*)))))
+
+(defproperty layout.window.help-keeps-the-stream-and-values
+    ((width (gen-integer-in 50 200)) (height (gen-integer-in 50 200)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (let ((clim-sys:*multiprocessing-p* nil) (window nil) (calls 0))
+    (flet ((help (stream)
+             (incf calls)
+             (holds (eq stream window))
+             (draw-rectangle* stream 0 0 width height)
+             (values width height)))
+      (unwind-protect
+           (let ((result
+                   (multiple-value-list
+                    (invoke-with-output-to-drawing-stream
+                     (lambda (stream)
+                       (setf window stream)
+                       (let ((frame (pane-frame stream)))
+                         (holds (eq :enabled (frame-state frame)))
+                         (frame-manager-display-help (frame-manager frame) frame stream #'help)))
+                     '(:null) nil :width width :height height))))
+             (holds (= calls 1))
+             (holds (equal (list width height) result)))
+        (when window (close window))))))
+
+(defproperty layout.stream-pane.preedit-tracks-composition
+    ((edits (list (gen-string-of "abc") :max-length 8)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (layout-with-wrapped (frame :application :scroll-bars nil)
+    (let* ((stream (layout-wrapped-pane frame 'clim-stream-pane))
+           (port (port stream))
+           (before (ime-composing-p port)))
+      (unwind-protect
+           (dolist (text (append edits '("")))
+             (handle-event stream (make-instance 'window-ime-preedit-event
+                                                 :sheet stream :text text))
+             (holds (eq (plusp (length text)) (ime-composing-p port))))
+        (setf (ime-composing-p port) before)))))
 
 ;;; Stream panes without a viewport
 

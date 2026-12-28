@@ -141,15 +141,20 @@ numbers have 16 bits."
   (when-let ((mirror (sheet-direct-mirror sheet)))
     (with-bounding-rectangle* (x1 y1 x2 y2 :width w :height h) region
       (with-bounding-rectangle* (ox1 oy1 :width ow :height oh) (sheet-mirror-geometry sheet)
-        (let ((window (window mirror)))
-          (when (or (/= x1 ox1) (/= y1 oy1))
-            (setf (xlib:drawable-x window) (round-coordinate x1)
-                  (xlib:drawable-y window) (round-coordinate y1)))
-          (when (or (/= w ow) (/= h oh))
-            (when (and (typep sheet 'top-level-sheet-pane) (xlib:wm-normal-hints window))
-              (tell-window-manager-about-space-requirements sheet w h))
-            (setf (xlib:drawable-width window) (round-coordinate w)
-                  (xlib:drawable-height window) (round-coordinate h)))))
+        (let ((window (window mirror))
+              (resized (or (/= w ow) (/= h oh))))
+          (when (and resized
+                     (typep sheet 'top-level-sheet-pane)
+                     (xlib:wm-normal-hints window))
+            (tell-window-manager-about-space-requirements sheet w h ow oh))
+          ;; One request for all of it, or the window would have a third geometry in between.
+          (xlib:with-state (window)
+            (when (or (/= x1 ox1) (/= y1 oy1))
+              (setf (xlib:drawable-x window) (round-coordinate x1)
+                    (xlib:drawable-y window) (round-coordinate y1)))
+            (when resized
+              (setf (xlib:drawable-width window) (round-coordinate w)
+                    (xlib:drawable-height window) (round-coordinate h))))))
       (values x1 y1 x2 y2))))
 
 (defmethod destroy-mirror ((port clx-basic-port) (sheet mirrored-sheet-mixin))

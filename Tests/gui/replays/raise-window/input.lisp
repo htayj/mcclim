@@ -1,0 +1,77 @@
+(in-package "GUI-DRIVER")
+
+(defvar *order* 0)
+(defvar *windows* '())
+
+(defun window (name)
+  (cdr (assoc name *windows* :test #'string=)))
+
+(defun name-of (window)
+  (car (rassoc window *windows* :test #'equal)))
+
+(defun order (text)
+  (incf *order*)
+  (let ((file (path (format nil "order-~D" *order*) "new")))
+    (with-open-file (stream file :direction :output)
+      (write-line text stream))
+    (rename-file file (path (format nil "order-~D" *order*) "txt")))
+  (unless (string= text "exit")
+    (wait-for-log (format nil "ORDER ~D STATE " *order*))
+    (settle)
+    (pause .4)))
+
+(defun give-keyboard (name)
+  (xd (if (window-manager) "windowactivate" "windowfocus") (window name))
+  (settle)
+  (pause .4))
+
+(defun on-top ()
+  "The name of the window in front. A window manager has its own window around each."
+  (name-of (if (window-manager)
+               (first (last (root-windows "_NET_CLIENT_LIST_STACKING")))
+               (let ((answer (first (xd "getmouselocation"))))
+                 (princ-to-string (parse-integer answer :start (+ (search "window:" answer) 7)
+                                                        :junk-allowed t))))))
+
+(defun with-keyboard ()
+  (name-of (first (xd "getwindowfocus" "-f"))))
+
+(defun expect (step top keyboard)
+  (let ((seen nil))
+    (unless (wait-until (lambda ()
+                          (equal (list top keyboard) (setf seen (list (on-top) (with-keyboard)))))
+                        :timeout 5)
+      (error "~A: ~A is on top and ~A has the keyboard, not ~A and ~A"
+             step (first seen) (second seen) top keyboard))
+    (format t "~&~A: ~A is on top, ~A has the keyboard~%" step top keyboard)))
+
+(defun exercise ()
+  (wait-for-log "BOTH OPEN")
+  (setf *windows*
+        (loop for name in '("First" "Second" "Foreign")
+              collect (cons name (wait-until
+                                  (lambda ()
+                                    (first (xd "search" "--onlyvisible" "--name"
+                                               (format nil "^~A$" name))))))))
+  (xd "mousemove" 150 100)
+  (xd "windowraise" (window "Foreign"))
+  (give-keyboard "Foreign")
+  (expect "the start" "Foreign" "Foreign")
+  (order "raise First")
+  (expect "RAISE-FRAME of the first" "First" "Foreign")
+  (order "raise Second")
+  (expect "RAISE-FRAME of the second" "Second" "Foreign")
+  (order "raise Second")
+  (expect "RAISE-FRAME of the one on top" "Second" "Foreign")
+  (order "bury Second")
+  (expect "BURY-FRAME" "First" "Foreign")
+  (give-keyboard "First")
+  (order "raise Second")
+  (expect "RAISE-FRAME beside a frame with the keyboard" "Second" "First")
+  (order "disable First")
+  (order "raise First")
+  (unless (equal (on-top) "Second")
+    (error "RAISE-FRAME of a disabled frame brings ~A to the front" (on-top)))
+  (when (member (window "First") (visible-windows) :test #'equal)
+    (error "RAISE-FRAME shows a disabled frame"))
+  (order "exit"))

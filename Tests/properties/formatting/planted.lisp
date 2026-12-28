@@ -1,5 +1,32 @@
 (cl:in-package #:clim-properties)
 
+(define-planted-defect formatting.table-loses-the-width-of-the-indent
+    (:suite :mcclim.properties.formatting :function climi::table-body-at-cursor)
+  (lambda (stream body)
+    (call-original stream
+                   (lambda (s)
+                     (climi::with-temporary-margins (s :right '(:relative 0))
+                       (funcall body s))))))
+
+(define-planted-defect formatting.table-grid-starts-at-zero
+    (:suite :mcclim.properties.formatting
+     :method (climi::adjust-table-cells (climi::standard-table-output-record t)))
+  (lambda (table stream)
+    (multiple-value-bind (x y) (stream-cursor-position stream)
+      (unwind-protect
+           (progn
+             (setf (stream-cursor-position stream) (values 0 0))
+             (call-original table stream))
+        (setf (stream-cursor-position stream) (values x y))))))
+
+(define-planted-defect formatting.table-drifts-on-readjustment
+    (:suite :mcclim.properties.formatting
+     :method (climi::adjust-table-cells (climi::standard-table-output-record t)))
+  (lambda (table stream)
+    (call-original table stream)
+    (when (output-record-parent table)
+      (climi::move-output-record table 1 0))))
+
 (define-planted-defect formatting.widths-from-the-first-row
     (:suite :mcclim.properties.formatting
      :method (climi::adjust-table-cells (climi::standard-table-output-record t)))

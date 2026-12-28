@@ -202,13 +202,15 @@
 (defmethod adopt-frame :around
     ((fm standard-frame-manager) (frame standard-application-frame))
   (check-port-takes-sheets (port fm))
-  (multiple-value-prog1 (call-next-method)
-    ;; The port may have ended meanwhile and not have seen FRAME.
-    (handler-bind ((port-is-terminated (lambda (condition)
-                                         (declare (ignore condition))
-                                         (when (frame-manager frame)
-                                           (disown-frame fm frame)))))
-      (check-port-takes-sheets (port fm)))))
+  (let ((previous (frame-manager frame))
+        (adopted nil))
+    (unwind-protect
+         (multiple-value-prog1 (call-next-method)
+           ;; The port may have ended meanwhile and not have seen FRAME.
+           (check-port-takes-sheets (port fm))
+           (setf adopted t))
+      (when (and (not adopted) (null previous) (eq fm (frame-manager frame)))
+        (disown-frame fm frame)))))
 
 (defmethod adopt-frame
     ((fm standard-frame-manager) (frame standard-application-frame))
@@ -227,14 +229,15 @@
     ((fm standard-frame-manager) (frame standard-application-frame))
   (call-next-method)
   ;; The sheet leaves its graft before the frame is disowned when the port ends.
-  (let ((tpl-sheet (frame-top-level-sheet frame)))
-    (when-let ((graft (sheet-parent tpl-sheet)))
-      (sheet-disown-child graft tpl-sheet)))
+  (when-let* ((tpl-sheet (frame-top-level-sheet frame))
+              (graft (sheet-parent tpl-sheet)))
+    (sheet-disown-child graft tpl-sheet))
   (setf (frame-panes frame) nil)
   (setf (frame-panes-for-layout frame) nil)
   (setf (%frame-manager frame) nil)
   (setf (slot-value frame 'state) :disowned)
-  (wake-ended-frame frame)
+  (when (frame-top-level-sheet frame)
+    (wake-ended-frame frame))
   frame)
 
 (defmethod make-pane-1

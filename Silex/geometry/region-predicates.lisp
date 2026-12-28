@@ -48,11 +48,12 @@
 
 (defmethod region-intersects-region-p
     ((a standard-region-complement) (b standard-region-complement))
-  (not (region-equal (region-complement a) (region-complement b))))
+  (declare (ignore a b))
+  t)
 
 (define-commutative-method region-intersects-region-p
     ((a bounding-rectangle) (b standard-region-complement))
-  (not (region-contains-region-p a (region-complement b))))
+  (not (region-contains-region-p (region-complement b) a)))
 
 (defmethod region-intersects-region-p :around
     ((a bounding-rectangle) (b bounding-rectangle))
@@ -143,6 +144,7 @@
 (defmethod region-contains-region-p ((a standard-ellipse) (b standard-ellipse))
   (and (member (ellipse-outline-side a b) '(:coincident :inside))
        (or (null (ellipse-start-angle a))
+           (>= (- (ellipse-end-angle a) (ellipse-start-angle a)) (* 2 pi))
            (ellipse-sector-contains-ellipse-p a b))))
 
 (defun ellipse-sector-contains-ellipse-p (a b)
