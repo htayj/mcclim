@@ -305,7 +305,7 @@ the item and the event. The item can be one of a menu that was open before."
               (with-keywords-removed (options (:label :default-item :x-position :y-position))
                 (loop with *open-menus* = (cons (get-top-level-sheet menu) *open-menus*)
                       while (and event
-                                 (position object items)
+                                 (eq (event-sheet event) menu)
                                  (not (eq (submenu-items object) 'menu-item-no-items)))
                       do (setf (values object event)
                                (apply #'choose-from-menu frame-manager (submenu-items object) t
