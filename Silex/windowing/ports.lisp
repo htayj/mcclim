@@ -932,7 +932,8 @@ Return NIL if that is not possible.")
       (call-next-method))))
 
 (defun invoke-with-pointer-grabbed (cont port sheet &key pointer multiple-window)
-  "Call CONT while SHEET has the pointer. The debugger runs without the grab."
+  "Call CONT while SHEET has the pointer. The debugger runs without the grab. Inside of
+another grab, that one stays."
   (let* ((port (or port (port sheet)))
          (pointer (or pointer (port-pointer port)))
          (outer-hook sb-ext:*invoke-debugger-hook*))
@@ -949,8 +950,9 @@ Return NIL if that is not possible.")
                  (when (eq (port sheet) port)
                    (when-port-alive (port)
                      (grab))))))
-      (unless (grab)
-        (warn "Port ~A failed to grab a pointer." port)
+      (when (or (port-grabbed-sheet port)
+                (not (let ((*error-output* (error-output-outside)))
+                       (or (grab) (warn "Port ~A failed to grab a pointer." port)))))
         (return-from invoke-with-pointer-grabbed (funcall cont)))
       (unwind-protect
            (let ((sb-ext:*invoke-debugger-hook* #'debug-without-grab))

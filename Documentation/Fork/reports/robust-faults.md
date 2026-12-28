@@ -106,6 +106,7 @@ state before. Then both frames must answer.
 | `leaving-input-restores-frame` | A throw, an abort or an error out of dialogs, menus, tracking, drags and input |
 | `ending-frame-leaves-nothing` | The frame is closed while one of these is open |
 | `refused-request-restores-frame` | The server refuses events, drawing, a window, geometry or a grab |
+| `missing-grab-is-told-outside` | A grab inside of another one says nothing; a grab that the server refuses is reported outside of the panes |
 | `lost-connection-can-be-left` | Each later request fails too; the port can be destroyed and a new one works |
 | `first-display-may-fail`, `handled-error-keeps-grab`, `handler-may-remove-sheet`, `finished-input-leaves-nothing` | Special cases, and the same input without a fault |
 | `abort-repaints-frame`, `redisplay-restarts-repaint-frame`, `command-output-is-drawn-at-once` | Pixels equal a repaint, and the documents a fresh display |
