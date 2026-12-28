@@ -5,8 +5,9 @@ runs it automatically.
 
 The answers name an error by keywords: `(:error :no-method OPERATION CLASS...)`,
 `:not-in-record`, `:not-an-ancestor`, otherwise the type of the condition. The function
-`refusal` in the probe makes them from the message, so a later run compares alike. The answers
-here were first recorded as text and were rewritten by hand, without a new run on Genera.
+`refusal` in the probe makes them from the message, so a later run compares alike.
+The answers were first recorded with the text of the messages and rewritten by hand. A later run
+on Genera gave the same.
 
 The recorded text behind `:not-in-record` was cut off after the name of the record; the keyword is
 taken from what the probe does, it deletes a record from one that does not hold it.

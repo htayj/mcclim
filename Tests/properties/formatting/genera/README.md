@@ -27,3 +27,8 @@ table began, also in a table inside a cell, and stands at the right edge of the 
 10 10, in both orders. The letter is written at the cursor, which is at 50 30 in the cell too, and
 the rectangle at 0 0 of the cell. So the cell is 58 by 42, with the rectangle at its top left and
 the letter at its bottom right.
+
+An error is named by keywords, `:not-one-of` with the value and the choices or `:invalid-keyword`,
+otherwise by the type of the condition. `refusal` in `start` makes them from the message. The
+answers were first recorded with the text of the messages and rewritten by hand. A later run on Genera gave
+the same errors.

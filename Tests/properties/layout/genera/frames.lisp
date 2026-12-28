@@ -11,12 +11,30 @@
   (:menu-bar nil)
   (:layouts (first-layout a) (second-layout b)))
 
+(defun refusal (condition)
+  "The reason of CONDITION as keywords, without the text of the message."
+  (let ((text (substitute #\Space #\Newline (princ-to-string condition))))
+    (labels ((after (mark)
+               (let ((place (search mark text)))
+                 (and place (+ place (length mark)))))
+             (key (thing)
+               (if (and thing (symbolp thing)) (intern (symbol-name thing) :keyword) thing))
+             (word (mark)
+               (key (read-from-string text t nil :start (after mark))))
+             (all (mark)
+               (mapcar #'key (read-from-string text t nil :start (after mark)))))
+      (cond ((after "No applicable method for ")
+             (list* :no-method (word "No applicable method for ") (all "with arguments ")))
+            ((after "disowned frame") (list :disowned-frame))
+            ((after "The function ") (list :undefined-function (word "The function ")))
+            ((after "The assertion ") (list :assertion-failed))
+            (t (list (type-of condition)))))))
+
 (defmacro lay-steps (&rest forms)
   `(list ,@(loop for form in forms
                  collect `(handler-case ,form
                             (error (condition)
-                              (list :error (type-of condition)
-                                    (princ-to-string condition)))))))
+                              (cons :error (refusal condition)))))))
 
 (defun lay-size (frame)
   (let ((sheet (frame-top-level-sheet frame)))
