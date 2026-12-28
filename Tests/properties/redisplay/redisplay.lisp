@@ -1372,3 +1372,35 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
                   (stream-output-history stream) nil)
                  (holds (= count shown))))
           (destroy-redisplay-stream full))))))
+
+;;; Output that is not recorded is drawn as the drawing options around it say.
+
+(defun draw-with-option (stream option record)
+  (flet ((draw (stream)
+           (with-output-recording-options (stream :record record :draw t)
+             (draw-rectangle* stream 4 4 24 20)
+             (draw-line* stream 4 30 40 30)
+             (draw-text* stream "ag" 30 20))))
+    (ecase option
+      (:ink (with-drawing-options (stream :ink +red+) (draw stream)))
+      (:line-style (with-drawing-options (stream :line-thickness 5) (draw stream)))
+      (:text-style (with-text-size (stream 24) (draw stream)))
+      (:transformation (with-translation (stream 10 7) (draw stream)))
+      (:clipping-region
+       (with-drawing-options (stream :clipping-region (make-rectangle* 8 8 34 40))
+         (draw stream))))))
+
+(defproperty redisplay.unrecorded-output.has-the-options-around-it
+    ((options (list (gen-member :ink :line-style :text-style :transformation :clipping-region)
+                    :max-length 3)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (flet ((image (record)
+             (let ((stream (make-redisplay-stream port '(80 60))))
+               (unwind-protect
+                    (progn
+                      (dolist (option options)
+                        (draw-with-option stream option record))
+                      (redisplay-image stream))
+                 (destroy-redisplay-stream stream)))))
+      (holds (zerop (image-diff-count (image t) (image nil)))))))

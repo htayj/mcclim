@@ -424,6 +424,51 @@ look inside a match unless INSIDE-MATCHES."
     (holds (string= before (first (first lines))))
     (holds (<= 0 (second (first lines)) *formatting-bearing*))))
 
+;;; Text takes the same room recorded or drawn.
+
+(defun formatting-place-after (function)
+  "The cursor after FUNCTION has written on a new stream, then the edges of a letter that follows."
+  (let ((places '()))
+    (with-output-to-drawing-stream (stream :raster :pattern
+                                           :width *formatting-page-width* :height 100)
+      (with-output-recording-options (stream :record t :draw t)
+        (write-string "x" stream)
+        (funcall function stream)
+        (setf places (multiple-value-list (stream-cursor-position stream)))
+        (write-string "z" stream)
+        (finish-output stream)
+        (stream-close-text-output-record stream)
+        (dolist (text (formatting-find-records #'formatting-text-record-p
+                                               (stream-output-history stream)))
+          (when (find #\z (formatting-text-string text))
+            (setf places (append places (list (formatting-right text)
+                                              (formatting-bottom text))))))))
+    places))
+
+(defun formatting-write-sized (stream string size order record draw)
+  (ecase order
+    (:inside (with-output-recording-options (stream :record record :draw draw)
+               (with-text-size (stream size) (write-string string stream))))
+    (:outside (with-text-size (stream size)
+                (with-output-recording-options (stream :record record :draw draw)
+                  (write-string string stream))))))
+
+(defproperty formatting.text.takes-its-room-unrecorded
+    ((word (gen-formatting-word)) (size (gen-integer-in 4 48))
+     (order (gen-member :inside :outside)))
+    (:suite :mcclim.properties.formatting)
+  (flet ((places (record draw)
+           (formatting-place-after
+            (lambda (stream)
+              (formatting-write-sized stream word size order record draw)))))
+    (let ((expected (places t t)))
+      (holds (= 4 (length expected)))
+      (loop for (record draw) in '((t nil) (nil t))
+            for found = (places record draw)
+            do (holds (= (length expected) (length found)))
+               (holds (every #'formatting-close-p expected found)
+                      "record ~S, draw ~S" record draw)))))
+
 ;;; Indentation moves output sideways and leaves the height of every line alone.
 
 (defun formatting-write-item (stream item)

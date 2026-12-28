@@ -257,3 +257,23 @@
 (define-regression redisplay.after-high-line.equals-plain-output.graphics
     redisplay.after-high-line.equals-plain-output
   :graphics (:document (:row 0 :text 2)) (:script ((:set 0 1)) ((:set 0 3))))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.ink
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:ink))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.line-style
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:line-style))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.text-style
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:text-style))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.transformation
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:transformation))
+
+(define-regression redisplay.unrecorded-output.has-the-options-around-it.clipping-region
+    redisplay.unrecorded-output.has-the-options-around-it
+  (:clipping-region))

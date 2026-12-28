@@ -211,3 +211,9 @@
   (lambda (stream size)
     (declare (ignore stream size))
     0))
+
+(define-planted-defect redisplay.unrecorded-output-loses-the-options-around-it
+    (:suite :mcclim.properties.redisplay :function climi::call-with-medium-in-state-of)
+  (lambda (medium outer-medium continuation stream)
+    (declare (ignore medium outer-medium))
+    (funcall continuation stream)))

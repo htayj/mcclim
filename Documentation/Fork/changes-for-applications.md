@@ -252,6 +252,11 @@ and raster images are for output.
     the cache value of `updating-output`.
 - **Stream text ignores the transformation.** (G, F) `write-string` and `format` inside
   `with-translation` or `with-scaling` write at the cursor. Do: use `draw-text*`, or move the cursor.
+- **Output with `:record nil` follows the drawing options around it.** (G) Inside
+  `with-output-recording-options` with `:record nil`, ink, line style, text style, transformation and
+  clipping region of an outer `with-drawing-options` were lost, so text also moved the cursor by
+  another size. Do: remove options that you repeat inside for this reason; a repeated translation or
+  scaling now counts twice.
 - **What the body of `with-drawing-options` sets on the medium is undone at its end.** Do: set it
   outside if it shall last.
 - **`draw-design` applies `:transformation` after the design's own transformation.** (S)

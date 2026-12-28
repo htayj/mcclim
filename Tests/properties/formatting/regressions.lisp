@@ -296,3 +296,11 @@
 (define-regression formatting.indenting.keeps-line-heights.small-letters-after-large-ones-inside
   formatting.indenting.keeps-line-heights
   0 nil nil ((:large)) ((:text "a")))
+
+(define-regression formatting.text.takes-its-room-unrecorded.size-inside
+    formatting.text.takes-its-room-unrecorded
+  "ag" 40 :inside)
+
+(define-regression formatting.text.takes-its-room-unrecorded.size-outside
+    formatting.text.takes-its-room-unrecorded
+  "ag" 40 :outside)

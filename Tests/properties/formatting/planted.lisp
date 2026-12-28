@@ -173,3 +173,9 @@
     (if move-cursor
         (climi::format-insert-record record stream t)
         (call-original record stream move-cursor))))
+
+(define-planted-defect formatting.unrecorded-output-loses-the-options-around-it
+    (:suite :mcclim.properties.formatting :function climi::call-with-medium-in-state-of)
+  (lambda (medium outer-medium continuation stream)
+    (declare (ignore medium outer-medium))
+    (funcall continuation stream)))

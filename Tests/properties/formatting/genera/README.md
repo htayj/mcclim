@@ -5,7 +5,7 @@ The forms behind `Documentation/Fork/reports/fix-formatting.md`, and what CLIM
 
     cd Tools/genera-oracle
     ./oracle.sh up
-    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells stop; do
+    for f in start text tables items equal-items graphs align-y indented-tables moved-lines table-bodies mixed-cells unrecorded-text stop; do
       ./oracle.sh eval ../../Tests/properties/formatting/genera/$f.lisp
     done
     ./oracle.sh down
@@ -27,3 +27,7 @@ table began, also in a table inside a cell, and stands at the right edge of the 
 10 10, in both orders. The letter is written at the cursor, which is at 50 30 in the cell too, and
 the rectangle at 0 0 of the cell. So the cell is 58 by 42, with the rectangle at its top left and
 the letter at its bottom right.
+
+`unrecorded-text`: "x" at 50 30, "ag" in a very large size with recording and drawing on or off, then
+"z". The size is set inside or outside of `with-output-recording-options`; both give the same. If the
+text is recorded or drawn, the cursor is at 82 30 after it. If it is neither, the cursor stays at 58 30.
