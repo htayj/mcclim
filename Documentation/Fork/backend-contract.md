@@ -481,9 +481,9 @@ Everything in section 2 beyond the list above is the choice of an implementation
 ### 5.2 Franz Silica
 
 `$FRANZ/silica` [read]. The parity data: `Documentation/Fork/parity/synthesis/divergences.md`,
-part C, lists 199 names of `CLIM-SILICA` that the fork does not export; it was
-written when the fork had no such package. The package now exists and exports 49
-names (`Silex/system/packages.lisp`), none of them from the port layer besides
+part C, lists 170 names of `CLIM-SILICA` that the fork does not export. The
+package of the fork exports 49 names (`Silex/system/packages.lisp`), none of them
+from the port layer besides
 `find-port-type`, `make-medium`, `make-frame-manager`, `raise-mirror`,
 `bury-mirror` and `invoke-with-output-to-pixmap`.
 
