@@ -68,8 +68,11 @@ one keeps the lock of the port or of the connection. The exit then goes on after
 calls the exit hooks twice if another process than the main one calls `exit`, so this can be four.
 In `exit-from-frame` a command calls `exit`.
 
-Open: `exit` that a finalizer calls does not end while a frame runs, with and without the exit hook
-of the CLX ports.
+Open, with and without the exit hook of the CLX ports:
+
+- `exit` that a finalizer calls does not end while a frame runs.
+- `exit` that the process of a frame calls does not end while another process keeps the lock of the
+  connection. It waits before the first exit hook runs, so the limit does not count for it.
 
 The replay `fault-lost-in-command` loses the connection while a command draws, and before a command
 signals an error of its own. That error reaches the debugger. A handler that prints it, like the one
