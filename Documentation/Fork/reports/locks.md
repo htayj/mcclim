@@ -141,6 +141,20 @@ an uncontended second history and for one held by a process doing no nested draw
 No such check can see an application mutex. If a process holds it and draws while a display
 function takes it under a history, the application itself must change the order.
 
+## Checks
+
+- At `4ac4e4a10` the focused FiveAM suite `:mcclim.locks` passed 34 checks, none
+  skipped, including the three input-history cases. The same cases passed in the unit
+  job on `f265c439`.
+- At `e806fa115` the same suite passed 60 checks, none skipped. This includes the
+  finish and display changes together, not an independent run on `198f69541`.
+  The second history registered no wait when free and one when busy; both the two-
+  and three-process cycles identified all the panes and processes. `scripts/lint`:
+  `PASS: 1253 files, 564 known findings`.
+- Both focused runs loaded `mcclim/test` and checked its source directory. No new
+  properties or GUI replays. No full suites, GUI, timing or second Lisp implementation
+  run here on `e806fa115`.
+
 ## Limits of the audit
 
 These are source paths, not a proof that arbitrary methods, handlers or foreign libraries cannot
