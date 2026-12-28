@@ -1406,6 +1406,10 @@ Nothing about `notify-user` was found in the documentation of Genera. Genera its
 - A box that is only a name gets the label of `frame-manager-exit-box-labels`, or its name. It was an
   error. `:help` is left out, as in `frame-manager-select-file`, because a notice has no help.
 - A window on another display is not used for the place.
+- A window manager puts a dialog over the window that it belongs to, whatever place it asks for. The
+  window that holds `:associated-window` is named as the owner now, on CLX and SDL2; it was the calling
+  frame. With the screen as `:associated-window`, or without a frame, there is no owner, and a window
+  manager puts the notice where it likes.
 - `:documentation` and `:style` still have no effect.
 
 Open: without a window manager, a program that opens a notice before its frame has handled the report
@@ -1415,8 +1419,9 @@ the first notice by itself. It starts them with a key now.
 ### What was run
 
 - The properties `robust.raster.keys-answer-a-notice` and `robust.raster.notice-lies-over-its-window` with
-  their pins and 4 planted defects, and the properties of the other dialogs.
+  their pins and 5 planted defects, and the properties of the other dialogs.
 - The replay `notice-answers` on CLX and SDL2, three times each: Return, Escape, End and keys without a
-  box, and the place over the frame and over a window of another frame. No window manager ran.
+  box, and the place over the frame and over a window of another frame. The same with openbox, where the
+  owner of each notice is checked too, and `window-kinds` with openbox.
 - The replays `frame-colors`, `keyboard-after-dialog` and `dialogs-leave-no-window` on both backends.
 - Not run: the whole suites, the unit tests and the other replays.

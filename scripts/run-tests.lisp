@@ -96,6 +96,7 @@
                     (load-and-run-suite "drei-mcclim/test" "DREI-TESTS")
                     (load-and-run-suite "scigraph/test" "SCIGRAPH.TEST")
                     (load-and-run-suite "clouseau/test" "CLOUSEAU.TEST")
+                    (load-and-run-suite "mcclim-dot/test-core" "MCCLIM-DOT.TEST-CORE")
                     (load-and-run-suite "mcclim/test-manual" "MANUAL-TESTS"))))
   (format t "~&Peak memory of the SBCL process: ~A~%" (peak-memory))
   (with-open-file (stream (uiop:getenv "MCCLIM_SKIPPED")

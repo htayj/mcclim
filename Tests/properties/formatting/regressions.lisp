@@ -297,6 +297,10 @@
   formatting.indenting.keeps-line-heights
   0 nil nil ((:large)) ((:text "a")))
 
+(define-regression formatting.indenting.keeps-line-heights.large-letters-after-small-ones
+    formatting.indenting.keeps-line-heights
+  0 nil ((:text "a")) ((:text "b") (:large)) ((:text "c")))
+
 (define-regression formatting.graph.one-root-is-a-list-of-one.options-are-passed-on
     formatting.graph.one-root-is-a-list-of-one
   (:graph (:node 10 5) (:node 20 8 0) (:node 7 9 0)) :tree :vertical t 33 2 nil)
@@ -364,3 +368,57 @@
           (:row (:cell "ab" :left :top) (:cell (:box 9 20) :right :center))
           (:row (:cell (:box 30 8) :left :bottom) (:cell "abc" :center :top)))
   :content nil)
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-row.underline
+  formatting.table.lines-follow-the-text-inside-a-row
+  :underline ("ab" "cde" "a") 10 nil)
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-row.crossout-beside-an-empty-cell
+  formatting.table.lines-follow-the-text-inside-a-row
+  :crossout ("ab" "cde" "a") 10 t)
+
+(define-regression formatting.table.rows-of-an-own-class-are-laid-out.two-rows
+  formatting.table.rows-of-an-own-class-are-laid-out
+  (:table (:options 5 5 nil)
+          (:row (:cell "ab" :left :top) (:cell (:box 9 20) :right :center))
+          (:row (:cell (:box 30 8) :left :bottom) (:cell "abc" :center :top))))
+
+(define-regression formatting.indenting.keeps-line-heights.table-in-two-indentations
+    formatting.indenting.keeps-line-heights
+  53 0 ((:text "aacaaa") (:table 1)) ((:table 1) (:table 1) (:text "a")) ((:fresh) (:large)))
+
+(define-regression formatting.indenting.text-that-ends-at-the-margin-stays.table-in-two-indentations
+    formatting.indenting.text-that-ends-at-the-margin-stays
+  0 "a" ((:table 2)))
+
+(define-regression formatting.indenting.text-that-ends-at-the-margin-stays.after-a-table
+    formatting.indenting.text-that-ends-at-the-margin-stays
+  nil "a" ((:table 2)))
+
+(define-regression formatting.filling.indentation-moves-the-lines.fill-in-an-indentation
+    formatting.filling.indentation-moves-the-lines
+  1 154 t ((:large "ac a ") (:table 1) (:presented "aac aaa ") (:presented "aaaa aaa a ")))
+
+(define-regression formatting.filling.indentation-moves-the-lines.indentation-in-a-fill
+    formatting.filling.indentation-moves-the-lines
+  24 130 nil ((:large "a aa aa ") (:text "aaa ")))
+
+(define-regression formatting.filling.breaks-between-words-of-two-sizes.large-word-breaks-the-line
+    formatting.filling.breaks-between-words-of-two-sizes
+  130 ((:text "aaaaaa bbbbbb ") (:large "aa ") (:text "c ")))
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-table.table
+  formatting.table.lines-follow-the-text-inside-a-table
+  :underline :table ("ab" "cde") 10)
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-table.nested
+  formatting.table.lines-follow-the-text-inside-a-table
+  :crossout :nested ("ab" "cde") 10)
+
+(define-regression formatting.table.lines-follow-the-text-inside-a-table.column
+  formatting.table.lines-follow-the-text-inside-a-table
+  :underline :column ("ab" "cde") 10)
+
+(define-regression formatting.indenting.lines-have-the-height-of-their-text.large-letters-inside
+    formatting.indenting.lines-have-the-height-of-their-text
+  (:indented :presented) ((:text "a ")) ((:large "b ") (:newline)) ((:text "c ") (:newline)))

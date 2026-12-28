@@ -424,7 +424,9 @@
                                        :border-width 2)))))))))
 
 (defun scroll-bar/update-display (scroll-bar)
-  (dispatch-repaint scroll-bar +everywhere+))
+  (if *changed-scroll-bars*
+      (pushnew scroll-bar (first *changed-scroll-bars*))
+      (dispatch-repaint scroll-bar +everywhere+)))
 
 ;;;; SETF :after methods
 

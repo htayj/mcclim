@@ -374,6 +374,7 @@ interface management system."
                                            (:file "layouts")
                                            (:file "redefinition")
                                            (:file "dialogs")
+                                           (:file "menus")
                                            (:file "processes")))
                              (:module "backend"
                               :serial t
