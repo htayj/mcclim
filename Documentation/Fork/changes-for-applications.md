@@ -404,6 +404,8 @@ and raster images are for output.
 
 - Frames may be started and ended in several processes at once.
 - A predicate used by `event-peek` may itself use the queue. If the head changes, the test may run again.
+- An input history no longer holds its lock while comparing entries or testing what to yank.
+  The comparison or test may run again if another process changes the history.
 - A new text style, foreground or output history of a stream counts for all processes.
 
 # Part 3: new functions and options

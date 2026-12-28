@@ -125,7 +125,8 @@ interface management system."
                              (:module "locks"
                               :serial t
                               :components ((:file "ports")
-                                           (:file "queues")))
+                                           (:file "queues")
+                                           (:file "input")))
                              (:file "text-formatting")
                              (:file "text-styles")
                              (:file "setf-star")
