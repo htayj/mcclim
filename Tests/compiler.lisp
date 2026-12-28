@@ -16,6 +16,6 @@
   "If this fails, SBCL compiles LOSE-BINDING rightly. This test and the report on it can go then."
   (is (plusp (call-in-own-process
               (lambda ()
-                (let ((before (sb-kernel:binding-stack-usage)))
+                (let ((before (sb-kernel::binding-stack-usage)))
                   (lose-binding t 1)
-                  (- before (sb-kernel:binding-stack-usage))))))))
+                  (- before (sb-kernel::binding-stack-usage))))))))

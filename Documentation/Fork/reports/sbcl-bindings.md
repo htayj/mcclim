@@ -16,9 +16,9 @@ port. The cause is a compiler bug, not the end of the port. This program shows i
 (sb-thread:join-thread
  (sb-thread:make-thread
   (lambda ()
-    (let ((before (sb-kernel:binding-stack-usage)))
+    (let ((before (sb-kernel::binding-stack-usage)))
       (lose-binding t 1)
-      (- before (sb-kernel:binding-stack-usage))))))
+      (- before (sb-kernel::binding-stack-usage))))))
 ```
 
 The result is 16, one special binding, and must be 0. The thread loses a binding of one of its
