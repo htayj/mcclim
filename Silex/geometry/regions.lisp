@@ -63,15 +63,11 @@
 
   (defmethod make-load-form ((object everywhere-region) &optional env)
     (declare (ignore env))
-    `(let ((region (make-instance 'everywhere-region)))
-       (defconstant +everywhere+ region)
-       region))
+    '(symbol-value '+everywhere+))
 
   (defmethod make-load-form ((object nowhere-region) &optional env)
     (declare (ignore env))
-    `(let ((region (make-instance 'nowhere-region)))
-       (defconstant +nowhere+ region)
-       region))
+    '(symbol-value '+nowhere+))
 
   (defmethod region-equal ((r1 everywhere-region) (r2 everywhere-region))
     (declare (ignore r1 r2))
