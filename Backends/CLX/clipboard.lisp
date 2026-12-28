@@ -433,8 +433,9 @@
              (return)
         finally (request-next-target port window box action)))
 
-;;; With the steps as local functions that leave this one, SBCL 2.6.8 removes the binding of the
-;;; handlers twice, which ends the event process in a memory fault when it leaves its loop.
+;;; NEGOTIATE-TARGETS and INTERNALIZE-TARGET both end with REQUEST-NEXT-TARGET. If these are local
+;;; functions here, SBCL 2.6.8 removes the binding of the handlers twice, and the event process ends
+;;; in a memory fault when it leaves its loop.
 (defun process-selection-notify (port window target property box time)
   (let ((refusedp (member property '(nil :none))))
     (when-let ((action (if refusedp
