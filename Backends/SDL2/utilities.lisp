@@ -433,7 +433,8 @@ being terminated, and the requests come from their cleanup."
          (defun ,name (,@args &key ((:synchronize ,sync) nil))
            (cond
              ((sdl2-thread-p)
-              (handle-sdl2-event ,event-type ,user-data-no-sync))
+              (call-with-port (lambda ()
+                                (handle-sdl2-event ,event-type ,user-data-no-sync))))
              (*connection-lost-p*
               (error 'sdl2-connection-lost))
              ((sdl2-loop-ended-p *initialized-p*)

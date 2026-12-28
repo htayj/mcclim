@@ -174,6 +174,7 @@ the window manager. Without one, X would give the keyboard to nobody."
 (define-sdl2-request destroy-window (mirror)
   (unless (sdl2-resource-deallocated-p mirror)
     (release-held-buttons mirror)
+    (forget-last-position mirror)
     (pass-keyboard-on mirror))
   (free-sdl2-resource mirror)
   nil)
