@@ -43,22 +43,28 @@
 
 (define-condition test-open-failed (error) ())
 
-(defun check-port-waiters (fail-first)
+(defun check-port-waiters (fail-first &optional end-first-waiter)
   (let ((path (lock-test-path))
         (waiting (sb-thread:make-semaphore))
         (waiters '())
         (threads '())
+        (ended nil)
         (first nil))
     (flet ((watch-wait (function cv lock &rest args)
              (when (and (eq lock climi::*all-ports-lock*)
                         (not (member (clim-sys:current-process) waiters)))
                (push (clim-sys:current-process) waiters)
                (sb-thread:signal-semaphore waiting))
-             (apply function cv lock args))
+             (multiple-value-prog1 (apply function cv lock args)
+               (when (and end-first-waiter (eq lock climi::*all-ports-lock*) (not ended))
+                 (setf ended t)
+                 (throw 'end-waiter :ended))))
            (open-first ()
              (loop repeat 3 do
                (push (start-own-process
-                      (lambda () (multiple-value-list (find-port :server-path path))))
+                      (lambda ()
+                        (catch 'end-waiter
+                          (multiple-value-list (find-port :server-path path)))))
                      threads))
              (loop repeat 3 do
                (unless (sb-thread:wait-on-semaphore waiting :timeout 5)
@@ -69,9 +75,11 @@
            (progn
              (handler-case (setf first (find-port :server-path path :during-open #'open-first))
                (test-open-failed () (is (not (null fail-first)))))
-             (let* ((answers (loop for thread in threads
+             (let* ((results (loop for thread in threads
                                    collect (join-own-process thread :timeout 5)))
+                    (answers (remove :ended results))
                     (winner (or first (caar answers))))
+               (is (= (if end-first-waiter 1 0) (count :ended results)))
                (is (every #'consp answers))
                (is (every (lambda (answer) (eq winner (car answer))) answers))
                (is (= (if fail-first 1 0) (count nil answers :key #'second)))))
@@ -89,6 +97,9 @@
 
 (test locks.three-waiters-after-error
   (check-port-waiters t))
+
+(test locks.first-waiter-unwinds
+  (check-port-waiters nil t))
 
 (test locks.port-lost-before-publication
   (let* ((path (lock-test-path))

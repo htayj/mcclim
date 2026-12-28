@@ -73,7 +73,9 @@ itself. Also checked by this suite: competing openers, a throw and early loss of
 
 The first port cases alone passed all 6 checks after the change. The follow-up uses the
 CLIM-SYS condition functions and stops three callers just as they wait on one reservation,
-with the first constructor either returning normally or signalling an error.
+with the first constructor either returning normally or signalling an error. A third case
+unwinds the first caller just after it wakes. The notification of the next waiter must be
+in the cleanup, or the remaining callers may never learn that the port is ready.
 
 ## A queue predicate can wait for a producer
 

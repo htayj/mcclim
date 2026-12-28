@@ -46,9 +46,10 @@
 
 (defun wait-for-port-opening (opening)
   (let ((ready (port-opening-ready opening)))
-    (loop while (member opening *opening-ports*)
-          do (condition-wait ready *all-ports-lock*))
-    (condition-notify ready)))
+    (unwind-protect
+         (loop while (member opening *opening-ports*)
+               do (condition-wait ready *all-ports-lock*))
+      (condition-notify ready))))
 
 (defun find-or-open-port (server-path class initargs)
   ;; An opener can join the old event process, which needs the registry to forget
