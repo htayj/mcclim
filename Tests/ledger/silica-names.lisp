@@ -273,6 +273,23 @@
       (is (equal (if store '((0) (1) (2)) '(nil nil nil))
                  (mapcar #'sb-ext:weak-pointer-value pointers))))))
 
+(test ledger.clipping-record-lets-go-of-its-stream
+  "A program that keeps the record of a clipping region does not keep the window."
+  (let ((pointer nil) (record nil))
+    (call-in-own-process
+     (lambda ()
+       (with-output-to-drawing-stream (stream :raster :pattern :width 40 :height 40)
+         (setf pointer (sb-ext:make-weak-pointer stream))
+         (with-output-to-output-record (stream)
+           (with-drawing-options (stream :clipping-region (make-rectangle* 10 10 20 20))
+             (draw-rectangle* stream 0 0 10 10)
+             (setf record (stream-current-output-record stream))))
+         (clear-output-record record))
+       nil))
+    (sb-ext:gc :full t)
+    (is (typep record 'climi::clipping-output-record))
+    (is (null (sb-ext:weak-pointer-value pointer)))))
+
 (test ledger.gadget-readers
   (is (eql 3 (silica:gadget-visible-items (make-instance 'list-pane :visible-items 3))))
   (is (null (silica:gadget-visible-items (make-instance 'list-pane))))

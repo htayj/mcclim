@@ -2391,7 +2391,16 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
 (defclass clipping-output-record (standard-tree-output-record)
   ((clipping-region :initarg :clipping-region :type region
                     :accessor graphics-state-clip)
-   (stream :initarg :stream :initform nil :reader clipping-output-record-stream)))
+   (recorded-native :initarg :recorded-native :initform nil :reader recorded-native
+                    :documentation "PIXEL-TRANSFORMATION of the stream when it was recorded.")))
+
+(defgeneric pixel-transformation (sheet)
+  (:documentation "The transformation from SHEET to its pixels, or NIL if it has none.")
+  (:method (sheet)
+    (when (and (typep sheet 'basic-sheet) (sheet-mirrored-ancestor sheet))
+      (let ((native (sheet-native-transformation sheet)))
+        (when (invertible-transformation-p native)
+          native)))))
 
 (defmethod replay-output-record ((record clipping-output-record) stream
                                  &optional region (x-offset 0) (y-offset 0))
@@ -2424,23 +2433,19 @@ less than a pixel apart, and NATIVE takes them to the window."
                       (min (ceiling (- clip-end 1/2)) (ceiling (- shape-end 1/256))))))
             (and (common-p cx1 cx2 sx1 sx2) (common-p cy1 cy2 sy1 sy2)))))))
 
-(defun shade-in-clip (clip shape sheet)
-  "The part of CLIP where SHEET may show pixels of SHAPE, which lies outside of CLIP. A pixel
-shows a shape that covers it in part if the center of the pixel is in the clipping region."
-  (if (and (typep sheet 'basic-sheet) (sheet-mirrored-ancestor sheet))
-      (let ((native (sheet-native-transformation sheet)))
-        (multiple-value-bind (mxx mxy myx myy)
-            (get-transformation (invert-transformation native))
-          (let* ((dx (/ (+ (abs mxx) (abs mxy)) 2))
-                 (dy (/ (+ (abs myx) (abs myy)) 2))
-                 (shade (with-bounding-rectangle* (x1 y1 x2 y2) shape
-                          (region-intersection clip (make-bounding-rectangle
-                                                     (- x1 dx) (- y1 dy) (+ x2 dx) (+ y2 dy))))))
-            (if (and (not (region-equal shade +nowhere+))
-                     (shows-pixels-of-p clip (bounding-rectangle shape) native))
-                shade
-                +nowhere+))))
-      +nowhere+))
+(defun shade-in-clip (clip shape native)
+  "The part of CLIP where pixels of SHAPE may show, which lies outside of CLIP. A pixel shows a
+shape that covers it in part if the center of the pixel is in the clipping region."
+  (multiple-value-bind (mxx mxy myx myy) (get-transformation (invert-transformation native))
+    (let* ((dx (/ (+ (abs mxx) (abs mxy)) 2))
+           (dy (/ (+ (abs myx) (abs myy)) 2))
+           (shade (with-bounding-rectangle* (x1 y1 x2 y2) shape
+                    (region-intersection clip (make-bounding-rectangle
+                                               (- x1 dx) (- y1 dy) (+ x2 dx) (+ y2 dy))))))
+      (if (and (not (region-equal shade +nowhere+))
+               (shows-pixels-of-p clip (bounding-rectangle shape) native))
+          shade
+          +nowhere+))))
 
 (defun fixup-clip-rectangle-edges* (self)
   (let ((clip (graphics-state-clip self)))
@@ -2448,7 +2453,10 @@ shows a shape that covers it in part if the center of the pixel is in the clippi
       (let* ((clip (bounding-rectangle clip))
              (visible (region-intersection clip self)))
         (when (and (region-equal visible +nowhere+) (not (null-bounding-rectangle-p self)))
-          (setf visible (shade-in-clip clip self (clipping-output-record-stream self))))
+          (when-let ((native (if-let ((sheet (find-output-record-sheet self)))
+                               (pixel-transformation sheet)
+                               (recorded-native self))))
+            (setf visible (shade-in-clip clip self native))))
         (setf (rectangle-edges* self) (bounding-rectangle* visible))))))
 
 (defmethod recompute-extent-for-new-child :after
