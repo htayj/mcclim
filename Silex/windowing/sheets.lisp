@@ -946,10 +946,17 @@ that its mirror was mapped or unmapped.")
   (when (and (sheet-direct-mirror sheet)
              (not (eq sheet *visibility-event-sheet*)))
     (when-let ((port (port sheet)))
-      (cond ((%sheet-mirror-enabled-p sheet)
-             (enable-mirror port sheet))
-            ((not new-value)
-             (disable-mirror port sheet))))))
+      (let ((done nil))
+        (unwind-protect
+             (progn
+               (cond ((%sheet-mirror-enabled-p sheet)
+                      (enable-mirror port sheet))
+                     ((not new-value)
+                      (disable-mirror port sheet)))
+               (setf done t))
+          ;; The window is as before, and the next request must not count as fulfilled.
+          (unless done
+            (setf (slot-value sheet 'enabled-p) (not new-value))))))))
 
 (defmethod (setf sheet-pretty-name) :after (new-name (sheet mirrored-sheet-mixin))
   (when-let ((port (port sheet)))

@@ -1034,7 +1034,8 @@ Another error stays with the program, but the window that shows errors is gone w
           (if (typep stream 'interactor-pane)
               (format stream "~&Command aborted.~&")
               (beep stream))))
-      value))
+      ;; The command may have changed what the panes show before it was aborted.
+      (or value abortedp)))
   (:method ((frame application-frame) stream &key prompt)
     (declare (ignore prompt))
     (when-let ((command (read-frame-command frame :stream stream)))
@@ -1351,12 +1352,18 @@ accept this one as input."))
     (when (eq old-value :disowned)
       (error "Cannot enable the disowned frame ~S." frame))
     (setf (slot-value frame 'state) :enabled)
-    (ecase old-value
-      (:disabled
-       (note-frame-enabled (frame-manager frame) frame))
-      (:shrunk
-       (note-frame-deiconified (frame-manager frame) frame))
-      (:enabled))
+    (let ((done nil))
+      (unwind-protect
+           (progn
+             (ecase old-value
+               (:disabled
+                (note-frame-enabled (frame-manager frame) frame))
+               (:shrunk
+                (note-frame-deiconified (frame-manager frame) frame))
+               (:enabled))
+             (setf done t))
+        (when (and (not done) (eq (frame-state frame) :enabled))
+          (setf (slot-value frame 'state) old-value))))
     (frame-state frame)))
 
 (defmethod disable-frame ((frame application-frame))

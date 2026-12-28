@@ -345,6 +345,8 @@ and raster images are for output.
 - An emptied field keeps its value; an emptied string field is `""`. (G)
 - A command from `execute-command-in-frame` asks for the arguments that are missing, and a disabled one
   is executed at once and does not wait for the next command. (G)
+- Panes with the display time `:command-loop` are displayed again also after an aborted command. They
+  showed the old state until the next command.
 - `destroy-frame` does nothing for a frame without a frame manager. It was an error.
 - `notify-user`, `frame-manager-select-file` and `accepting-values` with a `:frame-manager` leave no
   frame behind. Each call kept its closed window for as long as the program ran.

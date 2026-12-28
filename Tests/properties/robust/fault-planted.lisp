@@ -279,3 +279,38 @@
     (:suite :mcclim.properties.robust :function climi::beside-menu-p)
   (lambda (sheet)
     (and climi::*press-beside-menu* (eq (pane-frame sheet) *application-frame*))))
+
+(define-planted-defect robust.aborted-commands-are-not-displayed
+    (:suite :mcclim.properties.robust :function climi::invoke-at-command-level)
+  (lambda (frame continuation)
+    (values (call-original frame continuation) nil)))
+
+(define-planted-defect robust.refused-windows-count-as-shown
+    (:suite :mcclim.properties.robust
+     :method ((setf sheet-enabled-p) :after (t mirrored-sheet-mixin)))
+  (lambda (enabled sheet)
+    (when (and (sheet-direct-mirror sheet)
+               (not (eq sheet climi::*visibility-event-sheet*)))
+      (if enabled
+          (climb:enable-mirror (port sheet) sheet)
+          (climb:disable-mirror (port sheet) sheet)))))
+
+(define-planted-defect robust.failed-layouts-stay-open
+    (:suite :mcclim.properties.robust
+     :method (climi::call-with-only-layout (climi::top-level-sheet-pane t t)))
+  (lambda (sheet size function)
+    (declare (ignore size))
+    (unless (climi::layout-process sheet)
+      (setf (climi::layout-process sheet) (clim-sys:current-process))
+      (funcall function)
+      (setf (climi::layout-process sheet) nil))))
+
+(define-planted-defect robust.frames-without-space-stay-adopted
+    (:suite :mcclim.properties.robust
+     :method (adopt-frame :around (climi::standard-frame-manager
+                                   climi::standard-application-frame)))
+  (lambda (manager frame)
+    (handler-bind ((error (lambda (condition)
+                            (declare (ignore condition))
+                            (setf (climi::%frame-manager frame) nil))))
+      (call-original manager frame))))
