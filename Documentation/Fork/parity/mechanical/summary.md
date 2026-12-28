@@ -23,9 +23,9 @@ the most serious of its findings. The ledger keeps every finding.
 | `exported-elsewhere` | 0 | 10 | matches, but is exported from another package than the spec's |
 | `keywords-unnamed` | 3 | 20 | accepts the spec's keywords without naming them in an argument list |
 | `genera-agrees` | 54 | 0 | differs from the spec, or takes more than it, as CLIM 2 on Genera does, which decides |
-| `extended` | 39 | 51 | accepts every call the spec allows, and more |
+| `extended` | 38 | 51 | accepts every call the spec allows, and more |
 | `optional-absent` | 3 | 0 | the spec recommends it and does not require it |
-| `conforms` | 1388 | 1234 | present, exported and matching in every measured respect |
+| `conforms` | 1389 | 1234 | present, exported and matching in every measured respect |
 | Total | 1512 | 1512 |  |
 
 ## By kind
