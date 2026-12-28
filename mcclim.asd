@@ -128,6 +128,7 @@ interface management system."
                                            (:file "queues")
                                            (:file "input")
                                            (:file "finish")
+                                           (:file "finish-limits")
                                            (:file "output")))
                              (:file "text-formatting")
                              (:file "text-styles")

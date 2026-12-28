@@ -133,6 +133,15 @@ case. Two dynamic bindings now identify the critical regions. Neither process wa
 the other while it holds a mirror or is itself performing a flush. The history cycle check
 below does not try to track the mirror mutex or waits on condition variables.
 
+### A flush that keeps asking for another
+
+The owner can call a layout method that writes and flushes on every pass. On `9aeec2427`
+the guard in `Tests/locks/finish-limits.lisp` stopped that layout after 40 calls, and a
+flush that only asked for another empty flush went past 30. For a pass requested solely
+by the owner, the stream now checks whether it needs layout, scrolling or painting. No
+work ends the repetition. After 20 repeats with more work, `climi::endless-stream-finish`
+names the pane. Work requested by another process does not count towards this limit.
+
 ## Nested displays
 
 An `updating-output` body edits records that are still attached to a live tree. Unlocking

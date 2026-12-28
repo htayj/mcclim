@@ -161,7 +161,22 @@
       (change-space-requirements stream)))
 
 (defstruct (finish-pass (:copier nil))
-  paint-p waiters result)
+  paint-p waiters result (owner-only-p t))
+
+(defparameter *most-finishes-within-finishes* 20)
+
+(define-condition endless-stream-finish (error)
+  ((stream :initarg :stream :reader endless-finish-stream))
+  (:report (lambda (condition stream)
+             (format stream "Every flush of ~S requests another one."
+                     (endless-finish-stream condition)))))
+
+(defun finish-work-p (stream)
+  (with-stream-history-locked (stream :read)
+    (or (needs-layout-p stream)
+        (needs-scroll-p stream)
+        (and (not (painted-later-p stream))
+             (not (region-equal (stream-dirty-region stream) +nowhere+))))))
 
 (defun finish-pass-ended (pass result)
   (when pass
@@ -176,13 +191,16 @@
   (let ((lock (immediate-repainiting-mixin-lock stream))
         (process (current-process))
         (mine nil)
-        (pass nil))
+        (pass nil)
+        (repeats 0))
     (with-slots (finish-owner pending-finish) stream
       (unwind-protect
            (progn
              (with-lock-held (lock)
                (loop while finish-owner do
                  (let ((next (or pending-finish (setf pending-finish (make-finish-pass)))))
+                   (unless (eq process finish-owner)
+                     (setf (finish-pass-owner-only-p next) nil))
                    (unless (painted-later-p stream)
                      (setf (finish-pass-paint-p next) t))
                    (when (or (eq process finish-owner) *deferred-repaints*
@@ -200,7 +218,13 @@
                        (if (and pass (finish-pass-paint-p pass))
                            (remove stream *streams-painted-later*)
                            *streams-painted-later*)))
-                 (funcall function))
+                 (cond ((or (null pass) (not (finish-pass-owner-only-p pass)))
+                        (setf repeats 0)
+                        (funcall function))
+                       ((finish-work-p stream)
+                        (when (> (incf repeats) *most-finishes-within-finishes*)
+                          (error 'endless-stream-finish :stream stream))
+                        (funcall function))))
                (with-lock-held (lock)
                  (finish-pass-ended pass :done)
                  (setf pass (shiftf pending-finish nil))

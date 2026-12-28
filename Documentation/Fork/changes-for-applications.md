@@ -275,6 +275,8 @@ and raster images are for output.
 - **If another flush is active on the pane**, a `finish-output` from inside any flush or
   while holding a mirror or output history leaves work for that flush rather than waiting
   for the new output to be shown. (own)
+- **A flush that keeps requesting another flush** stops if there is nothing to do, and signals
+  `climi::endless-stream-finish` if it needs more than 20 consecutive repeats of its own. (own)
 - **One process at a time lays out a frame.** (own)
   - Before: two processes could do it at once and mix up the sizes.
   - Now: if another process is at it, `change-space-requirements` returns at once, and the new size
