@@ -371,6 +371,48 @@ Return what each dialog returned, the outermost first."
 (define-regression robust.raster.dialog-of-a-button-ends.outer-changes
   robust.raster.dialog-of-a-button-ends (:own-window :pane :pane) :exit t)
 
+(define-planted-defect robust.inner-dialog-waits-for-the-outer-one
+    (:suite :mcclim.properties.robust :function climi::call-beside-av-actions)
+  (lambda (function)
+    (funcall function)))
+
+(defun show-leave-button (frame stream)
+  (accept-values-command-button (stream :query-identifier 'leave) "Leave"
+    (frame-exit frame)))
+
+(define-application-frame left-by-button-frame () ()
+  (:menu-bar nil)
+  (:command-table (left-by-button-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (fields climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer show-leave-button)))
+  (:layouts (default fields)))
+
+(defproperty robust.raster.frame-of-a-dialog-button-has-its-own-dialogs ()
+    (:suite :mcclim.properties.robust :cost :heavy)
+  "A button of a dialog runs a frame, and a button of a dialog pane in that frame ends it."
+  (call-with-inline-dialog-pane
+   (lambda (pane window)
+     (declare (ignore window))
+     (let ((manager (frame-manager *application-frame*)) (outer nil) (left nil))
+       (queue-in-pane pane (lambda ()
+                             (press-dialog-button outer 'more)
+                             (press-dialog-button outer '(av :exit))))
+       (holds (listp (ending-dialog
+                       (accepting-values (pane)
+                         (setf outer pane)
+                         (accept-values-command-button (pane :query-identifier 'more) "More"
+                           (let* ((frame (make-application-frame 'left-by-button-frame
+                                                                 :frame-manager manager))
+                                  (fields (find-pane-named frame 'fields)))
+                             (queue-in-pane fields (lambda () (press-dialog-button fields 'leave)))
+                             (ending-dialog (run-frame-top-level frame)
+                                            (setf left t))))))))
+       (holds left)))))
+
+(define-regression robust.raster.frame-of-a-dialog-button-has-its-own-dialogs.pin
+  robust.raster.frame-of-a-dialog-button-has-its-own-dialogs)
+
 ;;; The keys that end a dialog
 
 (defun gen-exit-boxes ()

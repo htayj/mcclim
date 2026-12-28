@@ -406,10 +406,16 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
 ;;; focus manager schedules it to be started after the old one finishes. What waits is
 ;;; done in the order in which it came. A dialog that would be opened is left out if
 ;;; something else came after it, because that would have closed it.
+;;;
+;;; An action may run another dialog. That one has actions of its own, or its exit buttons would wait
+;;; for the action that waits for them.
 
 (defvar *av-dialog-query* nil)
 (defvar *av-active-query* nil)
 (defvar *av-queued-actions* '()) ; lists (object continuation opens-dialog-p), first to last
+
+(defvar *av-waiting-dialogs* '()
+  "Lists of a dialog whose action runs another dialog or frame, and what was queued for it since.")
 
 (defvar *av-resynchronize-p*)
 (defvar *av-forced-resync-p*)
@@ -428,41 +434,64 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
                (setf *av-active-query* query)
                (funcall continuation)))))
 
+(defun av-query-dialog (query)
+  (typecase query
+    (accept-values-query (query-stream query))
+    (accept-values-mixin query)
+    (otherwise *accepting-values-stream*)))
+
+(defun call-beside-av-actions (function)
+  "Call FUNCTION, which may run a dialog or a frame. Its actions do not wait for the one that runs
+now. What is asked of the dialog of that one is done after it."
+  (if (null *av-active-query*)
+      (funcall function)
+      (let ((waiting (list (av-query-dialog *av-active-query*))))
+        (unwind-protect
+             (let ((*av-waiting-dialogs* (cons waiting *av-waiting-dialogs*))
+                   (*av-active-query* nil)
+                   (*av-queued-actions* '())
+                   (*av-query-event* nil))
+               (funcall function))
+          (appendf *av-queued-actions* (rest waiting))))))
+
+(defmethod run-frame-top-level :around ((frame standard-application-frame) &key)
+  (call-beside-av-actions #'call-next-method))
+
+(defun call-with-av-focus (query continuation exit-fn modifyp resyncp opens-dialog-p)
+  (let ((waiting (assoc (av-query-dialog query) *av-waiting-dialogs*)))
+    (if (or waiting *av-active-query*)
+        (let* ((event *av-query-event*)
+               (action (list query
+                             (lambda ()
+                               (let ((*av-query-event* event))
+                                 (orf *av-resynchronize-p* modifyp)
+                                 (orf *av-forced-resync-p* resyncp)
+                                 (funcall continuation)))
+                             opens-dialog-p)))
+          (cond (waiting
+                 (appendf (rest waiting) (list action)))
+                (t
+                 (appendf *av-queued-actions* (list action))
+                 (when (and exit-fn (typep *av-active-query* 'accept-values-query))
+                   (funcall exit-fn *av-active-query*)))))
+        ;; FIXME when cells are redisplayed, then we try to change space
+        ;; requirements to contain the pristine viewport. -- jd 2026-03-20
+        (changing-no-space-requirements ()
+          (let ((*av-active-query* query)
+                (*av-queued-actions* '())
+                (*av-updated-queries* '())
+                (*av-resynchronize-p* modifyp)
+                (*av-forced-resync-p* resyncp))
+            (funcall continuation)
+            (do-queued-av-actions)
+            (let ((stream (av-query-dialog query)))
+              (if (or *av-forced-resync-p*
+                      (and *av-resynchronize-p* (resynchronize-every-pass stream)))
+                  (accept-values-resynchronize stream)
+                  (apply #'accept-values-redisplay-queries stream *av-updated-queries*))))))))
+
 (defmacro with-av-focus-manager ((query exit-fn modifyp resyncp &key opens-dialog-p) &body body)
-  (check-type query symbol)
-  (with-gensyms (active-query stream event cont)
-    `(if-let ((,active-query *av-active-query*))
-       (let ((,event *av-query-event*))
-         (flet ((,cont ()
-                  (let ((*av-query-event* ,event))
-                    (orf *av-resynchronize-p* ,modifyp)
-                    (orf *av-forced-resync-p* ,resyncp)
-                    ,@body)))
-           (setf *av-queued-actions*
-                 (append *av-queued-actions*
-                         (list (list ,query (function ,cont) ,opens-dialog-p))))
-           ,@(when exit-fn
-               `((when (typep ,active-query 'accept-values-query)
-                   (,exit-fn ,active-query))))))
-       ;; FIXME when cells are redisplayed, then we try to change space
-       ;; requirements to contain the pristine viewport. -- jd 2026-03-20
-       (changing-no-space-requirements ()
-         (let ((*av-active-query* ,query)
-               (*av-queued-actions* '())
-               (*av-updated-queries* '())
-               (*av-resynchronize-p* ,modifyp)
-               (*av-forced-resync-p* ,resyncp))
-           ,@body
-           (do-queued-av-actions)
-           (let ((,stream (typecase ,query
-                            (accept-values-query (query-stream ,query))
-                            (accept-values-mixin ,query)
-                            (otherwise *accepting-values-stream*))))
-             (if (or *av-forced-resync-p*
-                     (and *av-resynchronize-p* (resynchronize-every-pass ,stream)))
-                 (accept-values-resynchronize ,stream)
-                 (apply #'accept-values-redisplay-queries
-                        ,stream *av-updated-queries*))))))))
+  `(call-with-av-focus ,query (lambda () ,@body) #',exit-fn ,modifyp ,resyncp ,opens-dialog-p))
 
 ;;; Invoke the query to activate its dialog - open a stream, show drop-down etc.
 ;;;
