@@ -193,6 +193,12 @@
       (cffi:foreign-funcall "SDL_PumpEvents" :void)
       (setf (held-buttons pointer) 0))))
 
+(defun forget-last-position (mirror)
+  "Let the frame of MIRROR go. The pointer may never move over another window."
+  (let ((pointer (and (boundp '*sdl2-port*) (port-pointer *sdl2-port*))))
+    (when (and pointer (eq mirror (first (last-position pointer))))
+      (setf (last-position pointer) nil))))
+
 (defvar *ignore-touch-events* t)
 
 ;;; While a button is held or the mouse is captured, SDL2 sends the events to the

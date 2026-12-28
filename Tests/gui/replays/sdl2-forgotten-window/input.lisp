@@ -1,0 +1,12 @@
+(in-package "GUI-DRIVER")
+
+(defun exercise ()
+  (xd "mousemove" 100 80 "mousemove" 105 85)
+  (wait-for-log "SECOND OPEN")
+  (settle)
+  (xd "mousemove" 600 380 "mousemove" 605 385)
+  (wait-for-log "POINTER OVER SECOND")
+  (wait-for-log "SECOND CLOSED, ")
+  (when (search "REMEMBERED" (app-log))
+    (error "The pointer still refers to the window that was closed"))
+  (wait-for-log "STOPPED"))
