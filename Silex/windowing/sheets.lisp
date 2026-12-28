@@ -256,6 +256,11 @@ to ANCESTOR, which is one of them."
     (if enabled-p
         (note-sheet-enabled sheet)
         (note-sheet-disabled sheet))
+    (repaint-after-visibility-change sheet)))
+
+(defgeneric repaint-after-visibility-change (sheet)
+  (:documentation "Ask for a repaint of the place of SHEET, which was enabled or disabled.")
+  (:method ((sheet basic-sheet))
     (when-let ((mirrored-ancestor (sheet-mirrored-ancestor sheet)))
       (dispatch-repaint mirrored-ancestor
                         (transform-region (sheet-native-transformation sheet)

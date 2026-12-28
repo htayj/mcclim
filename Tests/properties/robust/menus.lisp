@@ -380,6 +380,69 @@ and the keyboard where it was."
        (layout-disown frame)
        (holds (null (sheets-port-live-windows port)))))))
 
+;;; A menu is painted once
+
+(defvar *menu-paintings*)
+
+(defmethod handle-repaint :before ((pane climi::menu-pane) region)
+  (declare (ignore region))
+  (when (boundp '*menu-paintings*)
+    (incf (getf *menu-paintings* pane 0))))
+
+(defproperty robust.null.menus-are-painted-once
+    ((count (gen-integer-in 1 60)) (below (gen-boolean)) (spacing (gen-member 0 5/2 1/3))
+     (x (gen-integer-in 0 900)) (y (gen-integer-in 0 900)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "A menu and the one below it are painted once each until they wait for input, whatever the size."
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let* ((items (loop for index below count
+                         collect (list (menu-label (list index)) :value index)))
+            (*menu-paintings* '())
+            (seen '())
+            (frame (make-application-frame 'menu-model-frame
+                                           :frame-manager (find-frame-manager :port port)))
+            (*menu-model-body*
+              (lambda (pane)
+                (sheets-server-move-pointer port 990 990)
+                (flet ((look ()
+                         (setf (robust-port-calls port) 0)
+                         (let ((window (alexandria:lastcar (open-menu-windows port))))
+                           (push (getf *menu-paintings* (menu-window-pane window) 0) seen))))
+                  (setf (sheets-port-script port)
+                        (append (when below
+                                  (list (list :paced #'look)
+                                        (reach-menu-item port 1000 (constantly nil))))
+                                (list (list :paced #'look)
+                                      (list :paced
+                                            (lambda ()
+                                              (robust-send-key
+                                               port (sheet-mirror (frame-top-level-sheet frame))
+                                               :escape)))))))
+                (hierarchical-menu-choose
+                 (if below `((,(menu-label '(1000)) :items ,items)) items)
+                 :associated-window pane :y-spacing spacing :x-position x :y-position y))))
+       (holds (not (eq :exhausted (catch 'sheets-script-exhausted
+                                    (run-frame-top-level frame)))))
+       (holds (equal (if below '(1 1) '(1)) seen))
+       (layout-disown frame)))))
+
+(define-regression robust.null.menus-are-painted-once.short
+  robust.null.menus-are-painted-once 5 nil 0 100 100)
+
+(define-regression robust.null.menus-are-painted-once.fractional-size
+  robust.null.menus-are-painted-once 5 nil 1/3 100 100)
+
+(define-regression robust.null.menus-are-painted-once.below
+  robust.null.menus-are-painted-once 5 t 5/2 100 100)
+
+(define-planted-defect robust.enabled-menu-paints-itself
+    (:suite :mcclim.properties.robust
+     :method (climi::repaint-after-visibility-change (climi::menu-unmanaged-top-level-sheet-pane)))
+  (lambda (sheet)
+    (dispatch-repaint sheet (sheet-region sheet))))
+
 ;;; Menu bars
 
 (defvar *bar-choices*)
