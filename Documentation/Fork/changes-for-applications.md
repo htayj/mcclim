@@ -123,7 +123,7 @@ and raster images are for output.
   `(clim-extensions:graph-arc-nodes)` in the drawer; it returns both. A drawer of `mcclim-dot` keeps
   its records: this holds for the methods of `draw-dot-arc`, `draw-dot-edge` and `draw-dot-label`.
   Such a drawer asks for the records itself, so calling it as a function outside of a graph is an
-  error now. Do: call `mcclim-dot::draw-dot-arc` there, with the drawer first and with the two records.
+  error now. Do: call `mcclim-dot:draw-dot-arc` there, with the drawer first and with the two records.
   With `:store-objects nil` an arc that is drawn again after the graph was laid out gets `nil` for both
   objects.
 - **After a graph the text goes on at its last line,** as after a table. (G) This holds for
