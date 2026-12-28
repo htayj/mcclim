@@ -325,7 +325,7 @@ all back and one that gives the pane its new options."
                                            :conflicts (:pane))
                  (:layouts               * :type (satisfies panes-or-layouts-specification-p)
                                            :conflicts (:pane))
-                 (:command-table         1 :type list)
+                 (:command-table         1 :type (or symbol list))
                  (:command-definer       1 :type symbol)
                  (:menu-bar              1 :type (or symbol list))
                  (:disabled-commands     *)
@@ -443,6 +443,7 @@ all back and one that gives the pane its new options."
                             (current-layout nil current-layout-p)
                             (frame-arg (gensym "FRAME-ARG")))
       (parse-define-application-frame-options options)
+    (setf command-table (alexandria:ensure-list command-table))
     (when (eq command-definer t)
       (setf command-definer
             (alexandria:symbolicate '#:define- name '#:-command)))

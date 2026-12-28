@@ -23,6 +23,11 @@
               :documentation "What the next line break passes at least.")
    (used-line :initform nil :accessor cursor-used-line
               :documentation "The place of a line that has text from before the current indentation.")
+   (line-texts :initform '() :accessor cursor-line-texts
+               :documentation "NIL, or a baseline followed by the text records whose last line is
+the current line, latest first. None of them is above that baseline.")
+   (first-baseline :initform nil :accessor cursor-first-baseline
+                   :documentation "The baseline of the first line that has ended, or NIL.")
    (placed-p :initform nil :accessor cursor-placed-p
              :documentation "Whether something else than recorded text has put the cursor in its place.")
    ;; XXX what does "cursor is active" mean?
@@ -158,7 +163,9 @@ has it."
           (#2=(cursor-position ,cursor)   #2#)
           (#3=(cursor-offset ,cursor)     #3#)
           (#4=(cursor-extent ,cursor)     #4#)
-          (#5=(cursor-line-size ,cursor)  #5#))
+          (#5=(cursor-line-size ,cursor)  #5#)
+          (#6=(cursor-line-texts ,cursor) #6#)
+          (#7=(cursor-first-baseline ,cursor) #7#))
      ,@body))
 
 (defmethod bounding-rectangle* ((cursor standard-text-cursor))

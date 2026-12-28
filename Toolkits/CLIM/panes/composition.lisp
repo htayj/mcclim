@@ -1351,6 +1351,29 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
 (defmethod pane-contents ((pane scroller-pane))
   (sheet-child (slot-value pane 'viewport)))
 
+(defmethod (setf pane-contents) (contents (pane scroller-pane))
+  (check-type contents pane)
+  (let ((viewport (slot-value pane 'viewport))
+        (old-contents (pane-contents pane)))
+    (unless (eq contents old-contents)
+      (when (sheet-parent contents)
+        (error 'sheet-already-has-parent))
+      (when (sheet-ancestor-p pane contents)
+        (error 'sheet-is-ancestor))
+      (sheet-disown-child viewport old-contents)
+      (move-sheet contents 0 0)
+      (sheet-adopt-child viewport contents)
+      (dolist (bar (list (scroller-pane-vertical-scroll-bar pane)
+                         (scroller-pane-horizontal-scroll-bar pane)))
+        (when bar
+          (setf (gadget-client bar) contents)))
+      (note-panes-exchanged pane old-contents contents)
+      (forget-space-requirements viewport)
+      (note-pane-contents-changed pane)
+      (when (sheet-grafted-p pane)
+        (display-stream-panes (pane-frame pane) contents))))
+  contents)
+
 (defun viewport-contents-extent (viewport)
   "The region that the contents of VIEWPORT cover: the output history of a stream, or a pane."
   (let ((contents (sheet-child viewport)))
@@ -1477,7 +1500,8 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
   (+ (truncate pos) (nth-value 1 (truncate ref))))
 
 (defun scroller-pane/vertical-drag-callback (pane new-value)
-  "Callback for the vertical scroll-bar of a scroller-pane."
+  "Callback for the vertical scroll-bar of a scroller-pane. The pane moves by whole pixels,
+and the scroll bar shows where it is then."
   (with-slots (viewport hscrollbar) pane
     (let ((scrollee (sheet-child viewport)))
       (when (pane-viewport scrollee)
@@ -1513,7 +1537,8 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
              (if hscrollbar
                  (align-subpixel (- (gadget-value hscrollbar)) old-x)
                  0)
-             (align-subpixel (- new-value) old-y))))))))
+             (align-subpixel (- new-value) old-y))
+            (scroller-pane/update-scroll-bars pane)))))))
 
 (defun scroller-pane/horizontal-drag-callback (pane new-value)
   "Callback for the horizontal scroll-bar of a scroller-pane."
@@ -1529,7 +1554,8 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
              (align-subpixel (- new-value) old-x)
              (if vscrollbar
                  (align-subpixel (- (gadget-value vscrollbar)) old-y)
-                 0))))))))
+                 0))
+            (scroller-pane/update-scroll-bars pane)))))))
 
 (defun scroller-pane/scroll-boundaries (viewport)
   (let* ((scrollee (sheet-child viewport))
@@ -1562,67 +1588,64 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
               (values min-y max-y thb-y cur-y)))
       (values cur-x cur-y))))
 
+(defun scroller-bar-options (pane orientation)
+  "What a scroll bar needs to scroll the contents of the scroller PANE."
+  (let ((scroll (ecase orientation
+                  (:vertical #'scroller-pane/vertical-drag-callback)
+                  (:horizontal #'scroller-pane/horizontal-drag-callback))))
+    (flet ((dragged (gadget new-value)
+             (declare (ignore gadget))
+             (funcall scroll pane new-value)))
+      (list :orientation orientation
+            :client (pane-contents pane)
+            :drag-callback #'dragged
+            :value-changed-callback #'dragged
+            :scroll-up-page-callback (lambda (bar) (scroll-page-callback bar 1))
+            :scroll-down-page-callback (lambda (bar) (scroll-page-callback bar -1))
+            :scroll-up-line-callback (lambda (bar) (scroll-line-callback bar 1))
+            :scroll-down-line-callback (lambda (bar) (scroll-line-callback bar -1))))))
+
 (defmethod initialize-instance :after ((pane scroller-pane) &key contents &allow-other-keys)
   (sheet-adopt-child pane (first contents))
   (with-slots (scroll-bar viewport vscrollbar hscrollbar) pane
     (setq viewport (first (sheet-children pane)))
     ;; make sure that we have ok options for the scroll-bar argument...
     (check-type scroll-bar scroll-bar-spec)
-    (when (member scroll-bar '(:vertical :both t))
-      (setq vscrollbar
-            (make-pane 'scroll-bar
-                       :orientation :vertical
-                       :client (sheet-child viewport)
-                       :drag-callback
-                       (lambda (gadget new-value)
-                         (declare (ignore gadget))
-                         (scroller-pane/vertical-drag-callback pane new-value))
-                       :scroll-up-page-callback
-                       (lambda (scroll-bar)
-                         (scroll-page-callback scroll-bar 1))
-                       :scroll-down-page-callback
-                       (lambda (scroll-bar)
-                         (scroll-page-callback scroll-bar -1))
-                       :scroll-up-line-callback
-                       (lambda (scroll-bar)
-                         (scroll-line-callback scroll-bar 1))
-                       :scroll-down-line-callback
-                       (lambda (scroll-bar)
-                         (scroll-line-callback scroll-bar -1))
-                       :value-changed-callback
-                       (lambda (gadget new-value)
-                         (declare (ignore gadget))
-                         (scroller-pane/vertical-drag-callback pane new-value))
-                       :min-value 0
-                       :max-value 1))
-      (sheet-adopt-child pane vscrollbar))
-    (when (member scroll-bar '(:horizontal :both t))
-      (setq hscrollbar
-            (make-pane 'scroll-bar
-                       :orientation :horizontal
-                       :client (sheet-child viewport)
-                       :drag-callback (lambda (gadget new-value)
-                                        (declare (ignore gadget))
-                                        (scroller-pane/horizontal-drag-callback pane new-value))
-                       :scroll-up-page-callback
-                       #'(lambda (scroll-bar)
-                           (scroll-page-callback scroll-bar 1))
-                       :scroll-down-page-callback
-                       #'(lambda (scroll-bar)
-                           (scroll-page-callback scroll-bar -1))
-                       :scroll-up-line-callback
-                       #'(lambda (scroll-bar)
-                           (scroll-line-callback scroll-bar 1))
-                       :scroll-down-line-callback
-                       #'(lambda (scroll-bar)
-                           (scroll-line-callback scroll-bar -1))
-                       :value-changed-callback
-                       #'(lambda (gadget new-value)
-                           (declare (ignore gadget))
-                           (scroller-pane/horizontal-drag-callback pane new-value))
-                       :min-value 0
-                       :max-value 1))
-      (sheet-adopt-child pane hscrollbar))))
+    (flet ((make-bar (orientation)
+             (let ((bar (apply #'make-pane 'scroll-bar :min-value 0 :max-value 1
+                               (scroller-bar-options pane orientation))))
+               (sheet-adopt-child pane bar)
+               bar)))
+      (when (member scroll-bar '(:vertical :both t))
+        (setq vscrollbar (make-bar :vertical)))
+      (when (member scroll-bar '(:horizontal :both t))
+        (setq hscrollbar (make-bar :horizontal))))))
+
+(defun exchange-scroll-bar (pane slot orientation bar)
+  (check-type bar (or null scroll-bar))
+  (let ((old-bar (slot-value pane slot)))
+    (unless (eq bar old-bar)
+      (when bar
+        (when (sheet-parent bar)
+          (error 'sheet-already-has-parent))
+        (apply #'reinitialize-instance bar (scroller-bar-options pane orientation)))
+      (when old-bar
+        (sheet-disown-child pane old-bar))
+      (setf (slot-value pane slot) bar)
+      (when bar
+        (sheet-adopt-child pane bar))
+      (with-slots (scroll-bar vscrollbar hscrollbar) pane
+        (setf scroll-bar (cond ((and vscrollbar hscrollbar) t)
+                               (vscrollbar :vertical)
+                               (hscrollbar :horizontal))))
+      (note-pane-contents-changed pane)))
+  bar)
+
+(defmethod (setf scroller-pane-vertical-scroll-bar) (bar (pane scroller-pane))
+  (exchange-scroll-bar pane 'vscrollbar :vertical bar))
+
+(defmethod (setf scroller-pane-horizontal-scroll-bar) (bar (pane scroller-pane))
+  (exchange-scroll-bar pane 'hscrollbar :horizontal bar))
 
 ;;; Scrolling itself
 

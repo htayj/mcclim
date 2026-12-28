@@ -177,10 +177,10 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
             for old in descriptors
             for new in new-descriptors
             for painted = (find name drawing :key #'first)
+            for own-picture = (remove name picture :key #'first :test-not #'eql)
             unless (equal old new)
-              do (holds (not (null painted)) "Pane ~D was not painted" name)
-                 (holds (subsetp (remove name picture :key #'first :test-not #'eql)
-                                 drawing :test #'nearly-equalp)
+              do (holds (if own-picture painted drawing) "Pane ~D was not painted" name)
+                 (holds (subsetp own-picture drawing :test #'nearly-equalp)
                         "Pane ~D was painted with an old value or place" name)))))
 
 (defun gen-setter-label ()
@@ -384,6 +384,225 @@ one made with NEW-DESCRIPTORS and laid out in the same window."
             (holds (equalp geometry (setter-geometry frame)))
             (holds (nearly-equalp picture (setter-picture frame))))
           (holds (typep (compose-space pane) 'space-requirement)))))))
+
+;;; The contents of a scroller, and labels around a pane
+
+(defun gen-scrolled-pane ()
+  (generator (map (lambda (pane size) (append pane size))
+                  (gen-setter-pane)
+                  (gen-member '() '(:width 300 :height 20) '(:width 20 :height 200)
+                              '(:width 250 :height 300)))))
+
+(define-application-frame scroller-setter-frame ()
+  ((contents :initarg :contents :reader setter-frame-contents)
+   (scroll-bars :initarg :scroll-bars :reader setter-frame-scroll-bars)
+   (direction :initarg :direction :reader setter-frame-direction))
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:pane (let ((panes (list (make-pane 'scroller-pane
+                                       :name :scroller :width 100 :height 80
+                                       :scroll-bars (setter-frame-scroll-bars *application-frame*)
+                                       :contents (list (make-pane
+                                                        'climi::viewport-pane
+                                                        :contents (list (make-scrolled-pane
+                                                                         *application-frame*)))))
+                            (make-pane 'push-button :label "abc" :name :beside))))
+           (ecase (setter-frame-direction *application-frame*)
+             (:row (make-pane 'hbox-pane :contents panes))
+             (:column (make-pane 'vbox-pane :contents panes))))))
+
+(defun make-scrolled-pane (frame &optional (descriptor (setter-frame-contents frame)))
+  (with-look-and-feel-realization ((frame-manager frame) frame)
+    (apply #'make-pane (first descriptor) :name :contents (rest descriptor))))
+
+(defun call-with-scroller-frame (function &rest initargs)
+  (let* ((*measured-texts* t)
+         (port (find-port :server-path '(:null)))
+         (frame (apply #'make-application-frame 'scroller-setter-frame
+                       :frame-manager (find-frame-manager :port port) initargs))
+         (*application-frame* frame))
+    (unwind-protect
+         (progn
+           (enable-frame frame)
+           (funcall function frame (setter-pane frame :scroller)))
+      (destroy-frame frame))))
+
+(defun scroller-bars (scroller)
+  (remove nil (list (silica:scroller-pane-vertical-scroll-bar scroller)
+                    (silica:scroller-pane-horizontal-scroll-bar scroller))))
+
+(defun scroller-look (frame scroller)
+  "The places of all panes in FRAME, the scroll bars, and what is drawn."
+  (let ((places '()))
+    (map-over-sheets (lambda (sheet)
+                       (push (list (type-of sheet) (layout-rectangle sheet)) places))
+                     (frame-panes frame))
+    (list places
+          (loop for bar in (scroller-bars scroller)
+                collect (list (gadget-min-value bar) (gadget-max-value bar) (gadget-value bar)
+                              (climi::scroll-bar-thumb-size bar)))
+          (setter-picture frame))))
+
+(defproperty layout.setter.scroller-contents
+    ((direction (gen-member :row :column)) (scroll-bars (gen-member t :vertical :horizontal nil))
+     (old (gen-scrolled-pane)) (new (tuple (gen-scrolled-pane) (gen-scrolled-pane)))
+     (scrolled (gen-boolean)) (other-process (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The scroller looks and scrolls like one made with the new contents."
+  (flet ((next-page (scroller)
+           (dolist (bar (scroller-bars scroller))
+             (climi::scroll-page-callback bar -1))))
+    (call-with-scroller-frame
+     (lambda (frame scroller)
+       (when scrolled
+         (scroll-extent (silica:pane-contents scroller) 40 30))
+       (let* ((size (multiple-value-list
+                     (bounding-rectangle-size (frame-top-level-sheet frame))))
+              (drawing
+                (drawn-in-setter-frame
+                 (lambda ()
+                   (let ((cell *setter-drawing*))
+                     (flet ((change ()
+                              (let ((*setter-drawing* cell) (*measured-texts* t))
+                                (dolist (descriptor new)
+                                  (setf (silica:pane-contents scroller)
+                                        (make-scrolled-pane frame descriptor))))))
+                       (if other-process
+                           (call-in-own-process #'change)
+                           (change)))))))
+              (look (scroller-look frame scroller)))
+         (holds (subsetp (remove :contents (third look) :key #'first :test-not #'eql)
+                         drawing :test #'nearly-equalp)
+                "The new contents were not painted")
+         (next-page scroller)
+         (call-with-scroller-frame
+          (lambda (fresh fresh-scroller)
+            (apply #'layout-frame fresh size)
+            (holds (nearly-equalp (scroller-look fresh fresh-scroller) look))
+            (next-page fresh-scroller)
+            (holds (nearly-equalp (scroller-look fresh fresh-scroller)
+                                  (scroller-look frame scroller))
+                   "The scroll bars do not scroll the new contents"))
+          :direction direction :scroll-bars scroll-bars :contents (second new))))
+     :direction direction :scroll-bars scroll-bars :contents old)))
+
+(defun sorted-look (frame scroller)
+  "The look of FRAME, whatever the order in which SCROLLER got its scroll bars."
+  (destructuring-bind (places bars picture) (scroller-look frame scroller)
+    (flet ((sorted (list)
+             (sort (copy-list list) #'string< :key #'prin1-to-string)))
+      (list (sorted places) bars (sorted picture)))))
+
+(defproperty layout.setter.scroll-bars
+    ((direction (gen-member :row :column))
+     (old (gen-member t :vertical :horizontal nil)) (new (gen-member t :vertical :horizontal nil))
+     (exchange (gen-boolean)) (contents (gen-scrolled-pane)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "A scroller whose bars are taken away, added or exchanged is like one made with the new ones."
+  (call-with-scroller-frame
+   (lambda (frame scroller)
+     (flet ((bar-for (orientation old-bar)
+              (cond ((not (member new (list orientation t))) nil)
+                    ((and old-bar (not exchange)) old-bar)
+                    (t (with-look-and-feel-realization ((frame-manager frame) frame)
+                         (make-pane 'scroll-bar))))))
+       (let ((size (multiple-value-list
+                    (bounding-rectangle-size (frame-top-level-sheet frame)))))
+         (setf (silica:scroller-pane-vertical-scroll-bar scroller)
+               (bar-for :vertical (silica:scroller-pane-vertical-scroll-bar scroller))
+               (silica:scroller-pane-horizontal-scroll-bar scroller)
+               (bar-for :horizontal (silica:scroller-pane-horizontal-scroll-bar scroller)))
+         (call-with-scroller-frame
+          (lambda (fresh fresh-scroller)
+            (apply #'layout-frame fresh size)
+            (holds (nearly-equalp (sorted-look fresh fresh-scroller) (sorted-look frame scroller)))
+            (dolist (scroller (list scroller fresh-scroller))
+              (dolist (bar (scroller-bars scroller))
+                (climi::scroll-page-callback bar -1)))
+            (holds (nearly-equalp (sorted-look fresh fresh-scroller) (sorted-look frame scroller))
+                   "The new scroll bars do not scroll"))
+          :direction direction :scroll-bars new :contents contents))))
+   :direction direction :scroll-bars old :contents contents))
+
+(defproperty layout.setter.viewport-region
+    ((x (gen-integer-in -20 300)) (y (gen-integer-in -20 400))
+     (size (gen-integer-in 1 50)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  "The region is what SCROLL-EXTENT shows from the same corner, and the scroll bars follow."
+  (flet ((look (function)
+           (call-with-scroller-frame
+            (lambda (frame scroller)
+              (let* ((contents (silica:pane-contents scroller))
+                     (viewport (pane-viewport contents)))
+                (funcall function contents viewport)
+                (cons (multiple-value-list
+                       (bounding-rectangle* (viewport-viewport-region viewport)))
+                      (scroller-look frame scroller))))
+            :direction :row :scroll-bars t
+            :contents '(push-button :label "abc" :width 250 :height 300))))
+    (holds (nearly-equalp (look (lambda (contents viewport)
+                                  (declare (ignore viewport))
+                                  (scroll-extent contents x y)))
+                          (look (lambda (contents viewport)
+                                  (declare (ignore contents))
+                                  (setf (viewport-viewport-region viewport)
+                                        (make-bounding-rectangle x y (+ x size) (+ y size)))))))))
+
+(define-application-frame labelled-setter-frame ()
+  ((label :initarg :label :reader setter-frame-label)
+   (scroll-bars :initarg :scroll-bars :reader setter-frame-scroll-bars)
+   (borders :initarg :borders :reader setter-frame-borders))
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:panes (output (make-clim-stream-pane
+                   :name 'output :width 100 :height 50
+                   :label (setter-frame-label *application-frame*)
+                   :scroll-bars (setter-frame-scroll-bars *application-frame*)
+                   :borders (setter-frame-borders *application-frame*)))
+          (beside :push-button :label "abc"))
+  (:layouts (default (vertically () output beside))))
+
+(defun call-with-labelled-frame (function &rest initargs)
+  (let* ((*measured-texts* t)
+         (port (find-port :server-path '(:null)))
+         (frame (apply #'make-application-frame 'labelled-setter-frame
+                       :frame-manager (find-frame-manager :port port) initargs))
+         (*application-frame* frame))
+    (unwind-protect
+         (progn
+           (enable-frame frame)
+           (funcall function frame (climi::find-pane-of-type (frame-panes frame)
+                                                            'clim-stream-pane)))
+      (destroy-frame frame))))
+
+(defun labelled-look (frame)
+  (let ((places '()))
+    (map-over-sheets (lambda (sheet)
+                       (push (list (type-of sheet) (layout-rectangle sheet)) places))
+                     (frame-panes frame))
+    (list places (setter-picture frame))))
+
+(defproperty layout.setter.window-label
+    ((old (gen-setter-label)) (new (gen-setter-label))
+     (scroll-bars (gen-member nil t :vertical)) (borders (gen-boolean)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (call-with-labelled-frame
+   (lambda (frame stream)
+     (let ((size (multiple-value-list (bounding-rectangle-size (frame-top-level-sheet frame)))))
+       (holds (equal old (window-label stream)))
+       (let ((drawing (drawn-in-setter-frame (lambda () (setf (window-label stream) new)))))
+         (holds (equal new (window-label stream)))
+         (holds (eq (equal old new) (null drawing))
+                "The label was not painted, or for nothing"))
+       (holds (null (drawn-in-setter-frame (lambda () (setf (window-label stream) new)))))
+       (let ((look (labelled-look frame)))
+         (call-with-labelled-frame
+          (lambda (fresh stream)
+            (declare (ignore stream))
+            (apply #'layout-frame fresh size)
+            (holds (nearly-equalp (labelled-look fresh) look)))
+          :label new :scroll-bars scroll-bars :borders borders))))
+   :label old :scroll-bars scroll-bars :borders borders))
 
 ;;; Deactivation
 

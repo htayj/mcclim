@@ -91,9 +91,11 @@ between them were not tested one by one, so a bisection may meet failures there.
 
 ## What applications will notice
 
-1. **A pane with `:width` or `:height` alone is now rigid.** To let it grow or
-   shrink, add `:max-width +fill+` or `:min-width`, or put it in a box as
-   `(+fill+ pane)`.
+1. **A gadget or a box with `:width` or `:height` alone is now rigid.** To let
+   it grow or shrink, add `:max-width +fill+` or `:min-width`, or put it in a
+   box as `(+fill+ pane)`. For stream panes this was changed later: the size
+   is the least size and the pane may grow, as on Genera; see
+   [pane-sizes](pane-sizes.md).
 2. **A box that is too small overflows** once its contents are at their minimum.
    Before, they shrank without a limit. Fills give way first, down to 0.
 3. **A row with a gap or fill can grow in height**, which `(horizontally ()

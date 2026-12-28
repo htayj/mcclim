@@ -329,6 +329,32 @@
                  (:adopt (holds (equal original (layout-frame-geometry frame))))))))
       (layout-discard-frame frame))))
 
+(defproperty layout.state.setter-does-it
+    ((steps (list (tuple (gen-member :enabled :disabled :shrunk) (gen-boolean)) :max-length 8)))
+    (:suite :mcclim.properties.layout :cost :stateful)
+  "(SETF FRAME-STATE) leaves the frame and its window as the function for the state does, also
+when another process calls it."
+  (flet ((states (function)
+           (let ((frame (layout-make-frame '(:leaf 0 5 9 0 5 9))))
+             (unwind-protect
+                  (progn
+                    (adopt-frame (layout-null-manager) frame)
+                    (loop for (state other-process) in steps
+                          do (if other-process
+                                 (call-in-own-process (lambda () (funcall function frame state)))
+                                 (funcall function frame state))
+                          collect (list (frame-state frame)
+                                        (and (sheet-enabled-p (frame-top-level-sheet frame)) t))))
+               (layout-discard-frame frame)))))
+    (holds (equal (states (lambda (frame state)
+                            (unless (eq state (frame-state frame))
+                              (ecase state
+                                (:enabled (enable-frame frame))
+                                (:disabled (disable-frame frame))
+                                (:shrunk (shrink-frame frame))))))
+                  (states (lambda (frame state)
+                            (holds (eq state (setf (frame-state frame) state)))))))))
+
 (defun layout-check-stays-disowned (operation used)
   (let ((frame (layout-make-frame '(:leaf 0 5 9 0 5 9))))
     (when used
@@ -469,7 +495,7 @@
                  (:compute (min extent (or limit +fill+)))
                  (t user)))
          (least (if user size 0))
-         (most (max least (cond (limit) (user size) (t +fill+)))))
+         (most (max least (or limit +fill+))))
     (list (climi::clamp size least most) least most)))
 
 (defun gen-layout-stream-options ()
@@ -990,3 +1016,72 @@ level, its state and how often its window opened, and a function that runs it ag
     (layout-run frame)
     (holds (= 1 (layout-leaving-runs frame)))
     (layout-disown frame)))
+
+;;; Stream panes with a size given alone, as CLIM on Genera lays them out: see
+;;; genera/small-window.lisp and genera/small-window-more.lisp.
+
+(define-application-frame layout-column-frame ()
+  ((specs :initarg :specs :reader layout-column-specs))
+  (:menu-bar nil)
+  (:pointer-documentation nil)
+  (:layouts (default (make-pane 'vbox-pane
+                                :contents (mapcar (lambda (options)
+                                                    (apply #'make-clim-stream-pane
+                                                           :type 'application-pane options))
+                                                  (layout-column-specs *application-frame*))))))
+
+(defun layout-column-boxes (frame)
+  "The boxes of the stream panes of FRAME from top to bottom."
+  (let ((column (layout-wrapped-pane frame 'vbox-pane)))
+    (sort (copy-list (sheet-children column)) #'< :key (lambda (box) (second (layout-rectangle box))))))
+
+(defproperty layout.stream-pane.size-alone-is-the-least-size
+    ((upper (gen-integer-in 80 400)) (lower (gen-integer-in 80 400))
+     (scroll-bars (gen-member nil :both :vertical))
+     (percent (gen-integer-in 10 200)))
+    (:suite :mcclim.properties.layout :cost :heavy)
+  (layout-call-with-frame
+   (make-application-frame 'layout-column-frame
+                           :specs `((:height ,upper :scroll-bars ,scroll-bars)
+                                    (:height ,lower :scroll-bars ,scroll-bars)
+                                    (:scroll-bars ,scroll-bars)))
+   (lambda (frame)
+     (let* ((boxes (layout-column-boxes frame))
+            (asked (mapcar (lambda (box) (nthcdr 3 (layout-requirement box))) boxes))
+            (preferred (mapcar #'first asked))
+            (least (mapcar #'second asked))
+            (natural (reduce #'+ preferred))
+            (height (round (* natural percent) 100)))
+       (flet ((heights ()
+                (mapcar (lambda (box) (fourth (layout-rectangle box))) boxes))
+              (bottoms ()
+                (mapcar (lambda (box)
+                          (destructuring-bind (x y width height) (layout-rectangle box)
+                            (declare (ignore x width))
+                            (+ y height)))
+                        boxes)))
+         (holds (equal (list upper lower) (subseq preferred 0 2)))
+         (holds (every (lambda (requirement) (>= (third requirement) +fill+)) asked))
+         (if scroll-bars
+             (holds (= (first least) (second least) (third least)))
+             (holds (equal (list upper lower) (subseq least 0 2))))
+         (holds (every (lambda (size wanted) (< (abs (- size wanted)) 1)) (heights) preferred))
+         (layout-frame frame 300 height)
+         (let ((got (heights)))
+           (when (>= height (reduce #'+ least))
+             (holds (every (lambda (bottom) (<= bottom (+ height 1))) (bottoms)))
+             (holds (every (lambda (size smallest) (>= size (- smallest 1))) got least))
+             (if (>= upper lower)
+                 (holds (>= (first got) (- (second got) 1)))
+                 (holds (>= (second got) (- (first got) 1))))
+             (when (<= height natural)
+               (let ((room (reduce #'+ (mapcar #'- preferred least)))
+                     (missing (- natural height)))
+                 (holds (every (lambda (size wanted smallest)
+                                 (< (abs (- size (- wanted (if (plusp room)
+                                                               (/ (* (- wanted smallest) missing) room)
+                                                               0))))
+                                    2))
+                               got preferred least)))))
+           (when (>= height natural)
+             (holds (every (lambda (size wanted) (>= size (- wanted 1))) got preferred)))))))))

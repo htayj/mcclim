@@ -10,4 +10,5 @@
                     (#:pn #:parse-number)
                     (#:ss #:split-sequence))
   (:export #:dot-arc-drawer
+           #:draw-dot-arc
            #:make-layout-override))

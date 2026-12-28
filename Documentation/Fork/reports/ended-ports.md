@@ -44,6 +44,13 @@ frame of the port now ends `:disowned`, without a frame manager. It can run agai
 - A request to SDL2 waited for an answer also when the loop had ended. When a program ends, the
   loop is stopped first, and then the Lisp terminates the other processes. A frame in one of them
   destroys its window during that, and waited there for ever.
+- A window went while another process painted it. On CLX the painter got a type error from a graphics
+  context that had been freed. A mirror is now destroyed between two repaints. If a repaint takes
+  longer than two seconds, the window is hidden and the end goes on. The process that repaints destroys
+  the window when it is done. The replay `window-in-use` shows it. Each backend hides the window in its
+  own way (`climi::hide-left-mirror`): the SDL2 loop still needs the port of the sheet for that.
+- Open: the process of a frame that repaints its own window waits without a limit for another one that
+  repaints it and hangs. Such a frame does not get to its end.
 
 ## The order in `destroy-port`
 

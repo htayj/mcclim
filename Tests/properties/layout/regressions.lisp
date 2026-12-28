@@ -550,6 +550,18 @@
    ((option-pane :items ("ab" "cdefg" "h") :value "h") nil nil nil))
   (nil nil nil) (nil nil (:fix :roman 14)) t nil)
 
+(define-regression layout.setter.text-style.list-beside-a-rounded-width
+    layout.setter.text-style
+  :row (toggle-button :label "abc" :value t)
+  ((toggle-button :label "abc" :value t)
+   (slider :value 3 :min-value 0 :max-value 9 :show-value-p t :label "abc")
+   (list-pane :items ("ab" "cdefg" "h") :value "h"))
+  ((:fix :roman 5) (:fix :roman 9)) 14 nil)
+
+(define-regression layout.setter.gadget-setting.box-below-its-buttons
+    layout.setter.gadget-setting
+  :orientation 2 1 (0 0) :row nil nil)
+
 (define-regression layout.colors.setters-show-at-once.cursor-of-a-field
     layout.colors.setters-show-at-once
   (((push-button :label "abc") nil nil nil)
@@ -599,3 +611,42 @@
 
 (define-regression layout.gadget.value-stays-in-its-range.new-maximum
   layout.gadget.value-stays-in-its-range :slider ((:value 20) (:max 5)))
+
+;;; The ledger of the examples in a window of 600 by 400, and the same without scroll bars.
+(define-regression layout.stream-pane.size-alone-is-the-least-size.pin-1
+  layout.stream-pane.size-alone-is-the-least-size 380 170 :both 61)
+
+(define-regression layout.stream-pane.size-alone-is-the-least-size.pin-2
+  layout.stream-pane.size-alone-is-the-least-size 380 170 nil 150)
+
+(define-regression layout.setter.scroller-contents.larger layout.setter.scroller-contents
+  :row t (push-button :label "abc")
+  ((push-button :label "abc") (push-button :label "abc" :width 250 :height 300)) nil nil)
+
+(define-regression layout.setter.scroller-contents.smaller layout.setter.scroller-contents
+  :column :vertical (push-button :label "abc" :width 250 :height 300)
+  ((push-button :label "abc") (list-pane :items ("ab" "cdefg" "h") :value "h")) t t)
+
+(define-regression layout.setter.scroller-contents.next-page layout.setter.scroller-contents
+  :row t (push-button :label "abc" :width 250 :height 300)
+  ((push-button :label "abc") (push-button :label "abc" :width 250 :height 300)) nil nil)
+
+(define-regression layout.setter.window-label.longer layout.setter.window-label
+  "a" "abcabcabcabcabcabc" t t)
+
+(define-regression layout.setter.window-label.same layout.setter.window-label
+  "abc" "abc" nil nil)
+
+(define-regression layout.setter.scroll-bars.taken-away layout.setter.scroll-bars
+  :row t :vertical nil (push-button :label "abc" :width 250 :height 300))
+
+(define-regression layout.setter.scroll-bars.exchanged layout.setter.scroll-bars
+  :column t t t (push-button :label "abc" :width 250 :height 300))
+
+(define-regression layout.setter.scroll-bars.added layout.setter.scroll-bars
+  :row nil t nil (push-button :label "abc" :width 250 :height 300))
+
+(define-regression layout.setter.viewport-region.inside layout.setter.viewport-region 40 30 10)
+
+(define-regression layout.state.setter-does-it.in-another-process layout.state.setter-does-it
+  ((:enabled t) (:shrunk t) (:enabled t) (:shrunk nil) (:disabled t) (:enabled nil)))

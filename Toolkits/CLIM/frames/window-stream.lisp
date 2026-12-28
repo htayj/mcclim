@@ -25,6 +25,8 @@
    (reader :initform nil
            :initarg :reader
            :documentation "The top level sheet whose process reads the events of this frame, or NIL.")
+   (loop-running-p :initform nil
+                   :documentation "Whether the frame has an event loop of its own that runs now.")
    stream
    pane)
   (:pane
@@ -42,6 +44,12 @@
     (sheet-event-queue reader)
     (call-next-method)))
 
+(defmethod frame-events-read-p ((frame a-window-stream))
+  (with-slots (reader loop-running-p) frame
+    (if reader
+        (frame-events-read-p (pane-frame reader))
+        loop-running-p)))
+
 (defun find-reader (input-buffer frame-manager)
   "The top level sheet of the frame with INPUT-BUFFER, if FRAME-MANAGER has one."
   (when-let ((frame (find-if (lambda (frame)
@@ -49,6 +57,37 @@
                                     (eq (frame-input-buffer frame) input-buffer)))
                              (frame-manager-frames frame-manager))))
     (frame-top-level-sheet frame)))
+
+;;; The label of a pane is a pane around it. That of a window of its own is its title too.
+
+(defun window-label-pane (window)
+  (loop for pane = (sheet-parent window) then (sheet-parent pane)
+        while (typep pane '(or viewport-pane scroller-pane label-pane))
+        when (typep pane 'label-pane)
+          return pane))
+
+(defun window-title-frame (window)
+  (when (typep window '(or window-stream top-level-sheet-pane))
+    (pane-frame window)))
+
+(defun window-label (window)
+  "The text of the option :LABEL that WINDOW was made with, or the title of a window, or NIL."
+  (if-let ((pane (window-label-pane window)))
+    (clime:label-pane-label pane)
+    (when-let ((frame (window-title-frame window)))
+      (frame-pretty-name frame))))
+
+(defun (setf window-label) (label window)
+  "Show LABEL. Nothing happens if WINDOW has no place for a label, as always on Genera."
+  (let ((pane (window-label-pane window))
+        (frame (window-title-frame window)))
+    (when (and pane (not (equal label (clime:label-pane-label pane))))
+      (setf (clime:label-pane-label pane) label))
+    (when frame
+      (let ((title (label-text label)))
+        (unless (equal title (frame-pretty-name frame))
+          (setf (frame-pretty-name frame) title)))))
+  label)
 
 (defmethod close ((stream window-stream) &key abort)
   (declare (ignore abort))
@@ -126,7 +165,8 @@
           (redisplay-frame-panes frame :force-p t)
           (clim-sys:make-process (lambda ()
                                    (let ((*application-frame* frame))
-                                     (standalone-event-loop)))
+                                     (letf (((slot-value frame 'loop-running-p) t))
+                                       (standalone-event-loop))))
                                  :name "Window Stream event loop")))
       (encapsulating-stream-stream frame))))
 

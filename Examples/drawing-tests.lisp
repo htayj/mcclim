@@ -66,7 +66,8 @@
 
 (defclass drawing-app-pane (clim-stream-pane)
   ((draw-function :initarg :draw-function :reader draw-function))
-  (:default-initargs :min-width *width* :width *width* :max-width *width*
+  (:default-initargs :draw-function '%draw-direct
+                     :min-width *width* :width *width* :max-width *width*
                      :min-height *height* :height *height* :max-height *height*
                      :display-function 'redisplay-sheet
                      :display-time :command-loop
@@ -85,7 +86,7 @@
                                                   (drawing-test-name item)))))
     (handler-bind ((serious-condition
                      (lambda (condition)
-                       (let ((description (get-frame-pane frame 'description))
+                       (let ((description (description-pane frame))
                              (name (class-name (class-of output))))
                          (with-drawing-options (description :ink +red+)
                            (format description "~&~a [~a]:~%~a~%" name (class-name (class-of condition)) condition)))
@@ -93,7 +94,7 @@
                          (return-from %call-1-test))))
                    (warning
                      (lambda (condition)
-                       (let ((description (get-frame-pane frame 'description)))
+                       (let ((description (description-pane frame)))
                          (with-drawing-options (description :ink +dark-violet+)
                            (format description "~&~a~%" condition)
                            (muffle-warning condition))))))
@@ -251,6 +252,12 @@
     (slot-value frame 'intercept-p))
   (:method ((frame drawing-app-frame))
     (options-intercept-p (frame-parent frame))))
+
+(defgeneric description-pane (frame)
+  (:method ((frame drawing-tests))
+    (get-frame-pane frame 'description))
+  (:method ((frame drawing-app-frame))
+    (description-pane (frame-parent frame))))
 
 (defvar *list-pane-up-kludge-p* nil)
 
