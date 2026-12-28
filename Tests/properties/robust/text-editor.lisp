@@ -55,10 +55,13 @@
                                                0)
                              :modifier-state 0 :x native-x :y native-y)))))
 
-(defun editor-compose (pane text)
+(defun editor-compose (pane text &optional (start 0) (end (min 1 (length text))))
   (handle-event pane (make-instance 'climi::window-ime-preedit-event
                                     :sheet pane :text text
-                                    :cursor-start 0 :cursor-end (min 1 (length text)))))
+                                    :cursor-start start :cursor-end end)))
+
+(defun editor-commit (pane text)
+  (handle-event pane (make-instance 'climi::window-ime-commit-event :sheet pane :text text)))
 
 (defun editor-perform (pane window operation)
   (destructuring-bind (kind . arguments) operation
@@ -74,6 +77,9 @@
          (classify (if (gadget-current-selection pane) :selection :no-selection))
          (handle-event pane (editor-pointer-event pane 'pointer-button-release-event x2 y2))))
       (:compose (editor-compose pane (first arguments)))
+      (:compose-unmarked
+       (destructuring-bind (text start) arguments
+         (editor-compose pane text start (1- start))))
       (:value (setf (gadget-value pane) (editor-text (first arguments))))
       (:scroll (growth-scroll pane (first arguments)))
       (:expose
@@ -96,6 +102,7 @@
    (4 (tuple :drag (gen-integer-in 0 99) (gen-integer-in 0 99)
              (gen-integer-in 0 99) (gen-integer-in 0 99)))
    (2 (tuple :compose (gen-member "" "x" "gjy")))
+   (1 (tuple :compose-unmarked (gen-member "x" "gjy") (gen-member -1 0)))
    (1 (tuple :value (gen-integer-in 0 30)))
    (2 (tuple :scroll (gen-growth-distance)))
    (1 (tuple :expose (gen-integer-in 0 150) (gen-integer-in 0 120)
@@ -157,6 +164,9 @@
   3 ((:command :bob) (:type #\a) (:value 3) (:command :bob) (:type #\a) (:scroll 30)
      (:command :eob) (:type #\b)))
 
+;;; The first and the last of these three hold also without PAINTED-LINE-COUNT. A new value ends
+;;; the pre-edited text, so the next one does not replace it, and a text that is long enough to be
+;;; scrolled gets a smaller pane when it is cleared, which paints all of the pane.
 (define-regression repaint.text-editor-equals-repaint.a-value-replaced-by-pre-edited-text
     repaint.text-editor-equals-repaint
   0 ((:compose "x") (:value 2) (:compose "x")))
@@ -168,6 +178,14 @@
 (define-regression repaint.text-editor-equals-repaint.lines-that-came-by-scrolling-are-cleared
     repaint.text-editor-equals-repaint
   30 ((:command :bob) (:scroll 30) (:command :clear)))
+
+(define-regression repaint.text-editor-equals-repaint.a-value-for-pre-edited-text-is-cleared
+    repaint.text-editor-equals-repaint
+  0 ((:compose "x") (:value 6) (:compose "x") (:command :clear)))
+
+(define-regression repaint.text-editor-equals-repaint.pre-edited-text-without-a-marked-part
+    repaint.text-editor-equals-repaint
+  1 ((:compose-unmarked "gjy" 0) (:compose-unmarked "gjy" -1) (:compose "")))
 
 (define-regression repaint.text-editor-draws-the-lines-that-change.motion
     repaint.text-editor-draws-the-lines-that-change
@@ -241,15 +259,17 @@
     (handle-event pane (input-press pane :|w| #\w +control-key+))))
 
 (defun editor-end-composition (pane model)
+  "Cancel the text of the input method, as an empty text does."
   (when (editor-model-composed model)
     (editor-compose pane "")
+    (input-model-splice model (editor-model-composed model) (input-model-point model) "")
     (setf (editor-model-composed model) nil
           (input-model-killing model) nil)))
 
 (defun editors-perform (pane model operation)
   (destructuring-bind (kind . arguments) operation
     (classify kind)
-    (unless (member kind '(:value :compose))
+    (unless (member kind '(:value :compose :commit))
       (editor-end-composition pane model))
     (case kind
       (:value
@@ -265,6 +285,15 @@
          (input-model-splice model start (input-model-point model) (first arguments))
          (setf (editor-model-composed model) start
                (input-model-killing model) nil)))
+      (:commit
+       (destructuring-bind (text order) arguments
+         (let ((start (or (editor-model-composed model) (input-model-point model))))
+           (when (eq order :after-empty) (editor-compose pane ""))
+           (editor-commit pane text)
+           (when (eq order :before-empty) (editor-compose pane ""))
+           (input-model-splice model start (input-model-point model) text)
+           (setf (editor-model-composed model) nil
+                 (input-model-killing model) nil))))
       (:kill-region
        (apply #'editor-kill-region pane arguments)
        (apply #'editor-model-kill-region model arguments))
@@ -280,6 +309,7 @@
    (4 (tuple :command (gen-member :kill-line :erase-word :delete-word :yank)))
    (2 (tuple :value (gen-input-text)))
    (2 (tuple :compose (gen-member "x" "xy")))
+   (2 (tuple :commit (gen-member "y" "yz") (gen-member :after-empty :before-empty)))
    (2 (tuple :kill-region (gen-natural) (gen-integer-in 0 5)))))
 
 (defproperty input.gadget.two-editors-match-the-model
@@ -333,6 +363,104 @@
     (holds (string= (gadget-value gadget) again))
     (holds (string= value text))))
 
+(define-input-descriptor :selected (start length)
+  (and (typep start '(integer 0)) (typep length '(integer -5 5))))
+
+(define-generator gen-editor-selection () (lambda (value) (descriptor-kind-p value :selected))
+  (tuple :selected (gen-natural) (gen-integer-in -5 5)))
+
+(defun editor-select (pane start length)
+  "Select LENGTH characters from START on, or before START if LENGTH is negative."
+  (setf (climi::cursor-linear-position (climi::edit-cursor pane))
+        (mod start (1+ (length (gadget-value pane)))))
+  (handle-event pane (input-press pane :| | #\Space +control-key+))
+  (loop repeat (abs length)
+        do (handle-event pane (input-command-event pane (if (minusp length)
+                                                            :backward
+                                                            :forward)))))
+
+(defun editor-state (pane)
+  (list (gadget-value pane)
+        (climi::cursor-linear-position (climi::edit-cursor pane))
+        (gadget-current-selection pane)))
+
+;;; SDL sends the empty text before the committed one on X11 and after it on Wayland. The CLX
+;;; backend has no input methods.
+(defproperty input.gadget.composed-text-comes-out-once
+    ((text (gen-input-text)) (selection (gen-editor-selection))
+     (composed (list (gen-member "x" "xy" "xyz") :max-length 3))
+     (ending (gen-member :cancelled :after-empty :before-empty)))
+    (:suite :mcclim.properties.input :cost :stateful)
+  (classify ending)
+  (editors-call-with-panes
+   (lambda (pane other)
+     (declare (ignore other))
+     (setf (gadget-value pane) text)
+     (apply #'editor-select pane (rest selection))
+     (when (gadget-current-selection pane) (classify :selection))
+     (let ((before (editor-state pane)))
+       (dolist (text composed) (editor-compose pane text))
+       (unless (eq ending :before-empty) (editor-compose pane ""))
+       (cond ((eq ending :cancelled)
+              (holds (equal (editor-state pane) before)))
+             (t
+              (editor-commit pane "zz")
+              (when (eq ending :before-empty) (editor-compose pane ""))
+              (destructuring-bind (text position selected) before
+                (declare (ignore selected))
+                (holds (equal (editor-state pane)
+                              (list (concatenate 'string (subseq text 0 position) "zz"
+                                                 (subseq text position))
+                                    (+ position 2)
+                                    nil))))))))))
+
+(defproperty input.editor.composed-text-comes-out-once
+    ((text (gen-input-text)) (position (gen-natural))
+     (composed (list (gen-member "x" "xy" "xyz") :max-length 3))
+     (ending (gen-member :cancelled :after-empty :before-empty)))
+    (:suite :mcclim.properties.input)
+  (let ((position (mod position (1+ (length text)))))
+    (input-call-with-editor
+     (lambda (editor)
+       (flet ((compose (text)
+                (input-send editor (make-instance 'climi::window-ime-preedit-event
+                                                  :sheet editor :text text
+                                                  :cursor-start 0 :cursor-end 0))))
+         (input-send-text editor text)
+         (setf (stream-insertion-pointer editor) position)
+         (mapc #'compose composed)
+         (unless (eq ending :before-empty) (compose ""))
+         (unless (eq ending :cancelled)
+           (input-send editor (make-instance 'climi::window-ime-commit-event
+                                             :sheet editor :text "zz")))
+         (when (eq ending :before-empty) (compose ""))
+         (let ((committed (if (eq ending :cancelled) "" "zz")))
+           (holds (string= (input-editor-text editor)
+                           (concatenate 'string (subseq text 0 position) committed
+                                        (subseq text position))))
+           (holds (= (stream-insertion-pointer editor)
+                     (+ position (length committed))))))))))
+
+(define-regression input.gadget.composed-text-comes-out-once.cancelled
+    input.gadget.composed-text-comes-out-once
+  "ab ab" (:selected 1 2) ("x" "xy") :cancelled)
+
+(define-regression input.gadget.composed-text-comes-out-once.committed-on-x11
+    input.gadget.composed-text-comes-out-once
+  "ab ab" (:selected 3 -2) ("x" "xy") :after-empty)
+
+(define-regression input.gadget.composed-text-comes-out-once.committed-on-wayland
+    input.gadget.composed-text-comes-out-once
+  "ab ab" (:selected 1 2) ("x" "xy") :before-empty)
+
+(define-regression input.editor.composed-text-comes-out-once.cancelled
+    input.editor.composed-text-comes-out-once
+  "ab" 1 ("x" "xy") :cancelled)
+
+(define-regression input.editor.composed-text-comes-out-once.committed-on-x11
+    input.editor.composed-text-comes-out-once
+  "ab" 1 ("x" "xy") :after-empty)
+
 (define-regression input.gadget.two-editors-match-the-model.kills-in-turn
     input.gadget.two-editors-match-the-model
   ((0 (:value "ab a")) (1 (:value "b")) (0 (:command :erase-word)) (1 (:command :erase-word))
@@ -370,3 +498,14 @@
     (:suite :mcclim.properties.input :method (gadget-value (climi::text-editing-gadget)))
   (lambda (gadget)
     (climi::internal-buffer-string (climi::editor-buffer gadget))))
+
+(define-planted-defect input.composed-text-stays-when-the-method-ends
+    (:suite :mcclim.properties.input :function climi::replace-pre-edit)
+  (lambda (editor text)
+    (or (string= text "")
+        (call-original editor text))))
+
+(define-planted-defect repaint.text-editor-marks-a-part-that-is-none
+    (:suite :mcclim.properties.repaint :function climi::marked-part)
+  (lambda (start end)
+    (values start end)))

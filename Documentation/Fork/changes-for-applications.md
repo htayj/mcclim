@@ -389,6 +389,8 @@ and raster images are for output.
   which changed with each key.
 - A new value for a text field or text editor ends what the user had begun: text of an input method,
   a yank that `M-y` could replace, and a row of kills that make one entry of the kill ring.
+- An empty text of an input method takes the composed text out of a text field, a text editor and the
+  input editor. It stayed after a cancel, and on SDL2 with X11 a committed text came after it.
 
 ## Input and gestures
 
