@@ -459,7 +459,7 @@ separation and the nodes of a generation by at least theirs."
                                           drawn)
                                     (draw-line* stream x1 y1 x2 y2))))
                  (declare (ignore output))
-                 (values (mapcar (lambda (part) (subseq part 0 5))
+                 (values (mapcar (lambda (part) (subseq part 0 2))
                                  (formatting-describe-graph record))
                          drawn
                          (mapcar #'graph-node-object (formatting-graph-nodes record)))))))
