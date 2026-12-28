@@ -126,19 +126,37 @@ end of the connection first, as when the server is lost."
 
 ;;; When the Lisp exits, SBCL terminates the other threads wherever they are. One that is in the
 ;;; middle of a request or an answer breaks the connection for the rest, whose cleanup can then
-;;; wait for an answer without end. So all requests end before that.
+;;; wait for an answer without end. So the requests end before that.
 (defun wait-for-pending-requests (display)
   (loop repeat 100
         while (or (xlib::display-pending-commands display)
                   (xlib::display-input-in-progress display))
-        do (sleep 1/100)))
+        do (sleep 1/100))
+  ;; A request without an answer is only known by the lock.
+  (xlib:with-display (display)))
 
+(defvar *exit-seconds* 3
+  "How long the ports together may delay the exit.")
+
+;;; Another process can keep a lock that this needs. The exit goes on without the ports then.
 (defun quiet-ports-at-exit ()
-  (climi::map-over-ports
-   (lambda (port)
-     (when (typep port 'clx-basic-port)
-       (climi::quiet-port port)
-       (wait-for-pending-requests (clx-port-display port))))))
+  (let ((processes '())
+        (end (+ (get-internal-real-time) (* *exit-seconds* internal-time-units-per-second))))
+    (climi::map-over-ports
+     (lambda (port)
+       (when (typep port 'clx-basic-port)
+         (push (clim-sys:make-process
+                (lambda ()
+                  (ignore-errors
+                   (climi::quiet-port port)
+                   (wait-for-pending-requests (clx-port-display port))))
+                :name "End a CLX port")
+               processes))))
+    (dolist (process processes)
+      (sb-thread:join-thread process
+                             :timeout (max 0 (/ (- end (get-internal-real-time))
+                                                internal-time-units-per-second))
+                             :default nil))))
 
 (pushnew 'quiet-ports-at-exit sb-ext:*exit-hooks*)
 

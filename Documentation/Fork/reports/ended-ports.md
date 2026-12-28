@@ -63,7 +63,11 @@ destroyed by its event process, and frames that run again on a new port. On SDL2
 on after the first is destroyed. On CLX the replay also ends an X server of its own.
 
 The replay `exit-beside-frames` ends a program while a shown and a hidden frame run in processes of
-their own.
+their own. `exit-with-frames` does so while other processes draw, and `exit-with-held-lock` while
+one keeps the lock of the port or of the connection. The exit then goes on after three seconds.
+
+Open: `exit` that a finalizer calls does not end while a frame runs, with and without the exit hook
+of the CLX ports.
 
 The replay `fault-lost-in-command` loses the connection while a command draws, and before a command
 signals an error of its own. That error reaches the debugger. A handler that prints it, like the one
