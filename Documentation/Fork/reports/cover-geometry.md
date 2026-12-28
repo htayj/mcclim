@@ -50,3 +50,52 @@ Only the new FiveAM cases were selected after loading `mcclim/test` on SBCL 2.6.
 
 No full suite, warning gate, lint, coverage measurement, backend run, GUI replay or Genera run.
 These are unit tests, not new generated properties.
+
+## Tier 4 and transformed patterns
+
+The next pass covers the internal helpers of the same modules. The first pass already exercises
+measure, padding and margins on a legacy space requirement and the circle and ellipse fallbacks
+on a polygon-only medium. The new tests call the inline helpers out of line too. They check
+points along a segment, slices, inversion of the y axis, equality of four kinds of objects,
+optional arguments, collisions in a shared table and partial application.
+
+- `5cfa6e695`: the compiler macro for `curry` evaluated the function and fixed arguments at each
+  call, rather than once when making the function. The ordinary function was right. In
+  `sheet-disown-child`, `(port sheet)` ran again for each descendant. The test in `1bbec829c`
+  disowns the former parent in the first notification. With the old compiler macro the child
+  and leaf then get nil, not the original port. The calls checked in Bézier transformation,
+  space requirements, frame sizing and selection format tests pass variables or constant
+  functions; no change in their answers was identified.
+- `61bd792a2`: an ellipse from 0 to 2π excluded a smaller ellipse crossing its fictitious
+  radial edge. Only the outline constrains containment for a full turn. This is about areas,
+  not membership of a point in an elliptical arc.
+- `135b1bee3`: SVG substituted pink for a transformed composite ink. Like other composite inks
+  it is now sampled over the viewport by the stencil path. The more specific transformed
+  pattern method stays in use for patterns.
+- `07b59b5ce`: `draw-design` transformed the mask but left the ink in its original coordinates.
+  Both now use the medium transformation composed with the drawing option. CLIM II
+  `designs.tex` lines 227–234 applies a transformation to both components of a composite;
+  this does not change what shows through a pattern cell (lines 145–162).
+
+### Evidence
+
+- First focused run, `5eb846ceb` plus the initial cases: 89 of 96 checks passed. Two failures
+  each for partial application, full turns and masked drawing, one for SVG. In two masked
+  drawings PDF, PostScript and SVG agreed with raster **but all were wrong**: raster differed
+  from three plain reference rectangles at 21,396 pixels. With the masked pattern used as ink,
+  SVG alone differed from raster at 40,000 pixels.
+- Before the masked drawing fix, `masked-pattern` exited 125 on each of CLX and SDL2. Both
+  showed white at (60,45), where the pattern is red.
+- `1bbec829c`, including `920bd95d3` and `next` through `55f1fcc1a`: 11 focused FiveAM cases,
+  106 checks passed, none skipped. Five drawings checked against rectangles on raster and
+  against raster on PDF, PostScript and SVG. No unlike pixels by `count-unlike-pixels` in
+  `Tests/ledger/documents.lisp` (two-pixel neighborhood, 40 levels per channel, not byte
+  equality). The `masked-pattern` replay passed on CLX and SDL2, eight exact color samples
+  each, exit 0 on both.
+- After the passing run, restoring the old compiler macro and recompiling the disown method,
+  restoring ellipse containment from `920bd95d3` and restoring the two masked drawing methods
+  in the test image gave seven failures in 22 checks. Two wrong ports, both full-turn cases
+  still wrong with the arc changes, and three masked drawings including the outside of a mask
+  (23,184 unlike pixels).
+
+No full suite, coverage measurement, lint, other replay or Genera run on the second pass.
