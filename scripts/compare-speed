@@ -9,7 +9,8 @@ Usage: scripts/compare-speed [--rounds N] [--backend NAME] [--actions LIST]
 Measures the actions in Tests/speed/actions.lisp with the McCLIM of BASE and with that
 of this checkout, in turn, and prints what needs more time, memory, X requests, visited
 records, repaints or layouts than before. BASE is a commit or a directory with a
-checkout. Exits 1 if something needs more, 2 if nothing was compared.
+checkout. Exits 1 if something needs more, if an action of this checkout fails or has no
+numbers, or if no action could be compared, and 2 if a build or a measurement stopped.
 
   --rounds N      measure each side N times, 8 by default
   --backend NAME  clx-ttf (default), clx (with the fonts of the X server) or sdl2
