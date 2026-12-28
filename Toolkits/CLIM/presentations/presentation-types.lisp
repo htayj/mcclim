@@ -613,10 +613,15 @@ supertypes of TYPE that are presentation types"))
 ;;; External function
 
 (defun presentation-type-direct-supertypes (type)
-  (with-presentation-type-decoded (name)
-      type
-    (let ((supers (presentation-ptype-supers name)))
-      (mapcar #'class-presentation-type-name supers))))
+  (let* ((name (presentation-type-name type))
+         (class (find-presentation-type-class name nil)))
+    (if (and (typep class 'standard-class) (not (presentation-type-class-p class)))
+        (loop for super in (c2mop:class-direct-superclasses class)
+              for parent = (class-presentation-type-name super)
+              when (or (not (member parent '(standard-object t)))
+                       (find-presentation-type parent nil))
+                collect parent)
+        (mapcar #'class-presentation-type-name (presentation-ptype-supers name)))))
 
 ;;; We need to patch defclass in every implementation to record a CLOS
 ;;; class at compile time. On the other hand, I think we can assume

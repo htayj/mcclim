@@ -1,5 +1,9 @@
 (cl:in-package #:clim-properties)
 
+(define-regression presentations.type-of.names-and-parents.unregistered-classes
+    presentations.type-of.names-and-parents
+  0 2)
+
 (define-regression presentations.subtypep.and-reflexive.pin-1
     presentations.subtypep.and-reflexive
   (:ptyped (:ptype-and (:ptype :boolean) (:ptype-satisfies :anything)) nil))
