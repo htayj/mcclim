@@ -147,9 +147,11 @@ end of the connection first, as when the server is lost."
        (when (typep port 'clx-basic-port)
          (push (clim-sys:make-process
                 (lambda ()
-                  (ignore-errors
-                   (climi::quiet-port port)
-                   (wait-for-pending-requests (clx-port-display port))))
+                  (handler-case
+                      (progn
+                        (climi::quiet-port port)
+                        (wait-for-pending-requests (clx-port-display port)))
+                    (error ())))
                 :name "End a CLX port")
                processes))))
     (dolist (process processes)
