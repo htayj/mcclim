@@ -159,5 +159,84 @@ accessor forwarding in `fa6043db6`, select the fill protocol of the innermost
 stream but keep the wrapper as the stream of the body. The test compares the
 text and its bounds, not just whether the operation returned.
 
-Only focused FiveAM checks, no full suite, warning gate, lint, GUI replay,
-benchmark, Genera or Franz run.
+The final focused FiveAM runs passed 53 checks in `mcclim.ledger.franz-cases`
+and 23 in `mcclim.text-formatting`. Neither skipped a check.
+
+## Application checks
+
+The following are runs of the fork, not of Franz. Each application shares its
+source between the ledger and the GUI replay. The ledger enables null frames
+but only adopts raster frames: raster has no native window to enable.
+
+- `bordered-button` (`6d538551`): the same button in a bordered presentation
+  executed a command before and after moving the record and after switching
+  layouts twice. FiveAM passed 2/2. CLX and SDL2 exited 0. The moved and folded
+  images differed by 127066 and 127416 pixels respectively; restoring the
+  layout brought both differences back to zero.
+- `overlapping-labels` (`66ee0124`): pick the visible label in a stack of
+  equal-sized rectangles and circles, erase four presentations in one call,
+  then pick again. Equal sizes avoid confusing stacking with the preference
+  for a smaller target. FiveAM passed 2/2, including a miss in the gap. Both
+  replays exited 0. Erasure changed 19994 pixels on CLX and 20370 on SDL2.
+  The result matched a fresh drawing of the survivors and a crossing line
+  exactly on both.
+- `print-order`: cancelling a dialog called directly in the outer dialog body
+  preserved the original stock. Changing the count from 2 to 5 grew the blue
+  preview from 60 to 150 units; clicking the read-only stock presentation
+  changed no pixels. A second dialog returned the defaults of the editor and
+  list. CLX and SDL2 exited 0. `ledger.print-order` passed 3/3: the inline
+  dialog loop on null, and the field bodies in an accept-values pane on null
+  and raster. No full suite, warning gate, lint, window manager, benchmark,
+  Genera or Franz run for these cases.
+
+### A dialog opened by a dialog button cannot be left
+
+Run `scripts/gui-replay dialog-in-button cancel` or replace `cancel` with `ok`.
+Click Proof in the outer dialog. In the inner dialog, Cancel highlights but
+neither dismisses it nor invokes the caller's abort restart. OK highlights but
+does not return either. Both runs on each of CLX and SDL2 exited 1: a separate
+application button stops the test after the attempted exit. The two expected
+failure messages distinguish Cancel from OK. In the original larger example
+Ctrl+] also failed to cancel. This is not a general failure of nested dialogs:
+compare `print-order` above.
+
+Franz F703–723 opens a separate window from a command button and handles the
+inner abort. Our reproducer uses two panes in one window. CLIM II, Dialog
+Facilities (`dialogs.tex`, `accepting-values` and `accept-values-command-button`),
+says to run the button body on a click and to return the dialog body's values
+on exit or invoke `abort` on cancellation. It does not prescribe a queue.
+
+Suspected cause in `Toolkits/CLIM/dialogs/accept-values-mixin.lisp`: the
+button action at 672 enters the focus manager via 528. With an action active,
+434–443 queue the next action. Lines 450–456 drain the queue only **after**
+the current body returns. That body is still waiting for the nested dialog,
+whose exit buttons are actions too (`accept-values-macro.lisp` 386–387).
+Check whether each nested loop should have its own pending actions, leaving
+the outer queue intact. No dialog implementation changes here.
+
+### Where the application checks stop
+
+On an adopted raster frame, with `pane` an application pane, even
+`(accepting-values (pane) nil)` needs the window title change at
+`Toolkits/CLIM/dialogs/accept-values-macro.lisp:458`. In the inline test
+`CLIM-BACKEND:SET-MIRROR-NAME` had no applicable method on the raster port
+and top-level sheet, both setting and restoring the name. Adding
+`(accept-values-resynchronize stream)` after the pane displayer in
+`exercise-fields` also reached a missing `SYNTHESIZE-POINTER-MOTION-EVENT`
+method on the raster port and `nil`. The raster check covers rendering the
+fields, not running an interactive event loop.
+
+Franz F1182 requests scroll bars separately on each view. The following
+minimal view constructors both reported an invalid initialization argument
+`:scroll-bars` in the null and raster checks:
+
+```lisp
+(make-instance 'text-editor-view :scroll-bars :vertical)
+(make-instance 'list-pane-view :scroll-bars :horizontal)
+```
+
+On null, passing those view specifications as lists to `accept` inside
+`accepting-values` failed the same way. The ordinary view constants do make
+an editor and a list. Dialog-wide scroll bars are not a substitute for
+independent scrolling. Treat this as an unsupported Franz extension, not
+an assertion that the constructors must keep failing.

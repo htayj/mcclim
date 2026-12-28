@@ -199,6 +199,7 @@ interface management system."
                                            (:file "franz-names")
                                            (:file "franz-button")
                                            (:file "franz-overlap")
+                                           (:file "franz-dialog")
                                            (:file "franz-cases")
                                            (:file "silica-names"))))))
   :perform (test-op (operation component)
