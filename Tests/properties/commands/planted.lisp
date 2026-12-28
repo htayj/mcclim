@@ -7,10 +7,9 @@
     (call-original function table :inherited nil)))
 
 (define-planted-defect commands.frame-passes-a-list
-    (:suite :mcclim.properties.commands :method (execute-frame-command (application-frame t)))
+    (:suite :mcclim.properties.commands :function execute-frame-command)
   (lambda (frame command)
-    (declare (ignore frame))
-    (funcall (first command) (rest command))))
+    (call-original frame (list (first command) (rest command)))))
 
 (define-planted-defect commands.inheritance-depth-one
     (:suite :mcclim.properties.commands
