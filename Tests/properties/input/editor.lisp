@@ -696,7 +696,8 @@ b a" 5 (nil t nil t t) t)
        (push (list index
                    (when (typep record 'climi::draw-text-output-record)
                      (copy-seq (slot-value record 'climi::string)))
-                   (multiple-value-list (output-record-position record)))
+                   (mapcar #'rational
+                           (multiple-value-list (output-record-position record))))
              texts))
      (climi::%stream-prompt-record editor))
     (nreverse texts)))
@@ -746,6 +747,10 @@ b a" 5 (nil t nil t t) t)
     input.editor.shows-what-it-would-show-anew
   64 0 ((:type #\a) (:command :newline) (:type #\b) (:command :erase) (:command :erase)
         (:type #\c) (:command :newline)))
+
+(define-regression input.editor.shows-what-it-would-show-anew.lines-that-move
+    input.editor.shows-what-it-would-show-anew
+  3 3 ((:command :newline) (:command :bob) (:command :delete-word) (:command :kill-line)))
 
 (define-planted-defect input.editor.never-divides-a-chunk
     (:suite :mcclim.properties.input :function climi::line-chunks)
