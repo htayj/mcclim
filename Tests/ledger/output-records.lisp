@@ -152,6 +152,46 @@
       (is (eq 'standard-tree-output-record
               (class-name (find-class 'clim:r-tree-output-record)))))))
 
+(test ledger.encapsulated-page
+  "Margins, the page and the line break function belong to the underlying stream."
+  (with-measured-stream (pane)
+    (let* ((stream (make-instance 'standard-encapsulating-stream :stream pane))
+           (margins (climi::stream-text-margins pane))
+           (page (climi::stream-page-region pane))
+           (other (make-bounding-rectangle 7 9 80 90))
+           (hook (lambda (s soft) (declare (ignore soft)) (write-char #\> s))))
+      (is (eq margins (climi::stream-text-margins stream)))
+      (is (eq page (climi::stream-page-region stream)))
+      (setf (climi::stream-page-region stream) other)
+      (is (eq other (climi::stream-page-region pane)))
+      (setf (climi::stream-page-region pane) page)
+      (climi::with-temporary-margins (stream :left '(:absolute 17))
+        (is (equal '(:absolute 17) (getf (climi::stream-text-margins pane) :left)))
+        (is (= 17 (bounding-rectangle-min-x (climi::stream-page-region stream)))))
+      (is (equal margins (climi::stream-text-margins pane)))
+      (setf (climi::after-line-break stream) hook)
+      (is (eq hook (climi::after-line-break pane)))
+      (is (eq hook (climi::after-line-break stream)))
+      (setf (climi::after-line-break stream) nil))))
+
+(test ledger.encapsulated-table
+  "A table with text after a line break makes the same records through either stream."
+  (with-measured-stream (pane)
+    (labels ((places (record)
+               (let ((children nil))
+                 (map-over-output-records (lambda (child) (push (places child) children)) record)
+                 (list (class-name (class-of record)) (multiple-value-list (bounding-rectangle* record))
+                       (nreverse children))))
+             (show (stream)
+               (let ((record (with-output-to-output-record (pane)
+                               (setf (stream-cursor-position stream) (values 28 19))
+                               (formatting-table (stream)
+                                 (formatting-row (stream)
+                                   (formatting-cell (stream) (format stream "one~%two")))))))
+                 (is (plusp (output-record-count record)))
+                 (places record))))
+      (is (equalp (show pane) (show (make-instance 'standard-encapsulating-stream :stream pane)))))))
+
 (test ledger.cursor-after-lines
   "The cursor after a table, an item list and lines in a border, also on a stream that encapsulates
 another one, as the input editor does."

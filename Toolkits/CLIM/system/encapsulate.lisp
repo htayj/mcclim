@@ -367,6 +367,16 @@
 (def-stream-method (setf stream-text-margin)
     (margin (stream standard-encapsulating-stream)))
 
+(def-stream-method stream-text-margins ((stream standard-encapsulating-stream)))
+
+(def-stream-method (setf stream-text-margins)
+    (margins (stream standard-encapsulating-stream)))
+
+(def-stream-method after-line-break ((stream standard-encapsulating-stream)))
+
+(def-stream-method (setf after-line-break)
+    (function (stream standard-encapsulating-stream)))
+
 (def-stream-method stream-line-height ((stream standard-encapsulating-stream)
                                        &rest text-style))
 
@@ -406,6 +416,9 @@
 
 (def-stream-method stream-page-region
     ((stream standard-encapsulating-stream)))
+
+(def-stream-method (setf stream-page-region)
+    (region (stream standard-encapsulating-stream)))
 
 ;;; Extended Input Streams
 
