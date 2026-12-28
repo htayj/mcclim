@@ -456,14 +456,25 @@ sheet is not grafted: then only a scheduled event can still arrive."
 (defmethod queue-peek-if (predicate (queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (with-lock-held ((queue-lock queue))
-    (find-if predicate (queue-head queue))))
+  (find-if predicate (with-lock-held ((queue-lock queue))
+                       (copy-list (queue-head queue)))))
 
 (defmethod queue-peek-discarding (predicate (queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  (with-lock-held ((queue-lock queue))
-    (%queue-peek-discarding predicate queue)))
+  ;; A predicate can itself read or prepend. Only discard the head we tested.
+  (loop
+    (multiple-value-bind (head item)
+        (with-lock-held ((queue-lock queue))
+          (let ((head (queue-head queue)))
+            (values head (first head))))
+      (unless head (return nil))
+      (let ((keep (funcall predicate item)))
+        (with-lock-held ((queue-lock queue))
+          (when (and (eq head (queue-head queue)) (eq item (first head)))
+            (if keep
+                (return item)
+                (%queue-read queue))))))))
 
 (defmethod queue-listen-or-wait
     ((queue concurrent-queue) timeout wait-function)
