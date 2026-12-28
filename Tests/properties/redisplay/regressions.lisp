@@ -344,7 +344,7 @@
 
 (define-regression redisplay.line.kept-layout-keeps-its-place.unrecorded-before
     redisplay.line.kept-layout-keeps-its-place
-  :unrecorded-before nil (10 40 25 40))
+  :unrecorded-before nil (4 10 6 12))
 
 (define-regression redisplay.line.kept-layout-keeps-its-place.far-below
     redisplay.line.kept-layout-keeps-its-place
