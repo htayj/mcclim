@@ -731,7 +731,7 @@ b a" 5 (nil t nil t t) t)
     (:suite :mcclim.properties.input :function climi::scan-place)
   (lambda (stream scan)
     (declare (ignore stream scan))
-    nil))
+    (list nil)))
 
 (define-planted-defect input.editor.reads-again-the-long-way
     (:suite :mcclim.properties.input :function climi::scan-plain-character)
