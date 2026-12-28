@@ -189,6 +189,8 @@ notes for applications are in `../../reports/missing-names.md`.
   only the preferred one and the gadget keeps its own least and greatest size, so a push button
   with `:width 300` asks for 300 between 57 and 57. Stream panes follow Genera: the size is also
   the least, and the pane may grow. Measured with the same probe.
+- **A slider without `:value` starts within its range:** at 0, or at the end that is nearer to 0. On
+  Genera it is 0 also with a range from 50 to 60. Measured on a frame that was made and not enabled.
 - **A `:min-width` or `:min-height` of a stream pane with scroll bars holds for the box around
   it.** On Genera only the scroller's own minimum counts there, and a minimum that the program
   gives has no effect. Measured with the same probe.
