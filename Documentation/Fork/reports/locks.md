@@ -133,6 +133,20 @@ case. Two dynamic bindings now identify the critical regions. Neither process wa
 the other while it holds a mirror or is itself performing a flush. The history cycle check
 below does not try to track the mirror mutex or waits on condition variables.
 
+### A request left to an owner that throws
+
+A process holding a mirror wrote to the pane, asked for a finish and returned. The owner
+then left by a throw. On `146c89bbd` no waiter took the request and the pane stayed dirty.
+Even with a waiter, `Tests/locks/finish-retry.lisp` found that a caller postponing its own
+paint could lose the other process's request to paint now.
+
+A waiter now inherits the paint request from either interrupted batch. If another process
+left work and neither batch has a waiter, the owner releases the finish mutex and queues
+one event on the pane, provided the frame has a running process. The event calls
+`finish-output` only if the pane is still grafted. This keeps application layout and repaint
+out of the owner's unwind. With no frame process, the next flush takes the pending output.
+The owner's own recursive requests alone never cause a retry event.
+
 ### A flush that keeps asking for another
 
 The owner can call a layout method that writes and flushes on every pass. On `9aeec2427`
@@ -150,6 +164,12 @@ bound. The stream methods simply put each request back on a list nobody would re
 abnormal exit from the outer history lock and after an `updating-output` body that finished
 another pane. The binding now ends before draining the list. This is why a repaint holding
 the mirror must be allowed to request a flush without waiting for its owner.
+
+A deferred force used to call `seos-paint-now` even without a finish request. It now calls
+`stream-force-output`, unless the batch also contains a finish for that stream. One failed
+flush used to leave the other streams untouched. Each stream now gets its turn, and the
+first error is signalled again after the last one. This handles errors, not an arbitrary
+nonlocal exit from a flush method.
 
 ## Nested displays
 

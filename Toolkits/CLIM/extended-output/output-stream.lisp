@@ -211,6 +211,14 @@ where the indentation begins."
     (setf (finish-pass-result pass) result)
     (mapc #'condition-notify (finish-pass-waiters pass))))
 
+(defun abandon-finish-passes (current next)
+  "Wake the waiters. Return true if another process left work and no waiter can take it."
+  (let* ((passes (remove nil (list current next)))
+         (retry (if (some #'finish-pass-paint-p passes) :retry-and-paint :retry)))
+    (dolist (pass passes) (finish-pass-ended pass retry))
+    (and (notany #'finish-pass-waiters passes)
+         (not (every #'finish-pass-owner-only-p passes)))))
+
 (defvar *finishing-stream* nil)
 
 (defun call-with-stream-finish (stream function)
@@ -219,6 +227,7 @@ where the indentation begins."
   (let ((lock (immediate-repainiting-mixin-lock stream))
         (process (current-process))
         (mine nil)
+        (paint-on-retry nil)
         (pass nil)
         (repeats 0))
     (with-slots (finish-owner pending-finish) stream
@@ -229,7 +238,7 @@ where the indentation begins."
                  (let ((next (or pending-finish (setf pending-finish (make-finish-pass)))))
                    (unless (eq process finish-owner)
                      (setf (finish-pass-owner-only-p next) nil))
-                   (unless (painted-later-p stream)
+                   (when (or paint-on-retry (not (painted-later-p stream)))
                      (setf (finish-pass-paint-p next) t))
                    (when (or (eq process finish-owner) *deferred-repaints*
                              *holding-mirror* *finishing-stream*)
@@ -237,15 +246,17 @@ where the indentation begins."
                    (let ((cv (make-condition-variable)))
                      (push cv (finish-pass-waiters next))
                      (loop until (finish-pass-result next) do (condition-wait cv lock))
-                     (when (eq (finish-pass-result next) :done)
-                       (return-from call-with-stream-finish (values))))))
+                     (case (finish-pass-result next)
+                       (:done (return-from call-with-stream-finish (values)))
+                       (:retry-and-paint (setf paint-on-retry t))))))
                (setf mine t finish-owner process))
              (loop
-               (let ((*finishing-stream* stream)
-                     (*streams-painted-later*
-                       (if (and pass (finish-pass-paint-p pass))
-                           (remove stream *streams-painted-later*)
-                           *streams-painted-later*)))
+               (let* ((*finishing-stream* stream)
+                      (paint-p (if pass (finish-pass-paint-p pass) paint-on-retry))
+                      (*streams-painted-later*
+                        (if paint-p
+                            (remove stream *streams-painted-later*)
+                            *streams-painted-later*)))
                  (cond ((or (null pass) (not (finish-pass-owner-only-p pass)))
                         (setf repeats 0)
                         (funcall function))
@@ -259,12 +270,12 @@ where the indentation begins."
                  (unless pass
                    (setf finish-owner nil mine nil)
                    (return (values))))))
-        (when mine
-          (with-lock-held (lock)
-            (when (eq process finish-owner)
-              (setf finish-owner nil)
-              (finish-pass-ended pass :retry)
-              (finish-pass-ended (shiftf pending-finish nil) :retry))))))))
+        (when (and mine
+                   (with-lock-held (lock)
+                     (when (eq process finish-owner)
+                       (setf finish-owner nil)
+                       (abandon-finish-passes pass (shiftf pending-finish nil)))))
+          (queue-finish-retry stream))))))
 
 (defgeneric seos-finish-output (stream)
   (:documentation "A process flushing any stream or holding a mirror or history leaves work for
