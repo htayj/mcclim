@@ -401,20 +401,51 @@ the associated sheet can be determined."
 
 ;;; Design sub-protocol (is this all?)
 
+(defclass output-record-design (design)
+  ((record :initarg :record :reader output-record-design-record)
+   (picture :initform nil :accessor output-record-design-picture))
+  (:documentation "A design that replays an output record."))
+
+(defmethod print-object ((design output-record-design) stream)
+  (print-unreadable-object (design stream :type t :identity t)
+    (prin1 (output-record-design-record design) stream)))
+
 (defmethod make-design-from-output-record ((self basic-output-record))
+  (make-instance 'output-record-design :record self))
+
+(defmethod bounding-rectangle* ((design output-record-design))
+  (bounding-rectangle* (output-record-design-record design)))
+
+(defun draw-output-record-picture (record)
+  "A pattern with the output of RECORD, at its place, or its bounding rectangle if there is
+no port for images."
   (if (find-port :server-path '(:raster))
-      (with-bounding-rectangle* (x1 y1 x2 y2 :width ws :height hs) self
-        (with-output-to-drawing-stream (stream :raster :pattern
-                                               :width ws :height hs
-                                               :background +transparent-ink+)
-          (replay-output-record self stream +everywhere+ (- x1) (- y1))))
-      (copy-bounding-rectangle self)))
+      (with-bounding-rectangle* (x1 y1 x2 y2) record
+        (let ((left (floor x1)) (top (floor y1)))
+          (transform-region
+           (make-translation-transformation left top)
+           (with-output-to-drawing-stream (stream :raster :pattern
+                                                  :width (max 1 (- (ceiling x2) left))
+                                                  :height (max 1 (- (ceiling y2) top))
+                                                  :background +transparent-ink+)
+             (replay-output-record record stream +everywhere+ (- left) (- top))))))
+      (copy-bounding-rectangle record)))
+
+(defmethod design-ink ((design output-record-design) x y)
+  (design-ink (or (output-record-design-picture design)
+                  (setf (output-record-design-picture design)
+                        (draw-output-record-picture (output-record-design-record design))))
+              x y))
+
+(defmethod draw-design (medium (design output-record-design) &rest drawing-options
+                        &key &allow-other-keys)
+  (apply #'draw-design medium (output-record-design-record design) drawing-options))
 
 (defmethod draw-design (medium (self basic-output-record) &rest drawing-options)
   (with-drawing-options* (medium drawing-options)
-    (replay-output-record self medium)))
+    (replay-output-record self medium +everywhere+)))
 
-
+
 ;;; 16.2 Output Records: COMPOUND-OUTPUT-RECORD
 
 (defclass compound-output-record (basic-output-record)
