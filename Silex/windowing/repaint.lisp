@@ -40,15 +40,23 @@
     (when-port-alive (port)
       (call-unless-degrafted sheet #'call-next-method))))
 
+(defgeneric invoke-with-repaint-state (function sheet)
+  (:documentation "Call FUNCTION, which paints SHEET. A repaint can happen inside of drawing options
+that a program has set for its own output; a sheet that keeps such options takes them away here.")
+  (:method (function sheet)
+    (declare (ignore sheet))
+    (funcall function)))
+
 (defmethod handle-repaint :around ((sheet sheet-with-medium-mixin) region)
-  (typecase region
-    (nowhere-region)
-    (everywhere-region
-     (call-next-method))
-    (otherwise
-     (with-sheet-medium (medium sheet)
-       (letf (((medium-clipping-region medium) region))
-         (call-next-method))))))
+  (flet ((paint ()
+           (if (typep region 'everywhere-region)
+               (call-next-method)
+               (with-sheet-medium (medium sheet)
+                 (letf (((medium-clipping-region medium) region))
+                   (call-next-method))))))
+    (declare (dynamic-extent #'paint))
+    (unless (typep region 'nowhere-region)
+      (invoke-with-repaint-state #'paint sheet))))
 
 ;;; NOTE the native region may be smaller than the sheet region.
 ;;; NOTE see #1280 to learn why SHEET-NATIVE-VISIBLE-REGION is introduced.
