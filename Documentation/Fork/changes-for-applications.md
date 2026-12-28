@@ -392,6 +392,8 @@ and raster images are for output.
   went back to the margin and was drawn over the line.
 - A pane shows its output before the frame waits, also without `finish-output`. Use
   `with-output-buffered` to hold it back.
+- A repaint has been sent to the window system, not yet shown, when it returns. `finish-output` waits
+  until it is shown.
 - What a display function draws without recording stays on an incremental pane until that place is
   painted. (G)
 
