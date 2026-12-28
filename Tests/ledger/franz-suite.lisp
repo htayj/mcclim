@@ -80,13 +80,16 @@
        ,@body)))
 
 (defun leaf-rectangles (record)
+  "The edges of what is drawn in RECORD, without the unseen point that every cell has."
   (let ((leaves '()))
     (labels ((visit (child)
-               (if (displayed-output-record-p child)
-                   (push (map 'list #'rational
-                              (multiple-value-list (bounding-rectangle* child)))
-                         leaves)
-                   (map-over-output-records #'visit child))))
+               (cond ((not (displayed-output-record-p child))
+                      (map-over-output-records #'visit child))
+                     ((< 1 (max (bounding-rectangle-width child)
+                                (bounding-rectangle-height child)))
+                      (push (map 'list #'rational
+                                 (multiple-value-list (bounding-rectangle* child)))
+                            leaves)))))
       (visit record))
     (sort leaves (lambda (one other)
                    (loop for a in one for b in other
