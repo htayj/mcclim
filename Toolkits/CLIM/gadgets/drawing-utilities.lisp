@@ -30,7 +30,8 @@
                                  ((:bottom) (- y2 height))
                                  (otherwise (/ (+ y1 y2 (- height)) 2)))))))
 
-(defmethod draw-label* :around ((pane labelled-gadget-mixin) x1 y1 x2 y2 &key)
+(defmethod draw-label* :around ((pane labelled-gadget-mixin) x1 y1 x2 y2 &key ink)
+  (declare (ignore ink))
   (let ((label (gadget-label pane)))
     (if (label-picture-size label)
         (draw-gadget-picture pane label x1 y1 x2 y2)
