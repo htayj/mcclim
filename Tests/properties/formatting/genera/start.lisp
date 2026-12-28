@@ -62,6 +62,17 @@
 
 (defvar *formatting-probes* '())
 
+(defun refusal (condition)
+  "The reason of CONDITION as keywords, without the text of the message."
+  (let* ((text (substitute #\Space #\Newline (princ-to-string condition)))
+         (wanted (search "Wanted one of " text)))
+    (cond ((and wanted (search " fell through " text))
+           (list :not-one-of (read-from-string text)
+                 (read-from-string text t nil :start (+ wanted (length "Wanted one of ")))))
+          ((search " is not a valid keyword" text)
+           (list :invalid-keyword (read-from-string text)))
+          (t (list (type-of condition))))))
+
 (defun run-probe (name x y function)
   (let ((stream (canvas)))
     (clim:window-clear stream)
@@ -74,8 +85,7 @@
                (list name :cursor (multiple-value-list (clim:stream-cursor-position stream))
                      (dump stream)))
       (error (condition)
-        (list name :error (type-of condition)
-              (handler-case (princ-to-string condition) (error () nil)))))))
+        (list* name :error (refusal condition))))))
 
 (defmacro probe (name (x y) &body body)
   `(run-probe ',name ,x ,y #'(lambda (s) ,@body)))

@@ -15,6 +15,8 @@
                               (if (typep type 'class) (list :class (class-name type)) type))
                 (error (condition) (list :signals (type-of condition)))))
           objects))
+(defun without-address (text)
+  (concatenate 'string (subseq text 0 (1+ (position #\Space text :from-end t))) "address>"))
 (probe
  (probe-type-names :a nil t 'foo (make-symbol "BAR"))
  (probe-type-names '(1 2) '(1 . 2) '((a . b)) (list "a"))
@@ -32,4 +34,4 @@
  (present-to-string nil)
  (present-to-string :a)
  (present-to-string '(1 "a" :b))
- (present-to-string (vector 1 2)))
+ (without-address (present-to-string (vector 1 2))))
