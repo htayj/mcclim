@@ -493,19 +493,28 @@ sheet is not grafted: then only a scheduled event can still arrive."
 (defmethod queue-peek-discarding (predicate (queue concurrent-queue))
   (do-port-force-output queue)
   (check-schedule queue)
-  ;; A predicate can itself read or prepend. Only discard the head we tested.
-  (loop
-    (multiple-value-bind (head item)
-        (with-lock-held ((queue-lock queue))
-          (let ((head (reader-head queue)))
-            (values head (first head))))
-      (unless head (return nil))
-      (let ((keep (funcall predicate item)))
-        (with-lock-held ((queue-lock queue))
-          (when (and (eq head (reader-head queue)) (eq item (first head)))
-            (if keep
-                (return item)
-                (read-for-current-process queue))))))))
+  ;; Skip private wakeups without consuming them. A predicate can itself read
+  ;; or prepend, so discard only the ordinary head we actually tested.
+  (let ((skipped nil))
+    (flet ((next-head ()
+             (or (when-let ((wakeups (queue-wakeups queue)))
+                   (loop with process = (current-process)
+                         for entry in wakeups
+                         when (and (eq process (wakeup-process entry))
+                                   (not (member (cdr entry) skipped)))
+                           return (cdr entry)))
+                 (queue-head queue))))
+      (loop
+        (multiple-value-bind (head item)
+            (with-lock-held ((queue-lock queue))
+              (let ((head (next-head))) (values head (first head))))
+          (unless head (return nil))
+          (let ((keep (funcall predicate item)))
+            (with-lock-held ((queue-lock queue))
+              (when (and (eq head (next-head)) (eq item (first head)))
+                (cond (keep (return item))
+                      ((eq head (queue-head queue)) (%queue-read queue))
+                      (t (push head skipped)))))))))))
 
 (defmethod queue-listen-or-wait ((queue concurrent-queue) timeout wait-function)
   (wait-for-queued-event queue timeout wait-function nil))
