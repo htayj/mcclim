@@ -113,6 +113,12 @@
   (lambda (x y record)
     (declare (ignore x y record))))
 
+(define-planted-defect records.replay-leaves-gadget-behind
+    (:suite :mcclim.properties.records
+     :method (replay-output-record (gadget-output-record t)))
+  (lambda (record stream &optional region x-offset y-offset)
+    (declare (ignore record stream region x-offset y-offset))))
+
 (define-planted-defect records.replay-skips-last-child
     (:suite :mcclim.properties.records
      :method (replay-output-record (climi::compound-output-record t)))
