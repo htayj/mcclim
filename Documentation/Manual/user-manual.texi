@@ -1344,6 +1344,11 @@ A command calls @code{hand-object}, and a translator gives it the
 presentation.  Here the frame @code{giver} has the other one in a slot:
 
 @lisp
+(define-application-frame giver ()
+  ((asker :initarg :asker :reader giver-asker))
+  (:panes (files :application))
+  (:layouts (default files)))
+
 (define-giver-command com-give ((file 'pathname))
   (hand-object (giver-asker *application-frame*) file 'pathname))
 

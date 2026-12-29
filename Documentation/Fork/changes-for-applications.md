@@ -553,6 +553,8 @@ and raster images are for output.
 - A `region-union` of areas is painted as one shape and is one output record. Translucent overlaps are
   no longer darker. (S)
 - A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
+- `draw-design` of an intersection or a complement of regions, and of `compose-out`, keeps to the
+  `:clipping-region` that is given with it. It was ignored. (S)
 - `text-size` gives the width by which the cursor moves. (G, S)
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
 - The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
@@ -567,8 +569,9 @@ and raster images are for output.
   and `format-items` require an output recording stream; passing an ordinary stream now
   signals a `type-error` that names `output-recording-stream`.
 - `:end-of-page-action :wrap` scrolls. (G; S goes back to the top)
-- A Bezier curve that goes beyond its end, or out and back on one line, is drawn whole. It could lose its
-  tip or vanish, except in SVG.
+- Bezier curves are smooth and drawn whole, so their pixels change. The lines that they are drawn with were
+  up to six pixels beside the curve. One that goes beyond its end, or out and back on one line, could lose
+  its tip or vanish. SVG has the curves themselves.
 - `:smaller` never makes a small text style larger, nor `:larger` a large one smaller. Without another size
   they are relative to the default text style.
 - PDF, PostScript and SVG draw patterns and translucent inks. `:point` lines in PDF and PostScript are

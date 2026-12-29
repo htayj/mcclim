@@ -694,3 +694,40 @@ the run that records everything closes its records at the same places."
       (holds (climi::match-output-records record :areas (mapcar #'realize areas)))
       (unless (region-equal (realize other) (realize (nth place areas)))
         (holds (not (climi::output-record-equal record (record changed))))))))
+
+;;; The medium that records
+
+(defun records-medium-state (medium)
+  (list (medium-ink medium) (medium-line-style medium) (medium-text-style medium)
+        (medium-transformation medium) (climi::medium-region medium)))
+
+(defun records-change-medium (medium ink thickness size offset)
+  (setf (medium-ink medium) (ecase ink
+                              (:red +red+) (:blue +blue+) (:foreground +foreground-ink+))
+        (medium-line-style medium) (make-line-style :thickness thickness)
+        (medium-text-style medium) (make-text-style :serif :bold size)
+        (medium-transformation medium) (make-translation-transformation offset (- offset))
+        (climi::medium-region medium) (make-rectangle* 0 0 (+ 10 offset) 20)))
+
+(defproperty records.changes-inside-a-record-stay-inside
+    ((changes (list (tuple (gen-member :red :blue :foreground) (gen-integer-in 1 5)
+                           (gen-integer-in 8 30) (gen-integer-in 0 50))
+                    :min-length 1 :max-length 4)))
+    (:suite :mcclim.properties.records)
+  (with-raster-image (stream)
+    (let ((seen '()))
+      (labels ((state ()
+                 (records-medium-state (sheet-medium stream)))
+               (nest (changes)
+                 (when changes
+                   (let ((around (state)))
+                     (with-output-recording-options (stream :record t :draw nil)
+                       (let ((medium (sheet-medium stream)))
+                         (holds (every #'eq around (state)))
+                         (holds (not (member medium seen)))
+                         (push medium seen)
+                         (apply #'records-change-medium medium (first changes))
+                         (nest (rest changes))))
+                     (holds (every #'eq around (state)))))))
+        (nest changes)
+        (nest (reverse changes))))))
