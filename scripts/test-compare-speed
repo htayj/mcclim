@@ -81,6 +81,16 @@ check no-figures      1 "fails now: no figures" processor "10 11 12" "" "Nothing
 check works-again     1 "Only 0 of 1 actions" processor "" "10 11 12" "Nothing needs more"
 check nothing         1 "There are no results" processor "" ""
 
+export MCCLIM_SPEED_COUNTS_ONLY=1
+check counts-slower        0 "Nothing needs more" processor "10" "40" "Usual limits"
+check counts-no-hint       0 "Nothing needs more" processor "$eight" "11.2 11.2 11.2 11.2 11.2 11.2 11.2 11.2" "Probably slower"
+check counts-more-bytes    0 "Nothing needs more" bytes     "1000000" "2000000"
+check counts-more-repaints 1 "**20.0 to 30.0**"   repaints  "20" "30"
+check counts-more-layouts  1 "**20.0 to 30.0**"   layouts   "20" "30"
+check counts-more-records  1 "**1,000 to 1,100**" records   "1000" "1100"
+check counts-fails-now     1 "fails now: broken"  failed    "" "broken"
+unset MCCLIM_SPEED_COUNTS_ONLY
+
 if run_to_end sbcl --noinform --no-sysinit --no-userinit --non-interactive \
      --load "$MCCLIM_ROOT/Tests/speed/test-instructions.lisp" > "$scratch/report" 2>&1; then
   echo "ok: threads-counted, $(tail -n 1 "$scratch/report")"

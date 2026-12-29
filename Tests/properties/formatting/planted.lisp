@@ -234,8 +234,10 @@
   (lambda (record) (declare (ignore record))))
 
 (define-planted-defect formatting.every-layout-draws-the-borders
-    (:suite :mcclim.properties.formatting :function climi::cell-at-p)
-  (constantly nil))
+    (:suite :mcclim.properties.formatting :function climi::move-cell)
+  (lambda (cell x y moved)
+    (climi::note-moved-inside (output-record-parent cell))
+    (call-original cell x y moved)))
 
 (define-planted-defect formatting.every-row-is-a-compound-record
     (:suite :mcclim.properties.formatting :function climi::move-cell)

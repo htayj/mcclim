@@ -1246,7 +1246,7 @@ TREE-RECOMPUTE-EXTENT of that record computes no others.")
       (orf copy-ws (- ws from-x))
       (orf copy-hs (- hs from-y))
       (when (or (> (+ from-x copy-ws) ws)
-                (> (+ from-x copy-hs) hs))
+                (> (+ from-y copy-hs) hs))
         (error "Invalid pixmap area ~a ~a ~a ~a~%"
                from-x from-y
                (+ from-x copy-ws) (+ from-y copy-hs)))
@@ -2553,8 +2553,8 @@ less than a pixel apart, and NATIVE takes them to the window."
       (with-bounding-rectangle* (cx1 cy1 cx2 cy2) (transform-region native clip)
         (with-bounding-rectangle* (sx1 sy1 sx2 sy2) (transform-region native shape)
           (flet ((common-p (clip-start clip-end shape-start shape-end)
-                   (< (max (ceiling (- clip-start 1/2)) (floor (+ shape-start 1/256)))
-                      (min (ceiling (- clip-end 1/2)) (ceiling (- shape-end 1/256))))))
+                   (< (max (round-coordinate clip-start) (floor (+ shape-start 1/256)))
+                      (min (round-coordinate clip-end) (ceiling (- shape-end 1/256))))))
             (and (common-p cx1 cx2 sx1 sx2) (common-p cy1 cy2 sy1 sy2)))))))
 
 (defun shade-in-clip (clip shape native)
