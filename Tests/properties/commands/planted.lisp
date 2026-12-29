@@ -123,3 +123,17 @@
   (lambda (stream start condition)
     (declare (ignore stream start))
     (climi::no-completion-unmatched condition)))
+
+(define-planted-defect commands.disabled-names-hide-inherited-ones
+    (:suite :mcclim.properties.commands :function climi::enabled-command-names)
+  (lambda (table)
+    (let ((disabled (climi::disabled-commands *application-frame*)))
+      (remove-if (lambda (name)
+                   (block hidden
+                     (climi::map-over-command-table-names
+                      (lambda (other command)
+                        (when (and (string= (car name) other) (member command disabled))
+                          (return-from hidden t)))
+                      table)
+                     nil))
+                 (call-original table)))))

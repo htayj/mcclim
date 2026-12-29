@@ -488,3 +488,11 @@ b" 1)
 (define-regression input.editor.a-message-names-the-key-that-leaves.control
     input.editor.a-message-names-the-key-that-leaves
   (:input-leave "Control-X"))
+
+(define-regression input.completion.matchers-agree-with-their-models.more-chunks-than-the-choice
+    input.completion.matchers-agree-with-their-models
+  (#\a #\Space #\b) () nil nil)
+
+(define-regression input.completion.matchers-agree-with-their-models.other-case
+    input.completion.matchers-agree-with-their-models
+  (#\a #\Space #\b) (#\a #\- #\a) t t)

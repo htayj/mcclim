@@ -296,3 +296,11 @@
 (define-regression commands.errors.say-what-is-wrong.keyword
     commands.errors.say-what-is-wrong
   9 nil)
+
+(define-regression commands.names.can-be-typed-once.disabled-in-the-table-itself
+    commands.names.can-be-typed-once
+  ((0 0)) ((0 1)) 0)
+
+(define-regression commands.names.can-be-typed-once.in-both-tables
+    commands.names.can-be-typed-once
+  ((0 0) (1 1)) ((0 1) (2 2)) 4)

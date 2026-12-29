@@ -392,3 +392,14 @@
     (declare (ignore frame-manager frame))
     (with-input-editor-typeout (stream :erase t)
       (princ condition stream))))
+
+(define-planted-defect input.completion-matches-only-the-same-case
+    (:suite :mcclim.properties.input :function climi::match-prefix)
+  (lambda (text choice)
+    (alexandria:starts-with-subseq text choice :test #'char=)))
+
+(define-planted-defect input.completion-drops-the-other-chunks
+    (:suite :mcclim.properties.input :function climi::match-compound)
+  (lambda (text choice match-chunk)
+    (let ((chunks (call-original text choice match-chunk)))
+      (subseq chunks 0 (min (length chunks) (length (completion-chunks text)))))))

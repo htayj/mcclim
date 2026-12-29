@@ -1661,6 +1661,49 @@ and right edge."
                                                           :stream pane))))
                 (input-accept-lines lines (lambda (pane function) (funcall function pane))))))
 
+;;; The matchers are fast. Their models cut both texts into chunks and compare them.
+
+(defun completion-chunks (text)
+  (uiop:split-string text :separator '(#\Space #\-)))
+
+(defun model-prefix-p (chunk other)
+  (let ((end (mismatch chunk other :test #'char-equal)))
+    (or (null end) (= end (length chunk)))))
+
+(defun model-fuzzy-p (chunk other)
+  (loop with start = 0
+        for character across chunk
+        for position = (position character other :start start :test #'char-equal)
+        always position
+        do (setf start (1+ position))))
+
+(defun model-compound (text choice chunk-matches-p)
+  (let ((chunks (completion-chunks text))
+        (others (completion-chunks choice)))
+    (and (<= (length chunks) (length others))
+         (every chunk-matches-p chunks others)
+         others)))
+
+(defproperty input.completion.matchers-agree-with-their-models
+    ((text (list (gen-member #\a #\B #\b #\Space #\-) :max-length 5))
+     (rest (list (gen-member #\a #\B #\b #\Space #\-) :max-length 5))
+     (upcase (gen-boolean)) (own-text (gen-boolean)))
+    (:suite :mcclim.properties.input :cost :light)
+  (let* ((text (coerce text 'string))
+         (choice (concatenate 'string (if own-text (if upcase (string-upcase text) text) "")
+                              rest))
+         (typed (make-array (length text) :element-type 'character :adjustable t
+                                          :fill-pointer t :initial-contents text)))
+    (climi::with-partial-completion-gestures ('(#\Space #\-) :override t)
+      (classify (if (model-compound text choice #'model-prefix-p) :match :no-match))
+      (dolist (text (list text typed))
+        (holds (eq (and (climi::match-prefix text choice) t)
+                   (and (model-prefix-p text choice) t)))
+        (holds (equal (climi::match-prefix-compound text choice)
+                      (model-compound text choice #'model-prefix-p)))
+        (holds (equal (climi::match-fuzzy-compound text choice)
+                      (model-compound text choice #'model-fuzzy-p)))))))
+
 (defproperty input.completion.suggestions-pass-on-their-keywords
     ((text (gen-member "a" "ab" "b" "ba" "aa")) (allow-any-input (gen-boolean)))
     (:suite :mcclim.properties.input :cost :stateful)

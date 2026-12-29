@@ -498,8 +498,10 @@ the end of the input. Return the same values as COMPLETE-INPUT."
   t)
 
 (defun match-prefix (user-input possibility)
-  (let ((ndx (mismatch user-input possibility :test *match-test*)))
-    (or (null ndx) (= ndx (length user-input)))))
+  (let ((test *match-test*))
+    (and (<= (length user-input) (length possibility))
+         (loop for index below (length user-input)
+               always (funcall test (elt user-input index) (elt possibility index))))))
 
 (defun match-apropos (user-input possibility)
   (search user-input possibility :test *match-test*))
@@ -513,23 +515,36 @@ the end of the input. Return the same values as COMPLETE-INPUT."
           (return-from match-fuzzy nil))
   t)
 
+(defvar *separator-answers* nil
+  "What PARTIAL-COMPLETION-GESTURE-P says of the characters while one text is completed.")
+
+(defun separator-p (character)
+  (let ((answers *separator-answers*)
+        (code (char-code character)))
+    (cond ((or (null answers) (>= code (length answers)))
+           (partial-completion-gesture-p character))
+          ((eq (svref answers code) :unknown)
+           (setf (svref answers code) (and (partial-completion-gesture-p character) t)))
+          (t
+           (svref answers code)))))
+
 (defun match-compound (user-input possibility match-chunk)
-  (flet ((split-sequence (string predicate)
-           (loop for start = 0 then (1+ split) ; 1+ skips the delimiter
-                 for split = (position-if predicate string :start start)
-                 collect (subseq string start split)
-                 while split)))
-    (let ((source-chunks (split-sequence user-input #'partial-completion-gesture-p))
-          (target-chunks (split-sequence possibility #'partial-completion-gesture-p)))
-      (loop for src-chunk = (pop source-chunks)
-            for dst-chunk = (pop target-chunks)
-            while (or src-chunk dst-chunk)
-            if (and dst-chunk
-                    (or (null src-chunk)
-                        (funcall match-chunk src-chunk dst-chunk)))
-              collect dst-chunk
-            else
-              do (return-from match-compound nil)))))
+  "The chunks of POSSIBILITY if those of USER-INPUT match the first of them."
+  (flet ((next-chunk (string start)
+           (let ((end (position-if #'separator-p string :start start)))
+             (values (subseq string start end) (and end (1+ end))))))
+    (loop with source-start = 0
+          with target-start = 0
+          while (or source-start target-start)
+          collect (let ((source nil) (target nil))
+                    (when (null target-start)
+                      (return nil))
+                    (when source-start
+                      (setf (values source source-start) (next-chunk user-input source-start)))
+                    (setf (values target target-start) (next-chunk possibility target-start))
+                    (unless (or (null source) (funcall match-chunk source target))
+                      (return nil))
+                    target))))
 
 (defun match-always-compound (user-input possibility)
   (match-compound user-input possibility #'match-always))
@@ -692,7 +707,10 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                                 &key (action :complete)
                                      (predicate (constantly t)))
   (with-partial-completion-gestures (delimiters :override t)
-    (flet ((process-completer (completer match-fun)
+    (flet ((process-completer (completer match-fun
+                               &aux (so-far (coerce so-far 'simple-string))
+                                    (*separator-answers*
+                                     (make-array 128 :initial-element :unknown)))
              (multiple-value-bind (adder finalizer)
                  (funcall completer so-far)
                (flet ((suggester (string object &optional presentation-type)
