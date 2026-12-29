@@ -1039,6 +1039,9 @@ response to scroll wheel events.")))
         (setf item-values
               (map 'vector (list-pane-value-key pane) (list-pane-items pane))))))
 
+(defconstant +list-picture-margin+ 2
+  "The space around a picture in a list pane, where the ink of the selection can be seen.")
+
 (defun generic-list-pane-items-width (pane)
   (check-type pane generic-list-pane)
   (with-slots (items-width) pane
@@ -1046,7 +1049,9 @@ response to scroll wheel events.")))
         (setf items-width
               (reduce #'max (generic-list-pane-item-strings pane)
                       :key (lambda (label)
-                             (or (label-picture-size label) (text-size pane label)))
+                             (if-let ((width (label-picture-size label)))
+                               (+ width (* 2 +list-picture-margin+))
+                               (text-size pane label)))
                       :initial-value 0)))))
 
 (defun generic-list-pane-items-length (pane)
@@ -1061,12 +1066,17 @@ response to scroll wheel events.")))
   (with-slots (item-height) pane
     (or item-height
         (setf item-height
-              (highest-label pane (generic-list-pane-item-strings pane))))))
+              (highest-label pane (generic-list-pane-item-strings pane)
+                             (* 2 +list-picture-margin+))))))
 
-(defun highest-label (pane labels)
-  "The height of a line of text in PANE, or of the highest picture in LABELS if that is higher."
+(defun highest-label (pane labels &optional (space 0))
+  "The height of a line of text in PANE, or of the highest picture in LABELS with SPACE if that is
+higher."
   (reduce #'max labels
-          :key (lambda (label) (or (nth-value 1 (label-picture-size label)) 0))
+          :key (lambda (label)
+                 (if-let ((height (nth-value 1 (label-picture-size label))))
+                   (+ height space)
+                   0))
           :initial-value (text-style-height (pane-text-style pane) pane)))
 
 (defun draw-item-picture (pane picture x y0 y1 foreground background)
@@ -1156,7 +1166,8 @@ response to scroll wheel events.")))
                            (y (+ y0 ascent))
                            (string (elt strings elt-index)))
                        (cond ((label-picture-size string)
-                              (draw-item-picture pane string x y0 y1 foreground background))
+                              (draw-item-picture pane string (+ x +list-picture-margin+) y0 y1
+                                                 foreground background))
                              ((gadget-active-p pane)
                               (draw-text* pane string x y :ink foreground))
                              (t

@@ -35,6 +35,13 @@
       (unless (every (lambda (part wanted) (<= (abs (- part wanted)) 3)) color '(255 128 128))
         (error "~A: the inactive button has the color ~S" picture color)))))
 
+(defun expect-selected (picture &rest selected)
+  "The ink of the selection can be seen beside the pictures of SELECTED in a list pane."
+  (loop for (id x y) in (buttons)
+        for color = (color-at picture (- x 49) y)
+        do (unless (equal (if (member id selected :test #'string=) "39 64 139" "255 255 255") color)
+             (error "~A: beside ~A is the color ~A" picture id color))))
+
 (defun press (id value)
   (settle)
   (destructuring-bind (x y) (rest (assoc id (buttons) :test #'string=))
@@ -72,7 +79,7 @@
         (error "~A: the option pane has the color ~A and not ~A" picture color expected)))))
 
 (defun choose-in-option-pane ()
-  "Open the list of the option pane and take the second choice, which is 30 high like the others."
+  "Open the list of the option pane and take the second choice, which is 34 high like the others."
   (enter "Option")
   (wait-for-log "OPTION")
   (expect-option "option-red" "255 0 0")
@@ -80,7 +87,7 @@
     (click x y .5)
     (settle)
     (snap "option-list" t)
-    (click x (+ y (round height 2) 46) .5))
+    (click x (+ y (round height 2) 52) .5))
   (settle)
   (expect-option "option-green" "0 255 0")
   (key "ctrl+bracketleft")
@@ -93,6 +100,9 @@
   (dialog "One" ":BLUE" ":GREEN")
   (dialog "Some" "(:RED :BLUE)" "(:RED :GREEN :BLUE)")
   (dialog "List" ":BLUE" ":GREEN")
+  (expect-selected "List-blue" "BLUE")
   (dialog "Many" "(:RED :BLUE)" "(:RED :GREEN :BLUE)")
+  (expect-selected "Many-open" "RED")
+  (expect-selected "Many-blue" "RED" "BLUE")
   (choose-in-option-pane)
   (enter "Leave"))
