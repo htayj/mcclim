@@ -849,14 +849,15 @@ cursor motion of the whole line."
   (let (text-transf dx dy)
     (labels ((text-transf ()
                (or text-transf
-                   (let ((base-transf (medium-transformation medium)))
-                     (if transform-glyphs
-                         (draw-text-rotation* x y toward-x toward-y)
-                         (with-transformed-positions*
-                             (base-transf x y toward-x toward-y)
-                           (compose-transformations
-                            (draw-text-rotation* x y toward-x toward-y)
-                            (invert-transformation base-transf)))))))
+                   (setf text-transf
+                         (let ((base-transf (medium-transformation medium)))
+                           (if transform-glyphs
+                               (draw-text-rotation* x y toward-x toward-y)
+                               (with-transformed-positions*
+                                   (base-transf x y toward-x toward-y)
+                                 (compose-transformations
+                                  (draw-text-rotation* x y toward-x toward-y)
+                                  (invert-transformation base-transf))))))))
              (position-box ()
                (multiple-value-bind (xmin ymin xmax ymax)
                    (text-bounding-rectangle* medium string :start start :end end)
@@ -888,17 +889,17 @@ cursor motion of the whole line."
                (incf x dx) (incf toward-x dx)
                (incf y dy) (incf toward-y dy))
              ;; The direction of text comes from rounded positions. A distant target gives
-             ;; each piece the direction of the line.
-             (draw-piece (idx0 idx1 offset-dx offset-dy)
-               (if (= idx0 idx1)
-                   (values 0 0)
-                   (multiple-value-bind (ux uy) (transform-distance (text-transf) 1 0)
-                     (let* ((offset (+ offset-dx offset-dy))
-                            (x (+ x (* offset ux)))
-                            (y (+ y (* offset uy))))
-                       (funcall draw string x y idx0 idx1 align-x align-y
-                                (+ x (* 1000 ux)) (+ y (* 1000 uy))))
-                     (cursor-motion idx0 idx1))))
+             ;; all lines and pieces the same direction.
+             (draw-piece (idx0 idx1 offset)
+               (multiple-value-bind (ux uy) (transform-distance (text-transf) 1 0)
+                 (let ((x (+ x (* offset ux)))
+                       (y (+ y (* offset uy))))
+                   (funcall draw string x y idx0 idx1 align-x align-y
+                            (+ x (* 1000 ux)) (+ y (* 1000 uy))))))
+             (draw-piece-of-line (idx0 idx1 offset-dx offset-dy)
+               (cond ((= idx0 idx1) (values 0 0))
+                     (t (draw-piece idx0 idx1 (+ offset-dx offset-dy))
+                        (cursor-motion idx0 idx1))))
              (cursor-motion (idx0 idx1)
                (multiple-value-bind (xmin ymin xmax ymax dx dy)
                    (text-bounding-rectangle* medium string :start idx0 :end idx1)
@@ -912,9 +913,8 @@ cursor motion of the whole line."
       (loop for idx0 = start then (1+ idx1)
             for idx1 = (position #\newline string :start idx0 :end end)
             do (if (find #\tab string :start idx0 :end idx1)
-                   (map-over-text-between-tabs #'draw-piece medium string nil
+                   (map-over-text-between-tabs #'draw-piece-of-line medium string nil
                                                idx0 (or idx1 end))
-                   (funcall draw string x y idx0 (or idx1 end)
-                            align-x align-y toward-x toward-y))
+                   (draw-piece idx0 (or idx1 end) 0))
             while idx1
             do (advance-line)))))

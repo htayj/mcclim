@@ -661,6 +661,8 @@ and raster images are for output.
   - `filling-output` breaks lines only after spaces. Do: give `:break-characters '(#\space #\tab)` if it
     shall also break them after tabs. Text that wraps by itself with `:wrap*` breaks after both.
   - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.
+- **All lines of a turned text run in the same direction,** that of the first one. (own) Before, each line
+  rounded its own direction, so they could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
 - The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
   - Before: it was the place of the right edge. Lines in an indentation were narrower by it, and all lines
