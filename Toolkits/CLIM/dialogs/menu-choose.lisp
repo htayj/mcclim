@@ -754,8 +754,6 @@ left PLACE, its last place."
     (unless leave-menu-visible
       (disable-menu menu))))
 
-;;; Spec function
-;;; FIXME write a decent implementation -- this is just to have it done. -- jd
 (defun menu-item-disabled-p (item frame)
   "True if FRAME has the command of ITEM and does not allow it now."
   (and (member (command-menu-item-type item) '(:command :function))
@@ -784,6 +782,7 @@ left PLACE, its last place."
      command-table)
     (choice)))
 
+;; Spec function.
 (defun menu-choose-command-from-command-table
     (command-table
      &key associated-window text-style (default-style text-style) label
