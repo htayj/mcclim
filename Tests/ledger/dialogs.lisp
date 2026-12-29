@@ -645,6 +645,74 @@ cursor and its selection. It was never taken off its pane, which would take the 
        (is (equal place (shown-gadget-place dialog))
            "~A moved from ~S to ~S" where place (shown-gadget-place dialog))))))
 
+(defvar *states-of-accept* '())
+
+(defun state-of-accept ()
+  "What the questions of a dialog must not take over from an ACCEPT around it."
+  (list climi::*recursive-accept-p* climi::*recursive-accept-1-p* climi::*accept-help*
+        climi::*active-type-history* *activation-gestures* *delimiter-gestures*))
+
+(defun display-states-of-accept (frame stream)
+  (declare (ignore frame))
+  (push (state-of-accept) *states-of-accept*)
+  (accept 'integer :stream stream :prompt "Graph type" :default 1)
+  (fresh-line stream)
+  (accept 'string :stream stream :prompt "Title" :default "One two")
+  (accept-values-command-button (stream) "Button"
+    (push (state-of-accept) *states-of-accept*)))
+
+(define-application-frame ledger-state-frame ()
+  ()
+  (:menu-bar nil)
+  (:command-table (ledger-state-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer display-states-of-accept)))
+  (:layouts (default dialog)))
+
+(defun texts-of-record (record)
+  (let ((texts '()))
+    (labels ((visit (record)
+               (if (typep record 'climi::draw-text-output-record)
+                   (push (slot-value record 'climi::string) texts)
+                   (map-over-output-records #'visit record))))
+      (visit record))
+    (nreverse texts)))
+
+(test ledger.accept-values-pane.asks-for-itself
+  "The questions of a dialog pane do not depend on an ACCEPT that waits while they are displayed or
+answered. It reads the next command of the frame."
+  (with-ledger-frame (frame 'ledger-state-frame)
+    (let* ((*states-of-accept* '())
+           (pane (find-pane-named frame 'dialog))
+           (history (stream-output-history pane)))
+      (redisplay-frame-pane frame pane :force-p t)
+      (let ((texts (texts-of-record history)))
+        (is (find "Graph type" texts :test #'search) "~S" texts)
+        (let ((climi::*recursive-accept-p* t) (climi::*recursive-accept-1-p* t)
+              (climi::*accept-help* (list "help")) (climi::*active-type-history* t)
+              (*activation-gestures* '(:newline)) (*delimiter-gestures* '(#\Space)))
+          (loop for (how . function) in
+                (list (cons :forced (lambda () (redisplay-frame-pane frame pane :force-p t)))
+                      (cons :plain (lambda () (redisplay-frame-pane frame pane)))
+                      (cons :resynchronized (lambda () (climi::accept-values-resynchronize pane)))
+                      (cons :selected (lambda ()
+                                        (climi::av-select-query
+                                         (climi::find-av-query "Title" pane))))
+                      (cons :changed (lambda ()
+                                       (climi::av-change-query
+                                        (climi::find-av-query "Graph type" pane) 1)))
+                      (cons :button (lambda ()
+                                      (climi::av-execute-action
+                                       pane (lambda ()
+                                              (push (state-of-accept) *states-of-accept*))
+                                       t))))
+                do (funcall function)
+                   (is (equal texts (texts-of-record history))
+                       "~S: ~S, not ~S" how (texts-of-record history) texts)))
+        (is (every (lambda (state) (every #'null state)) *states-of-accept*)
+            "~S" (remove-duplicates *states-of-accept* :test #'equal))))))
+
 (defun prompt-inks (query)
   "The inks of the texts in the record of QUERY."
   (let ((inks '()))
