@@ -194,6 +194,71 @@
        (covered-perform pane window operation)
        (robust-check-differences window (robust-repaint-differences window))))))
 
+(defun covered-handle-events (window)
+  (loop with sheet = (sheets-window-sheet window)
+        for event = (event-read-no-hang sheet)
+        while event
+        do (handle-event (event-sheet event) event)))
+
+(defun covered-adopt (parent child place)
+  "Give CHILD its PLACE while it is in no window, so that adoption changes no geometry."
+  (destructuring-bind (x y width height) place
+    (setf (sheet-transformation child) (make-translation-transformation x y)
+          (sheet-region child) (make-rectangle* 0 0 width height)))
+  (sheet-adopt-child parent child))
+
+(defproperty repaint.adopted-and-disowned-panes-equal-repaint
+    ((depth (gen-integer-in 1 2)) (drawing (gen-boolean))
+     (place (tuple (gen-covered-place) (gen-covered-place) (gen-covered-size) (gen-covered-size)))
+     (operations (list (gen-member :disown :adopt :toggle) :max-length 5)))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "A pane that is adopted in an open window is painted without a change of its place, and
+what lies below a pane that is disowned is painted, before the window waits for an event."
+  (covered-call-with-panes
+   :plain depth
+   (lambda (parent boards window)
+     (declare (ignore boards))
+     (let* ((frame (pane-frame parent))
+            (child (with-look-and-feel-realization ((frame-manager frame) frame)
+                     (make-pane (if drawing 'covered-drawing-pane 'covered-pane)
+                                :background +green+))))
+       (covered-handle-events window)
+       (dolist (operation (list* :adopt operations))
+         (let ((adopted (sheet-parent child)))
+           (case operation
+             (:adopt (unless adopted (covered-adopt parent child place)))
+             (:disown (when adopted (sheet-disown-child parent child)))
+             (:toggle (setf (sheet-enabled-p child) (not (sheet-enabled-p child))))))
+         (classify operation)
+         (covered-handle-events window)
+         (robust-check-differences window (robust-repaint-differences window)))))))
+
+(defvar *covered-repaints* 0 "How often a COVERED-COUNTING-PANE was repainted.")
+(defclass covered-counting-pane (covered-pane) ())
+
+(defmethod handle-repaint ((pane covered-counting-pane) region)
+  (declare (ignore region))
+  (incf *covered-repaints*))
+
+(defproperty repaint.adopted-panes-are-painted-once
+    ((first-place (tuple (gen-member 0 3) (gen-member 0 40) (gen-member 17 100) (gen-member 17 60)))
+     (place (tuple (gen-member 0 3 10) (gen-member 0 40) (gen-member 17 60 100) (gen-member 17 60))))
+    (:suite :mcclim.properties.repaint :cost :heavy)
+  "A pane that gets its place after it was adopted is not painted there a second time."
+  (covered-call-with-panes
+   :plain 1
+   (lambda (parent boards window)
+     (declare (ignore boards))
+     (covered-handle-events window)
+     (let* ((*covered-repaints* 0)
+            (frame (pane-frame parent))
+            (child (with-look-and-feel-realization ((frame-manager frame) frame)
+                     (make-pane 'covered-counting-pane :background +green+))))
+       (covered-adopt parent child first-place)
+       (apply #'move-and-resize-sheet child place)
+       (covered-handle-events window)
+       (holds (= *covered-repaints* 1) "painted ~D times" *covered-repaints*)))))
+
 (defproperty repaint.covered-panes-paint-no-background
     ((kind (apply #'gen-member (mapcar #'first *covered-kinds*)))
      (depth (gen-integer-in 1 4)) (gap (gen-member 0 0 1/100000 5)))
@@ -388,6 +453,22 @@ leaves another transformation."
     repaint.covered-panes-paint-no-background
   :plain 2 1/100000)
 
+(define-regression repaint.adopted-panes-are-painted-once.placed-later
+    repaint.adopted-panes-are-painted-once
+  (0 0 100 60) (10 40 60 17))
+
+(define-regression repaint.adopted-and-disowned-panes-equal-repaint.adopted
+    repaint.adopted-and-disowned-panes-equal-repaint
+  1 t (0 0 100 100) ())
+
+(define-regression repaint.adopted-and-disowned-panes-equal-repaint.disowned
+    repaint.adopted-and-disowned-panes-equal-repaint
+  1 t (0 0 100 100) (:toggle :toggle :disown))
+
+(define-regression repaint.adopted-and-disowned-panes-equal-repaint.adopted-again
+    repaint.adopted-and-disowned-panes-equal-repaint
+  2 t (0 0 100 100) (:disown :adopt))
+
 (define-regression repaint.covered-panes-equal-repaint.own-methods-around
     repaint.covered-panes-equal-repaint
   :bare 2 ((:place 3 10.5 40.5 100)))
@@ -468,3 +549,19 @@ leaves another transformation."
     (climi::with-sheet-medium (medium sheet)
       (climi::letf (((medium-clipping-region medium) region))
         (call-original sheet region)))))
+
+(define-planted-defect repaint.adopted-panes-wait-for-a-change
+    (:suite :mcclim.properties.repaint :function climi::note-sheet-unpainted)
+  (lambda (parent child unpainted)
+    (unless (eq child unpainted)
+      (call-original parent child unpainted))))
+
+(define-planted-defect repaint.disowned-panes-stay-on-the-screen
+    (:suite :mcclim.properties.repaint :function climi::note-sheet-unpainted)
+  (lambda (parent child unpainted)
+    (when (eq child unpainted)
+      (call-original parent child unpainted))))
+
+(define-planted-defect repaint.painted-places-are-not-forgotten
+    (:suite :mcclim.properties.repaint :function climi::forget-unpainted)
+  (constantly nil))
