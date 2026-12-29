@@ -215,6 +215,8 @@ and raster images are for output.
   possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
   them, but the line with the cursor stays visible. They were below the visible part. SDL2 beeps under X11.
   `beep` did nothing before for a stream pane, on CLX too.
+- **The record of a line with a sharp corner is not larger than what is drawn.** (own) It could reach far
+  beyond the corner, and the scroll bars and the highlighting with it.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`

@@ -1608,7 +1608,17 @@ still does nothing.
 For a stream pane `beep` did nothing on CLX either. Such a pane records its output with a medium that knows no
 backend, and the bell went there. Now the pane asks the medium of its port, as it does to measure text.
 
-Nobody has heard the bell: the replay `beep` counts the calls.
+Nobody has heard the bell: the replay `beep` counts the requests to the X server.
+
+The other functions with a plain default that a stream sends to that medium: `medium-miter-limit`, mended too;
+`medium-native-transformation` and `medium-native-region`, which ask the sheet and give the same answer. The
+functions to finish, force, clear and copy output had methods for a stream already.
+
+The miter limit is the least angle that gets a pointed corner. The stream knew nearly none, but the ports cut
+corners below 11 degrees. The record of a sharp corner then reached far beyond what was drawn, and with it the
+scroll bars and the highlighting.
+
+`(medium-beep (sheet-medium pane))` still does nothing for a stream pane.
 
 ## A full-screen window that keeps its size
 
