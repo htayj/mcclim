@@ -5,10 +5,15 @@
   (:layouts (default interactor))
   (:geometry :width 500 :height 300))
 
-(defun close-soon (sheet)
+(defun close-after-typing (sheet name)
+  "Close the window of SHEET when the driver has typed into the dialog NAME and taken its picture."
   (clim-sys:make-process
    (lambda ()
-     (sleep 1.5)
+     (loop with picture = (merge-pathnames (format nil "~A-open.png" name)
+                                           (uiop:ensure-directory-pathname
+                                            (uiop:getenv "GUI_OUTPUT")))
+           until (probe-file picture)
+           do (sleep .1))
      (queue-event sheet (make-instance 'window-manager-delete-event :sheet sheet)))))
 
 (defun ask-number (stream name &key own-window close)
@@ -22,7 +27,8 @@
                                                 :query-identifier 'number)
                           (unless (shiftf shownp t)
                             (when close
-                              (close-soon (frame-top-level-sheet climi::*accepting-values-stream*)))
+                              (close-after-typing
+                               (frame-top-level-sheet climi::*accepting-values-stream*) name))
                             (gui-log:note "~A SHOWN" name)))))
       (abort () (gui-log:note "~A LEFT" name)))))
 
