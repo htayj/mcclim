@@ -214,6 +214,9 @@ and raster images are for output.
 - **The message about a wrong input is visible in a full pane, and there is a beep.** (F) So are the
   possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
   them, but the line with the cursor stays visible. They were below the visible part. SDL2 has no beep.
+- **Messages in `with-input-editor-typeout` fit the visible width and break between words.** (own) In a
+  narrow pane the last letters of each line were hidden, and words were split. Only a word that is longer
+  than a line is still split. Do: give `with-end-of-line-action` in the body if lines shall not break.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
@@ -892,6 +895,13 @@ and raster images are for output.
 All are in `CLIM` unless a package is named.
 
 - **`clim-extensions:keyboard-event-repeat-p`** is true for a press that comes because the key is held. (own)
+  It is also true for the first press of a key that was down before the keyboard came to the window. SDL2
+  can tell that only on X11, not on Wayland.
+- **`clim-extensions:sheet-wants-key-events-p`** (own): a pane whose method returns true gets a press and a
+  release on SDL2 also for a key that comes as text. The text follows its press as a
+  `window-ime-commit-event`. Take letters only from the texts. The name and the character of a press can be
+  those of another layout. CLX has no text input, so there the letter is in the press.
+- **`clim-extensions:port-discard-composition`** gives up a text that an input method has begun. (own)
 - **Setters that show at once:** `(setf gadget-label)`, `(setf pane-foreground)`,
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
