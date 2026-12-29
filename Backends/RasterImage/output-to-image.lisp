@@ -28,7 +28,7 @@
   (multiple-value-bind (pattern record)
       (apply #'invoke-with-output-to-drawing-stream
              continuation backend :pattern args)
-    (climi::write-bitmap-file pattern destination :format format)
+    (clim:make-bitmap-file-from-pattern destination pattern :format format)
     (values pattern record)))
 
 (defmethod invoke-with-output-to-drawing-stream

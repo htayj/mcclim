@@ -1860,9 +1860,13 @@
    #:gesture-name-button-and-modifiers
    #:gesture-name-keysym-and-modifiers
    #:iconic-view
+   #:make-bitmap-file-from-pattern
    #:note-sheet-gain-focus
    #:note-sheet-lose-focus
-   #:remove-colors-from-palette)
+   #:palette-full-color
+   #:palette-full-palette
+   #:remove-colors-from-palette
+   #:write-bitmap-file)
 
    ;;; x11 color names - some are not in the spec - mikemac
   (:export

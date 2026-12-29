@@ -18,7 +18,8 @@
 bitmap reading functions.
 
 Currently supported formats are the formats covered by opticl
-library and XPM format."
+library, the XPM format and the bitmaps of X11."
   :depends-on ("clim-core" "opticl")
   :components ((:file "xpm")
-               (:file "bitmaps" :depends-on ("xpm"))))
+               (:file "xbm")
+               (:file "bitmaps" :depends-on ("xpm" "xbm"))))
