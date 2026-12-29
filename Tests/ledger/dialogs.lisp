@@ -346,3 +346,59 @@ action of the latest pass."
                      (stream-set-cursor-position pane 40 50)
                      (return-from displayed
                        (multiple-value-list (stream-cursor-position pane))))))))))
+
+(defun dialog-text (stream)
+  (let ((texts '()))
+    (labels ((visit (record)
+               (if (typep record 'text-displayed-output-record)
+                   (push (text-displayed-output-record-string record) texts)
+                   (map-over-output-records #'visit record))))
+      (visit (stream-output-history stream)))
+    (format nil "~{~A~^ ~}" (reverse texts))))
+
+(test ledger.accepting-values.reason-of-a-refusal
+  "A dialog that is refused names the field and says what is wrong, until the field is changed."
+  (with-ledger-frame (frame 'ledger-empty-field-frame :default '())
+    (let* ((stream (find-pane-named frame 'dialog))
+           (climi::*accepting-values-stream* stream))
+      (redisplay-frame-pane frame stream :force-p t)
+      (flet ((query () (climi::find-av-query "Number" stream))
+             (shown-p (text) (search text (dialog-text stream))))
+        (is (not (shown-p "missing")))
+        (press-dialog-key 'climi::av-submit)
+        (is (shown-p "Number: a value is missing"))
+        (climi::av-change-query (query) 3)
+        (is (not (shown-p "missing")))
+        (press-dialog-key 'climi::av-submit)
+        (is (not (shown-p "missing")))
+        (climi::av-update-query (query) "seven" nil)
+        (setf (climi::query-condition (query))
+              (make-condition 'simple-error :format-control "~S is~%no number"
+                                            :format-arguments '("seven")))
+        (press-dialog-key 'climi::av-submit)
+        (is (shown-p "Number: \"seven\" is no number"))))))
+
+(defun display-ledger-tall-dialog (frame stream)
+  (declare (ignore frame))
+  (accept 'integer :stream stream :prompt "Number")
+  (draw-rectangle* stream 0 100 50 900))
+
+(define-application-frame ledger-tall-dialog-frame ()
+  ()
+  (:menu-bar nil)
+  (:command-table (ledger-tall-dialog-frame :inherit-from (climi::accept-values-pane)))
+  (:pane (scrolling (:width 200 :height 150)
+           (make-pane 'climi::accept-values-pane
+                      :name 'dialog
+                      :display-function '(climi::accept-values-pane-displayer
+                                          :displayer display-ledger-tall-dialog)))))
+
+(test ledger.accepting-values.refused-field-in-view
+  (with-ledger-frame (frame 'ledger-tall-dialog-frame)
+    (let ((stream (find-pane-named frame 'dialog)))
+      (redisplay-frame-pane frame stream :force-p t)
+      (change-space-requirements stream :height 1000)
+      (scroll-extent stream 0 600)
+      (is (< 100 (bounding-rectangle-min-y (window-viewport stream))))
+      (climi::go-to-query (climi::find-av-query "Number" stream))
+      (is (> 100 (bounding-rectangle-min-y (window-viewport stream)))))))
