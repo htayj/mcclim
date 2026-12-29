@@ -268,13 +268,14 @@ current message was set."))
                                         additional-delimiter-gestures
                                         delimiter-gestures)
                                     :override delimitersp)
-            (let ((accept-results nil))
-              (if defaultp
-                  (funcall-presentation-generic-function
-                   accept type stream view
-                   :default default :default-type default-type)
-                  (funcall-presentation-generic-function
-                   accept type stream view))
+            (let ((accept-results
+                    (multiple-value-list
+                     (if defaultp
+                         (funcall-presentation-generic-function
+                          accept type stream view
+                          :default default :default-type default-type)
+                         (funcall-presentation-generic-function
+                          accept type stream view)))))
               ;; Eat trailing activation gesture
               ;; XXX what about pointer gestures?
               ;; XXX and delimiter gestures?
