@@ -2115,7 +2115,8 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
 ;;; The frame of a highlighted presentation is where the presentation is, however that has moved,
 ;;; and it goes with the presentation.
 
-(define-presentation-type marked-integer () :inherit-from 'integer)
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type marked-integer () :inherit-from 'integer))
 
 (define-presentation-method highlight-presentation ((type marked-integer) record stream state)
   "A drawing of its own that is larger than the record."
