@@ -46,6 +46,8 @@
    ;; Selected query receives is a target of some keyboard accelerators.
    ;; Executed query has an active dialog.
    (selected-query :accessor selected-query :initform nil)
+   (refused-query :accessor refused-query :initform nil
+                  :documentation "The query that kept the dialog from ending, until it is changed.")
    ;; A top-level record containing all displayed queries. Subject of redisplay.
    (av-record :accessor av-record :initform nil)
    ;; When true, the dialog is resynchronized twice after each change.
@@ -110,12 +112,14 @@
     (setf (av-record stream)
           (updating-output (stream)
             (funcall displayer frame stream)
+            (display-refusal av)
             (display-command-buttons av))))
   (with-output-recording-options (stream :record nil)
     (fresh-line stream)))
 
 (defclass accept-values-query ()
   ((query-identifier :reader query-identifier :initarg :query-identifier)
+   (prompt :accessor query-prompt :initform nil)
    (query-ptype :accessor query-ptype :initarg :query-ptype)
    (query-record :accessor query-record :initarg :query-record)
    (query-view :accessor query-view :initarg :query-view)
@@ -143,6 +147,10 @@
    :query-current-ptype (alexandria:required-argument :query-current-ptype)))
 
 (defun av-update-query (query value ptype)
+  (when (and (eq query (refused-query (query-stream query)))
+             (not (and (equal value (query-current-value query))
+                       (equal ptype (query-current-ptype query)))))
+    (setf (refused-query (query-stream query)) nil))
   (setf (query-current-ptype query) ptype
         (query-current-value query) value
         (query-replace-p query) nil
@@ -295,7 +303,9 @@
   (when (and (null default-type) (presentation-typep default ptype))
     (setf default-type ptype))
   (let* ((real-stream (encapsulating-stream-stream* stream))
-         (query (apply #'ensure-query stream ptype args))
+         (query (let ((query (apply #'ensure-query stream ptype args)))
+                  (setf (query-prompt query) prompt)
+                  query))
          (value (query-current-value query))
          (invalidp (query-invalid-p query))
          (selected (av-query-selected-p query))
@@ -324,9 +334,65 @@
 (defgeneric display-invalid-queries (frame stream query-info)
   (:documentation "Called when the user leaves the dialog STREAM and values are missing or
 invalid. QUERY-INFO has a list for each of them: the query, its query identifier, and the
-condition that refused the input, or NIL. The fields are shown in red anyway.")
+condition that refused the input, or NIL. The fields are shown in red anyway. By default the
+dialog says what is wrong with the first of them, and that field gets the keyboard.")
   (:method (frame stream query-info)
-    (declare (ignore frame stream query-info))))
+    (declare (ignore frame))
+    (when (typep stream 'accept-values-mixin)
+      (refuse-query stream (first (first query-info))))))
+
+(defun refusal-text (query)
+  (let ((value (query-current-value query))
+        (condition (query-condition query))
+        (prompt (query-prompt query)))
+    (format nil "~@[~A: ~]~A"
+            (when (stringp prompt)
+              (string-right-trim " :" prompt))
+            (cond ((or (null value) (equal value ""))
+                   "a value is missing")
+                  (condition
+                   (substitute #\Space #\Newline (princ-to-string condition)))
+                  (t
+                   "this value is not possible")))))
+
+(defun display-refusal (av)
+  (let ((query (refused-query av))
+        (stream (encapsulating-stream-stream* av)))
+    (when (find query (queries av))
+      (let ((text (refusal-text query)))
+        (fresh-line stream)
+        (updating-output (stream :unique-id 'refusal :cache-value text :cache-test #'equal)
+          (with-end-of-line-action (stream :wrap*)
+            (with-drawing-options (stream :ink +dark-red+)
+              (write-string text stream))))
+        (terpri stream)))))
+
+(defun query-gadget (query)
+  (when-let ((record (find-child-output-record (query-record query) nil
+                                               'gadget-output-record)))
+    (gadget record)))
+
+(defun go-to-query (query)
+  "Show the field of QUERY and give it the keyboard."
+  (let ((av (query-stream query)))
+    (scroll-extent* (encapsulating-stream-stream* av) (query-record query))
+    (cond ((av-query-disabled-p query))
+          ((av-query-prompt query)
+           (av-invoke-query query))
+          (t
+           (av-select-query query)
+           (when-let ((gadget (query-gadget query)))
+             (stream-set-input-focus gadget))))))
+
+;;; The dialog is displayed again after this, so the field is only entered then.
+(defun refuse-query (av query)
+  (setf (refused-query av) query)
+  (queue-event av (make-instance 'lambda-event
+                                 :sheet av
+                                 :thunk (lambda ()
+                                          (when (and (eq query (refused-query av))
+                                                     (find query (queries av)))
+                                            (go-to-query query))))))
 
 (defun av-verify (av)
   (let ((query-info '()))
@@ -341,8 +407,8 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
     (null query-info)))
 
 (defun av-submit (av)
-  (when (av-verify av)
-    (accept-values-resynchronize av)))
+  (av-verify av)
+  (accept-values-resynchronize av))
 
 (defun av-cancel (av)
   (domap (query (queries av))

@@ -347,15 +347,6 @@ action of the latest pass."
                      (return-from displayed
                        (multiple-value-list (stream-cursor-position pane))))))))))
 
-(defun dialog-text (stream)
-  (let ((texts '()))
-    (labels ((visit (record)
-               (if (typep record 'text-displayed-output-record)
-                   (push (text-displayed-output-record-string record) texts)
-                   (map-over-output-records #'visit record))))
-      (visit (stream-output-history stream)))
-    (format nil "~{~A~^ ~}" (reverse texts))))
-
 (test ledger.accepting-values.reason-of-a-refusal
   "A dialog that is refused names the field and says what is wrong, until the field is changed."
   (with-ledger-frame (frame 'ledger-empty-field-frame :default '())
@@ -363,7 +354,7 @@ action of the latest pass."
            (climi::*accepting-values-stream* stream))
       (redisplay-frame-pane frame stream :force-p t)
       (flet ((query () (climi::find-av-query "Number" stream))
-             (shown-p (text) (search text (dialog-text stream))))
+             (shown-p (text) (search text (pane-text stream))))
         (is (not (shown-p "missing")))
         (press-dialog-key 'climi::av-submit)
         (is (shown-p "Number: a value is missing"))

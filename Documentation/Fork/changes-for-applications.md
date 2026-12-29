@@ -768,6 +768,9 @@ All are in `CLIM` unless a package is named.
   red and the dialog could only be cancelled. A program that needs a value checks for `nil`, or leaves
   `:default` out: a field without a default must still be filled. What the user types is checked as
   before. (F)
+- **A dialog that cannot end says why.** Above its buttons is a line with the first field that is wrong,
+  such as "Number: a value is missing", until that field is changed. The field is scrolled into view and
+  gets the keyboard. The fields only turned red. A method of `display-invalid-queries` replaces this.
 - **`:text-style` of `menu-choose`** can be a list, and its family is the one of the items. They were
   always sans serif. (F)
 - **`:orientation` of a slider view** counts in a dialog. (F)

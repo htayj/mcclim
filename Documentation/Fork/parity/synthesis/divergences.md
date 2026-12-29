@@ -78,8 +78,8 @@ notes for applications are in `../../reports/missing-names.md`.
   `Tests/properties/formatting/genera/`.
 - **`command-callback` waits** until the frame reads its next command. In Franz the gadget beeps
   when the frame is busy.
-- **`display-invalid-queries` does nothing by default;** the fields turn red. Franz shows a
-  window.
+- **`display-invalid-queries` shows a line in the dialog by default,** above the buttons, with the first
+  field that is wrong, and that field gets the keyboard. Franz shows a window that lists all of them.
 - **A field of a dialog without `:default` must be filled** before the dialog can end. In Franz it can
   stay empty, and its value is `nil`. With `:default nil` it can stay empty in both. That is from the
   source of Franz. Genera was not asked, as that needs an open dialog. See
