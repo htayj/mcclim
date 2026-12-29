@@ -189,6 +189,8 @@ seconds in total or have used three times as much CPU time."
   `(("openbox" "openbox" "--sm-disable")
     ("i3" "i3" "-c" ,(uiop:native-namestring (merge-pathnames "wm/i3.conf" *here*)))))
 
+(defvar *window-manager-process* nil)
+
 (defun window-manager ()
   "The name of the window manager, or NIL if there is none."
   (let ((name (uiop:getenv "GUI_WM")))
@@ -242,9 +244,10 @@ desktop, which only its event loop provides."
 
 (defun start-window-manager ()
   (when (window-manager)
-    (uiop:launch-program (rest (assoc (window-manager) *window-manager-commands*
-                                      :test #'string=))
-                         :output (path "wm" "log") :error-output :output)
+    (setf *window-manager-process*
+          (uiop:launch-program (rest (assoc (window-manager) *window-manager-commands*
+                                            :test #'string=))
+                               :output (path "wm" "log") :error-output :output))
     (unless (wait-until (lambda () (root-windows "_NET_SUPPORTING_WM_CHECK")))
       (error "The window manager ~A did not start" (window-manager)))
     (when (string= (window-manager) "openbox")
