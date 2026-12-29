@@ -932,6 +932,8 @@ at once."
                  ((stream-process-gesture stream gesture (type-of gesture))
                   ;; Processing succeeded, so something might have changed.
                   (redraw-input-buffer stream)
+                  (when (typed-line-empty-p)
+                    (note-typed-line-empty))
                   (immediate-rescan stream)))))
            (handle-scan-gesture ()
              (let ((gesture (smooth-forward-item scan-cursor)))

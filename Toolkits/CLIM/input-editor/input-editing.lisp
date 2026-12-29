@@ -138,6 +138,11 @@
 
 (defvar *input-editing-stream* nil)
 
+(defun typed-line-empty-p ()
+  "Whether there is no line that the user has begun to type."
+  (or (null *input-editing-stream*)
+      (zerop (stream-fill-pointer *input-editing-stream*))))
+
 (defun activator-left-by-accept (editing-stream)
   "The activation gesture that ended an ACCEPT in EDITING-STREAM and is left to the
 next one. A presentation that was clicked on ends only its own ACCEPT."

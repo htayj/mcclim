@@ -1339,10 +1339,18 @@ takes it, or NIL if there is none any more.")
   (if-let ((waiting (assoc frame *suspended-command-readers*)))
     (pushnew ptype (cdr waiting) :test #'equal)
     (when (and (eq frame *application-frame*)
+               (typed-line-empty-p)
                (some (lambda (context)
                        (presentation-subtypep ptype (input-context-type context)))
                      *input-context*))
       (signal 'frame-command-queued :frame frame))))
+
+(defun note-typed-line-empty ()
+  "Let a command run that has waited because the user was typing."
+  (let ((frame *application-frame*))
+    (when (and (typep frame 'standard-application-frame)
+               (queue-listen (frame-command-queue frame)))
+      (note-command-ready frame `(command :command-table ,(frame-command-table frame))))))
 
 (defun wake-command-reader (frame reader types)
   (let ((window (frame-top-level-sheet frame)))
