@@ -170,6 +170,30 @@
     (:scene ((:draw-text "" 0 0 (:rgb 0 0 0) (:text-style :fix :roman 8))) nil
      (:rect 0 0 1 1)) "" "" (:rgb 0 0 0) (:text-style :fix :roman 8) 0)
 
+(define-regression records.diverted-output-leaves-every-place-of-the-cursor.visibility
+    records.diverted-output-leaves-every-place-of-the-cursor
+  () ((:visibility 2)) nil)
+
+(define-regression records.diverted-output-leaves-every-place-of-the-cursor.thrown
+    records.diverted-output-leaves-every-place-of-the-cursor
+  ((:position 3) (:line-size 5)) ((:margins 4) (:position 1) (:offset 2) (:extent 2)) t)
+
+(define-regression records.a-saved-cursor-is-read-once.position
+    records.a-saved-cursor-is-read-once
+  ((:position 3)))
+
+(define-regression records.margins-set-the-page-of-the-moment.characters
+    records.margins-set-the-page-of-the-moment
+  ((:margins ((:left :absolute (1 :character)))) (:size 20) (:again)))
+
+(define-regression records.margins-set-the-page-of-the-moment.everywhere
+    records.margins-set-the-page-of-the-moment
+  ((:region :everywhere) (:margins ()) (:size 20) (:again)))
+
+(define-regression records.margins-set-the-page-of-the-moment.other-region
+    records.margins-set-the-page-of-the-moment
+  ((:margins ((:right :relative 3))) (:region 25) (:again)))
+
 (define-regression records.erase-checks-membership.erase-keeps-record
     records.erase-checks-membership
     nil (:draw-rectangle (:rect 2 2 1 1) t (:rgb 0 0 0) (:line-style 1 :butt :miter nil)))
