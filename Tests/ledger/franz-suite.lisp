@@ -413,3 +413,28 @@ a record that ends before that leaves pixels behind when it is erased."
                                       (draw-rectangle* menu -30 -40 30 40))))
         (is (<= 60 right))
         (is (<= 80 bottom))))))
+
+(test ledger.text-style-of-a-menu
+  "The text style of a menu can be a list, and it is the style of the items."
+  (with-ledger-frame (frame 'drawn-menu-frame)
+    (flet ((style (&rest options)
+             (block printed
+               (apply #'menu-choose '("item")
+                      :associated-window (find-pane-named frame 'pane)
+                      :printer (lambda (item stream)
+                                 (declare (ignore item))
+                                 (return-from printed
+                                   (multiple-value-list
+                                    (text-style-components (medium-merged-text-style stream)))))
+                      options))))
+      (is (eq :sans-serif (first (style))))
+      (is (equal '(:fix :bold :huge) (style :text-style '(:fix :bold :huge))))
+      (is (equal '(:fix :bold :huge) (style :text-style (make-text-style :fix :bold :huge))))
+      (is (equal '(:sans-serif :bold) (subseq (style :text-style '(nil :bold nil)) 0 2))))))
+
+(test ledger.present-with-a-listed-view
+  "PRESENT takes the same views as ACCEPT: the name of a class, or a list with its options."
+  (dolist (view (list 'climi::text-editor-view '(climi::text-editor-view :nlines 5)
+                      climi::+text-editor-view+))
+    (is (string= "text" (with-output-to-string (stream)
+                          (present "text" 'string :stream stream :view view))))))

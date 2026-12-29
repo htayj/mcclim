@@ -267,3 +267,59 @@ action of the latest pass."
                              (climi::av-execute-action
                               stream (climi::av-command-button-action button)
                               (climi::av-command-button-resynchronize button))))))))))))
+
+(defun display-ledger-defaults (frame stream)
+  (declare (ignore frame))
+  (accept '(float 0 100) :stream stream :prompt "Integer" :default 5)
+  (accept 'integer :stream stream :prompt "Nothing" :default nil)
+  (accept '(float 0 100) :stream stream :prompt "Upright" :default 5.0
+                         :view '(climi::slider-view :orientation :vertical))
+  (accept '(integer 0 100) :stream stream :prompt "Level" :default 5
+                           :view '(climi::slider-view)))
+
+(define-application-frame ledger-defaults-frame ()
+  ()
+  (:menu-bar nil)
+  (:command-table (ledger-defaults-frame :inherit-from (climi::accept-values-pane)))
+  (:panes (dialog climi::accept-values-pane
+                  :display-function '(climi::accept-values-pane-displayer
+                                      :displayer display-ledger-defaults)))
+  (:layouts (default dialog)))
+
+(test ledger.accepting-values.default-of-another-type
+  "A dialog can end with a default that is not of the type. What the user gives is checked."
+  (with-ledger-frame (frame 'ledger-defaults-frame)
+    (let ((stream (find-pane-named frame 'dialog)))
+      (redisplay-frame-pane frame stream :force-p t)
+      (is (eq t (climi::av-verify stream)))
+      (flet ((query (prompt) (climi::find-av-query prompt stream)))
+        (climi::av-change-query (query "Integer") "no number")
+        (is (null (climi::av-verify stream)))
+        (climi::av-change-query (query "Integer") 7.0)
+        (is (eq t (climi::av-verify stream)))
+        (climi::av-change-query (query "Nothing") "no number")
+        (is (null (climi::av-verify stream)))
+        (climi::av-delete-query (query "Nothing"))
+        (is (eq t (climi::av-verify stream)))))))
+
+(test ledger.accepting-values.orientation-of-a-slider
+  (with-ledger-frame (frame 'ledger-defaults-frame)
+    (let ((stream (find-pane-named frame 'dialog)))
+      (redisplay-frame-pane frame stream :force-p t)
+      (let ((orientations '()))
+        (map-over-sheets (lambda (sheet)
+                           (when (typep sheet 'slider)
+                             (push (gadget-orientation sheet) orientations)))
+                         stream)
+        (is (equal '(:horizontal :vertical) (sort orientations #'string<)))))))
+
+(test ledger.accepting-values.cursor-of-the-stream
+  "The cursor of the stream of a dialog can be set with the function of Franz."
+  (with-ledger-frame (frame 'ledger-failing-dialog-frame)
+    (let ((pane (find-pane-named frame 'pane)))
+      (is (equal '(40 50)
+                 (block displayed
+                   (accepting-values (pane)
+                     (stream-set-cursor-position pane 40 50)
+                     (return-from displayed
+                       (multiple-value-list (stream-cursor-position pane))))))))))
