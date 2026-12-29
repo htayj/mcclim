@@ -927,15 +927,14 @@ used.")
 (defmethod convert-to-gesture ((ev symbol))
   ev)
 
-;;; This is dubious. -- jd 2022-12-22
 (defmethod convert-to-gesture ((event key-press-event))
-  (let ((modifiers (event-modifier-state event)))
-    (when (or (zerop modifiers)
-              (eql modifiers +shift-key+))
-      (let ((char (keyboard-event-character event)))
-        (if (eql char #\return)
-            #\newline
-            (or char event))))))
+  (let ((char (keyboard-event-character event)))
+    (cond ((not (member (event-modifier-state event) `(0 ,+shift-key+)))
+           event)
+          ((eql char #\return)
+           #\newline)
+          (t
+           (or char event)))))
 
 (defmethod convert-to-gesture ((ev pointer-button-press-event))
   ev)
