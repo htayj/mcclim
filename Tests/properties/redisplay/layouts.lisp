@@ -591,7 +591,7 @@ no place."
     ((content (gen-member :gadget :border :break-before :break-behind
                           :margin-before :margin-behind))
      (table-p (gen-member t nil))
-     (lines (list (tuple (gen-integer-in -1 9) (gen-member 10 10 24 59))
+     (lines (list (tuple (gen-integer-in -1 9) (gen-member 10 10 24 70))
                   :min-length 2 :max-length 4)))
     (:suite :mcclim.properties.redisplay)
   (classify content)
