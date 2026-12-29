@@ -307,9 +307,12 @@ these processes."
       (funcall function))))
 
 (defmacro when-port-alive ((port) &body body)
-  (once-only (port)
-    `(when (port-alive-p ,port)
-       (call-until-port-terminates ,port (lambda () ,@body)))))
+  (with-gensyms (connected)
+    (once-only (port)
+      `(flet ((,connected () ,@body))
+         (declare (dynamic-extent (function ,connected)))
+         (when (port-alive-p ,port)
+           (call-until-port-terminates ,port (function ,connected)))))))
 
 (defmethod handle-event ((sheet basic-sheet) (event port-terminated-event))
   (error 'port-is-terminated :port (port sheet)
@@ -991,6 +994,13 @@ Return NIL if that is not possible.")
         (when-port-alive (port)
           (funcall function))
         (funcall function))))
+
+(defmacro when-medium-is-connected ((medium) &body body)
+  "Evaluate BODY, unless the port of MEDIUM has ended. Return no values if it ends meanwhile."
+  (with-gensyms (connected)
+    `(flet ((,connected () ,@body))
+       (declare (dynamic-extent (function ,connected)))
+       (call-if-medium-is-connected ,medium (function ,connected)))))
 
 (defmethod medium-finish-output :around ((medium basic-medium))
   (call-if-medium-is-connected medium #'call-next-method))
