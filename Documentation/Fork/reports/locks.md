@@ -291,10 +291,10 @@ function takes it under a history, the application itself must change the order.
   test failed. The replays `redisplay.paints-its-region-once:2553:1:2` and
   `repaint.a-command-paints-a-pane-once:2553:7:10` failed before and pass, and the planted
   run of the redisplay suite passes.
-- With the options of the window's medium under the lock, on a merge with the fourteenth collection, all 256
-  checks of `:mcclim.locks` passed, none skipped, and so did `scripts/test` and the redisplay, threads and
-  repaint suites of the properties, seeds 81, 82 and 83. `locks.window-options.defects-are-found` plants six defects, and each
-  fails the test named for it:
+- With the options of the window's medium under the lock, on a merge with the fourteenth collection, all 67
+  tests of `:mcclim.locks` passed with 263 checks, none skipped. So did `scripts/test` and the redisplay,
+  threads and repaint suites of the properties, seeds 81, 82 and 83.
+  `locks.window-options.defects-are-found` plants six defects, and each fails the test named for it:
   nothing left to the owner, never waiting, waiting with another history, a repaint that
   keeps the options, one that always puts back the plain ones, and the old clearing.
 - The focused runs loaded `mcclim/test` and checked its source directory. No full
