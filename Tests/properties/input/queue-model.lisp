@@ -200,6 +200,86 @@
              (holds (input-entries-denote-p entries (input-queue-events queue))
                     "after ~S" (list operation argument)))))
 
+;;; Cells that have left a queue
+
+(defun input-queue-cells (queue)
+  (append (loop for cell on (climi::queue-head queue) collect cell)
+          (loop for cell on (climi::schedule-queue queue) collect cell)))
+
+(define-generator gen-input-cell-operation ()
+    (lambda (value) (descriptor-kind-p value :append :prepend :queue :peek-if :schedule))
+  (frequency
+   (8 (gen-input-queue-operation))
+   (2 (tuple :schedule (gen-member 0 1000)))))
+
+(define-input-descriptor :schedule (delay) (member delay '(0 1000)))
+
+(defproperty input.queue.taken-cells-lead-nowhere
+    ((kind (gen-input-queue-kind))
+     (operations (list (gen-input-cell-operation))))
+    (:suite :mcclim.properties.input :cost :stateful)
+  "No later event can be reached from a cell that has left the queue or the schedule. An old
+generation of the garbage collector would keep all of them. QUEUE-DRAIN returns the cells to its caller."
+  (let ((queue (input-make-queue kind))
+        (sheets (input-make-sheets)))
+    (loop for (operation argument) in operations
+          for cells = (input-queue-cells queue)
+          do (ecase operation
+               (:append (climi::queue-append
+                         queue (input-entry-event (input-entry-for argument sheets))))
+               (:prepend (climi::queue-prepend
+                          queue (input-entry-event (input-entry-for argument sheets))))
+               (:schedule (climi::queue-schedule
+                           queue (input-make-event :timer (aref sheets 0) 0 0) argument))
+               (:queue (ecase argument
+                         ((:read :read-no-hang) (climi::queue-read-no-hang queue))
+                         (:peek (climi::queue-peek queue))
+                         (:listen (climi::queue-listen queue))
+                         (:drain (climi::queue-read-no-hang queue)
+                          (setf cells '())
+                          (climi::queue-drain queue))))
+               (:peek-if (climi::queue-peek-discarding (input-event-of-kind-p argument) queue)))
+             (let ((taken (set-difference cells (input-queue-cells queue))))
+               (when taken
+                 (classify operation))
+               (holds (every (lambda (cell) (null (rest cell))) taken)
+                      "after ~S" (list operation argument)))
+             (holds (eq (climi::queue-tail queue) (last (climi::queue-head queue)))))))
+
+(define-regression input.queue.taken-cells-lead-nowhere.read
+  input.queue.taken-cells-lead-nowhere :simple
+  ((:append (:event :key 0 0 0)) (:append (:event :key 0 0 0)) (:queue :read)))
+
+(define-regression input.queue.taken-cells-lead-nowhere.timer
+  input.queue.taken-cells-lead-nowhere :concurrent
+  ((:schedule 0) (:schedule 1000) (:queue :peek)))
+
+(define-regression input.queue.taken-cells-lead-nowhere.motion
+  input.queue.taken-cells-lead-nowhere :simple
+  ((:append (:event :motion 0 0 0)) (:append (:event :key 0 0 0)) (:append (:event :motion 0 1 1))))
+
+(define-regression input.queue.taken-cells-lead-nowhere.repaint
+  input.queue.taken-cells-lead-nowhere :simple
+  ((:append (:event :repaint 0 0 0)) (:append (:event :key 0 0 0)) (:append (:event :repaint 0 1 1))))
+
+(defproperty input.queue.a-predicate-may-read-the-queue
+    ((kind (gen-input-queue-kind)) (count (gen-integer-in 1 6)))
+    (:suite :mcclim.properties.input)
+  "QUEUE-PEEK-IF goes through the events that were there when it was called."
+  (let* ((queue (input-make-queue kind))
+         (events (loop repeat count
+                       collect (input-make-event :key (aref (input-make-sheets) 0) 0 0))))
+    (dolist (event events)
+      (climi::queue-append queue event))
+    (holds (eq (climi::queue-peek-if (lambda (event)
+                                       (climi::queue-read-no-hang queue)
+                                       (eq event (alexandria:lastcar events)))
+                                     queue)
+               (alexandria:lastcar events)))))
+
+(define-regression input.queue.a-predicate-may-read-the-queue.simple
+  input.queue.a-predicate-may-read-the-queue :simple 3)
+
 (defun input-plain-motion-p (event)
   (and (typep event 'pointer-motion-event)
        (not (typep event 'pointer-boundary-event))))

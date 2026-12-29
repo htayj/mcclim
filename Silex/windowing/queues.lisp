@@ -65,17 +65,25 @@
         (time-2              (max 0 (- time-2 (now))))
         (t                   nil)))
 
+;;; Once the garbage collector has moved a cell to an old generation, everything that can be reached from
+;;; it stays, also after the cell has left its queue. So a cell that is taken leads nowhere.
+(defun detach-cell (cell)
+  "Cut CELL, which has left its list, off from the cells after it, and return its element."
+  (setf (cdr cell) nil)
+  (first cell))
+
 ;; Inject the scheduled events that are due into the queue.
 (defgeneric check-schedule (queue)
   (:method ((queue schedule-mixin))
     (when-let ((schedule-time (event-schedule-time queue)))
       (loop with now = (now)
             while (and schedule-time (>= now schedule-time))
-            do (let ((entry (pop (schedule-queue queue)))
-                     (next-entry (first (schedule-queue queue))))
-                 (setf schedule-time (and next-entry (schedule-entry-time next-entry))
+            do (let* ((cell (schedule-queue queue))
+                      (next-entry (second cell)))
+                 (setf (schedule-queue queue) (rest cell)
+                       schedule-time (and next-entry (schedule-entry-time next-entry))
                        (event-schedule-time queue) schedule-time)
-                 (queue-append queue (schedule-entry-event entry)))))))
+                 (queue-append queue (schedule-entry-event (detach-cell cell))))))))
 
 (defmethod queue-schedule ((queue schedule-mixin) event delay)
   (with-slots (schedule) queue
@@ -118,10 +126,24 @@
             (setf (cdr (queue-tail queue)) (cons item nil)))))
 
 (defun %queue-read (queue)
-  (let ((res (pop (queue-head queue))))
-    (when (null (queue-head queue))
+  (when-let ((cell (queue-head queue)))
+    (unless (setf (queue-head queue) (rest cell))
       (setf (queue-tail queue) nil))
-    res))
+    (detach-cell cell)))
+
+(defun %queue-delete-if (predicate queue)
+  (loop with previous = nil
+        for cell = (queue-head queue) then next
+        while cell
+        for next = (rest cell)
+        do (cond ((not (funcall predicate (first cell)))
+                  (setf previous cell))
+                 (t
+                  (if previous
+                      (setf (cdr previous) next)
+                      (setf (queue-head queue) next))
+                  (detach-cell cell)))
+        finally (setf (queue-tail queue) previous)))
 
 (defun %queue-peek-discarding (predicate queue)
   (loop while (queue-head queue)
@@ -222,9 +244,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
 
 (defmethod queue-append ((queue simple-queue) item)
   (flet ((event-delete-if (predicate)
-           (when (not (null (queue-head queue)))
-             (setf (queue-head queue) (delete-if predicate (queue-head queue))
-                   (queue-tail queue) (last (queue-head queue))))))
+           (%queue-delete-if predicate queue)))
     (typecase item
       ;;
       ;; Motion Event Compression
@@ -305,7 +325,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
                            (when-let ((older (window-event-move-count (car xs))))
                              (setf move-count (min older (or move-count older))))
                            (setf did-something-p t)
-                           (fun (cdr xs)))
+                           (fun (shiftf (cdr xs) nil)))
                           ;;
                           (t
                            (setf (cdr xs) (fun (cdr xs)))
@@ -329,7 +349,8 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (check-schedule queue)
   ;; Slurp as many elements as available.
   (loop while (queue-process-next-event queue :timeout 0))
-  (find-if predicate (queue-head queue)))
+  ;; PREDICATE can read the queue, which cuts the cell that it is called for off from the others.
+  (find-if predicate (copy-list (queue-head queue))))
 
 (defmethod queue-peek-discarding (predicate (queue simple-queue))
   (do-port-force-output queue)
