@@ -100,9 +100,12 @@
            '("PRESS LEFT 1 1." "PRESS RIGHT 4 5." "RELEASE LEFT 4 1." "RELEASE RIGHT 4 1."
              "RELEASE LEFT 1 0." "RELEASE RIGHT 1 0.")
            (lambda () (left) (down 1) (right) (down 3) (up 3) (up 1)))
+    ;; SDL2 leaves out the first motion after the pointer has come back.
     (check "drag out of the window and back"
-           '("PRESS LEFT 1 1." "RELEASE RIGHT 1 0." "RELEASE LEFT 1 0.")
-           (lambda () (left) (down 1) (move 700 500) (pause .3) (right) (up 1)))
+           '("PRESS LEFT 1 1." "RELEASE LEFT 1 0." "RELEASE RIGHT 1 0.")
+           (lambda ()
+             (left) (down 1) (move 700 500) (pause .3) (move 200 75) (right) (up 1))
+           '("PRESS" "RELEASE" "SENT"))
     (when (window-manager)
       (xd "windowactivate" *win*)
       (unless (equal (window-manager) "i3")
