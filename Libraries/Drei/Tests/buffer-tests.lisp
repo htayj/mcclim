@@ -458,7 +458,7 @@ climacs")
     (is (char= (buffer-object buffer 2) #\c))
     (is (= (buffer-column-number buffer 2) 2))))
 
-(buffer-test buffer-column-number
+(buffer-test buffer-column-number-after-a-line-break
   (let ((buffer (make-instance %%buffer)))
     (insert-buffer-sequence buffer 0 #.(format nil "~%~A~Aclimacs" #\Tab #\Tab))
     (is (char= (buffer-object buffer 3) #\c))

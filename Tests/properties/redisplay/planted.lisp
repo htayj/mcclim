@@ -344,6 +344,34 @@
     (climi::raise-texts stream (rest (climi::cursor-line-texts cursor))
                         (climi::cursor-offset-y cursor))))
 
+(define-planted-defect redisplay.highlight-stays-behind
+    (:suite :mcclim.properties.redisplay :function climi::carry-highlight)
+  (lambda (record dx dy)
+    (declare (ignore record dx dy))
+    nil))
+
+(define-planted-defect redisplay.highlight-outlives-its-presentation
+    (:suite :mcclim.properties.redisplay :function climi::drop-highlight-record)
+  (lambda (record)
+    (declare (ignore record))
+    nil))
+
+(define-planted-defect redisplay.highlight-moves-twice
+    (:suite :mcclim.properties.redisplay :function climi::carry-highlight)
+  (lambda (record dx dy)
+    (let ((parent (alexandria:when-let ((drawing (climi::get-property record :highlight-record)))
+                    (output-record-parent drawing))))
+      (if (null parent)
+          (call-original record dx dy)
+          (climi::letf (((slot-value parent 'climi::in-moving-p) nil))
+            (call-original record dx dy))))))
+
+(define-planted-defect redisplay.moved-highlight-is-not-painted
+    (:suite :mcclim.properties.redisplay :function climi::repaint-highlight)
+  (lambda (stream region)
+    (declare (ignore stream region))
+    nil))
+
 ;;; What a layout computes
 
 (define-planted-defect redisplay.layout-forgets-a-moved-cell
@@ -374,3 +402,25 @@
 (define-planted-defect redisplay.tabs-in-tables-are-looked-for
     (:suite :mcclim.properties.redisplay :function table-output-record-p)
   (constantly nil))
+
+(define-planted-defect redisplay.old-extents-are-read-after-the-body
+    (:suite :mcclim.properties.redisplay :function climi::extent-before)
+  (lambda (record)
+    (climi::copy-bounding-rectangle record)))
+
+(define-planted-defect redisplay.a-row-of-the-same-extent-ends-the-report
+    (:suite :mcclim.properties.redisplay :function climi::moves-cells-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.what-a-layout-moves-is-not-painted
+    (:suite :mcclim.properties.redisplay :function climi::paint-what-moved-around)
+  (constantly nil))
+
+(define-planted-defect redisplay.moved-cells-are-not-noted
+    (:suite :mcclim.properties.redisplay :function climi::note-cell-moves)
+  (constantly nil))
+
+(define-planted-defect redisplay.only-eight-moved-places-are-painted
+    (:suite :mcclim.properties.redisplay :function climi::few-rectangles)
+  (lambda (places)
+    (subseq places 0 (min 8 (length places)))))

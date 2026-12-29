@@ -222,10 +222,20 @@
   (unless (stream-recording-p stream)
     (return-from highlight-output-record (call-next-method)))
   (if (member (presentation-single-box record) '(t :highlighting))
-      (updating-output (stream :unique-id (cons :highlight record) :id-test #'equal
-                               :parent-cache stream)
-        (highlight-presentation record (presentation-type record) stream state))
+      (let ((drawing (updating-output (stream :unique-id (cons :highlight record)
+                                              :id-test #'equal :parent-cache stream)
+                       (highlight-presentation record (presentation-type record) stream state))))
+        (cond ((and (eq state :highlight) (not (null-bounding-rectangle-p drawing)))
+               (set-property record :highlight-record drawing)
+               (set-property record :highlight (copy-bounding-rectangle drawing)))
+              (t
+               (rem-property record :highlight-record)
+               (rem-property record :highlight))))
       (highlight-output-record-tree record stream state)))
+
+(defmethod note-output-record-lost-sheet :before ((record standard-presentation) sheet)
+  (declare (ignore sheet))
+  (drop-highlight-record record))
 
 (defun quoted-token (token &key open)
   "TOKEN in quotation marks, with each mark in it doubled. If OPEN, the last one is left out."

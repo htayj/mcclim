@@ -353,15 +353,6 @@ long as the process lives, so a binding form looks it up once."))
   #+std-access-kludge
   `(aref (locations ,object) ,location))
 
-(defun allocate-dynamic-slot (object location value)
-  #-std-access-kludge
-  (setf (mop:standard-instance-access object location) value)
-  #+std-access-kludge
-  (let ((array (locations object)))
-    (unless (< location (length array))
-      (adjust-array array (1+ location)))
-    (setf (aref array location) value)))
-
 (defun initialize-dynamic-slot (object location value)
   #-std-access-kludge
   (setf (mop:standard-instance-access object location) value)

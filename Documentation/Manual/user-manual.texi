@@ -1249,6 +1249,12 @@ that have changed are drawn again:
 it @code{:single-box t}, so that the whole row is highlighted and not each
 cell.
 
+@code{updating-output} returns its record, and @code{(redisplay record
+stream)} draws that part alone again.  If its size changes, the tables, item
+lists and borders around it are laid out again.  Nothing else moves: text
+behind a border on the same line stays where it is, and the border may grow
+over it.  Redisplay all of the output if something has to follow.
+
 @node Using presentation types
 @subsection Using presentation types
 @cindex presentation type
