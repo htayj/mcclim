@@ -18,7 +18,7 @@
 
 (defun display-lines (frame pane)
   (declare (ignore frame))
-  (loop for y from 0 below 2000 by 20
+  (loop for y from 2 below 2000 by 20
         do (draw-rectangle* pane 0 y (+ 20 (mod y 90)) (+ y 10) :ink +blue+)))
 
 (define-wheel-moves-pixels-command (com-place :keystroke #\p) ()
