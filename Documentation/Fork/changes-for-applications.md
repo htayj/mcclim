@@ -444,6 +444,10 @@ and raster images are for output.
   does nothing. It closed the menu. (own)
 - `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
   beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
+- `:n-rows`, `:max-width` and `:max-height` of `menu-choose` had no effect. Now `:n-rows` sets the number
+  of rows, and the other two limit the whole window, which scrolls if need be. `:n-columns nil` is the same as no
+  `:n-columns`: one column, unless `:n-rows` or `:max-height` is given. (S, G) Several columns are filled
+  column by column; for rows give `:row-wise t`. (G; the specification has `t` as the default)
 - A menu is painted when the window system shows it, no longer already when it is enabled. A program that
   draws in a menu itself sees one repaint. A highlighted presentation is repainted once. (own)
 - A submenu of a menu bar opens on the other side of its item when the screen ends there. An item is
