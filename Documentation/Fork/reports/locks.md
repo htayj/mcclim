@@ -323,6 +323,25 @@ ranged from 22.05 to 38.57 ms before and 24.63 to 40.03 ms after. Median allocat
 by −0.02% for lines and +0.09% for rows. The first round counted X requests, bytes sent,
 records visited, repaints and layouts separately: all five counts matched for both actions.
 
+## Cost of the options under the lock
+
+The options of the window's medium under the history lock, `a27e37ee5` against `6b68cc8fa`. SBCL,
+CLX with TrueType, a machine of its own for measurements. One build says little here: where the code
+and the stack lie in memory moves these actions by up to a quarter, and a first measurement with one
+build each showed 26 % on the replay and 27 % on the strip. So this is over random layouts of code and
+stack, 89 of the base and 178 of the change.
+
+| Action | Processor ms, median, before → after | Trimmed mean of the change | Its error |
+|---|---:|---:|---:|
+| Replay 400 shapes | 2.742 → 2.751 | -0.1 % | 1.3 % |
+| Repaint a strip over 10,000 presentations | 3.911 → 3.986 | +1.7 % | 0.9 % |
+| Clear 200 small areas | 1.583 → 1.662 | +4.2 % | 0.9 % |
+| Scroll by a line, five times | 2.423 → 2.484 | +2.0 % | 0.6 % |
+
+Clearing takes the lock for each area, which it needs. The change against itself differed by at most 1.2 %.
+The instructions, counted: replay and strip the same, scrolling 0.6 % more, clearing 3.1 % more. On SDL2
+there is only a measurement with one build, in which nothing passed the limits.
+
 ## Limits of the audit
 
 These are source paths, not a proof that arbitrary methods, handlers or foreign libraries cannot
