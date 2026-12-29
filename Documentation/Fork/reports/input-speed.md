@@ -97,3 +97,50 @@ On the code before the third commit `extents-cover-the-children` passes and
 | `input.buffer.cursors-compare-like-their-positions` | the order is reversed |
 | `redisplay.extents-cover-the-children`: kept, moved, changed and removed rows | the extents of the live records are not computed |
 | `redisplay.extents-are-read-a-few-times-for-each-row`: at most 1.5 times as often for each of 160 rows as for each of 40 | the old contents compute their extent each time |
+
+## Reading and showing only what is needed
+
+A profile of a key at the end of 1000 lines had two thirds of the time in the reading of the input and
+one third in the redisplay.
+
+- **Reading.** Each character took two calls of `stream-read-gesture` with a list of all arguments, a
+  comparison of two lines that turned the tree of the lines, and at a newline a search from the root.
+  A plain character before the edit cursor is now returned at once, and two lines are compared once
+  for all of their characters. Accelerator gestures are signalled as before. Accept results, noise
+  strings, new input and every subclass of the stream go the old way, so the methods of a program see
+  each character.
+- **Showing.** Each line has its own `updating-output`, and all of them ran for each key. Lines are now
+  in chunks of about 32, with an `updating-output` around each, so a key runs one chunk. A chunk begins
+  at a certain line, not at a certain number, so a new line changes only the chunk it is in.
+  Input that fits in one chunk has none around it.
+
+| Median of 10 keys, processor time in ms, profiled here with `:clx-ttf` | Before | Reading | Showing too |
+|---|---:|---:|---:|
+| 1000 lines, in the middle | 24.0 | 15.3 | 9.1 |
+| 1000 lines, at the end | 38.7 | 25.0 | 13.5 |
+| 100 lines, in the middle | 3.1 | 2.7 | 2.1 |
+| 100 lines, at the end | 4.2 | 3.3 | 3.0 |
+
+The second column was measured before newlines, which are accelerator gestures here, took the short
+way too. The time still grows with the text, because CLIM reads the input again after each key.
+
+Two more steps came later. Whether a character is an accelerator gesture is looked up once for all equal
+ones, as long as the gestures stay the same. The place of the cursor is looked for in the chunk that it
+is in, not in all of the text.
+
+| Instructions for one time, in millions | Before | After |
+|---|---:|---:|
+| Key at the end of 1000 lines | 142.5 | 111.3 |
+| Key in the middle of 1000 lines | 94.1 | 77.1 |
+| Command with two arguments | 105.9 | 105.9 |
+
+| Property | Planted defect |
+|---|---|
+| `input.editor.reads-again-what-is-before-the-cursor` | `input.editor.reads-again-past-the-cursor` |
+| `input.editor.reading-again-looks-up-no-lines` | `input.editor.reads-again-the-long-way` |
+| `input.editor.a-subclass-reads-each-character` | `input.editor.reads-past-the-methods-of-a-subclass` |
+| `input.editor.a-handler-may-edit-the-input` | `input.editor.goes-on-with-the-item-before-the-signal` |
+| `input.editor.keeps-no-old-answer-about-accelerators` | `input.editor.never-asks-again-about-a-character` |
+| `input.editor.finds-the-cursor-in-its-chunk` | `input.editor.counts-from-the-wrong-line` |
+| `input.editor.chunks-hold-all-lines` | `input.editor.never-divides-a-chunk` |
+| `input.editor.shows-what-it-would-show-anew` | `input.editor.shows-old-lines` |

@@ -161,6 +161,11 @@ contents.")
 and must never be nil.")
   (:default-initargs :orientation :vertical))
 
+(defmethod initialize-instance :after ((pane slider) &key)
+  (with-slots (value) pane
+    (unless value
+      (setf value (clamp 0 (gadget-min-value pane) (gadget-max-value pane))))))
+
 (defmethod drag-callback ((pane slider) client gadget-id value)
   (declare (ignore client gadget-id))
   (when (slider-drag-callback pane)
@@ -336,13 +341,13 @@ and must never be nil.")
            ((:some-of :nonexclusive) (member item-value value :test test)))
          t)))
 
-(defclass option-pane (meta-list-pane value-gadget)
+(defclass option-pane (meta-list-pane labelled-gadget value-gadget)
   ()
   (:documentation
    "The instantiable class that implements an abstract option pane, that is, a
     gadget whose semantics are identical to a list pane, but whose visual
     appearance is a single push button which, when pressed, pops up a menu of
-    selections."))
+    selections. Its label is not shown."))
 
 ;;; 30.4.8 The abstract text-field Gadget
 

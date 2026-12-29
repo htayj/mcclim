@@ -67,17 +67,25 @@
 (defclass standard-ellipse        (elliptical-thing ellipse) ())
 (defclass standard-elliptical-arc (elliptical-thing elliptical-arc) ())
 
+(defmethod simple-pprint-object (stream (ell elliptical-thing))
+  (with-slots (center-point radii start-angle end-angle) ell
+    (format stream "#.~S"
+            `(make-elliptical-thing ',(class-name (class-of ell))
+                                    ,(point-x center-point) ,(point-y center-point)
+                                    ,@radii ,start-angle ,end-angle))))
+
 (defmethod print-object ((ell elliptical-thing) stream)
-  (print-unreadable-object (ell stream :type t :identity nil)
-    (with-slots (center-point radius-x radius-y theta start-angle end-angle) ell
-      (format stream "[~,2f ~,2f] :RX ~,2f :RY ~,2f :THETA ~A°"
-              (point-x center-point)
-              (point-y center-point)
-              radius-x radius-y (round (* (/ 180 pi) theta)))
-      (when (and start-angle end-angle)
-        (format stream " :ETA1 ~A° :ETA2 ~A°"
-                (round (* (/ 180 pi) start-angle))
-                (round (* (/ 180 pi) end-angle)))))))
+  (maybe-print-readably (ell stream)
+    (print-unreadable-object (ell stream :type t :identity nil)
+      (with-slots (center-point radius-x radius-y theta start-angle end-angle) ell
+        (format stream "[~,2f ~,2f] :RX ~,2f :RY ~,2f :THETA ~A°"
+                (point-x center-point)
+                (point-y center-point)
+                radius-x radius-y (round (* (/ 180 pi) theta)))
+        (when (and start-angle end-angle)
+          (format stream " :ETA1 ~A° :ETA2 ~A°"
+                  (round (* (/ 180 pi) start-angle))
+                  (round (* (/ 180 pi) end-angle))))))))
 
 ;;; 2.5.6.1 Constructor Functions for Ellipses and Elliptical Arcs in CLIM
 

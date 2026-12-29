@@ -3,13 +3,19 @@
 
 (handler-bind ((warning #'muffle-warning))
   (asdf:load-system "mcclim")
+  (asdf:load-system "mcclim-raster-image")
   (when (equal (uiop:getenv "MCCLIM_SPEED_BACKEND") "sdl2")
     (asdf:load-system "mcclim-sdl2")))
 (assert-loaded-from-checkout)
 
 (unless (uiop:getenvp "MCCLIM_SPEED_BUILD")
   (with-compilation-unit ()
-    (dolist (name '("measure.lisp" "actions.lisp"))
+    (dolist (name '("measure.lisp" "actions.lisp" "limits.lisp"))
       (load (merge-pathnames name *load-truename*))))
+  (let ((image (uiop:getenvp "MCCLIM_SPEED_SAVE")))
+    (when image
+      (handler-bind ((warning #'muffle-warning))
+        (asdf:load-system "mcclim/prepare-image"))
+      (uiop:symbol-call "CLIM-SPEED" "SAVE-IMAGE" image)))
   (uiop:symbol-call "CLIM-SPEED" "MAIN"))
 (end-run t)

@@ -58,6 +58,37 @@
                              (frame-manager-frames frame-manager))))
     (frame-top-level-sheet frame)))
 
+;;; The label of a pane is a pane around it. That of a window of its own is its title too.
+
+(defun window-label-pane (window)
+  (loop for pane = (sheet-parent window) then (sheet-parent pane)
+        while (typep pane '(or viewport-pane scroller-pane label-pane))
+        when (typep pane 'label-pane)
+          return pane))
+
+(defun window-title-frame (window)
+  (when (typep window '(or window-stream top-level-sheet-pane))
+    (pane-frame window)))
+
+(defun window-label (window)
+  "The text of the option :LABEL that WINDOW was made with, or the title of a window, or NIL."
+  (if-let ((pane (window-label-pane window)))
+    (clime:label-pane-label pane)
+    (when-let ((frame (window-title-frame window)))
+      (frame-pretty-name frame))))
+
+(defun (setf window-label) (label window)
+  "Show LABEL. A picture leaves the title alone. Nothing happens if WINDOW has no place for a label, as always on Genera."
+  (let ((pane (window-label-pane window))
+        (frame (window-title-frame window)))
+    (when (and pane (not (equal label (clime:label-pane-label pane))))
+      (setf (clime:label-pane-label pane) label))
+    (when (and frame (not (label-picture-size label)))
+      (let ((title (label-text label)))
+        (unless (equal title (frame-pretty-name frame))
+          (setf (frame-pretty-name frame) title)))))
+  label)
+
 (defmethod close ((stream window-stream) &key abort)
   (declare (ignore abort))
   (when-let* ((frame (pane-frame stream))
@@ -106,7 +137,7 @@
     (let* ((fm (find-frame-manager :port port))
            (frame (apply #'make-application-frame 'a-window-stream
                          :frame-manager fm
-                         :pretty-name (or label "McCLIM Window")
+                         :pretty-name (if (or (null label) (label-picture-size label)) "McCLIM Window" label)
                          :left left
                          :top top
                          :right right

@@ -11,17 +11,27 @@
 (defvar *port* nil)
 (defvar *actions* '())
 
-(defstruct (action (:copier nil))
-  name function repetitions only-by-name-p)
+(defconstant +warm-up+ 2)
 
-(defmacro define-action (name (&key (repetitions 10) only-by-name-p) &body body)
+(defstruct (action (:copier nil))
+  name function repetitions only-by-name-p
+  (warm-up +warm-up+)
+  ;; Those of limits.lisp only
+  limit hourly saved)
+
+(defun add-action (action)
+  "Replace the action with this name. Those with a limit are a set of their own."
+  (flet ((same-p (other)
+           (and (string= (action-name other) (action-name action))
+                (eq (null (action-limit other)) (null (action-limit action))))))
+    (setf *actions* (append (remove-if #'same-p *actions*) (list action)))))
+
+(defmacro define-action (name (&rest options &key (repetitions 10) &allow-other-keys)
+                         &body body)
   "BODY prepares what is needed and calls REPEAT, which measures its own body. With ONLY-BY-NAME-P
 the action is left out of a complete run and has no counts, for example because processes compete."
-  `(setf *actions*
-         (append (remove ,name *actions* :key #'action-name :test #'string=)
-                 (list (make-action :name ,name :repetitions ,repetitions
-                                    :only-by-name-p ,only-by-name-p
-                                    :function (lambda () ,@body))))))
+  `(add-action (make-action ,@options :name ,name :repetitions ,repetitions
+                                      :function (lambda () ,@body))))
 
 ;;; Input and output
 
@@ -127,7 +137,8 @@ the action is left out of a complete run and has no counts, for example because 
 (defvar *processor-times* '())
 (defvar *processor-time-before* 0)
 
-(defconstant +warm-up+ 2)
+(defvar *first-time* nil)
+
 (defconstant +counted+ 2)
 
 (defun clock (name)
@@ -144,12 +155,13 @@ the action is left out of a complete run and has no counts, for example because 
   (clock sb-unix:clock-process-cputime-id))
 
 (defun wanted-repetitions ()
-  (+ +warm-up+ (ecase *mode*
-                 (:time (action-repetitions *action*))
-                 (:count +counted+))))
+  (+ (action-warm-up *action*)
+     (ecase *mode*
+       (:time (action-repetitions *action*))
+       (:count +counted+))))
 
 (defun begin-repetition (index)
-  (when (>= index +warm-up+)
+  (when (>= index (action-warm-up *action*))
     (setf **counting** (eq *mode* :count)))
   (setf *bytes-before* (sb-ext:get-bytes-consed)
         *processor-time-before* (processor-time)
@@ -161,7 +173,9 @@ the action is left out of a complete run and has no counts, for example because 
         (processor-time (- (processor-time) *processor-time-before*))
         (bytes (- (sb-ext:get-bytes-consed) *bytes-before*)))
     (setf **counting** nil)
-    (when (>= index +warm-up+)
+    (when (zerop index)
+      (setf *first-time* time))
+    (when (>= index (action-warm-up *action*))
       (push time *times*)
       (push processor-time *processor-times*)
       (incf *bytes* bytes))))
@@ -197,7 +211,7 @@ the action is left out of a complete run and has no counts, for example because 
     (clrhash **counts**)
     (sb-ext:gc)
     (funcall (action-function action))
-    (assert (= (length *times*) (- (wanted-repetitions) +warm-up+)) ()
+    (assert (= (length *times*) (- (wanted-repetitions) (action-warm-up action))) ()
             "~A was measured ~D times" (action-name action) (length *times*))
     (values *times* *processor-times* *bytes*)))
 
@@ -210,6 +224,15 @@ the action is left out of a complete run and has no counts, for example because 
                             (milliseconds (median values))))
     (write-measure stream action "bytes" (round bytes (length times)))))
 
+(defun measure-against-limit (action stream)
+  "Write each time by itself: the report wants the slow ones too."
+  (write-measure stream action "limit" (action-limit action))
+  (write-measure stream action "hourly" (action-hourly action))
+  (let ((times (run-action action :time)))
+    (write-measure stream action "first" (milliseconds *first-time*))
+    (dolist (time (reverse times))
+      (write-measure stream action "value" (milliseconds time)))))
+
 (defun count-action (action stream)
   (run-action action :count)
   (loop for measure in '("requests" "sent" "records" "repaints" "layouts")
@@ -217,40 +240,68 @@ the action is left out of a complete run and has no counts, for example because 
                           (/ (gethash measure **counts** 0) +counted+ 1.0))))
 
 (defun call-reporting-failure (action stream function)
-  (handler-case (funcall function action stream)
-    (error (condition)
+  (handler-case (sb-ext:with-timeout 300 (funcall function action stream))
+    ((or error sb-ext:timeout) (condition)
       (format t "~&~A failed: ~A~%" (action-name action) condition)
       (write-measure stream action "failed"
                      (substitute #\Space #\Tab
                                  (substitute #\Space #\Newline (princ-to-string condition)))))))
 
 (defun chosen-actions ()
-  (let ((names (remove "" (uiop:split-string (or (uiop:getenv "MCCLIM_SPEED_ACTIONS") "")
+  "Those of actions.lisp to compare two checkouts, or those of limits.lisp. In a saved image
+only those that are for it."
+  (let ((actions (remove-if-not (cond ((uiop:getenvp "MCCLIM_SPEED_SAVED")
+                                       #'action-saved)
+                                      ((uiop:getenvp "MCCLIM_SPEED_LIMITS")
+                                       (lambda (action)
+                                         (and (action-limit action)
+                                              (not (action-saved action)))))
+                                      (t
+                                       (complement #'action-limit)))
+                                *actions*))
+        (names (remove "" (uiop:split-string (or (uiop:getenv "MCCLIM_SPEED_ACTIONS") "")
                                              :separator ";")
                        :test #'string=)))
     (if names
         (remove-if-not (lambda (action)
                          (member (action-name action) names :test #'string=))
-                       *actions*)
-        (remove-if #'action-only-by-name-p *actions*))))
+                       actions)
+        (remove-if #'action-only-by-name-p actions))))
+
+(defun chosen-backend ()
+  (alexandria:make-keyword (string-upcase (uiop:getenv "MCCLIM_SPEED_BACKEND"))))
 
 (defun main ()
-  (setf (sb-ext:bytes-consed-between-gcs) (* 200 1024 1024))
+  ;; What a user feels includes the garbage collector as SBCL sets it up.
+  (unless (uiop:getenvp "MCCLIM_SPEED_LIMITS")
+    (setf (sb-ext:bytes-consed-between-gcs) (* 200 1024 1024)))
   (setf clim-sys:*multiprocessing-p* nil)
   (setf mcclim-truetype::*dpi* 96)
-  (let ((backend (alexandria:make-keyword (string-upcase (uiop:getenv "MCCLIM_SPEED_BACKEND")))))
-    (when (eq backend :sdl2)
-      (set (uiop:find-symbol* "*MULTIPROCESSING-P*" "MCCLIM-SDL2") nil))
-    (setf climi::*default-server-path* (list backend)
-          *port* (find-port :server-path (list backend))))
+  (let ((backend (chosen-backend)))
+    (cond ((eq backend :sdl2)
+           (set (uiop:find-symbol* "*MULTIPROCESSING-P*" "MCCLIM-SDL2") nil)
+           ;; As in the thread that the backend starts otherwise.
+           (sb-int:with-float-traps-masked (:invalid :divide-by-zero :overflow :underflow :inexact)
+             (measure-backend backend)))
+          (t
+           (measure-backend backend)))))
+
+(defun measure-backend (backend)
+  (setf climi::*default-server-path* (list backend)
+        *port* (find-port :server-path (list backend)))
   (with-open-file (stream (uiop:getenv "MCCLIM_SPEED_RESULT")
                           :direction :output :if-exists :supersede)
     (dolist (action (chosen-actions))
       (let ((start (elapsed-time)))
-        (call-reporting-failure action stream #'measure-action)
+        (call-reporting-failure action stream (if (action-limit action)
+                                                  #'measure-against-limit
+                                                  #'measure-action))
         (format t "~&~A: ~,1F s~%" (action-name action)
                 (/ (milliseconds (- (elapsed-time) start)) 1000))))
     (when (uiop:getenvp "MCCLIM_SPEED_COUNT")
-      (install-counters)
-      (dolist (action (remove-if #'action-only-by-name-p (chosen-actions)))
-        (call-reporting-failure action stream #'count-action)))))
+      (cond ((uiop:getenvp "MCCLIM_SPEED_LIMITS")
+             (measure-memory stream))
+            (t
+             (install-counters)
+             (dolist (action (remove-if #'action-only-by-name-p (chosen-actions)))
+               (call-reporting-failure action stream #'count-action)))))))

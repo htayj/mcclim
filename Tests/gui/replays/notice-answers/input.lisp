@@ -14,6 +14,13 @@
         collect (parse-integer (first numbers))
         collect (parse-integer (second numbers))))
 
+(defun check-owner (notice window)
+  "The window manager puts NOTICE over the window that it is told as its owner."
+  (let ((line (uiop:run-program (list "xprop" "-id" notice "WM_TRANSIENT_FOR")
+                                :output '(:string :stripped t))))
+    (assert (search (format nil "0x~(~X~)" (parse-integer window)) line)
+            () "~A is the wrong owner" line)))
+
 (defun check-over-middle (notice window)
   (destructuring-bind (x y width height) (geometry notice)
     (destructuring-bind (left top outer-width outer-height) (geometry window)
@@ -28,7 +35,9 @@
   (let ((*win* (window-named name)))
     (settle)
     (pause .3)
-    (check-over-middle *win* window)
+    (check-owner *win* window)
+    (unless (equal (window-manager) "i3")
+      (check-over-middle *win* window))
     (snap name)
     (loop for (key . more) on keys
           do (key key)
@@ -39,7 +48,7 @@
                        () "~A closed the notice ~A" key name)))
     (wait-for-log (format nil "ANSWER ~A ~S" name answer))))
 
-;;; The driver has given the keyboard to the frame. The notices must get it without help.
+;;; The driver gives the keyboard only to the frames. The notices must get it without help.
 (defun exercise ()
   (let ((frame (window-named "Notices")))
     (key "ctrl+q")
@@ -47,5 +56,12 @@
     (answer "escape" frame :abort "Escape")
     (answer "names" frame :exit "End")
     (answer "no-abort" frame :exit "Escape" "Return")
+    (wait-for-log "BUSY")
+    (dolist (name '("Beside" "Notices"))
+      (xd (if (window-manager) "windowactivate" "windowfocus") (window-named name))
+      (pause .3))
+    (with-open-file (stream (path "focused" "txt") :direction :output)
+      (write-line "focused" stream))
+    (answer "late" frame :exit "Return")
     (answer "associated" (window-named "Beside") :abort "Escape")
     (wait-for-log "DONE")))

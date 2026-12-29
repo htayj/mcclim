@@ -107,10 +107,11 @@
   (setf (cursor-position cursor) (stream-cursor-initial-position stream)
         (cursor-offset cursor) (values 0 0)
         (cursor-extent cursor) (values 0 0)
-        (cursor-line-size cursor) 0))
+        (cursor-line-size cursor) 0
+        (cursor-line-texts cursor) '()))
 
 (defun empty-stream-cursor (stream cursor)
-  (declare (ignore stream))
+  (settle-line stream cursor)
   (setf (cursor-offset cursor) (values 0 0)
         (cursor-extent cursor) (values 0 0)
         (cursor-line-size cursor) 0))
@@ -343,6 +344,20 @@ others as long as they write."
             (queue-finish-retry stream)))))
     (values)))
 
+;;; New output lays the pane out and then scrolls it. Both move the thumb of the scroll bar.
+(defvar *changed-scroll-bars* nil
+  "NIL, or a list with the list of the scroll bars that are painted later.")
+
+(defun invoke-with-scroll-bars-painted-once (continuation)
+  (if *changed-scroll-bars*
+      (funcall continuation)
+      (let ((changed (list '())))
+        (unwind-protect (let ((*changed-scroll-bars* changed))
+                          (funcall continuation))
+          (dolist (scroll-bar (first changed))
+            (when (sheet-grafted-p scroll-bar)
+              (dispatch-repaint scroll-bar +everywhere+)))))))
+
 (defgeneric seos-finish-output (stream)
   (:documentation "A process flushing any stream or holding a mirror or history leaves work for
 an active owner instead of waiting; other callers wait for a pass begun after their request, or
@@ -359,10 +374,13 @@ do that pass for all who wait for it.")
               region (if (painted-later-p stream)
                          +nowhere+
                          (stream-pop-dirty-region stream))))
-      (when (and layout-p (output-changes-space-p stream))
-        (seos-update-layout stream))
-      (when scroll-p
-        (seos-update-scroll stream))
+      (when (or layout-p scroll-p)
+        (flet ((lay-out-and-scroll ()
+                 (when (and layout-p (output-changes-space-p stream))
+                   (seos-update-layout stream))
+                 (when scroll-p
+                   (seos-update-scroll stream))))
+          (invoke-with-scroll-bars-painted-once #'lay-out-and-scroll)))
       (unless (region-equal region +nowhere+)
         (dispatch-repaint stream region)))
     (values)))

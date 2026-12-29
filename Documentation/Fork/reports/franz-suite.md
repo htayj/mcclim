@@ -1,0 +1,63 @@
+# Running the Franz CLIM 2 test files on the fork
+
+[franz-cases.md](franz-cases.md) lists what those tests exercise, from reading them. This report says
+what happened when they ran on the fork. The files are those of
+[Franz CLIM 2](https://github.com/franzinc/clim2/tree/6af41f1a6457ddcafbbde47939b432fe78453fdb/test)
+at `6af41f1a`. None of their code is in this repository. Nothing here is a run of Franz CLIM.
+
+## How they ran
+
+A small driver loaded each file with stubs for the packages of Allegro and replaced the waits for a
+person. The gallery and the benchmarks drew on raster images. After each step the driver compared the
+picture with that of a full refresh. The frames ran on the null port and on the raster port.
+
+| File | Ran | Not run |
+|---|---|---|
+| `test-suite.lisp`, gallery | 62 of 66 cases for graphics, regions, records, formatting, redisplay and presentations; its tables of region answers | 4 cases that only Allegro reads |
+| `test-suite.lisp`, menus and dialogs | none | 18 cases. [franz-cases.md](franz-cases.md) has our cases for dialogs |
+| `test-suite.lisp`, benchmarks | 37, one pass, for errors only; no time was measured | |
+| `test.lisp` | 28 frames on both ports | 3 frames with panes of Motif |
+| `postscript-tests.lisp` | 20, on a raster image, as PostScript and as encapsulated PostScript, drawn by Ghostscript | |
+
+## Faults that were found and mended
+
+| Seen in | Fault | Test |
+|---|---|---|
+| gallery, frames | A text style given as a list was refused as a pane option | `ledger.pane-text-style-as-a-list` |
+| frames | `(:command-table name)` was refused | in the frames of `Tests/ledger/franz-suite.lisp` |
+| frames | A frame had no graft while its panes were made | `ledger.graft-while-panes-are-made` |
+| frames | A slider without a value failed when it was drawn | `ledger.slider-without-a-value` |
+| frames | A graft made no pixmap, and could not be the window of a menu | `ledger.pixmap-for-a-graft`, `ledger.menu-for-a-graft` |
+| frames | A size for one layout, `(a :height 40)`, was refused | `ledger.sizes-behind-a-layout` |
+| frames | A pixmap or a pattern as a label was refused | `ledger.labels-of-gadgets`, replay `draw-pixmap` |
+| frames | An option pane without items could not be laid out | `ledger.option-pane-without-items` |
+| benchmarks | A redisplay left pixels of lines of thickness 0 | `ledger.extent-of-the-thinnest-line` |
+| PostScript | `draw-text*` refused a character | `ledger.text-of-one-character` |
+| PostScript | The last line of a page was lost or went to the next page, also in PDF | `ledger.documents.last-line-of-a-page` |
+
+The last fault signalled nothing, and Ghostscript drew the pages without a complaint. It showed only in
+the pictures.
+
+The gallery cases for picking cells, for the four kinds of single box and for dragging are now the
+replay `pick-and-drag`. The tests `ledger.checkerboard-of-empty-cells` and `ledger.picked-cell-is-updated`
+needed no mend.
+
+## Differences that stay
+
+- Lines that touch at an end point intersect in the tables of Franz. On Genera they do not, and here
+  they do not either. All other answers in the tables agree.
+- `draw-pixmap*` is in `CLIM-EXTENSIONS`, not in `CLIM`.
+- A border on the medium of a pixmap is an error. Output to a pixmap as to a stream is optional in the
+  specification.
+- `:drag-documentation` of a drag and drop translator, and `:scroll-bars` of a view, are not taken.
+- `make-contrasting-dash-patterns` makes 9 patterns. Franz asks for 16; the specification wants 8.
+- `gadget-editable-p` is not in `CLIM`, on Genera neither.
+
+## Open
+
+- The face `:bold-italic` is an error on the raster port, and PostScript draws it as roman without a
+  word. The specification has `(:bold :italic)`. Franz takes both.
+- `outlining` fills its whole area with the color of the line. If the pane inside does not take all of
+  it, the rest is black. Franz gives the pane inside the whole area.
+- The raster port has no pointer. For that reason 2 frames and 2 benchmarks stop there. The 5 benchmarks
+  for menus and dialogs need a window system and were not seen to work.

@@ -54,7 +54,7 @@ Property names are without `robust.null.` or `robust.raster.`.
 | `graph-is-drawn-at-once` | A graph drawn by a command into the interactor lacks some pixels until a repaint. No fault is needed | Not traced. One node is right, two levels are not | Window equals repaint |
 | `translated-text-is-drawn-at-once` | The same for text inside `with-translation` | Not traced | Window equals repaint |
 | `fault-two-frames scrolled` (CLX) | A scrolling interactor draws over the border above it, one row high | Not traced. Clearing the pane does not mend it; a repaint of the window does | Window equals repaint |
-| Small letters before large ones | On one line, letters written before an `indenting-output` or an `updating-output` keep their baseline if larger letters follow inside it; they stand too high. Found by `formatting.indenting.keeps-line-heights`, which begins large letters on a new line for this reason | Each text record places its own letters; one that is closed does not move, `finish-text-output-record` in `Toolkits/CLIM/extended-output/record-stream.lisp` | One baseline for the line, as without the indentation. Not asked on Genera |
+| Small letters before large ones | Mended. Letters written before an `indenting-output`, a presentation or an `updating-output` stood too high if larger letters followed inside it | Each text record placed its own letters, and one that was closed did not move | The line keeps the text records that stand on it, and what raises its baseline moves them down. CLIM on Genera does so only in the replay of a line without anything around its parts |
 
 Causes come from backtraces and reading the code. No fix was tried.
 
@@ -174,6 +174,31 @@ process:
 - A disabled process can be destroyed. A lock that it holds stays held, so to disable the event
   process of a port may stop every frame on it.
 
+## Aborted commands and refused windows
+
+Laws for places that no test covered found three faults:
+
+- A command that changed something and was then aborted left the panes as they were until the next
+  command had run. Now they are displayed again after the abort. A second error, in the display
+  function that runs then, is handled like the first.
+- When the server refused to show a window, the frame counted as `:enabled`, and a second
+  `enable-frame` did nothing. When it refused to hide one, a second `disable-frame` did nothing. Now the
+  sheet, and for `enable-frame` the frame, stays as it was, so that the request can be repeated. The
+  error still reaches the program. After a refused `disable-frame` or `shrink-frame` the state of the
+  frame already is the new one.
+
+These held before: a fault in a handler or a cleanup form of another fault, in `compose-space`, in a
+command parser or a partial parser, in a `frame-standard-output` method, and in a window that is
+hidden by `shrink-frame` or `disable-frame`. A layout after a failed one is complete, and a frame whose
+space cannot be computed is not adopted.
+
+An error in a `frame-standard-output` method happens outside of the command level. Its restarts are
+the return to the top level and the exit from the frame, and no `abort`, as in Franz CLIM.
+
+What was run: each of these laws with its cases on headless ports, 4 planted defects, all caught, and
+the replays `fault-two-frames faults`, `app-dialog-cancel` and `app-listener-sort` on CLX and SDL2
+without a window manager. Not run: the whole suites, the unit tests and the other replays.
+
 ## Open points
 
 Pieces of work that were begun and not finished. Each open one needs a decision before it goes on.
@@ -192,7 +217,8 @@ Pieces of work that were begun and not finished. Each open one needs a decision 
 3. **Slow region algebra on slanted sheets.** Done, see [Slanted sheets](#slanted-sheets).
 4. **The head of an arrow.** Whether it should grow with the thickness of the line, see
    [Not covered](#not-covered). To do: compare `draw-arrow*` with Franz and Genera.
-5. **`draw-design` of patterns, and `make-design-from-output-record`.** Read, not measured:
+5. **`draw-design` of patterns, and `make-design-from-output-record`.** The design of a record is done, see
+   [cover-drawing.md](cover-drawing.md). What was read before:
    - A pattern uses only the clipping region and the transformation of the drawing options.
    - The design of a record is a pattern of pixels, made from the record moved to (0, 0), so it does
      not keep its place. Without a raster port it is the bounding rectangle. The specification wants
@@ -209,9 +235,7 @@ Pieces of work that were begun and not finished. Each open one needs a decision 
 - Refused requests and refused grabs on a real X server. The headless port covers them.
 - Faults on SDL2 beyond these replays, and a fault in the event process itself apart from a lost
   connection.
-- A second fault while the first is handled, and errors in space composition,
-  `frame-standard-output` methods and command parsers.
-- `shrink-frame`, and faults while a window is hidden.
+- Errors in a command unparser: no command of the tests reaches one.
 - Which references apply to a lost connection and a refused window: Genera was not asked.
 - The head of an unfilled arrow is longer than `:head-length` when it is narrow and the line thick,
   about 12 instead of 8 for a length of 8, a width of 2 and a thickness of 1: the tip is moved back
