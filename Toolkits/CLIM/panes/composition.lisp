@@ -244,8 +244,35 @@ application since the last such change that a map or unmap event confirmed.")
    (layout-asked-by-other
     :initform nil
     :accessor layout-asked-by-other
-    :documentation "Whether a process asked that does not run the layout."))
+    :documentation "Whether a process asked that does not run the layout.")
+   (reported-size
+    :initform nil
+    :accessor reported-size
+    :documentation "The width and the height that the window had by the last report.")
+   (wider-limits-p
+    :initform nil
+    :accessor wider-limits-p
+    :documentation "Whether the window manager was told limits that hold for REPORTED-SIZE too.")
+   (told-limits
+    :initform nil
+    :accessor told-limits
+    :documentation "The limits that the window manager was told last."))
   (:documentation "For the first pane in the layout."))
+
+(defmethod distribute-event :before ((port basic-port) (event window-configuration-event))
+  (let ((sheet (event-sheet event)))
+    (when (typep sheet 'top-level-sheet-pane)
+      (setf (reported-size sheet)
+            (multiple-value-list (bounding-rectangle-size (window-event-native-region event)))))))
+
+;;; A window manager may answer new limits with a report, so the same ones are not told again.
+(defmethod handle-event :after ((sheet top-level-sheet-pane) (event window-configuration-event))
+  (when (and (wider-limits-p sheet) (sheet-direct-mirror sheet))
+    (let ((old-limits (told-limits sheet)))
+      (multiple-value-bind (width height) (bounding-rectangle-size sheet)
+        (unless (equal old-limits
+                       (multiple-value-list (window-size-limits-to-tell sheet width height)))
+          (note-size-limits-changed (port sheet) sheet))))))
 
 (defun top-level-sheet-pane-p (pane)
   (typep pane 'top-level-sheet-pane))
