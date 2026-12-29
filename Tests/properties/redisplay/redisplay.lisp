@@ -221,6 +221,69 @@ another string by redisplay."
          (holds (zerop changed)))))
    string))
 
+(defun call-with-redisplay-tabs (function before kind)
+  "Show BEFORE and a text with a tab behind it that does not change. Call FUNCTION with a
+function for the places of all text, one that shows another BEFORE by redisplay and one for how
+often the text with the tab was written."
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((runs 0)
+           (stream (make-redisplay-stream port '(400 64)))
+           (record
+             (flet ((write-tabbed (stream)
+                      (incf runs)
+                      (format stream "b~Cc" #\Tab)))
+               (updating-output (stream)
+                 (updating-output (stream :unique-id :before :cache-value before
+                                          :cache-test #'equal)
+                   (write-string before stream))
+                 (updating-output (stream :unique-id :after :cache-value t)
+                   (ecase kind
+                     (:text (write-tabbed stream))
+                     (:nested
+                      (write-string "d" stream)
+                      (updating-output (stream :unique-id :inner :cache-value t)
+                        (write-tabbed stream)))
+                     (:presentation
+                      (with-output-as-presentation (stream 1 'integer)
+                        (write-tabbed stream)))
+                     (:table
+                      (formatting-table (stream)
+                        (formatting-row (stream)
+                          (formatting-cell (stream) (write-tabbed stream)))))))))))
+      (unwind-protect
+           (funcall function
+                    (lambda ()
+                      (mapcar (lambda (text)
+                                (mapcar #'formatting-round
+                                        (multiple-value-list (bounding-rectangle* text))))
+                              (formatting-find-records #'formatting-text-record-p record)))
+                    (lambda (new)
+                      (setf before new)
+                      (redisplay record stream))
+                    (lambda () runs))
+        (destroy-redisplay-stream stream)))))
+
+(defproperty redisplay.text.a-tab-follows-the-text-before-it
+    ((texts (list (gen-member "a" "abcd" "WWW" "abcdefghijk") :min-length 2 :max-length 4))
+     (kind (gen-member :text :nested :presentation :table)))
+    (:suite :mcclim.properties.redisplay)
+  (classify kind)
+  (call-with-redisplay-tabs
+   (lambda (places show runs)
+     (loop for (before text) on texts
+           for runs-before = (funcall runs)
+           while text
+           do (funcall show text)
+              (holds (equal (call-with-redisplay-tabs (lambda (places show runs)
+                                                        (declare (ignore show runs))
+                                                        (funcall places))
+                                                      text kind)
+                            (funcall places))
+                     "~S after ~S" text before)
+              (when (or (eq kind :table) (string= before text))
+                (holds (= runs-before (funcall runs)) "it ran for ~S after ~S" text before))))
+   (first texts) kind))
+
 ;;; The columns and rows that a repaint may touch
 
 (defun redisplay-inside-p (rectangle column row)

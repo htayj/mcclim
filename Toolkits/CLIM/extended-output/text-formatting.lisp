@@ -26,7 +26,7 @@
   (:method ((stream filling-output-mixin) continuation fresh-line-fn
             &key
               (fill-width '(80 :character))
-              (break-characters '(#\space)))
+              (break-characters '(#\space #\tab)))
     (stream-close-text-output-record stream)
     (with-temporary-margins
         (stream :right `(:absolute ,(+ (bounding-rectangle-min-x (stream-page-region stream))

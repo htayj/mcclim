@@ -652,6 +652,14 @@ and raster images are for output.
 - `draw-design` of an intersection or a complement of regions, and of `compose-out`, keeps to the
   `:clipping-region` that is given with it. It was ignored. (S)
 - `text-size` gives the width by which the cursor moves. (G, S)
+- A tab goes to the next stop. (G, F) Stops are eight times the width of the digit `0` apart.
+  - Before: `write-string`, `write-char` and `format` wrote eight spaces for it. `draw-text*` and text gadgets
+    drew it as a letter of the font: a box or nothing.
+  - Now: `text-size` and `draw-text*` count from the start of the string. Text on a stream counts from its
+    left margin, so from the indentation in `indenting-output` and from the edge of the cell in a table.
+    The tab is one character in the text record, and copied text has a tab in it.
+  - Now: `filling-output` may break a line after a tab. Do: give `:break-characters '(#\space)` if it shall not.
+  - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
 - The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
   - Before: it was the place of the right edge. Lines in an indentation were narrower by it, and all lines

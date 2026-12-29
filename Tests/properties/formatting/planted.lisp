@@ -342,3 +342,23 @@
   (lambda (record)
     (when (cell-output-record-p record)
       (call-original record))))
+
+(define-planted-defect formatting.a-tab-is-as-wide-everywhere
+    (:suite :mcclim.properties.formatting :function climi::tab-advance-at)
+  (lambda (stream record distance)
+    (declare (ignore distance))
+    (call-original stream record 0)))
+
+(define-planted-defect formatting.tabs-count-from-the-pane
+    (:suite :mcclim.properties.formatting :function climi::stream-text-offset)
+  (lambda (stream cursor)
+    (declare (ignore stream))
+    (values (cursor-position cursor))))
+
+(define-planted-defect formatting.a-tab-is-eight-spaces
+    (:suite :mcclim.properties.formatting :function climi::make-tab-output-record)
+  (lambda (stream text-style ink)
+    (climi::make-draw-text-output-record
+     stream (make-array 8 :element-type 'character :adjustable t :fill-pointer t
+                          :initial-element #\Space)
+     0 0 text-style ink)))
