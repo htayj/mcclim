@@ -116,6 +116,30 @@ random.
   column of `draw-standard-menu` there, items of 20, 22 and 24 have sensitive parts of 20, 22 and 24. A press
   in the rest of the cell does nothing.
 
+## A menu of a menu bar that is higher than the screen
+
+A menu with 60 items was 1844 pixels high on a screen of 480 lines, and its last items could not be reached.
+Now a menu or submenu of a menu bar is at most as high as its place: a menu below or above its button, the
+larger of the two, and a submenu the whole screen. If the items do not fit, they scroll between two strips
+with an arrow, 12 pixels high. An arrow shows only where items are hidden. It is no item.
+
+- The wheel scrolls three items at a time. The item that is then under the pointer is highlighted.
+- Staying on an arrow scrolls on, one item at a time, and a click on it scrolls by one item. A release there
+  neither chooses nor closes.
+- The arrow keys scroll to the item that they reach.
+- An open submenu moves with its item and closes when the item is hidden.
+- A menu that fits has no strips.
+
+A menu that fits on the screen but neither below nor above its button scrolls too. Before, it covered its
+button.
+
+`RESIZE-SHEET` scales the present region, which can leave a height a little above the one asked for. SDL2 made
+a window of 481 lines from it. `place-menu-window` now takes the size and sets it exactly.
+
+Properties: `long-bar-menus-reach-every-item` (five pins) and `open-submenus-follow-their-item` (two pins), with
+three planted defects. Replay: `menu-bar-long`, with a screen of 800x480 from its file `screen`. The staying on
+an arrow is tested by the replay only, and so is the exact height on SDL2.
+
 ## Not done, not tested
 
 - The window of a menu still gets four or five geometries before it is shown, and its panes are laid out for
@@ -124,7 +148,6 @@ random.
 - No whole suite and no other replay was run.
 - Not asked on Genera, as it needs the mouse there: does a press on an inactive item or a divider leave
   a menu open?
-- A menu of a menu bar that is higher than the screen does not scroll.
 - `menu-choose` has no arrow keys.
 - A menu that scrolls can not be lower than the shortest scroll bar with the label and the border: 82
   with a title on the test port. A smaller `:max-height` gives that height.

@@ -475,6 +475,9 @@ and raster images are for output.
   is narrower by that. (own)
 - A menu is painted when the window system shows it, no longer already when it is enabled. A program that
   draws in a menu itself sees one repaint. A highlighted presentation is repainted once. (own)
+- A menu of a menu bar that is higher than its place on the screen scrolls: by the wheel, by staying on the
+  arrow at its edge, and by the arrow keys. Its items are now in a viewport, so the parent of the pane with
+  the buttons is no longer the border of the menu. (own)
 - A submenu of a menu bar opens on the other side of its item when the screen ends there. An item is
   highlighted only while a release or Return would choose it, and a key closes the menus before the
   command runs. (own)

@@ -63,6 +63,17 @@
   (dotimes (index 20)
     (format pane "name ~D~%" index)))
 
+(make-command-table 'speed-menu :errorp nil
+                    :menu (loop for index below 10
+                                collect (list (format nil "Item ~D" index) :command '(com-show 1))))
+
+(make-command-table 'speed-menu-bar :errorp nil :menu '(("Items" :menu speed-menu)))
+
+(define-application-frame speed-menus () ()
+  (:menu-bar speed-menu-bar)
+  (:pane (make-pane 'application-pane))
+  (:geometry :width 800 :height 600))
+
 (define-application-frame speed-gadgets () ()
   (:menu-bar nil)
   (:pane
@@ -202,6 +213,15 @@
   (with-frame (frame 'speed-command)
     (repeat ()
       (open-menu frame 40))))
+
+(define-action "Open and close a menu of the menu bar" (:repetitions 8)
+  (with-frame (frame 'speed-menus)
+    (let ((button (first (sheet-children (climi::frame-menu-bar-pane frame)))))
+      (repeat ()
+        (climi::arm-gadget button)
+        (settle)
+        (climi::disarm-gadget button)
+        (settle)))))
 
 (defvar *when-menu-shown* nil)
 
