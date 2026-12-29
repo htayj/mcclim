@@ -501,7 +501,12 @@ no place."
 
 ;;; A gadget keeps what the user has done to it only if it is not made again.
 
-(defclass stream-with-gadgets (sheet-multiple-child-mixin redisplay-stream) ())
+(defclass stream-with-gadgets (sheet-mute-input-mixin climi::clim-stream-pane) ()
+  (:default-initargs :end-of-line-action :allow :end-of-page-action :allow))
+
+(defmethod change-space-requirements :around
+    ((pane stream-with-gadgets) &key &allow-other-keys)
+  nil)
 
 (defclass kept-box (sheet-leaf-mixin climi::basic-pane) ())
 
