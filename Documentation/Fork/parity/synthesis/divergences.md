@@ -31,6 +31,8 @@ notes for applications are in `../../reports/missing-names.md`.
   with `:label` or the title of a window, and does nothing for a pane that has neither.
 - **`(setf frame-state)` does it.** It calls `enable-frame`, `disable-frame`, `shrink-frame` or
   `disown-frame`. In the source of Franz it changes a slot, and the window stays as it was.
+- **`(setf sheet-pointer-cursor)` of a sheet in no window keeps the cursor.** Genera signals an
+  error: it has no method for a port that is `nil`.
 - **`(setf viewport-viewport-region)` scrolls** to the upper left corner of the region. The size of the
   viewport comes from the layout, so that of the region does not count.
 - **`invoke-with-text-style` has the order of the specification,** `(medium continuation style)`.
