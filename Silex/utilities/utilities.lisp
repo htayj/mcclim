@@ -724,7 +724,7 @@ be forms containing FORM."
 (defgeneric simple-pprint-object (stream object)
   (:method (stream object)
     (pprint-logical-block (stream (list object) :prefix "#.(" :suffix ")")
-      (write (intern "MAKE-INSTANCE" *package*) :stream stream)
+      (write 'make-instance :stream stream)
       (write-char #\Space stream)
       (write-char #\' stream)
       (write (class-name (class-of object)) :stream stream)

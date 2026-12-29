@@ -29,6 +29,14 @@ values."
 (defun formatting-right (record) (bounding-rectangle-max-x record))
 (defun formatting-bottom (record) (bounding-rectangle-max-y record))
 
+(defun formatting-round (number) (round number 1/1000))
+
+(defun formatting-recorded-height (stream)
+  "The height of a word when it is recorded."
+  (bounding-rectangle-height
+   (with-output-to-output-record (stream)
+     (write-string "a" stream))))
+
 (defun formatting-find-records (predicate record &key inside-matches)
   "The descendants of RECORD that satisfy PREDICATE, in order of output. Do not
 look inside a match unless INSIDE-MATCHES."

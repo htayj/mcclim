@@ -1499,8 +1499,19 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
 (defun align-subpixel (pos ref)
   (+ (truncate pos) (nth-value 1 (truncate ref))))
 
+(defun scroll-bar-place (bar value)
+  "VALUE, or if BAR scrolls a pane the place near VALUE that the pane can take."
+  (let* ((client (gadget-client bar))
+         (scroller (and (sheetp client) (pane-scroller client))))
+    (if (and scroller (eq (sheet-parent bar) scroller))
+        (multiple-value-bind (x y)
+            (transform-position (sheet-transformation (pane-contents scroller)) 0 0)
+          (- (align-subpixel (- value) (if (eq (gadget-orientation bar) :vertical) y x))))
+        value)))
+
 (defun scroller-pane/vertical-drag-callback (pane new-value)
-  "Callback for the vertical scroll-bar of a scroller-pane."
+  "Callback for the vertical scroll-bar of a scroller-pane. The pane moves by whole pixels,
+and the scroll bar shows where it is then."
   (with-slots (viewport hscrollbar) pane
     (let ((scrollee (sheet-child viewport)))
       (when (pane-viewport scrollee)
@@ -1536,7 +1547,8 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
              (if hscrollbar
                  (align-subpixel (- (gadget-value hscrollbar)) old-x)
                  0)
-             (align-subpixel (- new-value) old-y))))))))
+             (align-subpixel (- new-value) old-y))
+            (scroller-pane/update-scroll-bars pane)))))))
 
 (defun scroller-pane/horizontal-drag-callback (pane new-value)
   "Callback for the horizontal scroll-bar of a scroller-pane."
@@ -1552,7 +1564,8 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
              (align-subpixel (- new-value) old-x)
              (if vscrollbar
                  (align-subpixel (- (gadget-value vscrollbar)) old-y)
-                 0))))))))
+                 0))
+            (scroller-pane/update-scroll-bars pane)))))))
 
 (defun scroller-pane/scroll-boundaries (viewport)
   (let* ((scrollee (sheet-child viewport))
@@ -1788,7 +1801,9 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
          (m0 2)
          (2m0 (* 2 m0)))
     (multiple-value-bind (text-width text-height)
-        (text-size pane label :text-style text-style)
+        (if (label-picture-size label)
+            (label-picture-size label)
+            (text-size pane label :text-style text-style))
       (let ((horizontal-inner-margin (if (sheet-child pane)
                                          (+ line-height 2m0)
                                          0)))
@@ -1858,8 +1873,10 @@ SCROLLER-PANE appear on the ergonomic left hand side, or leave set to
                       (:right (- text-width))
                       (:center (- (/ text-width 2)))))
           ;; Draw label.
-          (draw-text* pane label text-pivot-x text-pivot-y
-                      :align-x align-x :align-y :top)
+          (if (label-picture-size label)
+              (draw-label-picture pane label (round (+ text-pivot-x dx)) (round text-pivot-y))
+              (draw-text* pane label text-pivot-x text-pivot-y
+                          :align-x align-x :align-y :top))
           ;; Draw border around child without drawing over the label text.
           (when (sheet-child pane)
             (let* ((text-x (+ text-pivot-x dx))

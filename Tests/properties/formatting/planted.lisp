@@ -276,3 +276,20 @@
   (lambda (margins layout)
     (call-original margins layout)
     (climi::recompute-page-region (climi::layout-sheet layout))))
+
+(define-planted-defect formatting.table-ends-above-an-exact-line
+    (:suite :mcclim.properties.formatting :function climi::move-cursor-to-last-line)
+  (lambda (record stream)
+    (call-original record stream)
+    (multiple-value-bind (x y) (stream-cursor-position stream)
+      (setf (stream-cursor-position stream)
+            (values x (- (+ y (formatting-recorded-height stream))
+                         (climi::line-of-text-height stream)))))))
+
+(define-planted-defect formatting.table-ends-above-a-line-of-the-stream
+    (:suite :mcclim.properties.formatting :function climi::last-line-height)
+  (constantly 0))
+
+(define-planted-defect formatting.image-counts-as-text
+    (:suite :mcclim.properties.formatting :function climi::last-line-height)
+  (lambda (record) (max (call-original record) (bounding-rectangle-height record))))

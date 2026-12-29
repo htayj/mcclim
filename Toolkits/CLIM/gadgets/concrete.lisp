@@ -434,6 +434,9 @@
   (declare (ignore new-value))
   (scroll-bar/update-display pane))
 
+(defmethod (setf gadget-value) :around (new-value (pane scroll-bar-pane) &key invoke-callback)
+  (call-next-method (scroll-bar-place pane new-value) pane :invoke-callback invoke-callback))
+
 (defmethod (setf gadget-value) :after (new-value (pane scroll-bar-pane) &key invoke-callback)
   (declare (ignore new-value invoke-callback))
   (scroll-bar/update-display pane))
@@ -1466,7 +1469,8 @@ if INVOKE-CALLBACK is given."))
                        (text-size pane
                                   (generic-option-pane-compute-label-from-item pane value)
                                   :text-style (pane-text-style pane)))
-                   (list-pane-items pane)))
+                   (list-pane-items pane))
+           :initial-value 0)
    (text-size pane "..." :text-style (pane-text-style pane))))
 
 (defmethod compose-space ((pane generic-option-pane) &key width height)

@@ -15,8 +15,7 @@
 (in-package #:clim-postscript-font)
 
 (defclass postscript-font-medium (basic-medium)
-  ((device-fonts :initform nil :accessor device-fonts)
-   (reported :initform (list) :accessor reported)))
+  ((reported :initform (list) :accessor reported)))
 
 (defclass postscript-font-port (basic-port) ())
 
@@ -95,11 +94,16 @@ font FONT-INFO has no glyph for it, or NIL.")
     (declare (ignore medium font-info char))
     nil))
 
+(defvar *no-metrics*
+  (make-instance 'char-metrics :width 0 :ascent 0 :descent 0 :xmin 0 :xmax 0))
+
 (defun character-metrics (char font-info medium)
-  "The metrics of CHAR, or of the question mark that is drawn instead of it."
+  "The metrics of CHAR, or of the question mark that is drawn instead of it. A font of
+symbols may have neither."
   (or (find-character-metrics char font-info)
       (foreign-character-metrics medium font-info char)
-      (find-character-metrics #\? font-info)))
+      (find-character-metrics #\? font-info)
+      *no-metrics*))
 
 (defun representable-string (medium string font-name)
   "STRING with question marks for the characters that the font has no glyph for."
@@ -282,15 +286,6 @@ font FONT-INFO has no glyph for it, or NIL.")
          (size (font-name-size font-name))
          (metrics-key (font-name-metrics-key font-name)))
     (text-size-in-font metrics-key size string start end medium)))
-
-(defmethod invoke-with-text-style :around
-    ((medium postscript-font-medium)
-     continuation
-     (text-style clim-internals::device-font-text-style))
-  (declare (ignore continuation))
-  (unless (member text-style (device-fonts medium))
-    (push text-style (device-fonts medium)))
-  (call-next-method))
 
 (defmethod make-device-font-text-style ((port postscript-font-port) font-name)
   (check-type font-name postscript-device-font-name)

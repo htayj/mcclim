@@ -87,15 +87,14 @@ not the accessor of the medium."
                                  gs-layout-mixin)
   ((transformation
     :type transformation
-    :initarg :transformation
     :initform +identity-transformation+
     :accessor medium-transformation)
    (clipping-region
     :type region
-    :initarg :region
     :initform +everywhere+
     :accessor medium-region
-    :documentation "Clipping region in the SHEET coordinates.")
+    :documentation "Clipping region in the SHEET coordinates. A stream is a sheet too, so
+neither this slot nor the transformation has an initarg: that is the place of the sheet.")
    (ink
     :initarg :ink
     :initform +foreground-ink+
@@ -478,24 +477,33 @@ not return, nobody gets the pixmap, and it is deallocated."
     (medium-draw-text* string x y start end align-x align-y toward-x toward-y
                        transform-glyphs)))
 
+;;; A sheet is passed on as it is: its primary method calls again with its medium, which can be
+;;; the medium of the other argument. Both positions are transformed then.
 (defmethod medium-copy-area :around ((from-drawable transform-coordinates-mixin)
                                      from-x from-y width height
                                      (to-drawable transform-coordinates-mixin) to-x to-y)
-  (with-identity-transformation* (from-drawable from-x from-y)
-    (with-identity-transformation* (to-drawable to-x to-y)
-      (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y))))
+  (if (eq from-drawable to-drawable)
+      (with-identity-transformation* (from-drawable from-x from-y to-x to-y)
+        (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y))
+      (with-identity-transformation* (from-drawable from-x from-y)
+        (with-identity-transformation* (to-drawable to-x to-y)
+          (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y)))))
 
 (defmethod medium-copy-area :around ((from-drawable transform-coordinates-mixin)
                                      from-x from-y width height
                                      to-drawable to-x to-y)
-  (with-identity-transformation* (from-drawable from-x from-y)
-    (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y)))
+  (if (sheetp to-drawable)
+      (call-next-method)
+      (with-identity-transformation* (from-drawable from-x from-y)
+        (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y))))
 
 (defmethod medium-copy-area :around (from-drawable from-x from-y width height
                                      (to-drawable  transform-coordinates-mixin)
                                      to-x to-y)
-  (with-identity-transformation* (to-drawable to-x to-y)
-    (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y)))
+  (if (sheetp from-drawable)
+      (call-next-method)
+      (with-identity-transformation* (to-drawable to-x to-y)
+        (call-next-method from-drawable from-x from-y width height to-drawable to-x to-y))))
 
 ;;; Fallback methods relying on MEDIUM-DRAW-POLYGON*
 
@@ -733,6 +741,7 @@ not return, nobody gets the pixmap, and it is deallocated."
                                       start end
                                       align-x align-y toward-x toward-y
                                       transform-glyphs)
+  (setf string (string string))
   (let (text-transf dx dy)
     (labels ((text-transf ()
                (or text-transf

@@ -85,6 +85,11 @@ notes for applications are in `../../reports/missing-names.md`.
   as on Genera, `:off` unless `:initial-cursor-visibility` says otherwise, but the cursor of a stream
   is never drawn, also when it is `:on`; only those of input lines and text fields are. Measured with
   `Tests/properties/robust/genera/window-cursor.lisp`.
+- **Copies follow the transformation and the clipping region.** On Genera `copy-area` takes its
+  positions as they are and copies outside of the clipping region too, and so does the source of Franz
+  on X. The specification says for all four copying functions that the positions are transformed. It
+  does not mention the clipping region, which holds here for copies as for other output. Measured with
+  `Tests/properties/robust/genera/copies.lisp`.
 - **A kept body runs again if its first line starts at another column.** On Genera a body of
   `updating-output` with the same `:cache-value` does not run again here; it moves as a whole. Behind text
   that grew by 40, its first line goes from x 28 to 68, and its second from the margin at x 0 to 40.
@@ -107,9 +112,17 @@ notes for applications are in `../../reports/missing-names.md`.
   the least, and the pane may grow. Measured with the same probe.
 - **A slider without `:value` starts within its range:** at 0, or at the end that is nearer to 0. On
   Genera it is 0 also with a range from 50 to 60. Measured on a frame that was made and not enabled.
+- **A graft makes pixmaps.** `with-output-to-pixmap` takes any sheet in the specification, and Franz
+  uses it with a graft. On Genera a graft has no medium, and this is an error.
 - **A `:min-width` or `:min-height` of a stream pane with scroll bars holds for the box around
   it.** On Genera only the scroller's own minimum counts there, and a minimum that the program
   gives has no effect. Measured with the same probe.
+- **An argument of a command read from a string takes its default,** as in a typed line, if only its
+  delimiter or nothing stands there. On Genera `accept-from-string` of a command signals a parse
+  error for every such argument, though it takes the default of a type that is read alone. Franz takes
+  it at a delimiter too. An argument without a default is an error everywhere.
+- **`accept-from-string` of a `string` with a default gives the default for no input.** On Genera it
+  is the empty string. Both measured with `Tests/properties/commands/genera/12-defaults.lisp`.
 
 ## As on Genera, unlike the specification and Franz
 

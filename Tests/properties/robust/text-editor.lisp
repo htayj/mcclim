@@ -20,19 +20,28 @@
   (:layouts (default (vertically (:width 200 :height 160)
                        (scrolling (:scroll-bars :both) editor)))))
 
+(define-application-frame editor-hiding-frame ()
+  ()
+  (:menu-bar nil)
+  (:panes (editor (make-pane 'editor-counted-pane :ncolumns 12 :nlines 8 :value ""))
+          (other (make-pane 'label-pane :label "other")))
+  (:layouts (default (vertically (:width 200 :height 160)
+                       (scrolling (:scroll-bars :both) editor)))
+            (hidden (vertically (:width 200 :height 160) other))))
+
 (defun editor-text (count)
   (format nil "~{~A~^~%~}"
           (loop for index below count
                 collect (format nil "~D ~A" index
                                 (subseq "gjpqy ÅÊ lines of text" 0 (mod (* 7 index) 22))))))
 
-(defun editor-call-with-pane (count function)
+(defun editor-call-with-pane (count function &optional (name 'editor-frame))
   "Call FUNCTION with a text editor that shows COUNT lines and its window."
   (robust-call-with-port
    '(:robust-raster)
    (lambda (port)
      (let* ((manager (find-frame-manager :port port))
-            (frame (make-application-frame 'editor-frame :frame-manager manager))
+            (frame (make-application-frame name :frame-manager manager))
             (*application-frame* frame))
        (enable-frame frame)
        (unwind-protect
@@ -180,6 +189,104 @@
     (:suite :mcclim.properties.input :function climi::text-measures)
   (lambda (editor)
     (copy-list (call-original editor))))
+
+;;; The width of a text style is that of an m, so this font has the width and height of the one
+;;; that it stands in for.
+(defclass editor-wide-i-font (mcclim-truetype::cached-truetype-font) ())
+
+(defmethod mcclim-truetype::font-generate-glyph (port (font editor-wide-i-font) code direction)
+  (call-next-method port font
+                    (if (eql (mcclim-truetype::glyph-code-char code) #\i)
+                        (mcclim-truetype::char-glyph-code #\W nil)
+                        code)
+                    direction))
+
+(defun editor-wide-i-font (font)
+  (make-instance 'editor-wide-i-font
+                 :face (mcclim-truetype::font-face font)
+                 :size (mcclim-truetype::font-size font)
+                 :dpi (mcclim-truetype::font-dpi (robust-font-port))))
+
+(defproperty input.gadget.extent-follows-the-font
+    ((text (gen-member "i" "mi" "iii")))
+    (:suite :mcclim.properties.input)
+  (editor-call-with-pane
+   0
+   (lambda (pane window)
+     (declare (ignore window))
+     (setf (pane-text-style pane) (make-text-style :sans-serif :roman :normal)
+           (gadget-value pane) text)
+     (let* ((port (port pane))
+            (style (medium-merged-text-style (sheet-medium pane)))
+            (font (text-style-mapping port style))
+            (size (list (text-style-width style pane) (text-style-height style pane)))
+            (width (values (climi::edward-buffer-extent pane))))
+       (unwind-protect
+            (progn
+              (setf (text-style-mapping port style) (editor-wide-i-font font))
+              (holds (equal size (list (text-style-width style pane)
+                                       (text-style-height style pane))))
+              (editor-check-extent pane)
+              (holds (< width (values (climi::edward-buffer-extent pane)))))
+         (setf (text-style-mapping port style) font))))))
+
+(define-regression input.gadget.extent-follows-the-font.pin
+    input.gadget.extent-follows-the-font
+  "mi")
+
+;;; An editor that is in no window
+
+(defun editor-picture-after-hiding (before after size changed-while)
+  "The picture and the extent of an editor that is hidden and shown again. Its value and text
+style change while it is :SHOWN or while it is :HIDDEN."
+  (let ((picture nil))
+    (editor-call-with-pane
+     before
+     (lambda (pane window)
+       (flet ((change ()
+                (setf (gadget-value pane) (editor-text after)
+                      (pane-text-style pane) (make-text-style :sans-serif :roman size))
+                (editor-check-extent pane)))
+         (when (eq changed-while :shown) (change))
+         (setf (frame-current-layout (pane-frame pane)) 'hidden)
+         (when (eq changed-while :hidden) (change))
+         (setf (frame-current-layout (pane-frame pane)) 'default)
+         (editor-check-extent pane)
+         (holds (null (robust-repaint-differences window)))
+         (setf picture (list (robust-window-pixels window)
+                             (multiple-value-list (climi::edward-buffer-extent pane))))))
+     'editor-hiding-frame)
+    picture))
+
+(defproperty input.gadget.a-hidden-editor-changes-like-a-shown-one
+    ((before (gen-integer-in 0 20)) (after (gen-integer-in 0 20))
+     (size (gen-member :tiny :normal :huge)))
+    (:suite :mcclim.properties.input :cost :heavy)
+  (destructuring-bind ((shown shown-extent) (hidden hidden-extent))
+      (list (editor-picture-after-hiding before after size :shown)
+            (editor-picture-after-hiding before after size :hidden))
+    (holds (equal shown-extent hidden-extent))
+    (let ((same-picture-p (equalp shown hidden)))
+      (holds same-picture-p))))
+
+(define-regression input.gadget.a-hidden-editor-changes-like-a-shown-one.pin
+    input.gadget.a-hidden-editor-changes-like-a-shown-one
+  12 5 :huge)
+
+(define-planted-defect input.gadget.measures-only-in-a-window
+    (:suite :mcclim.properties.input :function climi::text-measures)
+  (lambda (editor)
+    (port (sheet-medium editor))
+    (call-original editor)))
+
+(define-planted-defect input.gadget.keeps-the-widths-of-the-old-font
+    (:suite :mcclim.properties.input :function climi::text-measures)
+  (let ((kept '()))
+    (lambda (editor)
+      (let ((measures (call-original editor)))
+        (if (and kept (equal (butlast kept) (butlast measures)))
+            kept
+            (setf kept measures))))))
 
 (define-planted-defect input.gadget.keeps-the-first-width-of-a-line
     (:suite :mcclim.properties.input :function climi::edward-line-width)

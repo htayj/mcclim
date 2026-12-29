@@ -117,6 +117,7 @@ and the answers of CLIM 72.0.
 | Item list with the cursor at 50,30 | placed at 0,0, though tables go to the cursor | at the cursor |
 | `:underline` of a box, or of several lines | one line across everything | under text only, once per line |
 | Word wider than the fill width, last in the body | followed by a line break | no line break |
+| Cursor after a table with a cell of small letters, a new line and very large letters | above the lower edge by a small line, 12 | by a large line, as for all other tables |
 | Cursor after an indented body that ends in a newline | right of the last text: `yy` at 32,14 | start of the next line |
 
 The default `:align-y` of a cell used to be `:baseline` here, as in the

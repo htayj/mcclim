@@ -31,6 +31,12 @@
    (line-before-edit :accessor line-before-edit :initform '(nil nil nil)
                      :documentation "A line that is before the line of the edit cursor, that
 line, and the time of the buffer when they were compared.")
+   (accelerator-answers :accessor accelerator-answers :initform '(nil nil nil)
+                        :documentation "Accelerator gestures, the number of changes of all
+gestures, and for each ASCII character whether it is one of these gestures, if that is known.")
+   (shown-chunks :accessor shown-chunks :initform '()
+                 :documentation "The chunks shown last, each as (START END RECORD), or NIL if
+all lines are in one.")
    (scroll-after-motion-commands :accessor stream-scroll-after-motion-commands
                                  :initform t)
    ;; Initargs (not explicitly specified(!)).
@@ -298,7 +304,7 @@ in the buffer of STREAM. To change the buffer set the place.")
 
 (defun line-chunks (count begins-chunk-p)
   "The chunks of COUNT lines, a list of (start . end). BEGINS-CHUNK-P says of a number whether
-its line began a chunk before."
+its line began a chunk before. The last chunk can be smaller than the least size."
   (destructuring-bind (least new greatest) *input-chunk-sizes*
     (let ((chunks '()) (start 0))
       (flet ((finish-chunk (end)
@@ -318,6 +324,15 @@ its line began a chunk before."
 (defun line-modified-p (line time)
   (< time (cluffer-standard-buffer::modify-time (cluffer-internal:dock line))))
 
+;;; What shows an object of the input can edit the input.
+(defun line-to-show (buffer lines number time)
+  "The line with NUMBER, which is in LINES unless BUFFER was edited after TIME, or NIL if the
+text has become shorter."
+  (cond ((eql time (cluffer-standard-buffer::current-time buffer))
+         (aref lines number))
+        ((< number (cluffer:line-count buffer))
+         (cluffer:find-line buffer number))))
+
 (defun replay-input-buffer (stream &optional (start-position 0))
   (declare (ignore start-position))
   (let* ((self stream)
@@ -325,15 +340,16 @@ its line began a chunk before."
          (scan (find-cursor stream :scan))
          (ibuf (editor-buffer stream))
          (time (input-editor-display-timestamp stream))
+         (now (cluffer-standard-buffer::current-time ibuf))
          (count (cluffer:line-count ibuf))
          (lines (make-array count))
          (old-heads (input-chunk-heads stream))
          (heads (make-hash-table :test #'eq)))
     (map-over-numbered-lines (lambda (line number) (setf (aref lines number) line)) ibuf 0 count)
-    (setf (input-editor-display-timestamp stream) (cluffer-standard-buffer::current-time ibuf))
+    (setf (input-editor-display-timestamp stream) now)
     (flet ((replay-lines (start end)
              (loop for index from start below end
-                   do (let ((line (aref lines index)))
+                   do (when-let ((line (line-to-show ibuf lines index now)))
                         (updating-output (stream :unique-id line
                                                  :cache-value line
                                                  :all-new (line-modified-p line time))
@@ -343,18 +359,22 @@ its line began a chunk before."
       (let ((chunks (line-chunks count (lambda (number) (gethash (aref lines number) old-heads)))))
         (loop for (start) in chunks
               do (setf (gethash (aref lines start) heads) t))
+        (setf (shown-chunks stream) '())
         (if (null (rest chunks))
             (replay-lines 0 count)
             (loop for chunk in chunks
                   do (destructuring-bind (start . end) chunk
-                       (updating-output (stream :unique-id (aref lines start)
-                                                :cache-value (list (aref lines (1- end))
-                                                                   (- end start))
-                                                :cache-test #'equal
-                                                :all-new (loop for index from start below end
-                                                               thereis (line-modified-p
-                                                                        (aref lines index) time)))
-                         (replay-lines start end)))))))
+                       (let ((record (updating-output
+                                         (stream :unique-id (aref lines start)
+                                                 :cache-value (list (aref lines (1- end))
+                                                                    (- end start))
+                                                 :cache-test #'equal
+                                                 :all-new (loop for index from start below end
+                                                                thereis (line-modified-p
+                                                                         (aref lines index)
+                                                                         time)))
+                                       (replay-lines start end))))
+                         (push (list start end record) (shown-chunks stream))))))))
     (setf (input-chunk-heads stream) heads)
     (smooth-set-position scan sp)))
 
@@ -446,36 +466,61 @@ two pixels higher than HEIGHT leaves the cursor as it is."
       (when next (finish-line)))
     (values y bottom)))
 
+(defun record-around-cursor (stream)
+  "The record of the chunk that the edit cursor is in and the index of the cursor in it. This
+is the record of all the input if there is one chunk only, or an edit since it was shown."
+  (let* ((buffer (editor-buffer stream))
+         (edit (find-cursor stream :edit))
+         (number (and (shown-chunks stream)
+                      (eql (input-editor-display-timestamp stream)
+                           (cluffer-standard-buffer::current-time buffer))
+                      (cluffer:line-number (cluffer:line edit))))
+         (chunk (and number
+                     (find-if (lambda (chunk) (<= (first chunk) number (1- (second chunk))))
+                              (shown-chunks stream)))))
+    (if chunk
+        (let ((index (cluffer:cursor-position edit)))
+          (map-over-numbered-lines (lambda (line number)
+                                     (declare (ignore number))
+                                     (incf index (1+ (cluffer:item-count line))))
+                                   buffer (first chunk) number)
+          (values (third chunk) index))
+        (values (%stream-prompt-record stream) (stream-insertion-pointer stream)))))
+
+(defun edit-cursor-place (stream text-style)
+  "The place of the edit cursor, and the top and the bottom that it has to have there."
+  (multiple-value-bind (record index) (record-around-cursor stream)
+    (multiple-value-bind (x y) (position-from-text-index stream record index)
+      (multiple-value-bind (top bottom)
+          (input-line-extent record index y (+ (text-style-ascent text-style stream)
+                                               (text-style-descent text-style stream)))
+        (values x y top bottom)))))
+
 (defun replay-input-cursor (stream)
   (unless (sheet-grafted-p stream)
     (return-from replay-input-cursor))
-  (let ((ts (medium-text-style stream))
-        (record (%stream-prompt-record stream))
-        (inner-stream (encapsulating-stream-stream stream))
-        (editing-cursor (editing-cursor stream)))
-    (multiple-value-bind (x y)
-        (position-from-text-index stream record (stream-insertion-pointer stream))
-      (let ((below (text-style-descent ts stream)))
-        (multiple-value-bind (top bottom)
-            (input-line-extent record (stream-insertion-pointer stream) y
-                               (+ (text-style-ascent ts stream) below))
-          ;; We update the cursor position to:
-          ;; - avoid scrolling to the end after new output
-          ;; - draw editing cursor at the correct position
-          (setf (cursor-position (stream-text-cursor stream)) (values x y))
-          (setf (cursor-position editing-cursor) (values x top))
-          (setf (cursor-offset editing-cursor) (values 0 (- bottom top below)))
-          (setf (cursor-extent editing-cursor) (values 0 below))
-          (draw-design inner-stream editing-cursor)
-          ;; This shows the current index below the cursor.
-          #+ (or)
-          (progn
-            (draw-circle* stream x (+ bottom 20) 20 :ink +light-yellow+)
-            (draw-circle* stream x (+ bottom 20) 20 :filled nil)
-            (draw-text* stream (format nil "~s"
-                                       (stream-insertion-pointer stream))
-                        x (+ bottom 20) :align-x :center :align-y :center
-                        :text-size :normal)))))))
+  (let* ((ts (medium-text-style stream))
+         (inner-stream (encapsulating-stream-stream stream))
+         (editing-cursor (editing-cursor stream))
+         (below (text-style-descent ts stream)))
+    (multiple-value-bind (x y top bottom) (edit-cursor-place stream ts)
+      ;; We update the cursor position to:
+      ;; - avoid scrolling to the end after new output
+      ;; - draw editing cursor at the correct position
+      (setf (cursor-position (stream-text-cursor stream)) (values x y))
+      (setf (cursor-position editing-cursor) (values x top))
+      (setf (cursor-offset editing-cursor) (values 0 (- bottom top below)))
+      (setf (cursor-extent editing-cursor) (values 0 below))
+      (draw-design inner-stream editing-cursor)
+      ;; This shows the current index below the cursor.
+      #+ (or)
+      (progn
+        (draw-circle* stream x (+ bottom 20) 20 :ink +light-yellow+)
+        (draw-circle* stream x (+ bottom 20) 20 :filled nil)
+        (draw-text* stream (format nil "~s"
+                                   (stream-insertion-pointer stream))
+                    x (+ bottom 20) :align-x :center :align-y :center
+                    :text-size :normal)))))
 
 (defun replay-input-select (stream slide)
   (unless (mark-attached-p slide)
@@ -726,22 +771,57 @@ two pixels higher than HEIGHT leaves the cursor as it is."
     (setf (line-before-edit stream)
           (list next (second (line-before-edit stream)) (third (line-before-edit stream))))))
 
+;;; The methods of a subclass have to see each character, so it goes the long way.
+(defun reads-the-short-way-p (stream)
+  (eq (class-of stream) (find-class 'standard-input-editing-stream)))
+
+(defun scan-place (stream scan)
+  "What changes if the buffer is edited or SCAN is moved."
+  (list (cluffer-standard-buffer::current-time (editor-buffer stream))
+        (cluffer:line scan)
+        (cluffer:cursor-position scan)))
+
+(defun accelerator-character-p (stream character)
+  "As ACCELERATOR-GESTURE-P, which is asked once for all equal characters."
+  (destructuring-bind (gestures changes answers) (accelerator-answers stream)
+    (unless (and answers
+                 (eq gestures *accelerator-gestures*)
+                 (eql changes *gesture-names-changes*))
+      (setf answers (make-array 128 :initial-element :unknown)
+            (accelerator-answers stream)
+            (list *accelerator-gestures* *gesture-names-changes* answers)))
+    (let ((code (char-code character)))
+      (cond ((>= code (length answers))
+             (accelerator-gesture-p character))
+            ((eq (svref answers code) :unknown)
+             (setf (svref answers code) (and (accelerator-gesture-p character) t)))
+            (t
+             (svref answers code))))))
+
+(defun signal-scanned-accelerator (stream scan character)
+  "Signal CHARACTER, and return true if a handler has left the buffer and SCAN as they were."
+  (let ((place (scan-place stream scan)))
+    (signal 'accelerator-gesture :event character)
+    (equal place (scan-place stream scan))))
+
 (defun scan-plain-character (stream peek-p)
   "The next character of the input, or NIL if there is none that STREAM-READ-GESTURE can return
 at once."
-  (when (and (%stream-rescanning-p stream)
+  (when (and (reads-the-short-way-p stream)
+             (%stream-rescanning-p stream)
              (not (%stream-rescan-queued-p stream)))
     (let ((scan (find-cursor stream :scan)))
       (when (scan-before-edit-p stream scan (find-cursor stream :edit))
         (let* ((item (cluffer-clim:next-item scan))
                (character (or item #\newline)))
           (when (characterp character)
-            (unless peek-p
-              (when (and *accelerator-gestures* (accelerator-gesture-p character))
-                (signal 'accelerator-gesture :event character))
-              (if item
-                  (cluffer-clim:pass-item scan)
-                  (pass-newline stream scan)))
+            (cond (peek-p)
+                  ((and *accelerator-gestures*
+                        (accelerator-character-p stream character)
+                        (not (signal-scanned-accelerator stream scan character)))
+                   (smooth-forward-item scan))
+                  (item (cluffer-clim:pass-item scan))
+                  (t (pass-newline stream scan)))
             character))))))
 
 (defmethod stream-read-gesture :around

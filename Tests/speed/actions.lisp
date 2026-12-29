@@ -20,7 +20,10 @@
 (defun show-frame (frame)
   "What the command loop does after each command."
   (redisplay-frame-panes frame)
-  (climi::force-frame-output frame))
+  (map-over-sheets (lambda (sheet)
+                     (when (typep sheet 'clim-stream-pane)
+                       (force-output sheet)))
+                   (frame-top-level-sheet frame)))
 
 (define-application-frame speed-pane ()
   ((display :initarg :display :initform nil :reader speed-display)
@@ -192,9 +195,17 @@
       (menu-choose (loop for index below 40 collect (format nil "item ~D" index))
                    :associated-window (find-pane-named frame 'output)))))
 
-(defmethod climi::enable-menu :after ((pane climi::menu-pane))
-  "Nobody is there to close the menu."
-  (queue-event pane (make-key-press pane :escape #\Escape)))
+(defvar *when-menu-shown* nil)
+
+(defmethod handle-event :after ((sheet climi::menu-unmanaged-top-level-sheet-pane)
+                                (event window-repaint-event))
+  "Nobody is there to close the menu. It counts only when the window system has shown it."
+  (when *when-menu-shown*
+    (funcall *when-menu-shown*))
+  (climi::map-over-sheets (lambda (pane)
+                            (when (typep pane 'climi::menu-pane)
+                              (queue-event pane (make-key-press pane :escape #\Escape))))
+                          sheet))
 
 (defun make-key-press (sheet name character)
   (make-instance 'key-press-event :sheet sheet :key-name name :key-character character
@@ -214,6 +225,35 @@
       (repeat (index)
         (format pane "~&another line, number ~D~%" index)
         (finish-output pane)))))
+
+;;; The processes flush the same pane after each line, so they compete for the flush.
+(defun write-in-processes (pane writers lines)
+  (let* ((frame *application-frame*)
+         (threads (loop repeat writers
+                        collect (sb-thread:make-thread
+                                 (lambda ()
+                                   (handler-case
+                                       (let ((*application-frame* frame))
+                                         (dotimes (index (floor lines writers) :done)
+                                           (format pane "line ~D of one of the writers~%" index)
+                                           (finish-output pane)))
+                                     (error (condition) condition)))))))
+    (dolist (thread threads)
+      (let ((result (sb-thread:join-thread thread)))
+        (unless (eq result :done) (error result))))))
+
+(defun measure-writers (writers)
+  (with-frame (frame 'speed-pane)
+    (let ((pane (find-pane-named frame 'output)))
+      (repeat ()
+        (window-clear pane)
+        (write-in-processes pane writers 240)))))
+
+(define-action "Flush 240 lines, one writer" (:repetitions 5 :only-by-name-p t)
+  (measure-writers 1))
+
+(define-action "Flush 240 lines, three writers" (:repetitions 5 :only-by-name-p t)
+  (measure-writers 3))
 
 (define-action "Show a table of 1000 rows" (:repetitions 2)
   (with-frame (frame 'speed-pane)
@@ -283,7 +323,7 @@
 
 (defun move-pointer (pane x y)
   "Move the pointer of the server, as the handler of a motion asks for its place."
-  (stream-set-pointer-position pane x y)
+  (climi::set-sheet-pointer-position pane (port-pointer (port pane)) x y)
   (finish-requests)
   (loop while (read-gesture :stream pane :timeout 0)))
 

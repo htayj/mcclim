@@ -222,16 +222,9 @@
   (unless (stream-recording-p stream)
     (return-from highlight-output-record (call-next-method)))
   (if (member (presentation-single-box record) '(t :highlighting))
-      (let* ((unique (cons :highlight record))
-             (oldrec (find-cached-output-record stream nil nil
-                                                :unique-id unique
-                                                :unique-id-test #'equal))
-             (region (if oldrec (copy-bounding-rectangle oldrec) +nowhere+))
-             (newrec (updating-output (stream :unique-id unique :id-test #'equal
-                                              :parent-cache stream)
-                       (highlight-presentation record (presentation-type record)
-                                               stream state))))
-        (dispatch-repaint stream (region-union region newrec)))
+      (updating-output (stream :unique-id (cons :highlight record) :id-test #'equal
+                               :parent-cache stream)
+        (highlight-presentation record (presentation-type record) stream state))
       (highlight-output-record-tree record stream state)))
 
 (defun write-token (token stream &key acceptably)
