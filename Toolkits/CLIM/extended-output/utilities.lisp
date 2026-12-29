@@ -155,6 +155,18 @@ index being halfway between INDEX-1 and INDEX-2."
             (setf last-bad current-guess))
      finally (return last-good)))
 
+(defun bisect-from-start (start end step predicate-fn)
+  "Like BISECT, but the indexes that are tested first are STEP, twice STEP and so on behind
+START. So the tests stay near the result when END is far away."
+  (loop with last-good = start
+        for distance = step then (* 2 distance)
+        for guess = (+ start distance)
+        while (< guess end)
+        do (if (funcall predicate-fn guess)
+               (setf last-good guess)
+               (return (bisect last-good guess predicate-fn)))
+        finally (return (bisect last-good end predicate-fn))))
+
 (defun make-break-function (break-strategy)
   (etypecase break-strategy
     (function

@@ -332,3 +332,9 @@
 (define-planted-defect input.invisible-values-have-no-mark
     (:suite :mcclim.properties.input :function climi::accept-result-shows-itself-p)
   #'climi::accept-result-acceptable-p)
+
+(define-planted-defect input.characters-are-written-one-by-one
+    (:suite :mcclim.properties.input :function climi::replay-input-line)
+  (lambda (stream line)
+    (loop for item across (cluffer:items line)
+          do (stream-write-char (climi::encapsulating-stream-stream stream) item))))
