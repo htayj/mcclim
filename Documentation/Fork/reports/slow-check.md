@@ -62,8 +62,25 @@ hidden. The figures of each round are in the artifact for a closer look.
 From 8 rounds on, a time below its limit that is higher in at least 80 % of the pairs is listed
 under "Probably slower". It does not change the exit status.
 
-`--strict` sets the limit for the processor time to 1.1 times and 0.1 ms. It is for a quiet machine
-and refuses fewer than 8 rounds. The report names the limits it used.
+**The place of the code in memory** changes the time of the same instructions, for some actions by
+8 % (standard deviation), so one build of each side cannot prove a small slowdown. A small
+difference in time, also one under "Probably slower", is a reason to measure with `--strict` and to
+count instructions.
+
+`--strict` is for a quiet machine and refuses fewer than 8 rounds. Each round loads both sides with
+functions of random size between their files, and runs with the stack at a random place. The
+processor time then scatters too much for the rule of the pairs: of slowdowns of 20 % it would
+find four in ten with 20 rounds. So the means over the rounds are compared, with their error:
+
+- **more**: at least 5 % and 0.1 ms more, and more than three errors above zero. This alone changes
+  the exit status. The same code gives it in about 1 of 300 cases for each action.
+- **open, more layouts**: between two and three errors above zero.
+- **Seen from**: the slowdown that this run finds in nine of ten cases. A smaller one can stay
+  hidden, so an empty row is no proof that there is none.
+
+The mean is that of the logarithms without the lowest and the highest tenth. In 20 real rounds with
+one of them made three times as long, it moves by 0.8 %, the mean of all logarithms by 5.6 %.
+The other measures keep the usual limits.
 
 **An intended price** is shown too. The report says what it is; whether it is worth it is for the
 reader.

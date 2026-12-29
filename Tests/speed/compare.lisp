@@ -14,7 +14,7 @@
 
 (defparameter *measures*
   (list (make-measure :name "processor" :title "Processor time" :unit "ms"
-                      :factor (if *strict-p* 1.1 1.2) :margin (if *strict-p* 0.1 0.5))
+                      :factor 1.2 :margin 0.5)
         (make-measure :name "elapsed" :title "Elapsed time" :unit "ms" :factor 1.3 :margin 1)
         (make-measure :name "bytes" :title "Allocated" :unit "kB" :factor 1.05 :margin 16)
         (make-measure :name "requests" :title "X requests" :unit "" :factor 1.05 :margin 5)
@@ -52,6 +52,52 @@
 (defparameter *enough-rounds* 8
   "With fewer rounds the same code often looks slower by chance.")
 
+;;; The strict comparison has the code at other places in memory in each round. That scatters the
+;;; times so much that few pairs agree, so it compares means and knows their error.
+
+(defparameter *strict-factor* 1.05)
+(defparameter *strict-margin* 0.1)
+
+(defun trimmed-mean (numbers)
+  "The mean of NUMBERS without the lowest and the highest tenth, and the square of its error."
+  (let* ((sorted (sort (copy-list numbers) #'<))
+         (count (length sorted))
+         (trimmed (max 1 (floor count 10)))
+         (kept (subseq sorted trimmed (- count trimmed)))
+         (all (append (make-list trimmed :initial-element (first kept)) kept
+                      (make-list trimmed :initial-element (first (last kept)))))
+         (mean (/ (reduce #'+ all) count)))
+    (values (/ (reduce #'+ kept) (length kept))
+            (/ (loop for number in all sum (expt (- number mean) 2))
+               (* (length kept) (1- (length kept)))))))
+
+(defun ratio-of-means (base candidate)
+  "How many times BASE the CANDIDATE takes, as a logarithm, and its error."
+  (flet ((logarithms (times)
+           (mapcar (lambda (time) (log (max time 0.001))) times)))
+    (multiple-value-bind (base-mean base-square) (trimmed-mean (logarithms base))
+      (multiple-value-bind (mean square) (trimmed-mean (logarithms candidate))
+        (values (- mean base-mean) (sqrt (+ square base-square)))))))
+
+(defun strict-change (base candidate)
+  "One of :MORE, :LESS, :OPEN for a slowdown that more rounds could confirm, :SMALL for one that
+is certain but below the limit, or NIL."
+  (multiple-value-bind (ratio error) (ratio-of-means base candidate)
+    (let ((enough-p (and (>= (abs ratio) (log *strict-factor*))
+                         (>= (abs (- (median candidate) (median base))) *strict-margin*))))
+      (cond ((<= ratio (* -3 error)) (when enough-p :less))
+            ((<= ratio (* 2 error)) nil)
+            ((<= ratio (* 3 error)) :open)
+            (enough-p :more)
+            (t :small)))))
+
+(defun visible-slowdown (error)
+  "The slowdown that a comparison with this ERROR finds nine times out of ten."
+  (max *strict-factor* (exp (* 4.3 error))))
+
+(defun strict-measure-p (measure)
+  (and *strict-p* (string= (measure-name measure) "processor")))
+
 (defun change (action measure)
   "The medians of the base and of the candidate, and :MORE, :LESS or NIL. There is a change
 if one median is beyond the limit for the other one, and nearly all pairs of rounds agree."
@@ -64,6 +110,8 @@ if one median is beyond the limit for the other one, and nearly all pairs of rou
       (values (and base (median base))
               (and candidate (median candidate))
               (cond ((not (and base candidate)) nil)
+                    ((strict-measure-p measure)
+                     (find (strict-change base candidate) '(:more :less)))
                     ((beyond-p candidate base) :more)
                     ((beyond-p base candidate) :less))))))
 
@@ -78,6 +126,7 @@ if one median is beyond the limit for the other one, and nearly all pairs of rou
           for base = (result "base" action measure)
           for candidate = (result "candidate" action measure)
           when (and (string= (measure-unit measure) "ms") base candidate
+                    (not (strict-measure-p measure))
                     (not (eq (nth-value 2 (change action measure)) :more)))
             unless (< (share-of-higher-pairs candidate base) *many-pairs*)
               collect (cons measure (share-of-higher-pairs candidate base)))))
@@ -98,12 +147,36 @@ if one median is beyond the limit for the other one, and nearly all pairs of rou
                          (round (* 100 share)))))
       (terpri))))
 
+(defun print-strict-comparison ()
+  (format t "### Processor time over ~D rounds~%~%A slowdown smaller than the one in ~
+             the column \"Seen from\" can stay hidden here.~%~%"
+          (reduce #'min (mapcar #'rounds (remove-if-not #'compared-p *actions*))))
+  (format t "| Action | Base, ms | Candidate, ms | Change, % | Error, % | Seen from, % | |~%~
+             |---|---:|---:|---:|---:|---:|---|~%")
+  (dolist (action (remove-if-not #'compared-p *actions*))
+    (let ((base (result "base" action (first *measures*)))
+          (candidate (result "candidate" action (first *measures*))))
+      (multiple-value-bind (ratio error) (ratio-of-means base candidate)
+        (format t "| ~A | ~,2F | ~,2F | ~,1@F | ~,1F | ~,1F | ~A |~%" action
+                (median base) (median candidate) (* 100 (1- (exp ratio))) (* 100 error)
+                (* 100 (1- (visible-slowdown error)))
+                (ecase (strict-change base candidate)
+                  (:more "**more**")
+                  (:less "less")
+                  (:open "**open, more layouts**")
+                  (:small "more, below the limit")
+                  ((nil) ""))))))
+  (terpri))
+
 (defun print-limits ()
   (let ((measure (first *measures*)))
-    (format t "~:[Usual~;Strict~] limits: processor time ~A times and ~A ms, in ~D % of all ~
-               pairs of rounds.~%~%"
-            *strict-p* (measure-factor measure) (measure-margin measure)
-            (round (* 100 *enough-pairs*)))))
+    (if *strict-p*
+        (format t "Strict limits: processor time ~D % and ~A ms, and three times its error.~%~%"
+                (round (* 100 (1- *strict-factor*))) *strict-margin*)
+        (format t "Usual limits: processor time ~A times and ~A ms, in ~D % of all pairs of ~
+                   rounds.~%~%"
+                (measure-factor measure) (measure-margin measure)
+                (round (* 100 *enough-pairs*))))))
 
 (defun change-text (action measure)
   (multiple-value-bind (base candidate change) (change action measure)
@@ -147,16 +220,16 @@ if one median is beyond the limit for the other one, and nearly all pairs of rou
   (dolist (side '("base" "candidate"))
     (read-results side (uiop:getenv "MCCLIM_SPEED_RESULTS")))
   (setf *actions* (reverse *actions*))
+  (when *strict-p*
+    (dolist (action (remove-if-not #'compared-p *actions*))
+      (assert (>= (rounds action) *enough-rounds*) ()
+              "The strict limits need ~D rounds, and ~A has ~D" *enough-rounds* action
+              (rounds action))))
   (let ((slower (remove-if-not (lambda (action) (changed-p action :more)) *actions*))
         (faster (remove-if-not (lambda (action) (changed-p action :less)) *actions*))
         (broken (remove-if-not #'broken-p *actions*))
         (compared (count-if #'compared-p *actions*)))
     (assert *actions* () "There are no results")
-    (when *strict-p*
-      (dolist (action (remove-if-not #'compared-p *actions*))
-        (assert (>= (rounds action) *enough-rounds*) ()
-                "The strict limits need ~D rounds, and ~A has ~D" *enough-rounds* action
-                (rounds action))))
     (format t "## Speed~%~%")
     (print-limits)
     (when (< compared (length *actions*))
@@ -169,6 +242,8 @@ if one median is beyond the limit for the other one, and nearly all pairs of rou
               (failure "base" action)
               (or (failure "candidate" action) "no figures")))
     (print-section "More than before" slower)
+    (when (and *strict-p* (plusp compared))
+      (print-strict-comparison))
     (print-probable-slowdowns)
     (print-section "Less than before"
                    (remove-if (lambda (action) (member action slower)) faster))
