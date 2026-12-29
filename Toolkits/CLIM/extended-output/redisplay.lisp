@@ -1036,9 +1036,32 @@ somewhere else gets a new outline there."
           when (typep parent 'bordered-output-record)
             do (note-extent-before parent))))
 
+(defconstant +most-painted-rectangles+ 8)
+
+(defun few-rectangles (places)
+  "At most +MOST-PAINTED-RECTANGLES+ rectangles that cover PLACES, lists of edges. Those that lie
+close together share one, as a region of hundreds of parts costs more than what it saves."
+  (let ((rectangles '()))
+    (flet ((area (place)
+             (destructuring-bind (x1 y1 x2 y2) place
+               (* (- x2 x1) (- y2 y1))))
+           (around (a b)
+             (mapcar #'funcall '(min min max max) a b)))
+      (declare (inline area around))
+      (dolist (place places rectangles)
+        (let ((best nil) (least nil) (own (area place)))
+          (loop for rest on rectangles
+                for loss = (- (area (around (first rest) place)) (area (first rest)) own)
+                when (or (null least) (< loss least))
+                  do (setf best rest least loss))
+          (if (and best
+                   (or (<= least own)
+                       (= (length rectangles) +most-painted-rectangles+)))
+              (setf (first best) (around (first best) place))
+              (push place rectangles)))))))
+
 (defun paint-what-moved-around (record stream)
-  "Paint the rectangle around all cells and borders outside of RECORD that its redisplay has
-moved. A column of cells would make a region of hundreds of parts."
+  "Paint the cells and borders outside of RECORD that its redisplay has moved."
   (when *extents-before-redisplay*
     (let ((places '()))
       (flet ((note-place (rectangle)
@@ -1051,8 +1074,8 @@ moved. A column of cells would make a region of hundreds of parts."
                      (note-place extent)
                      (note-place moved)))
                  *extents-before-redisplay*))
-      (when places
-        (stream-add-dirty-region stream (rectangle-around places))))))
+      (loop for (x1 y1 x2 y2) in (few-rectangles places)
+            do (stream-add-dirty-region stream (make-bounding-rectangle x1 y1 x2 y2))))))
 
 (defun record-inside-p (record around)
   (loop for parent = record then (output-record-parent parent)
