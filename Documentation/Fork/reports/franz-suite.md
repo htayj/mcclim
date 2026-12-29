@@ -23,6 +23,7 @@ picture with that of a full refresh. The frames ran on the null port and on the 
 
 | Seen in | Fault | Test |
 |---|---|---|
+| gallery | An output history given to a pane got no stream, and `window-clear` failed | `ledger.output-record-of-a-pane` |
 | gallery, frames | A text style given as a list was refused as a pane option | `ledger.pane-text-style-as-a-list` |
 | frames | `(:command-table name)` was refused | in the frames of `Tests/ledger/franz-suite.lisp` |
 | frames | A frame had no graft while its panes were made | `ledger.graft-while-panes-are-made` |

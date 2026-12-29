@@ -708,6 +708,9 @@ All are in `CLIM` unless a package is named.
 - **A text style without a font gets a warning in PostScript, PDF and SVG.** Its text is still drawn, in
   another font, and `text-style-mapping-exists-p` is false for it in PostScript and PDF. The CLX port
   for the fonts of the X server signals an error for an unknown face.
+- **`:output-record` of a stream pane** takes the name of a class, or a class, as in the specification.
+  A finished output history works as well. Its stream is set by the pane; the first `window-clear` was
+  an error. (S, F)
 - **An option pane without `:items`** can be laid out. It was an error. (F)
 - **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
 - **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and
