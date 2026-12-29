@@ -646,6 +646,7 @@ and raster images are for output.
   - Now: it is one black row. The place is rounded, a half goes up, and a thickness that is not whole is
     rounded too, to 1 at least. So are the lengths of dashes.
   - A path with a slanted segment is smooth as before, and so is all in a pane with a scaling.
+  - A line that is drawn over in the color of the background is gone. It left a gray trace.
 - A pattern scaled to half its size shows the first of each two columns and rows on SDL2 and in raster
   images, as on CLX, not the second. (own)
 - `medium-finish-output`, `medium-force-output` and `with-output-buffered` work on the medium of a pixmap.

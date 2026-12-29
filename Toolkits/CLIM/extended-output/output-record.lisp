@@ -2546,18 +2546,33 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
     ((record clipping-output-record) x y)
   (region-contains-position-p (graphics-state-clip record) x y))
 
-(defun shows-pixels-of-p (clip shape native)
+(defun strokes-p (record)
+  "Is there a line in RECORD?"
+  (typecase record
+    (compound-output-record
+     (map-over-output-records (lambda (child)
+                                (when (strokes-p child)
+                                  (return-from strokes-p t)))
+                              record)
+     nil)
+    (gs-line-style-mixin
+     (not (and (slot-exists-p record 'filled) (slot-value record 'filled))))))
+
+;;; The place of a line is rounded, a half goes up. With an odd thickness its bounds end on a whole
+;;; pixel then, and its ink is in the next one.
+(defun shows-pixels-of-p (clip shape native &optional strokes-p)
   "Whether a pixel that SHAPE covers in part may have its center in CLIP. Both are rectangles,
-less than a pixel apart, and NATIVE takes them to the window."
+less than a pixel apart, and NATIVE takes them to the window. STROKES-P says that SHAPE has lines."
   (or (not (rectilinear-transformation-p native))
       (with-bounding-rectangle* (cx1 cy1 cx2 cy2) (transform-region native clip)
         (with-bounding-rectangle* (sx1 sy1 sx2 sy2) (transform-region native shape)
           (flet ((common-p (clip-start clip-end shape-start shape-end)
                    (< (max (round-coordinate clip-start) (floor (+ shape-start 1/256)))
-                      (min (round-coordinate clip-end) (ceiling (- shape-end 1/256))))))
+                      (min (round-coordinate clip-end)
+                           (ceiling (+ shape-end (if strokes-p 1/256 -1/256)))))))
             (and (common-p cx1 cx2 sx1 sx2) (common-p cy1 cy2 sy1 sy2)))))))
 
-(defun shade-in-clip (clip shape native)
+(defun shade-in-clip (clip shape native &optional strokes-p)
   "The part of CLIP where pixels of SHAPE may show, which lies outside of CLIP. A pixel shows a
 shape that covers it in part if the center of the pixel is in the clipping region."
   (multiple-value-bind (mxx mxy myx myy) (get-transformation (invert-transformation native))
@@ -2567,7 +2582,7 @@ shape that covers it in part if the center of the pixel is in the clipping regio
                     (region-intersection clip (make-bounding-rectangle
                                                (- x1 dx) (- y1 dy) (+ x2 dx) (+ y2 dy))))))
       (if (and (not (region-equal shade +nowhere+))
-               (shows-pixels-of-p clip (bounding-rectangle shape) native))
+               (shows-pixels-of-p clip (bounding-rectangle shape) native strokes-p))
           shade
           +nowhere+))))
 
@@ -2580,7 +2595,7 @@ shape that covers it in part if the center of the pixel is in the clipping regio
           (when-let ((native (if-let ((sheet (find-output-record-sheet self)))
                                (pixel-transformation sheet)
                                (recorded-native self))))
-            (setf visible (shade-in-clip clip self native))))
+            (setf visible (shade-in-clip clip self native (strokes-p self)))))
         (setf (rectangle-edges* self) (bounding-rectangle* visible))))))
 
 (defmethod recompute-extent-for-new-child :after

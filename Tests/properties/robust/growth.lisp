@@ -864,6 +864,9 @@ and near zero rounding decides whether they meet."
 (define-regression repaint.shape-beside-its-clip-keeps-its-shade.moved
   repaint.shape-beside-its-clip-keeps-its-shade :fraction :draw-polygon :below (20 20) (15 2))
 
+(define-regression repaint.shape-beside-its-clip-keeps-its-shade.left
+  repaint.shape-beside-its-clip-keeps-its-shade :fraction :draw-polygon :left (20 20) (1 1))
+
 (defproperty repaint.shape-beside-its-clip-has-no-extent-on-whole-pixels
     ((kind (gen-member :move :flip :left)) (side (gen-member :left :right :above :below))
      (size (tuple (gen-integer-in 1 30) (gen-integer-in 1 30))))
@@ -964,11 +967,24 @@ and near zero rounding decides whether they meet."
 (define-regression repaint.clip-edge-on-a-center-is-replayed.across
   repaint.clip-edge-on-a-center-is-replayed :rectangle (20 20) (11 11) :below 2)
 
+(define-regression repaint.clip-edge-on-a-center-is-replayed.ink-below-the-bounds
+  repaint.clip-edge-on-a-center-is-replayed :row (20 20) (20 2) :below 0)
+
+(define-regression repaint.clip-edge-on-a-center-is-replayed.ink-right-of-the-bounds
+  repaint.clip-edge-on-a-center-is-replayed :column (20 20) (2 20) :right 0)
+
+(define-regression repaint.clip-edge-on-a-center-is-replayed.thick-ink-below-the-bounds
+  repaint.clip-edge-on-a-center-is-replayed :row (20 20) (20 6) :below 0)
+
 (define-planted-defect repaint.clips-of-records-round-down
     (:suite :mcclim.properties.repaint :function climi::shows-pixels-of-p)
-  (lambda (clip shape native)
+  (lambda (clip shape native &optional strokes-p)
     (let ((step (make-translation-transformation -1/1024 -1/1024)))
-      (call-original (transform-region step clip) shape native))))
+      (call-original (transform-region step clip) shape native strokes-p))))
+
+(define-planted-defect repaint.lines-keep-to-their-bounds
+    (:suite :mcclim.properties.repaint :function climi::strokes-p)
+  (constantly nil))
 
 (define-planted-defect repaint.records-beside-their-clip-are-empty
     (:suite :mcclim.properties.repaint :function climi::shade-in-clip)
