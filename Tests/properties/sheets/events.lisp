@@ -78,12 +78,16 @@ left before its parent."
                        (sheets-path-below-graft (sheets-node-parent source))
                        (sheets-path-below-graft target))))
       (holds (equal (sheets-world-entered world) entered)))
-    (typecase event
-      (pointer-button-press-event
-       (unless (sheets-world-pressed world)
-         (setf (sheets-world-pressed world) target)))
-      (pointer-button-release-event
-       (setf (sheets-world-pressed world) nil)))
+    (let ((alone (and (typep event 'pointer-button-event)
+                      (zerop (logandc2 (pointer-button-state event)
+                                       (pointer-event-button event))))))
+      (typecase event
+        (pointer-button-press-event
+         (when (or alone (null (sheets-world-pressed world)))
+           (setf (sheets-world-pressed world) target)))
+        (pointer-button-release-event
+         (when alone
+           (setf (sheets-world-pressed world) nil)))))
     (holds (eq (climi::port-pressed-sheet (sheets-world-port world))
                (and (sheets-world-pressed world)
                     (sheets-node-sheet (sheets-world-pressed world)))))))
@@ -99,6 +103,11 @@ left before its parent."
        (holds (eq (event-sheet (second (first deliveries)))
                   (first (first deliveries))))))
     (t
+     (when (and (typep event 'climb:window-unmap-event)
+                (sheets-world-pressed world)
+                (member (sheets-find-node world (event-sheet event))
+                        (sheets-path (sheets-world-pressed world))))
+       (setf (sheets-world-pressed world) nil))
      (holds (equal (mapcar #'first deliveries) (list (event-sheet event)))))))
 
 (defun sheets-process-events (world)
@@ -376,6 +385,93 @@ Each event is described as soon as the port has read what was sent."
     (when (some #'fifth deliveries)
       (classify :drag))
     (holds (equal (sheets-pointer-deliveries operations t) deliveries))))
+
+;;; Each press gets its release
+
+(define-generator gen-sheets-press-operations () #'sheets-operations-p
+  (list (frequency (4 (tuple :motion (gen-integer-in -5 90) (gen-integer-in -5 45)))
+                   (4 (tuple :press (gen-member +pointer-left-button+ +pointer-right-button+)))
+                   (3 (tuple :release (gen-member +pointer-left-button+
+                                                  +pointer-right-button+)))
+                   (1 (tuple :lose-releases))
+                   (2 (tuple :hide (gen-integer-in 0 1)))
+                   (2 (tuple :show (gen-integer-in 0 1))))
+        :max-length 16))
+
+(defun sheets-two-windows (world)
+  "Two windows beside each other, each with two panes, as lists of a window and its panes."
+  (loop for dx in '(0 45)
+        collect (let ((top (sheets-make-node world :top :dx dx)))
+                  (sheets-adopt world (sheets-world-graft world) top)
+                  (cons top (loop for y in '(0 20)
+                                  collect (let ((pane (sheets-make-node world :leaf :dy y
+                                                                        :region '(0 0 40 20))))
+                                            (sheets-adopt world top pane)
+                                            pane))))))
+
+(defun sheets-server-map (port node mapped)
+  "Another program shows or hides the window of NODE."
+  (let ((window (sheet-direct-mirror (sheets-node-sheet node))))
+    (unless (eq mapped (sheets-window-mapped window))
+      (setf (sheets-window-mapped window) mapped)
+      (when (and (not mapped) (eq window (sheets-port-button-window port)))
+        (setf (sheets-port-button-window port) nil))
+      (sheets-send-server-event port (if mapped :map :unmap) window)
+      (sheets-update-pointer-window port))))
+
+(defproperty sheets.events.press-gets-its-release
+    ((operations (gen-sheets-press-operations)))
+    (:suite :mcclim.properties.sheets)
+  (with-sheets-world (world)
+    (let* ((port (sheets-world-port world))
+           (windows (sheets-two-windows world))
+           (pressed nil))
+      (sheets-pump-port port)
+      (loop for (kind argument y) in operations
+            for held = (sheets-port-held-buttons port)
+            for window = (sheets-event-window port)
+            do (setf *sheets-deliveries* '())
+               (ecase kind
+                 (:motion (sheets-server-move-pointer port argument y))
+                 (:press (unless (logtest argument held)
+                           (sheets-server-press port argument)))
+                 (:release (when (logtest argument held)
+                             (sheets-server-release port argument)))
+                 (:lose-releases
+                  (setf (sheets-port-held-buttons port) climi::+pointer-no-button+
+                        (sheets-port-button-window port) nil))
+                 (:hide (sheets-server-map port (first (nth argument windows)) nil))
+                 (:show (sheets-server-map port (first (nth argument windows)) t)))
+               (sheets-pump-port port)
+               (flet ((sheet-with (type)
+                        (first (find-if (lambda (delivery) (typep (second delivery) type))
+                                        *sheets-deliveries*)))
+                      (got-it-p (sheet type)
+                        (find-if (lambda (delivery)
+                                   (and (eq sheet (first delivery))
+                                        (typep (second delivery) type)))
+                                 *sheets-deliveries*)))
+                 (case kind
+                   (:press
+                    (when (and window (not (logtest argument held))
+                               (or (null pressed) (zerop held)))
+                      (setf pressed (sheet-with 'pointer-button-press-event))))
+                   (:release
+                    (when (and window (logtest argument held))
+                      (when pressed
+                        (classify :released)
+                        (holds (got-it-p pressed 'pointer-button-release-event)
+                               "~A gets no release" pressed))
+                      (when (= argument held)
+                        (setf pressed nil))))
+                   (:lose-releases (classify :lost))
+                   (:hide
+                    (when (and pressed
+                               (sheet-ancestor-p pressed (sheets-node-sheet
+                                                          (first (nth argument windows)))))
+                      (classify :hidden)
+                      (setf pressed nil))))
+                 (holds (eq pressed (climi::port-pressed-sheet port))))))))
 
 ;;; What a port keeps after a sheet is degrafted
 
