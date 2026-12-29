@@ -399,6 +399,59 @@ and the keyboard where it was."
         (list (min count columns) (ceiling count columns))
         (list (ceiling count rows) (min count rows)))))
 
+(defun menu-scroll-bar-fits-p (pane)
+  "Whether the menu in PANE has a vertical scroll bar if and only if it is higher than what shows."
+  (eq (null (climi::scroller-pane-vertical-scroll-bar (climi::pane-scroller pane)))
+      (<= (bounding-rectangle-max-y (stream-output-history pane))
+          (bounding-rectangle-height (pane-viewport pane)))))
+
+(defproperty robust.null.menus-have-a-scroll-bar-when-it-scrolls
+    ((counts (list (gen-integer-in 1 100) :min-length 1 :max-length 3)))
+    (:suite :mcclim.properties.robust :cost :stateful)
+  "Also when a program draws several menus into the same window."
+  (robust-call-with-port
+   '(:robust-null)
+   (lambda (port)
+     (let* ((seen '())
+            (frame (make-application-frame 'menu-model-frame
+                                           :frame-manager (find-frame-manager :port port)))
+            (*menu-model-body*
+              (lambda (pane)
+                (sheets-server-move-pointer port 990 990)
+                (setf (sheets-port-script port)
+                      (loop repeat (length counts)
+                            collect (list :paced
+                                          (lambda ()
+                                            (setf (robust-port-calls port) 0)
+                                            (push (menu-scroll-bar-fits-p
+                                                   (menu-window-pane
+                                                    (first (open-menu-windows port))))
+                                                  seen)
+                                            (robust-send-key
+                                             port (sheet-mirror (frame-top-level-sheet frame))
+                                             :escape)))))
+                (with-menu (menu pane :scroll-bars :vertical)
+                  (dolist (count counts)
+                    (window-clear menu)
+                    (menu-choose-from-drawer
+                     menu 'menu-item
+                     (lambda (stream type)
+                       (climi::draw-standard-menu
+                        stream type
+                        (loop for index below count collect (menu-label (list index)))
+                        nil :n-columns 1))))))))
+       (holds (not (eq :exhausted (catch 'sheets-script-exhausted
+                                    (run-frame-top-level frame)))))
+       (holds (= (length counts) (length seen)))
+       (holds (every #'identity seen))
+       (layout-disown frame)))))
+
+(define-regression robust.null.menus-have-a-scroll-bar-when-it-scrolls.short
+  robust.null.menus-have-a-scroll-bar-when-it-scrolls (2))
+
+(define-regression robust.null.menus-have-a-scroll-bar-when-it-scrolls.long-after-short
+  robust.null.menus-have-a-scroll-bar-when-it-scrolls (2 100 2))
+
 (defproperty robust.null.menus-have-the-shape-asked-for
     ((count (gen-integer-in 1 40))
      (n-rows (gen-member nil nil 1 2 3 7)) (n-columns (gen-member nil nil 1 2 3 7))
@@ -410,7 +463,7 @@ A menu can not be lower than its scroll bar and its label need, which is less th
   (robust-call-with-port
    '(:robust-null)
    (lambda (port)
-     (let* ((grid nil) (size nil)
+     (let* ((grid nil) (size nil) (bar-fits nil)
             (frame (make-application-frame 'menu-model-frame
                                            :frame-manager (find-frame-manager :port port)))
             (*menu-model-body*
@@ -422,6 +475,8 @@ A menu can not be lower than its scroll bar and its label need, which is less th
                                     (setf (robust-port-calls port) 0)
                                     (let ((window (first (open-menu-windows port))))
                                       (setf grid (menu-grid (menu-window-pane window) count)
+                                            bar-fits (menu-scroll-bar-fits-p
+                                                      (menu-window-pane window))
                                             size (list (sheets-window-width window)
                                                        (sheets-window-height window))))))
                             (list :paced
@@ -440,6 +495,7 @@ A menu can not be lower than its scroll bar and its label need, which is less th
               (holds (equal (menu-grid-asked-for count n-rows n-columns row-wise) grid)))
              ((not max-height)
               (holds (equal (list 1 count) grid))))
+       (holds bar-fits)
        (when max-width
          (holds (<= (first size) max-width)))
        (when max-height
@@ -463,9 +519,19 @@ A menu can not be lower than its scroll bar and its label need, which is less th
 
 (define-planted-defect robust.menu-limits-without-its-border
     (:suite :mcclim.properties.robust :function climi::size-inside-menu)
-  (lambda (menu max-width max-height)
-    (declare (ignore menu))
-    (list max-width max-height)))
+  (lambda (menu)
+    (climi::menu-greatest-size menu)))
+
+(define-planted-defect robust.menus-always-have-a-scroll-bar
+    (:suite :mcclim.properties.robust :function climi::fit-scroll-bars)
+  (lambda (menu)
+    (declare (ignore menu))))
+
+(define-planted-defect robust.scroll-bars-of-menus-do-not-come-back
+    (:suite :mcclim.properties.robust :function climi::fit-scroll-bars)
+  (lambda (menu)
+    (setf (climi::menu-idle-scroll-bars menu) '())
+    (call-original menu)))
 
 ;;; A menu is painted once
 
