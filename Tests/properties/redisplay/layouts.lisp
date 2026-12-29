@@ -508,11 +508,12 @@ no place."
     ((pane stream-with-gadgets) &key &allow-other-keys)
   nil)
 
-(defclass kept-box (sheet-leaf-mixin climi::basic-pane) ())
+(defclass kept-box (sheet-leaf-mixin climi::basic-pane)
+  ((height :initarg :box-height :initform 40 :reader kept-box-height)))
 
 (defmethod compose-space ((box kept-box) &key width height)
   (declare (ignore width height))
-  (make-space-requirement :width 50 :height 40))
+  (make-space-requirement :width 50 :height (kept-box-height box)))
 
 (defmethod handle-repaint ((box kept-box) region)
   (declare (ignore region))
@@ -582,3 +583,47 @@ no place."
                          (first-difference texts plain-texts)))
                 (destroy-redisplay-stream plain))))
           (destroy-redisplay-stream stream))))))
+
+;;; A body that shows one gadget moves as a whole with any border on any line. With a line break it
+;;; never does, however small the text style of the break is.
+
+(define-generator gen-kept-border () #'symbolp
+  (gen-member nil :rectangle :oval :ellipse :drop-shadow :rounded :inset :underline :crossout))
+
+(defun show-kept-box (stream shape padding height)
+  (flet ((show ()
+           (with-output-as-gadget (stream)
+             (make-instance 'kept-box :box-height height))))
+    (if shape
+        (surrounding-output-with-border (stream :shape shape :padding padding) (show))
+        (show))))
+
+(defproperty redisplay.a-gadget-is-no-line-break
+    ((shape (gen-kept-border))
+     (padding (gen-integer-in 0 12))
+     (height (gen-integer-in 1 80))
+     (before (tuple (gen-integer-in 0 5) (gen-member 6 10 24 40)))
+     (break (gen-member nil nil :before :behind))
+     (break-size (gen-member 4 10 24)))
+    (:suite :mcclim.properties.redisplay)
+  (classify (or break :none))
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(500 300) 'stream-with-gadgets)))
+      (flet ((break-line ()
+               (with-text-style (stream (make-text-style :sans-serif :roman break-size))
+                 (terpri stream))))
+        (destructuring-bind (length size) before
+          (with-text-style (stream (make-text-style :sans-serif :roman size))
+            (write-string (make-string length :initial-element #\m) stream)
+            (let ((record (updating-output (stream :unique-id :gadget)
+                            (when (eq break :before)
+                              (break-line))
+                            (show-kept-box stream shape padding height)
+                            (when (eq break :behind)
+                              (break-line)))))
+              (holds (eq (null break) (and (climi::one-gadget-p record) t))
+                     "start ~S, end ~S, shown ~S"
+                     (multiple-value-list (output-record-start-cursor-position record))
+                     (multiple-value-list (output-record-end-cursor-position record))
+                     (multiple-value-list (bounding-rectangle* (climi::sub-record record))))))))
+      (destroy-redisplay-stream stream))))

@@ -403,6 +403,13 @@
 
 (define-planted-defect redisplay.a-line-break-beside-a-gadget-is-not-seen
     (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
-  (lambda (record stream)
-    (declare (ignore stream))
+  (lambda (record)
     (climi::shown-gadget-record (climi::sub-record record))))
+
+(define-planted-defect redisplay.a-high-gadget-is-like-a-line-break
+    (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
+  (lambda (record)
+    (and (call-original record)
+         (<= (- (bounding-rectangle-min-y (climi::sub-record record))
+                (nth-value 1 (output-record-start-cursor-position record)))
+             (second (climi::output-record-start-line record))))))

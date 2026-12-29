@@ -661,3 +661,11 @@
 (define-regression redisplay.gadget-in-a-kept-body.border-on-an-empty-line
     redisplay.gadget-in-a-kept-body
   :border t ((0 10) (0 10)))
+
+(define-regression redisplay.a-gadget-is-no-line-break.small-break-before
+    redisplay.a-gadget-is-no-line-break
+  nil 0 40 (2 40) :before 4)
+
+(define-regression redisplay.a-gadget-is-no-line-break.border-on-an-empty-line
+    redisplay.a-gadget-is-no-line-break
+  :rounded 3 20 (0 10) nil 10)
