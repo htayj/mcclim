@@ -307,7 +307,7 @@ window belongs until then."
 
 (defvar *show-order* 0)
 
-(defun window-margins (window)
+(defun margins-around-window (window)
   "The width at the left and the height at the top of the frame around WINDOW."
   (cffi:with-foreign-objects ((top :int) (left :int) (bottom :int) (right :int))
     (if (zerop (cffi:foreign-funcall "SDL_GetWindowBordersSize" :pointer (autowrap:ptr window)
@@ -324,7 +324,7 @@ window belongs until then."
 (define-sdl2-request get-window-margins (mirror)
   (or (with-existing-window (window mirror)
         (if (sdl2-mirror-show-order mirror)
-            (window-margins window)
+            (margins-around-window window)
             (sdl2-mirror-margins mirror)))
       (list 0 0)))
 
@@ -352,7 +352,7 @@ window belongs until then."
   (with-existing-window (window mirror)
     ;; Nobody asked for a place that the window manager or the user has chosen.
     (when (sdl2-mirror-show-order mirror)
-      (setf (sdl2-mirror-margins mirror) (window-margins window)
+      (setf (sdl2-mirror-margins mirror) (margins-around-window window)
             (sdl2-mirror-position mirror) (window-position window)))
     (setf (sdl2-mirror-show-order mirror) nil)
     (release-held-buttons mirror)
