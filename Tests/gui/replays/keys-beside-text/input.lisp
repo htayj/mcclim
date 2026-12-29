@@ -20,7 +20,8 @@
            (loop for size in '(1 2)
                  when (and (<= (* 2 size) (length result))
                            (equal (subseq result 0 size) (subseq result size (* 2 size)))
-                           (find "PRESS REPEAT" (subseq result 0 size) :test #'equal))
+                           (equal "PRESS REPEAT" (nth (1- size) result))
+                           (not (equal "RELEASE" (first result))))
                    do (setf result (nthcdr size result)))
         finally (return (nreverse result))))
 
