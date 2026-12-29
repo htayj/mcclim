@@ -44,11 +44,14 @@
          (eql (sheet-event-queue stream)
               (sheet-event-queue sheet)))))
 
-(defun input-context-wait-handler (stream)
+(defun input-context-wait-handler (stream &optional (follow-p (constantly t)))
+  "Highlight what the pointer is on, if FOLLOW-P is true of the motion."
   (when-let* ((frame (pane-frame stream))
               (port (port frame))
               (pptr (port-pointer port))
               (event (synthesize-pointer-motion-event port pptr)))
+    (unless (funcall follow-p event)
+      (return-from input-context-wait-handler))
     (let* ((sheet (event-sheet event))
            (over-stream-p (and (output-recording-stream-p sheet)
                                (eql (sheet-event-queue stream)
