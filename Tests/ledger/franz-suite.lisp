@@ -361,8 +361,10 @@ a record that ends before that leaves pixels behind when it is erased."
 
 (define-application-frame history-frame ()
   ((history :initarg :history :reader history-frame-history))
-  (:pane (make-pane 'application-pane :name 'pane
-                                      :output-record (history-frame-history *application-frame*))))
+  (:menu-bar nil)
+  (:panes (pane :application :scroll-bars nil
+                             :output-record (history-frame-history *application-frame*)))
+  (:layouts (default pane)))
 
 (test ledger.output-record-of-a-pane
   "The output record of a pane is given by its class or as an object, and gets the stream."
@@ -385,7 +387,8 @@ a record that ends before that leaves pixels behind when it is erased."
 
 (define-application-frame drawn-menu-frame () ()
   (:menu-bar nil)
-  (:pane (make-pane 'application-pane :name 'pane)))
+  (:panes (pane :application :scroll-bars nil))
+  (:layouts (default pane)))
 
 (defun drawn-menu-extent (pane drawer)
   "The right and the lower edge of what a menu with the output of DRAWER contains when it opens."

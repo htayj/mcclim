@@ -182,7 +182,8 @@ action of the latest pass."
 
 (define-application-frame ledger-failing-dialog-frame () ()
   (:menu-bar nil)
-  (:pane (make-pane 'application-pane :name 'pane)))
+  (:panes (pane :application :scroll-bars nil))
+  (:layouts (default pane)))
 
 (test ledger.accepting-values.failed-display
   "A dialog whose first display ends with an error leaves no gadget on its stream."
