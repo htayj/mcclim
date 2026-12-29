@@ -683,7 +683,8 @@ and raster images are for output.
     drew it as a letter of the font: a box or nothing.
   - Now: `text-size` and `draw-text*` count from the start of the string. Text on a stream counts from its
     left margin, so from the indentation in `indenting-output` and from the edge of the cell in a table.
-    The tab is one character in the text record, and copied text has a tab in it.
+    The tab is one character in the text record, and copied text has a tab in it. Drei has the same
+    stops, unless its view was given others.
   - `filling-output` breaks lines only after spaces. Do: give `:break-characters '(#\space #\tab)` if it
     shall also break them after tabs. Text that wraps by itself with `:wrap*` breaks after both.
   - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.

@@ -48,7 +48,7 @@
   :in-order-to ((test-op (test-op "drei-mcclim/test"))))
 
 (defsystem "drei-mcclim/test"
-  :depends-on ("drei-mcclim" "mcclim-null" "fiveam" "automaton")
+  :depends-on ("drei-mcclim" "mcclim-null" "mcclim-raster-image" "fiveam" "automaton")
   :components
   ((:module "Tests"
     :components
