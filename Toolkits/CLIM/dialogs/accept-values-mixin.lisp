@@ -94,6 +94,7 @@ that waits meanwhile, such as the one that reads the next command of the frame."
         (*active-type-stream* nil)
         (*active-type-buffer-start* nil)
         (*accept-help* '())
+        (*rescan-loop-start-position* 0)
         (*default-for-empty-input* (constantly nil))
         (*activation-gestures* '())
         (*delimiter-gestures* '()))
