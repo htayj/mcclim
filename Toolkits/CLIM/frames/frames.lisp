@@ -1125,7 +1125,7 @@ Another error stays with the program, but the window that shows errors is gone w
                 (format stream "Return to ~A command level" (frame-pretty-name frame)))
       (values nil t))))
 
-(defgeneric default-frame-top-level/process-command (frame stream &key prompt)
+(define-keyword-generic default-frame-top-level/process-command (frame stream &key prompt)
   (:method :around ((frame application-frame) stream  &key prompt)
     (declare (ignore stream prompt))
     (multiple-value-bind (value abortedp)

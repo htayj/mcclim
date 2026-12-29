@@ -62,7 +62,7 @@
 (defun remove-colors-from-palette (palette &rest colors)
   (apply #'remove-color-from-palette palette colors))
 
-(defgeneric find-named-color (name palette &key errorp)
+(define-keyword-generic find-named-color (name palette &key errorp)
   (:method (name (palette palette) &key (errorp t))
     (let* ((name (string name))
            (symbol (find-symbol (format nil "+~A+" (string-upcase name)) '#:clim)))

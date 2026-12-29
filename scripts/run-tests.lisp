@@ -2,6 +2,9 @@
 (load (merge-pathnames "library-guard.lisp" *load-truename*))
 (in-package "FORK-SCRIPTS")
 
+;;; SBCL then warns of a keyword that no method has, and a new warning fails the run.
+(pushnew :mcclim-strict-keywords *features*)
+
 (defvar *this-file* *load-truename*)
 (defvar *seen* '())
 (defvar *warnings* '())
@@ -104,6 +107,13 @@ otherwise, so the definitions are not compared."
               (seconds-since start))
       passed)))
 
+(defun keyword-calls-pass-p ()
+  (load (uiop:subpathname *root* "Tests/keyword-calls.lisp"))
+  (handler-case (uiop:symbol-call "CLIM-USER" "CHECK-KEYWORD-CALLS")
+    (error (condition)
+      (format t "~&FAIL: calls with keywords: ~A~%" condition)
+      nil)))
+
 (record-skips)
 
 ;;; The suite mcclim-raster-image/test is left out, because writing to an image file fails: see
@@ -112,6 +122,7 @@ otherwise, so the definitions are not compared."
 ;;; The examples of the manual define classes and commands, so they come last.
 (let ((passed (list (run-suite "SILEX/TESTS")
                     (run-suite "CLIM-TESTS")
+                    (keyword-calls-pass-p)
                     (load-and-run-suite "clim-postscript/test" "CLIM-POSTSCRIPT.TEST")
                     (load-and-run-suite "clim-pdf/test" "CLIM-PDF.TEST")
                     (load-and-run-suite "drei-mcclim/test" "DREI-TESTS")

@@ -181,8 +181,8 @@ stands for something inactive."
       (draw-pattern* sheet label x y)
       (copy-from-pixmap label 0 0 (pixmap-width label) (pixmap-height label) sheet x y)))
 
-(defgeneric compose-label-space (gadget &key wider higher))
-(defgeneric draw-label* (pane x1 y1 x2 y2 &key ink))
+(define-keyword-generic compose-label-space (gadget &key wider higher))
+(define-keyword-generic draw-label* (pane x1 y1 x2 y2 &key ink))
 
 (labels ((line-hnf (x1 y1 x2 y2)
            (values (- y2 y1) (- x1 x2) (- (* x1 y2) (* y1 x2))))

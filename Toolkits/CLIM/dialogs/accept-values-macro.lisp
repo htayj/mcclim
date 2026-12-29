@@ -594,7 +594,7 @@ before it runs would only be disabled."
                                       :align-prompts alignment)
       (setf (align-prompts frame) alignment))))
 
-(defgeneric invoke-with-aligned-prompts (stream continuation &key align-prompts)
+(define-keyword-generic invoke-with-aligned-prompts (stream continuation &key align-prompts)
   (:method (stream continuation &key align-prompts)
     (declare (ignore align-prompts))
     (funcall continuation stream))
