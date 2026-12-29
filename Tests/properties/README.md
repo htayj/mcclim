@@ -23,6 +23,9 @@ the second build replaces files the first may be loading.
 `(asdf:test-system "mcclim/properties")` also works. It prints failures but, like
 `mcclim/test`, does not signal.
 
+Do not load this system and `mcclim/test` into one image: both watch the Null medium with
+methods of the same signature, so the one that is loaded last blinds the tests of the other.
+
 | Variable                                           | Same as                |
 |----------------------------------------------------|------------------------|
 | `MCCLIM_PROPERTY_BUDGET=quick` or `deep`           | `--deep`               |

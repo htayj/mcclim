@@ -98,7 +98,7 @@ forms."
             :reader freetype-font-face/file)
    (charset :initarg :charset
             :initform nil
-            :reader freetype-font-face/charset)
+            :accessor freetype-font-face/charset)
    (face    :initarg :face
             :initform nil
             :accessor freetype-font-face/face)))
@@ -531,16 +531,21 @@ or NIL if the current transformation is the identity transformation."
                     (blocks (find-replacement-fonts port text-style string))
                     (size (clim:text-style-size text-style)))
                (loop
-                 with curr-x = 0
-                 with sizes = nil
+                 with x = 0
                  for (string family style) in blocks
                  for new-text-style = (if family (clim:make-text-style family style size) text-style)
-                 do (let ((font (clim:text-style-mapping port new-text-style)))
-                      (setf sizes (multiple-value-list (text-extents font string 0 (length string))))
-                      (incf curr-x (car sizes)))
+                 for (xmin ymin xmax ymax nil nil width height ascent descent linegap)
+                   = (multiple-value-list
+                      (text-extents (clim:text-style-mapping port new-text-style)
+                                    string 0 (length string)))
+                 minimize (+ x xmin) into left
+                 minimize ymin into top
+                 maximize (+ x xmax) into right
+                 maximize ymax into bottom
+                 do (incf x width)
                  finally
-                    (setf (car sizes) curr-x)
-                    (return (apply #'values sizes)))))
+                    (return (values left top right bottom 0 0
+                                    x height ascent descent linegap x 0)))))
             (t
              (text-extents font string start end))))))
 
@@ -633,6 +638,8 @@ or NIL if the current transformation is the identity transformation."
                                                                  :name found-style
                                                                  :file found-file
                                                                  :charset found-charset))))
+        ;; The faces that PORT-ALL-FONT-FAMILIES lists come without it.
+        (climi::orf (freetype-font-face/charset face-obj) found-charset)
         (make-instance 'freetype-font
                        :port port
                        :face face-obj
