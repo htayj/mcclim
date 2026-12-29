@@ -316,14 +316,6 @@ which RECORD is a part of. The corner lies at whole pixels, so the height is tha
                    erases moves draws erase-overlapping move-overlapping))
   (format-output-record record stream))
 
-(defmethod note-output-record-child-changed :before
-    ((record text-displayed-output-record)
-     child mode old-position old-bounding-rectangle stream
-     &optional erases moves draws erase-overlapping move-overlapping)
-  (declare (ignore child mode old-position old-bounding-rectangle
-                   erases moves draws erase-overlapping move-overlapping))
-  (rewrap-text-output-record stream record))
-
 
 ;;; Generic block formatting
 (defclass block-output-record-mixin ()
@@ -929,7 +921,8 @@ then reads the extents of all rows. Whoever moves cells calls FINISH-MOVING-CELL
     (unless (and (= x old-x) (= y old-y))
       (let ((parent (output-record-parent cell)))
         (unless (or (null-bounding-rectangle-p cell) (cell-at-p cell x y))
-          (note-moved-inside parent))
+          (note-moved-inside parent)
+          (note-cell-moves cell))
         (loop for around = parent then (output-record-parent around)
               until (or (null around) (gethash around moved))
               do (setf (gethash around moved) t))
