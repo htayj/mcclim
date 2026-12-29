@@ -220,6 +220,7 @@ Without a window manager a window without a position belongs where its sheet is.
             do (sleep 1/1000)))))
 
 (define-sdl2-request sdl2-create-mirror (class sheet title x y width height flags)
+  (update-screen-size)
   ;; SDL2 hint for having long IME preedit text before a commit.
   (sdl2-ffi.functions:sdl-set-hint "SDL_IME_SUPPORT_EXTENDED_TEXT" "1")
   (setf x (floor x) y (floor y) width (ceiling width) height (ceiling height))

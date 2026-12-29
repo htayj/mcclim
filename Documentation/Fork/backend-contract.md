@@ -99,6 +99,7 @@ them: SDL2 has a `distribute-event :before` method for enter events and its own
 | `make-graft (port &key orientation units)` | a new `graft` (a sheet). The `:around` method on `basic-port` pushes it on `port-grafts` under the port lock. Only `find-graft` passes `:reuse`, to return a matching graft if another caller published it first. The `:around` method accepts this keyword; the backend method need not accept or inspect it. A direct call always makes a new graft. The default graft has the region 0 0 100 100 and no size [run, on Null] | must | the caller of `find-graft` |
 | `graft-width`, `graft-height (graft &key units)` | the size in `:device`, `:inches`, `:millimeters`; 1 for `:screen-sized` | must | any |
 | region of the graft | 0 0 width height in device units, given as `:region` | must | |
+| `note-graft-region (graft region)` | the port calls it when its screen has a new size (`screen-size` replay). `graft-width` and `graft-height` follow; the pixels per inch stay. It calls `note-sheet-region-changed` for the graft with `:port-did-it t`, in the process of the caller: the event process on CLX, the process of SDL on SDL2. A method of a program must return soon there and must not wait for a window. No event is sent and no open window is moved or laid out again: that is left to the window manager. A menu or a dialog that is open stays in its place too. Without a window manager it can be outside of the smaller screen then; it goes on working and can be closed from the program. CLX hears it from the root window. SDL2 gets no event, so it asks SDL with each window event and before it makes a window | must, if the screen can change | the event process |
 | `graft-orientation`, `graft-units` | readers of the initargs. Only `:default` and `:device` are honoured by the window backends | may | any |
 | mirror of the graft | whatever `realize-mirror` of a child needs as the parent | may | |
 
@@ -120,7 +121,7 @@ The frame manager decides which panes are such classes (2.9).
 | `shrink-mirror (port sheet)` | iconify. No default method | must for windows | F |
 | `note-size-limits-changed (port sheet)` | called after a top-level sheet was laid out. Tells the window manager the smallest and the largest size that `climi::window-size-limits` gives for the present size. The default does nothing. CLX and SDL2 also tell the limits in `set-mirror-geometry`, before the new size | may | |
 | `unshrink-mirror (port sheet)` | only SDL2 has a method, and nothing calls it: a shrunk frame is enabled again through `enable-mirror` | unused | |
-| `set-sheet-pointer-cursor (port sheet cursor)` | show this cursor over the mirror; `cursor` is a keyword, and a pattern on SDL2. Default: a warning | may | E and F |
+| `set-sheet-pointer-cursor (port sheet cursor)` | show this cursor over the mirror; `cursor` is one of the 31 names in `*pointer-cursor-names*`, `nil` for the usual one, and a pattern on SDL2. `known-pointer-cursor` has the rule for anything else: `:default`, the arrow, and one warning for each name (`cursor-names` replay). Default: `nil`, nothing is shown | may | E and F |
 
 What the mirror must tell the core, as events for the mirrored sheet (2.4):
 its geometry when the window system changes it, that it was shown or hidden, that
@@ -368,7 +369,7 @@ All [read].
 
 | Place | What it knows |
 |---|---|
-| `Silex/windowing/ports.lisp`, `*server-path-search-order*` | the default port is a CLX flavour chosen by features, then `:null`. SDL2 is never the default |
+| `Silex/windowing/ports.lisp`, `note-default-port-type (type &optional rank)` | a backend calls it when it is loaded. `find-port` without a path takes the loaded type with the lowest rank: CLX 10, SDL2 20, another backend 50 if it says nothing, Null 100. The order of loading does not matter |
 | `mcclim.asd` | the system `mcclim` loads CLX, CLX-fb, Null, PDF, PostScript and RasterImage. SDL2 and SVG are loaded by hand |
 | `Silex/silex.asd`, `Libraries/Drei/drei-mcclim.asd` | their tests need `mcclim-null` |
 | `Extensions/fonts/freetype.lisp` | a second CLX port class, in an extension, built on internals of `clim-clx` and `xlib` |
@@ -576,7 +577,7 @@ All [plan]. In the order in which the suite of section 7 needs them.
    under `Backends/`" keeps it so, with the helpers for geometry and designs
    exported from `CLIM-EXTENSIONS`.
 2. **A backend says what it lacks.** `port-capabilities (port)` returns a list of
-   keywords, default empty. Today the lack shows as a warning (grab, cursor), an
+   keywords, default empty. Today the lack shows as a warning (grab), an
    error (pixmap, moving the pointer, raise and bury on Null), `nil` (graft size,
    modifier state) or silence (clipboard, iconify events). The keywords are in 7.2.
    For each one the contract names the single refusal: a function of a missing
@@ -610,8 +611,7 @@ All [plan]. In the order in which the suite of section 7 needs them.
    lists that as a lack.
 10. **Out of the backend:** the test of the frame's state in `Backends/CLX/input.lisp`
     (the core can tell a deiconify from a map), the ranking of menus in SDL2 (a flag
-    of the mirror), and the default server path (a variable that a backend pushes
-    itself on when it is loaded).
+    of the mirror), and the default server path (done: `note-default-port-type`).
 11. **`unshrink-mirror`** is called by `note-frame-deiconified`, or removed.
 12. **`text-input-event`** is removed from the package or defined; today the one
     class for text of an input method is `window-ime-commit-event`.
