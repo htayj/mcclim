@@ -260,20 +260,23 @@
              (assoc (list family face) mcclim-truetype::*families/faces* :test #'equal)))
       (if (mapped-p face family)
           (call-next-method)
-          (call-next-method port
-                            (make-text-style :sans-serif
-                                             (if (mapped-p face :sans-serif) face :roman)
-                                             size)
-                            charset)))))
+          (progn
+            (unless (or (stringp face) (mapped-p face :sans-serif))
+              (warn "SVG has no font for the face ~S. Its text is roman." face))
+            (call-next-method port
+                              (make-text-style :sans-serif
+                                               (if (mapped-p face :sans-serif) face :roman)
+                                               size)
+                              charset))))))
 
 ;;; Returns values: font-style, font-weight and font-variant.
 (defun svg-parse-text-style-face (text-style-face)
   (etypecase text-style-face
     (symbol
-     (ecase text-style-face
+     (case text-style-face
        (:italic (values "italic" "normal" "normal"))
        (:bold   (values "normal" "bold"   "normal"))
-       (:roman  (values "normal" "normal" "normal"))))
+       (otherwise (values "normal" "normal" "normal"))))
     (list
      (values (if (member :italic text-style-face) "italic" "normal")
              (if (member :bold   text-style-face) "bold"   "normal")
@@ -286,6 +289,7 @@
                           (variant (subseq text-style-face (1+ s2))))
                      (values style weight variant))
        (error ()
+         (warn "SVG cannot name the face ~S. Its text is roman." text-style-face)
          (svg-parse-text-style-face
           (text-style-face *undefined-text-style*)))))))
 

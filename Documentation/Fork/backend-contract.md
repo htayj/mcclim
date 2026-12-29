@@ -99,6 +99,7 @@ them: SDL2 has a `distribute-event :before` method for enter events and its own
 | `make-graft (port &key orientation units)` | a new `graft` (a sheet). The `:around` method on `basic-port` pushes it on `port-grafts` under the port lock. Only `find-graft` passes `:reuse`, to return a matching graft if another caller published it first. The `:around` method accepts this keyword; the backend method need not accept or inspect it. A direct call always makes a new graft. The default graft has the region 0 0 100 100 and no size [run, on Null] | must | the caller of `find-graft` |
 | `graft-width`, `graft-height (graft &key units)` | the size in `:device`, `:inches`, `:millimeters`; 1 for `:screen-sized` | must | any |
 | region of the graft | 0 0 width height in device units, given as `:region` | must | |
+| `note-graft-region (graft region)` | the port calls it when its screen has a new size (`screen-size` replay). `graft-width` and `graft-height` follow; the pixels per inch stay. It calls `note-sheet-region-changed` for the graft with `:port-did-it t`, in the process of the caller: the event process on CLX, the process of SDL on SDL2. A method of a program must return soon there and must not wait for a window. No event is sent and no open window is moved or laid out again: that is left to the window manager. A menu or a dialog that is open stays in its place too. Without a window manager it can be outside of the smaller screen then; it goes on working and can be closed from the program. CLX hears it from the root window. SDL2 gets no event, so it asks SDL with each window event and before it makes a window | must, if the screen can change | the event process |
 | `graft-orientation`, `graft-units` | readers of the initargs. Only `:default` and `:device` are honoured by the window backends | may | any |
 | mirror of the graft | whatever `realize-mirror` of a child needs as the parent | may | |
 
@@ -120,7 +121,7 @@ The frame manager decides which panes are such classes (2.9).
 | `shrink-mirror (port sheet)` | iconify. No default method | must for windows | F |
 | `note-size-limits-changed (port sheet)` | called after a top-level sheet was laid out. Tells the window manager the smallest and the largest size that `climi::window-size-limits` gives for the present size. The default does nothing. CLX and SDL2 also tell the limits in `set-mirror-geometry`, before the new size | may | |
 | `unshrink-mirror (port sheet)` | only SDL2 has a method, and nothing calls it: a shrunk frame is enabled again through `enable-mirror` | unused | |
-| `set-sheet-pointer-cursor (port sheet cursor)` | show this cursor over the mirror; `cursor` is a keyword, and a pattern on SDL2. Default: a warning | may | E and F |
+| `set-sheet-pointer-cursor (port sheet cursor)` | show this cursor over the mirror; `cursor` is one of the 31 names in `*pointer-cursor-names*`, `nil` for the usual one, and a pattern on SDL2. `known-pointer-cursor` has the rule for anything else: `:default`, the arrow, and one warning for each name (`cursor-names` replay). Default: `nil`, nothing is shown | may | E and F |
 
 What the mirror must tell the core, as events for the mirrored sheet (2.4):
 its geometry when the window system changes it, that it was shown or hidden, that
@@ -203,9 +204,13 @@ The coordinates a backend gets: `transform-coordinates-mixin`, which is in
 `basic-medium`, has applied the medium's transformation, so the arguments are in
 the coordinates of the sheet, and the backend applies
 `medium-native-transformation` (CLX) or `medium-device-transformation` and clips
-to `medium-device-region`. A position is rounded to a pixel with
-`climi::round-coordinate`, half up, an internal name that the backends use 28
-times [read].
+to `medium-device-region`.
+
+A position is rounded to a pixel with `climi::round-coordinate`, half up, an internal name that the
+backends use. A filled shape with an edge on the center of a pixel follows it on all four sides:
+from 0.5 to 8.5 are pixels 1 to 8. This is as on Genera (CLIM 72.0) and unlike
+`Documentation/Specification/graphics.tex`, lines 203 to 212, which would give pixels 0 to 7. CLX
+does it; the renderer fills and clips half down, which is a known failure of the suite in section 7.
 
 An output-recording stream answers `sheet-medium` with a medium of the core
 (`basic-medium`, or `output-copying-context-medium` on the document backends) while
@@ -269,6 +274,12 @@ of the port: `port-publish-selection`, `port-release-selection`,
 copying works inside one Lisp image on every backend [run]. CLX and SDL2 exchange
 text with other programs (`external-clipboard` replay).
 
+CLX sends and reads a text that does not fit into one request in pieces (INCR of
+ICCCM; `large-clipboard` replay). The paste ends only with the empty piece at the end.
+After ten seconds without an answer or a further piece it ends with the failure
+`:timeout`, also if the caller has given no limit. Its event process then looks at the
+time limits of all open transfers, so a request has one before it is in the list.
+
 SDL2 copies `string` as UTF-8 to `:clipboard` and, since SDL 2.26, `:primary`.
 Other boxes stay local. An empty native selection gives no text. Empty text and
 text containing a null character do not replace either selection; the publication
@@ -276,6 +287,12 @@ ends with `selection-abort-event`. Releasing the publication or closing
 its sheet drops the Lisp object, not the native copy: SDL cannot conditionally
 release it without risking another client's data. Persistence after exit depends
 on the desktop.
+
+Publishing an object without a text takes our own text away: other programs then find no
+owner, not an empty text. A text of another program stays. The backend asks for the owner
+and clears it while the server is grabbed, so a text that arrives meanwhile is not lost.
+This needs X11. Elsewhere SDL can only put an empty text in its place, and the older text
+stays instead.
 
 Every text paste runs on the SDL thread. If X11 confirms that SDL still owns
 the selection, the paste uses the snapshot. Otherwise it asks SDL for fresh text.
@@ -352,7 +369,7 @@ All [read].
 
 | Place | What it knows |
 |---|---|
-| `Silex/windowing/ports.lisp`, `*server-path-search-order*` | the default port is a CLX flavour chosen by features, then `:null`. SDL2 is never the default |
+| `Silex/windowing/ports.lisp`, `note-default-port-type (type &optional rank)` | a backend calls it when it is loaded. `find-port` without a path takes the loaded type with the lowest rank: CLX 10, SDL2 20, another backend 50 if it says nothing, Null 100. The order of loading does not matter |
 | `mcclim.asd` | the system `mcclim` loads CLX, CLX-fb, Null, PDF, PostScript and RasterImage. SDL2 and SVG are loaded by hand |
 | `Silex/silex.asd`, `Libraries/Drei/drei-mcclim.asd` | their tests need `mcclim-null` |
 | `Extensions/fonts/freetype.lisp` | a second CLX port class, in an extension, built on internals of `clim-clx` and `xlib` |
@@ -560,7 +577,7 @@ All [plan]. In the order in which the suite of section 7 needs them.
    under `Backends/`" keeps it so, with the helpers for geometry and designs
    exported from `CLIM-EXTENSIONS`.
 2. **A backend says what it lacks.** `port-capabilities (port)` returns a list of
-   keywords, default empty. Today the lack shows as a warning (grab, cursor), an
+   keywords, default empty. Today the lack shows as a warning (grab), an
    error (pixmap, moving the pointer, raise and bury on Null), `nil` (graft size,
    modifier state) or silence (clipboard, iconify events). The keywords are in 7.2.
    For each one the contract names the single refusal: a function of a missing
@@ -594,8 +611,7 @@ All [plan]. In the order in which the suite of section 7 needs them.
    lists that as a lack.
 10. **Out of the backend:** the test of the frame's state in `Backends/CLX/input.lisp`
     (the core can tell a deiconify from a map), the ranking of menus in SDL2 (a flag
-    of the mirror), and the default server path (a variable that a backend pushes
-    itself on when it is loaded).
+    of the mirror), and the default server path (done: `note-default-port-type`).
 11. **`unshrink-mirror`** is called by `note-frame-deiconified`, or removed.
 12. **`text-input-event`** is removed from the package or defined; today the one
     class for text of an input method is `window-ime-commit-event`.
@@ -670,9 +686,9 @@ first and becomes `medium-pixels` of the product (proposal 3).
 
 What is compared:
 
-- **Exact:** clearing, filled rectangles on whole and half pixels, the clipping
-  region, an opaque ink, a translation of the medium, `medium-copy-area`,
-  `copy-from-pixmap`, the BOOLE operations, `move-mirror-pixels`.
+- **Exact:** clearing, filled rectangles, an edge on the center of a pixel being rounded
+  half up (2.6), the clipping region, an opaque ink, a translation of the medium,
+  `medium-copy-area`, `copy-from-pixmap`, the BOOLE operations, `move-mirror-pixels`.
 - **Against RasterImage, with a tolerance:** random scenes of the existing generators
   (`Tests/properties/generators/scene.lisp`) drawn on the subject and on `:raster`.
   The measure and the tolerance are those of `Tests/properties/drawing/oracle.lisp`.
@@ -728,8 +744,8 @@ write a property or a subject is in `Tests/properties/README.md`.
 2. **Display** (built). `scripts/conformance`; subjects `clx`, `clx-fb`, `sdl2`, `raster`,
    `ps`, `pdf`, `svg` with their lists of lacks taken from section 4. Port and graft
    properties on all nine.
-3. **Text.** The text properties on all nine.
-4. **Reading pixels.** The two ways of 7.3 in the suite's support, checked against
+3. **Text** (built). The text properties on all nine.
+4. **Reading pixels** (built). The two ways of 7.3 in the suite's support, checked against
    each other on `clx-fb`, which has both. The exact pixel properties.
 5. **Pixmaps and copies.** Pixmaps, the four copies, BOOLE operations,
    `move-mirror-pixels`.

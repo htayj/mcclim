@@ -6,9 +6,11 @@
   ())
 
 (defmethod medium-finish-output :before ((medium clx-fb-medium))
-  (when-let ((mirror (medium-drawable medium)))
-    (%mirror-force-output mirror)))
+  (let ((drawable (medium-drawable medium)))
+    (when (typep drawable 'clx-fb-mirror)
+      (%mirror-force-output drawable))))
 
 (defmethod medium-force-output :before ((medium clx-fb-medium))
-  (when-let ((mirror (medium-drawable medium)))
-    (%mirror-force-output mirror)))
+  (let ((drawable (medium-drawable medium)))
+    (when (typep drawable 'clx-fb-mirror)
+      (%mirror-force-output drawable))))

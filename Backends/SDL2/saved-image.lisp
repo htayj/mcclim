@@ -29,6 +29,7 @@
         sdl2::*event-loop* nil
         *initialized-p* nil
         *x11-display* nil
+        *text-owners* '()
         *other-error-handler* nil
         *half-quit-p* nil
         *connection-lost-p* nil

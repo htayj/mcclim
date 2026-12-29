@@ -37,7 +37,7 @@ Signal an error, for example with `assert`, to fail the replay.
 
 `smoke/` is a complete small example. The application sees no window manager
 unless one is asked for, no user configuration and no Quicklisp. The screen is
-1280x900x24.
+1280x900x24, or what the file `screen` of the case says.
 Nothing gives the keyboard back when a menu closes on SDL2, so call
 `(xd "windowfocus" *win*)` before typing after a menu.
 
@@ -45,6 +45,33 @@ The `command-output-*` cases share one application. `command-output-visible`
 checks that output of commands and callbacks appears without `finish-output`,
 `command-output-buffered` that output buffered on purpose does not, and
 `command-output-driver` checks `*arguments*` and `diff`.
+
+## Endurance
+
+`Tests/gui/endurance` uses the Listener, Clouseau, the debugger, the address book, Scigraph and
+the larger examples together, as a person would: commands, forms that fail, menus, dialogs,
+drawing, scrolling, resizing and closing.
+
+    nix develop -c scripts/gui-replay --timeout 5000 Tests/gui/endurance random SEED STEPS
+    nix develop -c scripts/gui-replay --timeout 5000 Tests/gui/endurance steps FILE
+    nix develop -c scripts/gui-replay --timeout 5000 Tests/gui/endurance shrink FILE TEXT
+
+- `random` makes the script from the seed alone and writes it to `steps.lisp` in the output.
+- `steps` runs such a file. Each step means something in every state, so any part of a script
+  can be run. A step whose window or target does not exist does nothing.
+- `shrink` starts the application anew for each try and leaves out the steps that are not needed
+  for a find that contains TEXT. The result is `shrunk.lisp` in the output.
+
+After about 45 steps come the checks of `:minute`: debuggers, dialogs and menus can be left,
+every window answers, every picture equals its full repaint, and the log is clean. After five of
+them `:lap` closes everything except one empty Listener and counts the heap, threads, files,
+frames, sheets, and what all clients hold in the X server. What grows in three laps one
+after the other is a find; the first lap does not count. An error is planned if a `planned-error` was signalled or a form that
+the user typed failed; every other one is a find. Both go to the CLIM debugger.
+
+A run goes on after a find, unless a window no longer answers or the application has ended. It
+fails at its end with the list. The replay `endurance` is a short run, and `endurance-planted`
+shows that each check finds a defect that was planted for it.
 
 ## Window managers
 

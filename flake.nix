@@ -128,9 +128,11 @@
             pkgs.imagemagick
             pkgs.librsvg
             pkgs.openbox
+            pkgs.xclip
             pkgs.xdotool
             pkgs.xmessage
             pkgs.xprop
+            pkgs.xrandr
             pkgs.xvfb
             pkgs.xvfb-run
           ];

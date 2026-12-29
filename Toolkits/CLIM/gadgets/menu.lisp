@@ -96,8 +96,190 @@
 (define-gesture-name :menu-right :keyboard (:right))
 (define-gesture-name :menu-up    :keyboard (:up))
 (define-gesture-name :menu-down  :keyboard (:down))
+(define-gesture-name :menu-first :keyboard (:home))
+(define-gesture-name :menu-last  :keyboard (:end))
 (define-gesture-name :menu-enter :keyboard (#\return))
 (define-gesture-name :menu-enter :keyboard (#\space) :unique nil)
+
+;;; A menu that is higher than its place on the screen
+
+(defparameter *menu-arrow-height* 12)
+
+(defclass menu-arrow-pane (sheet-leaf-mixin basic-gadget)
+  ((direction :initarg :direction :reader menu-arrow-direction)
+   (timer :initform nil :accessor menu-arrow-timer
+          :documentation "The qualifier of the timer events that scroll, or NIL."))
+  (:documentation "Shows that items are hidden behind this edge. The menu scrolls while the pointer
+stays here."))
+
+(defclass menu-scroll-pane (multiple-child-composite-pane)
+  ((rack :initarg :rack :reader menu-scroll-pane-rack)
+   (scroller :initform nil :reader menu-scroll-pane-scroller)
+   (arrows :initform '() :reader menu-scroll-pane-arrows))
+  (:documentation "The items of a menu. What scrolls them is made when they do not fit for the first
+time, since most menus never need it."))
+
+(defmethod initialize-instance :after ((pane menu-scroll-pane) &key)
+  (sheet-adopt-child pane (menu-scroll-pane-rack pane)))
+
+(defun make-menu-scroller (pane)
+  (with-slots (rack scroller arrows) pane
+    (sheet-disown-child pane rack)
+    (with-look-and-feel-realization ((frame-manager (pane-frame pane)) (pane-frame pane))
+      (setf scroller (scrolling (:scroll-bars nil) rack)
+            arrows (loop for direction in '(:up :down)
+                         collect (make-pane 'menu-arrow-pane :direction direction))))
+    (dolist (child (cons scroller arrows))
+      (sheet-adopt-child pane child))))
+
+(defmethod compose-space ((pane menu-scroll-pane) &key width height)
+  (declare (ignore width height))
+  (multiple-value-bind (width min-width max-width height)
+      (space-requirement-components (compose-space (menu-scroll-pane-rack pane)))
+    (make-space-requirement :width width :min-width min-width :max-width max-width
+                            :height height :max-height height
+                            :min-height (min height (* 4 *menu-arrow-height*)))))
+
+(defmethod allocate-space ((pane menu-scroll-pane) width height)
+  (let* ((needed (space-requirement-height (compose-space (menu-scroll-pane-rack pane))))
+         (scrollsp (< (+ height 1/100) needed))
+         (edge (if scrollsp *menu-arrow-height* 0)))
+    (when (and scrollsp (null (menu-scroll-pane-scroller pane)))
+      (make-menu-scroller pane))
+    (loop for arrow in (menu-scroll-pane-arrows pane)
+          for y in (list 0 (- height edge))
+          do (when scrollsp
+               (move-and-resize-sheet arrow 0 y width edge))
+             (setf (sheet-enabled-p arrow) scrollsp))
+    (layout-child (or (menu-scroll-pane-scroller pane) (menu-scroll-pane-rack pane))
+                  :expand :expand 0 edge width (- height (* 2 edge)))))
+
+(defun menu-scroll-pane-of (sheet)
+  "The pane that scrolls the menu that SHEET belongs to, or NIL."
+  (loop for ancestor = sheet then (sheet-parent ancestor)
+        while ancestor
+        when (typep ancestor 'menu-scroll-pane)
+          return ancestor))
+
+(defun shown-menu-lines (pane)
+  "The top and the bottom of the part of the items that shows."
+  (with-bounding-rectangle* (:y1 top :y2 bottom)
+      (pane-viewport-region (menu-scroll-pane-rack pane))
+    (values top bottom)))
+
+(defun menu-line-edges (line)
+  (with-bounding-rectangle* (:y1 top :y2 bottom)
+      (transform-region (sheet-transformation line) (sheet-region line))
+    (values top bottom)))
+
+(defun menu-items-hidden-p (pane direction)
+  (multiple-value-bind (top bottom) (shown-menu-lines pane)
+    (ecase direction
+      (:up (< 1/2 top))
+      (:down (< (+ bottom 1/2) (bounding-rectangle-height (menu-scroll-pane-rack pane)))))))
+
+(defun follow-open-submenus (rack)
+  "Move the submenus that are open to their items, which have moved. Close those whose item is gone."
+  (dolist (button (sheet-children rack))
+    (when (and (typep button 'menu-button-submenu-pane) (gadget-armed-p button))
+      (multiple-value-bind (top bottom) (shown-menu-lines (menu-scroll-pane-of button))
+        (multiple-value-bind (y1 y2) (menu-line-edges button)
+          (cond ((< (+ top 1/2) y2 (+ bottom (- y2 y1) -1/2))
+                 (place-submenu button (frame-top-level-sheet (submenu-frame button)))
+                 (follow-open-submenus (submenu-pane button)))
+                (t
+                 (disarm-gadget button))))))))
+
+(defun scroll-menu-to (pane y)
+  "Put the items of PANE at Y at the upper edge."
+  (scroll-extent (menu-scroll-pane-rack pane) 0 y)
+  (follow-open-submenus (menu-scroll-pane-rack pane))
+  (dolist (arrow (menu-scroll-pane-arrows pane))
+    (dispatch-repaint arrow +everywhere+)))
+
+(defun scroll-menu (pane direction &optional (count 1))
+  "Show COUNT more items in DIRECTION, as far as there are any."
+  (loop repeat count
+        while (menu-items-hidden-p pane direction)
+        do (multiple-value-bind (top bottom) (shown-menu-lines pane)
+             (let ((lines (sheet-children (menu-scroll-pane-rack pane))))
+               (ecase direction
+                 (:up
+                  (scroll-menu-to
+                   pane (loop for line in lines
+                              for y = (menu-line-edges line)
+                              when (< y (- top 1/2))
+                                maximize (floor y))))
+                 (:down
+                  (scroll-menu-to
+                   pane (- (loop for line in lines
+                                 for y = (nth-value 1 (menu-line-edges line))
+                                 when (< (+ bottom 1/2) y)
+                                   minimize (ceiling y))
+                           (- bottom top)))))))))
+
+(defun show-menu-button (button)
+  "Scroll the menu of BUTTON as little as needed to show all of BUTTON."
+  (when-let ((pane (menu-scroll-pane-of button)))
+    (multiple-value-bind (top bottom) (shown-menu-lines pane)
+      (multiple-value-bind (y1 y2) (menu-line-edges button)
+        (cond ((< y1 (- top 1/2))
+               (scroll-menu-to pane (floor y1)))
+              ((< (+ bottom 1/2) y2)
+               (scroll-menu-to pane (- (ceiling y2) (- bottom top)))))))))
+
+(defun point-at-moved-items (pane)
+  "Tell the sheet that is under the pointer now. The window system sees no motion."
+  (let ((sheet (sheet-mirrored-ancestor pane)))
+    (when-let ((event (synthesize-pointer-motion-event (port pane) (port-pointer (port pane))
+                                                       sheet)))
+      (let ((x (pointer-event-x event)) (y (pointer-event-y event)))
+        (loop for child = (child-containing-position sheet x y)
+              while child
+              do (setf (values x y) (map-sheet-position-to-child child x y)
+                       sheet child))
+        (queue-event sheet (make-instance 'pointer-motion-event
+                                          :sheet sheet
+                                          :x (pointer-event-native-x event)
+                                          :y (pointer-event-native-y event)
+                                          :pointer (pointer-event-pointer event)
+                                          :modifier-state (event-modifier-state event)
+                                          :button-state (pointer-button-state
+                                                         (pointer-event-pointer event))))))))
+
+;;; An inactive gadget ignores its events, but the menu around it scrolls.
+(defmethod handle-event :around ((gadget basic-gadget) (event pointer-scroll-event))
+  (let ((pane (menu-scroll-pane-of gadget))
+        (delta (pointer-event-delta-y event)))
+    (cond ((null pane)
+           (call-next-method))
+          ((not (zerop delta))
+           (scroll-menu pane (if (plusp delta) :down :up)
+                        (max 1 (round (* 3 (abs delta)))))
+           (point-at-moved-items pane)))))
+
+(defmethod handle-repaint ((arrow menu-arrow-pane) region)
+  (declare (ignore region))
+  (with-bounding-rectangle* (x1 y1 x2 y2) arrow
+    (draw-rectangle* arrow x1 y1 x2 y2 :ink (pane-background arrow))
+    (when (menu-items-hidden-p (menu-scroll-pane-of arrow) (menu-arrow-direction arrow))
+      (let ((x (/ (+ x1 x2) 2))
+            (tip (+ y1 3))
+            (base (- y2 3)))
+        (when (eq :down (menu-arrow-direction arrow))
+          (rotatef tip base))
+        (draw-polygon* arrow (list (- x 6) base (+ x 6) base x tip)
+                       :ink (pane-foreground arrow))))))
+
+(defun scroll-while-pointed-at (arrow delay)
+  (schedule-timer-event arrow (setf (menu-arrow-timer arrow) (list arrow)) delay))
+
+(defmethod handle-event ((arrow menu-arrow-pane) (event timer-event))
+  (let ((pane (menu-scroll-pane-of arrow)))
+    (when (and (eq (timer-event-qualifier event) (menu-arrow-timer arrow))
+               (menu-items-hidden-p pane (menu-arrow-direction arrow)))
+      (scroll-menu pane (menu-arrow-direction arrow))
+      (scroll-while-pointed-at arrow 7/100))))
 
 (defun start-menu-bar (menu-bar active-button)
   ;; We add this trampoline to escape the tracking-pointer context when the
@@ -108,7 +290,7 @@
       (value-changed-callback window client id label))))
 
 (defun %start-menu-bar (menu-bar active-button
-                        &aux (first-release t) (frame (pane-frame menu-bar)))
+                        &aux (first-release t) (frame (pane-frame menu-bar)) (arrow nil))
   (unwind-protect (tracking-pointer (menu-bar :multiple-window t)
                     (:pointer-button-press
                      (window)
@@ -117,22 +299,35 @@
                        (setf active-button window)))
                     (:pointer-button-release
                      (window)
-                     (typecase window
-                       (menu-button-leaf-pane
-                        (when (gadget-armed-p window)
-                          (throw 'button-pressed window)))
-                       (menu-button-submenu-pane
-                        (if (gadget-armed-p window)
-                            (unless first-release
-                              (when (eq frame (gadget-client window))
-                                (return-from %start-menu-bar)))
-                            (arm-gadget window)))
-                       (otherwise
-                        (return-from %start-menu-bar)))
-                     (setf first-release nil)
-                     (setf active-button window))
+                     (cond
+                       ((typep window 'menu-arrow-pane)
+                        (scroll-menu (menu-scroll-pane-of window) (menu-arrow-direction window)))
+                       (t
+                        (typecase window
+                          (menu-button-leaf-pane
+                           (when (gadget-armed-p window)
+                             (throw 'button-pressed window)))
+                          (menu-button-submenu-pane
+                           (if (gadget-armed-p window)
+                               (unless first-release
+                                 (when (eq frame (gadget-client window))
+                                   (return-from %start-menu-bar)))
+                               (arm-gadget window)))
+                          (otherwise
+                           (return-from %start-menu-bar)))
+                        (setf first-release nil)
+                        (setf active-button window))))
                     (:pointer-motion
                      (window event)
+                     (let ((new (and (typep window 'menu-arrow-pane)
+                                     (not (typep event 'pointer-exit-event))
+                                     window)))
+                       (unless (eq new arrow)
+                         (when arrow
+                           (setf (menu-arrow-timer arrow) nil))
+                         (when new
+                           (scroll-while-pointed-at new 3/10))
+                         (setf arrow new)))
                      (cond ((or (typep event 'pointer-exit-event)
                                 (not (typep window 'menu-button-pane)))
                             (when (typep active-button 'menu-button-leaf-pane)
@@ -147,6 +342,10 @@
                             (setf active-button window))))
                     (:keyboard
                      (event)
+                     ;; Scrolling can close the submenu that the last button is in.
+                     (loop for client = (gadget-client active-button)
+                           until (or (application-frame-p client) (gadget-armed-p client))
+                           do (setf active-button client))
                      (labels ((go-top ()
                                 (let ((client (gadget-client active-button)))
                                   (if (application-frame-p client)
@@ -214,6 +413,8 @@
                             (ecase (box-layout-orientation (sheet-parent active-button))
                               (:horizontal (go-child))
                               (:vertical (go-next)))))))))
+    (when arrow
+      (setf (menu-arrow-timer arrow) nil))
     (loop for child in (sheet-children menu-bar)
           do (disarm-gadget child))))
 
@@ -334,25 +535,33 @@
 
 (defgeneric arm-menu-button-callback (button)
   (:method ((button menu-button-pane))
-    (disarm-siblings button))
+    (disarm-siblings button)
+    (show-menu-button button))
   ;; Show the sub-menu frame
   (:method ((button menu-button-submenu-pane))
     (call-next-method)
     (let ((fm (frame-manager (pane-frame button)))
           (sf (submenu-frame button)))
       (adopt-frame fm sf)
+      (when (pane-viewport (submenu-pane button))
+        (scroll-extent (submenu-pane button) 0 0))
       (place-submenu button (frame-top-level-sheet sf))
       (enable-frame sf))))
 
 (defun place-submenu (button window)
   "Put the WINDOW of a submenu below BUTTON or right of it, or on its other side if there is no
-room, and on the screen as far as possible."
+room, and on the screen. It is not higher than the place that it has there."
   (let* ((graft (graft window))
          (max-x (graft-width graft))
          (max-y (graft-height graft)))
     (with-bounding-rectangle* (x1 y1 x2 y2)
         (transform-region (sheet-delta-transformation button nil) (sheet-region button))
       (multiple-value-bind (width height) (bounding-rectangle-size window)
+        (let ((room (if (typep (sheet-parent button) 'hrack-pane)
+                        (max (- max-y y2) y1)
+                        max-y)))
+          (when (< room height)
+            (setf height (max (floor room) (* 6 *menu-arrow-height*)))))
         (flet ((beside (before after length limit)
                  (if (or (<= (+ after length) limit) (< before length))
                      after
@@ -363,7 +572,8 @@ room, and on the screen as far as possible."
               (if (typep (sheet-parent button) 'hrack-pane)
                   (values x1 (beside y1 y2 height max-y))
                   (values (beside x1 x2 width max-x) y1))
-            (place-menu-window window (on-screen x width max-x) (on-screen y height max-y))))))))
+            (place-menu-window window (on-screen x width max-x) (on-screen y height max-y)
+                               width height)))))))
 
 (defgeneric disarm-menu-button-callback (button)
   (:method ((button menu-button-pane)))
@@ -443,7 +653,8 @@ room, and on the screen as far as possible."
                            :armed-callback 'arm-menu-button-callback
                            :disarmed-callback 'disarm-menu-button-callback))
                 (rack (make-menu-bar value sub-pane 'vmenu-pane))
-                (border (make-pane 'raised-pane :contents (list rack)))
+                (border (make-pane 'raised-pane
+                                   :contents (list (make-pane 'menu-scroll-pane :rack rack))))
                 (active (remove-if-not (lambda (elt)
                                          (and (typep elt 'menu-button-pane)
                                               (gadget-active-p elt)))

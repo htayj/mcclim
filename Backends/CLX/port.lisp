@@ -147,7 +147,7 @@ entry that stays."
     :owner-grab-button
     :enter-window :leave-window
     :structure-notify :focus-change
-    :pointer-motion :button-motion))
+    :pointer-motion :button-motion :property-change))
 
 (defvar *sheet-event-mask*
   `(:exposure
@@ -155,7 +155,7 @@ entry that stays."
     :button-press :button-release
     :owner-grab-button
     :enter-window :leave-window
-    :pointer-motion :button-motion))
+    :pointer-motion :button-motion :property-change))
 
 (defun realize-mirror-aux (port sheet
                            &key (width nil) (height nil) (x nil) (y nil)

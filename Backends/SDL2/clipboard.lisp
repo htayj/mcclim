@@ -8,11 +8,29 @@
 
 (defstruct snapshot text owner)
 
+(defun x11-selection-atom (box)
+  (cffi:with-foreign-string (name (symbol-name box))
+    (call-x11 "XInternAtom" *x11-display* name)))
+
 (defun x11-selection-owner (box)
   (when *x11-display*
-    (cffi:with-foreign-string (name (symbol-name box))
-      (let ((atom (call-x11 "XInternAtom" *x11-display* name)))
-        (cffi:pointer-address (call-x11 "XGetSelectionOwner" *x11-display* atom))))))
+    (cffi:pointer-address
+     (call-x11 "XGetSelectionOwner" *x11-display* (x11-selection-atom box)))))
+
+(defun call-with-x11-server (function)
+  "Call FUNCTION while the server does nothing for other programs."
+  (call-x11 "XGrabServer" *x11-display*)
+  (unwind-protect (funcall function)
+    (call-x11 "XUngrabServer" *x11-display*)
+    (call-x11 "XFlush" *x11-display*)))
+
+(define-sdl2-request sdl2-withdraw-text (box)
+  (alx:when-let ((owner (and *x11-display* (getf *text-owners* box))))
+    (call-with-x11-server
+     (lambda ()
+       (when (eql owner (x11-selection-owner box))
+         (call-x11 "XSetSelectionOwner" *x11-display* (x11-selection-atom box)))))
+    (remf *text-owners* box)))
 
 (defun published-snapshot (port box)
   (with-box-locked (port box)
@@ -51,7 +69,9 @@
          (progn
            (when event (distribute-event port event))
            (set-native-text box action text)
-           (setf (selection-token action) (make-snapshot :text text :owner (x11-selection-owner box))))
+           (let ((owner (x11-selection-owner box)))
+             (setf (getf *text-owners* box) owner
+                   (selection-token action) (make-snapshot :text text :owner owner))))
       (unless (selection-token action)
         (port-release-selection port box action))))
   (dolist (other (sdl2-clients port))
@@ -74,7 +94,10 @@
 
 (defmethod port-publish-selection ((port sdl2-port) (box symbol) (action selection-publish))
   (unless (and (native-selection-p box) (member 'string (selection-formats action)))
-    (return-from port-publish-selection (call-next-method)))
+    (return-from port-publish-selection
+      (prog1 (call-next-method)
+        (when (native-selection-p box)
+          (sdl2-withdraw-text box :synchronize t)))))
   (let* ((value (selection-value action))
          (text (if (stringp value) (copy-seq value) (princ-to-string value))))
     (if (or (zerop (length text)) (find #\Nul text))
