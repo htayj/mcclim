@@ -1246,7 +1246,7 @@ TREE-RECOMPUTE-EXTENT of that record computes no others.")
       (orf copy-ws (- ws from-x))
       (orf copy-hs (- hs from-y))
       (when (or (> (+ from-x copy-ws) ws)
-                (> (+ from-x copy-hs) hs))
+                (> (+ from-y copy-hs) hs))
         (error "Invalid pixmap area ~a ~a ~a ~a~%"
                from-x from-y
                (+ from-x copy-ws) (+ from-y copy-hs)))
@@ -1995,6 +1995,34 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                        :line-direction ldir
                        :page-direction pdir)))))
 
+;;; A tab in a line of text. Its width depends on where on the line it is, so it is known
+;;; when the line is laid out.
+(defclass tab-output-record (draw-text-output-record)
+  ((advance :initarg :advance :initform 0 :reader tab-advance)))
+
+(defun tab-output-record-p (object)
+  (typep object 'tab-output-record))
+
+(defun make-tab-output-record (stream text-style ink)
+  (change-class (make-draw-text-output-record stream (string #\Tab) 0 0 text-style ink)
+                'tab-output-record))
+
+(defun (setf tab-advance) (advance record)
+  (with-bounding-rectangle* (x1 y1 x2 y2) record
+    (setf (rectangle-edges* record)
+          (ecase (graphics-state-line-direction record)
+            (:left-to-right (values x1 y1 (+ x1 advance) y2))
+            (:right-to-left (values (- x2 advance) y1 x2 y2))
+            (:top-to-bottom (values x1 y1 x2 (+ y1 advance)))
+            (:bottom-to-top (values x1 (- y2 advance) x2 y2)))))
+  (setf (slot-value record 'advance) advance))
+
+(defun tab-advance-at (stream record distance)
+  "The width that RECORD has at DISTANCE from the edge at which its line starts."
+  (- (tab-stop-after distance
+                     (tab-column-width stream (graphics-state-text-style record)))
+     distance))
+
 (defrecord-predicate draw-text-output-record
     (string start end
      x y align-x align-y toward-x toward-y transform-glyphs
@@ -2033,6 +2061,10 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
          (eq (graphics-state-line-direction record) line-direction))
        (if-supplied (page-direction)
          (eq (graphics-state-page-direction record) page-direction))))
+
+(defrecord-predicate tab-output-record (advance)
+  (if-supplied (advance coordinate)
+    (coordinate= (tab-advance record) advance)))
 
 (def-grecording draw-pattern ()
     (pattern x y)
@@ -2148,12 +2180,7 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                                     0 1 text-style
                                     char-width line-height new-baseline))
 
-(defmethod add-string-output-to-text-record
-    ((self standard-text-displayed-output-record)
-     string start end text-style width height baseline)
-  (declare (ignore width height baseline))
-  (orf end (length string))
-  (incf (text-output-record-length self) (- end start))
+(defun add-text-to-text-record (self string start end text-style)
   (let* ((chunks (text-output-record-chunks self))
          (stream (text-output-record-stream self))
          (last-object (unless (emptyp chunks)
@@ -2162,6 +2189,7 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
          (line-direction (medium-line-direction stream))
          (page-direction (medium-page-direction stream)))
     (if (and (typep last-object 'draw-text-output-record)
+             (not (tab-output-record-p last-object))
              (match-output-records last-object
                                    :text-style text-style :ink ink
                                    :line-direction line-direction
@@ -2174,6 +2202,24 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                (record (make-draw-text-output-record
                         stream new-string 0 0 text-style ink)))
           (vector-push-extend record chunks)))))
+
+(defmethod add-string-output-to-text-record
+    ((self standard-text-displayed-output-record)
+     string start end text-style width height baseline)
+  (declare (ignore width height baseline))
+  (orf end (length string))
+  (incf (text-output-record-length self) (- end start))
+  (loop with stream = (text-output-record-stream self)
+        for first-p = t then nil
+        for tab = (position #\Tab string :start start :end end)
+        while tab
+        do (when (< start tab)
+             (add-text-to-text-record self string start tab text-style))
+           (vector-push-extend (make-tab-output-record stream text-style (medium-ink stream))
+                               (text-output-record-chunks self))
+           (setf start (1+ tab))
+        finally (when (or first-p (< start end))
+                  (add-text-to-text-record self string start end text-style))))
 
 (defmethod text-displayed-output-record-string
     ((self standard-text-displayed-output-record))
@@ -2253,7 +2299,11 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                    (multiple-value-bind (x y)
                        (transform-position (graphics-state-transformation segment)
                                            origin-x origin-y)
-                     (push (list y x string (graphics-state-text-style segment))
+                     (push (list y x string (if (tab-output-record-p segment)
+                                                (tab-advance segment)
+                                                (stream-string-width
+                                                 window string
+                                                 :text-style (graphics-state-text-style segment))))
                            segments)))))
              (visit (record)
                (map-over-output-records (if (text-displayed-output-record-p record)
@@ -2269,7 +2319,7 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
     (loop with left = (stream-cursor-initial-position window)
           with column = left
           for line = (first (first segments)) then y
-          for (y x string text-style) in segments
+          for (y x string width) in segments
           do (unless (= y line)
                (loop repeat (max 1 (round (- y line) line-height))
                      do (terpri stream))
@@ -2278,8 +2328,7 @@ FROM-X, FROM-Y, COPY-WS and COPY-HS select a part of the pixmap."
                (loop repeat (round (- x column) char-width)
                      do (write-char #\Space stream)))
              (write-string string stream)
-             (setf column (+ x (stream-string-width window string
-                                                    :text-style text-style))))))
+             (setf column (+ x width)))))
 
 ;;; FIXME implement FROM-END?
 ;;;

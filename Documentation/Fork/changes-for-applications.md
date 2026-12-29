@@ -547,8 +547,17 @@ and raster images are for output.
 - `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
   beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
 - `menu-choose` and `hierarchical-menu-choose` have keys: the arrow keys, Home, End and first letters go to an
-  item, Return and Space choose it. The event that is returned is a pointer event also then. A menu that opens
+  item, Return and Space choose it. In `hierarchical-menu-choose` Right opens and Left closes the menu of an
+  item. The event that is returned is a pointer event also then. A menu that opens
   under the pointer highlights an item only when the pointer moves. (own)
+- In a frame without an interactor the abort gesture, Control-c, leaves a command that waits for a click on
+  an argument. There was no key for it. (F)
+- The abort gesture leaves only the field while one is edited, and a second press leaves the dialog, as Cancel
+  does. It had no effect outside of a field. (S, F)
+- `menu-choose-command-from-command-table` shows the menu in the order of the table, with its dividers and
+  its `:function` items. All submenus came last, below headings that could be chosen. A disabled command is
+  inactive. The answer is always a command, `(com-plain)` and no longer `com-plain`, and arguments that are
+  missing are marked in it. (S, F)
 - `:n-rows`, `:max-width` and `:max-height` of `menu-choose` had no effect. Now `:n-rows` sets the number
   of rows, and the other two limit the whole window, which scrolls if need be. `:n-columns nil` is the same as no
   `:n-columns`: one column, unless `:n-rows` or `:max-height` is given. (S, G) Several columns are filled
@@ -642,6 +651,15 @@ and raster images are for output.
 - `draw-design` of an intersection or a complement of regions, and of `compose-out`, keeps to the
   `:clipping-region` that is given with it. It was ignored. (S)
 - `text-size` gives the width by which the cursor moves. (G, S)
+- A tab goes to the next stop. (G, F) Stops are eight times the width of the digit `0` apart.
+  - Before: `write-string`, `write-char` and `format` wrote eight spaces for it. `draw-text*` and text gadgets
+    drew it as a letter of the font: a box or nothing.
+  - Now: `text-size` and `draw-text*` count from the start of the string. Text on a stream counts from its
+    left margin, so from the indentation in `indenting-output` and from the edge of the cell in a table.
+    The tab is one character in the text record, and copied text has a tab in it.
+  - `filling-output` breaks lines only after spaces. Do: give `:break-characters '(#\space #\tab)` if it
+    shall also break them after tabs. Text that wraps by itself with `:wrap*` breaks after both.
+  - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
 - The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
   - Before: it was the place of the right edge. Lines in an indentation were narrower by it, and all lines
