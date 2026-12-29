@@ -2141,6 +2141,7 @@
    #:window-ime-preedit-event
    #:window-ime-commit-event
    #:ime-text
+   #:keyboard-event-repeat-p
    #:ime-cursor-start
    #:ime-cursor-end
    #:pointer-scroll-event
@@ -2348,7 +2349,9 @@
   (:export
    ;; CLIM-INTERNALS
    #:find-port-type
+   #:note-default-port-type
    #:make-graft
+   #:note-graft-region
    #:make-frame-manager
    ;; window managament
    #:realize-mirror
@@ -2373,6 +2376,8 @@
    #:with-pointer-grabbed
    #:queue-callback
    #:set-sheet-pointer-cursor
+   #:*pointer-cursor-names*
+   #:known-pointer-cursor
    #:pointer-screen-position
    #:synthesize-pointer-motion-event
    ;; Events

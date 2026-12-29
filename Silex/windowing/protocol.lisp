@@ -203,6 +203,7 @@ is not empty or none of the above happened before a timeout.
 (pledge :class keyboard-event (device-event) nil (:default-initargs :key-name nil))
 (defgeneric keyboard-event-key-name (instance))
 (defgeneric keyboard-event-character (instance))
+(defgeneric keyboard-event-repeat-p (instance))
 (pledge :class key-press-event (keyboard-event))
 (pledge :class key-release-event (keyboard-event))
 (pledge :class pointer-event (device-event) nil (:default-initargs :pointer nil :x nil :y nil))
@@ -496,4 +497,6 @@ there is none."))
   (:documentation "Show CURSOR in the window under POINTER until the pointer enters
 a sheet with another cursor. The value of POINTER-CURSOR stays."))
 (defgeneric set-sheet-pointer-cursor (port sheet cursor)
-  (:documentation "Sets the cursor associated with SHEET. CURSOR is a symbol, as described in the Franz user's guide."))
+  (:documentation "Show CURSOR over SHEET, which has a mirror. CURSOR is one of
+*POINTER-CURSOR-NAMES*, NIL for the usual one or, if the port can show it, a pattern. A port without
+cursors does nothing."))

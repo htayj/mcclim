@@ -9,20 +9,21 @@
         *default-text-style* *undefined-text-style*
         (alexandria:hash-table-alist climi::*command-tables*)))
 
-(let ((samples 0))
-  (sb-int:encapsulate 'climi::display-sample-frame 'count
-                      (lambda (function frame)
-                        (funcall function frame)
-                        (incf samples)))
-  (unwind-protect
-       (let ((before (image-state)))
-         (dotimes (i 2)
-           (clime:prepare-for-save)
-           (assert (= samples (* 2 (1+ i))))
-           (assert (equal before (image-state)))))
-    (sb-int:unencapsulate 'climi::display-sample-frame 'count))
-  (assert (sb-mop:class-finalized-p (find-class 'application-pane)))
-  (assert (sb-mop:class-finalized-p (find-class 'text-field-pane))))
+(defun check-null-preparation ()
+  (let ((samples 0))
+    (sb-int:encapsulate 'climi::display-sample-frame 'count
+                        (lambda (function frame)
+                          (funcall function frame)
+                          (incf samples)))
+    (unwind-protect
+         (let ((before (image-state)))
+           (dotimes (i 2)
+             (clime:prepare-for-save)
+             (assert (= samples (* 2 (1+ i))))
+             (assert (equal before (image-state)))))
+      (sb-int:unencapsulate 'climi::display-sample-frame 'count))
+    (assert (sb-mop:class-finalized-p (find-class 'application-pane)))
+    (assert (sb-mop:class-finalized-p (find-class 'text-field-pane)))))
 
 (defun display-ready-window (frame pane)
   (declare (ignore frame))
@@ -70,9 +71,19 @@
   (:layouts (default (vertically () output input)))
   (:geometry :width 300 :height 200))
 
+(defvar *program-starts* 0)
+
+(defmethod run-frame-top-level :before ((frame program-window) &key)
+  (incf *program-starts*))
+
 (define-application-frame other-program-window () ()
   (:menu-bar nil)
   (:pane :application :display-function 'display-program)
+  (:geometry :width 300 :height 200))
+
+(define-application-frame button-window () ()
+  (:menu-bar nil)
+  (:pane :push-button :label "Button")
   (:geometry :width 300 :height 200))
 
 (defun ignore-input (frame)
@@ -103,9 +114,11 @@
       (expect-preparation-error "open port" :server-path path))
     (let ((climi::*preparation-timeout* 1))
       (expect-preparation-error "Timed out" :server-path path :frame-class 'busy-window))
+    (clime:prepare-for-save :server-path path :frame-class 'button-window)
     (dolist (classes '(program-window (other-program-window program-window)))
-      (setf *painted-classes* nil)
+      (setf *painted-classes* nil *program-starts* 0)
       (clime:prepare-for-save :server-path path :frame-class classes)
+      (assert (= *program-starts* 1))
       (assert (alexandria:set-equal (alexandria:ensure-list classes) *painted-classes*)))
     (assert (null climi::*all-ports*))
     (assert (eq default *default-server-path*))
@@ -136,6 +149,52 @@
 (defun late-restart () (check-startup "late"))
 (push 'late-restart sb-ext:*init-hooks*)
 
+(defun call-counting-compilations (function)
+  "What SBCL compiles for generic functions and constructors while FUNCTION runs."
+  (let ((compiled '())
+        (lock (sb-thread:make-mutex)))
+    (sb-int:encapsulate 'sb-pcl::pcl-compile 'count
+                        (lambda (compile expression &rest args)
+                          (let ((callers (sb-debug:list-backtrace :count 40)))
+                            (sb-thread:with-mutex (lock)
+                              (push (cons expression callers) compiled)))
+                          (apply compile expression args)))
+    (unwind-protect (funcall function)
+      (sb-int:unencapsulate 'sb-pcl::pcl-compile 'count))
+    (reverse compiled)))
+
+(defun print-compilation (compilation)
+  (let ((*print-length* 5) (*print-level* 3) (*print-pretty* nil))
+    (format t "Compiled: ~A~%" (first compilation))
+    (loop for caller in (rest compilation)
+          for text = (prin1-to-string caller)
+          when (or (search "GENERIC-FUNCTION" text) (search "CLIM" text))
+            do (format t "  ~A~%" (subseq text 0 (min 160 (length text))))
+            and count t into printed
+          until (eql printed 5))))
+
+(defun open-program-window (backend)
+  (let ((port (find-port :server-path (list backend))))
+    (unwind-protect
+         (run-frame-top-level (make-application-frame 'program-window) :port port)
+      (destroy-port port))))
+
+(defun check-nothing-compiled (backend)
+  "The program has prepared this window, so opening it finds everything compiled."
+  (uiop:run-program (list "xdotool" "mousemove" "--sync"
+                          "60" (if (uiop:getenvp "MCCLIM_TEST_POINTER_OUTSIDE") "600" "60")))
+  (let ((compiled (call-counting-compilations (lambda () (open-program-window backend)))))
+    (mapc #'print-compilation compiled)
+    (assert (null compiled) ()
+            "The first window with ~A compiled ~D functions" backend (length compiled))))
+
+(defun check-program-restart (backend)
+  (assert (equal *painted-classes* '(program-window)))
+  (setf *after-restart* t *painted-classes* nil)
+  (check-nothing-compiled backend)
+  (assert (equal *painted-classes* '(program-window)))
+  (assert (null climi::*all-ports*)))
+
 (defun check-restart (backend)
   (let ((hook (uiop:getenvp "MCCLIM_TEST_HOOK")))
     (assert (equal hook *opened-in-hook*))
@@ -143,10 +202,7 @@
   (when *painted-classes*
     (assert (member 'program-window *painted-classes*))
     (setf *after-restart* t *painted-classes* nil)
-    (let ((port (find-port :server-path (list backend))))
-      (unwind-protect
-           (run-frame-top-level (make-application-frame 'program-window) :port port)
-        (destroy-port port)))
+    (open-program-window backend)
     (assert (equal *painted-classes* '(program-window)))
     (assert (null climi::*all-ports*))))
 
@@ -173,8 +229,6 @@
   (assert (plusp (class-walks)))
   (assert (sb-mop:class-finalized-p (find-class 'pane-after-restart)))
   (assert (= 0 (class-walks))))
-
-(clime:prepare-classes)
 
 (defun check-headless ()
   (assert (null climi::*all-ports*))

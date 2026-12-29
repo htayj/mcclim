@@ -16,20 +16,20 @@
 
 (defvar *default-server-path* nil)
 
-;;; - CLX is the de-facto reference backend. We have few flavours of
-;;;   it where the one using Lisp TTF renderer implementation and
-;;;   Xrender extensions is default.
-;;;
-;;; - Null are in this list mostly to document its existence, and is
-;;;   not currently a complete backend we would want to make a
-;;;   default.  Put it after CLX, so that it won't actually be
-;;;   reached.
-(defparameter *server-path-search-order*
-  (list (cond ((member :mcclim-ffi-freetype *features*) :clx-ff)
-              ((member :mcclim-clx-fb       *features*) :clx-fb)
-              ((member :mcclim-ugly         *features*) :clx)
-              (t :clx-ttf))
-        :null))
+(defvar *server-path-search-order* '()
+  "The types of ports of which FIND-PORT without a path takes the first one that is loaded.")
+
+(defun note-default-port-type (type &optional (rank 50))
+  "Let FIND-PORT without a server path consider TYPE. A backend calls this when it is loaded. A lower
+RANK comes first, whatever is loaded first: CLX has 10, SDL2 20 and Null, which shows nothing, 100."
+  (setf (get type 'default-port-rank) rank
+        *server-path-search-order*
+        (let ((others (remove type *server-path-search-order*)))
+          (flet ((later-p (other) (< rank (get other 'default-port-rank 50))))
+            (append (loop for other in others until (later-p other) collect other)
+                    (list type)
+                    (member-if #'later-p others)))))
+  type)
 
 (defmethod find-port-type ((port symbol))
   (values (get port :port-type)
@@ -1003,7 +1003,7 @@ another grab, that one stays."
 
 (defmethod set-sheet-pointer-cursor ((port basic-port) sheet cursor)
   (declare (ignore sheet cursor))
-  (warn "Port ~A has not implemented sheet pointer cursors." port))
+  nil)
 
 (defmethod set-sheet-pointer-cursor :before ((port basic-port) sheet cursor)
   (setf (gethash sheet (port-cursors port)) cursor))

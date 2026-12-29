@@ -40,8 +40,10 @@ named and counts as a failure.
 
 ## When something counts as more
 
-All rounds of the candidate must be above the median of the base times a factor plus a margin. One
-disturbed round changes neither side. The same rule the other way round lists what needs less.
+The median of the candidate must be above the median of the base times a factor plus a margin, and
+in at least 95 % of all pairs of a round of each side the candidate must need more. A disturbed
+round changes few pairs, and more rounds do not make the rule stricter. The same rule the other
+way round lists what needs less.
 
 | Measure | Factor | Margin | Differs between runs of the same code |
 |---|---|---|---|
@@ -56,6 +58,71 @@ disturbed round changes neither side. The same rule the other way round lists wh
 The factor for the counts is not about noise: a change may need a few more. A slowdown that adds
 no request, record, repaint, layout or garbage is seen only by its time, so one below 20 % stays
 hidden. The figures of each round are in the artifact for a closer look.
+
+From 8 rounds on, a time below its limit that is higher in at least 80 % of the pairs is listed
+under "Probably slower". It does not change the exit status.
+
+**The place of the code in memory** changes the time of the same instructions, for some actions by
+8 % (standard deviation), so one build of each side cannot prove a small slowdown. A small
+difference in time, also one under "Probably slower", is a reason to measure with `--strict`.
+
+`--strict` is for a quiet machine and refuses fewer than 8 rounds. Each round loads both sides with
+functions of random size between their files, and runs with the stack at a random place. The
+processor time then scatters too much for the rule of the pairs: of slowdowns of 20 % it would
+find four in ten with 20 rounds. So the means over the rounds are compared, with their error:
+
+- **more**: at least 5 % and 0.1 ms more, and more than three errors above zero. From 10 % on that
+  is enough. Below 10 % the instructions must be more by 1 % as well. It changes the exit status.
+- **more time for the same instructions**: below 10 %, and the instructions are not more.
+- **count the instructions first**: below 10 %, on a machine that does not let programs count. It
+  changes the exit status, as nobody knows yet.
+- **open, more layouts**: between two and three errors above zero.
+- **Seen from**: the slowdown that this run finds in nine of ten cases. A smaller one can stay
+  hidden, so an empty row is no proof that there is none.
+
+The mean is that of the logarithms without the lowest and the highest tenth. In 20 real rounds with
+one of them made three times as long, it moves by 0.8 %, the mean of all logarithms by 5.6 %.
+The other measures keep the usual limits.
+
+**Two builds can differ although they do the same.** The rounds move the files against each other, but
+not what lies inside a file. So the error covers the noise of one build, not the difference between
+two. One comparison of 20 rounds, elapsed time, has shown it:
+
+| Action | Time | Error | Instructions |
+|---|---:|---:|---:|
+| Open a dialog of 8 questions | +7.2 % | 1.7 % | +0.03 % |
+| Open a menu of 40 items | +6.0 % | 2.0 % | +0.02 % |
+
+That the same code compared with itself stays quiet, however often, shows only the noise of one
+build. This is why `--strict` counts the instructions of each action that takes more time, three times
+for each side, and prints them beside the time. The count of a pass is the lowest one of its
+repetitions. A garbage collection counts as instructions too: a table of 1000 rows takes 954 million
+without one, the same within 0.1 % in every pass, and 995 to 1179 million with one.
+
+It works the other way round too: `Clear 200 small areas` took 4.2 % more in another comparison, with
+an error of 0.9 %, and 3.4 % more instructions. That was a small real price.
+
+The count does not clear a large slowdown. More misses of the cache cost time without an instruction,
+so from 10 % on it stays **more** when the instructions are the same.
+
+**The proof.** A build with a planted slowdown of 12 % was compared with one without it, 20 rounds on
+CLX. `--strict` reported 8 of the 10 actions as **more**:
+
+| Action | Change | Error | Verdict |
+|---|---:|---:|---|
+| Type a key at the end of 1000 lines | +14.9 % | 2.2 % | more |
+| Redisplay 300 rows, one changed | +14.4 % | 3.8 % | more |
+| Open and close a window of gadgets | +14.3 % | 1.5 % | more |
+| Show a graph of 127 nodes | +12.7 % | 1.6 % | more |
+| Draw 400 shapes | +12.6 % | 1.6 % | more |
+| Show a table of 1000 rows | +12.4 % | 1.9 % | more |
+| Clear 200 small areas | +11.2 % | 1.4 % | more |
+| Open a menu of 40 items | +10.9 % | 2.0 % | more |
+| Add a line to a log and scroll | +11.7 % | 2.9 % | not reported: 0.09 ms, below the limit of 0.1 ms |
+| Scroll by a line, five times | +8.4 % | 3.3 % | open, more layouts |
+
+So two were not found, and the table shows why. The planted build compared with itself gave no
+alarm, and neither did ten other comparisons of a build with itself, eight of them with layouts.
 
 **An intended price** is shown too. The report says what it is; whether it is worth it is for the
 reader.
@@ -93,7 +160,7 @@ not been through a run of their own.
 These are the figures with `:clx-ttf`, from five rounds on a machine that is slower than those of the
 CI. There, with `clx`, the two keys took 22 to 30 ms and 36 to 53 ms.
 
-`scripts/test-compare-speed` gives the comparison invented rounds and checks ten verdicts, among
+`scripts/test-compare-speed` gives the comparison invented rounds and checks its verdicts, among
 them one disturbed round and an action that fails.
 
 ## What it does not see

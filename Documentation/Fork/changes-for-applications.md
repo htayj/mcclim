@@ -149,6 +149,12 @@ and raster images are for output.
   class keeps its children itself and is no `compound-output-record`, the cell around it does not hear of
   that, and the text after the table can stand too high or too low. Do: inherit from
   `standard-sequence-output-record`, or display the table again.
+- **A table does not move a cell that is at its place.** (own) This holds for item lists too.
+  - Before: each layout, also in a redisplay without a change, called `(setf output-record-position)`
+    for each cell, with the place that the cell had.
+  - Now: it calls it only for a cell whose place changes.
+  - Do: nothing, unless your method on `(setf output-record-position)` for a class of cells counts on
+    being called each time. Do that work where the contents are drawn.
 - **`cache-output-record` signals a continuable error** if the cache has another record with that
   `:unique-id`. (G)
 
@@ -275,6 +281,16 @@ and raster images are for output.
   - Before: it also returned each motion of the pointer and the release after a click.
   - Now: it skips them, and the `:timeout` goes on meanwhile.
   - Do: use `tracking-pointer` or `event-read` for motions and releases.
+- **`read-line` on a pane waits for a whole line.** (S)
+  - Before: it returned what was typed so far, `""` if that was nothing. The second value was the wrong
+    way round, true for a line that ended with a newline, and an empty line was an end of file.
+  - Now: it waits until the user presses Return or Enter. The second value is true only if the input
+    ended before that. An empty line gives `""`. The same holds for `stream-read-line` and for streams
+    around a pane. Backspace takes the last character away; the pane shows nothing of the typed text.
+  - Do: if you worked round this, take that out, above all a `not` round the second value, a handler for
+    the end of file after an empty line, and a loop that calls `read-line` until it has a text. To read
+    only what is there, use `read-char-no-hang`.
+    For a line that the user sees and edits, use `(accept 'string :stream pane)`.
 - **Keys have the same names on CLX and SDL2.** (own)
 
   | Key | Before, CLX and SDL2 | Now |
@@ -289,6 +305,11 @@ and raster images are for output.
 - **Control-V scrolls in the input editor and in text gadgets.** (G) Control-Y pastes. Meta-T,
   Meta-U, Meta-L, Meta-C, Meta-( and digits with Control or Meta are taken too, while an editor
   reads. Do: choose other keystrokes for your commands.
+- **Shift+Return and Shift+Enter do what Return does.** (own) They make a new line in a text editor, activate a
+  text field and end an input line. Before, they inserted a carriage return. The gesture `:newline` matches
+  them too. Do: give a command that you put on Shift+Return another key, if it is read on an input line.
+- **An open menu comes back onto a screen that gets smaller.** (own) It stayed where it was, which could be
+  outside. Windows and dialogs stay where they are; the window manager can move them.
 - **A field loses the keyboard when the user goes to another program,** and gets it back on return. (F)
   - Before: nothing in the program heard of it, and the cursor stayed red.
   - Now: the cursor is blue meanwhile. `note-input-focus-changed` and `:focus-out-callback` are called
@@ -307,9 +328,28 @@ and raster images are for output.
     To mark a wrong value in the field itself is right in both cases.
 - **Drawing on a sheet that is not grafted signals `climi::sheet-is-not-grafted`,** not a
   `simple-error`. (own) Do: handle `error`.
+- **Letters and Escape on CLX** are named as on SDL2. `keyboard-event-key-name` gives `:a` for a letter,
+  with or without Shift; it gave `:|a|` without. `keyboard-event-character` still has the case.
+  Escape has the character `#\Escape`; it had none. So `read-gesture` returns that character for a
+  plain Escape and not the event. Gestures on `:escape` or `#\Escape`, `#\a` or `:a` match as before. A
+  method that compares the key name with `:|a|` has to compare with `:a`.
+- **A key puts no control character into a text field or an input line,** apart from a newline. (own)
+  Shift+Tab inserted a tab, and on SDL2 Escape inserted its character. They insert nothing now. Text that is pasted or set by the program may still have them.
 
 ## Drawing and text
 
+- **A font whose file cannot be opened is replaced.** (own)
+  - Before: drawing or measuring text in it signalled an error.
+  - Now: another face of the same family is used, then the default family, then any other font. One
+    warning for each file names the file and the face. `text-style-mapping-exists-p` returns `nil`. This also
+    holds for a font that a program names by its file.
+  - A text style keeps its replacement. When the file is back, a style or a size that was not used before gets
+    its own font. `port-all-font-families` with `:invalidate-cache t` looks again for all.
+- **A function given as a spacing gets the stream.** (S) This is for `:x-spacing`, `:y-spacing` and
+  `:multiple-columns-x-spacing` of tables and item lists, the separations of graphs, and margins.
+  - Before: it was called without arguments, so one that takes the stream was an error.
+  - Now: it is called on the stream, and the space is what its output takes.
+  - Do: give a function without arguments a parameter for the stream.
 - **`make-rgb-color` makes a new color each time.** (G)
   - Before: `(eq (make-rgb-color 1 0 0) +red+)` was true.
   - Now: it is false, also in `case`, `member` and `assoc`.
@@ -317,6 +357,17 @@ and raster images are for output.
     the cache value of `updating-output`.
 - **Stream text ignores the transformation.** (G, F) `write-string` and `format` inside
   `with-translation` or `with-scaling` write at the cursor. Do: use `draw-text*`, or move the cursor.
+- **Output with `:record nil` follows the drawing options around it.** (G) Inside
+  `with-output-recording-options` with `:record nil`, ink, line style, text style, transformation and
+  clipping region of an outer `with-drawing-options` were lost, so text also moved the cursor by
+  another size. Do: remove options that you repeat inside for this reason; a repeated translation or
+  scaling now counts twice. If a body needs the plain options in spite of those around it, set them
+  inside. What such a body sets on the medium is undone at its end, as with `:record t`.
+- **A repaint does not take over the drawing options of the program.** A `handle-repaint` method of
+  your own for a recording stream starts with the default ink and line style, the text style of the
+  stream, no transformation, and the region of the repaint as its clipping region. Nothing it draws
+  is recorded, also if you call `handle-repaint` yourself. Do: set the options that it needs in the
+  method.
 - **What the body of `with-drawing-options` sets on the medium is undone at its end.** Do: set it
   outside if it shall last.
 - **`draw-design` applies `:transformation` after the design's own transformation.** (S)
@@ -362,7 +413,9 @@ and raster images are for output.
 
 ## CLX
 
-- See "Keys have the same names" above. Nothing else in the backend needs a change.
+- **A held key sends no releases until it comes up.** (own) Before, each repeat was a release and a press.
+  Do: if you counted the releases as key strokes, count the presses.
+- See "Keys have the same names" above.
 
 ## Ports
 
@@ -493,6 +546,9 @@ and raster images are for output.
   does nothing. It closed the menu. (own)
 - `hierarchical-menu-choose` keeps a menu open while the menu of one of its items is, and opens that
   beside it. The title stays with the first menu. It was the same as `menu-choose`. (F)
+- `menu-choose` and `hierarchical-menu-choose` have keys: the arrow keys, Home, End and first letters go to an
+  item, Return and Space choose it. The event that is returned is a pointer event also then. A menu that opens
+  under the pointer highlights an item only when the pointer moves. (own)
 - `:n-rows`, `:max-width` and `:max-height` of `menu-choose` had no effect. Now `:n-rows` sets the number
   of rows, and the other two limit the whole window, which scrolls if need be. `:n-columns nil` is the same as no
   `:n-columns`: one column, unless `:n-rows` or `:max-height` is given. (S, G) Several columns are filled
@@ -541,6 +597,7 @@ and raster images are for output.
 - A text field keeps the newlines of its value and shows them as blanks. (G, F)
 - A text field shows its input cursor only if the keys go to it. Before, every field showed one,
   blue without the keyboard. Now a blue one means that another program has the keyboard. (own)
+- Escape closes the open list of an option pane and keeps the value. Before, no key closed it. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
 - The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the
@@ -677,6 +734,8 @@ and raster images are for output.
 - A request after the last port is gone signals `mcclim-sdl2::sdl2-loop-ended`. It was a plain error.
 - An object that is no text replaces a text that the program had put on the clipboard or the primary
   selection before. The older text came back when somebody asked for text. (X11)
+- With `mcclim-sdl2` loaded and no CLX, `find-port` and `run-frame-top-level` without a server path use
+  SDL2. They said that no backend was loaded. With both loaded the default is CLX, as before.
 
 ## CLX
 
@@ -709,6 +768,13 @@ and raster images are for output.
   error in the event process. A paste from a program that does not answer, or stops in the middle,
   ends after ten seconds with no text; with `:errorp t` it is an error.
   `clime:selection-error-failure` says why, for instance `:timeout`.
+- When the screen changes its size, `graft-width` and `graft-height` follow, on SDL2 too. A new window
+  that is as large as its contents, a menu and a dialog keep to the new size. Open windows stay
+  where they are, also a menu that is outside of the screen then. A method on
+  `note-sheet-region-changed` for the class of the graft notices the change.
+- A name that is no pointer cursor shows the arrow and gives one warning, on CLX and SDL2. CLX kept the
+  cursor before it, and SDL2 wrote to the log each time. SDL2 knows all the names of CLX now, such as
+  `:lower-right` and `:scroll-up`, and `clim-backend:*pointer-cursor-names*` lists them.
 
 ## Threads
 
@@ -722,6 +788,7 @@ and raster images are for output.
 
 All are in `CLIM` unless a package is named.
 
+- **`clim-extensions:keyboard-event-repeat-p`** is true for a press that comes because the key is held. (own)
 - **Setters that show at once:** `(setf gadget-label)`, `(setf pane-foreground)`,
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
@@ -819,8 +886,9 @@ All are in `CLIM` unless a package is named.
   (sb-ext:save-lisp-and-die "my-program.core")
   ```
 
-  The second line opens a window of `my-frame` and closes it, so it needs a display. Without the
-  arguments it needs none, but helps less. Milliseconds from opening the port until the first window
+  The second line opens two windows of its own and then one of `my-frame`, moves the pointer into
+  each and back, and closes them, so it needs a display. Without the arguments it needs none, but
+  helps less. Milliseconds from opening the port until the first window
   is shown:
 
   | Program | CLX | SDL2 |

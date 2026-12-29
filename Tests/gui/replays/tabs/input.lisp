@@ -31,7 +31,5 @@
   (check-place "INPUT")
   (settle)
   (snap "input")
-  (xd "windowfocus" *win*)
-  (settle)
   (xd "type" "q")
   (wait-for-log "STOPPED"))

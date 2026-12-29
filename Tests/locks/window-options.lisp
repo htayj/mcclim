@@ -309,7 +309,7 @@ when it paints, the second one lets it end."
 (defun clear-without-lock (stream &rest edges)
   (force-output stream)
   (let ((transformation (medium-transformation stream)))
-    (with-output-recording-options (stream :record nil)
+    (climi::with-recording-context (stream :record nil)
       (climi::letf (((medium-transformation stream) transformation))
         (apply 'medium-clear-area (climi::%sheet-medium stream) edges)))))
 

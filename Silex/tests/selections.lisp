@@ -103,3 +103,39 @@
       (5am:is (equal '(42 integer)
                      (multiple-value-list
                       (request-selection translating :local-selection 'real)))))))
+
+;;; Requests that get nothing
+
+(defvar *unanswered-request* nil)
+
+(defmethod port-request-selection ((port basic-port) (box (eql :silent-selection)) request)
+  (setf *unanswered-request* request)
+  (climi::%request-selection port box request))
+
+(defun failure-of-request (sheet box &rest arguments)
+  (handler-case (progn (apply #'request-selection sheet box 'string :errorp t arguments)
+                       :no-error)
+    (selection-request-error (condition) (selection-error-failure condition))))
+
+(5am:def-test request+unavailable ()
+  (with-test-port (port sheet)
+    (5am:is (null (request-selection sheet :local-selection 'string)))
+    (5am:is (eql :unavailable (failure-of-request sheet :local-selection)))
+    (publish-selection sheet :local-selection "text" 'string)
+    (5am:is (eql :no-error (failure-of-request sheet :local-selection)))))
+
+(5am:def-test request+timeout ()
+  "The owner of the selection does not answer."
+  (with-test-port (port sheet)
+    (5am:is (null (request-selection sheet :silent-selection 'string :timeout 0.1)))
+    (5am:is (eql :timeout (failure-of-request sheet :silent-selection :timeout 0.1)))
+    (5am:is (eql :timeout (failure-of-request sheet :silent-selection :timeout 0)))))
+
+(5am:def-test request+left-early ()
+  "A program that leaves the request takes it back."
+  (with-test-port (port sheet)
+    (handler-case (sb-ext:with-timeout 0.2
+                    (request-selection sheet :silent-selection 'string))
+      (sb-ext:timeout () nil))
+    (5am:is (eql :aborted (climi::selection-event-failure
+                           (climi::selection-event *unanswered-request*))))))
