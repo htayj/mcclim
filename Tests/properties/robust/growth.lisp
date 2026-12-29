@@ -890,16 +890,20 @@ and near zero rounding decides whether they meet."
   repaint.shape-beside-its-clip-has-no-extent-on-whole-pixels :flip :left (5 5))
 
 ;;; An edge of a clipping region on the center of a pixel goes to the next pixel. What a pane shows
-;;; at such an edge is the same when it is drawn first and when its record is replayed.
+;;; at such an edge is the same when it is drawn first and when its record is replayed. The
+;;; bounds of a filled shape are whole units, so only a line can be recorded beside its clip.
 
 (defun growth-draw-at-half (stream shape x y width height clip)
-  "Draw SHAPE with its upper left corner at X and Y, which are in half units like the sizes."
+  "Draw SHAPE, which fills the rectangle at X and Y. All numbers count half units."
   (let ((x1 (/ x 2)) (y1 (/ y 2)) (x2 (/ (+ x width) 2)) (y2 (/ (+ y height) 2)))
     (with-drawing-options (stream :clipping-region clip :ink +black+)
       (ecase shape
         (:rectangle (draw-rectangle* stream x1 y1 x2 y2))
         (:polygon (draw-polygon* stream (list x1 y1 x2 y1 x2 y2 x1 y2)))
-        (:line (draw-line* stream x1 y1 x2 y2 :line-thickness 3))))))
+        (:row (let ((y (/ (+ y1 y2) 2)))
+                (draw-line* stream x1 y x2 y :line-thickness (- y2 y1))))
+        (:column (let ((x (/ (+ x1 x2) 2)))
+                   (draw-line* stream x y1 x y2 :line-thickness (- x2 x1))))))))
 
 (defun growth-half-pixels (draw)
   "The pixels of a window after DRAW was called with its pane, and those after a repaint."
@@ -915,9 +919,9 @@ and near zero rounding decides whether they meet."
                  (sheet-native-transformation pane)))))))
 
 (defproperty repaint.clip-edge-on-a-center-is-replayed
-    ((shape (gen-member :rectangle :polygon :line))
+    ((shape (gen-member :rectangle :polygon :row :column))
      (place (tuple (gen-integer-in 20 50) (gen-integer-in 20 50)))
-     (size (tuple (gen-integer-in 1 20) (gen-integer-in 1 20)))
+     (size (tuple (gen-integer-in 2 20) (gen-integer-in 2 20)))
      (side (gen-member :left :right :above :below)) (overlap (gen-integer-in 0 3)))
     (:suite :mcclim.properties.repaint :cost :heavy)
   (classify (if (zerop overlap) :beside :across))
@@ -948,8 +952,14 @@ and near zero rounding decides whether they meet."
                 (holds (= wanted (aref repainted row column)) "replayed at ~D ~D"
                        column row)))))))))
 
-(define-regression repaint.clip-edge-on-a-center-is-replayed.beside
-  repaint.clip-edge-on-a-center-is-replayed :polygon (21 21) (10 10) :left 0)
+(define-regression repaint.clip-edge-on-a-center-is-replayed.above-a-line
+  repaint.clip-edge-on-a-center-is-replayed :row (20 21) (20 4) :above 0)
+
+(define-regression repaint.clip-edge-on-a-center-is-replayed.left-of-a-line
+  repaint.clip-edge-on-a-center-is-replayed :column (21 20) (4 20) :left 0)
+
+(define-regression repaint.clip-edge-on-a-center-is-replayed.below-a-line
+  repaint.clip-edge-on-a-center-is-replayed :row (20 21) (20 4) :below 0)
 
 (define-regression repaint.clip-edge-on-a-center-is-replayed.across
   repaint.clip-edge-on-a-center-is-replayed :rectangle (20 20) (11 11) :below 2)
