@@ -196,7 +196,7 @@
         (or (null next) (whitespace-character-p next)))))
 
 (defun eat-blank-after-object (stream)
-  (let ((gesture (read-gesture :stream stream :peek-p t)))
+  (let ((gesture (waiting-gesture stream)))
     (when (whitespace-character-p (if (typep gesture 'keyboard-event)
                                       (keyboard-event-character gesture)
                                       gesture))
