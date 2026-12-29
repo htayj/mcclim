@@ -253,7 +253,7 @@ user to correct the line."
   "Texts, and the object and the position that Genera returns for a string and a choice.")
 
 (defproperty commands.strings.quoted-words-as-on-genera
-    ((index (gen-integer-in 0 5)) (delimiters (gen-member () (#\Space))))
+    ((index (gen-integer-in 0 5)) (delimiters (gen-member () '(#\Space))))
     (:suite :mcclim.properties.commands)
   (destructuring-bind (text . expected) (nth index *commands-quoted-words*)
     (loop for type in '(string (member-alist (("sub dir" . :found) ("subdir" . :joined))))
