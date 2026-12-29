@@ -1506,4 +1506,7 @@ the contract says.
 
 - The property `sheets.events.press-gets-its-release` with its pins and 3 planted defects: random presses
   and releases of two buttons, lost releases, and windows that another program hides and shows.
-- The replay `press-after-hiding` on CLX and SDL2.
+- The replay `press-after-hiding` on CLX and SDL2: a drag, two buttons, and a drag after hiding. Without the
+  change only the first is right.
+- The replays `closed-while-pressed`, `app-button-drift`, `pick-and-drag`, `press-beside-menu` and
+  `menu-closed-by-key` on both.

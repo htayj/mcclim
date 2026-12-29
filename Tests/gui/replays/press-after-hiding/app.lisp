@@ -7,8 +7,9 @@
   (gui-log:note "~A ~:@(~A~) ~D ~D." (if (typep event 'pointer-button-press-event) "PRESS" "RELEASE")
                 (pane-name pane) (pointer-event-button event) (pointer-button-state event)))
 
-(defmethod handle-event ((pane press-pane) (event key-press-event))
-  (frame-exit (pane-frame pane)))
+(defmethod handle-event :after ((pane press-pane) (event pointer-button-press-event))
+  (when (eql (pointer-event-button event) +pointer-middle-button+)
+    (frame-exit (pane-frame pane))))
 
 (define-application-frame press-after-hiding () ()
   (:menu-bar nil)
