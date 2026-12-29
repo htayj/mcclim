@@ -446,10 +446,11 @@ process has overtaken is refused."
 (defproperty sheets.mirrors.cursor-ungrafted
     ((kind (gen-member :leaf :top)))
     (:suite :mcclim.properties.sheets)
+  "A sheet that is in no window yet keeps its cursor for later. Genera signals an error."
   (with-sheets-world (world)
     (let ((sheet (sheets-node-sheet (sheets-node-in world nil kind))))
-      (sheets-attempt '(error) (lambda ()
-                                 (setf (sheet-pointer-cursor sheet) :busy))))))
+      (setf (sheet-pointer-cursor sheet) :busy)
+      (holds (eq :busy (sheet-pointer-cursor sheet))))))
 
 (defun sheets-window-box (window)
   (multiple-value-bind (x y) (sheets-window-origin window)
