@@ -423,6 +423,14 @@
     formatting.indenting.lines-have-the-height-of-their-text
   (:indented :presented) ((:text "a ")) ((:large "b ") (:newline)) ((:text "c ") (:newline)))
 
+(define-regression formatting.text.a-piece-is-measured-twice.one-word
+  formatting.text.a-piece-is-measured-twice
+  ("abc"))
+
+(define-regression formatting.text.a-piece-is-measured-twice.three-pieces
+  formatting.text.a-piece-is-measured-twice
+  ("abc" "de" "f"))
+
 (define-regression formatting.table.several-stand-on-a-line.letters
   formatting.table.several-stand-on-a-line
   :rows :letters 3 nil)
