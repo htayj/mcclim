@@ -1592,6 +1592,9 @@ The port now looks at the X events itself. When the window is hidden, or when th
 button held and X says that nobody can see it, the port sends SDL the release. A drag out of a visible window
 goes on as before. A pane does not always get this release, as on CLX.
 
+The question whether anybody can see the window is a precaution. In the replay the port got no word that the
+pointer left a visible window with a button held, so the replay also passes without the question.
+
 Held keys had no such gap: SDL sends the releases when the keyboard leaves.
 
 If the program reads nothing while the workspace goes away and comes back, the window is visible again when
