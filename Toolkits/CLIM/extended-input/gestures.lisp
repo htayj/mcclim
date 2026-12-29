@@ -355,6 +355,37 @@
       (when-let ((result (character-from-gesture-spec entry)))
         (return-from character-from-gesture-spec result)))))
 
+;;; An event tells all modifiers that are held. A gesture with a character like #\_ does
+;;; not name the Shift that is needed to type it. A gesture that names a letter key, like
+;;; (:C :CONTROL), is another one with Shift.
+(defun shift-chose-character-p (character modifier-state)
+  (and (characterp character)
+       (integerp modifier-state)
+       (logtest +shift-key+ modifier-state)
+       (graphic-char-p character)
+       (char/= character #\space)))
+
+(defun modifiers-beside-character (event)
+  "The modifiers of a keyboard event without a Shift that has chosen its character."
+  (let ((modifier-state (event-modifier-state event)))
+    (if (shift-chose-character-p (keyboard-event-character event) modifier-state)
+        (logandc2 modifier-state +shift-key+)
+        modifier-state)))
+
+(defun shifted-character-matches-p (character modifier-state key modifiers)
+  "Whether a press of CHARACTER with Shift is a gesture that leaves out Shift, or that names
+the letter without it."
+  (when (shift-chose-character-p character modifier-state)
+    (let ((key (if (and (keywordp key)
+                        (= (length (symbol-name key)) 1)
+                        (not (alpha-char-p (char (symbol-name key) 0))))
+                   (char (symbol-name key) 0)
+                   key)))
+      (or (and (eql character key)
+               (eql (logandc2 modifier-state +shift-key+) modifiers))
+          (and (eql (char-downcase character) key)
+               (eql modifier-state modifiers))))))
+
 ;;; GESTURE is T or a list of normalized physical gestures.
 (defun event-data-matches-gesture-p
     (type device-name modifier-state physical-gestures)
@@ -371,10 +402,13 @@
                    (and (or (matches-with-wildcards-p type gtype)
                             (and (eq gtype :pointer-button)
                                  (typep type 'pointer-button-gesture-type)))
-                        (or (matches-with-wildcards-p device-name gname)
+                        (or (and (or (matches-with-wildcards-p device-name gname)
+                                     (and (eq gtype :keyboard)
+                                          (same-key-p device-name gname)))
+                                 (matches-with-wildcards-p modifier-state gmods))
                             (and (eq gtype :keyboard)
-                                 (same-key-p device-name gname)))
-                        (matches-with-wildcards-p modifier-state gmods))))))
+                                 (shifted-character-matches-p device-name modifier-state
+                                                              gname gmods))))))))
     (or (eq physical-gestures t)
         (and (eq type :ignore)
              (eq device-name :ignore)
