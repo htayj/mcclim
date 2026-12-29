@@ -67,18 +67,24 @@
       (multiple-value-bind (x3 y3) (point-position p3)
         (colinear-p* x1 y1 x2 y2 x3 y3)))))
 
-(defun colinear-approximate-p (p1 p2 p3 precision)
-  (multiple-value-bind (x1 y1) (point-position p1)
-    (multiple-value-bind (x2 y2) (point-position p2)
-      (multiple-value-bind (x3 y3) (point-position p3)
-        (<= (abs (- (* (- x2 x1) (- y3 y2))
-                    (* (- x3 x2) (- y2 y1))))
-            precision)))))
-
 (declaim (inline square))
 (defun square (x)
   "Returns the number X squared."
   (* x x))
+
+(defun near-segment-p (point start end distance)
+  "Whether POINT is no further than DISTANCE from the line that begins at START and stops at END."
+  (multiple-value-bind (x y) (point-position point)
+    (multiple-value-bind (x1 y1) (point-position start)
+      (multiple-value-bind (x2 y2) (point-position end)
+        (let* ((dx (- x2 x1))
+               (dy (- y2 y1))
+               (length (+ (square dx) (square dy)))
+               (along (if (zerop length)
+                          0
+                          (alexandria:clamp (/ (+ (* (- x x1) dx) (* (- y y1) dy)) length) 0 1))))
+          (<= (+ (square (- x (+ x1 (* along dx)))) (square (- y (+ y1 (* along dy)))))
+              (square distance)))))))
 
 ;;; Return the Euclidean distance between two points.
 (declaim (inline distance*))
@@ -1723,12 +1729,15 @@ and RADIUS2-DY"
             cx2 cy2
             qx2 qy2)))
 
-(defun polygonalize-bezigon (coords &key (precision *polygonalize-precision*))
-  (labels ((%polygonalize (p0 p1 p2 p3)
+(defvar *curve-tolerance* 1/8)
+
+(defun polygonalize-bezigon (coords &key (tolerance *curve-tolerance*))
+  "The coordinates of lines that are nowhere further than TOLERANCE from the curves."
+  (labels ((%polygonalize (p0 p1 p2 p3 depth)
              "Convert a cubic bezier segment to a list of line segments."
-             (if (and (colinear-approximate-p p0 p1 p2 precision)
-                      (colinear-approximate-p p1 p2 p3 precision)
-                      (colinear-approximate-p p0 p1 p3 precision))
+             (if (or (= depth 12)
+                     (and (near-segment-p p1 p0 p3 (* 4/3 tolerance))
+                          (near-segment-p p2 p0 p3 (* 4/3 tolerance))))
                  (list p3)
                  (let* ((p01 (part-way p0 p1 0.5))
                         (p12 (part-way p1 p2 0.5))
@@ -1736,13 +1745,13 @@ and RADIUS2-DY"
                         (p012 (part-way p01 p12 0.5))
                         (p123 (part-way p12 p23 0.5))
                         (p0123 (part-way p012 p123 0.5)))
-                   (nconc (%polygonalize p0 p01 p012 p0123)
-                          (%polygonalize p0123 p123 p23 p3))))))
+                   (nconc (%polygonalize p0 p01 p012 p0123 (1+ depth))
+                          (%polygonalize p0123 p123 p23 p3 (1+ depth)))))))
     (loop with points = (coord-seq->point-seq coords)
           with start = (first points)
           for (p0 p1 p2 p3) on points by #'cdddr
           while p3
-          appending (%polygonalize p0 p1 p2 p3) into result
+          appending (%polygonalize p0 p1 p2 p3 0) into result
           finally (return (expand-point-seq (list* start result))))))
 
 (defmacro define-commutative-method (name (region-a region-b) &body body)
