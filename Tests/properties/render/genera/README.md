@@ -1,7 +1,7 @@
-# Edges at one half, and the origin of tab stops
+# Edges at one half, and tabs
 
-What CLIM 72.0 on Genera 8.5 answered to two probes, each run once. Nothing runs them
-automatically. Both draw into a pane of their own and read the result; they need no input.
+What CLIM 72.0 on Genera 8.5 answered to three probes, each run once. Nothing runs them
+automatically. All draw into a pane of their own and read the result; they need no input.
 
 ## half-edges
 
@@ -61,3 +61,21 @@ the marks drawn there. Characters are 8 wide in the default style.
 So tab stops count from the begin of the indented part or of the cell, not from the pane.
 
 Not asked: a second indented line, nested indentation, a first cell.
+
+## filled-tabs
+
+Whether `filling-output` breaks a line after a tab. Run like `tab-origin`. A second word of 64 does
+not fit behind `aaa` and the character between them. The answers are the width of that word, the place
+where it would start, the height of a line, the cursor afterwards and the edges of the records.
+
+| Between the words | Break characters | Cursor | Broken |
+|---|---|---|---|
+| tab | default | 0,28 | no, one record from 0 to 128 |
+| tab | space and tab | 64,14 | yes |
+| space | default | 64,14 | yes |
+| space | space and tab | 64,14 | yes |
+
+So only the space is a break character by default, as in Franz. The first text is one word that is wider
+than the line of 96. It gets a line of its own, and the line is ended behind it.
+
+Not asked: text or a line break after such a word.

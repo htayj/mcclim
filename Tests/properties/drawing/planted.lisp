@@ -262,6 +262,40 @@
     (declare (ignore tolerance))
     (call-original cx cy a b theta start end filled :tolerance (/ 25/2 (max a b)))))
 
+(define-planted-defect drawing.bitmaps-begin-with-the-highest-bit
+    (:suite :mcclim.properties.drawing :function climi::write-xbm)
+  (lambda (array stream)
+    (destructuring-bind (height width) (array-dimensions array)
+      (let ((mirrored (make-array (list height width) :initial-element 0)))
+        (dotimes (y height)
+          (dotimes (x width)
+            (let ((other (+ (* 8 (floor x 8)) (- 7 (mod x 8)))))
+              (when (< other width)
+                (setf (aref mirrored y other) (aref array y x))))))
+        (call-original mirrored stream)))))
+
+(define-planted-defect drawing.pictures-are-written-opaque
+    (:suite :mcclim.properties.drawing :function climi::convert-to-opticl-img)
+  (lambda (array)
+    (let ((image (call-original array)))
+      (dotimes (y (array-dimension image 0) image)
+        (dotimes (x (array-dimension image 1))
+          (setf (aref image y x 3) 255))))))
+
+(define-planted-defect drawing.pixmaps-lose-low-bits-of-colors
+    (:suite :mcclim.properties.drawing :function climi::xpm-color-name)
+  (lambda (ink)
+    (let ((name (call-original ink)))
+      (if (string= name "None")
+          name
+          (format nil "#~C~C~C" (char name 1) (char name 5) (char name 9))))))
+
+(define-planted-defect drawing.pictures-get-the-size-that-the-file-names
+    (:suite :mcclim.properties.drawing :function climi::check-picture-size)
+  (lambda (width height least-length length)
+    (declare (ignore width height least-length length))
+    nil))
+
 (define-planted-defect drawing.broken-picture-without-a-cause
     (:suite :mcclim.properties.drawing :function climi::unreadable-bitmap-file)
   (lambda (pathname cause)

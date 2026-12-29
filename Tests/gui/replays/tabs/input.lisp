@@ -27,6 +27,8 @@
   (wait-for-log "COPIED")
   (unless (equal '("97" "9" "98" "99" "100" "END") (words-after "COPIED"))
     (error "The tab was not copied"))
+  (key "F5")
+  (check-place "DREI")
   (key "F4")
   (check-place "INPUT")
   (settle)

@@ -202,6 +202,23 @@ and raster images are for output.
     from a string, and `red 3` gave `red wine`.
   - Now: the longest choice counts, and each of its words may be abbreviated. `red 3` is an error, as
     when it is typed. Do: write all the words of the choice.
+- **Text that nothing reads is an error.** (G)
+  - Before: `Number 3 x` ran the command with 3, and the rest of the typed line was dropped without a
+    word. So `Last red wine` ran with `red` if that was a choice too.
+  - Now: the error names the rest, the line stays, and the cursor stands at the rest. This holds for
+    commands and for a single `accept` on a window; a field of a dialog turns red. Blanks at the end
+    are fine. A delimiter that the program declared still ends the value.
+  - One blank behind the comma of a list may be typed now, as it may stand in a string: `red, blue`.
+  - Do: accept what may follow with another argument, or give `accept` a delimiter.
+    `accept-from-string` still leaves the rest and returns its position.
+- **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
+  With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
+  characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
+  at the end of the input no longer make it `red wine`, and a blank behind a blank completes nothing.
+  The words may be abbreviated: with the commands `Set` and `Setup Foo`, `set foo` is `Setup Foo`, typed
+  and in a string. A string that fits several choices is an error, also at the end of the input.
+  Do: give `:partial-completers '(#\Space)` to `complete-input` or `completing-from-suggestions` in
+  your own types if their choices have blanks. Without it a blank still ends the choice.
 - **`accept` on a string stream stops at the end of the line** and leaves the newline or the delimiter
   in the stream. (G) Do: read that character before you read on with other functions.
 - **Types of what is presented without a type.** (G) Lists and vectors have the type `expression`, not
@@ -368,6 +385,11 @@ and raster images are for output.
   stream, no transformation, and the region of the repaint as its clipping region. Nothing it draws
   is recorded, also if you call `handle-repaint` yourself. Do: set the options that it needs in the
   method.
+- **The highlighting of a presentation moves and goes with it.** It stayed where it was when the
+  presentation moved or was deleted, by a redisplay or by the program. What your own
+  `highlight-presentation` method draws for a presentation with `:single-box` now moves as a whole,
+  also a part that points somewhere else, and is taken out with the presentation. Do: remove code
+  that ends the highlighting before a move, or that erases it afterwards.
 - **What the body of `with-drawing-options` sets on the medium is undone at its end.** Do: set it
   outside if it shall last.
 - **`draw-design` applies `:transformation` after the design's own transformation.** (S)
@@ -419,6 +441,13 @@ and raster images are for output.
 
 ## Ports
 
+- **`move-sheet` puts the inside of an open window at the place,** also under a window manager. (own)
+  - Before: on CLX the place was that of the whole window, while the sheet reported that of its inside.
+  - Now: moving a window to the place that it reports changes nothing. `:left` and `:top` of a new frame
+    are still for the whole window with its title.
+  - Do: take out what you subtracted for the title. A program that saves the place of its window opens
+    the frame first and then moves it there. As `:left` and `:top` the saved place would be off by the
+    title each time.
 - **`destroy-port` ends the frames of the port.** (F)
   - Before: they stayed on the dead port with their frame manager, and a running one waited for ever.
   - Now: every frame ends `:disowned`, without a frame manager. `run-frame-top-level` returns in the
@@ -434,6 +463,9 @@ and raster images are for output.
 - **The frame manager of an ended port takes no frames.** (own) `adopt-frame`, and
   `make-application-frame` with this `:frame-manager`, signal `climi::port-is-terminated`. Do: ask
   `find-frame-manager` again, and do not keep a frame manager longer than its port.
+- **`find-port` with an SVG server path that is in use gives the same port.** (own) It made a new one
+  each time. `with-output-to-drawing-stream` has a port of its own for each output, as before. Do:
+  nothing, unless you drew several outputs at once on ports from `find-port`.
 
 ## Threads
 
@@ -656,10 +688,13 @@ and raster images are for output.
     drew it as a letter of the font: a box or nothing.
   - Now: `text-size` and `draw-text*` count from the start of the string. Text on a stream counts from its
     left margin, so from the indentation in `indenting-output` and from the edge of the cell in a table.
-    The tab is one character in the text record, and copied text has a tab in it.
+    The tab is one character in the text record, and copied text has a tab in it. Drei has the same
+    stops, unless its view was given others.
   - `filling-output` breaks lines only after spaces. Do: give `:break-characters '(#\space #\tab)` if it
     shall also break them after tabs. Text that wraps by itself with `:wrap*` breaks after both.
   - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.
+- **All lines of a turned text run in the same direction,** that of the first one. (own) Before, each line
+  rounded its own direction, so they could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
 - The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
   - Before: it was the place of the right edge. Lines in an indentation were narrower by it, and all lines
@@ -743,6 +778,8 @@ and raster images are for output.
 - A window appears straight in the place its frame gives. It appeared at 0 0 before and then moved.
   Under a window manager the place is that of the whole window with its title bar, as on CLX, no
   longer that of its contents.
+- A top-level sheet that is enabled when `sheet-adopt-child` puts it on the graft is shown at once, as on
+  CLX. Its window stayed hidden until the program enabled the sheet again. Frames are as before.
 - `raise-frame` brings a window to the front and leaves the keyboard where it is, as on CLX. Under a
   window manager it took the keyboard from the window that the user worked in.
 - The window manager holds a window to the smallest and the largest size of the layout, as on CLX. A
@@ -871,6 +908,11 @@ All are in `CLIM` unless a package is named.
 - **Callbacks:** a callback can be a list of a function and more arguments; `command-callback` runs a
   function as a command of the frame. (F)
 - **Gadgets:** `gadget-current-selection`, `bulletin-board`, `:show-as-default`, `iconic-view`. (F, S)
+- **Bitmap files:** `(write-bitmap-file pathname array &key designs format)` writes a picture and
+  `(make-bitmap-file-from-pattern pathname pattern &key format)` a pattern. The format
+  `:bitmap`, the default for writing and reading, is that of X11: before, such a file could not be read.
+  Other files are read by that default as before. (F)
+- **`palette-full-palette` and `palette-full-color`** read the condition `palette-full`. (F)
 - **Focus:** `:focus-in-callback` and `:focus-out-callback` of text fields and editors,
   `note-sheet-gain-focus`, `note-sheet-lose-focus`. (F)
 - **Package `CLIM-SILICA`,** nickname `SILICA`: 49 names for ported code, such as

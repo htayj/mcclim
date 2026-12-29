@@ -31,6 +31,23 @@
 (define-opticl-reader opticl-read-ppm-file opticl:read-ppm-file)
 (define-opticl-reader opticl-read-tiff-file opticl:read-tiff-file)
 
+(defun call-with-bitmap-output (function destination element-type)
+  "Call FUNCTION with a stream that writes to DESTINATION, which is a file or a stream."
+  (if (streamp destination)
+      (funcall function destination)
+      (with-open-file (stream destination :direction :output :if-exists :supersede
+                                          :element-type element-type)
+        (funcall function stream)))
+  destination)
+
+(defun call-with-bitmap-text-output (function destination)
+  (if (and (streamp destination)
+           (not (subtypep (stream-element-type destination) 'character)))
+      (let ((text (with-output-to-string (stream) (funcall function stream))))
+        (write-sequence (map '(vector (unsigned-byte 8)) #'char-code text) destination)
+        destination)
+      (call-with-bitmap-output function destination 'character)))
+
 (defmacro define-opticl-image-file-writer (format fn)
   `(define-bitmap-file-writer ,format (image destination)
      (let* ((width (pattern-width image))
@@ -40,11 +57,8 @@
             (array (opticl:coerce-image (convert-to-opticl-img rgba-array)
                                         'opticl:8-bit-rgba-image)))
        (declare (type opticl:8-bit-rgba-image array))
-       (if ,fn
-           (if (streamp destination)
-               (funcall ,fn destination array)
-               (opticl:write-image-file destination array))
-           (error "Cannot write image to: ~S" destination)))))
+       (call-with-bitmap-output (lambda (stream) (funcall ,fn stream array))
+                                destination '(unsigned-byte 8)))))
 
 (setf (gethash :fallback climi::*bitmap-file-readers*)
       #'opticl-read-bitmap-file)
@@ -60,6 +74,17 @@
 
 (setf (gethash :fallback climi::*bitmap-file-writers*)
       (gethash :png climi::*bitmap-file-writers*))
+
+(define-bitmap-file-writer :bitmap (image destination)
+  (call-with-bitmap-text-output (lambda (stream) (write-xbm (pattern-array image) stream))
+                                destination))
+
+(define-bitmap-file-writer :pixmap (image destination)
+  (call-with-bitmap-text-output (lambda (stream) (write-xpm image stream)) destination))
+
+(dolist (format '(:xpm :pixmap-3))
+  (setf (gethash format climi::*bitmap-file-writers*)
+        (gethash :pixmap climi::*bitmap-file-writers*)))
 
 (defun convert-to-opticl-img (array)
   (let* ((height (array-dimension array 0))
@@ -119,6 +144,12 @@
 ;;;
 ;;; Based on CLIM 2.2, with an extension permitting the definition of
 ;;; new image formats by the user.
+
+;;; It is also the default format, for files whose name says what they are.
+(define-bitmap-file-reader :bitmap (pathname)
+  (if (xbm-file-p pathname)
+      (xbm-parse-file pathname)
+      (opticl-read-bitmap-file pathname)))
 
 (define-bitmap-file-reader :xpm (pathname)
   (xpm-parse-file pathname))

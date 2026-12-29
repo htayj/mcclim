@@ -61,9 +61,11 @@ own, all at the same time. The nine subjects take about a minute and a half with
 
 | Subject | Known failures |
 |---|---|
-| `clx`, `clx-fb` | none |
-| `svg` | `port.found-again`: each output has a port of its own, which is wanted |
-| `scripted`, `null`, `sdl2`, `raster`, `ps`, `pdf` | none |
+| all | none |
+
+SVG gave each server path an id of its own, so `find-port` never found a port again. Only the path
+of an output has the id now, as the paths of PostScript and PDF have the stream. Two outputs at the
+same time, one inside of the other or in two processes, do not mix.
 
 **A destroyed port on CLX.** `destroy-port` closed the display and only then stopped the event
 process. In between that process read from a closed display and signalled an error that
@@ -184,6 +186,7 @@ image of the renderer, or from the X server. It compares each of 40 by 30 pixels
 | `backend.pixels.halves-are-rounded-up` | The same with edges on the centers of pixels | the same |
 | `backend.pixmap.output-can-be-finished` | `medium-finish-output` and `medium-force-output` on the medium of a pixmap | the same |
 | `backend.window.starts-as-its-sheet` | The window of an enabled sheet is shown, that of a disabled one is not | clx, clx-fb, sdl2 |
+| `backend.window.starts-at-its-place` | Another client sees the window of an enabled sheet shown at the place of the sheet from the start, not moved there afterwards | the same |
 | `backend.window.pixels-reach-the-screen` | The X window has the pixels of the model, read over a connection of its own. On clx-fb and sdl2 the image of the mirror has them too | the same |
 
 What they found, listed as known failures:
@@ -192,11 +195,24 @@ What they found, listed as known failures:
 |---|---|
 | raster, clx-fb, sdl2 | The renderer rounds an edge on the center of a pixel down. The rule is half up, as on CLX and on Genera, see section 2.6 of the contract. Mended, see below |
 | clx, clx-fb, sdl2 | Finishing or forcing the output to a pixmap is an error. Each has a method that takes the pixmap for a window. Mended, see below |
-| sdl2 | A top-level sheet that is enabled when it gets its window is not shown. Frames do not meet this: they enable the sheet afterwards |
+| sdl2 | A top-level sheet that is enabled when it gets its window is not shown. Frames do not meet this: they enable the sheet afterwards. Mended, see below |
+| clx, clx-fb | The window of a sheet that is enabled from the start is seen at (-5 -5) first and then moved to its place. Frames do not meet this either |
 
 Two planted defects on raster, a rectangle that is a pixel too wide and a clearing that ignores
 the clip, are caught by `backend.pixels.rectangles-are-exact`. The properties about windows have
 none, since planted defects are not checked on a display.
+
+## A window that is enabled from the start on SDL2
+
+The SDL2 methods of `realize-mirror` for top-level sheets left the window hidden also when the sheet
+was enabled. Those for menus showed it, but before the sheet's transformation had given it its place,
+so it could have jumped. Now `note-sheet-grafted-internal` has an `:after` method for the port, which
+runs when the window is made and placed, and shows it through `enable-mirror`. This also tells the
+window manager the limits of the size. Frames and menus of CLIM enable their sheets later, so
+they are not concerned.
+
+Planted defects are not checked on a display. Instead both properties ran with the old code:
+the window stayed unmapped and both failed, on their pins and on random cases.
 
 ## Finishing the output to a pixmap
 

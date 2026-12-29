@@ -2216,3 +2216,160 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
                         (not (member kind '(:point :point-inside))))
                     "painted ~S" *redisplay-painted*))
         (destroy-redisplay-stream stream)))))
+
+;;; The frame of a highlighted presentation is where the presentation is, however that has moved,
+;;; and it goes with the presentation.
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type marked-integer () :inherit-from 'integer))
+
+(define-presentation-method highlight-presentation ((type marked-integer) record stream state)
+  "A drawing of its own that is larger than the record."
+  (when (eq state :highlight)
+    (with-bounding-rectangle* (x1 y1 x2 y2) record
+      (draw-rectangle* stream (- x1 3) (- y1 2) (+ x2 6) (+ y2 4) :filled nil :ink +red+))))
+
+(define-generator gen-highlight-step () #'listp
+  (frequency
+   (3 (tuple (gen-member :lines) (gen-integer-in 0 3)))
+   (2 (tuple (gen-member :move) (gen-integer-in 0 30) (gen-integer-in 0 30)))
+   (2 (tuple (gen-member :move-group) (gen-integer-in 0 30) (gen-integer-in 0 30)))
+   (1 (tuple (gen-member :move-all) (gen-integer-in 0 30) (gen-integer-in 0 30)))
+   (1 (tuple (gen-member :unhighlight :highlight)))
+   (1 (tuple (gen-member :repaint)))))
+
+(defun find-record-if (test record)
+  (labels ((visit (record)
+             (when (funcall test record)
+               (return-from find-record-if record))
+             (climi::map-over-output-records #'visit record)))
+    (visit record)
+    nil))
+
+(defun highlighted-stream (port box type steps end)
+  "A stream with a presentation that is highlighted and moved by STEPS, and the presentation."
+  (let* ((stream (make-redisplay-stream port '(260 260)))
+         (lines 0)
+         (version 1)
+         (shown-p t)
+         (record (updating-output (stream)
+                   (dotimes (index lines)
+                     (terpri stream))
+                   (when shown-p
+                     (updating-output (stream :unique-id :group :cache-value version)
+                       (updating-output (stream :unique-id :inner :cache-value version)
+                         (format stream "above~%")
+                         (with-output-as-presentation (stream 1 type :single-box box)
+                           (write-string "present" stream))
+                         (terpri stream))))))
+         (presentation (find-record-if #'presentationp record))
+         (group (output-record-parent presentation)))
+    (flet ((move (record dx dy)
+             (let ((region (climi::copy-bounding-rectangle record)))
+               (multiple-value-bind (x y) (output-record-position record)
+                 (setf (output-record-position record) (values (+ x dx) (+ y dy))))
+               (dispatch-repaint stream region)
+               (dispatch-repaint stream (climi::copy-bounding-rectangle record))))
+           (take-out (record)
+             (delete-output-record record (output-record-parent record))
+             (dispatch-repaint stream (climi::copy-bounding-rectangle record))))
+      (highlight-output-record presentation stream :highlight)
+      (dolist (step steps)
+        (destructuring-bind (operation &rest arguments) step
+          (ecase operation
+            (:lines (setf lines (first arguments))
+             (redisplay record stream))
+            (:move (apply #'move presentation arguments))
+            (:move-group (apply #'move group arguments))
+            (:move-all (apply #'move (stream-output-history stream) arguments))
+            ((:highlight :unhighlight)
+             (highlight-output-record presentation stream operation))
+            (:repaint (dispatch-repaint stream +everywhere+))))
+        (finish-output stream))
+      (ecase end
+        (:stay)
+        (:delete (take-out presentation))
+        (:delete-group (take-out group))
+        (:rewrite (incf version)
+         (redisplay record stream))
+        (:leave-out (setf shown-p nil)
+         (redisplay record stream))
+        (:clear (window-clear stream)))
+      (finish-output stream)
+      (values stream presentation))))
+
+(defproperty redisplay.highlight.is-where-the-presentation-is
+    ((box (gen-member t nil :position :highlighting)) (type (gen-member 'integer 'marked-integer))
+     (steps (list (gen-highlight-step) :max-length 5)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (multiple-value-bind (stream presentation) (highlighted-stream port box type steps :stay)
+      (unwind-protect
+           (flet ((image-after (state)
+                    (highlight-output-record presentation stream state)
+                    (dispatch-repaint stream +everywhere+)
+                    (finish-output stream)
+                    (redisplay-image stream)))
+             (let ((highlighted-p (not (eq :unhighlight
+                                           (first (find-if (lambda (step)
+                                                             (member (first step)
+                                                                     '(:highlight :unhighlight)))
+                                                           steps :from-end t)))))
+                   (found (redisplay-image stream))
+                   (plain (image-after :unhighlight))
+                   (drawn (progn
+                            (with-output-recording-options (stream :record nil :draw t)
+                              (climi::highlight-presentation
+                               presentation (presentation-type presentation) stream :highlight))
+                            (finish-output stream)
+                            (redisplay-image stream)))
+                   (highlighted (image-after :highlight)))
+               (holds (plusp (image-diff-count plain highlighted)))
+               (when (member box '(t :highlighting))
+                 (holds (zerop (image-diff-count drawn highlighted))))
+               (holds (zerop (image-diff-count found (if highlighted-p highlighted plain))))))
+        (destroy-redisplay-stream stream)))))
+
+(defproperty redisplay.highlight.goes-with-the-presentation
+    ((box (gen-member t nil :position :highlighting)) (type (gen-member 'integer 'marked-integer))
+     (steps (list (gen-highlight-step) :max-length 3))
+     (end (gen-member :delete :delete-group :rewrite :leave-out :clear)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (flet ((image (steps)
+             (let ((stream (highlighted-stream port box type steps end)))
+               (unwind-protect (redisplay-image stream)
+                 (destroy-redisplay-stream stream)))))
+      (holds (zerop (image-diff-count (image steps)
+                                      (image (append steps '((:unhighlight))))))))))
+
+(defproperty redisplay.highlight.leaves-no-outline-in-empty-space
+    ((space (gen-integer-in 0 20)) (lines (gen-integer-in 0 3)) (shown-p (gen-member t nil)))
+    (:suite :mcclim.properties.redisplay)
+  "The outline of a group runs around the space in it, where its body draws nothing."
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((stream (make-redisplay-stream port '(120 120)))
+           (group nil)
+           (above 0)
+           (show-p t)
+           (record (updating-output (stream)
+                     (dotimes (index above)
+                       (terpri stream))
+                     (when show-p
+                       (updating-output (stream :unique-id :body :cache-value 1)
+                         (setf group (with-new-output-record (stream)
+                                       (draw-rectangle* stream 10 0 (+ 30 space) (+ 20 space)
+                                                        :ink +transparent-ink+)
+                                       (draw-rectangle* stream 12 2 28 18 :ink +red+)))
+                         (terpri stream))))))
+      (unwind-protect
+           (progn
+             (highlight-output-record group stream :highlight)
+             (finish-output stream)
+             (setf above lines show-p shown-p)
+             (redisplay record stream)
+             (finish-output stream)
+             (let ((shown (redisplay-image stream)))
+               (dispatch-repaint stream +everywhere+)
+               (holds (images-equal (redisplay-image stream) shown))))
+        (destroy-redisplay-stream stream)))))

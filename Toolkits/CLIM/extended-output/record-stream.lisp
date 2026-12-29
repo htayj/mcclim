@@ -1222,21 +1222,36 @@ is still drawing. If that one ends meanwhile, it leaves the plain options to thi
       (let ((*unrecorded-streams* (cons stream *unrecorded-streams*)))
         (call-next-method))))
 
+(defun copy-with-window-options (continuation stream)
+  (let ((options (window-options stream stream))
+        ;; What an unrecorded body has set belongs to the program and comes back.
+        (*streams-with-window-options*
+          (if (member stream *unrecorded-streams*)
+              (cons stream *streams-with-window-options*)
+              *streams-with-window-options*)))
+    (flet ((copy ()
+             (with-recording-context (stream :record nil :draw t)
+               (funcall continuation))))
+      (declare (dynamic-extent #'copy))
+      (call-with-window-options #'copy stream options))))
+
+(defun copy-in-plain-window-p (stream window-medium)
+  "Whether neither the options of STREAM nor those of its window matter for a copy."
+  (and window-medium
+       (stream-recording-p stream)
+       (plain-window-options-p (recording-medium stream) stream)
+       (plain-window-options-p window-medium stream)
+       (not (output-history-window-to-reset-p (stream-output-history stream)))))
+
 (defun invoke-with-copying-medium (continuation stream)
   (if (and (stream-drawing-p stream) (not (stream-recording-p stream)))
       (funcall continuation)
-      (let ((options (window-options stream stream))
-            ;; What an unrecorded body has set belongs to the program and comes back.
-            (*streams-with-window-options*
-              (if (member stream *unrecorded-streams*)
-                  (cons stream *streams-with-window-options*)
-                  *streams-with-window-options*)))
-        (flet ((copy ()
-                 (with-recording-context (stream :record nil :draw t)
-                   (funcall continuation))))
-          (declare (dynamic-extent #'copy))
-          (with-window-history (stream)
-            (call-with-window-options #'copy stream options))))))
+      (let ((window-medium (%sheet-medium stream)))
+        (with-window-history (stream)
+          (if (copy-in-plain-window-p stream window-medium)
+              (with-stream-context stream ((draw-p t) (save-p nil))
+                (call-with-plain-window continuation stream window-medium))
+              (copy-with-window-options continuation stream))))))
 
 (defmacro with-copying-medium ((stream) &body body)
   "Evaluate BODY with the medium of the window in place of the one that records. It has the

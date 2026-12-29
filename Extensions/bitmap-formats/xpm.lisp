@@ -346,9 +346,17 @@
      (token "cpp")
      (xpm-exit-string data index))))
 
+(defun check-picture-size (width height least-length length)
+  "Refuse a size that a file cannot have when LENGTH is left for its pixels."
+  (unless (and (typep width '(integer 1)) (typep height '(integer 1)) (<= least-length length))
+    (error "It cannot have ~D by ~D pixels." width height)))
+
 (defun xpm-parse* (data)
   (declare (type xpm-data-array data))
   (multiple-value-bind (width height ncolors cpp index) (xpm-parse-header data)
+    (unless (and (typep cpp '(integer 1 4)) (<= 0 ncolors (length data)))
+      (error "It cannot have ~D colors with names of ~D characters." ncolors cpp))
+    (check-picture-size width height (* width height cpp) (- (length data) index))
     (let ((color-hash (make-hash-table :test #'eql))
           (designs (make-array ncolors))
           (j 0))
@@ -429,7 +437,74 @@
 
 (defun xpm-parse-file (pathname)
   (with-open-file (input pathname :element-type '(unsigned-byte 8))
-    (xpm-parse-stream input)))
+    (handler-case (xpm-parse-stream input)
+      (error (cause)
+        (unreadable-bitmap-file pathname cause)))))
+
+;;; Writing
+
+(defparameter *xpm-digits*
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-")
+
+(defun xpm-code (index length)
+  (let ((base (length *xpm-digits*)))
+    (coerce (loop repeat length
+                  collect (char *xpm-digits* (mod index base))
+                  do (setf index (floor index base)))
+            'string)))
+
+(defun xpm-color-name (ink)
+  (multiple-value-bind (red green blue opacity) (clime:color-rgba ink)
+    (cond ((zerop opacity) "None")
+          ((= opacity 1)
+           (format nil "#~{~4,'0X~}"
+                   (mapcar (lambda (part) (round (* part #xffff))) (list red green blue))))
+          (t
+           (error 'unsupported-bitmap-format
+                  :format-control "A :PIXMAP file has no translucent colors. Use :PNG.")))))
+
+(defun xpm-indexed (pattern)
+  "The array of PATTERN and its designs, if they are colors, or else numbers for its pixels."
+  (if (and (typep pattern 'indexed-pattern)
+           (every (lambda (design) (typep design '(or color opacity indirect-ink)))
+                  (pattern-designs pattern)))
+      (values (pattern-array pattern) (pattern-designs pattern))
+      (let* ((pixels (pattern-array (%collapse-pattern pattern 0 0 (pattern-width pattern)
+                                                       (pattern-height pattern))))
+             (numbers (make-hash-table))
+             (array (make-array (array-dimensions pixels))))
+        (dotimes (index (array-total-size pixels))
+          (setf (row-major-aref array index)
+                (alexandria:ensure-gethash (row-major-aref pixels index) numbers
+                                           (hash-table-count numbers))))
+        (values array (mapcar #'argb32-to-ink
+                              (sort (alexandria:hash-table-keys numbers) #'<
+                                    :key (lambda (pixel) (gethash pixel numbers))))))))
+
+(defun write-xpm (pattern stream)
+  (multiple-value-bind (array designs) (xpm-indexed pattern)
+    (destructuring-bind (height width) (array-dimensions array)
+      (let* ((count (length designs))
+             (length (loop for length from 1
+                           when (<= count (expt (length *xpm-digits*) length))
+                             return length))
+             (codes (coerce (loop for index below count collect (xpm-code index length))
+                            'vector)))
+        (when (> length 3)
+          (error 'unsupported-bitmap-format
+                 :format-control "~D colors are too many for a :PIXMAP file. Use :PNG."
+                 :format-arguments (list count)))
+        (format stream "/* XPM */~%static char *image[] = {~%\"~D ~D ~D ~D\""
+                width height count length)
+        (loop for code across codes
+              for design in (coerce designs 'list)
+              do (format stream ",~%\"~A c ~A\"" code (xpm-color-name design)))
+        (dotimes (y height)
+          (format stream ",~%\"")
+          (dotimes (x width)
+            (write-string (aref codes (aref array y x)) stream))
+          (write-string "\"" stream))
+        (format stream "~%};~%")))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
