@@ -46,6 +46,9 @@
                     :initform nil)
    under over))
 
+(defmethod shown-gadget-record ((record bordered-output-record-mixin))
+  (shown-gadget-record (inner-record record)))
+
 (defgeneric make-bordered-output-record
     (stream shape record &key &allow-other-keys)
   (:documentation "Instantiates an output record of a class appropriate for the
@@ -128,7 +131,9 @@
     nil))
 
 (defclass bordered-output-record (bordered-output-record-mixin)
-  ((contents-moved-p :initform nil :accessor contents-moved-p)))
+  ((contents-moved-p :initform nil :accessor contents-moved-p)
+   (contents-offset :initform nil :accessor contents-offset
+                    :documentation "The place of the contents, as a list, seen from the border.")))
 
 (defgeneric note-contents-moved (record)
   (:documentation "Something inside RECORD has moved and the records around it were not told.")
@@ -165,9 +170,26 @@
         (when (or (/= ox1 nx1) (/= oy1 ny1) (/= ox2 nx2) (/= oy2 ny2))
           (recompute-extent-for-changed-child parent record ox1 oy1 ox2 oy2))))))
 
+(defun return-empty-contents (record)
+  "Contents without extent have forgotten their place. Put them where they were in the border RECORD.
+The records in them stay, as they know their places by themselves."
+  (let ((contents (inner-record record)))
+    (when (and (contents-offset record) (null-bounding-rectangle-p contents))
+      (destructuring-bind (dx dy) (contents-offset record)
+        (with-bounding-rectangle* (left top) record
+          (let ((x (+ left dx)) (y (+ top dy)))
+            (setf (rectangle-edges* contents) (values x y x y))
+            (set-output-record-origin contents x y)))))))
+
+(defun note-contents-offset (record)
+  (with-bounding-rectangle* (left top) record
+    (multiple-value-bind (x y) (output-record-position (inner-record record))
+      (setf (contents-offset record) (list (- x left) (- y top))))))
+
 (defun renew-border (record)
   "Draw the border again around the contents of RECORD. The records around it hear nothing."
   (setf (contents-moved-p record) nil)
+  (return-empty-contents record)
   (letf (((output-record-parent record) nil))
     (clear-output-record record)
     (%prepare-bordered-output-record record))
@@ -178,6 +200,7 @@
   (let ((contents (inner-record record)))
     (with-bounding-rectangle* (ox1 oy1 ox2 oy2) contents
       (tree-recompute-extent-aux contents)
+      (return-empty-contents record)
       (with-bounding-rectangle* (x1 y1 x2 y2) contents
         (when (or (contents-moved-p record)
                   (/= x1 ox1) (/= y1 oy1) (/= x2 ox2) (/= y2 oy2))
@@ -207,6 +230,7 @@
           (dolist (part (list under record over))
             (move part dx dy)
             (add-output-record part border)))))
+    (note-contents-offset border)
     border))
 
 (defmethod make-bordered-output-record
@@ -614,7 +638,8 @@ in it."
 (defmethod replay-output-record :after ((record basic-output-record) stream
                                          &optional region x-offset y-offset)
   (declare (ignore region x-offset y-offset))
-  (when (get-property record :highlight)
+  (when (and (get-property record :highlight)
+             (null (get-property record :highlight-record)))
     (highlight-output-record record stream :highlight)))
 
 ;;; Default OUTPUT-RECORD

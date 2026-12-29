@@ -135,12 +135,6 @@ ARRAY-DIMENSION-LIMIT."
 (deftype function-designator ()
   `(or function symbol (cons (eql setf) (cons symbol null))))
 
-(defun 2+ (x)
-  (+ x 2))
-
-(defun 2- (x)
-  (- x 2))
-
 (declaim (inline lerp unlerp))
 
 (defun lerp (v a b)
@@ -189,12 +183,8 @@ When A = B, return 0.5."
 (defmacro with-timeout-decay-loop ((timeout-var timeout) &body body)
   (once-only (timeout)
     (with-gensyms (deadline)
-      `(loop with ,deadline = (and ,timeout
-                                   (+ (get-internal-real-time)
-                                      (* ,timeout internal-time-units-per-second)))
-             for ,timeout-var = (and ,deadline
-                                     (max 0 (/ (- ,deadline (get-internal-real-time))
-                                               internal-time-units-per-second)))
+      `(loop with ,deadline = (clock-deadline ,timeout)
+             for ,timeout-var = (and ,deadline (clock-seconds-until ,deadline))
              do (progn ,@body)))))
 
 
@@ -547,9 +537,6 @@ in KEYWORDS preserved (other keywords are removed)."
 
 (defun symbol-concat (&rest symbols)
   (intern (apply #'string-concat symbols)))
-
-(defun protocol-predicate-name (name)
-  (symbol-concat name (if (find #\- (string name)) "-" "") '#:p))
 
 ;;; This macro may be used in WITH-... macros to map T to DEFAULT;
 ;;;    (with-stream-designator (medium '*standard-output*) ...)

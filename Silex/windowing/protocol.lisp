@@ -453,6 +453,22 @@ its window smaller or larger than before.")
   (:method (port sheet)
     (declare (ignore port sheet))
     nil))
+(defgeneric note-window-shown (port sheet)
+  (:documentation "Called when the window of the top-level SHEET has appeared. From now on its place
+is that of its inside, also for a window manager that puts a frame around it. Before, a place is that
+of the whole window.")
+  (:method (port sheet)
+    (declare (ignore port sheet))
+    nil))
+(defconstant +place-of-inside+ (logior 10 (ash 1 8) (ash 1 9) (ash 1 12))
+  "The first datum of the message _NET_MOVERESIZE_WINDOW from an application that gives X and Y with
+the static gravity.")
+(defgeneric window-frame-margins (port sheet)
+  (:documentation "The width at the left and the height at the top of what a window manager has put
+around the window of SHEET.")
+  (:method (port sheet)
+    (declare (ignore port sheet))
+    (values 0 0)))
 (define-accessor sheet-mirror-geometry (new-value instance))
 (defgeneric update-mirror-geometry (sheet))
 (defgeneric (setf %sheet-direct-mirror) (new-val sheet))

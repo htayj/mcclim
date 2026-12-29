@@ -504,3 +504,11 @@ b" 1)
 (define-regression input.completion.matchers-agree-with-their-models.empty
     input.completion.matchers-agree-with-their-models
   () () nil nil)
+
+(define-regression input.editor.any-description-of-a-type-fits-into-the-message.lines
+    input.editor.any-description-of-a-type-fits-into-the-message
+  (:lines "a thing of two lines") "x")
+
+(define-regression input.editor.any-description-of-a-type-fits-into-the-message.failure
+    input.editor.any-description-of-a-type-fits-into-the-message
+  (:failure "of the type") "x")

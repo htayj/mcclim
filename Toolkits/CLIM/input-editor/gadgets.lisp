@@ -248,11 +248,13 @@ line draws can reach into the line above and the line below."
                     (* (cluffer:line-number cursor) (editor-line-height gadget)))))))
 
 (defun update-gadget (sheet)
-  (change-space-requirements sheet)
-  (place-edit-cursor sheet)
-  (repaint-changed-lines sheet)
-  (let ((edit (edit-cursor sheet)))
-    (scroll-extent* sheet edit)))
+  "Show what an event has changed in SHEET, unless a callback has taken it away."
+  (when (sheet-grafted-p sheet)
+    (change-space-requirements sheet)
+    (place-edit-cursor sheet)
+    (repaint-changed-lines sheet)
+    (let ((edit (edit-cursor sheet)))
+      (scroll-extent* sheet edit))))
 
 (defmethod note-input-editor-command-executed ((sheet text-editing-gadget) type)
   (case type
@@ -262,10 +264,16 @@ line draws can reach into the line above and the line below."
                              (gadget-id sheet)
                              (gadget-value sheet)))))
 
+(defvar *unused-key-sheet* nil
+  "The sheet that gets the keys that a text gadget inside of it does not use, or NIL.")
+
 (defmethod handle-event ((sheet text-editing-gadget) (event key-press-event))
-  (if (handle-input-editor-event sheet event)
-      (update-gadget sheet)
-      (call-next-method)))
+  (cond ((handle-input-editor-event sheet event)
+         (update-gadget sheet))
+        ((and *unused-key-sheet* (sheet-ancestor-p sheet *unused-key-sheet*))
+         (handle-event *unused-key-sheet* event))
+        (t
+         (call-next-method))))
 
 (defmethod handle-event ((sheet text-editing-gadget) (event pointer-event))
   (if (handle-input-editor-event sheet event)

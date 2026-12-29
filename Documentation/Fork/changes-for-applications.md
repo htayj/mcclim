@@ -213,7 +213,8 @@ and raster images are for output.
     `accept-from-string` still leaves the rest and returns its position.
 - **The message about a wrong input is visible in a full pane, and there is a beep.** (F) So are the
   possibilities, the help and what a program writes in `with-input-editor-typeout`: the pane scrolls to
-  them, but the line with the cursor stays visible. They were below the visible part. SDL2 has no beep.
+  them, but the line with the cursor stays visible. They were below the visible part. SDL2 beeps under X11.
+  `beep` did nothing before for a stream pane, on CLX too.
 - **Messages in `with-input-editor-typeout` fit the visible width and break between words.** (own) In a
   narrow pane the last letters of each line were hidden, and words were split. Only a word that is longer
   than a line is still split. Do: give `with-end-of-line-action` in the body if lines shall not break.
@@ -228,6 +229,11 @@ and raster images are for output.
     frame or your condition to use other words or another place.
   - A failed completion is `simple-completion-error` for typed input too. It was `simple-parse-error`,
     which still is its superclass.
+  - Text that nothing reads, a keyword without a value, and a text that is none of several types, no
+    command name or no command table are other subclasses of `parse-error`. They were
+    `simple-parse-error`, so handle `parse-error`.
+- **The record of a line with a sharp corner is not larger than what is drawn.** (own) It could reach far
+  beyond the corner, and the scroll bars and the highlighting with it.
 - **A typed blank does not finish a choice or a command name if a longer one begins with it.** (own)
   With `red` and `red wine`, `red wine` can be typed now. The next prompt comes when the next
   characters show that `red` was meant; Return, Tab and a click finish as before. Blanks behind `red`
@@ -402,6 +408,11 @@ and raster images are for output.
   stream, no transformation, and the region of the repaint as its clipping region. Nothing it draws
   is recorded, also if you call `handle-repaint` yourself. Do: set the options that it needs in the
   method.
+- **The highlighting of a presentation moves and goes with it.** It stayed where it was when the
+  presentation moved or was deleted, by a redisplay or by the program. What your own
+  `highlight-presentation` method draws for a presentation with `:single-box` now moves as a whole,
+  also a part that points somewhere else, and is taken out with the presentation. Do: remove code
+  that ends the highlighting before a move, or that erases it afterwards.
 - **What the body of `with-drawing-options` sets on the medium is undone at its end.** Do: set it
   outside if it shall last.
 - **`draw-design` applies `:transformation` after the design's own transformation.** (S)
@@ -453,6 +464,21 @@ and raster images are for output.
 
 ## Ports
 
+- **`move-sheet` puts the inside of an open window at the place,** also under a window manager. (own)
+  - Before: on CLX the place was that of the whole window, while the sheet reported that of its inside.
+  - Now: moving a window to the place that it reports changes nothing. `:left` and `:top` of a new frame
+    are still for the whole window with its title.
+  - Do: take out what you subtracted for the title. A program that saves the place of its window opens
+    the frame first and then moves it there. As `:left` and `:top` the saved place would be off by the
+    title each time.
+- **A key goes to the window that has the keyboard, not to another program in the same Lisp.** Before, a
+  program that opened a window and chose the keyboard for one of its panes got the keys, even if the window
+  system had left the keyboard with another program.
+  - Now: `(setf port-keyboard-input-focus)` and `stream-set-input-focus` choose among the windows of the
+    program, with its menus and dialogs. Windows that share an event queue count as one program. The
+    release of a key goes to the pane that got its press.
+  - Do: nothing, if the window manager gives a new window the keyboard. Without a window manager, a new
+    independent frame gets keys only when the user goes to it.
 - **`destroy-port` ends the frames of the port.** (F)
   - Before: they stayed on the dead port with their frame manager, and a running one waited for ever.
   - Now: every frame ends `:disowned`, without a frame manager. `run-frame-top-level` returns in the
@@ -468,6 +494,9 @@ and raster images are for output.
 - **The frame manager of an ended port takes no frames.** (own) `adopt-frame`, and
   `make-application-frame` with this `:frame-manager`, signal `climi::port-is-terminated`. Do: ask
   `find-frame-manager` again, and do not keep a frame manager longer than its port.
+- **`find-port` with an SVG server path that is in use gives the same port.** (own) It made a new one
+  each time. `with-output-to-drawing-stream` has a port of its own for each output, as before. Do:
+  nothing, unless you drew several outputs at once on ports from `find-port`.
 
 ## Threads
 
@@ -541,6 +570,10 @@ and raster images are for output.
   If only the baseline of its line changes, a body that writes nothing but text moves and does not
   run. A body runs again if it draws, sets the cursor or the baseline, holds a presentation, a
   table or another body, or if its lines would not all move by the same distance.
+- An `updating-output` body runs again, also with the same `:cache-value`, if a body inside of it has
+  been redisplayed by itself and ends somewhere else since. Before, its next redisplay kept the text
+  behind the inner body where it was, or moved a new second line sideways. A body around a table does
+  not run again for a body inside a cell.
 - A line break in `updating-output` or in a presentation passes all that is on the line, also a border,
   graphics or larger text. It passed one line of text, and the next line was drawn over the rest.
 - After `indenting-output`, text goes on where it was, also if it ended exactly at the indentation. It
@@ -551,6 +584,19 @@ and raster images are for output.
   until it is shown.
 - What a display function draws without recording stays on an incremental pane until that place is
   painted. (G)
+- **A part of a table that you redisplay by itself moves what is around it.** `redisplay` of an
+  `updating-output` record inside a cell, or between a row and its cells, lays out every table and
+  item list around it and paints the cells and borders that move. New text could cover the next
+  cell, new cells of a row in a border landed at 0, 0, and old borders stayed on the screen. (own)
+- **A kept part with a line break or a tab in a table cell** runs again only if it starts at another
+  place in its cell. It ran at each redisplay, and by chance it could be kept when it had to run; then
+  its second line was at a wrong column. (own)
+- **A row, column or cell in a border stays where it was written.** With one line of text in the
+  border it came after the next row, column or cell that had none. The same held for a border with
+  `:move-cursor nil`, which came before text and borders written earlier on its line. (own)
+- **A border around an empty part stands at the cursor**, also on the first display: around
+  `updating-output`, a presentation, a table or a string in which nothing is written. Outside of
+  tables it was drawn in the upper left corner of the pane. (F)
 
 ## Commands and dialogs
 
@@ -588,6 +634,15 @@ and raster images are for output.
   an argument. There was no key for it. (F)
 - The abort gesture leaves only the field while one is edited, and a second press leaves the dialog, as Cancel
   does. It had no effect outside of a field. (S, F)
+- The keys of OK and Cancel in a dialog, Control-[ and Control-], work while a field is edited too, also
+  in a text gadget. They did nothing there. OK takes the text of the field first, and the dialog is
+  refused if it cannot be read. Cancel throws the text away. A command of yours on the same key comes
+  first and works as before. Any other key that a text gadget does not use goes to its dialog.
+- With `:align-prompts`, a field in a cell of a table of your own has its prompt beside it. The prompt and
+  the field were drawn over each other.
+- A dialog field with the view `pop-up-menu-view` took no completion with a `:value-key`. A field without a
+  value, or with one that is no choice, is blank and no longer shows the first choice. Its menu can be closed
+  without a choice, and the field keeps its value. (own)
 - `menu-choose-command-from-command-table` shows the menu in the order of the table, with its dividers and
   its `:function` items. All submenus came last, below headings that could be chosen. A disabled command is
   inactive. The answer is always a command, `(com-plain)` and no longer `com-plain`, and arguments that are
@@ -634,6 +689,9 @@ and raster images are for output.
 - A slider shows a new minimum or maximum at once. (own)
 - A slider without `:value` starts at 0, or at the end of its range that is nearer to 0. The value was
   `nil`, and drawing the slider was an error. (own; Genera and Franz start at 0 also outside the range)
+- An output record can be the label of a gadget, like a pattern or a pixmap. A toggle button is at
+  least as high as its indicator, also with a low picture as its label. (own)
+- A picture as the label of an inactive gadget is faded. It was drawn twice in its full colours. (F)
 - A label of `nil` is no label, and a tab page with the title `nil` has none. (F) Both showed `NIL`.
 - The default button of a dialog has a heavy border. (S)
 - If a frame has a `:background`, the edges and scroll bars of its panes are shades of it.
@@ -643,6 +701,9 @@ and raster images are for output.
 - Escape closes the open list of an option pane and keeps the value. Before, no key closed it. (own)
 - A slider and an option pane count the small steps of the wheel. With `:number-of-quanta` a step goes
   to the next quantum; without, it is 1, or a tenth of the range if that is less.
+- The wheel scrolls a pane by whole pixels, as its scroll bars do, and what is left of a pixel goes to the
+  next step. What stays in view is then copied and not drawn again. If a program has scrolled the pane to
+  a part of a pixel, the first step ends that. `scroll-extent` still goes where you say. (own)
 - The head of an unfilled arrow has the size of `:head-length` and `:head-width`. (S, F) It grew with the
   thickness of the line. Do: give larger values if you want the old size with thick lines.
 - Twenty columns of a text field are up to 20 pixels narrower with TrueType fonts.
@@ -657,6 +718,9 @@ and raster images are for output.
 
 - `immediate-sheet-input-mixin` has an event queue. Dispatch still handles events at once. (S)
 - Without multiprocessing, `event-read-with-timeout` delivers a timer due before the time limit.
+- A wait with a time limit and a timer never end before their time. They could end up to a tick of
+  the kernel early, 1 to 4 ms, and the clock of the event queues lost precision while the program ran:
+  after ten days a timer of 7 ms came at once, and a wait of 7 ms took up to 66 ms.
 - Counts such as Meta-5 repeat motion and deletion. (G)
 - The input cursor is as high as its line.
 - A cursor whose `cursor-visibility` is `:off` is not drawn. It was dark grey before, for example in
@@ -673,6 +737,14 @@ and raster images are for output.
 - An edge exactly on the center of a pixel goes to the next pixel to the right or below on SDL2 and in
   raster images, as on CLX. This holds for filled shapes, cleared areas, clipping regions, patterns and the
   origin of a text. So a rectangle from 0.5 to 8.5 has pixels 1 to 8. (G)
+- Level and upright lines and the outlines of upright rectangles have whole pixels on SDL2 and in raster
+  images, as on CLX. (G)
+  - Before: a line of thickness 1 at a whole place was two gray rows, and one of thickness 3 had a gray
+    row on each side.
+  - Now: it is one black row. The place is rounded, a half goes up, and a thickness that is not whole is
+    rounded too, to 1 at least. So are the lengths of dashes.
+  - A path with a slanted segment is smooth as before, and so is all in a pane with a scaling.
+  - A line that is drawn over in the color of the background is gone. It left a gray trace.
 - A pattern scaled to half its size shows the first of each two columns and rows on SDL2 and in raster
   images, as on CLX, not the second. (own)
 - `medium-finish-output`, `medium-force-output` and `with-output-buffered` work on the medium of a pixmap.
@@ -690,10 +762,20 @@ and raster images are for output.
     drew it as a letter of the font: a box or nothing.
   - Now: `text-size` and `draw-text*` count from the start of the string. Text on a stream counts from its
     left margin, so from the indentation in `indenting-output` and from the edge of the cell in a table.
-    The tab is one character in the text record, and copied text has a tab in it.
+    The tab is one character in the text record, and copied text has a tab in it. Drei has the same
+    stops, unless its view was given others.
   - `filling-output` breaks lines only after spaces. Do: give `:break-characters '(#\space #\tab)` if it
     shall also break them after tabs. Text that wraps by itself with `:wrap*` breaks after both.
   - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.
+- **Text is level in turned and mirrored coordinates** unless it has a target or `:transform-glyphs`. (G, S, F)
+  - Before: its direction was turned too, but in steps of 45 degrees, and it could change when the text
+    moved by a part of a pixel.
+  - Now: only the place is transformed. With `:toward-x` and `:toward-y` text runs exactly toward the
+    transformed target.
+  - Do, if text shall be slanted: give a target, or `:transform-glyphs t` if its letters shall also be
+    scaled.
+- **All lines of a turned text run in the same direction,** that of the first one. (own) Before, each line
+  rounded its own direction, so they could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
 - The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
   - Before: it was the place of the right edge. Lines in an indentation were narrower by it, and all lines
@@ -806,12 +888,16 @@ and raster images are for output.
   1 of 100 ends while it was drawing. The ports delay the end by two seconds at most, or by four
   if another process than the main one calls `exit`, for example if the server does not answer. A
   frame that calls `exit` leaves its top level before that, without this limit.
+- A top-level sheet that is enabled when `sheet-adopt-child` puts it on the graft appears straight in its
+  place. It appeared at -5 -5 before and then moved. Frames are as before.
 - A window that gets a new width and height is laid out once. It had the new width with the old height
   in between.
 - The window manager hears the limits of a new layout at once. It kept to those of the old one, unless
   the window changed its size.
 - Pixmaps of patterns that are collected are freed.
 - Clipping to a rectangle covers the same pixels as filling it.
+- A line whose first pixel inside of a clipping region lies just behind its bounds is shown at once, for
+  example one of thickness 1 at 20.5 with a clip from 21. It appeared only when the whole pane was painted.
 - A program can give its window any size, also under a window manager that keeps to limits.
 - Text can have any size. A character with more than about 256,000 pixels was an error, for example at
   a size of 430. The same holds for `mcclim-freetype` from about 64,000 pixels.
@@ -842,6 +928,13 @@ and raster images are for output.
 All are in `CLIM` unless a package is named.
 
 - **`clim-extensions:keyboard-event-repeat-p`** is true for a press that comes because the key is held. (own)
+  It is also true for the first press of a key that was down before the keyboard came to the window. SDL2
+  can tell that only on X11, not on Wayland.
+- **`clim-extensions:sheet-wants-key-events-p`** (own): a pane whose method returns true gets a press and a
+  release on SDL2 also for a key that comes as text. The text follows its press as a
+  `window-ime-commit-event`. Take letters only from the texts. The name and the character of a press can be
+  those of another layout. CLX has no text input, so there the letter is in the press.
+- **`clim-extensions:port-discard-composition`** gives up a text that an input method has begun. (own)
 - **Setters that show at once:** `(setf gadget-label)`, `(setf pane-foreground)`,
   `(setf pane-text-style)`, `(setf stream-output-history)`, `(setf gadget-active-p)`,
   `(setf gadget-orientation)`, `(setf displayed-output-record-ink)`, `(setf clim-silica:gadget-editable-p)`,
@@ -889,10 +982,52 @@ All are in `CLIM` unless a package is named.
   true for `raising`, `lowering` and `bordering`. Franz makes the pane inside larger instead.
 - **The face `(:bold :italic)` can also be written `(:italic :bold)`, `:bold-italic` or
   `(:bold-italic)`,** as on Genera. All give the same text style, and `text-style-components` always
-  returns `(:bold :italic)`. In PostScript and PDF the other three were roman.
+  returns `(:bold :italic)`. In PostScript and PDF the other three were roman. A program that puts
+  fonts of its own into `mcclim-truetype:*families/faces*` must use the key `(:bold :italic)`; an
+  entry under `(:italic :bold)` is no longer found.
 - **A text style without a font gets a warning in PostScript, PDF and SVG.** Its text is still drawn, in
   another font, and `text-style-mapping-exists-p` is false for it in PostScript and PDF. The CLX port
   for the fonts of the X server signals an error for an unknown face.
+- **`:output-record` of a stream pane** takes the name of a class, or a class, as in the specification.
+  A finished output history works as well. Its stream is set by the pane; the first `window-clear` was
+  an error. (S, F)
+- **The prompt of `accept-values-command-button` can be a form that draws the button,** as in the
+  specification. It runs when the button is drawn, with the stream variable bound to the stream of the
+  button, not while the body runs. It was evaluated at once, and its value had to be a string or a
+  function; a form that returns one of these and draws nothing works as before. (S, F)
+- **A dialog within a pane whose first display fails** leaves no gadgets on the pane.
+- **A menu shows all output of its drawer** in `menu-choose-from-drawer`, also a last line without an
+  end. That line was missing and did not count for the size, and `with-room-for-graphics` writes in
+  such a line. (F)
+- **The body of `accepting-values` runs again after each change of a field and after each command
+  button,** as in the specification, so a drawing or a text in it follows the fields. Only the field
+  itself was displayed again. With `:resynchronize-every-pass`, and after a button with
+  `:resynchronize`, it runs twice. A body must be able to run at any time. (S)
+  What is slow in the body is felt at every change, in a text gadget at every key: compute it
+  outside, or keep it from one run to the next.
+- **A gadget that a kept `updating-output` body shows stays the same gadget when it moves,** also in a
+  table. It was made again at each redisplay of the table and lost the keyboard and its state. In a
+  dialog a text gadget keeps its cursor and its selection when another field changes. With
+  `:align-prompts` it was taken away after the first change, and typing into it failed. A gadget is
+  still made again if it has a border and the text before it on its line gets another height.
+- **Radio boxes and check boxes in a dialog show what the `:printer` of their type draws,** as in Franz,
+  also a drawing. They showed the names. The printer draws in the foreground of the button. Their
+  buttons also have the `:background`, `:foreground` and `:text-style` that you give the view; only
+  the space around them had these. Option panes and list panes still show the names. (F)
+- **A dialog can end with a default that is not of the type of its field,** as long as the user leaves it
+  alone, like `accept` outside of a dialog. That includes `:default nil`, as in Franz. The label turned
+  red and the dialog could only be cancelled. A program that needs a value checks for `nil`, or leaves
+  `:default` out: a field without a default must still be filled. What the user types is checked as
+  before. (F)
+- **A dialog that cannot end says why.** Above its buttons is a line with the first field that is wrong,
+  such as "Number: a value is missing", until that field is changed. The field is scrolled into view and
+  gets the keyboard if it reads keys. The fields only turned red. A method of `display-invalid-queries` replaces this.
+- **`:text-style` of `menu-choose`** can be a list, and its family is the one of the items. They were
+  always sans serif. `:label` can be a list of the text and `:text-style`. (F)
+- **`:orientation` of a slider view** counts in a dialog. (F)
+- **`present` takes a view as `accept` does:** also the name of a class, or a list of one and its
+  options. (F)
+- **`stream-set-cursor-position`** works on the stream of `accepting-values`. (F)
 - **An option pane without `:items`** can be laid out. It was an error. (F)
 - **`:label` of an option pane** is taken and is its `gadget-label`. It is not shown. (G, F)
 - **A graft makes pixmaps and menus:** `with-output-to-pixmap`, `allocate-pixmap` and
@@ -914,6 +1049,13 @@ All are in `CLIM` unless a package is named.
 - **`palette-full-palette` and `palette-full-color`** read the condition `palette-full`. (F)
 - **Focus:** `:focus-in-callback` and `:focus-out-callback` of text fields and editors,
   `note-sheet-gain-focus`, `note-sheet-lose-focus`. (F)
+- **Timers of commands:** `(clime:make-command-timer frame command :delay 1 :interval 5)` executes a
+  command of a running frame after a delay and then again after each interval, and returns a timer
+  that `clime:delete-timer` stops. (G, F) Name and arguments are as on Genera and in Franz CLIM. The
+  rules are our own: a timer that is stopped runs nothing more, also no command that waits already;
+  the end of the frame stops its timers; at most one command of a timer waits at a time; and a
+  disabled command is left out while the timer goes on.
+- **A method on `read-frame-command` may have `&key` alone,** without `stream`. (F) It did not load.
 - **Package `CLIM-SILICA`,** nickname `SILICA`: 49 names for ported code, such as
   `silica:standard-sheet`, `silica:pane-contents` and `silica:viewport-contents-extent`. (G, F)
 - **Progress:** `noting-progress`, `note-progress`, `dolist-noting-progress`. (G)

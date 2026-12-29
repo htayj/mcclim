@@ -120,21 +120,20 @@
   (check-type type (member :one-of :some-of))
   (call-changing-gadget pane (gadget-indicator-type pane) type #'call-next-method))
 
+(defun toggle-button-indicator-size (pane)
+  (let ((text-style (pane-text-style pane)))
+    (+ (text-style-ascent text-style pane) (text-style-descent text-style pane))))
+
 (defmethod compose-space ((pane toggle-button-pane) &key width height)
   (declare (ignore width height))
-  (let ((sr (compose-label-space pane)))
-    (space-requirement+*
-     (space-requirement+* sr
-                          :min-width  (* 3 (pane-x-spacing pane))
-                          :width      (* 3 (pane-x-spacing pane))
-                          :max-width  +fill+
-                          :min-height (* 2 (pane-y-spacing pane))
-                          :height     (* 2 (pane-y-spacing pane))
-                          :max-height +fill+)
-     :min-width (space-requirement-height sr)
-     :width     (space-requirement-height sr)
-     :min-height 0
-     :height 0)))
+  (let* ((indicator (toggle-button-indicator-size pane))
+         (sr (compose-label-space pane))
+         (width (+ indicator (* 3 (pane-x-spacing pane))))
+         (height (+ (max 0 (- indicator (space-requirement-height sr)))
+                    (* 2 (pane-y-spacing pane)))))
+    (space-requirement+* sr
+                         :min-width width :width width :max-width +fill+
+                         :min-height height :height height :max-height +fill+)))
 
 (defgeneric draw-toggle-button-indicator (gadget type value x1 y1 x2 y2)
   (:method ((gadget toggle-button-pane) (type (eql :one-of)) value x1 y1 x2 y2)
@@ -170,13 +169,12 @@
   (when (sheet-grafted-p pane)
     (with-bounding-rectangle* (x1 y1 x2 y2 :center-y cy) (sheet-region pane)
       (draw-rectangle* pane x1 y1 x2 y2 :ink (effective-gadget-background pane))
-      (let* ((as (text-style-ascent (pane-text-style pane) pane))
-             (ds (text-style-descent (pane-text-style pane) pane)) )
+      (let ((size (toggle-button-indicator-size pane)))
         (multiple-value-bind (tx1 ty1 tx2 ty2)
             (values (+ x1 (pane-x-spacing pane))
-                    (- cy (/ (+ as ds) 2))
-                    (+ x1 (pane-x-spacing pane) (+ as ds))
-                    (+ cy (/ (+ as ds) 2)))
+                    (- cy (/ size 2))
+                    (+ x1 (pane-x-spacing pane) size)
+                    (+ cy (/ size 2)))
           (draw-toggle-button-indicator pane (toggle-button-indicator-type pane) (gadget-value pane)
                                         tx1 ty1 tx2 ty2)
           (if (gadget-active-p pane)
@@ -1261,14 +1259,6 @@ Returns two values, the item itself, and the index within the item list."
         (let ((item (elt (list-pane-items pane) index)))
           (meta-list-pane-call-presentation-menu pane item))))))
 
-(defun generic-list-pane-scroll (pane amount)
-  (let ((new-origin (+ (items-origin pane) amount)))
-    (when (and (>= new-origin 0)
-               (<= (+ new-origin (visible-items pane))
-                   (generic-list-pane-items-length pane)))
-      (setf (items-origin pane) new-origin)
-      (dispatch-repaint pane +everywhere+))))
-
 (defun meta-list-pane-call-presentation-menu (pane item)
   (let ((ptype (funcall (list-pane-presentation-type-key pane) item)))
     (when ptype
@@ -1442,10 +1432,6 @@ if INVOKE-CALLBACK is given."))
   (draw-line* pane x y1 (1+ x) y1 :ink highlight-color)
   (draw-line* pane x (1+ y0) x (1- y1) :ink shadow-color)
   (draw-line* pane x y0 (1+ x) y0 :ink shadow-color))
-
-(defun generic-option-pane-text-size (pane)
-  (text-size pane (slot-value pane 'current-label)
-             :text-style (pane-text-style pane)))
 
 (defun draw-vertical-arrow (sheet x0 y0 direction)
   (assert (or (eq direction :up)
@@ -1755,6 +1741,9 @@ if INVOKE-CALLBACK is given."))
 
 (defmethod initialize-instance :after ((record gadget-output-record) &key x y)
   (setf (output-record-position record) (values x y)))
+
+(defmethod shown-gadget-record ((record gadget-output-record))
+  record)
 
 (defmethod note-output-record-got-sheet ((record gadget-output-record) sheet)
   ;; The sheet may be already adopted by INVOKE-WITH-OUTPUT-AS-GADGET, but it

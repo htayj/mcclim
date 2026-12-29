@@ -767,6 +767,9 @@ is the record of all the input if there is one chunk only, or an edit since it w
   (update-sheet-ime-position self))
 
 
+(defvar *editor-key-function* nil
+  "A function of a gesture that comes before the editor, and returns true if it has taken it.")
+
 (defmethod stream-process-gesture
     ((stream standard-input-editing-stream) gesture type)
   (declare (ignore type))
@@ -781,6 +784,8 @@ is the record of all the input if there is one chunk only, or an edit since it w
          nil)
         ((possibilities-gesture-p gesture)
          (display-accept-help stream :possibilities "")
+         nil)
+        ((and *editor-key-function* (funcall *editor-key-function* gesture))
          nil)
         (t
          (handle-input-editor-event stream gesture))))
@@ -958,13 +963,6 @@ at once."
             (if (cursor<= edit-cursor scan-cursor)
                 (handle-real-gesture)
                 (handle-scan-gesture))))))
-
-(defun scan-next-item (stream)
-  (let ((scan (find-cursor stream :scan))
-        (edit (find-cursor stream :edit)))
-    (if (cursor<= edit scan)
-        nil
-        (smooth-forward-item scan))))
 
 (defun scan-peek-item (stream)
   (let ((scan (find-cursor stream :scan))

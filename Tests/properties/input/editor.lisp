@@ -1507,6 +1507,35 @@ and right edge."
 (defun input-message (type typed)
   (format nil "~{~A~^ ~}" (mapcar #'first (input-message-rows type typed 3000))))
 
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (define-presentation-type input-described (kind)
+    :inherit-from t))
+
+(define-presentation-method accept ((type input-described) stream (view textual-view) &key)
+  (input-not-of-required-type (read-token stream) type))
+
+(define-presentation-method describe-presentation-type
+    ((type input-described) stream plural-count)
+  (declare (ignore plural-count))
+  (ecase kind
+    (:lines (format stream "~%a thing~%~%  of two lines~%"))
+    (:presentation (with-output-as-presentation (stream 1 'integer)
+                     (write-string "a presented thing" stream)))
+    (:drawing (draw-rectangle* stream 0 0 10 10))
+    (:nothing)
+    (:failure (error "This description fails."))))
+
+(defproperty input.editor.any-description-of-a-type-fits-into-the-message
+    ((description (gen-member '(:lines "a thing of two lines") '(:presentation "a presented thing")
+                              '(:drawing "of the type") '(:nothing "of the type")
+                              '(:failure "of the type")))
+     (text (gen-member "x" "12")))
+    (:suite :mcclim.properties.input :cost :light)
+  (destructuring-bind (kind words) description
+    (let ((lines (mapcar #'first (input-message-rows `(input-described ,kind) text 3000))))
+      (holds (= 2 (length lines)))
+      (holds (search (format nil "\"~A\" is not ~A" text words) (first lines))))))
+
 (define-condition input-own-error (parse-error) ())
 
 (define-presentation-type-abbreviation input-own () '(and string (satisfies input-own-p)))

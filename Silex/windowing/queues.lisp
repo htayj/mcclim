@@ -46,40 +46,43 @@
 (defclass schedule-mixin ()
   ((schedule-time :initform nil
                   :accessor event-schedule-time
-                  :documentation "The next time an event should be scheduled.")
+                  :documentation "The CLOCK-TIME of the next event in the schedule.")
    (schedule :initform nil
              :accessor schedule-queue
              :documentation "Time ordered queue of events to schedule."))
   (:documentation "Experimental timer event extension."))
 
-(declaim (inline now compute-decay))
-(defun now ()
-  (/ (get-internal-real-time)
-     #.(float internal-time-units-per-second)))
-
-;; Given two alarm times compute remaining time (in seconds). If both times are
-;; NIL returns NIL.
+;; Given two alarm times, as CLOCK-TIME has them, compute remaining time (in seconds).
+;; If both times are NIL returns NIL.
 (defun compute-decay (time-1 time-2)
-  (cond ((and time-1 time-2) (max 0 (- (min time-1 time-2) (now))))
-        (time-1              (max 0 (- time-1 (now))))
-        (time-2              (max 0 (- time-2 (now))))
+  (cond ((and time-1 time-2) (clock-seconds-until (min time-1 time-2)))
+        (time-1              (clock-seconds-until time-1))
+        (time-2              (clock-seconds-until time-2))
         (t                   nil)))
+
+;;; Once the garbage collector has moved a cell to an old generation, everything that can be reached from
+;;; it stays, also after the cell has left its queue. So a cell that is taken leads nowhere.
+(defun detach-cell (cell)
+  "Cut CELL, which has left its list, off from the cells after it, and return its element."
+  (setf (cdr cell) nil)
+  (first cell))
 
 ;; Inject the scheduled events that are due into the queue.
 (defgeneric check-schedule (queue)
   (:method ((queue schedule-mixin))
     (when-let ((schedule-time (event-schedule-time queue)))
-      (loop with now = (now)
+      (loop with now = (clock-time)
             while (and schedule-time (>= now schedule-time))
-            do (let ((entry (pop (schedule-queue queue)))
-                     (next-entry (first (schedule-queue queue))))
-                 (setf schedule-time (and next-entry (schedule-entry-time next-entry))
+            do (let* ((cell (schedule-queue queue))
+                      (next-entry (second cell)))
+                 (setf (schedule-queue queue) (rest cell)
+                       schedule-time (and next-entry (schedule-entry-time next-entry))
                        (event-schedule-time queue) schedule-time)
-                 (queue-append queue (schedule-entry-event entry)))))))
+                 (queue-append queue (schedule-entry-event (detach-cell cell))))))))
 
 (defmethod queue-schedule ((queue schedule-mixin) event delay)
   (with-slots (schedule) queue
-    (let* ((alarm (+ (now) delay))
+    (let* ((alarm (clock-deadline delay))
            (entry (make-schedule-entry alarm event)))
       (cond ((null schedule) ; no other events scheduled
              (push entry schedule)
@@ -118,10 +121,24 @@
             (setf (cdr (queue-tail queue)) (cons item nil)))))
 
 (defun %queue-read (queue)
-  (let ((res (pop (queue-head queue))))
-    (when (null (queue-head queue))
+  (when-let ((cell (queue-head queue)))
+    (unless (setf (queue-head queue) (rest cell))
       (setf (queue-tail queue) nil))
-    res))
+    (detach-cell cell)))
+
+(defun %queue-delete-if (predicate queue)
+  (loop with previous = nil
+        for cell = (queue-head queue) then next
+        while cell
+        for next = (rest cell)
+        do (cond ((not (funcall predicate (first cell)))
+                  (setf previous cell))
+                 (t
+                  (if previous
+                      (setf (cdr previous) next)
+                      (setf (queue-head queue) next))
+                  (detach-cell cell)))
+        finally (setf (queue-tail queue) previous)))
 
 (defun %queue-peek-discarding (predicate queue)
   (loop while (queue-head queue)
@@ -181,13 +198,13 @@ use condition-variables nor locks."))
 sheet is not grafted: then only a scheduled event can still arrive."
   (if-let ((port (queue-port queue)))
     (process-next-event port :timeout timeout :wait-function wait-function)
-    (loop with deadline = (and timeout (+ (now) timeout))
+    (loop with deadline = (clock-deadline timeout)
           do (cond ((maybe-funcall wait-function)
                     (return (values nil :wait-function)))
-                   ((and deadline (>= (now) deadline))
+                   ((and deadline (>= (clock-time) deadline))
                     (return (values nil :timeout)))
                    ((or deadline wait-function)
-                    (sleep (if deadline (min 0.01 (- deadline (now))) 0.01)))
+                    (sleep (if deadline (min 0.01 (clock-seconds-until deadline)) 0.01)))
                    (t
                     (error 'sheet-is-not-grafted))))))
 
@@ -222,9 +239,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
 
 (defmethod queue-append ((queue simple-queue) item)
   (flet ((event-delete-if (predicate)
-           (when (not (null (queue-head queue)))
-             (setf (queue-head queue) (delete-if predicate (queue-head queue))
-                   (queue-tail queue) (last (queue-head queue))))))
+           (%queue-delete-if predicate queue)))
     (typecase item
       ;;
       ;; Motion Event Compression
@@ -305,7 +320,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
                            (when-let ((older (window-event-move-count (car xs))))
                              (setf move-count (min older (or move-count older))))
                            (setf did-something-p t)
-                           (fun (cdr xs)))
+                           (fun (shiftf (cdr xs) nil)))
                           ;;
                           (t
                            (setf (cdr xs) (fun (cdr xs)))
@@ -324,12 +339,23 @@ sheet is not grafted: then only a scheduled event can still arrive."
   (queue-process-next-event queue :timeout 0)
   (first (queue-head queue)))
 
+(defun queue-cell-after (queue cell)
+  "The cell of QUEUE to go on with after CELL. If CELL was read meanwhile, so were all before it, and
+what is left begins at the head."
+  (if (or (rest cell) (eq cell (queue-tail queue)))
+      (rest cell)
+      (queue-head queue)))
+
 (defmethod queue-peek-if (predicate (queue simple-queue))
   (do-port-force-output queue)
   (check-schedule queue)
   ;; Slurp as many elements as available.
   (loop while (queue-process-next-event queue :timeout 0))
-  (find-if predicate (queue-head queue)))
+  (loop for cell = (queue-head queue) then (queue-cell-after queue cell)
+        while cell
+        do (let ((event (first cell)))
+             (when (funcall predicate event)
+               (return event)))))
 
 (defmethod queue-peek-discarding (predicate (queue simple-queue))
   (do-port-force-output queue)
@@ -351,12 +377,12 @@ sheet is not grafted: then only a scheduled event can still arrive."
            (return-from queue-listen-or-wait
              t))))
   (loop
-    with timeout-time = (and timeout (+ timeout (now)))
+    with timeout-time = (clock-deadline timeout)
     do (cond ((maybe-funcall wait-function)
               (return (values nil :wait-function)))
              ((queue-head queue)
               (return t))
-             ((and timeout-time (> (now) timeout-time))
+             ((and timeout-time (>= (clock-time) timeout-time))
               (return (values nil :timeout)))
              (t
               (let* ((alarm (event-schedule-time queue))
@@ -460,7 +486,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
 
 (defun wait-for-queued-event (queue timeout wait-function readp)
   (do-port-force-output queue)
-  (let ((deadline (and timeout (+ timeout (now))))
+  (let ((deadline (clock-deadline timeout))
         (lock (queue-lock queue))
         (pass-wakeup nil))
     (unwind-protect
@@ -473,7 +499,7 @@ sheet is not grafted: then only a scheduled event can still arrive."
                (unless readp (return t))
                (return (prog1 (read-for-current-process queue)
                          (setf pass-wakeup nil))))
-             (when (and deadline (> (now) deadline))
+             (when (and deadline (>= (clock-time) deadline))
                (return (values nil :timeout)))
              (let ((delay (compute-decay deadline (event-schedule-time queue))))
                (when (and wait-function (not readp))

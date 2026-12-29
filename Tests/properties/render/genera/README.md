@@ -1,7 +1,7 @@
-# Edges at one half, and the origin of tab stops
+# Edges at one half, strokes, tabs and the direction of text
 
-What CLIM 72.0 on Genera 8.5 answered to two probes, each run once. Nothing runs them
-automatically. Both draw into a pane of their own and read the result; they need no input.
+What CLIM 72.0 on Genera 8.5 answered to the probes here, each run once. Nothing runs them
+automatically. All draw into a pane of their own and read the result; they need no input.
 
 ## half-edges
 
@@ -40,6 +40,18 @@ the right or lower edge inside.
 
 Not asked: negative coordinates, other fractions, slanted edges, ellipses, transformations.
 
+## even-strokes
+
+The same for lines and outlines of thickness 2 and 4. After the two files of half-edges:
+
+    (answers (subseq *even-strokes* 0 3))
+    (answers (subseq *even-strokes* 3))
+
+With half-edges this gives one rule for upright strokes of thickness 1 to 4. The coordinate is
+rounded, a half goes up, to c. The stroke of thickness t has t pixels, the first one at c minus
+the half of t without its fraction. A line from 10 to 18 has the pixels 10 to 17 along its
+length.
+
 ## tab-origin
 
 Where tab stops count from. The probe uses the pane of the parity probes: evaluate
@@ -61,3 +73,42 @@ the marks drawn there. Characters are 8 wide in the default style.
 So tab stops count from the begin of the indented part or of the cell, not from the pane.
 
 Not asked: a second indented line, nested indentation, a first cell.
+
+## filled-tabs
+
+Whether `filling-output` breaks a line after a tab. Run like `tab-origin`. A second word of 64 does
+not fit behind `aaa` and the character between them. The answers are the width of that word, the place
+where it would start, the height of a line, the cursor afterwards and the edges of the records.
+
+| Between the words | Break characters | Cursor | Broken |
+|---|---|---|---|
+| tab | default | 0,28 | no, one record from 0 to 128 |
+| tab | space and tab | 64,14 | yes |
+| space | default | 64,14 | yes |
+| space | space and tab | 64,14 | yes |
+
+So only the space is a break character by default, as in Franz. The first text is one word that is wider
+than the line of 96. It gets a line of its own, and the line is ended behind it.
+
+Not asked: text or a line break after such a word.
+
+## text-direction
+
+In which direction text runs under a rotation. Run `text-direction.lisp` after the prelude, then each
+form of `text-direction-cases.lisp` as a request of its own; reading the pixels of a case took 2 to 4
+seconds. The answers are the box of the ink, the rows of ink in its first and in its last 8 columns,
+and the edges of the record. The times are left out of `text-direction.expected`.
+
+| Rotation in degrees | Target | First columns | Last columns |
+|---|---|---|---|
+| 0, 10, 28.65, 90 | none | rows 26 to 34 | rows 26 to 34 |
+| 28.65, 90 | 200,150 | rows 26 to 34 | rows 26 to 34 |
+| 0 | 200,200 and 150,200 | rows 26 to 34 | rows 26 to 34 |
+
+So text is level in all 12 cases, also at places between two pixels. The record moves with the turned
+place and stays a level box of 24 by 14.
+
+Genera signalled an error for `:toward-x` and `:toward-y`. It took `:towards-x` and `:towards-y` without
+an error, and drew the text level all the same, also where nothing was rotated. No case gave ink that is
+not level, so the probe does not show that its reading would find such ink on Genera. On this fork the
+same files find it in the four cases with a target.

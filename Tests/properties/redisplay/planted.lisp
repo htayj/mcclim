@@ -344,6 +344,34 @@
     (climi::raise-texts stream (rest (climi::cursor-line-texts cursor))
                         (climi::cursor-offset-y cursor))))
 
+(define-planted-defect redisplay.highlight-stays-behind
+    (:suite :mcclim.properties.redisplay :function climi::carry-highlight)
+  (lambda (record dx dy)
+    (declare (ignore record dx dy))
+    nil))
+
+(define-planted-defect redisplay.highlight-outlives-its-presentation
+    (:suite :mcclim.properties.redisplay :function climi::drop-highlight-record)
+  (lambda (record)
+    (declare (ignore record))
+    nil))
+
+(define-planted-defect redisplay.highlight-moves-twice
+    (:suite :mcclim.properties.redisplay :function climi::carry-highlight)
+  (lambda (record dx dy)
+    (let ((parent (alexandria:when-let ((drawing (climi::get-property record :highlight-record)))
+                    (output-record-parent drawing))))
+      (if (null parent)
+          (call-original record dx dy)
+          (climi::letf (((slot-value parent 'climi::in-moving-p) nil))
+            (call-original record dx dy))))))
+
+(define-planted-defect redisplay.moved-highlight-is-not-painted
+    (:suite :mcclim.properties.redisplay :function climi::repaint-highlight)
+  (lambda (stream region)
+    (declare (ignore stream region))
+    nil))
+
 ;;; What a layout computes
 
 (define-planted-defect redisplay.layout-forgets-a-moved-cell
@@ -367,10 +395,88 @@
       (unless (and (< (abs (- x old-x)) 3) (< (abs (- y old-y)) 3))
         (call-original cell x y moved)))))
 
+(define-planted-defect redisplay.empty-output-is-painted
+    (:suite :mcclim.properties.redisplay :function climi::draws-nothing-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.points-are-not-painted
+    (:suite :mcclim.properties.redisplay :function climi::draws-nothing-p)
+  (lambda (record)
+    (climi::null-bounding-rectangle-p record)))
+
 (define-planted-defect redisplay.tabs-are-not-looked-for
     (:suite :mcclim.properties.redisplay :function climi::text-with-tab-p)
   (constantly nil))
 
 (define-planted-defect redisplay.tabs-in-tables-are-looked-for
     (:suite :mcclim.properties.redisplay :function table-output-record-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.old-extents-are-read-after-the-body
+    (:suite :mcclim.properties.redisplay :function climi::extent-before)
+  (lambda (record)
+    (climi::copy-bounding-rectangle record)))
+
+(define-planted-defect redisplay.a-row-of-the-same-extent-ends-the-report
+    (:suite :mcclim.properties.redisplay :function climi::moves-cells-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.what-a-layout-moves-is-not-painted
+    (:suite :mcclim.properties.redisplay :function climi::paint-what-moved-around)
+  (constantly nil))
+
+(define-planted-defect redisplay.moved-cells-are-not-noted
+    (:suite :mcclim.properties.redisplay :function climi::note-cell-moves)
+  (constantly nil))
+
+(define-planted-defect redisplay.only-eight-moved-places-are-painted
+    (:suite :mcclim.properties.redisplay :function climi::few-rectangles)
+  (lambda (places)
+    (subseq places 0 (min 8 (length places)))))
+
+(define-planted-defect redisplay.an-empty-border-goes-to-the-origin
+    (:suite :mcclim.properties.redisplay :function climi::return-empty-contents)
+  (constantly nil))
+
+(define-planted-defect redisplay.a-gadget-is-like-a-line-break
+    (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
+  (constantly nil))
+
+(define-planted-defect redisplay.a-cursor-set-beside-a-gadget-is-not-seen
+    (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
+  (lambda (record)
+    (and (climi::shown-gadget-record (climi::sub-record record)) t)))
+
+(define-planted-defect redisplay.the-last-line-of-a-high-border-stays
+    (:suite :mcclim.properties.redisplay :function climi::ends-on-same-line-p)
+  (constantly t))
+
+(define-planted-defect redisplay.a-high-gadget-is-like-a-line-break
+    (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
+  (lambda (record)
+    (and (call-original record)
+         (<= (- (bounding-rectangle-min-y (climi::sub-record record))
+                (nth-value 1 (output-record-start-cursor-position record)))
+             (second (climi::output-record-start-line record))))))
+
+(define-planted-defect redisplay.a-break-in-a-cell-counts-from-the-pane
+    (:suite :mcclim.properties.redisplay :function climi::starts-at-another-column-p)
+  (lambda (record stream)
+    (< 1/100 (abs (- (stream-cursor-position stream)
+                     (output-record-start-cursor-position record))))))
+
+(define-planted-defect redisplay.every-parent-is-a-compound-record
+    (:suite :mcclim.properties.redisplay :function climi::moves-its-children-p)
+  (lambda (record)
+    (slot-value record 'climi::in-moving-p)))
+
+(define-planted-defect redisplay.a-kept-body-stays-in-its-column
+    (:suite :mcclim.properties.redisplay
+     :function climi::compute-new-output-records/update-parent)
+  (lambda (record stream &optional (dx 0) (dy 0))
+    (declare (ignore dx))
+    (call-original record stream 0 dy)))
+
+(define-planted-defect redisplay.bodies-around-do-not-hear-of-another-ending
+    (:suite :mcclim.properties.redisplay :function climi::run-bodies-around-again)
   (constantly nil))
