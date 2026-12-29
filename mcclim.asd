@@ -271,9 +271,9 @@ interface management system."
                                            (:file "designs")
                                            (:file "paths")
                                            (:file "record-designs")
-                                           (:file "device-fonts")
                                            (:file "planted")
-                                           (:file "regressions")))
+                                           (:file "regressions")
+                                           (:file "device-fonts")))
                              (:module "records"
                               :serial t
                               :components ((:file "model")
@@ -353,6 +353,7 @@ interface management system."
                               :serial t
                               :components ((:file "port")
                                            (:file "frames")
+                                           (:file "closing")
                                            (:file "scripts")
                                            (:file "planted")
                                            (:file "regressions")
@@ -360,8 +361,10 @@ interface management system."
                                            (:file "fault-planted")
                                            (:file "fault-regressions")
                                            (:file "ended-ports")
+                                           (:file "painted-windows")
                                            (:file "window-streams")
                                            (:file "growth")
+                                           (:file "covered")
                                            (:file "text-editor")
                                            (:file "command-loop")
                                            (:file "threads")

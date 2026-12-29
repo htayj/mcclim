@@ -400,7 +400,6 @@
         (stream-cursor-position stream))))
 
 (defun finish-grid-layout (table x y)
-  (tree-recompute-extent table)
   (unless (null-bounding-rectangle-p table)
     (multiple-value-bind (left top) (output-record-position table)
       (setf (slot-value table 'anchor-x) left
@@ -673,7 +672,8 @@ and cell still has its own viewport starting at zero."
                 (values widths heights)
                 (layout-cell-grid table-rows ncols x-spacing y-spacing
                                   :x0 (- x grid-inset-x) :y0 (- y grid-inset-y)
-                                  :equalize equalize-column-widths)))))))
+                                  :equalize equalize-column-widths))))))
+  (tree-recompute-extent table-record))
 
 (defmethod adjust-multiple-columns ((table standard-table-output-record) stream
                                     &optional n-columns column-spacing)
@@ -708,10 +708,10 @@ and cell still has its own viewport starting at zero."
                  (let ((dx (* ci mcolumn-width)))
                    (loop for cell across row do
                      (multiple-value-bind (x y) (output-record-position cell)
-                       (setf (output-record-position cell)
-                             (values (+ x dx) (+ y dy))))))
+                       (move-cell cell (+ x dx) (+ y dy)))))
                  (incf y h)
-                 (incf y y-spacing))) )))
+                 (incf y y-spacing)))))
+  (tree-recompute-extent table))
 
 ;;; An item list is a grid with aligned rows and columns like a table, but its
 ;;; cells flow from left to right or from top to bottom.
@@ -813,7 +813,8 @@ across the slices or along them."
     (unless (emptyp cells)
       (multiple-value-bind (n-columns n-rows)
           (item-list-dimensions record cells stream)
-        (adjust-item-list-1 record cells n-columns n-rows)))))
+        (adjust-item-list-1 record cells n-columns n-rows))))
+  (tree-recompute-extent record))
 
 ;;; The distance from the top of CELL to the baseline it is aligned on or NIL if
 ;;; it is aligned otherwise. Cells without text are aligned at the bottom.
@@ -839,18 +840,24 @@ across the slices or along them."
       (map-over-output-records #'visit cell))
     nil))
 
+(defun move-cell (cell x y)
+  "Move CELL without a word to the records around it. Each move could take CELL off an edge
+of its row and that row off an edge of the table, which then reads the extents of all rows.
+Whoever moves cells calls TREE-RECOMPUTE-EXTENT at the end, which also moves the borders."
+  (letf (((slot-value (output-record-parent cell) 'in-moving-p) t))
+    (setf (output-record-position cell) (values x y))))
+
 (defun adjust-cell* (cell x y w h ascent)
-  (setf (output-record-position cell)
-        (values
-         (case (cell-align-x cell)
-           ((nil :left)   x)            ;###
-           (:center (+ x (/ (- w (bounding-rectangle-width cell)) 2)))
-           (:right  (- (+ x w) (bounding-rectangle-width cell))))
-         (case (cell-align-y cell)
-           ((nil :top) y)
-           (:bottom (- (+ y h) (bounding-rectangle-height cell)))
-           (:center (+ y (/ (- h (bounding-rectangle-height cell)) 2)))
-           (:baseline
-            (if-let ((baseline (cell-baseline cell)))
-              (+ y (- ascent baseline))
-              (- (+ y h) (bounding-rectangle-height cell))))))))
+  (move-cell cell
+             (case (cell-align-x cell)
+               ((nil :left)   x)        ;###
+               (:center (+ x (/ (- w (bounding-rectangle-width cell)) 2)))
+               (:right  (- (+ x w) (bounding-rectangle-width cell))))
+             (case (cell-align-y cell)
+               ((nil :top) y)
+               (:bottom (- (+ y h) (bounding-rectangle-height cell)))
+               (:center (+ y (/ (- h (bounding-rectangle-height cell)) 2)))
+               (:baseline
+                (if-let ((baseline (cell-baseline cell)))
+                  (+ y (- ascent baseline))
+                  (- (+ y h) (bounding-rectangle-height cell)))))))

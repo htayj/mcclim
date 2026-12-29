@@ -25,6 +25,8 @@
    (reader :initform nil
            :initarg :reader
            :documentation "The top level sheet whose process reads the events of this frame, or NIL.")
+   (loop-running-p :initform nil
+                   :documentation "Whether the frame has an event loop of its own that runs now.")
    stream
    pane)
   (:pane
@@ -41,6 +43,12 @@
   (if-let ((reader (slot-value frame 'reader)))
     (sheet-event-queue reader)
     (call-next-method)))
+
+(defmethod frame-events-read-p ((frame a-window-stream))
+  (with-slots (reader loop-running-p) frame
+    (if reader
+        (frame-events-read-p (pane-frame reader))
+        loop-running-p)))
 
 (defun find-reader (input-buffer frame-manager)
   "The top level sheet of the frame with INPUT-BUFFER, if FRAME-MANAGER has one."
@@ -126,7 +134,8 @@
           (redisplay-frame-panes frame :force-p t)
           (clim-sys:make-process (lambda ()
                                    (let ((*application-frame* frame))
-                                     (standalone-event-loop)))
+                                     (letf (((slot-value frame 'loop-running-p) t))
+                                       (standalone-event-loop))))
                                  :name "Window Stream event loop")))
       (encapsulating-stream-stream frame))))
 

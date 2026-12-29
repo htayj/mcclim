@@ -103,6 +103,14 @@
     :initform nil
     :reader   pane-user-max-height
     :type     (or null spacing-value))
+   (size-rule
+    :initarg :size-rule
+    :initform nil
+    :reader pane-size-rule
+    :type (member nil :stream :scrolled)
+    :documentation "What a size that is given without its limits means. NIL: it is also the minimum
+and the maximum. :STREAM: it is also the minimum, the maximum stays open. :SCROLLED: both limits stay
+those of the pane, which has scroll bars.")
    (x-spacing
     :initarg :x-spacing
     :initform 0
@@ -195,10 +203,16 @@ an earlier layout, gets its place in the new one.")
                          (resolve user-foo foo foo))))
       (setf user-min-foo (if (relative-size-p user-min-foo)
                              (max 0 (- preferred (relative-size-amount user-min-foo)))
-                             (resolve user-min-foo min-foo (if user-foo preferred 0)))
+                             (resolve user-min-foo min-foo
+                                      (if (and user-foo (not (eq (pane-size-rule pane) :scrolled)))
+                                          preferred
+                                          0)))
             user-max-foo (if (relative-size-p user-max-foo)
                              (+ preferred (relative-size-amount user-max-foo))
-                             (resolve user-max-foo max-foo (if user-foo preferred +fill+)))
+                             (resolve user-max-foo max-foo
+                                      (if (and user-foo (null (pane-size-rule pane)))
+                                          preferred
+                                          +fill+)))
             user-foo preferred)))
   ;; Now we have two space requirements which need to be 'merged'.
   (setf min-foo (clamp user-min-foo min-foo max-foo)

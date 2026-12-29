@@ -420,11 +420,16 @@ these processes."
 (defmethod destroy-mirror ((port basic-port) (sheet mirrored-sheet-mixin))
   (error "Don't know how to destroy the mirror of a generic mirrored-sheet"))
 
+;;; A repaint uses what belongs to the mirror until its end. If it takes too long, nothing is freed
+;;; under it. The window is lost to CLIM then and goes with the connection.
 (defmethod destroy-mirror :around
     ((port basic-port) (sheet mirrored-sheet-mixin))
-  (when-let ((mirror (sheet-direct-mirror sheet)))
-    (when-port-alive (port)
-      (call-next-method))
+  (when (sheet-direct-mirror sheet)
+    (when (and (port-alive-p port)
+               (not (call-between-repaints sheet (lambda ()
+                                                   (when-port-alive (port)
+                                                     (call-next-method))))))
+      (setf (port sheet) nil))
     (setf (sheet-direct-mirror sheet) nil)))
 
 (defmethod disable-mirror :around ((port basic-port) (sheet mirrored-sheet-mixin))
@@ -927,7 +932,8 @@ Return NIL if that is not possible.")
       (call-next-method))))
 
 (defun invoke-with-pointer-grabbed (cont port sheet &key pointer multiple-window)
-  "Call CONT while SHEET has the pointer. The debugger runs without the grab."
+  "Call CONT while SHEET has the pointer. The debugger runs without the grab. Inside of
+another grab, that one stays."
   (let* ((port (or port (port sheet)))
          (pointer (or pointer (port-pointer port)))
          (outer-hook sb-ext:*invoke-debugger-hook*))
@@ -944,8 +950,9 @@ Return NIL if that is not possible.")
                  (when (eq (port sheet) port)
                    (when-port-alive (port)
                      (grab))))))
-      (unless (grab)
-        (warn "Port ~A failed to grab a pointer." port)
+      (when (or (port-grabbed-sheet port)
+                (not (let ((*error-output* (error-output-outside)))
+                       (or (grab) (warn "Port ~A failed to grab a pointer." port)))))
         (return-from invoke-with-pointer-grabbed (funcall cont)))
       (unwind-protect
            (let ((sb-ext:*invoke-debugger-hook* #'debug-without-grab))

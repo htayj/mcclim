@@ -2,10 +2,3 @@
 # KIND | RUN | TEXT IN THE OUTPUT OF THE RUN
 # fail: must fail with this text. may-fail: a race, may also pass.
 # The run * stands for every run. Its text is a regular expression.
-
-# Causes and locations are in Documentation/Fork/reports/robust-faults.md.
-fail | transformed-sheet | did not settle within
-
-# Documentation/Fork/reports/franz-cases.md
-fail | dialog-in-button cancel | The inner dialog stayed open after Cancel
-fail | dialog-in-button ok | The inner dialog stayed open after OK
