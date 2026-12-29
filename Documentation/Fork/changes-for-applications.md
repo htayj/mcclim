@@ -619,6 +619,9 @@ and raster images are for output.
   first and works as before. Any other key that a text gadget does not use goes to its dialog.
 - With `:align-prompts`, a field in a cell of a table of your own has its prompt beside it. The prompt and
   the field were drawn over each other.
+- A dialog field with the view `pop-up-menu-view` took no completion with a `:value-key`. A field without a
+  value, or with one that is no choice, is blank and no longer shows the first choice. Its menu can be closed
+  without a choice, and the field keeps its value. (own)
 - `menu-choose-command-from-command-table` shows the menu in the order of the table, with its dividers and
   its `:function` items. All submenus came last, below headings that could be chosen. A disabled command is
   inactive. The answer is always a command, `(com-plain)` and no longer `com-plain`, and arguments that are
