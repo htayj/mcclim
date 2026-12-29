@@ -130,3 +130,9 @@
   backend.pixels.text-has-one-direction 30 1 1 nil)
 (define-backend-regression backend.pixels.text-has-one-direction.toward-a-target
   backend.pixels.text-has-one-direction 30 1 1 (3 1))
+(define-backend-regression backend.pixmap.takes-text.level
+  backend.pixmap.takes-text 0 nil nil)
+(define-backend-regression backend.pixmap.takes-text.turned
+  backend.pixmap.takes-text 30 nil t)
+(define-backend-regression backend.pixmap.takes-text.turned-letters
+  backend.pixmap.takes-text 30 t nil)

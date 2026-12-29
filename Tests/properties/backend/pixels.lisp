@@ -210,6 +210,18 @@
            (backend-check-picture
             (backend-text-picture medium x y (target 64) transformation) picture)))))))
 
+(define-backend-property backend.pixmap.takes-text
+    ((degrees (gen-member 0 30 90)) (glyphs-turn (gen-boolean)) (target (gen-boolean)))
+    (:needs (:pixmaps) :cost :heavy)
+  (call-with-backend-drawing-medium
+   (lambda (medium)
+     (deallocate-pixmap
+      (with-output-to-pixmap (pixmap-medium medium :width 40 :height 30)
+        (with-drawing-options (pixmap-medium :transformation (make-rotation-transformation*
+                                                              (* pi (/ degrees 180)) 20 15))
+          (apply #'draw-text* pixmap-medium "LTL" 18 13 :transform-glyphs glyphs-turn
+                 (and target '(:toward-x 20 :toward-y 14)))))))))
+
 (define-backend-property backend.pixmap.output-can-be-finished
     ((function (gen-member :finish :force :buffer)))
     (:needs (:pixmaps :pixels) :cost :heavy)

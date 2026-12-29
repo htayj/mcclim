@@ -283,3 +283,11 @@
     (:suite :mcclim.properties.backend.raster :function climi::text-direction)
   (lambda (&rest places)
     (apply #'call-original (mapcar #'climi::round-coordinate places))))
+
+(define-planted-defect backend.raster-draws-only-for-a-sheet
+    (:suite :mcclim.properties.backend.raster
+     :method (make-medium (mcclim-raster-image::raster-image-port t)))
+  (lambda (port sheet)
+    (if sheet
+        (call-original port sheet)
+        (make-instance 'basic-medium :port port :sheet sheet))))
