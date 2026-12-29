@@ -500,3 +500,164 @@ no place."
              "~S is not in one of ~S" place rectangles))
     (when (= 1 (length places))
       (holds (equal places rectangles)))))
+
+;;; A gadget keeps what the user has done to it only if it is not made again. A length of -1 stands
+;;; for no text at all; an empty text gives its line the height of its text style.
+
+(defclass stream-with-gadgets (sheet-mute-input-mixin climi::clim-stream-pane) ()
+  (:default-initargs :end-of-line-action :allow :end-of-page-action :allow))
+
+(defmethod change-space-requirements :around
+    ((pane stream-with-gadgets) &key &allow-other-keys)
+  nil)
+
+(defclass kept-box (sheet-leaf-mixin climi::basic-pane)
+  ((height :initarg :box-height :initform 40 :reader kept-box-height)))
+
+(defmethod compose-space ((box kept-box) &key width height)
+  (declare (ignore width height))
+  (make-space-requirement :width 50 :height (kept-box-height box)))
+
+(defmethod handle-repaint ((box kept-box) region)
+  (declare (ignore region))
+  (draw-rectangle* box 5 5 45 35 :ink +blue+))
+
+(defun move-to-margin (stream)
+  (setf (stream-cursor-position stream)
+        (values 0 (nth-value 1 (stream-cursor-position stream)))))
+
+(defun kept-display (stream content before table-p)
+  "Text as BEFORE says, a body that is kept and shows a gadget as CONTENT says, and more text."
+  (destructuring-bind (length size) before
+    (flet ((show ()
+             (unless (minusp length)
+               (with-text-style (stream (make-text-style :sans-serif :roman size))
+                 (write-string (make-string length :initial-element #\m) stream)))
+             (updating-output (stream :unique-id :gadget :cache-value content)
+               (case content
+                 (:break-before (terpri stream))
+                 (:margin-before (move-to-margin stream)))
+               (flet ((show-gadget ()
+                        (with-output-as-gadget (stream)
+                          (make-instance 'kept-box))))
+                 (if (eq content :border)
+                     (surrounding-output-with-border (stream) (show-gadget))
+                     (show-gadget)))
+               (case content
+                 (:break-behind (terpri stream))
+                 (:margin-behind (move-to-margin stream))))
+             (write-string "end" stream)))
+      (if table-p
+          (formatting-table (stream)
+            (formatting-row (stream)
+              (formatting-cell (stream) (write-string "Beside" stream))
+              (formatting-cell (stream) (show))))
+          (show)))))
+
+(defun kept-gadget-place (stream)
+  "The place of the one gadget on STREAM, where the user finds it."
+  (holds (= 1 (length (sheet-children stream))))
+  (multiple-value-list
+   (transform-position (sheet-transformation (first (sheet-children stream))) 0 0)))
+
+(defun check-kept-gadget (content table-p lines)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((line (first lines)))
+      (flet ((show ()
+               (let ((stream (make-redisplay-stream port '(500 200) 'stream-with-gadgets)))
+                 (values stream
+                         (prog1 (updating-output (stream :unique-id :document)
+                                  (kept-display stream content line table-p))
+                           (finish-output stream))))))
+        (multiple-value-bind (stream record) (show)
+          (dolist (next (rest lines))
+            (let ((gadget (first (sheet-children stream)))
+                  (same-line-p (and (= (second line) (second next))
+                                    (= (signum (first line)) (signum (first next))))))
+              (setf line next)
+              (redisplay record stream)
+              (finish-output stream)
+              (when (or (eq content :gadget) (and same-line-p (eq content :border)))
+                (holds (eq gadget (first (sheet-children stream))) "The gadget was made again"))
+              (let ((plain (show)))
+                (holds (equal (kept-gadget-place stream) (kept-gadget-place plain))
+                       "The gadget is at ~S, not at ~S"
+                       (kept-gadget-place stream) (kept-gadget-place plain))
+                (let ((texts (alone-texts stream)) (plain-texts (alone-texts plain)))
+                  (holds (redisplay-equal texts plain-texts) "~S"
+                         (first-difference texts plain-texts)))
+                (destroy-redisplay-stream plain))))
+          (destroy-redisplay-stream stream))))))
+
+(defproperty redisplay.gadget-in-a-kept-body
+    ((content (gen-member :gadget :border :break-before :break-behind
+                          :margin-before :margin-behind))
+     (table-p (gen-member t nil))
+     (lines (list (tuple (gen-integer-in -1 9) (gen-member 10 10 24 70))
+                  :min-length 2 :max-length 4)))
+    (:suite :mcclim.properties.redisplay)
+  (classify content)
+  ;; A gadget at the margin and one that the program puts there look the same.
+  (check-kept-gadget content table-p
+                     (if (eq content :margin-before)
+                         (loop for (length size) in lines collect (list (max 1 length) size))
+                         lines)))
+
+;;; The law above has 70 in place of 59 and 60 only until these two are mended: with those sizes a
+;;; letter is as wide as the first column of the table, and the law finds them again by chance.
+(defproperty redisplay.break-in-a-cell-at-the-column-of-the-pane
+    ((table-p (gen-member t)))
+    (:suite :mcclim.properties.redisplay
+     :known-failure "The column of a kept body in a cell is compared with its column on the pane")
+  (check-kept-gadget :break-before table-p '((8 60) (9 60))))
+
+(defproperty redisplay.border-in-a-cell-at-the-column-of-the-pane
+    ((table-p (gen-member t)))
+    (:suite :mcclim.properties.redisplay
+     :known-failure "The text behind a border in a cell is too low when an empty text gets a letter")
+  (check-kept-gadget :border table-p '((0 59) (1 59))))
+
+;;; A body that shows one gadget moves as a whole with any border on any line. With a line break it
+;;; never does, however small the text style of the break is.
+
+(define-generator gen-kept-border () #'symbolp
+  (gen-member nil :rectangle :oval :ellipse :drop-shadow :rounded :inset :underline :crossout))
+
+(defun show-kept-box (stream shape padding height)
+  (flet ((show ()
+           (with-output-as-gadget (stream)
+             (make-instance 'kept-box :box-height height))))
+    (if shape
+        (surrounding-output-with-border (stream :shape shape :padding padding) (show))
+        (show))))
+
+(defproperty redisplay.a-gadget-is-no-line-break
+    ((shape (gen-kept-border))
+     (padding (gen-integer-in 0 12))
+     (height (gen-integer-in 1 80))
+     (before (tuple (gen-integer-in -1 5) (gen-member 6 10 24 40)))
+     (break (gen-member nil nil :before :behind))
+     (break-size (gen-member 4 10 24)))
+    (:suite :mcclim.properties.redisplay)
+  (classify (or break :none))
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(500 300) 'stream-with-gadgets)))
+      (flet ((break-line ()
+               (with-text-style (stream (make-text-style :sans-serif :roman break-size))
+                 (terpri stream))))
+        (destructuring-bind (length size) before
+          (with-text-style (stream (make-text-style :sans-serif :roman size))
+            (unless (minusp length)
+              (write-string (make-string length :initial-element #\m) stream))
+            (let ((record (updating-output (stream :unique-id :gadget)
+                            (when (eq break :before)
+                              (break-line))
+                            (show-kept-box stream shape padding height)
+                            (when (eq break :behind)
+                              (break-line)))))
+              (holds (eq (null break) (and (climi::one-gadget-p record) t))
+                     "start ~S, end ~S, shown ~S"
+                     (multiple-value-list (output-record-start-cursor-position record))
+                     (multiple-value-list (output-record-end-cursor-position record))
+                     (multiple-value-list (bounding-rectangle* (climi::sub-record record))))))))
+      (destroy-redisplay-stream stream))))

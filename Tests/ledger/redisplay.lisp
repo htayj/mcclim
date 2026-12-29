@@ -201,3 +201,89 @@
       (is (eq record (find-box)))
       (is (null (decache-child-output-record pane record t)))
       (is (null (find-box))))))
+
+(defvar *before-gadget* nil "What is on the line before the gadget: a text and a text style.")
+(defvar *gadget-runs* 0)
+
+(defun write-gadget-body (stream content)
+  "Show a gadget in a body that is kept, as CONTENT says."
+  (destructuring-bind (text text-style) *before-gadget*
+    (with-text-style (stream text-style)
+      (write-string text stream)))
+  (updating-output (stream :unique-id :gadget :cache-value content)
+    (incf *gadget-runs*)
+    (when (eq content :break-before)
+      (terpri stream))
+    (flet ((show ()
+             (with-output-as-gadget (stream)
+               (make-pane 'push-button :label "Gadget"))))
+      (if (eq content :border)
+          (surrounding-output-with-border (stream) (show))
+          (show)))
+    (case content
+      (:break-behind (terpri stream))
+      (:text-behind (write-string "behind" stream))))
+  (write-string "end" stream))
+
+(defun gadget-body-places (record)
+  "The places of the gadgets and texts below RECORD."
+  (let ((places '()))
+    (labels ((visit (record)
+               (typecase record
+                 ((or climi::gadget-output-record climi::draw-text-output-record)
+                  (with-bounding-rectangle* (left top nil nil) record
+                    (push (list (type-of record) (round left) (round top)) places)))
+                 (t (map-over-output-records #'visit record)))))
+      (visit record))
+    (sort places #'string< :key #'prin1-to-string)))
+
+(defun gadget-sheet-places (pane)
+  (loop for gadget in (sheet-children pane)
+        collect (mapcar #'round
+                        (multiple-value-list
+                         (transform-position (sheet-transformation gadget) 0 0)))))
+
+(defun gadget-body-shown (content before after table-p)
+  "The places after a redisplay from BEFORE to AFTER, those of a new display, and how often the
+body ran in the redisplay."
+  (flet ((show (stream)
+           (if table-p
+               (formatting-table (stream)
+                 (formatting-row (stream)
+                   (formatting-cell (stream) (write-string "Beside" stream))
+                   (formatting-cell (stream) (write-gadget-body stream content))))
+               (write-gadget-body stream content))))
+    (with-ledger-frame (frame 'stream-options-frame)
+      (let* ((pane (find-pane-named frame 'plain))
+             (*before-gadget* before)
+             (record (updating-output (pane :unique-id 'all) (show pane)))
+             (*before-gadget* after)
+             (*gadget-runs* 0))
+        (redisplay record pane)
+        (finish-output pane)
+        (handle-queued-events pane)
+        (let ((places (list* (gadget-sheet-places pane) (gadget-body-places record)))
+              (runs *gadget-runs*))
+          (window-clear pane)
+          (let ((new (gadget-body-places (updating-output (pane :unique-id 'new) (show pane)))))
+            (finish-output pane)
+            (list places (list* (gadget-sheet-places pane) new) runs)))))))
+
+(test ledger.redisplay.kept-gadget
+  "A gadget in a body that is kept is not made again when the text before it changes, in a table and
+outside. What is shown is always that of a new display."
+  (let* ((plain (make-text-style :sans-serif :roman 12))
+         (large (make-text-style :sans-serif :roman 24))
+         (one (list "a" plain)))
+    (loop for (what after) in `((:nothing ,one) (:column ("a longer text" ,plain))
+                                (:line ("a" ,large)))
+          do (dolist (table-p '(nil t))
+               (dolist (content '(:gadget :border :break-before :break-behind :text-behind))
+                 (destructuring-bind (places new-places runs)
+                     (gadget-body-shown content one after table-p)
+                   (is (equal new-places places) "~S ~S ~:[~;in a table~]: ~S is not ~S"
+                       what content table-p places new-places)
+                   (when (eq content :gadget)
+                     (is (= 0 runs) "~S ~S ~:[~;in a table~]" what content table-p))
+                   (when (and (eq content :border) (not (eq what :line)))
+                     (is (= 0 runs) "~S ~S ~:[~;in a table~]" what content table-p))))))))

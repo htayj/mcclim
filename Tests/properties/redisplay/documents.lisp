@@ -260,9 +260,9 @@ that was found. Most recent first.")
       (setf (sheet-region (sheet-parent stream)) region
             (sheet-region stream) region))))
 
-(defun make-redisplay-stream (port size)
+(defun make-redisplay-stream (port size &optional (class 'redisplay-stream))
   (let ((top-level (make-instance 'redisplay-top-level :port port))
-        (stream (make-instance 'redisplay-stream :port port)))
+        (stream (make-instance class :port port)))
     (sheet-adopt-child top-level stream)
     (redisplay-set-size stream size)
     (sheet-adopt-child (find-graft :port port) top-level)

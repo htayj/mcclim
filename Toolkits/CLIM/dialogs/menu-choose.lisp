@@ -92,7 +92,7 @@
                                                 (medium-background stream)))
             (princ (menu-item-display menu-item) stream))))))
 
-(defun menu-items-width (items item-printer stream)
+(defun menu-items-width (items item-printer item-style stream)
   "The width of the widest item that is no divider, and at least 50."
   (reduce #'max items
           :key (lambda (item)
@@ -100,15 +100,14 @@
                      0
                      (bounding-rectangle-width
                       (with-output-to-output-record (stream)
-                        (with-text-style (stream (menu-item-option
-                                                  item :style '(:sans-serif nil nil)))
+                        (with-text-style (stream (menu-item-option item :style item-style))
                           (funcall item-printer item stream))))))
           :initial-value 50))
 
 ;; Spec function.
 (defun draw-standard-menu
     (stream presentation-type items default-item
-     &key item-printer
+     &key item-printer (item-style '(:sans-serif nil nil))
      max-width max-height n-rows n-columns x-spacing y-spacing row-wise
      cell-align-x cell-align-y
      &aux default-presentation)
@@ -126,9 +125,7 @@
                            presentation-type
                          (let ((*allow-sensitive-inferiors* activep))
                            (with-text-style
-                               (stream (menu-item-option
-                                        item :style
-                                        '(:sans-serif nil nil)))
+                               (stream (menu-item-option item :style item-style))
                              (let ((presentation
                                      (with-output-as-presentation
                                          (stream
@@ -143,14 +140,12 @@
                     (:label
                      ;; This is a static label, it should not be
                      ;; mouse-sensitive, but not grayed out either.
-                     (with-text-style (stream (menu-item-option
-                                               item :style
-                                               '(:sans-serif nil nil)))
+                     (with-text-style (stream (menu-item-option item :style item-style))
                        (funcall item-printer item stream)))
                     (:divider
                      (draw-line* stream 0 0
                                  (or (menu-item-option item :width)
-                                     (menu-items-width items item-printer stream))
+                                     (menu-items-width items item-printer item-style stream))
                                  0
                                  :line-thickness (menu-item-option item :thickness 1)
                                  :ink (menu-item-option item :ink *3d-dark-color*)))))
@@ -223,6 +218,15 @@ was nothing to scroll.")))
                 (find-frame-manager :port (port window))
                 (frame-manager frame)))))
 
+(defun menu-label (label container)
+  "CONTAINER with LABEL, which can also be a list of the label and its options."
+  (destructuring-bind (label &key text-style) (ensure-list label)
+    (labelling (:label label
+                :name 'label
+                :label-alignment :top
+                :text-style (merge-text-styles text-style '(:sans-serif nil nil)))
+      container)))
+
 (defun invoke-with-menu (continuation associated-window deexpose
                          label scroll-bars)
   (multiple-value-bind (associated-frame fm) (menu-associated-frame associated-window)
@@ -232,10 +236,7 @@ was nothing to scroll.")))
                           menu-stream))
              (frame (make-menu-frame (raising ()
                                        (if label
-                                           (labelling (:label label
-                                                       :name 'label
-                                                       :label-alignment :top)
-                                             container)
+                                           (menu-label label container)
                                            container))
                                      :left nil
                                      :top nil)))
@@ -291,6 +292,8 @@ a key closed this menu only. HIERARCHICAL is :KEY if a key opened this menu."
                                           (present menu-item presentation-type :stream stream)))
                                        (printer printer)
                                        (t #'print-menu-item))
+                                     :item-style (merge-text-styles text-style
+                                                                    '(:sans-serif nil nil))
                                      :max-width (room-after-cursor stream 0)
                                      :max-height (room-after-cursor stream 1)
                                      :n-rows n-rows
@@ -305,7 +308,7 @@ a key closed this menu only. HIERARCHICAL is :KEY if a key opened this menu."
                          :label label
                          :scroll-bars scroll-bars)
           (when text-style
-            (setf (medium-text-style menu) text-style))
+            (setf (medium-text-style menu) (parse-text-style text-style)))
           (when foreground
             (setf (pane-foreground menu) foreground))
           (when background
@@ -734,6 +737,8 @@ left PLACE, its last place."
                    id-test cache-value cache-test menu-type))
   (with-identity-transformation (menu)
     (funcall drawer menu presentation-type))
+  (when (output-recording-stream-p menu)
+    (stream-close-text-output-record menu))
   (adjust-menu-size-and-position menu :x-position x-position
                                       :y-position y-position)
   ;; The menu is enabled (make visible) after the size is adjusted.

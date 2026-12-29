@@ -296,10 +296,18 @@ add output recording facilities. It is not instantiable."))
         (if (eq record (stream-output-history stream)) nil record))
   record)
 
+(defun make-stream-output-history (stream history)
+  "The output history that the option :OUTPUT-RECORD of STREAM stands for: a class or a record."
+  (let ((record (if (output-record-p history)
+                    history
+                    (make-instance-for-setup history))))
+    (when (typep record 'stream-output-history-mixin)
+      (setf (slot-value record 'stream) stream))
+    record))
+
 (defmethod initialize-instance :after
     ((stream standard-output-recording-stream) &rest args
-     &key ((:output-record history)
-           (make-instance-for-setup 'standard-tree-output-history :stream stream))
+     &key ((:output-record history) 'standard-tree-output-history)
           (draw t)
           (record t)
      &allow-other-keys)
@@ -309,7 +317,7 @@ add output recording facilities. It is not instantiable."))
                                            :stream stream :draw draw :record record
                                            :text-cursor tcursor)))
     (setf (slot-value stream 'record-context) context
-          (slot-value stream 'output-history) history
+          (slot-value stream 'output-history) (make-stream-output-history stream history)
           (stream-own-text-style stream) (graphics-state-text-style stream))))
 
 (defmacro with-stream-context (stream-and-options bindings &body body)
