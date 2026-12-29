@@ -52,7 +52,7 @@
    :format :png))
 
 (defun write-icon ()
-  (climi::make-bitmap-file-from-pattern (light-file "icon.png") climi::*default-icon-small*
+  (clim:make-bitmap-file-from-pattern (light-file "icon.png") climi::*default-icon-small*
                                         :format :png))
 
 (defun check-advice (name function)

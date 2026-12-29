@@ -364,3 +364,15 @@
 (define-regression drawing.pictures.bitmaps-written-and-read-are-the-same.stream-of-bytes
     drawing.pictures.bitmaps-written-and-read-are-the-same
   (1 8 (1)) :x11 (unsigned-byte 8) "xbm")
+
+(define-regression drawing.pictures.damaged-sizes-are-refused-at-once.bitmap
+    drawing.pictures.damaged-sizes-are-refused-at-once
+  :bitmap 9 10000000 1)
+
+(define-regression drawing.pictures.damaged-sizes-are-refused-at-once.pixmap
+    drawing.pictures.damaged-sizes-are-refused-at-once
+  :xpm 1 10000000 1)
+
+(define-regression drawing.pictures.damaged-sizes-are-refused-at-once.colors
+    drawing.pictures.damaged-sizes-are-refused-at-once
+  :xpm 1 1 10000000)

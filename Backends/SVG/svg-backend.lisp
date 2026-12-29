@@ -494,7 +494,7 @@
     (format stream "data:image/~(~a~);base64," format)
     (cl-base64:usb8-array-to-base64-stream
      (flexi-streams:with-output-to-sequence (octet-stream)
-       (climi::make-bitmap-file-from-pattern octet-stream pattern :format format))
+       (clim:make-bitmap-file-from-pattern octet-stream pattern :format format))
      stream)))
 
 (defmethod medium-design-ink ((medium svg-medium) (pattern image-pattern))

@@ -26,8 +26,11 @@
 (defun xbm-parse (text)
   (let* ((width (or (xbm-size text "width") (error "It has no width.")))
          (height (or (xbm-size text "height") (error "It has no height.")))
-         (array (make-array (list height width) :element-type 'bit))
-         (position (or (position #\{ text) (error "It has no pixels."))))
+         (position (or (position #\{ text) (error "It has no pixels.")))
+         (array (progn
+                  (check-picture-size width height (* height (ceiling width 8) (length "0x0"))
+                                      (- (length text) position))
+                  (make-array (list height width) :element-type 'bit))))
     (flet ((next-byte ()
              (setf position (or (search "0x" text :start2 position :test #'char-equal)
                                 (error "Pixels are missing.")))

@@ -124,7 +124,8 @@ code. The groups that were agreed on are added one by one:
 
 - `(write-bitmap-file pathname array &key designs format)` has the arguments of Franz. The elements
   of the array number the designs. Without designs they are pixels, as `read-bitmap-file` returns
-  them. The pathname can be a stream.
+  them. The pathname can be a stream. `(make-bitmap-file-from-pattern pathname pattern &key format)`
+  writes a pattern.
 - The format is `:bitmap`, the bitmap file of X11 with two colors, unless another one is given.
   `:pixmap` is XPM, which can hold colors and transparent pixels. `:png` keeps translucent colors
   too, `:tiff` makes every pixel opaque. Apart from that, what is written in these formats is the
@@ -193,7 +194,7 @@ name without a use there can still have one elsewhere.
 |---|---|---|---|---|---|
 | **F3** options of a frame | 3 | Colors and text style for all panes of a frame, with init options of the same names | Franz | was nothing | done, see [fix-port.md](fix-port.md) |
 | **S6** geometry macros | 7 | Transform many coordinates in place, for own output records | both | `transform-position` for each point. Internal functions of two of the names take other arguments | leave out until a program needs them |
-| **C3** here, not exported or nearly here | 11 | Write and read bitmap files, look into palettes, focus as an event | Franz | see above | `write-bitmap-file`, `palette-full-palette` and `palette-full-color` are done; the rest on request |
+| **C3** here, not exported or nearly here | 11 | Write and read bitmap files, look into palettes, focus as an event | Franz | see above | `write-bitmap-file`, `make-bitmap-file-from-pattern`, `palette-full-palette` and `palette-full-color` are done; the rest on request |
 
 ### Leave out
 

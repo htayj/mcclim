@@ -290,6 +290,12 @@
           name
           (format nil "#~C~C~C" (char name 1) (char name 5) (char name 9))))))
 
+(define-planted-defect drawing.pictures-get-the-size-that-the-file-names
+    (:suite :mcclim.properties.drawing :function climi::check-picture-size)
+  (lambda (width height least-length length)
+    (declare (ignore width height least-length length))
+    nil))
+
 (define-planted-defect drawing.broken-picture-without-a-cause
     (:suite :mcclim.properties.drawing :function climi::unreadable-bitmap-file)
   (lambda (pathname cause)
