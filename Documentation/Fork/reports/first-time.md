@@ -386,6 +386,21 @@ window. It can not go into the FASLs, as explained below for saved images. A
 program that saves an image does pay it in the build, because the sample table
 of `prepare-for-save` records its cells.
 
+#### Sheets that show nothing
+
+`redisplay-frame-panes` called `redisplay-frame-pane` for every sheet of the frame, so SBCL compiled a
+check of its keywords for the class of each rack, scroll bar and menu button. Each call also asked
+the window system for the pointer. Now only CLIM streams get the call, and sheets for which the
+program has a method. The others still get their first display or a forced one, without the generic
+function. What is under the pointer is highlighted once after the last of them.
+
+A window with a menu bar, two application panes and an interactor needs 9 of 148 compilations less
+on CLX and 9 of 169 on SDL2, each about 2 ms. A redisplay of a window with 20 sheets, none of them a
+stream, took 1.05 ms and takes 0.12 ms on CLX, median of three times 500 in one process each.
+
+The replay `quiet-sheets` checks the highlighting after a redisplay. `ledger.frame-panes` checks
+methods of the program, also those defined after the frame was shown, and `:force-p`.
+
 ### Would one compiled file help?
 
 We recorded the ordered file names from ASDF and replayed them with `load`,

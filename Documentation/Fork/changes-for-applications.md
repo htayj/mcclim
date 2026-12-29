@@ -418,6 +418,8 @@ and raster images are for output.
 - A redisplay paints once, and only around what changed. A `replay-output-record` method of your own
   for all displayed records makes it paint the whole record.
 - After a redisplay was left early, the bodies that did not finish run again.
+- `redisplay-frame-panes` calls `redisplay-frame-pane` for a sheet that is no CLIM stream, such as a
+  rack or a scroll bar, only if one of your methods is for it. A trace shows fewer calls.
 - `redisplay` of a record that `updating-output` has not made replays it. (S) It was an error.
 - After `clear-output-record`, output with the same `:unique-id` is made new.
 - After a layout change, a click beside nested clipped output no longer hits its enclosing record.
