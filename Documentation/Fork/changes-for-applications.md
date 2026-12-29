@@ -302,6 +302,11 @@ and raster images are for output.
     To mark a wrong value in the field itself is right in both cases.
 - **Drawing on a sheet that is not grafted signals `climi::sheet-is-not-grafted`,** not a
   `simple-error`. (own) Do: handle `error`.
+- **Letters and Escape on CLX** are named as on SDL2. `keyboard-event-key-name` gives `:a` for a letter,
+  with or without Shift; it gave `:|a|` without. `keyboard-event-character` still has the case.
+  Escape has the character `#\Escape`; it had none. So `read-gesture` returns that character for a
+  plain Escape and not the event. Gestures on `:escape` or `#\Escape`, `#\a` or `:a` match as before. A
+  method that compares the key name with `:|a|` has to compare with `:a`.
 
 ## Drawing and text
 
@@ -659,6 +664,7 @@ and raster images are for output.
   selection before. The older text came back when somebody asked for text. (X11)
 - With `mcclim-sdl2` loaded and no CLX, `find-port` and `run-frame-top-level` without a server path use
   SDL2. They said that no backend was loaded. With both loaded the default is CLX, as before.
+- Escape in a text field or an input line inserts nothing. It inserted a character that cannot be seen.
 
 ## CLX
 

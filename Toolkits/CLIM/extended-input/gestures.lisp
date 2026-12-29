@@ -112,9 +112,6 @@
 ;;; a character (see EVENT-CHAR). In the case of ESA we match the gesture after
 ;;; it is processed, and in that case we lose the information about a key name.
 ;;; After adding TEXT-INPUT-EVENT remove this. -- jd 2024-03-29
-;;;
-;;; Backends also differ in the keys they report with a character: CLX has none for
-;;; Escape. So both the gesture and the event are compared by this designator.
 (defun gesture-key-name-designator (key-or-name)
   (case (standard-key-name key-or-name)
     (:newline   #\newline)

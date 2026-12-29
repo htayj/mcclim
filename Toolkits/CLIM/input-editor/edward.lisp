@@ -704,9 +704,10 @@ also receives the character before, or NIL at the start."
   (when-let ((ch (typecase event
                    (keyboard-event (event-char event))
                    (character event))))
-    (let ((cursor (edit-cursor sheet)))
-      (loop repeat (max 1 numeric-argument)
-            do (smooth-insert-item cursor ch)))))
+    (unless (eql ch #\Escape)
+      (let ((cursor (edit-cursor sheet)))
+        (loop repeat (max 1 numeric-argument)
+              do (smooth-insert-item cursor ch))))))
 
 (defmethod ie-select-object
     ((sheet edward-mixin) (buffer cluffer:buffer) (event pointer-event) numeric-argument)
