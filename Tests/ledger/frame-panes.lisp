@@ -53,6 +53,23 @@
   "Run BODY with a pane that shows its contents from 40 300."
   `(call-with-scrolled-pane (lambda (,pane) ,@body)))
 
+(test ledger.wheel-over-a-viewport
+  "A viewport that gets the event itself scrolls what it shows, unless a modifier is held."
+  (with-scrolled-pane (pane)
+    (let ((viewport (pane-viewport pane)))
+      (flet ((turn (x y modifiers)
+               (handle-event viewport
+                             (make-instance 'climi::pointer-scroll-event
+                                            :sheet viewport :x 10 :y 10 :pointer nil :button 0
+                                            :delta-x x :delta-y y :modifier-state modifiers))
+               (mapcar #'round (multiple-value-list (window-viewport-position pane)))))
+        (destructuring-bind (x y) (turn 0 1 0)
+          (is (= 40 x))
+          (is (< 300 y))
+          (is (equal (list x y) (turn 0 1 +control-key+)))
+          (is (equal '(40 300) (turn 0 -1 0)))
+          (is (< 40 (first (turn 1 0 0)))))))))
+
 (defun rounded-edges (region)
   (mapcar #'round (multiple-value-list (bounding-rectangle* region))))
 

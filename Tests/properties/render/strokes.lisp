@@ -245,13 +245,21 @@ the distance from a place to the ink, or minus the distance to its edge."
         collect (list (+ cx (* rx (cos angle)) (* slant (sin angle)))
                       (+ cy (* ry (sin angle))))))
 
-(defun render-distance-to-point (point x y)
-  "The distances from POINT to the nearest and to the farthest place in a pixel."
-  (destructuring-bind (px py) point
-    (let ((left (- px x)) (top (- py y)))
-      (flet ((norm (dx dy) (sqrt (float (+ (* dx dx) (* dy dy)) 1d0))))
-        (values (norm (- left (alexandria:clamp left 0 1)) (- top (alexandria:clamp top 0 1)))
-                (norm (max (abs left) (abs (- 1 left))) (max (abs top) (abs (- 1 top)))))))))
+(defun render-distances-to-points (points x y)
+  "The least distances from one of POINTS to the nearest and to the farthest place in a pixel."
+  (let ((x (float x 1d0)) (y (float y 1d0)))
+    (flet ((norm (dx dy)
+             (declare (type double-float dx dy))
+             (sqrt (the (double-float 0d0) (+ (* dx dx) (* dy dy))))))
+      (declare (inline norm))
+      (loop for (px py) of-type (double-float double-float) in points
+            for left of-type double-float = (- px x)
+            for top of-type double-float = (- py y)
+            minimize (norm (- left (max 0d0 (min 1d0 left))) (- top (max 0d0 (min 1d0 top))))
+              into nearest of-type double-float
+            minimize (norm (max (abs left) (abs (- 1 left))) (max (abs top) (abs (- 1 top))))
+              into farthest of-type double-float
+            finally (return (values nearest farthest))))))
 
 (defproperty render.ellipse-outline-is-an-even-band
     ((rx (gen-integer-in 1 24)) (ry (gen-integer-in 1 24)) (slant (gen-integer-in -6 6))
@@ -260,21 +268,16 @@ the distance from a place to the ink, or minus the distance to its edge."
     (:suite :mcclim.properties.render :cost :heavy)
   (let* ((cx (+ 32 dx)) (cy (+ 32 dy)) (half (/ thickness 2))
          (points (render-ellipse-points cx cy rx slant ry 400)))
-    (flet ((near-p (x y)
-             (loop for point in points
-                   minimize (values (render-distance-to-point point x y)))))
-      (render-check-pixels
-       (render-stroke-image (lambda (stream line-style)
-                              (draw-ellipse* stream cx cy rx 0 slant ry :filled nil
-                                                                        :line-style line-style))
-                            :thickness thickness :joint-shape joint :cap-shape cap)
-       (lambda (x y)
-         (loop for point in points
-                 thereis (<= (nth-value 1 (render-distance-to-point point x y))
-                             (- half *render-margin*))))
-       ;; The points are at most 0.4 apart, so half of that may be missing.
-       (lambda (x y)
-         (< (+ half 1/4) (near-p x y)))))))
+    (render-check-pixels
+     (render-stroke-image (lambda (stream line-style)
+                            (draw-ellipse* stream cx cy rx 0 slant ry :filled nil
+                                                                      :line-style line-style))
+                          :thickness thickness :joint-shape joint :cap-shape cap)
+     (lambda (x y)
+       (<= (nth-value 1 (render-distances-to-points points x y)) (- half *render-margin*)))
+     ;; The points are at most 0.4 apart, so half of that may be missing.
+     (lambda (x y)
+       (< (+ half 1/4) (render-distances-to-points points x y))))))
 
 (defproperty render.ellipse-outline-moves-by-whole-pixels
     ((rx (gen-integer-in 1 20)) (ry (gen-integer-in 1 20)) (slant (gen-integer-in -6 6))
@@ -406,7 +409,7 @@ the distance from a place to the ink, or minus the distance to its edge."
     (:suite :mcclim.properties.render)
   (classify kind)
   (flet ((inside-p (start length index)
-           (and (<= start (+ index 1/2)) (< (+ index 1/2) (+ start length)))))
+           (and (< start (+ index 1/2)) (<= (+ index 1/2) (+ start length)))))
     (render-check-rectangle
      (render-rectangle-levels kind offset x y (+ x width) (+ y height))
      (lambda (column row)
@@ -432,7 +435,7 @@ the distance from a place to the ink, or minus the distance to its edge."
     (flet ((inside-p (levels index)
              (let ((level (nth index levels)))
                (or (< 128 level)
-                   (and (= level 128) (= index (position 0 levels :test #'<)))))))
+                   (and (= level 128) (= index (position 0 levels :test #'< :from-end t)))))))
       (render-check-rectangle
        (render-rectangle-levels kind offset x y x2 y2)
        (lambda (column row)
@@ -452,8 +455,8 @@ the distance from a place to the ink, or minus the distance to its edge."
     (render-check-rectangle
      levels
      (lambda (column row)
-       (and (< -1 (- column (ceiling (- x 1/2))) width)
-            (< -1 (- row (ceiling (- y 1/2))) height))))))
+       (and (< -1 (- column (floor (+ x 1/2))) width)
+            (< -1 (- row (floor (+ y 1/2))) height))))))
 
 (defproperty render.text-moves-with-a-rectangle
     ((x (gen-render-place)) (y (gen-render-place)))
