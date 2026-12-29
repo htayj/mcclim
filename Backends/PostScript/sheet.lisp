@@ -142,6 +142,7 @@
       (format file-stream "~A begin~%" *dictionary-name*))))
 
 (defmethod new-page ((stream postscript-stream))
+  (stream-close-text-output-record stream)
   (push (stream-output-history stream) (postscript-pages stream))
   (let ((history (make-instance 'standard-tree-output-history :stream stream)))
     (setf (slot-value stream 'climi::output-history) history
