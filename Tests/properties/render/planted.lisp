@@ -155,8 +155,11 @@
   (lambda (draw &rest arguments)
     (apply #'call-original
            (lambda (string x y start end align-x align-y toward-x toward-y)
-             (funcall draw string x y start end align-x align-y
-                      (+ x (/ (- toward-x x) 1000)) (+ y (/ (- toward-y y) 1000))))
+             (flet ((near (place toward)
+                      (+ place (- (climi::round-coordinate (+ place (/ (- toward place) 1000)))
+                                  (climi::round-coordinate place)))))
+               (funcall draw string x y start end align-x align-y
+                        (near x toward-x) (near y toward-y))))
            arguments)))
 
 (define-planted-defect render.text-turns-with-the-coordinates
