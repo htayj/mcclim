@@ -401,7 +401,7 @@
     (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
   (constantly nil))
 
-(define-planted-defect redisplay.a-line-break-beside-a-gadget-is-not-seen
+(define-planted-defect redisplay.a-cursor-set-beside-a-gadget-is-not-seen
     (:suite :mcclim.properties.redisplay :function climi::one-gadget-p)
   (lambda (record)
     (and (climi::shown-gadget-record (climi::sub-record record)) t)))

@@ -660,7 +660,7 @@
 
 (define-regression redisplay.gadget-in-a-kept-body.border-on-an-empty-line
     redisplay.gadget-in-a-kept-body
-  :border t ((0 10) (0 10)))
+  :border t ((-1 10) (-1 10)))
 
 (define-regression redisplay.gadget-in-a-kept-body.high-border-behind-a-larger-text
     redisplay.gadget-in-a-kept-body
@@ -678,10 +678,18 @@
     redisplay.gadget-in-a-kept-body
   :gadget t ((1 60) (2 60) (2 10)))
 
+(define-regression redisplay.gadget-in-a-kept-body.cursor-set-before
+    redisplay.gadget-in-a-kept-body
+  :margin-before t ((1 10) (3 10)))
+
+(define-regression redisplay.gadget-in-a-kept-body.cursor-set-behind
+    redisplay.gadget-in-a-kept-body
+  :margin-behind t ((1 10) (3 10)))
+
 (define-regression redisplay.a-gadget-is-no-line-break.small-break-before
     redisplay.a-gadget-is-no-line-break
   nil 0 40 (2 40) :before 4)
 
 (define-regression redisplay.a-gadget-is-no-line-break.border-on-an-empty-line
     redisplay.a-gadget-is-no-line-break
-  :rounded 3 20 (0 10) nil 10)
+  :rounded 3 20 (-1 10) nil 10)

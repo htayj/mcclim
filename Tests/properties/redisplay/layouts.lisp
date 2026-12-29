@@ -499,7 +499,8 @@ no place."
     (when (= 1 (length places))
       (holds (equal places rectangles)))))
 
-;;; A gadget keeps what the user has done to it only if it is not made again.
+;;; A gadget keeps what the user has done to it only if it is not made again. A length of -1 stands
+;;; for no text at all; an empty text gives its line the height of its text style.
 
 (defclass stream-with-gadgets (sheet-mute-input-mixin climi::clim-stream-pane) ()
   (:default-initargs :end-of-line-action :allow :end-of-page-action :allow))
@@ -519,24 +520,30 @@ no place."
   (declare (ignore region))
   (draw-rectangle* box 5 5 45 35 :ink +blue+))
 
+(defun move-to-margin (stream)
+  (setf (stream-cursor-position stream)
+        (values 0 (nth-value 1 (stream-cursor-position stream)))))
+
 (defun kept-display (stream content before table-p)
   "Text as BEFORE says, a body that is kept and shows a gadget as CONTENT says, and more text."
   (destructuring-bind (length size) before
     (flet ((show ()
-             (unless (zerop length)
+             (unless (minusp length)
                (with-text-style (stream (make-text-style :sans-serif :roman size))
                  (write-string (make-string length :initial-element #\m) stream)))
              (updating-output (stream :unique-id :gadget :cache-value content)
-               (when (eq content :break-before)
-                 (terpri stream))
+               (case content
+                 (:break-before (terpri stream))
+                 (:margin-before (move-to-margin stream)))
                (flet ((show-gadget ()
                         (with-output-as-gadget (stream)
                           (make-instance 'kept-box))))
                  (if (eq content :border)
                      (surrounding-output-with-border (stream) (show-gadget))
                      (show-gadget)))
-               (when (eq content :break-behind)
-                 (terpri stream)))
+               (case content
+                 (:break-behind (terpri stream))
+                 (:margin-behind (move-to-margin stream))))
              (write-string "end" stream)))
       (if table-p
           (formatting-table (stream)
@@ -552,13 +559,17 @@ no place."
    (transform-position (sheet-transformation (first (sheet-children stream))) 0 0)))
 
 (defproperty redisplay.gadget-in-a-kept-body
-    ((content (gen-member :gadget :border :break-before :break-behind))
+    ((content (gen-member :gadget :border :break-before :break-behind
+                          :margin-before :margin-behind))
      (table-p (gen-member t nil))
-     (lines (list (tuple (gen-integer-in 0 9) (gen-member 10 10 24 60))
+     (lines (list (tuple (gen-integer-in -1 9) (gen-member 10 10 24 60))
                   :min-length 2 :max-length 4)))
     (:suite :mcclim.properties.redisplay)
   (classify content)
   (climi::with-port (port :raster :width 1 :height 1)
+    ;; A gadget at the margin and one that the program puts there look the same.
+    (when (eq content :margin-before)
+      (setf lines (loop for (length size) in lines collect (list (max 1 length) size))))
     (let ((line (first lines)))
       (flet ((show ()
                (let ((stream (make-redisplay-stream port '(500 200) 'stream-with-gadgets)))
@@ -570,7 +581,7 @@ no place."
           (dolist (next (rest lines))
             (let ((gadget (first (sheet-children stream)))
                   (same-line-p (and (= (second line) (second next))
-                                    (eq (zerop (first line)) (zerop (first next))))))
+                                    (= (signum (first line)) (signum (first next))))))
               (setf line next)
               (redisplay record stream)
               (finish-output stream)
@@ -604,7 +615,7 @@ no place."
     ((shape (gen-kept-border))
      (padding (gen-integer-in 0 12))
      (height (gen-integer-in 1 80))
-     (before (tuple (gen-integer-in 0 5) (gen-member 6 10 24 40)))
+     (before (tuple (gen-integer-in -1 5) (gen-member 6 10 24 40)))
      (break (gen-member nil nil :before :behind))
      (break-size (gen-member 4 10 24)))
     (:suite :mcclim.properties.redisplay)
@@ -616,7 +627,7 @@ no place."
                  (terpri stream))))
         (destructuring-bind (length size) before
           (with-text-style (stream (make-text-style :sans-serif :roman size))
-            (unless (zerop length)
+            (unless (minusp length)
               (write-string (make-string length :initial-element #\m) stream))
             (let ((record (updating-output (stream :unique-id :gadget)
                             (when (eq break :before)

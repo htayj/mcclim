@@ -582,11 +582,12 @@ its place when it is displayed again by itself. The fields directly in the dialo
              :align-prompts alignment)
             (is-true checked-p)))))))
 
-(defvar *gadgets-taken-off* '()
-  "The gadgets that were taken off their pane. They lose the keyboard.")
+(defvar *gadgets-taken-off* :unwatched
+  "The gadgets that were taken off their pane, when bound to a list. They lose the keyboard.")
 
 (defmethod note-sheet-degrafted :before ((sheet basic-gadget))
-  (push sheet *gadgets-taken-off*))
+  (when (listp *gadgets-taken-off*)
+    (push sheet *gadgets-taken-off*)))
 
 (defun shown-gadget-place (dialog)
   (let ((stream (encapsulating-stream-stream dialog)))
