@@ -183,6 +183,7 @@ parent they would take part in its extent, and all children are read when they g
         (*discarded-output-records* *discarded-output-records*))
     (discard-old-contents record stream)
     (setf (output-record-complete-p record) nil
+          (output-record-start-offset record) (stream-line-offset stream)
           (output-record-start-line record) (line-state stream))
     (let ((placed-p (shiftf (cursor-placed-p cursor) nil))
           (texts-before (rest (cursor-line-texts cursor)))
@@ -426,12 +427,55 @@ parts by themselves."
     (visit record)
     nil))
 
-(defun line-break-or-tab-moves-sideways-p (record stream)
-  "Whether the first line of RECORD starts at another column than before and RECORD has a line
-break or a tab. Its other lines start at the margin and its tabs count from there, so it can
-not move as a whole."
-  (and (< 1/100 (abs (- (stream-cursor-position stream)
-                        (output-record-start-cursor-position record))))
+(defgeneric shown-gadget-record (record)
+  (:documentation "The record of the gadget that RECORD shows, maybe in borders, or NIL if RECORD
+shows something else or something besides. A line break is a text without extent.")
+  (:method ((record output-record))
+    (let ((shown nil))
+      (map-over-output-records
+       (lambda (child)
+         (unless (and (null-bounding-rectangle-p child)
+                      (not (text-displayed-output-record-p child)))
+           (when shown
+             (return-from shown-gadget-record nil))
+           (setf shown (or (shown-gadget-record child)
+                           (return-from shown-gadget-record nil)))))
+       record)
+      shown)))
+
+(defun one-gadget-p (record)
+  "Whether the body of RECORD wrote one gadget from the cursor on and left the cursor at its right
+edge. Nothing in it starts at the margin, so it can move as a whole."
+  (let ((shown (sub-record record)))
+    (when (shown-gadget-record shown)
+      (with-bounding-rectangle* (left nil right nil) shown
+        (and (<= (abs (- left (output-record-start-cursor-position record))) 1)
+             (<= (abs (- right (output-record-end-cursor-position record))) 1))))))
+
+(defun ends-on-same-line-p (record stream)
+  "Whether the last line of RECORD, which shows one gadget, is as high as it would be now. Behind a
+high border it depends on the text before the border."
+  (let ((size (fifth (output-record-end-line record))))
+    (or (zerop size)
+        (not (line-break-p record))
+        (<= (abs (- size (height-of-last-line (sub-record record) stream))) 1/100))))
+
+(defun gadget-at-cursor-p (record)
+  "Whether the body of RECORD put a gadget at the cursor, and not on the baseline of the line."
+  (when-let ((shown (and (one-gadget-p record)
+                         (shown-gadget-record (sub-record record)))))
+    (multiple-value-bind (start-x start-y) (output-record-start-cursor-position record)
+      (with-bounding-rectangle* (left top nil nil) shown
+        (and (<= (abs (- left start-x)) 1/100)
+             (<= (abs (- top start-y)) 1/100))))))
+
+(defun starts-at-another-column-p (record stream)
+  (< 1/100 (abs (- (stream-line-offset stream) (output-record-start-offset record)))))
+
+(defun bound-to-its-column-p (record stream)
+  "Whether RECORD has a line break or a tab. Its other lines start at the margin and its tabs count
+from there, so it can not move sideways as a whole."
+  (and (not (and (one-gadget-p record) (ends-on-same-line-p record stream)))
        (or (line-break-p record)
            (text-with-tab-p record))))
 
@@ -495,6 +539,12 @@ its lines do not move by the same distance."
        0)
       ((not (eq (stream-page-direction stream) :top-to-bottom))
        nil)
+      ((gadget-at-cursor-p record)
+       (setf (output-record-start-line record) new)
+       ;; The gadget ends the line, whose texts stand on its new baseline.
+       (when (output-record-first-baseline record)
+         (setf (output-record-first-baseline record) (second new)))
+       0)
       (t
        (multiple-value-bind (ascent descent) (first-line-metrics record stream)
          (when ascent
@@ -541,6 +591,7 @@ besides its own texts, and the baseline of the first line that has ended."
 
 (defun update-output-record (record stream cache-value all-new)
   (let ((fixed-position (output-record-fixed-position record))
+        (sideways-p nil)
         (shift 0))
     ;; INV when there is a sub-record then it is not the first invocation. During
     ;; REDISPLAY a body that runs continues at the cursor, as in CLIM on Genera.
@@ -557,7 +608,8 @@ besides its own texts, and the baseline of the first line that has ended."
                          cache-value
                          (output-record-cache-value record)))
            (and (not fixed-position)
-                (or (line-break-or-tab-moves-sideways-p record stream)
+                (or (and (setf sideways-p (starts-at-another-column-p record stream))
+                         (bound-to-its-column-p record stream))
                     (null (setf shift (first-line-shift record stream))))))
        (let ((*current-updating-output* record)
              (*discarded-output-records* *discarded-output-records*))
@@ -582,6 +634,8 @@ besides its own texts, and the baseline of the first line that has ended."
         (let* ((dx (- cx sx))
                (dy (- cy sy)))
           (set-updating-output-status record (if (= dx dy shift 0) :select :modify))
+          (when sideways-p
+            (setf (output-record-start-offset record) (stream-line-offset stream)))
           ;; The distance is that of the start. The origin of a row of a table is at its
           ;; cells, which the table has put somewhere else.
           (let ((lines-p (line-break-p record)))
@@ -934,7 +988,7 @@ highlight it, goes with it."
     (let ((old-region (get-property record :highlight))
           (parent (output-record-parent drawing)))
       (set-property record :highlight (outline-before old-region (- dx) (- dy)))
-      (unless (or (null parent) (slot-value parent 'in-moving-p))
+      (unless (or (null parent) (moves-its-children-p parent))
         (move-output-record drawing dx dy)
         (when-let ((stream (find-output-record-sheet drawing)))
           (repaint-highlight stream old-region)
@@ -1024,6 +1078,92 @@ those that are somewhere else."
           thereis (typep parent '(or table-output-record item-list-output-record
                                   graph-output-record text-displayed-output-record))))
 
+;;; A body that is redisplayed by itself changes the extents of the records around it while it
+;;; runs. When these hear of the change, only what was noted before tells the old extents.
+
+(defvar *extents-before-redisplay* nil
+  "NIL or a hash table from records to their extents before the current redisplay.")
+
+(defun note-extent-before (record)
+  (when (and *extents-before-redisplay*
+             (not (nth-value 1 (gethash record *extents-before-redisplay*))))
+    (setf (gethash record *extents-before-redisplay*) (copy-bounding-rectangle record))))
+
+(defun extent-before (record)
+  (or (and *extents-before-redisplay*
+           (gethash record *extents-before-redisplay*))
+      (copy-bounding-rectangle record)))
+
+(defun formatted-around-p (record)
+  "Whether a record around RECORD may move or draw something when RECORD changes."
+  (loop for parent = (output-record-parent record) then (output-record-parent parent)
+        while parent
+          thereis (typep parent '(or table-output-record item-list-output-record
+                                  bordered-output-record))))
+
+(defun extents-around (record)
+  (when (formatted-around-p record)
+    (let ((extents (make-hash-table :test #'eq)))
+      (loop for parent = (output-record-parent record) then (output-record-parent parent)
+            while parent
+            do (setf (gethash parent extents) (copy-bounding-rectangle parent)))
+      extents)))
+
+(defun note-cell-moves (cell)
+  "Note the extents of CELL and of the borders between it and its table before it moves."
+  (when *extents-before-redisplay*
+    (note-extent-before cell)
+    (loop for parent = (output-record-parent cell) then (output-record-parent parent)
+          until (typep parent '(or null table-output-record item-list-output-record))
+          when (typep parent 'bordered-output-record)
+            do (note-extent-before parent))))
+
+(defconstant +most-painted-rectangles+ 8)
+
+(defun few-rectangles (places)
+  "At most +MOST-PAINTED-RECTANGLES+ rectangles that cover PLACES, lists of edges. Those that lie
+close together share one, as a region of hundreds of parts costs more than what it saves."
+  (let ((rectangles '()))
+    (flet ((area (place)
+             (destructuring-bind (x1 y1 x2 y2) place
+               (* (- x2 x1) (- y2 y1))))
+           (around (a b)
+             (mapcar #'funcall '(min min max max) a b)))
+      (declare (inline area around))
+      (dolist (place places rectangles)
+        (let ((best nil) (least nil) (own (area place)))
+          (loop for rest on rectangles
+                for loss = (- (area (around (first rest) place)) (area (first rest)) own)
+                when (or (null least) (< loss least))
+                  do (setf best rest least loss))
+          (if (and best
+                   (or (<= least own)
+                       (= (length rectangles) +most-painted-rectangles+)))
+              (setf (first best) (around (first best) place))
+              (push place rectangles)))))))
+
+(defun paint-what-moved-around (record stream)
+  "Paint the cells and borders outside of RECORD that its redisplay has moved."
+  (when *extents-before-redisplay*
+    (let ((places '()))
+      (flet ((note-place (rectangle)
+               (unless (null-bounding-rectangle-p rectangle)
+                 (push (multiple-value-list (bounding-rectangle* rectangle)) places))))
+        (maphash (lambda (moved extent)
+                   (when (and (typep moved '(or cell-output-record bordered-output-record))
+                              (not (region-equal moved extent))
+                              (not (record-inside-p moved record)))
+                     (note-place extent)
+                     (note-place moved)))
+                 *extents-before-redisplay*))
+      (loop for (x1 y1 x2 y2) in (few-rectangles places)
+            do (stream-add-dirty-region stream (make-bounding-rectangle x1 y1 x2 y2))))))
+
+(defun record-inside-p (record around)
+  (loop for parent = record then (output-record-parent parent)
+        while parent
+          thereis (eq parent around)))
+
 (defun note-compared-sets (&rest sets)
   (when-let ((comparison *redisplay-comparison*))
     (let ((region (compared-region comparison)))
@@ -1084,7 +1224,8 @@ those that are somewhere else."
   (with-stream-page-layout (stream (record-text-cursor record)
                                    (record-page-layout record))
     (let ((*current-updating-output* record)
-          (stream-cursor (stream-text-cursor stream)))
+          (stream-cursor (stream-text-cursor stream))
+          (extents (unless (stream-redisplaying-p stream) (extents-around record))))
       (empty-stream-cursor stream stream-cursor)
       (setf (cursor-position stream-cursor)
             (redisplay-start-position record x y parent-x parent-y))
@@ -1105,11 +1246,13 @@ those that are somewhere else."
           (multiple-value-bind (erases moves draws erase-overlapping move-overlapping)
               (compute-difference-set record check-overlapping)
             (note-compared-sets erases moves draws erase-overlapping move-overlapping)
-            (let ((*stream-to-flush* stream))
+            (let ((*stream-to-flush* stream)
+                  (*extents-before-redisplay* extents))
               (note-output-record-child-changed
                (output-record-parent record) record :change
                nil (old-bounds record) stream
-               erases moves draws erase-overlapping move-overlapping)))))))
+               erases moves draws erase-overlapping move-overlapping)
+              (paint-what-moved-around record stream)))))))
   (force-output stream))
 
 (defmethod redisplay-output-record ((record output-record)
@@ -1260,6 +1403,17 @@ those that are somewhere else."
 ;;; Notification protocol for the record change propagation. The function
 ;;; NOTE-OUTPUT-RECORD-CHILD-CHANGED propagates changes upwards.
 
+(defun moves-cells-p (record)
+  "Whether RECORD is or holds cells of a table or an item list around it, whose places it cannot
+know. New cells are at 0, 0, and columns can change in a row that keeps its extent."
+  (loop for part = record then (output-record-parent part)
+        until (typep part '(or null cell-output-record))
+        do (typecase part
+             ((or row-output-record column-output-record)
+              (return t))
+             ((or table-output-record item-list-output-record)
+              (return (not (eq part record)))))))
+
 (defmethod propagate-output-record-changes-p
     (record child mode
      &optional old-position
@@ -1268,7 +1422,8 @@ those that are somewhere else."
   (declare (ignore mode old-position))
   (and record
        (or (null old-bounding-rectangle)
-           (not (region-equal child old-bounding-rectangle)))))
+           (not (region-equal child old-bounding-rectangle))
+           (moves-cells-p child))))
 
 (defmethod propagate-output-record-changes
     (record child mode &optional old-position old-bounding-rectangle
@@ -1294,7 +1449,7 @@ those that are somewhere else."
     (return-from note-output-record-child-changed))
   (if (propagate-output-record-changes-p
        record child mode old-position old-bounding-rectangle)
-      (let ((old-bbox (copy-bounding-rectangle record)))
+      (let ((old-bbox (extent-before record)))
         (multiple-value-bind (mode erases moves draws
                               erase-overlapping move-overlapping)
             (with-stream-history-locked (stream :propagate)

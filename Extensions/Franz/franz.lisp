@@ -185,4 +185,5 @@ rectangle instead of coordinates."
 (defgeneric select-file (frame &rest options)
   (:method (frame &rest options)
     (declare (ignore frame options))
+    (fresh-line *standard-input*)
     (accept 'pathname)))

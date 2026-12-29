@@ -145,7 +145,7 @@ code. The groups that were agreed on are added one by one:
 - `(display-invalid-queries frame stream query-info)` is called when the user leaves a dialog
   and values are missing or wrong. `query-info` has a list `(query query-identifier condition)`
   for each; the condition is the error that refused the text, or `nil`. In Franz the default
-  method shows a window. Here it does nothing, the fields turn red as before.
+  method shows a window. Here it shows a line in the dialog and gives the field the keyboard.
 - `(note-sheet-gain-focus sheet)` and `(note-sheet-lose-focus sheet)` are called after the
   keyboard focus has changed. `note-input-focus-changed` of the fork still works.
 

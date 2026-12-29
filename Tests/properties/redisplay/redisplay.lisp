@@ -2003,6 +2003,47 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
       (destroy-redisplay-stream stream)
       (destroy-redisplay-stream fresh))))
 
+(defun draw-after-border (stream text body-kept-p after-kept-p)
+  (flet ((body () (write-string text stream))
+         (after () (write-string "after" stream)))
+    (surrounding-output-with-border (stream)
+      (if body-kept-p
+          (updating-output (stream :unique-id :body :cache-value text :cache-test #'equal)
+            (body))
+          (body)))
+    (if after-kept-p
+        (updating-output (stream :unique-id :after :cache-value 1)
+          (after))
+        (after))
+    (terpri stream)
+    (updating-output (stream :unique-id :below :cache-value 1)
+      (write-string "below" stream))))
+
+(defproperty redisplay.line.text-follows-a-border-that-grows
+    ((texts (list (gen-member "x" "xwwwwwwww" (format nil "x~%x~%x") (format nil "xwww~%x"))
+                  :min-length 2 :max-length 4))
+     (body-kept-p (gen-member nil t))
+     (after-kept-p (gen-member nil t)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let ((stream (make-redisplay-stream port '(300 200)))
+          (fresh (make-redisplay-stream port '(300 200))))
+      (flet ((display (stream text)
+               (with-drawing-options (stream :text-style *redisplay-text-style*)
+                 (draw-after-border stream text body-kept-p after-kept-p))))
+        (let* ((text (first texts))
+               (record (updating-output (stream :unique-id :all) (display stream text))))
+          (dolist (next (rest texts))
+            (setf text next)
+            (redisplay record stream)
+            (window-clear fresh)
+            (updating-output (fresh :unique-id :all) (display fresh text))
+            (finish-output fresh)
+            (holds (zerop (image-diff-count (redisplay-image stream) (redisplay-image fresh)))
+                   "Another picture with ~S" text))))
+      (destroy-redisplay-stream stream)
+      (destroy-redisplay-stream fresh))))
+
 (defproperty redisplay.line.kept-text-has-the-height-of-its-own-style
     ((sizes (list (gen-integer-in 8 30) :min-length 2 :max-length 4))
      (style-around (gen-integer-in 8 48))
@@ -2342,6 +2383,43 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
                  (destroy-redisplay-stream stream)))))
       (holds (zerop (image-diff-count (image steps)
                                       (image (append steps '((:unhighlight))))))))))
+
+;;; A record of a program that is based on OUTPUT-RECORD alone has none of our slots.
+
+(defclass highlight-own-group (output-record)
+  ((parent :initform nil :accessor output-record-parent)
+   (children :initform '() :accessor output-record-children)))
+
+(defmethod bounding-rectangle* ((group highlight-own-group))
+  (alexandria:if-let ((children (output-record-children group)))
+    (bounding-rectangle* (reduce #'region-union children :key #'bounding-rectangle))
+    (values 0 0 0 0)))
+
+(defmethod add-output-record (child (group highlight-own-group))
+  (push child (output-record-children group))
+  (setf (output-record-parent child) group))
+
+(defmethod recompute-extent-for-changed-child ((group highlight-own-group) child x1 y1 x2 y2)
+  (declare (ignore child x1 y1 x2 y2))
+  group)
+
+(defproperty redisplay.highlight.moves-inside-a-record-of-the-program
+    ((dx (gen-integer-in -20 30)) (dy (gen-integer-in -20 30)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (multiple-value-bind (stream presentation)
+        (highlighted-stream port t 'marked-integer '() :stay)
+      (unwind-protect
+           (let ((drawing (climi::get-property presentation :highlight-record))
+                 (group (make-instance 'highlight-own-group)))
+             (delete-output-record drawing (output-record-parent drawing))
+             (add-output-record drawing group)
+             (multiple-value-bind (x y) (output-record-position drawing)
+               (climi::move-output-record presentation dx dy)
+               (multiple-value-bind (new-x new-y) (output-record-position drawing)
+                 (holds (redisplay-equal (list (+ x dx) (+ y dy)) (list new-x new-y))
+                        "The drawing went from ~S to ~S" (list x y) (list new-x new-y)))))
+        (destroy-redisplay-stream stream)))))
 
 (defproperty redisplay.highlight.leaves-no-outline-in-empty-space
     ((space (gen-integer-in 0 20)) (lines (gen-integer-in 0 3)) (shown-p (gen-member t nil)))

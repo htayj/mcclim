@@ -46,6 +46,9 @@
                     :initform nil)
    under over))
 
+(defmethod shown-gadget-record ((record bordered-output-record-mixin))
+  (shown-gadget-record (inner-record record)))
+
 (defgeneric make-bordered-output-record
     (stream shape record &key &allow-other-keys)
   (:documentation "Instantiates an output record of a class appropriate for the

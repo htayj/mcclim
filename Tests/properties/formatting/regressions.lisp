@@ -594,3 +594,33 @@
 
 (define-regression formatting.character-width.a-tab-is-a-column.pin
   formatting.character-width.a-tab-is-a-column :sans-serif :normal)
+
+(define-regression formatting.table.parts-stay-in-order.rows
+  formatting.table.parts-stay-in-order :rows (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.columns
+  formatting.table.parts-stay-in-order :columns (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.cells
+  formatting.table.parts-stay-in-order :cells (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.column-cells
+  formatting.table.parts-stay-in-order :column-cells (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.items
+  formatting.table.parts-stay-in-order :items (:nothing :border :nothing :outline :nothing) 1)
+
+(define-regression formatting.table.parts-stay-in-order.rows-off-the-line
+  formatting.table.parts-stay-in-order :rows (:border :border-off-the-line :presentation :border) 1)
+
+(define-regression formatting.table.parts-stay-in-order.columns-off-the-line
+  formatting.table.parts-stay-in-order :columns (:border :border-off-the-line :presentation :border) 1)
+
+(define-regression formatting.table.parts-stay-in-order.cells-off-the-line
+  formatting.table.parts-stay-in-order :cells (:border :border-off-the-line :presentation :border) 1)
+
+(define-regression formatting.table.parts-stay-in-order.column-cells-off-the-line
+  formatting.table.parts-stay-in-order :column-cells (:border :border-off-the-line :presentation :border) 1)
+
+(define-regression formatting.table.parts-stay-in-order.items-off-the-line
+  formatting.table.parts-stay-in-order :items (:border :border-off-the-line :presentation :border) 1)

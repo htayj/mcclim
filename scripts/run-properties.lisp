@@ -39,8 +39,14 @@
   (assert-loaded-from-checkout)
   (uiop:symbol-call "CLIM-PROPERTIES" "MAIN"))
 
-(let ((passed (if (equal (uiop:getenv "MCCLIM_PROPERTY_STAGE") "build")
-                  (build)
-                  (run))))
+(defun load-only ()
+  (asdf:load-system "mcclim/properties")
+  (uiop:symbol-call "CLIM-PROPERTIES" "BACKEND-LOAD-SYSTEMS")
+  t)
+
+(let* ((stage (uiop:getenv "MCCLIM_PROPERTY_STAGE"))
+       (passed (cond ((equal stage "build") (build))
+                     ((equal stage "load") (load-only))
+                     (t (run)))))
   (finish-output)
   (end-run passed))

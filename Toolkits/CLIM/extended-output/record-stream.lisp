@@ -162,39 +162,47 @@ options around BODY."
     :accessor context-stream)
    (medium
     :dynamic :tls
-    :accessor context-medium)
+    :writer (setf context-medium))
    (save-p
     :dynamic :tls
     :initarg :record
     :initform t
-    :accessor context-save-p)
+    :writer (setf context-save-p))
    (draw-p
     :dynamic :tls
     :initarg :draw
     :initform t
-    :accessor context-draw-p)
+    :writer (setf context-draw-p))
    (draw-output-record
     :dynamic :tls
     :initform nil
-    :accessor context-draw-output-record)
+    :writer (setf context-draw-output-record))
    (text-output-record
     :dynamic :tls
     :initarg :text-record
     :initform nil
-    :accessor context-text-output-record)
+    :writer (setf context-text-output-record))
    (text-cursor
     :dynamic t                          ; global value is shared
     :initarg :text-cursor
-    :accessor context-text-cursor)
+    :writer (setf context-text-cursor))
    (page-layout
     :dynamic t                          ; global value is shared
     :initarg :page-layout
-    :accessor context-page-layout)
+    :writer (setf context-page-layout))
    #+ (or)                              ; unused
    (text-buffer
     :dynamic t                          ; global value is shared
     :initarg :text-buffer
     :accessor context-text-buffer)))
+
+(define-dynamic-slot-reader context-medium (tls-record-context medium))
+(define-dynamic-slot-reader context-save-p (tls-record-context save-p))
+(define-dynamic-slot-reader context-draw-p (tls-record-context draw-p))
+(define-dynamic-slot-reader context-draw-output-record (tls-record-context draw-output-record))
+(define-dynamic-slot-reader context-text-output-record (tls-record-context text-output-record))
+(define-dynamic-slot-reader context-text-cursor (tls-record-context text-cursor))
+(define-dynamic-slot-reader context-page-layout (tls-record-context page-layout))
 
 (defun follow-text-style (medium stream)
   (when (zerop (text-style-bindings medium))
@@ -288,10 +296,18 @@ add output recording facilities. It is not instantiable."))
         (if (eq record (stream-output-history stream)) nil record))
   record)
 
+(defun make-stream-output-history (stream history)
+  "The output history that the option :OUTPUT-RECORD of STREAM stands for: a class or a record."
+  (let ((record (if (output-record-p history)
+                    history
+                    (make-instance-for-setup history))))
+    (when (typep record 'stream-output-history-mixin)
+      (setf (slot-value record 'stream) stream))
+    record))
+
 (defmethod initialize-instance :after
     ((stream standard-output-recording-stream) &rest args
-     &key ((:output-record history)
-           (make-instance-for-setup 'standard-tree-output-history :stream stream))
+     &key ((:output-record history) 'standard-tree-output-history)
           (draw t)
           (record t)
      &allow-other-keys)
@@ -301,7 +317,7 @@ add output recording facilities. It is not instantiable."))
                                            :stream stream :draw draw :record record
                                            :text-cursor tcursor)))
     (setf (slot-value stream 'record-context) context
-          (slot-value stream 'output-history) history
+          (slot-value stream 'output-history) (make-stream-output-history stream history)
           (stream-own-text-style stream) (graphics-state-text-style stream))))
 
 (defmacro with-stream-context (stream-and-options bindings &body body)
