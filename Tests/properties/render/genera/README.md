@@ -1,7 +1,7 @@
 # Edges at one half, and the origin of tab stops
 
-What CLIM 72.0 on Genera 8.5 answered to two probes, each run once. Nothing runs them
-automatically. Both draw into a pane of their own and read the result; they need no input.
+What CLIM 72.0 on Genera 8.5 answered to three probes, each run once. Nothing runs them
+automatically. They draw into a pane of their own and read the result, and need no input.
 
 ## half-edges
 
@@ -39,6 +39,18 @@ would be 10 to 17 for the square from 10.5 to 18.5. Genera has it outside, and t
 the right or lower edge inside.
 
 Not asked: negative coordinates, other fractions, slanted edges, ellipses, transformations.
+
+## even-strokes
+
+The same for lines and outlines of thickness 2 and 4. After the two files of half-edges:
+
+    (answers (subseq *even-strokes* 0 3))
+    (answers (subseq *even-strokes* 3))
+
+With half-edges this gives one rule for upright strokes of thickness 1 to 4. The coordinate is
+rounded, a half goes up, to c. The stroke of thickness t has t pixels, the first one at c minus
+the half of t without its fraction. A line from 10 to 18 has the pixels 10 to 17 along its
+length.
 
 ## tab-origin
 
