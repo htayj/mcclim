@@ -212,6 +212,10 @@ the line is drawn. The law `drawing.shape.arrow` has these bounds.
 
 `:head-filled` is not in the specification and stays `nil` by default. Franz CLIM always fills.
 
+What was run: the laws `drawing.shape.arrow` and `drawing.shape.points-or-positions` with 3 seeds and 4
+planted defects, `scripts/parity-genera`, and the replay `translucent-shapes` on CLX and SDL2. The arrow of
+the probe is 4.9 high now and was 6; on Genera it is 5.
+
 ## Open points
 
 Pieces of work that were begun and not finished. Each open one needs a decision before it goes on.
