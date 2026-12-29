@@ -412,6 +412,8 @@ application since the last such change that a map or unmap event confirmed.")
             (decf unconfirmed confirmed))))))
 
 (defmethod handle-event ((sheet top-level-sheet-pane) (event window-map-event))
+  (when (and (sheet-direct-mirror sheet) (not (typep sheet 'unmanaged-sheet-mixin)))
+    (note-window-shown (port sheet) sheet))
   (note-mirror-visibility sheet t))
 
 (defmethod handle-event ((sheet top-level-sheet-pane) (event window-unmap-event))

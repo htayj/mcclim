@@ -150,10 +150,12 @@
   (alx:when-let ((function (cffi:foreign-symbol-pointer name)))
     (destructuring-bind (&optional (a (cffi:null-pointer)) (b (cffi:null-pointer))
                            (c (cffi:null-pointer)) (d (cffi:null-pointer))
-                           (e (cffi:null-pointer)))
+                           (e (cffi:null-pointer)) (f (cffi:null-pointer))
+                           (g (cffi:null-pointer)) (h (cffi:null-pointer)))
         pointers
       (cffi:foreign-funcall-pointer function () :pointer a :pointer b :pointer c :pointer d
-                                                :pointer e :pointer))))
+                                                :pointer e :pointer f :pointer g :pointer h
+                                                :pointer))))
 
 (cffi:defcallback handle-connection-error :int ((display :pointer))
   (unless (and *x11-display* (cffi:pointer-eq display *x11-display*))

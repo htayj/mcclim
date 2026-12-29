@@ -436,6 +436,13 @@ and raster images are for output.
 
 ## Ports
 
+- **`move-sheet` puts the inside of an open window at the place,** also under a window manager. (own)
+  - Before: on CLX the place was that of the whole window, while the sheet reported that of its inside.
+  - Now: moving a window to the place that it reports changes nothing. `:left` and `:top` of a new frame
+    are still for the whole window with its title.
+  - Do: take out what you subtracted for the title. A program that saves the place of its window opens
+    the frame first and then moves it there. As `:left` and `:top` the saved place would be off by the
+    title each time.
 - **`destroy-port` ends the frames of the port.** (F)
   - Before: they stayed on the dead port with their frame manager, and a running one waited for ever.
   - Now: every frame ends `:disowned`, without a frame manager. `run-frame-top-level` returns in the
