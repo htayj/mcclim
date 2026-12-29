@@ -730,10 +730,22 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
                                                   ox1 oy1 ox2 oy2)))))))
   record)
 
+(defvar *tree-with-moves* nil
+  "NIL or a record and a hash table of those records in it whose extents can be wrong. The next
+TREE-RECOMPUTE-EXTENT of that record computes no others.")
+
+(defvar *records-to-recompute* nil
+  "NIL or the hash table for the TREE-RECOMPUTE-EXTENT that runs.")
+
+(defun extent-to-recompute-p (record)
+  (and (typep record 'compound-output-record)
+       (or (null *records-to-recompute*)
+           (gethash record *records-to-recompute*))))
+
 (defmethod tree-recompute-extent-aux ((record compound-output-record))
   (unless (zerop (output-record-count record))
     (flet ((recompute-child (child)
-             (when (typep child 'compound-output-record)
+             (when (extent-to-recompute-p child)
                (tree-recompute-extent-aux child))
              (note-child-edges-set record child)))
       (declare (dynamic-extent #'recompute-child))
@@ -743,7 +755,9 @@ sheet it is one rectangle of the mirror: uniting many slanted ones takes too lon
       (setf (rectangle-edges* record) (values x1 y1 x2 y2)))))
 
 (defmethod tree-recompute-extent ((record compound-output-record))
-  (tree-recompute-extent-aux record)
+  (let ((*records-to-recompute* (when (eq record (car *tree-with-moves*))
+                                  (cdr (shiftf *tree-with-moves* nil)))))
+    (tree-recompute-extent-aux record))
   record)
 
 (defmethod tree-recompute-extent :around ((record compound-output-record))

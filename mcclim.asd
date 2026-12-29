@@ -296,6 +296,7 @@ interface management system."
                               :serial t
                               :components ((:file "documents")
                                            (:file "redisplay")
+                                           (:file "layouts")
                                            (:file "planted")
                                            (:file "regressions")))
                              (:module "formatting"
