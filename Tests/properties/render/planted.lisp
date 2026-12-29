@@ -158,3 +158,9 @@
              (funcall draw string x y start end align-x align-y
                       (+ x (/ (- toward-x x) 1000)) (+ y (/ (- toward-y y) 1000))))
            arguments)))
+
+(define-planted-defect render.text-turns-with-the-coordinates
+    (:suite :mcclim.properties.render :function climi::text-target)
+  (lambda (medium x y toward-x toward-y transform-glyphs)
+    (declare (ignore medium transform-glyphs))
+    (values (or toward-x (1+ x)) (or toward-y y))))

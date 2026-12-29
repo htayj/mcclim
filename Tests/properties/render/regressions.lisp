@@ -214,3 +214,13 @@
 (define-regression render.lines-of-a-text-are-parallel.upright
   render.lines-of-a-text-are-parallel
   ("AV AV AV" "ijklmnop") (:fix :roman 9) :right :top :none t)
+
+(define-regression render.coordinates-turn-only-the-places-of-text.level
+  render.coordinates-turn-only-the-places-of-text "W" 1 1 nil :baseline :baseline :turned)
+
+(define-regression render.coordinates-turn-only-the-places-of-text.mirrored
+  render.coordinates-turn-only-the-places-of-text "ijk" 3 5 nil :center :top :mirrored)
+
+(define-regression render.coordinates-turn-only-the-places-of-text.lines-with-a-target
+  render.coordinates-turn-only-the-places-of-text #.(format nil "AV~%W") 1 1 (3 1)
+  :baseline :baseline :scaled)

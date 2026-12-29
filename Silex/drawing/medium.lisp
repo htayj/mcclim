@@ -554,8 +554,10 @@ not return, nobody gets the pixmap, and it is deallocated."
 
 (defmethod medium-draw-string* ((medium medium) string x y start end align-x align-y
                                 toward-x toward-y transform-glyphs)
-  (medium-draw-text* medium string x y start end align-x align-y
-                     (or toward-x (1+ x)) (or toward-y y) transform-glyphs))
+  (multiple-value-bind (toward-x toward-y)
+      (text-target medium x y toward-x toward-y transform-glyphs)
+    (medium-draw-text* medium string x y start end align-x align-y
+                       toward-x toward-y transform-glyphs)))
 
 (defmethod medium-draw-character* ((medium medium) character x y align-x align-y
                                    toward-x toward-y transform-glyphs)
@@ -632,24 +634,38 @@ not return, nobody gets the pixmap, and it is deallocated."
 
 
 ;;; Helpers and mixins
+(defun text-target (medium x y toward-x toward-y transform-glyphs)
+  "The place toward which text at X and Y is drawn. Text without a target is level, whatever
+the transformation is, unless the glyphs are transformed too."
+  (let ((transformation (medium-transformation medium)))
+    (if (or toward-x toward-y transform-glyphs
+            (translation-transformation-p transformation)
+            (not (invertible-transformation-p transformation)))
+        (values (or toward-x (1+ x)) (or toward-y y))
+        (multiple-value-bind (dx dy) (untransform-distance transformation 1000 0)
+          (values (+ x dx) (+ y dy))))))
+
+(defun text-direction (x y toward-x toward-y)
+  "The horizontal and vertical distance of the target of a text. The rounding errors of a
+transformation do not turn text that is level or upright."
+  (let ((dx (- toward-x x))
+        (dy (- toward-y y)))
+    (cond ((< (abs dy) (/ (abs dx) 1000)) (values dx 0))
+          ((< (abs dx) (/ (abs dy) 1000)) (values 0 dy))
+          (t (values dx dy)))))
+
 (defun draw-text-rotation* (x y toward-x toward-y)
-  ;; Rounding here is important to ensure a numerical stability of rotation.
-  (let* ((x (round-coordinate x))
-         (y (round-coordinate y))
-         (toward-x (round-coordinate toward-x))
-         (toward-y (round-coordinate toward-y))
-         (dx (- toward-x x))
-         (dy (- toward-y y))
-         (angle (find-angle 1 0 dx dy)))
-    (make-rotation-transformation* angle 0 0)))
+  (multiple-value-bind (dx dy) (text-direction x y toward-x toward-y)
+    (make-rotation-transformation* (find-angle 1 0 dx dy) 0 0)))
 
 (defun draw-text-transformation* (medium x0 y0 x1 y1 transform-glyphs)
   (flet ((text-transformation (fx fy tx ty)
-           (if (and (= fy ty) (< fx tx))
-               (make-translation-transformation fx fy)
-               (compose-transformations
-                (make-translation-transformation fx fy)
-                (draw-text-rotation* fx fy tx ty)))))
+           (multiple-value-bind (dx dy) (text-direction fx fy tx ty)
+             (if (and (zerop dy) (plusp dx))
+                 (make-translation-transformation fx fy)
+                 (compose-transformations
+                  (make-translation-transformation fx fy)
+                  (draw-text-rotation* fx fy tx ty))))))
     (let ((transf (medium-transformation medium)))
       (if transform-glyphs
           (compose-transformations
@@ -856,8 +872,8 @@ cursor motion of the whole line."
                                (with-transformed-positions*
                                    (base-transf x y toward-x toward-y)
                                  (compose-transformations
-                                  (draw-text-rotation* x y toward-x toward-y)
-                                  (invert-transformation base-transf))))))))
+                                  (invert-transformation base-transf)
+                                  (draw-text-rotation* x y toward-x toward-y))))))))
              (position-box ()
                (multiple-value-bind (xmin ymin xmax ymax)
                    (text-bounding-rectangle* medium string :start start :end end)
@@ -888,8 +904,7 @@ cursor motion of the whole line."
                      (transform-distance (text-transf) line-dx line-dy))))
                (incf x dx) (incf toward-x dx)
                (incf y dy) (incf toward-y dy))
-             ;; The direction of text comes from rounded positions. A distant target gives
-             ;; all lines and pieces the same direction.
+             ;; A distant target gives all lines and pieces the same direction.
              (draw-piece (idx0 idx1 offset)
                (multiple-value-bind (ux uy) (transform-distance (text-transf) 1 0)
                  (let ((x (+ x (* offset ux)))

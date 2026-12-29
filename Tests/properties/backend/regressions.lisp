@@ -125,3 +125,8 @@
   backend.text.a-tab-is-as-high-as-a-space 1 (:text-style :fix :roman :normal))
 (define-backend-regression backend.text.ink-after-a-tab-is-behind-the-stop.pin-1
   backend.text.ink-after-a-tab-is-behind-the-stop "a" "b" (:text-style :serif :italic :large))
+
+(define-backend-regression backend.pixels.text-has-one-direction.level
+  backend.pixels.text-has-one-direction 30 1 1 nil)
+(define-backend-regression backend.pixels.text-has-one-direction.toward-a-target
+  backend.pixels.text-has-one-direction 30 1 1 (3 1))

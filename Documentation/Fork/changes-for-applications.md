@@ -661,6 +661,13 @@ and raster images are for output.
   - `filling-output` breaks lines only after spaces. Do: give `:break-characters '(#\space #\tab)` if it
     shall also break them after tabs. Text that wraps by itself with `:wrap*` breaks after both.
   - Do: remove what you did to line up columns after a tab, or to turn eight copied spaces into a tab.
+- **Text is level in turned and mirrored coordinates** unless it has a target or `:transform-glyphs`. (S, F)
+  - Before: its direction was turned too, but in steps of 45 degrees, and it could change when the text
+    moved by a part of a pixel.
+  - Now: only the place is transformed. With `:toward-x` and `:toward-y` text runs exactly toward the
+    transformed target.
+  - Do: give a target if text shall follow turned coordinates, or `:transform-glyphs t` if its letters shall
+    also be scaled.
 - **All lines of a turned text run in the same direction,** that of the first one. (own) Before, each line
   rounded its own direction, so they could cross.
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
