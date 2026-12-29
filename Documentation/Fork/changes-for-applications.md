@@ -307,6 +307,9 @@ and raster images are for output.
   Escape has the character `#\Escape`; it had none. So `read-gesture` returns that character for a
   plain Escape and not the event. Gestures on `:escape` or `#\Escape`, `#\a` or `:a` match as before. A
   method that compares the key name with `:|a|` has to compare with `:a`.
+- **A key puts no control character into a text field or an input line,** apart from a newline. (own)
+  Shift+Tab inserted a tab, Shift+Return and Shift+Enter a carriage return, and on SDL2 Escape inserted its
+  character. They insert nothing now. Text that is pasted or set by the program may still have them.
 
 ## Drawing and text
 
@@ -664,7 +667,6 @@ and raster images are for output.
   selection before. The older text came back when somebody asked for text. (X11)
 - With `mcclim-sdl2` loaded and no CLX, `find-port` and `run-frame-top-level` without a server path use
   SDL2. They said that no backend was loaded. With both loaded the default is CLX, as before.
-- Escape in a text field or an input line inserts nothing. It inserted a character that cannot be seen.
 
 ## CLX
 
