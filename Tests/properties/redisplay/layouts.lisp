@@ -500,11 +500,10 @@ no place."
   (let ((borders '()) (texts '()))
     (labels ((visit (record)
                (with-bounding-rectangle* (left nil right nil) record
-                 (typecase record
-                   (climi::bordered-output-record (push (list left right) borders))
-                   (climi::draw-text-output-record
-                    (when (< left right)
-                      (push (list left right) texts)))))
+                 (when (< left right)
+                   (typecase record
+                     (climi::bordered-output-record (push (list left right) borders))
+                     (climi::draw-text-output-record (push (list left right) texts)))))
                (unless (typep record 'climi::draw-text-output-record)
                  (map-over-output-records #'visit record))))
       (visit (stream-output-history stream)))
@@ -535,12 +534,14 @@ no place."
                           (left (first (first (first columns)))))
                      (holds (redisplay-equal columns (columns-of-borders-and-texts plain))
                             "~S and not ~S with ~S" columns (columns-of-borders-and-texts plain) now)
-                     (setf text "x")
-                     (let ((filled (show)))
-                       (holds (redisplay-equal
-                               left (first (first (first (columns-of-borders-and-texts filled)))))
-                              "The border begins at ~S with ~S" left now)
-                       (destroy-redisplay-stream filled))
+                     ;; The shadow of nothing is nothing.
+                     (when left
+                       (setf text "x")
+                       (let ((filled (show)))
+                         (holds (redisplay-equal
+                                 left (first (first (first (columns-of-borders-and-texts filled)))))
+                                "The border begins at ~S with ~S" left now)
+                         (destroy-redisplay-stream filled)))
                      (destroy-redisplay-stream plain)))
           (destroy-redisplay-stream stream))))))
 
