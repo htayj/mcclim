@@ -700,3 +700,7 @@
 
 (define-regression redisplay.text.a-tab-follows-the-text-before-it.table
   redisplay.text.a-tab-follows-the-text-before-it ("a" "abcd" "abcd" "a") :table)
+
+(define-regression redisplay.highlight.moves-inside-a-record-of-the-program.pin
+    redisplay.highlight.moves-inside-a-record-of-the-program
+  7 11)

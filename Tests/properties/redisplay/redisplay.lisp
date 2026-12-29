@@ -2300,6 +2300,43 @@ genera/when-bodies-run.lisp. The specification and Franz let them run."
       (holds (zerop (image-diff-count (image steps)
                                       (image (append steps '((:unhighlight))))))))))
 
+;;; A record of a program that is based on OUTPUT-RECORD alone has none of our slots.
+
+(defclass highlight-own-group (output-record)
+  ((parent :initform nil :accessor output-record-parent)
+   (children :initform '() :accessor output-record-children)))
+
+(defmethod bounding-rectangle* ((group highlight-own-group))
+  (alexandria:if-let ((children (output-record-children group)))
+    (bounding-rectangle* (reduce #'region-union children :key #'bounding-rectangle))
+    (values 0 0 0 0)))
+
+(defmethod add-output-record (child (group highlight-own-group))
+  (push child (output-record-children group))
+  (setf (output-record-parent child) group))
+
+(defmethod recompute-extent-for-changed-child ((group highlight-own-group) child x1 y1 x2 y2)
+  (declare (ignore child x1 y1 x2 y2))
+  group)
+
+(defproperty redisplay.highlight.moves-inside-a-record-of-the-program
+    ((dx (gen-integer-in -20 30)) (dy (gen-integer-in -20 30)))
+    (:suite :mcclim.properties.redisplay)
+  (climi::with-port (port :raster :width 1 :height 1)
+    (multiple-value-bind (stream presentation)
+        (highlighted-stream port t 'marked-integer '() :stay)
+      (unwind-protect
+           (let ((drawing (climi::get-property presentation :highlight-record))
+                 (group (make-instance 'highlight-own-group)))
+             (delete-output-record drawing (output-record-parent drawing))
+             (add-output-record drawing group)
+             (multiple-value-bind (x y) (output-record-position drawing)
+               (climi::move-output-record presentation dx dy)
+               (multiple-value-bind (new-x new-y) (output-record-position drawing)
+                 (holds (redisplay-equal (list (+ x dx) (+ y dy)) (list new-x new-y))
+                        "The drawing went from ~S to ~S" (list x y) (list new-x new-y)))))
+        (destroy-redisplay-stream stream)))))
+
 (defproperty redisplay.highlight.leaves-no-outline-in-empty-space
     ((space (gen-integer-in 0 20)) (lines (gen-integer-in 0 3)) (shown-p (gen-member t nil)))
     (:suite :mcclim.properties.redisplay)

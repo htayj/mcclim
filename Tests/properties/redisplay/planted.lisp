@@ -402,3 +402,8 @@
 (define-planted-defect redisplay.tabs-in-tables-are-looked-for
     (:suite :mcclim.properties.redisplay :function table-output-record-p)
   (constantly nil))
+
+(define-planted-defect redisplay.every-parent-is-a-compound-record
+    (:suite :mcclim.properties.redisplay :function climi::moves-its-children-p)
+  (lambda (record)
+    (slot-value record 'climi::in-moving-p)))
