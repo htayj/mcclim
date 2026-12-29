@@ -144,6 +144,37 @@
   ((:piece 1 :solid 0 0 0) (:piece 2 :translucent 0 0 0) (:piece 0 :written 0 0 0))
   ((:piece-edit :hide 2 0 0) (:piece-edit :highlight 4 0 0) (:piece-edit :place 1 0 6)) 5 t)
 
+(define-regression redisplay.groups.show-what-a-repaint-shows.record-moved-by-hand
+    redisplay.groups.show-what-a-repaint-shows
+  ((:piece 0 :solid 1 5 5) (:piece 1 :solid 2 30 30)) ((:piece-edit :nothing 0 0 0)) :move nil 5)
+
+(define-regression redisplay.groups.show-what-a-repaint-shows.record-added-by-hand
+    redisplay.groups.show-what-a-repaint-shows
+  ((:piece 0 :solid 1 5 5) (:piece 1 :solid 2 30 30)) ((:piece-edit :nothing 0 0 0)) :add t 5)
+
+(define-regression redisplay.groups.show-what-a-repaint-shows.record-deleted-by-hand
+    redisplay.groups.show-what-a-repaint-shows
+  ((:piece 0 :solid 1 5 5) (:piece 1 :solid 2 30 30)) ((:piece-edit :nothing 0 0 0)) :delete t 5)
+
+(define-regression redisplay.groups.show-what-a-repaint-shows.own-class-in-a-kept-group
+    redisplay.groups.show-what-a-repaint-shows
+  ((:piece 0 :marked 1 5 5) (:piece 1 :solid 2 30 30))
+  ((:piece-edit :mark 0 2 0) (:piece-edit :mark 0 3 0)) nil t 5)
+
+(define-regression redisplay.groups.show-what-a-repaint-shows.highlight-in-a-group-that-moves
+    redisplay.groups.show-what-a-repaint-shows
+  ((:piece 0 :solid 1 5 5) (:piece 1 :solid 2 30 30))
+  ((:piece-edit :highlight 0 0 0) (:piece-edit :hide 0 1 0) (:piece-edit :hide 0 0 0)) nil t 6)
+
+(define-regression redisplay.groups.show-what-a-repaint-shows.groups-change-places
+    redisplay.groups.show-what-a-repaint-shows
+  ((:piece 0 :solid 3 5 5) (:piece 1 :solid 2 8 8))
+  ((:piece-edit :swap 0 1 0)) nil nil 5)
+
+(define-regression redisplay.kept-bodies-are-not-looked-at.pin-1
+    redisplay.kept-bodies-are-not-looked-at
+  t 6)
+
 (define-regression redisplay.pieces-of-a-repaint-stay-apart.pin-1
     redisplay.pieces-of-a-repaint-stay-apart
   (0 0) 1/2)

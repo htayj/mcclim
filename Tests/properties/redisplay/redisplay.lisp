@@ -1378,6 +1378,150 @@ the same text record."
                             "step ~D, ~S" step edit)))))
           (destroy-redisplay-stream stream))))))
 
+(defmacro with-redisplay-stream ((stream &optional (port (gensym "PORT"))) &body body)
+  `(climi::with-port (,port :raster :width 1 :height 1)
+     (let ((,stream (make-redisplay-stream ,port '(64 64))))
+       (unwind-protect (progn ,@body)
+         (destroy-redisplay-stream ,stream)))))
+
+;;; Bodies in bodies. What does not run is not looked at, but everything that changes is seen.
+
+(defun call-counting-visits (function)
+  "How many records are visited while FUNCTION runs."
+  (let ((visits 0) (process sb-thread:*current-thread*))
+    (sb-int:encapsulate 'climi::map-over-output-records-1 'count-visits
+      (lambda (original visitor &rest arguments)
+        (if (eq process sb-thread:*current-thread*)
+            (apply original (lambda (&rest visited)
+                              (incf visits)
+                              (apply visitor visited))
+                   arguments)
+            (apply original visitor arguments))))
+    (unwind-protect (funcall function)
+      (sb-int:unencapsulate 'climi::map-over-output-records-1 'count-visits))
+    visits))
+
+(defun count-group-visits (size nested)
+  "The records that a redisplay visits with three groups of SIZE that stay as they are."
+  (with-redisplay-stream (stream)
+    (let ((changing 0))
+      (labels ((block-of (id value)
+                 (updating-output (stream :unique-id id :cache-value value)
+                   (redisplay-draw-block stream value)))
+               (group (id value count)
+                 (updating-output (stream :unique-id id :cache-value value)
+                   (dotimes (i count)
+                     (if nested
+                         (updating-output (stream :unique-id i :cache-value 0)
+                           (block-of :inner 1))
+                         (block-of i 1)))
+                   (updating-output (stream :unique-id :changing :cache-value value)
+                     (multiple-value-bind (x y) (stream-cursor-position stream)
+                       (draw-rectangle* stream x y (+ x 9) (+ y 9)
+                                        :ink (redisplay-ink value)))))))
+        (let ((record (updating-output (stream)
+                        (group :first 0 size)
+                        (group :second 0 size)
+                        (group :small changing 2)
+                        (group :last 0 size))))
+          (redisplay record stream)
+          (list (call-counting-visits (lambda () (redisplay record stream)))
+                (progn (setf changing 1)
+                       (call-counting-visits (lambda () (redisplay record stream))))))))))
+
+(defproperty redisplay.kept-bodies-are-not-looked-at
+    ((nested (gen-member t nil)) (count (gen-integer-in 5 12)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  "Ten times as many records in the bodies that neither run nor move make no difference, when
+nothing changes and when a small group changes."
+  (let ((few (count-group-visits count nested))
+        (many (count-group-visits (* 10 count) nested)))
+    (holds (equal few many) "~S visits for groups of ~D, ~S for ten times as many"
+           few count many)))
+
+(define-generator gen-hand-edit () (lambda (value) (member value '(nil :move :add :delete)))
+  (gen-member nil nil :move :add :delete))
+
+(defun change-by-hand (stream record how)
+  "Change the contents of RECORD without its body."
+  (let ((contents (climi::sub-record record)))
+    (ecase how
+      (:add (add-output-record (with-output-to-output-record (stream)
+                                 (draw-rectangle* stream 20 0 27 9 :ink +magenta+))
+                               contents))
+      ((:move :delete)
+       (when (plusp (output-record-count contents))
+         (let ((child (elt (output-record-children contents) 0)))
+           (if (eq how :delete)
+               (delete-output-record child contents)
+               (climi::move-output-record child 5 3))))))))
+
+(defproperty redisplay.groups.show-what-a-repaint-shows
+    ((pieces (list (gen-piece) :min-length 1 :max-length 6))
+     (edits (list (gen-piece-edit) :min-length 1 :max-length 5))
+     (by-hand (gen-hand-edit)) (nested (gen-member t nil)) (count (gen-integer-in 3 15)))
+    (:suite :mcclim.properties.redisplay :cost :heavy)
+  "Groups of cached pieces that change, move, change places, are highlighted, or hold records
+that a program moves, adds or deletes while the body around them does not run."
+  (climi::with-port (port :raster :width 1 :height 1)
+    (let* ((stream (make-redisplay-stream port '(64 64)))
+           (*mark-value* 0)
+           (pieces (mapcar #'copy-list
+                           (remove-duplicates (mapcar #'realize pieces) :key #'first)))
+           (lines 0)
+           (hand-id nil)
+           (record nil))
+      (labels ((group-of (piece) (mod (first piece) 2))
+               (members (group) (remove group pieces :key #'group-of :test-not #'eql))
+               (show-group (group)
+                 (loop for piece in (members group)
+                       for (id kind value x y) = piece
+                       do (updating-output (stream :unique-id id :cache-value (copy-list piece)
+                                                   :cache-test #'equal)
+                            (draw-piece stream kind value x y))))
+               (show ()
+                 (dotimes (line lines) (terpri stream))
+                 (dolist (group (remove-duplicates (mapcar #'group-of pieces) :from-end t))
+                   (let ((value (copy-tree (members group))))
+                     (updating-output (stream :unique-id (list :group group) :id-test #'equal
+                                              :cache-value value :cache-test #'equal)
+                       (if nested
+                           (updating-output (stream :unique-id :inner :cache-value value
+                                                    :cache-test #'equal)
+                             (show-group group))
+                           (show-group group)))))
+                 (when hand-id
+                   (change-by-hand stream (piece-record climi::*current-updating-output* hand-id)
+                                   by-hand))))
+        (unwind-protect
+             (progn
+               (setf record (updating-output (stream) (show)))
+               (finish-output stream)
+               (dotimes (step count)
+                 (let* ((edit (realize (nth (mod step (length edits)) edits)))
+                        (id (first (nth (mod (second edit) (length pieces)) pieces)))
+                        (piece (piece-record record id)))
+                   (classify (first edit))
+                   (case (first edit)
+                     (:highlight
+                      (highlight-output-record piece stream
+                                               (if (climi::get-property piece :highlight)
+                                                   :unhighlight
+                                                   :highlight)))
+                     (:highlight-group
+                      (highlight-output-record (climi::sub-record piece) stream :highlight))
+                     (:mark (setf *mark-value* (mod (third edit) *redisplay-values*)))
+                     (:hide (setf lines (mod (third edit) 3)))
+                     (t (setf pieces (edit-pieces pieces edit))))
+                   (finish-output stream)
+                   (setf hand-id (and by-hand (oddp step) id))
+                   (redisplay record stream)
+                   (let ((shown (redisplay-image stream)))
+                     (dispatch-repaint stream +everywhere+)
+                     (holds (images-equal (redisplay-image stream) shown)
+                            "step ~D, ~S" step edit)))))
+          (destroy-redisplay-stream stream))))))
+
 (defproperty redisplay.paints-near-the-change
     ((values (list (gen-redisplay-value) :max-length 5))
      (index (gen-integer-in 0 7)) (cached (gen-member :rows :cells)))
@@ -1497,12 +1641,6 @@ BOUNDING-RECTANGLE returns the record itself."
         (destroy-redisplay-stream stream)))))
 
 ;;; When a body runs
-
-(defmacro with-redisplay-stream ((stream &optional (port (gensym "PORT"))) &body body)
-  `(climi::with-port (,port :raster :width 1 :height 1)
-     (let ((,stream (make-redisplay-stream ,port '(64 64))))
-       (unwind-protect (progn ,@body)
-         (destroy-redisplay-stream ,stream)))))
 
 (defproperty redisplay.body-without-a-cache-value-runs
     ((widths (list (gen-integer-in 1 60) :min-length 2 :max-length 5))
