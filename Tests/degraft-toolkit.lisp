@@ -326,16 +326,19 @@
     (is (typep (event-read-no-hang queries) 'pointer-motion-event))))
 
 (test degraft-toolkit.accept-query.degrafted
-  "Accepting a query signals the activation gesture on a degrafted pane."
+  "Accepting a query tells its editor on a degrafted pane, but signals no accelerator."
   (with-degraft-frame (frame queries)
     (redisplay-frame-pane frame queries :force-p t)
     (degraft queries)
-    (let ((signalled nil))
-      (handler-bind ((accelerator-gesture (lambda (condition)
+    (let ((signalled '()))
+      (handler-bind ((climi::editor-gesture (lambda (condition)
+                                              (declare (ignore condition))
+                                              (push :editor signalled)))
+                     (accelerator-gesture (lambda (condition)
                                             (declare (ignore condition))
-                                            (setf signalled t))))
+                                            (push :accelerator signalled))))
         (finishes (climi::av-accept-query (first-query queries))))
-      (is-true signalled))))
+      (is (equal '(:editor) signalled)))))
 
 (test degraft-toolkit.resynchronize.degrafted
   "A degrafted pane with a selected query can be resynchronized."

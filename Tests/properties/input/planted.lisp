@@ -409,3 +409,16 @@
   (lambda (stream)
     (max 1 (- (call-original stream)
               (bounding-rectangle-min-x (stream-page-region stream))))))
+
+(define-planted-defect input.the-editor-signals-accelerators-for-itself
+    (:suite :mcclim.properties.input :function climi::signal-editor-gesture)
+  (lambda (event)
+    (call-original event)
+    (signal 'accelerator-gesture :event event)))
+
+(define-planted-defect input.the-editor-keeps-accelerators-to-itself
+    (:suite :mcclim.properties.input :function climi::signal-editor-gesture)
+  (lambda (event)
+    (let ((*accelerator-gestures* '()))
+      (call-original event))
+    (setf *accelerator-gestures* '())))

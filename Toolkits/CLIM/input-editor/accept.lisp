@@ -37,7 +37,7 @@
                   nil))
           (with-activation-gestures (,activators :override ,override-activators))
           (with-delimiter-gestures (,delimiters :override ,override-delimiters))
-          (with-accelerator-gestures ((append *activation-gestures* *delimiter-gestures*)))
+          (with-editor-gestures ((append *activation-gestures* *delimiter-gestures*)))
           (multiple-value-prog1 (progn ,@body)
             (unless *recursive-accept-p*
               (note-accept-end ,stream))

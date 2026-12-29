@@ -217,6 +217,14 @@ and raster images are for output.
 - **Messages in `with-input-editor-typeout` fit the visible width and break between words.** (own) In a
   narrow pane the last letters of each line were hidden, and words were split. Only a word that is longer
   than a line is still split. Do: give `with-end-of-line-action` in the body if lines shall not break.
+- **Only accelerators signal `accelerator-gesture`.** (spec, F)
+  - Before: the input editor also signalled it for the Return that ends the input, for the blanks and
+    commas between arguments, for Tab, and for a value already in the input. A program with a handler of
+    its own took a finished line for a shortcut.
+  - Now: it is signalled only for what the program has in `*accelerator-gestures*`. A Return that is
+    there is still signalled.
+  - Do: nothing, or drop the tests for Return in your handler. A handler that waited for the end of the
+    input has to use `:activation-gestures` or the return of `accept`.
 - **The messages about wrong input use plain words.** (own)
   - Before: `Input |12X| is not of required type INTEGER.` or `Completion for "gren" failed.`, and always
     `Continue editing or issue a gesture :ABORT.`

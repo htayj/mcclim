@@ -299,13 +299,13 @@ the end of the input. Return the same values as COMPLETE-INPUT."
        (with-input-context ('possibility)
            (possibility)
            (with-partial-completion-gestures (partial-completers :override t)
-             (with-accelerator-gestures ((append *help-gestures*
-                                                 *possibilities-gestures*
-                                                 *completion-gestures*
-                                                 *partial-completion-gestures*
-                                                 *delimiter-gestures*
-                                                 *standard-activation-gestures*)
-                                         :override nil)
+             (with-editor-gestures ((append *help-gestures*
+                                            *possibilities-gestures*
+                                            *completion-gestures*
+                                            *partial-completion-gestures*
+                                            *delimiter-gestures*
+                                            *standard-activation-gestures*)
+                                    :override nil)
                (call-next-method)))
          (t
           (destructuring-bind (string . object) possibility
@@ -400,10 +400,10 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                             (finish-input-string nil nil so-far))
                            (t
                             (accept-try-input action))))
-                   (handle-accelerator (c)
+                   (handle-editor-gesture (c)
                      ;; When we transfer control, the gesture is not processed
                      ;; by the editing stream and is not inserted in a buffer.
-                     (let ((gesture (accelerator-gesture-event c)))
+                     (let ((gesture (editor-gesture-event c)))
                        (cond
                          ((possibilities-gesture-p gesture)
                           (toggle-possibilities)
@@ -465,7 +465,7 @@ the end of the input. Return the same values as COMPLETE-INPUT."
                          (apply #'values activated)))
                      (signal c)))
             (handler-bind* ((rescan-condition #'handle-rescan)
-                            (accelerator-gesture #'handle-accelerator)
+                            (editor-gesture #'handle-editor-gesture)
                             (abort-gesture #'handle-abort))
               (update-possibilities)
               (let ((gesture (let ((*completion-possibilities-continuation*

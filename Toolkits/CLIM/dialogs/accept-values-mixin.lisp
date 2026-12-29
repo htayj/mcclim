@@ -379,7 +379,7 @@ condition that refused the input, or NIL. The fields are shown in red anyway.")
 (defun av-accept-query (query)
   (let ((activator #\newline))
     (with-activation-gestures (activator)
-      (signal 'accelerator-gesture :event activator)))
+      (signal-editor-gesture activator)))
   ;; STREAM-READ-GESTURE may be blocked while waiting for the next event.
   (when-let* ((sheet (encapsulating-stream-stream* (query-stream query)))
               (port (port sheet))
