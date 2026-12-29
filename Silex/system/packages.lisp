@@ -2298,6 +2298,8 @@
    #:selection-publish-error
    #:selection-request-error
    #:selection-convert-error
+   #:selection-error-failure
+   #:selection-error-cause
    ;; selections (accessors)
    #:selection-sheet
    #:selection-value

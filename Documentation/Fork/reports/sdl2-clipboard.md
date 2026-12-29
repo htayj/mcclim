@@ -15,7 +15,8 @@ In that run the clipboard brought 524288 characters (one MiB of UTF-8) in
 18 ms and the primary selection brought four characters in 1 ms. A silent
 owner took 1001 ms and yielded no text. The delay is inside SDL's X11 driver;
 see `backend-contract.md` §2.10. The replay uses a smaller transfer on CLX,
-whose property reader takes only the first part of a large property by default.
+whose property reader took only the first part of a large property then (see
+`large-clipboard` for 10 MB on both).
 The CLX window-to-window step with `café λ` returned U+001A instead of λ.
 With the full sample restored, four checks failed: the paste, preferring UTF-8
 when it came first in `TARGETS`, advertising only lossless targets for λ, and
