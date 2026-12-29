@@ -163,3 +163,19 @@
                                            (compose-in +black+ (make-opacity 1/255))
                                            (medium-ink medium))))
       (call-original medium x1 y1 x2 y2 filled))))
+
+(define-planted-defect drawing.curves-are-as-flat-as-an-area
+    (:suite :mcclim.properties.drawing :function climi::near-segment-p)
+  (lambda (point start end distance)
+    (declare (ignore distance))
+    (multiple-value-bind (x y) (point-position point)
+      (multiple-value-bind (x1 y1) (point-position start)
+        (multiple-value-bind (x2 y2) (point-position end)
+          (<= (abs (- (* (- x x1) (- y2 y1)) (* (- y y1) (- x2 x1)))) 10))))))
+
+(define-planted-defect drawing.composed-regions-forget-the-clip
+    (:suite :mcclim.properties.drawing
+     :method (draw-design (t climi::standard-region-complement)))
+  (lambda (medium design &rest options)
+    (apply #'call-original medium design
+           (alexandria:remove-from-plist options :clipping-region))))

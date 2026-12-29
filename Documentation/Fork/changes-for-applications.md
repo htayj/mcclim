@@ -508,6 +508,10 @@ and raster images are for output.
 - A `region-union` of areas is painted as one shape and is one output record. Translucent overlaps are
   no longer darker. (S)
 - A polygon that crosses itself has holes on SDL2 and in raster images, as on CLX.
+- Bezier curves are smooth. The lines that they are drawn with were up to six pixels beside the curve,
+  and a curve that goes out and back on one line was a point. So the pixels of curves change.
+- `draw-design` of an intersection or a complement of regions, and of `compose-out`, keeps to the
+  `:clipping-region` that is given with it. It was ignored. (S)
 - `text-size` gives the width by which the cursor moves. (G, S)
 - `filling-output` fills to 80 characters by default and does not split long words. (G)
 - The `:fill-width` of `filling-output` is the width of the lines. (G, S, F)
